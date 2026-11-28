@@ -1273,6 +1273,9 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("eva_enseignement_externe", "evaluations_pedagogie", Portee::Etablissement).perso().export()
         .hors_export(&["referent", "declare_par", "compte_moyenne_generale"])
         .export_si("EXISTS (SELECT 1 FROM eva_moyenne_externe m WHERE m.etablissement_id = x.etablissement_id AND m.enseignement_externe_id = x.id AND m.publiee_le IS NOT NULL AND m.statut = 'moyenne' AND x.compte_moyenne_generale)"),
+    // V16 (709) : journal en ajout seul des évolutions d'un enseignement externe (clôture, libellé, référent tiers, motif,
+    // auteur) : interne, comme les autres journaux ; l'enseignement lui-même est exporté sous condition ci-dessus.
+    t("eva_enseignement_externe_journal", "evaluations_pedagogie", Portee::Etablissement).perso(),
     t("eva_evaluation", "evaluations_pedagogie", Portee::Etablissement),
     t("eva_evaluation_commune", "evaluations_pedagogie", Portee::Etablissement),
     t("eva_evaluation_historique", "evaluations_pedagogie", Portee::Etablissement),
@@ -1323,6 +1326,9 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("eva_rattrapage_historique", "evaluations_pedagogie", Portee::Etablissement).perso(),
     t("eva_reglage", "evaluations_pedagogie", Portee::Etablissement),
     t("eva_reglage_historique", "evaluations_pedagogie", Portee::Etablissement),
+    // V16 (709) : trace d'une relance de l'organisme externe (canal, message envoyé au tiers, auteur) : fait interne
+    // d'organisation du secrétariat, jamais remis à la famille ; la moyenne obtenue est dans `eva_moyenne_externe`.
+    t("eva_relance_externe", "evaluations_pedagogie", Portee::Etablissement).perso(),
     t("eva_reprise_compte", "evaluations_pedagogie", Portee::Etablissement),
     t("eva_reprise_execution", "evaluations_pedagogie", Portee::Etablissement),
     t("eva_reprise_ligne", "evaluations_pedagogie", Portee::Etablissement),
