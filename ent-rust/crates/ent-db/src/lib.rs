@@ -181,6 +181,7 @@ pub use msg_m5::{
 };
 mod note_repo;
 pub mod cahier;
+pub mod cahier_c10;
 pub mod cahier_c2;
 mod cahier_c2_travaux;
 pub mod cahier_c3;

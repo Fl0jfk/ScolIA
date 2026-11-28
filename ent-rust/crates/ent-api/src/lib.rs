@@ -45,6 +45,7 @@ mod internat_vie;
 pub mod obs;
 mod referentiel;
 mod cahier;
+mod cahier_c10;
 mod cahier_c3;
 mod cahier_c4;
 mod cahier_c5;

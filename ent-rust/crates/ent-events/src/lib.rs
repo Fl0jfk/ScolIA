@@ -175,6 +175,9 @@ pub mod types {
     // Lot C9 : progressions.
     pub const CAHIER_PROGRESSION_PLANIFIEE: &str = "cahier.progression_planifiee";
     pub const CAHIER_COURS_COPIE: &str = "cahier.cours_copie";
+    // Lot C10 : exercices à correction automatique.
+    pub const CAHIER_TENTATIVE_TERMINEE: &str = "cahier.tentative_terminee";
+    pub const CAHIER_EXERCICE_CORRIGE: &str = "cahier.exercice_corrige";
     pub const NOTE_PERIODE_CREATED: &str = "note.periode_created";
     pub const NOTE_PERIODE_STATUT: &str = "note.periode_statut";
     pub const NOTE_BULLETIN_PUBLIE: &str = "note.bulletin_publie";

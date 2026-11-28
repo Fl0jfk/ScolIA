@@ -616,6 +616,10 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // échec du contrôle d'existence d'un avis (faible 3 de la contre-revue E1 passe 5). 482 à 494 sont versées et ne changent
     // pas (règle 25). Aucune fonction. `MIGRATION_TAG` inchangé.
     m!("495_msg_controle_echec_depuis"),
+    // Socle 20, lot C10 (713, numéro attribué par le coordinateur : la plage 2400–2419 est pleine ; **fin de tableau**,
+    // règle 38) : exercices à correction automatique, versions figées, tentatives, journal des corrections du corrigé.
+    // Ses fonctions portent leur `search_path`. Sous 3808 : `MIGRATION_TAG` inchangé.
+    m!("713_cdt_c10_exercices"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
