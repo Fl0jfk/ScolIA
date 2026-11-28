@@ -617,3 +617,419 @@ async fn a_venir_projet_et_simulation() {
     est_refus(ent.eva_v7_simuler_for_actor(w.etab, compte, "eleve", a, jour(), &corps(Uuid::new_v4(), 14_000)).await);
     est_refus(ent.eva_v7_simuler_for_actor(w.etab, compte, "eleve", a, jour(), &corps(w.maths, 25_000)).await);
 }
+
+// ───────────────────────── Correctifs de la contre-revue V7 (E1, M1, M2, M4, M6, F2, F3) ─────────────────────────
+
+/// Pose une interdiction de communication en cours visant le parent `user` de l'élève ; rend son identifiant.
+async fn interdire_communication(ent: &PgEnt, w: &W, eleve: Uuid, user: Uuid) -> Uuid {
+    let (personne,): (Uuid,) = sqlx::query_as(
+        "SELECT personne_id FROM ent_eleve_lien_actif WHERE etablissement_id = $1 AND eleve_id = $2 AND user_id = $3",
+    )
+    .bind(w.etab)
+    .bind(eleve)
+    .bind(user)
+    .fetch_one(ent.pool_verif())
+    .await
+    .unwrap();
+    let id = Uuid::new_v4();
+    sqlx::query(
+        "INSERT INTO ent_eleve_interdiction (id, etablissement_id, eleve_id, personne_id, objet, fondement, consigne, du, decide_par)
+         VALUES ($1, $2, $3, $4, ARRAY['communication'], 'decision_justice', 'Ne rien communiquer', ent_aujourdhui() - 1, $5)",
+    )
+    .bind(id)
+    .bind(w.etab)
+    .bind(eleve)
+    .bind(personne)
+    .bind(w.direction)
+    .execute(ent.pool_verif())
+    .await
+    .unwrap();
+    id
+}
+
+/// Annule un service ouvert (ouvert → annulé, seule transition permise vers « annulé » depuis l'état par défaut).
+async fn annuler_service(ent: &PgEnt, w: &W, service: Uuid) {
+    sqlx::query("UPDATE ent_service_enseignement SET etat = 'annule' WHERE etablissement_id = $1 AND id = $2")
+        .bind(w.etab)
+        .bind(service)
+        .execute(ent.pool_verif())
+        .await
+        .unwrap();
+}
+
+/// E1 (contre-revue V7) : la demande de révision est un échange écrit ; un parent visé par une interdiction de
+/// communication ne l'écrit pas et ne lit pas les réponses (lien COMMUNICANT, comme la messagerie). Le relevé, qui n'est
+/// pas un échange, reste lisible. Interdiction levée : la demande est de nouveau permise.
+#[tokio::test]
+async fn e1_interdiction_de_communication_ferme_demande_et_liste_des_revisions() {
+    let Some((ent, cast)) = labo().await else {
+        return;
+    };
+    let w = monde_v1(&ent, &cast).await;
+    let a = w.eleves_a[0];
+    let parent = lier_parent(&ent, &w, a, true).await;
+    let compte = compte_eleve(&ent, &w, a).await;
+    let ds1 = creer(&ent, &w, w.cours_maths, "DS 1", d(2031, 10, 1), false).await;
+    saisir(&ent, &w, ds1, a, "9").await;
+    publication(&ent, &w, ds1, "maintenant", None).await;
+    let corps = DemanderRevisionBody { eleve_id: a, evaluation_id: ds1, message: "L'exercice 3 est-il compté ?".into() };
+
+    let interdiction = interdire_communication(&ent, &w, a, parent).await;
+    est_interdit(ent.eva_v7_demander_revision_for_actor(w.etab, parent, "parent", &corps).await);
+    est_interdit(ent.eva_v7_mes_revisions_for_actor(w.etab, parent, "parent", a).await);
+    // La lecture des notes n'est pas un échange : le relevé reste ouvert (l'interdiction ne retire pas « voir les notes »).
+    ent.eva_v7_releve_for_actor(w.etab, parent, "parent", a, w.t1, jour()).await.unwrap();
+    // L'élève n'est pas visé : sa demande passe.
+    ent.eva_v7_demander_revision_for_actor(w.etab, compte, "eleve", &corps).await.unwrap();
+    let n: i64 = sqlx::query_scalar("SELECT count(*) FROM eva_revision_demande WHERE etablissement_id = $1 AND demandeur = $2")
+        .bind(w.etab)
+        .bind(parent)
+        .fetch_one(ent.pool_verif())
+        .await
+        .unwrap();
+    assert_eq!(n, 0, "aucune demande écrite par le parent visé");
+
+    // Interdiction levée : le parent écrit et lit de nouveau.
+    sqlx::query("UPDATE ent_eleve_interdiction SET levee_le = now(), levee_par = $2 WHERE id = $1")
+        .bind(interdiction)
+        .bind(w.direction)
+        .execute(ent.pool_verif())
+        .await
+        .unwrap();
+    let d1 = ent
+        .eva_v7_demander_revision_for_actor(w.etab, parent, "parent", &corps)
+        .await
+        .unwrap();
+    let miennes = ent.eva_v7_mes_revisions_for_actor(w.etab, parent, "parent", a).await.unwrap();
+    assert_eq!(miennes.iter().map(|x| x.id).collect::<Vec<_>>(), vec![d1.id]);
+
+    // Nouvelle interdiction après la demande : la réponse du professeur ne lui est plus lisible.
+    interdire_communication(&ent, &w, a, parent).await;
+    est_interdit(ent.eva_v7_mes_revisions_for_actor(w.etab, parent, "parent", a).await);
+}
+
+/// M1 (contre-revue V7, R-V3) : les statistiques de la famille portent sur les seuls élèves concernés, comme la grille
+/// du professeur ; un élève sorti de la classe avant la date de l'évaluation, qui garde sa ligne de résultat, n'y compte
+/// pas.
+#[tokio::test]
+async fn m1_statistiques_famille_sur_le_public_de_la_grille() {
+    let Some((ent, cast)) = labo().await else {
+        return;
+    };
+    let w = monde_v1(&ent, &cast).await;
+    let eleves = classe_de_cinq(&ent, &w).await;
+    let a = eleves[0];
+    let parent = lier_parent(&ent, &w, a, true).await;
+    let sorti = creer_eleve(&ent, w.etab, "Sorti").await;
+    affecter(&ent, w.etab, w.annee, sorti, w.classe_a, d(2031, 9, 1)).await;
+
+    let ds1 = creer(&ent, &w, w.cours_maths, "DS 1", d(2031, 10, 1), false).await;
+    for (e, n) in eleves.iter().zip(["8", "10", "12", "14", "16"]) {
+        saisir(&ent, &w, ds1, *e, n).await;
+    }
+    saisir(&ent, &w, ds1, sorti, "20").await;
+    publication(&ent, &w, ds1, "maintenant", None).await;
+    // L'élève a quitté la classe avant la date de l'évaluation (affectation corrigée) : sa ligne de résultat reste.
+    sqlx::query("UPDATE ent_affectation SET date_fin = '2031-09-20' WHERE etablissement_id = $1 AND eleve_id = $2")
+        .bind(w.etab)
+        .bind(sorti)
+        .execute(ent.pool_verif())
+        .await
+        .unwrap();
+    let lignes: i64 = sqlx::query_scalar("SELECT count(*) FROM eva_resultat WHERE etablissement_id = $1 AND evaluation_id = $2")
+        .bind(w.etab)
+        .bind(ds1)
+        .fetch_one(ent.pool_verif())
+        .await
+        .unwrap();
+    assert_eq!(lignes, 6);
+
+    let r = ent
+        .eva_v7_releve_for_actor(w.etab, parent, "parent", a, w.t1, jour())
+        .await
+        .unwrap();
+    let res = r
+        .matieres
+        .iter()
+        .flat_map(|m| &m.resultats)
+        .find(|x| x.evaluation_id == ds1)
+        .expect("DS 1 au relevé");
+    let st = res.stats.expect("cinq élèves concernés : statistiques montrées");
+    assert_eq!(
+        (st.effectif, st.moyenne_m, st.min_m, st.max_m),
+        (5, 12_000, 8_000, 16_000),
+        "même série que la grille : l'élève sorti ne compte pas"
+    );
+}
+
+/// M2 (contre-revue V7) : la liste des demandes du personnel retire l'élève protégé (socle 2) pour un tiers, même porteur
+/// de `notes.corriger` ; la direction et le professeur du cours le voient toujours.
+#[tokio::test]
+async fn m2_liste_des_revisions_du_personnel_sans_eleve_protege() {
+    let Some((ent, cast)) = labo().await else {
+        return;
+    };
+    let w = monde_v1(&ent, &cast).await;
+    let (a, protege) = (w.eleves_a[0], w.eleves_a[2]);
+    let parent_a = lier_parent(&ent, &w, a, true).await;
+    let parent_p = lier_parent(&ent, &w, protege, true).await;
+    let ds1 = creer(&ent, &w, w.cours_maths, "DS 1", d(2031, 10, 1), false).await;
+    saisir(&ent, &w, ds1, a, "9").await;
+    saisir(&ent, &w, ds1, protege, "11").await;
+    publication(&ent, &w, ds1, "maintenant", None).await;
+    let da = ent
+        .eva_v7_demander_revision_for_actor(
+            w.etab,
+            parent_a,
+            "parent",
+            &DemanderRevisionBody { eleve_id: a, evaluation_id: ds1, message: "Pourquoi cette note ?".into() },
+        )
+        .await
+        .unwrap();
+    let dp = ent
+        .eva_v7_demander_revision_for_actor(
+            w.etab,
+            parent_p,
+            "parent",
+            &DemanderRevisionBody { eleve_id: protege, evaluation_id: ds1, message: "Une question sur le DS.".into() },
+        )
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO ent_eleve_confidentialite (id, etablissement_id, eleve_id, niveau, motif_scelle, du, decide_par)
+         VALUES ($1, $2, $3, 'renforcee', 'enc:v1:mesure', '2020-01-01', $4)",
+    )
+    .bind(Uuid::new_v4())
+    .bind(w.etab)
+    .bind(protege)
+    .bind(w.direction)
+    .execute(ent.pool_verif())
+    .await
+    .unwrap();
+    // Le secrétariat reçoit `notes.corriger` par un rôle libre : il lit toutes les demandes de l'établissement.
+    let adm = cast.administratif.user_id;
+    let role = Uuid::new_v4();
+    sqlx::query("INSERT INTO ent_role (id, etablissement_id, nom) VALUES ($1, $2, $3)")
+        .bind(role)
+        .bind(w.etab)
+        .bind(format!("correcteur-{}", role.simple()))
+        .execute(ent.pool_verif())
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO ent_role_droit (role_id, etablissement_id, action, portee) VALUES ($1, $2, 'notes.corriger', 'etablissement')",
+    )
+    .bind(role)
+    .bind(w.etab)
+    .execute(ent.pool_verif())
+    .await
+    .unwrap();
+    sqlx::query("INSERT INTO ent_role_attribution (role_id, etablissement_id, user_id, debut) VALUES ($1, $2, $3, '2020-01-01')")
+        .bind(role)
+        .bind(w.etab)
+        .bind(adm)
+        .execute(ent.pool_verif())
+        .await
+        .unwrap();
+
+    let ids = |v: Vec<RevisionPersonnelDto>| v.into_iter().map(|x| x.id).collect::<Vec<_>>();
+    let pour_adm = ids(
+        ent.eva_v7_revisions_personnel_for_actor(w.etab, adm, "administratif", jour(), true)
+            .await
+            .unwrap(),
+    );
+    assert!(pour_adm.contains(&da.id), "l'élève ordinaire reste listé : {pour_adm:?}");
+    assert!(!pour_adm.contains(&dp.id), "ni nom ni message d'un élève protégé pour un tiers");
+    // Comme la réponse : le tiers ne répond pas à la demande qu'il ne voit plus.
+    est_introuvable(
+        ent.eva_v7_repondre_revision_for_actor(
+            w.etab,
+            adm,
+            "administratif",
+            jour(),
+            dp.id,
+            &RepondreRevisionBody { reponse: "Vérifié, la note est juste.".into() },
+        )
+        .await,
+    );
+    // La direction, ouverte sur le groupe sensible, voit le protégé. Le professeur suit la même règle que la grille
+    // V3 (`proteges_caches`) : il ne le voit que par un lien direct de son profil, ce que ce jeu ne lui donne pas.
+    let v = ids(
+        ent.eva_v7_revisions_personnel_for_actor(w.etab, w.direction, DIR, jour(), true)
+            .await
+            .unwrap(),
+    );
+    assert!(v.contains(&da.id) && v.contains(&dp.id), "la direction voit le protégé : {v:?}");
+    let v = ids(
+        ent.eva_v7_revisions_personnel_for_actor(w.etab, w.prof, PROF, jour(), true)
+            .await
+            .unwrap(),
+    );
+    assert!(v.contains(&da.id), "le professeur garde l'élève ordinaire : {v:?}");
+}
+
+/// M4 (contre-revue V7) : l'avis « demande de révision » ne part qu'aux titulaires des services en vigueur du cours ; un
+/// service annulé du même cours ne prévient plus son ancien professeur.
+#[tokio::test]
+async fn m4_avis_de_revision_aux_seuls_services_en_vigueur() {
+    let Some((ent, cast)) = labo().await else {
+        return;
+    };
+    let w = monde_v1(&ent, &cast).await;
+    let a = w.eleves_a[0];
+    let parent = lier_parent(&ent, &w, a, true).await;
+    let ancien = cast
+        .profs
+        .iter()
+        .map(|p| p.user_id)
+        .find(|x| *x != w.prof)
+        .expect("second professeur");
+    // Un service ANNULÉ sur le cours de maths, au nom d'un autre professeur (ouvert d'abord : le titulaire initial est
+    // posé à l'insertion, ce qu'un service déjà annulé refuserait).
+    let service = Uuid::new_v4();
+    sqlx::query(
+        "INSERT INTO ent_service_enseignement (id, etablissement_id, annee_id, prof_user_id, matiere_libelle, cours_id)
+         VALUES ($1, $2, $3, $4, '', $5)",
+    )
+    .bind(service)
+    .bind(w.etab)
+    .bind(w.annee)
+    .bind(ancien)
+    .bind(w.cours_maths)
+    .execute(ent.pool_verif())
+    .await
+    .unwrap();
+    annuler_service(&ent, &w, service).await;
+    let ds1 = creer(&ent, &w, w.cours_maths, "DS 1", d(2031, 10, 1), false).await;
+    saisir(&ent, &w, ds1, a, "9").await;
+    publication(&ent, &w, ds1, "maintenant", None).await;
+    ent.eva_v7_demander_revision_for_actor(
+        w.etab,
+        parent,
+        "parent",
+        &DemanderRevisionBody { eleve_id: a, evaluation_id: ds1, message: "Pourquoi cette note ?".into() },
+    )
+    .await
+    .unwrap();
+    distribuer(&ent, w.etab).await;
+    assert_eq!(avis(&ent, w.etab, w.prof, "revision_demandee").await.len(), 1, "le titulaire en vigueur est prévenu");
+    assert!(
+        avis(&ent, w.etab, ancien, "revision_demandee").await.is_empty(),
+        "le professeur d'un service annulé n'est pas prévenu"
+    );
+}
+
+/// M6 (contre-revue V7, CE-40) : une évaluation publiée puis annulée reste au relevé, sans valeur, sans statistiques et
+/// sans demande de révision possible.
+#[tokio::test]
+async fn m6_evaluation_annulee_sans_valeur_au_releve() {
+    let Some((ent, cast)) = labo().await else {
+        return;
+    };
+    let w = monde_v1(&ent, &cast).await;
+    let eleves = classe_de_cinq(&ent, &w).await;
+    let a = eleves[0];
+    let parent = lier_parent(&ent, &w, a, true).await;
+    let ds1 = creer(&ent, &w, w.cours_maths, "DS 1", d(2031, 10, 1), false).await;
+    for (e, n) in eleves.iter().zip(["4", "10", "12", "14", "16"]) {
+        saisir(&ent, &w, ds1, *e, n).await;
+    }
+    publication(&ent, &w, ds1, "maintenant", None).await;
+    // Après l'arrêt, la direction annule l'évaluation publiée (sujet diffusé).
+    etat(&ent, &w, "notes_arretees").await;
+    let version: i32 = sqlx::query_scalar("SELECT version FROM eva_evaluation WHERE etablissement_id = $1 AND id = $2")
+        .bind(w.etab)
+        .bind(ds1)
+        .fetch_one(ent.pool_verif())
+        .await
+        .unwrap();
+    ent.eva_v3_annuler_evaluation_for_actor(
+        w.etab,
+        w.direction,
+        DIR,
+        jour(),
+        maintenant(),
+        ds1,
+        &AnnulerEvaluationV3Body { version_attendue: version, motif: "sujet diffusé".into() },
+    )
+    .await
+    .unwrap();
+
+    let r = ent
+        .eva_v7_releve_for_actor(w.etab, parent, "parent", a, w.t1, jour())
+        .await
+        .unwrap();
+    let res = r
+        .matieres
+        .iter()
+        .flat_map(|m| &m.resultats)
+        .find(|x| x.evaluation_id == ds1)
+        .expect("l'évaluation annulée reste au relevé");
+    assert_eq!(res.statut, "note");
+    assert_eq!(res.valeur_m, None, "aucune note d'une évaluation annulée n'est montrée");
+    assert!(res.stats.is_none() && !res.revision_possible);
+    let texte = format!("{r:?}");
+    assert!(!texte.contains("sujet diffusé"), "ni le motif d'annulation : {texte}");
+}
+
+/// F3 (contre-revue V7) : un service annulé de la classe n'est pas une matière suivie (ni au projet, ni à la simulation).
+#[tokio::test]
+async fn f3_service_annule_hors_projet_et_simulation() {
+    let Some((ent, cast)) = labo().await else {
+        return;
+    };
+    let w = monde_v1(&ent, &cast).await;
+    let a = w.eleves_a[0];
+    let compte = compte_eleve(&ent, &w, a).await;
+    let latin = Uuid::new_v4();
+    sqlx::query("INSERT INTO ent_matiere (id, etablissement_id, code, libelle) VALUES ($1, $2, $3, 'Latin')")
+        .bind(latin)
+        .bind(w.etab)
+        .bind(format!("L{}", &latin.simple().to_string()[..6]))
+        .execute(ent.pool_verif())
+        .await
+        .unwrap();
+    let service = Uuid::new_v4();
+    sqlx::query(
+        "INSERT INTO ent_service_enseignement (id, etablissement_id, annee_id, prof_user_id, matiere_id, matiere_libelle, classe_id)
+         VALUES ($1, $2, $3, $4, $5, 'Latin', $6)",
+    )
+    .bind(service)
+    .bind(w.etab)
+    .bind(w.annee)
+    .bind(w.prof)
+    .bind(latin)
+    .bind(w.classe_a)
+    .execute(ent.pool_verif())
+    .await
+    .unwrap();
+    annuler_service(&ent, &w, service).await;
+
+    let p = ent.eva_v7_projet_for_actor(w.etab, compte, "eleve", a, w.t1, jour()).await.unwrap();
+    let mut matieres: Vec<Uuid> = p.coefficients.iter().map(|c| c.matiere_id).collect();
+    matieres.sort();
+    let mut attendu = vec![w.maths, w.francais];
+    attendu.sort();
+    assert_eq!(matieres, attendu, "l'option annulée n'est pas au projet");
+    est_refus(
+        ent.eva_v7_simuler_for_actor(
+            w.etab,
+            compte,
+            "eleve",
+            a,
+            jour(),
+            &SimulationBody { periode_id: w.t1, matiere_id: latin, valeur_m: 14_000, bareme_m: None, coef_m: None },
+        )
+        .await,
+    );
+}
+
+/// F2 (contre-revue V7) : l'auteur de la réponse (`repondue_par`) est interne et ne part pas dans l'export de la famille,
+/// comme `decide_par` de `eva_correction_demande`.
+#[test]
+fn f2_auteur_de_la_reponse_hors_export() {
+    let c = crate::registre_donnees::classer("eva_revision_demande").expect("table classée");
+    assert!(c.export_portabilite);
+    assert!(c.colonnes_hors_export.contains(&"repondue_par"), "{:?}", c.colonnes_hors_export);
+    assert!(!c.colonnes_hors_export.contains(&"message") && !c.colonnes_hors_export.contains(&"reponse"));
+}

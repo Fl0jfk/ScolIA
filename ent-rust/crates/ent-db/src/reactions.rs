@@ -650,9 +650,10 @@ async fn notifier_evaluations(tx: &mut PgConnection, evt: &EvenementDistribue) -
             else {
                 return Ok(());
             };
-            let row: Option<(Uuid, Uuid, String, String, Uuid, String)> = sqlx::query_as(
+            let row: Option<(Uuid, Uuid, String, String, Uuid, String, chrono::NaiveDate)> = sqlx::query_as(
                 r#"
-                SELECT r.eleve_id, ev.cours_id, ev.titre, COALESCE(m.libelle, 'Autre enseignement'), d.demandeur, d.etat
+                SELECT r.eleve_id, ev.cours_id, ev.titre, COALESCE(m.libelle, 'Autre enseignement'), d.demandeur, d.etat,
+                       ev.date_eval
                   FROM eva_revision_demande d
                   JOIN eva_resultat r ON r.id = d.resultat_id AND r.etablissement_id = d.etablissement_id
                   JOIN eva_evaluation ev ON ev.id = r.evaluation_id AND ev.etablissement_id = r.etablissement_id
@@ -666,19 +667,25 @@ async fn notifier_evaluations(tx: &mut PgConnection, evt: &EvenementDistribue) -
             .fetch_optional(&mut *tx)
             .await
             .map_err(|e| e.to_string())?;
-            let Some((eleve_id, cours_id, titre, matiere, demandeur, etat)) = row else {
+            let Some((eleve_id, cours_id, titre, matiere, demandeur, etat, date_eval)) = row else {
                 return Ok(());
             };
             if e.type_name == crate::evaluations_v7::types_v7::REVISION_DEMANDEE {
                 if etat != "ouverte" {
                     return Ok(());
                 }
+                // M4 : seuls les services en vigueur (ouverts ou clos) dont le titulaire est ENCORE sur le cours au jour de
+                // l'établissement (jamais avant la date de l'évaluation : une évaluation datée plus tard garde le
+                // titulaire de son jour) ; un professeur réaffecté ou parti n'est plus prévenu, un service vacant non
+                // plus. Le suppléant reste non prévenu (D-069 point 8 ; l'étendre est une décision du socle 8).
                 let profs: Vec<(Uuid,)> = sqlx::query_as(
-                    "SELECT DISTINCT prof_user_id FROM ent_service_enseignement
-                      WHERE etablissement_id = $1 AND cours_id = $2",
+                    "SELECT DISTINCT s.prof_user_id FROM ent_service_enseignement s
+                      WHERE s.etablissement_id = $1 AND s.cours_id = $2 AND s.etat IN ('ouvert', 'clos')
+                        AND ent_prof_sur_cours($1, $2, s.prof_user_id, GREATEST(ent_jour_etablissement($1), $3), false)",
                 )
                 .bind(etab)
                 .bind(cours_id)
+                .bind(date_eval)
                 .fetch_all(&mut *tx)
                 .await
                 .map_err(|e| e.to_string())?;

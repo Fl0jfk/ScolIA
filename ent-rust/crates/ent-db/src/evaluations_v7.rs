@@ -216,6 +216,29 @@ impl PgEnt {
         Ok(r)
     }
 
+    /// Demande de révision = échange écrit : pour un parent, le lien doit être COMMUNICANT (interdiction de
+    /// communication relue, D1 du socle 16), comme pour la messagerie et le carnet. Le relevé, « à venir » et le projet
+    /// ne sont pas des échanges et restent sur le lien actif (`eva_v7_acces_famille`).
+    async fn eva_v7_acces_echange(
+        &self,
+        etab: Uuid,
+        acteur: Uuid,
+        role: &str,
+        eleve: Uuid,
+    ) -> Result<Role, EntDbError> {
+        let r = self.eva_v7_acces_famille(etab, acteur, role, eleve).await?;
+        if r == Role::Parent
+            && self
+                .foyers
+                .lien_communicant(etab, acteur, eleve)
+                .await?
+                .is_none()
+        {
+            return Err(EntDbError::Forbidden);
+        }
+        Ok(r)
+    }
+
     // ───────────────────────── Relevé (EVA-159 à EVA-161, EVA-163, EVA-269) ─────────────────────────
 
     /// Relevé d'une période : résultats publiés, moyennes provisoires et leur explication, statistiques autorisées,
@@ -268,13 +291,15 @@ impl PgEnt {
             .collect::<Result<_, _>>()
             .map_err(db)?;
 
-        // Statistiques par évaluation : toutes les cases de l'évaluation publiée, passées au moteur, puis au seul
-        // filtre famille (`pour_famille`). Rien n'est calculé pour une évaluation annulée.
+        // Statistiques par évaluation : les cases des seuls élèves concernés (`eva_grille_eleves`, comme la grille V3 :
+        // même série que le professeur, R-V3 ; ni élève sorti du groupe, ni fiche absorbée comptée deux fois), passées
+        // au moteur, puis au seul filtre famille (`pour_famille`). Rien n'est calculé pour une évaluation annulée.
         let mut series: HashMap<Uuid, Vec<(StatutCalcul, Option<i64>)>> = HashMap::new();
         if !ids.is_empty() && regles.stats_familles {
             let toutes = sqlx::query(
-                "SELECT evaluation_id, statut, (valeur * 1000)::bigint AS valeur_m FROM eva_resultat
-                  WHERE etablissement_id = $1 AND evaluation_id = ANY($2)",
+                "SELECT r.evaluation_id, r.statut, (r.valeur * 1000)::bigint AS valeur_m FROM eva_resultat r
+                  WHERE r.etablissement_id = $1 AND r.evaluation_id = ANY($2)
+                    AND r.eleve_id IN (SELECT g.eleve_id FROM eva_grille_eleves($1, r.evaluation_id) g)",
             )
             .bind(etab)
             .bind(&ids)
@@ -340,7 +365,12 @@ impl PgEnt {
                     titre: l.try_get("titre").map_err(db)?,
                     date_eval: l.try_get("date_eval").map_err(db)?,
                     abreviation: st.map(|x| x.abreviation()).unwrap_or("").to_string(),
-                    valeur_m: if statut == "note" { l.try_get("valeur_m").map_err(db)? } else { None },
+                    // CE-40 : une évaluation annulée garde ses résultats mais n'en montre aucune valeur à la famille.
+                    valeur_m: if statut == "note" && !annulee {
+                        l.try_get("valeur_m").map_err(db)?
+                    } else {
+                        None
+                    },
                     statut,
                     bareme_m,
                     coef_m: l.try_get("coef_m").map_err(db)?,
@@ -608,7 +638,7 @@ impl PgEnt {
             "SELECT DISTINCT m.id, m.libelle
                FROM ent_service_enseignement se
                JOIN ent_matiere m ON m.id = se.matiere_id AND m.etablissement_id = se.etablissement_id
-              WHERE se.etablissement_id = $1 AND se.annee_id = $2
+              WHERE se.etablissement_id = $1 AND se.annee_id = $2 AND se.etat IN ('ouvert', 'clos')
                 AND (se.classe_id = $3
                      OR se.groupe_id IN (SELECT a.groupe_id FROM ent_affectation a
                                           WHERE a.etablissement_id = $1 AND a.eleve_id = $4 AND a.groupe_id IS NOT NULL
@@ -733,7 +763,7 @@ impl PgEnt {
         role: &str,
         b: &DemanderRevisionBody,
     ) -> Result<RevisionDto, EntDbError> {
-        let r = self.eva_v7_acces_famille(etab, acteur, role, b.eleve_id).await?;
+        let r = self.eva_v7_acces_echange(etab, acteur, role, b.eleve_id).await?;
         let message = controler_message_revision(&b.message).map_err(refus)?;
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
         // Le résultat de l'élève (fiche conservée d'abord) à une évaluation PUBLIÉE et ouverte ; sinon « introuvable »
@@ -838,7 +868,7 @@ impl PgEnt {
         role: &str,
         eleve: Uuid,
     ) -> Result<Vec<RevisionDto>, EntDbError> {
-        self.eva_v7_acces_famille(etab, acteur, role, eleve).await?;
+        self.eva_v7_acces_echange(etab, acteur, role, eleve).await?;
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
         let rows = sqlx::query(
             "SELECT d.id, r.evaluation_id, ev.titre, COALESCE(m.libelle, 'Autre enseignement') AS matiere_libelle,
@@ -932,8 +962,15 @@ impl PgEnt {
         let corriger = self
             .a_action_etablissement(etab, acteur, role, Action::NotesCorriger)
             .await?;
-        self.eva_v7_revisions_personnel(etab, acteur, corriger, jour, ouvertes_seulement, None)
-            .await
+        let mut v = self
+            .eva_v7_revisions_personnel(etab, acteur, corriger, jour, ouvertes_seulement, None)
+            .await?;
+        // M2 : l'élève protégé (socle 2) est retiré de la liste comme de la grille V3 ; la réponse le refuse déjà.
+        let profil = self.profil_champs(etab, acteur, role).await?;
+        let ids: Vec<Uuid> = v.iter().map(|x| x.eleve_id).collect();
+        let caches = self.proteges_caches(etab, role, &profil, &ids).await?;
+        v.retain(|x| !caches.contains(&x.eleve_id));
+        Ok(v)
     }
 
     async fn eva_v7_revisions_personnel(
