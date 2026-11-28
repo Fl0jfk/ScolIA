@@ -14,7 +14,8 @@
 -- Aucune fonction nouvelle (les déclencheurs réutilisent `ent_internat_i2_ajout_seul` et `ent_internat_sans_truncate`
 -- de 2824). Aucune colonne JSON (D-036), aucun BYTEA (E5), aucune donnée de santé (R-IT6). Additive et rejouable (E8).
 
-SET search_path = pg_catalog, public, pg_temp;
+-- Pas de `SET search_path` de session ici : il resterait posé sur la connexion du pool et ferait créer les tables des
+-- migrations suivantes dans `pg_catalog`. Les relations sont qualifiées `public.`.
 
 -- ───────────────────────── 1. Exercices de nuit (INT-197, R-IT28) ─────────────────────────
 CREATE TABLE IF NOT EXISTS public.ent_internat_exercice (
