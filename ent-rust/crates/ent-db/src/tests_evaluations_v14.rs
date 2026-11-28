@@ -681,3 +681,238 @@ async fn export_assiduite_borne_et_journalise() {
         .await
         .is_err());
 }
+
+/// (liste non vide, PDF lu, document du coffre lu) pour un parent.
+async fn lecture_parent(
+    ent: &PgEnt,
+    etab: Uuid,
+    parent: Uuid,
+    eleve: Uuid,
+    bulletin: Uuid,
+    document: Uuid,
+) -> (bool, bool, bool) {
+    let liste = ent
+        .eva_v14_bulletins_eleve_for_actor(etab, parent, "parent", eleve)
+        .await
+        .unwrap();
+    let fichier = ent
+        .eva_v14_pdf_for_actor(etab, parent, "parent", bulletin)
+        .await;
+    let coffre = ent
+        .telecharger_document_bytes_for_actor(etab, parent, "parent", document)
+        .await;
+    (!liste.is_empty(), fichier.is_ok(), coffre.is_ok())
+}
+
+/// R-V43, contre-revue E1 et M5 : une interdiction de communication en cours écarte le responsable de l'avis **et** de la
+/// lecture (liste, PDF, coffre) ; levée, elle rend l'accès sans nouvel avis. Un lien suspendu, puis un lien clos (date de
+/// fin passée), ferment aussi la lecture.
+#[tokio::test]
+async fn interdiction_suspension_et_fin_de_lien_ferment_la_lecture() {
+    let Some((ent, cast)) = labo().await else {
+        return eprintln!("skip: ENT_DATABASE_URL");
+    };
+    let m = monde(&ent, &cast).await;
+    let (etab, dir, lea) = (m.etab, cast.direction.user_id, cast.parent_lea.user_id);
+    let hannah = m.eleves[0];
+    let j = jour(&ent, &m).await;
+    let l = lot(&ent, &cast, &m).await;
+    let b = deposer(
+        &ent,
+        &cast,
+        &m,
+        l,
+        depot("2NDE_111111111aa_ABBOTT.pdf"),
+        "h-interdit",
+    )
+    .await;
+    assert_eq!(b.statut, "rapproche");
+    // Ordonnance de protection : aucune communication avec Léa, sans toucher aux drapeaux de son lien.
+    let interdiction = Uuid::new_v4();
+    let posee = sqlx::query(
+        "INSERT INTO ent_eleve_interdiction (id, etablissement_id, eleve_id, personne_id, objet, fondement, consigne, du,
+                                             decide_par)
+         SELECT $1, $2, $3, l.personne_id, ARRAY['communication'], 'ordonnance_protection', 'aucune communication',
+                ent_aujourdhui_etab($2), $5
+           FROM ent_eleve_lien l WHERE l.etablissement_id = $2 AND l.eleve_id = $3 AND l.user_id = $4",
+    )
+    .bind(interdiction)
+    .bind(etab)
+    .bind(hannah)
+    .bind(lea)
+    .bind(dir)
+    .execute(ent.pool_verif())
+    .await
+    .unwrap();
+    assert_eq!(posee.rows_affected(), 1);
+    let avant = notifs(&ent, etab, lea).await;
+    let r = ent
+        .eva_v14_distribuer_for_actor(etab, dir, DIR, j, l)
+        .await
+        .unwrap();
+    assert_eq!(
+        (r.distribues, r.destinataires),
+        (1, 0),
+        "Léa n'est pas destinataire"
+    );
+    distribuer_outbox(&ent, etab).await;
+    assert_eq!(notifs(&ent, etab, lea).await, avant, "aucun avis à Léa");
+    let (document,): (Uuid,) =
+        sqlx::query_as("SELECT document_id FROM eva_tiers_bulletin WHERE id = $1")
+            .bind(b.id)
+            .fetch_one(ent.pool_verif())
+            .await
+            .unwrap();
+    assert_eq!(
+        lecture_parent(&ent, etab, lea, hannah, b.id, document).await,
+        (false, false, false),
+        "interdiction : rien en liste, rien au PDF, rien au coffre"
+    );
+    assert!(matches!(
+        ent.eva_v14_pdf_for_actor(etab, lea, "parent", b.id).await,
+        Err(EntDbError::Domain(domain_eleve::DomainError::NotFound))
+    ));
+    // Levée : Léa lit de nouveau, sans nouvel avis.
+    sqlx::query("UPDATE ent_eleve_interdiction SET levee_le = now(), levee_par = $2 WHERE id = $1")
+        .bind(interdiction)
+        .bind(dir)
+        .execute(ent.pool_verif())
+        .await
+        .unwrap();
+    assert_eq!(
+        lecture_parent(&ent, etab, lea, hannah, b.id, document).await,
+        (true, true, true),
+        "interdiction levée"
+    );
+    distribuer_outbox(&ent, etab).await;
+    assert_eq!(notifs(&ent, etab, lea).await, avant);
+    // Lien suspendu (décision), puis rétabli.
+    let lien = |set: &'static str| {
+        let pool = ent.pool_verif().clone();
+        async move {
+            sqlx::query(&format!(
+                "UPDATE ent_eleve_lien SET {set} WHERE etablissement_id = $1 AND eleve_id = $2 AND user_id = $3"
+            ))
+            .bind(etab)
+            .bind(hannah)
+            .bind(lea)
+            .execute(&pool)
+            .await
+            .unwrap();
+        }
+    };
+    lien("suspendu_le = now(), suspension_motif = 'décision de justice'").await;
+    assert_eq!(
+        lecture_parent(&ent, etab, lea, hannah, b.id, document).await,
+        (false, false, false),
+        "lien suspendu"
+    );
+    lien("suspendu_le = NULL, suspension_motif = NULL").await;
+    assert_eq!(
+        lecture_parent(&ent, etab, lea, hannah, b.id, document).await,
+        (true, true, true)
+    );
+    // Lien clos : date de fin passée.
+    lien("date_debut = NULL, date_fin = ent_aujourdhui_etab(etablissement_id) - 1").await;
+    assert_eq!(
+        lecture_parent(&ent, etab, lea, hannah, b.id, document).await,
+        (false, false, false),
+        "lien clos"
+    );
+}
+
+/// Contre-revue M3 : un INE qui désigne Hannah, accompagné du nom et du prénom de Susan, ne rapproche rien (ni par l'INE
+/// ni par l'identité) : le fichier reste « à rapprocher ». Le même INE avec l'identité de Hannah rapproche.
+#[tokio::test]
+async fn ine_contredit_par_l_identite_reste_a_rapprocher() {
+    let Some((ent, cast)) = labo().await else {
+        return eprintln!("skip: ENT_DATABASE_URL");
+    };
+    let m = monde(&ent, &cast).await;
+    let hannah = m.eleves[0];
+    let l = lot(&ent, &cast, &m).await;
+    let mut d = depot("hannah-ou-susan.pdf");
+    d.ine = Some("111111111AA".into());
+    d.nom = Some("BONES".into());
+    d.prenom = Some("Susan".into());
+    let b = deposer(&ent, &cast, &m, l, d, "ine-contredit").await;
+    assert_eq!((b.statut.as_str(), b.eleve_id), ("a_rapprocher", None));
+    let mut d = depot("hannah.pdf");
+    d.ine = Some("111111111AA".into());
+    d.nom = Some("Abbott".into());
+    d.prenom = Some("HANNAH".into());
+    let b = deposer(&ent, &cast, &m, l, d, "ine-concorde").await;
+    assert_eq!(
+        (b.statut.as_str(), b.eleve_id, b.rapprochement.as_deref()),
+        ("rapproche", Some(hannah), Some("ine"))
+    );
+}
+
+/// Contre-revue M4 : un bulletin « rapproché » d'une fiche absorbée depuis (fusion) ne part pas ; la liste de la fiche
+/// conservée montre les bulletins distribués des fiches absorbées dans elle.
+#[tokio::test]
+async fn fusion_fiche_absorbee_non_distribuee_et_liste_suit_la_fusion() {
+    let Some((ent, cast)) = labo().await else {
+        return eprintln!("skip: ENT_DATABASE_URL");
+    };
+    let m = monde(&ent, &cast).await;
+    let (etab, dir, adm) = (m.etab, cast.direction.user_id, cast.administratif.user_id);
+    let (hannah, susan, michael) = (m.eleves[0], m.eleves[1], m.eleves[2]);
+    let j = jour(&ent, &m).await;
+    let l1 = lot(&ent, &cast, &m).await;
+    let b_h = deposer(&ent, &cast, &m, l1, depot("111111111AA.pdf"), "fusion-h").await;
+    assert_eq!(b_h.eleve_id, Some(hannah));
+    let r = ent
+        .eva_v14_distribuer_for_actor(etab, dir, DIR, j, l1)
+        .await
+        .unwrap();
+    assert_eq!(r.distribues, 1);
+    let l2 = lot(&ent, &cast, &m).await;
+    let b_m = deposer(&ent, &cast, &m, l2, depot("corner.pdf"), "fusion-m").await;
+    ent.eva_v14_rapprocher_for_actor(
+        etab,
+        adm,
+        ADM,
+        b_m.id,
+        &RapprocherBulletinBody { eleve_id: michael },
+    )
+    .await
+    .unwrap();
+    // Fusion : Hannah et Michael absorbés dans Susan (marque du socle 2).
+    for absorbe in [hannah, michael] {
+        sqlx::query(
+            "UPDATE ent_eleve SET fusionne_dans = $3 WHERE etablissement_id = $1 AND id = $2",
+        )
+        .bind(etab)
+        .bind(absorbe)
+        .bind(susan)
+        .execute(ent.pool_verif())
+        .await
+        .unwrap();
+    }
+    let r = ent
+        .eva_v14_distribuer_for_actor(etab, dir, DIR, j, l2)
+        .await
+        .unwrap();
+    assert_eq!(
+        r.distribues, 0,
+        "la fiche de Michael est absorbée : rien ne part"
+    );
+    let (statut,): (String,) =
+        sqlx::query_as("SELECT statut FROM eva_tiers_bulletin WHERE id = $1")
+            .bind(b_m.id)
+            .fetch_one(ent.pool_verif())
+            .await
+            .unwrap();
+    assert_eq!(statut, "rapproche", "à rapprocher de nouveau vers Susan");
+    let liste = ent
+        .eva_v14_bulletins_eleve_for_actor(etab, dir, DIR, susan)
+        .await
+        .unwrap();
+    assert_eq!(
+        liste.len(),
+        1,
+        "le bulletin distribué de la fiche absorbée suit l'élève conservé"
+    );
+    assert_eq!(liste[0].id, b_h.id);
+}

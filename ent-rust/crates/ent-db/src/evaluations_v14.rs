@@ -58,6 +58,10 @@ pub const MAX_FICHIERS_LOT: i64 = 2000;
 
 const SANS_ACCES: &str = "aucun droit sur les bulletins du logiciel tiers";
 
+/// Préfixe du code du document rangé au coffre pour un bulletin du logiciel tiers (`BULLETIN_TIERS_{période}`). Le coffre
+/// s'en sert pour relire, en plus, le lien communicant du responsable (R-V43, contre-revue E1).
+pub(crate) const PREFIXE_CODE_DOCUMENT: &str = "BULLETIN_TIERS_";
+
 fn empreinte(octets: &[u8]) -> String {
     Sha256::digest(octets)
         .iter()
@@ -323,6 +327,26 @@ impl PgEnt {
         })
     }
 
+    /// Lecture d'un bulletin du logiciel tiers (liste, PDF) : un parent doit avoir un lien **communicant** (actif, hors
+    /// interdiction de communication en cours) avec « voir les notes », la règle même qui choisit les destinataires
+    /// (R-V43, contre-revue E1) ; l'élève et le personnel suivent `actor_can_read_notes`.
+    async fn v14_peut_lire(
+        &self,
+        etab: Uuid,
+        acteur: Uuid,
+        role: &str,
+        eleve: Uuid,
+    ) -> Result<bool, EntDbError> {
+        if Role::parse(role) == Some(Role::Parent) {
+            return Ok(self
+                .foyers
+                .lien_communicant(etab, acteur, eleve)
+                .await?
+                .is_some_and(|(l, _)| l.peut_voir_notes));
+        }
+        self.actor_can_read_notes(etab, acteur, role, eleve).await
+    }
+
     // ───────────────────────────── EVA-234 : dépôt et rapprochement ─────────────────────────────
 
     /// Ouvre un dépôt pour une période déjà commencée.
@@ -507,6 +531,25 @@ impl PgEnt {
             .await
             .map_err(db)?;
             if let [(id, _)] = v.as_slice() {
+                // Contre-revue M3 : une identité annoncée qui contredit l'élève de cet INE (nom et prénom, ou date de
+                // naissance) : rien n'est deviné, le fichier reste « à rapprocher ».
+                let (concorde,): (bool,) = sqlx::query_as(
+                    "SELECT COALESCE(($2::text IS NULL OR $3::text IS NULL
+                                      OR e.cle_recherche = ent_cle_recherche($2 || ' ' || $3))
+                                 AND ($4::date IS NULL OR e.date_naissance IS NULL OR e.date_naissance = $4), false)
+                       FROM ent_eleve e WHERE e.etablissement_id = $1 AND e.id = $5",
+                )
+                .bind(etab)
+                .bind(nom)
+                .bind(prenom)
+                .bind(naissance)
+                .bind(*id)
+                .fetch_one(&mut *c)
+                .await
+                .map_err(db)?;
+                if !concorde {
+                    return Ok(None);
+                }
                 trouve = Some((*id, "ine"));
             }
         }
@@ -882,11 +925,13 @@ impl PgEnt {
         if jour < p.debut {
             return Err(conflit("la période n'a pas commencé : rien à distribuer"));
         }
+        // Contre-revue M4 : un bulletin rapproché d'une fiche absorbée depuis (fusion) ne part pas ; il reste
+        // « rapproché », à rapprocher de nouveau vers la fiche conservée.
         let a_partir: Vec<(Uuid, Uuid, String, String, String)> = sqlx::query_as(
             "SELECT b.id, b.eleve_id, b.storage_key, e.nom, e.prenom
                FROM eva_tiers_bulletin b
                JOIN ent_eleve e ON e.id = b.eleve_id AND e.etablissement_id = b.etablissement_id
-              WHERE b.etablissement_id = $1 AND b.lot_id = $2 AND b.statut = 'rapproche'
+              WHERE b.etablissement_id = $1 AND b.lot_id = $2 AND b.statut = 'rapproche' AND e.fusionne_dans IS NULL
               ORDER BY e.nom, e.prenom, b.id
               FOR UPDATE OF b",
         )
@@ -980,7 +1025,7 @@ impl PgEnt {
             .bind(etab)
             .bind(eleve)
             .bind(format!("Bulletin {}", p.libelle))
-            .bind(format!("BULLETIN_TIERS_{}", p.code))
+            .bind(format!("{PREFIXE_CODE_DOCUMENT}{}", p.code))
             .bind(&cle)
             .bind(acteur)
             .execute(&mut *tx)
@@ -1133,17 +1178,20 @@ impl PgEnt {
         role: &str,
         eleve: Uuid,
     ) -> Result<Vec<BulletinTiersFamilleDto>, EntDbError> {
-        if !self.actor_can_read_notes(etab, acteur, role, eleve).await? {
+        // Contre-revue E1 : un parent lit sous le lien communicant (interdiction de communication relue).
+        if !self.v14_peut_lire(etab, acteur, role, eleve).await? {
             if Role::parse(role).is_some_and(|r| r.is_staff()) {
                 return Err(EntDbError::Forbidden);
             }
             return Ok(Vec::new());
         }
+        // Contre-revue M4 : la liste suit la fusion (fiches absorbées dans celle-ci, `eva_fiches_de_l_eleve`).
         let rows: Vec<(Uuid, Uuid, String, chrono::DateTime<chrono::Utc>, Uuid)> = sqlx::query_as(
             "SELECT b.id, b.periode_id, p.libelle, b.distribue_le, b.document_id
                FROM eva_tiers_bulletin b
                JOIN ent_periode p ON p.id = b.periode_id AND p.etablissement_id = b.etablissement_id
-              WHERE b.etablissement_id = $1 AND b.eleve_id = $2 AND b.statut = 'distribue'
+              WHERE b.etablissement_id = $1 AND b.eleve_id IN (SELECT eva_fiches_de_l_eleve($1, $2))
+                AND b.statut = 'distribue'
               ORDER BY p.date_debut DESC, b.distribue_le DESC",
         )
         .bind(etab)
@@ -1191,7 +1239,7 @@ impl PgEnt {
         let Some((Some(eleve), statut, cle, sha, code)) = r else {
             return Err(introuvable());
         };
-        if statut != "distribue" || !self.actor_can_read_notes(etab, acteur, role, eleve).await? {
+        if statut != "distribue" || !self.v14_peut_lire(etab, acteur, role, eleve).await? {
             return Err(if staff && statut == "distribue" {
                 EntDbError::Forbidden
             } else {

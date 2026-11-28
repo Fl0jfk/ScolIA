@@ -128,6 +128,8 @@ async fn deposer(
     Json(b): Json<DeposerBulletinTiersBody>,
 ) -> Res<(StatusCode, Json<BulletinTiersDto>)> {
     // Le droit est vérifié par le service AVANT toute écriture ; le décodage ne fait que préparer les octets.
+    // Contre-revue F8 : la famille et l'élève sont refusés avant le décodage (rien à préparer pour eux).
+    session.require_staff()?;
     let contenu = base64::engine::general_purpose::STANDARD
         .decode(b.contenu_base64.trim())
         .map_err(|_| {

@@ -3228,6 +3228,10 @@ fn evaluations_v14_famille_et_eleve_recoivent_403_sur_les_routes_du_personnel() 
             assert_eq!((r.statut.as_u16(), r.texte.as_str()), (200, "[]"), "{a:?} : liste vide, aucun oracle");
             let r = m.appel("GET", &format!("/eva/v14/bulletins/{id}/pdf"), Some(m.jeton(a)), None).await;
             assert_eq!(r.statut.as_u16(), 404, "{a:?} : bulletin inconnu");
+            // Contre-revue F8 : la famille est refusée avant le décodage du corps (un base64 invalide ne donne pas 400).
+            let invalide = json!({"nom_fichier": "b.pdf", "contenu_base64": "pas du base64 !"});
+            let r = m.appel("POST", &format!("/eva/v14/lots/{id}/fichiers"), Some(m.jeton(a)), Some(&invalide)).await;
+            assert_eq!(r.statut.as_u16(), 403, "{a:?} : refus avant décodage : {}", r.texte);
         }
     });
 }
