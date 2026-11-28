@@ -1361,6 +1361,12 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("rep_proposition_raison", "mise_en_service", Portee::Etablissement).exc(Exception::SansHorodatage, "ligne fille de `rep_proposition` (la date de la proposition y est portée)"),
     t("rep_refus", "mise_en_service", Portee::Etablissement),
     t("rep_synonyme", "mise_en_service", Portee::Etablissement),
+    // Socle 27, palier G9 (migration 715) : AIPD, questionnaire, revue annuelle. Aucune neutralisation à la
+    // restauration (déclarations et constats datés, rien n'est envoyé). Le compte qui rédige ou valide est une
+    // donnée personnelle (personnel de l'établissement).
+    t("rgp_aipd", "conformite", Portee::Etablissement).perso(),
+    t("rgp_aipd_critere", "conformite", Portee::Etablissement),
+    t("rgp_aipd_traitement", "conformite", Portee::Etablissement).perso(),
     // Socle 27, lot G3a (migration 2544) : guichet des demandes de droits. Catégorie de conservation
     // `rgpd.demande` (clôture + 60 mois, `conservation.rs`). Neutralisation à la restauration : AUCUNE —
     // une demande restaurée est vraie (elle a bien été reçue) et son délai légal court depuis sa réception ;
@@ -1379,6 +1385,9 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("rgp_ecart", "conformite", Portee::Etablissement),
     t("rgp_gouvernance", "conformite", Portee::Etablissement).perso(),
     t("rgp_mention", "conformite", Portee::Etablissement),
+    t("rgp_questionnaire_reponse", "conformite", Portee::Etablissement).perso(),
+    t("rgp_revue_annuelle", "conformite", Portee::Etablissement).perso(),
+    t("rgp_revue_annuelle_point", "conformite", Portee::Etablissement),
     t("rgp_soustraitant", "conformite", Portee::Technique),
     t("rgp_soustraitant_annonce", "conformite", Portee::Technique),
     t("rgp_soustraitant_donnee", "conformite", Portee::Technique).exc(Exception::SansHorodatage, "table de liaison de plateforme (clé composite) : l'horodatage est porté par `rgp_soustraitant`"),

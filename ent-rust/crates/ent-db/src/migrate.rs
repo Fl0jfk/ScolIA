@@ -616,6 +616,11 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // échec du contrôle d'existence d'un avis (faible 3 de la contre-revue E1 passe 5). 482 à 494 sont versées et ne changent
     // pas (règle 25). Aucune fonction. `MIGRATION_TAG` inchangé.
     m!("495_msg_controle_echec_depuis"),
+    // Socle 27, palier G9 (715, numéro attribué par le coordinateur ; **fin de tableau**, règle 38) : questionnaire
+    // pré-rempli, AIPD assistée (versions, critères, fiches liées), revue annuelle. 2540 à 2544 sont versées et ne
+    // changent pas (règle 25) ; ses fonctions portent leur `search_path` et qualifient leurs relations `public.`.
+    // `MIGRATION_TAG` inchangé.
+    m!("715_rgpd_g9_aipd_questionnaire"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
