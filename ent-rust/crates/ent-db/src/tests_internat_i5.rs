@@ -15,16 +15,19 @@
 //! | INT-198 (obligations, rappel une seule fois) | `exercices_a_faire_et_rappels_uniques` |
 //! | INT-127, INT-215 (fiche de nuit, santé non gérée, interdits sans motif) | `fiche_nuit_*` |
 //! | Gardes SQL (ajout seul, TRUNCATE) | `gardes_sql_exercices` |
+//! | Contre-revue : E1 (troncature dite), M1 (deux bâtiments, écart signé), M2 (protégé masqué sur le papier), M3 (interdiction du lendemain), M7 (sans chambre) | `c1_*`, `c2_*`, `c3_*`, `c4_*`, `c7_*` |
 
 use super::tests_internat_i2::{
-    banc, classes_des_deux_zones, eleve_fixe, est_interdit, nuit_dst, refus_de, soir, Banc, CPE,
+    alea, banc, classes_des_deux_zones, eleve_fixe, est_interdit, heberger, nuit_dst, refus_de,
+    soir, utc, Banc, CPE, DIR,
 };
 use super::tests_internat_i4::{personnel_avec, personnel_portee, PROF};
 use super::*;
 use chrono::{DateTime, Duration, NaiveDate, Utc};
 use domain_eleve::DomainError;
 use ent_auth::{Action, Portee};
-use ent_types::internat_nuit::RetraitSaisieDto;
+use ent_types::internat::{ChambreSaisieDto, ZoneSaisieDto};
+use ent_types::internat_nuit::{NuitExceptionnelleSaisieDto, RetraitSaisieDto};
 use ent_types::internat_securite::*;
 use uuid::Uuid;
 
@@ -292,9 +295,10 @@ async fn ppms_identifiants_par_zone() {
         .unwrap();
     let za = zones.iter().find(|z| z.zone_id == Some(b.zone_a)).unwrap();
     assert_eq!(za.presents, vec![b.a[0]]);
-    // À l'infirmerie : ni présent dans les chambres, ni à chercher.
+    // À l'infirmerie : ni présent dans les chambres, ni à chercher, mais rendu à part (M4, C5).
     assert_eq!(za.a_chercher.len(), 2);
     assert!(!za.a_chercher.contains(&b.a[1]));
+    assert_eq!(za.infirmerie, vec![b.a[1]]);
     let zb = zones.iter().find(|z| z.zone_id == Some(b.zone_b)).unwrap();
     assert_eq!(zb.a_chercher, vec![b.b[1]]);
     let evts = b.evenements("internat.presents_produits").await;
@@ -323,6 +327,13 @@ async fn pdf_prevus_a_detruire_et_sans_sante() {
             .join(" ")
     );
     assert!(tout.contains("À détruire le 29/03/2026"), "{tout}");
+    // M5 (C6) : le papier, seul support en panne, porte les numéros d'urgence.
+    assert!(
+        tout.contains("15 (SAMU)") && tout.contains("18 (pompiers)") && tout.contains("112"),
+        "{tout}"
+    );
+    // Le CPE a la portée établissement : aucune mention de liste limitée.
+    assert!(!tout.contains("Liste limitée"), "{tout}");
     assert!(
         tout.contains("6 interne(s) attendu(s)")
             || tout.contains("5 interne(s) attendu(s), 1 excusé(s)"),
@@ -812,4 +823,354 @@ async fn gardes_sql_exercices() {
             .is_err(),
         "TRUNCATE interdit"
     );
+}
+
+// ───────────────────────── Correctifs de la contre-revue (C1 à C7) ─────────────────────────
+
+/// Second bâtiment d'hébergement (une aile, une chambre) avec `n` internes hébergés.
+async fn second_batiment(b: &Banc, n: usize) -> (Uuid, Vec<Uuid>) {
+    let pool = b.ent.pool_verif();
+    let site: Uuid = sqlx::query_scalar(
+        "SELECT site_id FROM ent_batiment WHERE etablissement_id = $1 AND id = $2",
+    )
+    .bind(b.etab)
+    .bind(b.batiment)
+    .fetch_one(pool)
+    .await
+    .unwrap();
+    let batiment = Uuid::new_v4();
+    sqlx::query("INSERT INTO ent_batiment (id, etablissement_id, site_id, code, libelle) VALUES ($1,$2,$3,$4,'Bâtiment deux')")
+        .bind(batiment)
+        .bind(b.etab)
+        .bind(site)
+        .bind(format!("B{}", alea()))
+        .execute(pool)
+        .await
+        .unwrap();
+    let z = b
+        .ent
+        .creer_zone_internat_for_actor(
+            b.etab,
+            b.cpe,
+            CPE,
+            &ZoneSaisieDto {
+                batiment_id: batiment,
+                code: format!("Z9{}", alea()),
+                libelle: "Aile C".into(),
+                public: "garcons".into(),
+                ordre: Some(2),
+            },
+        )
+        .await
+        .unwrap();
+    let c = b
+        .ent
+        .creer_chambre_etendue_for_actor(
+            b.etab,
+            b.cpe,
+            CPE,
+            &ChambreSaisieDto {
+                zone_id: Some(z.id),
+                batiment: "B2".into(),
+                etage: 1,
+                code: format!("C9{}", alea()),
+                capacite: 4,
+                public: "garcons".into(),
+                accessible_pmr: false,
+                douche: false,
+                lavabo: false,
+                bureau: false,
+                notes_entretien: None,
+            },
+        )
+        .await
+        .unwrap();
+    let lits = b
+        .ent
+        .lister_lits_internat_for_actor(b.etab, b.cpe, CPE, c.id)
+        .await
+        .unwrap();
+    let mut eleves = Vec::new();
+    for lit in lits.iter().take(n) {
+        let e = eleve_fixe(&b.ent, b.etab, "Gabin").await;
+        heberger(b, e, c.id, Some(lit.id)).await;
+        eleves.push(e);
+    }
+    assert_eq!(eleves.len(), n, "lits du second bâtiment");
+    (batiment, eleves)
+}
+
+/// E1 (C1) : une liste limitée à la portée le dit — compteur des internes hors portée (sans nom), à l'écran et sur le
+/// papier. Les couverts hors portée ne sont pas comptés à l'écran (on ne les cherche pas).
+#[tokio::test]
+async fn c1_portee_restreinte_compte_les_hors_portee() {
+    let Some(b) = banc().await else { return };
+    let classes = classes_des_deux_zones(&b).await;
+    retirer(&b, b.b[0], "absence_annoncee").await;
+    let surveillant = personnel_portee(
+        &b,
+        &[Action::InternatSecurite],
+        Portee::Designes,
+        vec![classes[0]],
+    )
+    .await;
+    let p = b
+        .ent
+        .presents_nuit_a(b.etab, surveillant, "personnel", Some(b.batiment), soir(5))
+        .await
+        .unwrap();
+    assert!(p.portee_restreinte);
+    // Zone B : b[1] attendu non pointé (à chercher) hors portée ; b[0] couvert, non compté.
+    assert_eq!(p.hors_portee, 1);
+    assert_eq!((p.a_chercher, p.zones.len()), (4, 1));
+    assert_eq!(
+        p.zones[0].hors_portee, 0,
+        "zone A : tout est dans la portée"
+    );
+    let json = serde_json::to_string(&p).unwrap();
+    assert!(
+        !json.contains(&b.b[1].to_string()),
+        "aucun identifiant hors portée"
+    );
+    // Le CPE (portée établissement) : liste complète, rien hors portée.
+    let complet = b
+        .ent
+        .presents_nuit_a(b.etab, b.cpe, CPE, Some(b.batiment), soir(6))
+        .await
+        .unwrap();
+    assert!(!complet.portee_restreinte);
+    assert_eq!(complet.hors_portee, 0);
+    // Le papier dit la troncature : deux internes du bâtiment (un attendu, un excusé) n'y figurent pas.
+    let (c, _, _) = b
+        .ent
+        .contenu_presents_prevus_a(b.etab, surveillant, "personnel", Some(b.batiment), soir(7))
+        .await
+        .unwrap();
+    let intro = c.intro.join(" ");
+    assert!(
+        intro.contains("Liste limitée à votre portée : 2 interne(s)"),
+        "{intro}"
+    );
+}
+
+/// M1 (C2) : un rassemblement de tout l'internat ne compte, pour un bâtiment, que les élèves de ce bâtiment ; l'écart
+/// n'est plus ramené à zéro.
+#[tokio::test]
+async fn c2_rassemblement_compte_le_seul_batiment_et_ecart_signe() {
+    let Some(b) = banc().await else { return };
+    let (bat2, c) = second_batiment(&b, 3).await;
+    let mut marques: Vec<(Uuid, &str)> = vec![
+        (b.a[0], "present"),
+        (b.a[1], "present"),
+        (b.a[2], "present"),
+        (b.a[3], "absent"),
+        (b.b[0], "present"),
+        (b.b[1], "present"),
+    ];
+    marques.extend(c.iter().map(|e| (*e, "present")));
+    let appel = rassemblement(&b, &marques, 0).await;
+    let exercice = |batiment: Uuid, appel_id: Option<Uuid>, presents: Option<i32>| {
+        let b = &b;
+        async move {
+            b.ent
+                .enregistrer_exercice_a(
+                    b.etab,
+                    b.cpe,
+                    CPE,
+                    &ExerciceSaisieDto {
+                        batiment_id: batiment,
+                        appel_id,
+                        presents_comptes: presents,
+                        ..saisie(b, soir(15))
+                    },
+                    soir(20),
+                )
+                .await
+                .unwrap()
+        }
+    };
+    // Bâtiment du banc : 6 attendus, 5 retrouvés (les 3 du second bâtiment ne comptent pas) : un élève manque.
+    let x = exercice(b.batiment, Some(appel), None).await;
+    assert_eq!(
+        (x.attendus, x.presents_comptes, x.ecart),
+        (Some(6), Some(5), Some(1))
+    );
+    let y = exercice(bat2, Some(appel), None).await;
+    assert_eq!(
+        (y.attendus, y.presents_comptes, y.ecart),
+        (Some(3), Some(3), Some(0))
+    );
+    // Plus de présents comptés que d'attendus : l'écart négatif reste visible (comptage incohérent).
+    let z = exercice(b.batiment, None, Some(8)).await;
+    assert_eq!(z.ecart, Some(-2));
+}
+
+/// M2 (C3) : sur la liste imprimée, un élève protégé n'est jamais nommé, même quand l'imprimeur (la direction) voit son
+/// nom à l'écran.
+#[tokio::test]
+async fn c3_pdf_masque_tout_eleve_protege() {
+    let Some(b) = banc().await else { return };
+    b.ent
+        .poser_confidentialite_a(
+            DIR,
+            crate::eleve_confidentialite::PoserConfidentialite {
+                etablissement_id: b.etab,
+                eleve_id: b.a[0],
+                motif: "décision de justice".into(),
+                mesures: vec![],
+                du: NaiveDate::from_ymd_opt(2026, 1, 1),
+                au: None,
+                acteur: b.dir,
+            },
+            utc(2026, 3, 1, 10, 0),
+        )
+        .await
+        .unwrap();
+    let nom: String =
+        sqlx::query_scalar("SELECT nom FROM ent_eleve WHERE etablissement_id = $1 AND id = $2")
+            .bind(b.etab)
+            .bind(b.a[0])
+            .fetch_one(b.ent.pool_verif())
+            .await
+            .unwrap();
+    // La direction voit le nom à l'écran (c'est le cas que le papier doit couvrir).
+    let ecran = b
+        .ent
+        .presents_nuit_a(b.etab, b.dir, DIR, None, soir(0))
+        .await
+        .unwrap();
+    let l = ligne(&ecran, b.a[0]);
+    assert!(
+        l.protege && l.nom.is_some(),
+        "la direction voit le nom à l'écran"
+    );
+    let (c, _, _) = b
+        .ent
+        .contenu_presents_prevus_a(b.etab, b.dir, DIR, None, soir(1))
+        .await
+        .unwrap();
+    let cellules: Vec<&Vec<String>> = c
+        .lignes
+        .iter()
+        .filter(|(_, gras)| !*gras)
+        .map(|(l, _)| l)
+        .collect();
+    assert!(
+        cellules.iter().all(|l| !l.join(" ").contains(&nom)),
+        "élève protégé nommé sur le papier"
+    );
+    // Retrouvé par son lit : une ligne « Élève protégé » avec chambre et lit.
+    let masquee = cellules
+        .iter()
+        .find(|l| l[2] == "Élève protégé")
+        .expect("ligne « Élève protégé »");
+    assert!(masquee[0] != "—" && masquee[1] != "—", "{masquee:?}");
+}
+
+/// M3 (C4) : une interdiction qui prend effet le lendemain du soir figure sur la fiche dès la nuit (lue à 7 h, au départ
+/// du matin) ; celle du surlendemain, non.
+#[tokio::test]
+async fn c4_interdiction_du_lendemain_sur_la_fiche_de_nuit() {
+    let Some(b) = banc().await else { return };
+    for (libelle, du) in [
+        ("Oncle Firmin", "2026-03-29"),
+        ("Tante Ursule", "2026-03-30"),
+    ] {
+        sqlx::query(
+            "INSERT INTO ent_eleve_interdiction (id, etablissement_id, eleve_id, personne_libelle, objet, fondement, \
+                motif_scelle, consigne, du, decide_par) \
+             VALUES ($1, $2, $3, $4, ARRAY['remise']::text[], 'decision_justice', 'MOTIF SECRET', \
+                'Ne pas remettre', $5::date, $6)",
+        )
+        .bind(Uuid::new_v4())
+        .bind(b.etab)
+        .bind(b.a[0])
+        .bind(libelle)
+        .bind(du)
+        .bind(b.dir)
+        .execute(b.ent.pool_verif())
+        .await
+        .unwrap();
+    }
+    // Dimanche 29 mars, 7 h à Paris (UTC+2 après le changement d'heure) : encore la nuit du 28.
+    let f = b
+        .ent
+        .fiche_nuit_a(b.etab, b.cpe, CPE, b.a[0], utc(2026, 3, 29, 5, 0))
+        .await
+        .unwrap();
+    assert_eq!(f.nuit, nuit_dst());
+    let libelles: Vec<&str> = f
+        .ne_pas_laisser_sortir_avec
+        .iter()
+        .map(|i| i.libelle.as_str())
+        .collect();
+    assert_eq!(libelles, vec!["Oncle Firmin"]);
+}
+
+/// M7 (C7) : l'interne d'une nuit sans chambre figure sur la liste filtrée par bâtiment (« sans chambre connue ») ; les
+/// attendus d'un exercice du bâtiment restent ceux du bâtiment strict.
+#[tokio::test]
+async fn c7_sans_chambre_garde_au_filtre_de_batiment() {
+    let Some(b) = banc().await else { return };
+    let invite = eleve_fixe(&b.ent, b.etab, "Invité").await;
+    b.ent
+        .poser_nuit_exceptionnelle_a(
+            b.etab,
+            b.cpe,
+            CPE,
+            &NuitExceptionnelleSaisieDto {
+                eleve_id: invite,
+                nuit: nuit_dst(),
+                motif_code: "examen".into(),
+            },
+            soir(0),
+        )
+        .await
+        .unwrap();
+    let p = b
+        .ent
+        .presents_nuit_a(b.etab, b.cpe, CPE, Some(b.batiment), soir(2))
+        .await
+        .unwrap();
+    let l = ligne(&p, invite);
+    assert_eq!(
+        (l.etat.as_str(), l.chambre_code.clone()),
+        ("a_chercher", None)
+    );
+    let sans_chambre = p
+        .zones
+        .iter()
+        .find(|z| z.lignes.iter().any(|l| l.eleve_id == invite))
+        .unwrap();
+    assert_eq!(
+        (sans_chambre.zone_id, sans_chambre.batiment_id),
+        (None, None)
+    );
+    assert_eq!(p.a_chercher, 7);
+    // Le papier filtré sur le bâtiment le porte aussi, sous « Sans chambre connue ».
+    let (c, _, _) = b
+        .ent
+        .contenu_presents_prevus_a(b.etab, b.cpe, CPE, Some(b.batiment), soir(3))
+        .await
+        .unwrap();
+    assert!(c
+        .lignes
+        .iter()
+        .any(|(l, gras)| *gras && l[0] == "Sans chambre connue"));
+    // Exercice du bâtiment : 6 attendus (bâtiment strict), l'invité sans chambre n'y est pas compté.
+    let x = b
+        .ent
+        .enregistrer_exercice_a(
+            b.etab,
+            b.cpe,
+            CPE,
+            &ExerciceSaisieDto {
+                presents_comptes: Some(6),
+                ..saisie(&b, soir(5))
+            },
+            soir(10),
+        )
+        .await
+        .unwrap();
+    assert_eq!((x.attendus, x.ecart), (Some(6), Some(0)));
 }

@@ -57,6 +57,10 @@ pub struct ZonePresentsDto {
     pub hors_internat: i32,
     pub infirmerie: i32,
     pub couverts: i32,
+    /// Internes de la zone à chercher ou à compter mais hors de la portée du demandeur : compteur seul, jamais de nom
+    /// ni d'identifiant (E1). Une liste limitée à la portée ne doit jamais paraître complète.
+    #[serde(default)]
+    pub hors_portee: i32,
     pub lignes: Vec<PresentNuitDto>,
 }
 
@@ -72,10 +76,18 @@ pub struct PresentsNuitDto {
     pub hors_internat: i32,
     pub infirmerie: i32,
     pub couverts: i32,
+    /// Total des internes hors de la portée du demandeur (compteur seul, E1) ; une zone dont tous les élèves sont hors
+    /// portée n'a pas d'en-tête : ce total le dit.
+    #[serde(default)]
+    pub hors_portee: i32,
+    /// Vrai quand la liste est limitée à la portée (restreinte) du demandeur : elle n'est alors pas la liste du bâtiment.
+    #[serde(default)]
+    pub portee_restreinte: bool,
     pub zones: Vec<ZonePresentsDto>,
 }
 
-/// Port du socle 14 (PPMS, INT-199) : présents par zone de confinement, identifiants seulement (aucun nom).
+/// Port du socle 14 (PPMS, INT-199) : présents par zone de confinement, identifiants seulement (aucun nom). Les élèves
+/// à l'infirmerie sont rendus à part (ils sont dans l'établissement, souvent dans un autre bâtiment, M4).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PresentsZonePpmsDto {
     #[serde(default)]
@@ -84,6 +96,8 @@ pub struct PresentsZonePpmsDto {
     pub batiment_id: Option<Uuid>,
     pub presents: Vec<Uuid>,
     pub a_chercher: Vec<Uuid>,
+    #[serde(default)]
+    pub infirmerie: Vec<Uuid>,
 }
 
 // ───────────────────────── Exercices ─────────────────────────
@@ -123,7 +137,8 @@ pub struct ExerciceDto {
     pub attendus: Option<i32>,
     #[serde(default)]
     pub presents_comptes: Option<i32>,
-    /// Attendus moins présents comptés, quand les deux sont connus (jamais négatif).
+    /// Attendus moins présents comptés, quand les deux sont connus. Un écart négatif (plus de présents comptés que
+    /// d'attendus) signale un comptage incohérent : il n'est pas ramené à zéro (M1).
     #[serde(default)]
     pub ecart: Option<i32>,
     #[serde(default)]

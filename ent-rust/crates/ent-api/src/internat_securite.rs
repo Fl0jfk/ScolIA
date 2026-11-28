@@ -101,7 +101,13 @@ async fn presents_prevus_pdf(
         )
         .await
         .map_err(map_db)?;
-    attachment_response(octets, "presents-prevus.pdf", "application/pdf")
+    // F2 : liste nominative de mineurs, jamais gardée dans un cache de navigateur ou de mandataire.
+    let mut r = attachment_response(octets, "presents-prevus.pdf", "application/pdf")?;
+    r.headers_mut().insert(
+        header::CACHE_CONTROL,
+        axum::http::HeaderValue::from_static("no-store"),
+    );
+    Ok(r)
 }
 
 async fn exercices(

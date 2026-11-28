@@ -146,7 +146,9 @@ type LignePresentTuple = (
 );
 
 /// Attendu de la nuit et dernier fait de présence de chaque élève (tous appels de la nuit), rangés par bâtiment, zone,
-/// chambre et lit. Une seule requête (300 internes en bien moins de 2 s).
+/// chambre et lit. Une seule requête (300 internes en bien moins de 2 s). Avec un filtre de bâtiment, les élèves **sans
+/// chambre connue** sont gardés (M7) : l'interne d'une nuit couché dans une chambre libre doit figurer sur la liste du
+/// responsable du bâtiment ; un calcul strict au bâtiment (attendus d'exercice) filtre sur `batiment_id`.
 async fn lignes_presents_tx(
     conn: &mut PgConnection,
     etab: Uuid,
@@ -166,7 +168,7 @@ async fn lignes_presents_tx(
                 SELECT f.marque, f.a FROM ent_internat_presence_fait f \
                  WHERE f.etablissement_id = $1 AND f.nuit = $2 AND f.eleve_id = a.eleve_id \
                  ORDER BY f.recu_le DESC, f.cree_le DESC, f.id DESC LIMIT 1) f ON true \
-          WHERE ($3::uuid IS NULL OR z.batiment_id = $3) \
+          WHERE ($3::uuid IS NULL OR z.batiment_id = $3 OR a.chambre_id IS NULL) \
           ORDER BY bt.libelle NULLS LAST, bt.id, z.ordre NULLS LAST, z.libelle NULLS LAST, z.id, \
                    c.code NULLS LAST, l.numero NULLS LAST, e.nom, e.prenom, a.eleve_id",
     )
@@ -278,7 +280,8 @@ struct ExerciceLigne {
 impl ExerciceLigne {
     fn dto(self) -> ExerciceDto {
         let ecart = match (self.attendus, self.presents_comptes) {
-            (Some(a), Some(p)) => Some((a - p).max(0)),
+            // M1 : pas d'écrêtage ; un écart négatif signale un comptage incohérent et doit se voir au registre.
+            (Some(a), Some(p)) => Some(a - p),
             _ => None,
         };
         ExerciceDto {
@@ -469,7 +472,16 @@ impl PgEnt {
         }
         let nuit = nuit_a_tx(&mut tx, etab, maintenant).await?;
         let mut lignes = lignes_presents_tx(&mut tx, etab, nuit, batiment).await?;
+        // E1 : ce que la portée retire est compté par zone (compteur seul, ni nom ni identifiant) pour que la liste ne
+        // paraisse jamais complète quand elle ne l'est pas. Les couverts (qu'on ne cherche pas) n'y entrent pas.
+        let mut hors_portee: HashMap<(Option<Uuid>, Option<Uuid>), i32> = HashMap::new();
         if let Some(set) = &portee {
+            for l in lignes.iter().filter(|l| !set.contains(&l.eleve_id)) {
+                if matches!(etat_present(&l.statut, l.marque.as_deref()), Some(e) if e != "couvert")
+                {
+                    *hors_portee.entry((l.batiment_id, l.zone_id)).or_default() += 1;
+                }
+            }
             lignes.retain(|l| set.contains(&l.eleve_id));
         }
         let lignes: Vec<(LignePresent, &'static str)> = lignes
@@ -535,6 +547,10 @@ impl PgEnt {
                     hors_internat: 0,
                     infirmerie: 0,
                     couverts: 0,
+                    hors_portee: hors_portee
+                        .get(&(l.batiment_id, l.zone_id))
+                        .copied()
+                        .unwrap_or(0),
                     lignes: Vec::new(),
                 });
             }
@@ -558,12 +574,15 @@ impl PgEnt {
             hors_internat: total.hors_internat,
             infirmerie: total.infirmerie,
             couverts: total.couverts,
+            hors_portee: hors_portee.values().sum(),
+            portee_restreinte: portee.is_some(),
             zones,
         })
     }
 
-    /// INT-199 : port du socle 14 (PPMS, évacuation, confinement) — présents et élèves à chercher par zone, **identifiants
-    /// seulement** (aucun nom : le socle 14 résout lui-même ce qu'il peut montrer). Appel système, sans acteur ; la
+    /// INT-199 : port du socle 14 (PPMS, évacuation, confinement) — présents, élèves à chercher et élèves à l'infirmerie
+    /// par zone, **identifiants seulement** (aucun nom : le socle 14 résout lui-même ce qu'il peut montrer). Appel
+    /// système, sans acteur ; la
     /// production est publiée en compteurs (`forme : ppms`).
     pub async fn presents_par_zone_ppms_a(
         &self,
@@ -580,7 +599,8 @@ impl PgEnt {
                 continue;
             };
             total.compter(etat);
-            if !matches!(etat, "present" | "a_chercher") {
+            // M4 : l'élève à l'infirmerie est dans l'établissement ; le PPMS doit le savoir (identifiant seul).
+            if !matches!(etat, "present" | "a_chercher" | "infirmerie") {
                 continue;
             }
             if !zones
@@ -592,13 +612,14 @@ impl PgEnt {
                     batiment_id: l.batiment_id,
                     presents: Vec::new(),
                     a_chercher: Vec::new(),
+                    infirmerie: Vec::new(),
                 });
             }
             if let Some(z) = zones.last_mut() {
-                if etat == "present" {
-                    z.presents.push(l.eleve_id);
-                } else {
-                    z.a_chercher.push(l.eleve_id);
+                match etat {
+                    "present" => z.presents.push(l.eleve_id),
+                    "infirmerie" => z.infirmerie.push(l.eleve_id),
+                    _ => z.a_chercher.push(l.eleve_id),
                 }
             }
         }
@@ -663,9 +684,12 @@ impl PgEnt {
         let local = heure_murale_tx(&mut tx, etab, maintenant).await?;
         let mut lignes = lignes_presents_tx(&mut tx, etab, nuit, batiment).await?;
         lignes.retain(|l| l.statut != "non_attendu");
+        // E1 : le papier dit combien d'internes du périmètre imprimé sont hors de la portée de l'imprimeur.
+        let avant_portee = lignes.len();
         if let Some(set) = &portee {
             lignes.retain(|l| set.contains(&l.eleve_id));
         }
+        let hors_portee = avant_portee - lignes.len();
         let ids: Vec<Uuid> = lignes.iter().map(|l| l.eleve_id).collect();
         journaliser_lecture_eleves_tx(
             &mut tx, etab, actor, "presents", None, None, &ids, maintenant,
@@ -689,7 +713,9 @@ impl PgEnt {
         )
         .await?;
         tx.commit().await.map_err(db)?;
-        let (_, caches) = self
+        // M2 : le papier est lu par d'autres que l'imprimeur (AED, secours) et peut s'égarer (CIT-62) : **tout** élève
+        // protégé y est masqué (premier ensemble rendu : les protégés), même si l'imprimeur, lui, voit les noms.
+        let (caches, _) = self
             .masquer_proteges(etab, actor, role, &ids, "présents prévus (impression)")
             .await?;
         let detruire = nuit + Duration::days(1);
@@ -726,16 +752,28 @@ impl PgEnt {
                 false,
             ));
         }
+        let mut intro = vec![
+            format!(
+                "Imprimé le {} à {} : {prevus} interne(s) attendu(s), {couverts} excusé(s).",
+                local.format("%d/%m/%Y"),
+                local.format("%H:%M")
+            ),
+            format!(
+                "À détruire le {} (liste de secours, sans donnée de santé).",
+                detruire.format("%d/%m/%Y")
+            ),
+            // M5 : le papier est le seul support en panne de réseau ; il porte les numéros d'urgence et la conduite.
+            "Urgence : 15 (SAMU), 18 (pompiers), 17 (police), 112. Prévenir ensuite le CPE d'astreinte et la direction."
+                .to_string(),
+        ];
+        if portee.is_some() {
+            intro.push(format!(
+                "Liste limitée à votre portée : {hors_portee} interne(s) attendu(s) ou excusé(s) n'y figurent pas."
+            ));
+        }
         let contenu = ContenuPdfPrevus {
             titre: format!("Présents prévus — nuit du {}", nuit.format("%d/%m/%Y")),
-            intro: vec![
-                format!(
-                    "Imprimé le {} à {} : {prevus} interne(s) attendu(s), {couverts} excusé(s).",
-                    local.format("%d/%m/%Y"),
-                    local.format("%H:%M")
-                ),
-                format!("À détruire le {} (liste de secours, sans donnée de santé).", detruire.format("%d/%m/%Y")),
-            ],
+            intro,
             entetes: vec!["Chambre", "Lit", "Élève", "Statut"],
             lignes: rangees,
             conclusion: "Liste établie à l'impression : la liste en ligne des présents de nuit fait foi dès que le réseau \
@@ -846,16 +884,33 @@ impl PgEnt {
         let local = heure_murale_tx(&mut tx, etab, b.a).await?;
         let de_nuit = est_de_nuit(local);
         let nuit = nuit_a_tx(&mut tx, etab, b.a).await?;
+        // M1 / M7 : élèves rattachés au bâtiment **strict** (les lignes sans chambre, gardées par le filtre de bâtiment
+        // pour la liste des présents, n'appartiennent à aucun bâtiment ici) ; ils bornent le comptage du rassemblement
+        // et donnent les attendus.
+        let lignes_bat: Vec<LignePresent> =
+            lignes_presents_tx(&mut tx, etab, nuit, Some(b.batiment_id))
+                .await?
+                .into_iter()
+                .filter(|l| l.batiment_id == Some(b.batiment_id))
+                .collect();
+        let eleves_bat: HashSet<Uuid> = lignes_bat.iter().map(|l| l.eleve_id).collect();
         let presents_comptes = match b.appel_id {
             Some(appel) => Some(
-                Self::presents_rassemblement_tx(&mut tx, etab, appel, b.batiment_id, nuit).await?,
+                Self::presents_rassemblement_tx(
+                    &mut tx,
+                    etab,
+                    appel,
+                    b.batiment_id,
+                    nuit,
+                    &eleves_bat,
+                )
+                .await?,
             ),
             None => b.presents_comptes,
         };
         let attendus = if de_nuit {
-            let lignes = lignes_presents_tx(&mut tx, etab, nuit, Some(b.batiment_id)).await?;
             Some(
-                lignes
+                lignes_bat
                     .iter()
                     .filter(|l| matches!(l.statut.as_str(), "attendu" | "ajoute"))
                     .count() as i32,
@@ -921,14 +976,16 @@ impl PgEnt {
         Ok(ligne.dto())
     }
 
-    /// Présents comptés d'un appel « rassemblement » de la nuit dont le périmètre couvre le bâtiment : élèves de sa liste
-    /// figée dont la marque courante est « présent », « vu » ou « non attendu, présent ».
+    /// Présents comptés d'un appel « rassemblement » de la nuit dont le périmètre couvre le bâtiment : élèves **du
+    /// bâtiment** (`eleves_batiment`) dont la marque courante est « présent », « vu » ou « non attendu, présent » (M1 : un
+    /// rassemblement de tout l'internat ne se compte jamais contre les attendus d'un seul bâtiment).
     async fn presents_rassemblement_tx(
         conn: &mut PgConnection,
         etab: Uuid,
         appel: Uuid,
         batiment: Uuid,
         nuit: NaiveDate,
+        eleves_batiment: &HashSet<Uuid>,
     ) -> Result<i32, EntDbError> {
         let a: Option<(String, NaiveDate, String, Option<Uuid>, Option<Uuid>)> = sqlx::query_as(
             "SELECT ap.type, ap.nuit, ap.perimetre, ap.batiment_id, z.batiment_id \
@@ -964,9 +1021,16 @@ impl PgEnt {
             return Err(refus("l'appel de rassemblement ne couvre pas ce bâtiment"));
         }
         let marques = marques_courantes_tx(conn, etab, appel).await?;
+        // Une liste (groupe de chambres) ne couvre le bâtiment que si elle y contient au moins un élève.
+        if perimetre == "liste" && !marques.keys().any(|e| eleves_batiment.contains(e)) {
+            return Err(refus("l'appel de rassemblement ne couvre pas ce bâtiment"));
+        }
         Ok(marques
-            .values()
-            .filter(|m| matches!(m.marque.as_str(), "present" | "vu" | "non_attendu_present"))
+            .iter()
+            .filter(|(e, m)| {
+                eleves_batiment.contains(*e)
+                    && matches!(m.marque.as_str(), "present" | "vu" | "non_attendu_present")
+            })
             .count() as i32)
     }
 
@@ -1216,7 +1280,7 @@ impl PgEnt {
                FROM ent_eleve_interdiction i \
                LEFT JOIN ent_personne p ON p.etablissement_id = i.etablissement_id AND p.id = i.personne_id \
               WHERE i.etablissement_id = $1 AND i.eleve_id = $2 AND i.levee_le IS NULL \
-                AND i.du <= $3 AND (i.au IS NULL OR i.au >= $3) \
+                AND i.du <= ($3::date + 1) AND (i.au IS NULL OR i.au >= $3) \
                 AND i.objet && ARRAY['remise', 'visite', 'contact_eleve']::text[] \
               ORDER BY 2, 1",
         )
