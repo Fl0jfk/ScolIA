@@ -45,10 +45,12 @@ Les seuils de note sont sur 20 et suivent l'échelle de l'établissement (8 sur 
 | `GET /eva/v11/classes/{id}/alertes?periode=` | PP, CPE référent, direction | élèves en alerte, rangés par nom, règles et faits, moyenne générale et précédente, dernière suite posée ; effectif, avertissements, rappel |
 | `GET /eva/v11/cours/{id}/alertes?periode=` | professeur du cours, direction | élèves du cours sous le seuil ou absents de façon répétée, et le nombre d'élèves sous 8 (« 4 élèves sous 8 dans ce groupe ») |
 | `GET /eva/v11/eleves/{id}/changements?periode=` | PP, CPE référent, direction | « ce qui a changé depuis le dernier conseil » : moyenne générale et moyennes de matière avant et après, avec leur écart ; alertes nouvelles, levées et maintenues ; appréciations générale et de vie scolaire **validées** de la période précédente ; suites posées |
-| `GET /eva/v11/eleves/{id}/suites?periode=` | PP, CPE référent, direction | toutes les suites de l'élève, les plus récentes d'abord |
+| `GET /eva/v11/eleves/{id}/suites?periode=` | PP, CPE référent, direction | toutes les suites de l'élève **pour l'année** de la période (fiches fusionnées comprises), les plus récentes d'abord |
 | `POST /eva/v11/eleves/{id}/suites` | PP, CPE référent, direction | pose une suite (201) |
 | `GET /eva/v11/ia/exclusions` | tout le personnel | les exclusions écrites de l'IA (R-V40) avec leur raison |
 | `GET /eva/v11/consultations?du=&au=` | direction | le journal des consultations (un an au plus, 500 lignes) |
+
+Le PP et le CPE référent sont reconnus **au jour** : service de PP ouvert ou clos qui couvre le jour, ou mission en cours, et classe de l'année qui contient le jour (même règle que `eva_est_pp`). Un ancien PP, ou un CPE référent d'un niveau, ne suit pas la classe d'une année passée.
 
 Les vues de classe et d'élève retirent l'élève protégé du socle 2 que l'acteur ne peut pas voir. Chaque lecture d'alertes (classe, cours, changements, suites) laisse une ligne au journal, dans la même transaction.
 
@@ -88,10 +90,13 @@ Les routes sont ajoutées à `routes_src.rs` (78 sources), donc à l'inventaire 
 
 - `ent-types` : seuils des trois positions, proportionnalité à l'échelle, listes fermées identiques à la base.
 - `ent-db`, tests purs : aucune alerte sans fait ; baisse de 2 points exactement (et 1,999 sans alerte, hausse jamais) ; trois matières **strictement** sous 8, deux en position stricte ; cumul absences et non-rendus ; vue du cours ; aucun mot « risque », « score » ni « probabilité » dans les textes ; exclusions R-V40 complètes.
-- `ent-db`, sur base (`tests_evaluations_v11.rs`, 3 scénarios) :
+- `ent-db`, sur base (`tests_evaluations_v11.rs`, 6 scénarios) :
   - alertes de classe expliquées, CE-70 (absences sous aménagement non comptées et jamais dites), première période sans baisse, réglage lu par le professeur et changé par la direction seule, passage en strict, refus du professeur non PP, du CPE sans mission et de la famille, accès du CPE référent par mission de niveau, journal en ajout seul et réservé à la direction, fenêtre d'un an ;
   - alertes d'un cours pour son professeur seulement, nombre d'élèves sous 8 ;
-  - « ce qui a changé » (écarts, alerte nouvelle, appréciation validée seule rappelée), suite posée puis visible dans la vue de classe, suite non supprimable, refus hors suivi, commentaire trop long, élève arrivé en cours d'année sans alerte inventée, exclusions de l'IA réservées au personnel.
+  - « ce qui a changé » (écarts, alerte nouvelle, appréciation validée seule rappelée), suite posée puis visible dans la vue de classe, suite non supprimable, refus hors suivi, commentaire trop long, élève arrivé en cours d'année sans alerte inventée, exclusions de l'IA réservées au personnel ;
+  - ancien PP de l'an dernier refusé (lecture des suites, changements, vue de classe, pose d'une suite), service de PP terminé refusé, suites lues par une période de l'an dernier sans celles de cette année ;
+  - CPE référent d'un niveau refusé sur la classe de ce niveau d'une année passée ;
+  - « ce qui a changé » distingue deux matières de même libellé.
 - `ent-api` : séparation (9 points d'entrée, 403 pour la famille et l'élève) ; inventaire des routes.
 
 ## Compteurs (règle 28)

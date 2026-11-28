@@ -285,7 +285,9 @@ async fn seuils_tx(
 }
 
 /// L'acteur suit-il la classe au jour donné : professeur principal (service ou mission) ou CPE référent (mission sur la
-/// classe ou sur son niveau) ?
+/// classe ou sur son niveau) ? Les deux branches sont datées (E1) : le service doit être ouvert ou clos et couvrir le
+/// jour, la mission être en cours, et la classe appartenir à l'année qui contient le jour (même règle que
+/// `eva_est_pp`). Un ancien PP, ou un CPE référent d'un niveau, ne suit donc pas la classe d'une année passée.
 async fn suit_classe_tx(
     tx: &mut TenantTx<'_>,
     etab: Uuid,
@@ -296,16 +298,22 @@ async fn suit_classe_tx(
     sqlx::query_scalar(
         "SELECT EXISTS (SELECT 1 FROM ent_service_enseignement s
                          JOIN ent_classe c ON c.etablissement_id = s.etablissement_id AND c.id = s.classe_id
+                         JOIN ent_annee_scolaire y ON y.etablissement_id = s.etablissement_id AND y.id = s.annee_id
                         WHERE s.etablissement_id = $1 AND s.classe_id = $3 AND s.prof_user_id = $2
-                          AND s.professeur_principal AND s.annee_id = c.annee_id)
+                          AND s.professeur_principal AND s.annee_id = c.annee_id
+                          AND s.etat IN ('ouvert', 'clos')
+                          AND (s.du IS NULL OR s.du <= $4) AND (s.au IS NULL OR s.au >= $4)
+                          AND y.date_debut <= $4 AND y.date_fin >= $4)
              OR EXISTS (SELECT 1 FROM ent_mission m
                          JOIN ent_mission_type t ON t.id = m.type_id AND t.code IN ('professeur_principal', 'cpe_referent')
                          JOIN ent_agent a ON a.etablissement_id = m.etablissement_id AND a.id = m.agent_id
                          JOIN ent_personne pe ON pe.etablissement_id = a.etablissement_id AND pe.id = a.personne_id
                          JOIN ent_mission_perimetre p ON p.etablissement_id = m.etablissement_id AND p.mission_id = m.id
                          JOIN ent_classe c ON c.etablissement_id = m.etablissement_id AND c.id = $3
+                         JOIN ent_annee_scolaire y ON y.etablissement_id = c.etablissement_id AND y.id = c.annee_id
                         WHERE m.etablissement_id = $1 AND pe.user_id = $2 AND m.annule_le IS NULL
                           AND m.du <= $4 AND (m.au IS NULL OR m.au >= $4)
+                          AND y.date_debut <= $4 AND y.date_fin >= $4
                           AND ((p.nature = 'classe' AND p.cible_id = c.id)
                                OR (t.code = 'cpe_referent' AND p.nature = 'niveau' AND p.cible_id = c.niveau_id)))",
     )
@@ -413,12 +421,15 @@ async fn moyennes_eleve_tx(
     let m = match moyennes_tx(tx, etab, eleve, periode, false).await {
         Ok(m) => m,
         Err(EntDbError::Domain(domain_eleve::DomainError::NotFound)) => return Err(introuvable()),
-        Err(_) => {
+        // Seule une erreur de calcul du moteur devient un avertissement (F2) : une erreur de base laisse la
+        // transaction avortée, elle remonte telle quelle.
+        Err(EntDbError::SaisieInvalide(_)) => {
             avertissements.push(format!(
                 "Moyennes indisponibles pour {qui} : calcul impossible."
             ));
             return Ok((None, Vec::new()));
         }
+        Err(e) => return Err(e),
     };
     let ids: Vec<Uuid> = m
         .matieres
@@ -443,32 +454,41 @@ async fn moyennes_eleve_tx(
     Ok((m.generale.affichee_m, matieres))
 }
 
+/// Moyennes de matière de deux périodes, rangées par (libellé, matière) : (matière, avant, après).
+type Evolutions = BTreeMap<(String, Option<Uuid>), (Option<Uuid>, Option<i64>, Option<i64>)>;
+
 async fn derniere_suite_tx(
     tx: &mut TenantTx<'_>,
     etab: Uuid,
     eleve: Uuid,
-    periode: Uuid,
+    p: &PeriodeLue,
 ) -> Result<Option<SuiteDto>, EntDbError> {
-    Ok(suites_tx(tx, etab, eleve, Some(periode))
+    Ok(suites_tx(tx, etab, eleve, Some(p.id), p.annee_id)
         .await?
         .into_iter()
         .next())
 }
 
+/// Suites d'un élève (toutes ses fiches, même après une fusion : F4), bornées à l'année de la période contrôlée (E1) :
+/// le droit de suivi se vérifie sur une période, il ne s'étend pas aux suites des autres années.
 async fn suites_tx(
     tx: &mut TenantTx<'_>,
     etab: Uuid,
     eleve: Uuid,
     periode: Option<Uuid>,
+    annee: Uuid,
 ) -> Result<Vec<SuiteDto>, EntDbError> {
     let lignes = sqlx::query(
         "SELECT id, eleve_id, periode_id, nature, commentaire, auteur_id, le FROM eva_alerte_suite
-          WHERE etablissement_id = $1 AND eleve_id = $2 AND ($3::uuid IS NULL OR periode_id = $3)
+          WHERE etablissement_id = $1 AND eleve_id IN (SELECT eva_fiches_de_l_eleve($1, $2))
+            AND ($3::uuid IS NULL OR periode_id = $3)
+            AND periode_id IN (SELECT id FROM ent_periode WHERE etablissement_id = $1 AND annee_id = $4)
           ORDER BY le DESC, id DESC LIMIT 200",
     )
     .bind(etab)
     .bind(eleve)
     .bind(periode)
+    .bind(annee)
     .fetch_all(&mut **tx)
     .await
     .map_err(db)?;
@@ -749,7 +769,7 @@ impl PgEnt {
             if alertes.is_empty() {
                 continue;
             }
-            let derniere_suite = derniere_suite_tx(&mut tx, etab, eleve_id, p.id).await?;
+            let derniere_suite = derniere_suite_tx(&mut tx, etab, eleve_id, &p).await?;
             eleves.push(EleveAlerteDto {
                 eleve_id,
                 nom,
@@ -983,10 +1003,14 @@ impl PgEnt {
         let (g_apres, m_apres) =
             moyennes_eleve_tx(&mut tx, etab, eleve, p.id, &mut avertissements, "l'élève").await?;
         let (abs, nr) = absences_tx(&mut tx, etab, eleve, p.id, None).await?;
-        let mut matieres: BTreeMap<String, (Option<Uuid>, Option<i64>, Option<i64>)> =
-            BTreeMap::new();
+        // Clé (libellé, matière) : l'ordre reste alphabétique, mais deux matières de même libellé ne se confondent
+        // pas (F3).
+        let mut matieres = Evolutions::new();
         for m in &m_apres {
-            matieres.insert(m.libelle.clone(), (m.matiere_id, None, m.moyenne_m));
+            matieres.insert(
+                (m.libelle.clone(), m.matiere_id),
+                (m.matiere_id, None, m.moyenne_m),
+            );
         }
         let (g_avant, alertes_avant, appreciations) = match precedente {
             Some(pp) => {
@@ -995,7 +1019,7 @@ impl PgEnt {
                         .await?;
                 for m in &m_avant {
                     matieres
-                        .entry(m.libelle.clone())
+                        .entry((m.libelle.clone(), m.matiere_id))
                         .or_insert((m.matiere_id, None, None))
                         .1 = m.moyenne_m;
                 }
@@ -1053,7 +1077,7 @@ impl PgEnt {
         );
         let regles_avant: BTreeSet<RegleAlerte> = alertes_avant.iter().map(|a| a.regle).collect();
         let regles_apres: BTreeSet<RegleAlerte> = alertes_apres.iter().map(|a| a.regle).collect();
-        let suites = suites_tx(&mut tx, etab, eleve, None).await?;
+        let suites = suites_tx(&mut tx, etab, eleve, None, p.annee_id).await?;
         journaliser_tx(
             &mut tx,
             etab,
@@ -1075,7 +1099,7 @@ impl PgEnt {
             generale: evolution(None, "Moyenne générale".into(), g_avant, g_apres),
             matieres: matieres
                 .into_iter()
-                .map(|(lib, (id, a, b))| evolution(id, lib, a, b))
+                .map(|((lib, _), (id, a, b))| evolution(id, lib, a, b))
                 .collect(),
             alertes_nouvelles: alertes_apres
                 .into_iter()
@@ -1135,7 +1159,7 @@ impl PgEnt {
         .execute(&mut *tx)
         .await
         .map_err(db)?;
-        let dto = suites_tx(&mut tx, etab, eleve, Some(p.id))
+        let dto = suites_tx(&mut tx, etab, eleve, Some(p.id), p.annee_id)
             .await?
             .into_iter()
             .find(|s| s.id == id)
@@ -1144,8 +1168,8 @@ impl PgEnt {
         Ok(dto)
     }
 
-    /// Suites posées pour un élève, toutes périodes (les plus récentes d'abord). Le contrôle se fait sur la période
-    /// donnée (classe de l'élève pendant cette période).
+    /// Suites posées pour un élève, toutes périodes de l'année de la période donnée (les plus récentes d'abord). Le
+    /// contrôle se fait sur cette période (classe de l'élève pendant cette période).
     pub async fn eva_v11_suites_for_actor(
         &self,
         etab: Uuid,
@@ -1160,7 +1184,7 @@ impl PgEnt {
         let p = periode_tx(&mut tx, etab, periode).await?;
         self.eva_v11_exiger_suivi_eleve(&mut tx, etab, acteur, role, jour, eleve, &p)
             .await?;
-        let v = suites_tx(&mut tx, etab, eleve, None).await?;
+        let v = suites_tx(&mut tx, etab, eleve, None, p.annee_id).await?;
         journaliser_tx(
             &mut tx,
             etab,

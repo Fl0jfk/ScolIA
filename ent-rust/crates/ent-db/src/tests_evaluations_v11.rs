@@ -498,3 +498,314 @@ async fn v11_ce_qui_a_change_et_suites_humaines() {
         Err(EntDbError::Forbidden)
     ));
 }
+
+/// Une année passée (2030-2031) : une classe (au niveau donné), son troisième trimestre ; Abbott y était inscrit.
+struct AnneePassee {
+    annee: Uuid,
+    classe: Uuid,
+    t3: Uuid,
+}
+
+async fn annee_passee(ent: &PgEnt, w: &W, niveau: Option<Uuid>) -> AnneePassee {
+    let annee = Uuid::new_v4();
+    exec(
+        ent,
+        "INSERT INTO ent_annee_scolaire (id, etablissement_id, libelle, date_debut, date_fin, courante)
+         VALUES ($1, $2, '2030-2031', '2030-09-01', '2031-06-30', false)",
+        vec![u(annee), u(w.etab)],
+    )
+    .await;
+    let classe = Uuid::new_v4();
+    sqlx::query(
+        "INSERT INTO ent_classe (id, etablissement_id, annee_id, code, libelle, niveau_id)
+         VALUES ($1, $2, $3, $4, $4, $5)",
+    )
+    .bind(classe)
+    .bind(w.etab)
+    .bind(annee)
+    .bind(format!("B{}", &classe.simple().to_string()[..6]))
+    .bind(niveau)
+    .execute(ent.pool_verif())
+    .await
+    .unwrap();
+    let t3 = Uuid::new_v4();
+    exec(
+        ent,
+        "INSERT INTO ent_periode (id, etablissement_id, annee_id, niveau_id, code, libelle, kind, ordre,
+                                  date_debut, date_fin, date_arret_notes)
+         VALUES ($1, $2, $3, NULL, 'T3', 'T3', 'trimestre', 3, '2031-04-01', '2031-06-30', '2031-06-15')",
+        vec![u(t3), u(w.etab), u(annee)],
+    )
+    .await;
+    exec(
+        ent,
+        "INSERT INTO ent_affectation (id, etablissement_id, annee_id, eleve_id, classe_id, date_debut, date_fin, source)
+         VALUES ($1, $2, $3, $4, $5, '2030-09-01', '2031-06-30', 'saisie')",
+        vec![u(Uuid::new_v4()), u(w.etab), u(annee), u(w.eleves_a[0]), u(classe)],
+    )
+    .await;
+    AnneePassee { annee, classe, t3 }
+}
+
+/// E1 : l'acteur est refusé sur les vues d'élève et de classe et sur la pose d'une suite, pour la période donnée.
+async fn refuse_partout(ent: &PgEnt, w: &W, qui: Uuid, role: &str, classe: Uuid, periode: Uuid) {
+    let a = w.eleves_a[0];
+    let corps = PoserSuiteBody {
+        periode_id: periode,
+        nature: NatureSuite::CelluleDeVeille,
+        commentaire: Some("Suite posée hors de son suivi".into()),
+    };
+    assert!(
+        matches!(
+            ent.eva_v11_suites_for_actor(w.etab, qui, role, jour(), a, periode)
+                .await,
+            Err(EntDbError::Forbidden)
+        ),
+        "lecture des suites ({role})"
+    );
+    assert!(
+        matches!(
+            ent.eva_v11_changements_for_actor(w.etab, qui, role, jour(), a, periode)
+                .await,
+            Err(EntDbError::Forbidden)
+        ),
+        "ce qui a changé ({role})"
+    );
+    assert!(
+        matches!(
+            ent.eva_v11_poser_suite_for_actor(w.etab, qui, role, jour(), a, &corps)
+                .await,
+            Err(EntDbError::Forbidden)
+        ),
+        "pose d'une suite ({role})"
+    );
+    assert!(
+        matches!(
+            ent.eva_v11_alertes_classe_for_actor(w.etab, qui, role, jour(), classe, periode)
+                .await,
+            Err(EntDbError::Forbidden)
+        ),
+        "vue de classe ({role})"
+    );
+}
+
+#[tokio::test]
+async fn v11_ancien_pp_de_l_an_dernier_refuse_et_suites_bornees_a_l_annee() {
+    let Some((ent, cast)) = labo().await else {
+        return eprintln!("skip: ENT_DATABASE_URL");
+    };
+    let fx = monde(&ent, &cast).await;
+    let w = &fx.w;
+    let a = w.eleves_a[0];
+    let passee = annee_passee(&ent, w, None).await;
+    // L'autre professeur était PP de la classe d'Abbott l'an dernier ; son service garde le drapeau.
+    exec(
+        &ent,
+        "INSERT INTO ent_service_enseignement (id, etablissement_id, annee_id, prof_user_id, matiere_id, matiere_libelle,
+                                               classe_id, professeur_principal)
+         VALUES ($1, $2, $3, $4, $5, '', $6, true)",
+        vec![
+            u(Uuid::new_v4()),
+            u(w.etab),
+            u(passee.annee),
+            u(fx.autre_prof),
+            u(w.francais),
+            u(passee.classe),
+        ],
+    )
+    .await;
+    // La PP de cette année pose une suite au T2.
+    let corps = PoserSuiteBody {
+        periode_id: w.t2,
+        nature: NatureSuite::EntretienPrevu,
+        commentaire: Some("Entretien avec l'élève jeudi".into()),
+    };
+    let s = ent
+        .eva_v11_poser_suite_for_actor(w.etab, w.prof, PROF, jour(), a, &corps)
+        .await
+        .unwrap();
+
+    // L'ancien PP ne lit ni ne pose rien par la période de l'an dernier (E1, C1).
+    refuse_partout(&ent, w, fx.autre_prof, PROF, passee.classe, passee.t3).await;
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>(
+            "SELECT count(*) FROM eva_alerte_suite WHERE etablissement_id = $1 AND eleve_id = $2"
+        )
+        .bind(w.etab)
+        .bind(a)
+        .fetch_one(ent.pool_verif())
+        .await
+        .unwrap(),
+        1,
+        "aucune suite indélébile posée par l'ancien PP"
+    );
+
+    // Les suites lues par une période de l'an dernier ne montrent pas celles de cette année (C2).
+    let l = ent
+        .eva_v11_suites_for_actor(w.etab, w.direction, DIR, jour(), a, passee.t3)
+        .await
+        .unwrap();
+    assert!(l.is_empty(), "{l:?}");
+    let l = ent
+        .eva_v11_suites_for_actor(w.etab, w.direction, DIR, jour(), a, w.t2)
+        .await
+        .unwrap();
+    assert_eq!(l.iter().map(|x| x.id).collect::<Vec<_>>(), vec![s.id]);
+
+    // Un service de PP terminé avant le jour ne donne plus le suivi.
+    exec(
+        &ent,
+        "UPDATE ent_service_enseignement SET au = '2031-10-01'
+          WHERE etablissement_id = $1 AND cours_id = $2 AND prof_user_id = $3",
+        vec![u(w.etab), u(w.cours_maths), u(w.prof)],
+    )
+    .await;
+    refuse_partout(&ent, w, w.prof, PROF, w.classe_a, w.t2).await;
+}
+
+#[tokio::test]
+async fn v11_cpe_referent_d_un_niveau_refuse_sur_une_annee_passee() {
+    let Some((ent, cast)) = labo().await else {
+        return eprintln!("skip: ENT_DATABASE_URL");
+    };
+    let fx = monde(&ent, &cast).await;
+    let w = &fx.w;
+    // Même niveau pour la classe de cette année et celle de l'an dernier.
+    let niveau = Uuid::new_v4();
+    exec(
+        &ent,
+        "INSERT INTO ent_niveau (id, etablissement_id, code, libelle) VALUES ($1, $2, $3, $3)",
+        vec![
+            u(niveau),
+            u(w.etab),
+            crate::tests_evaluations_v1::t(&format!("N{}", &niveau.simple().to_string()[..6])),
+        ],
+    )
+    .await;
+    exec(
+        &ent,
+        "UPDATE ent_classe SET niveau_id = $2 WHERE id = $1",
+        vec![u(w.classe_a), u(niveau)],
+    )
+    .await;
+    let passee = annee_passee(&ent, w, Some(niveau)).await;
+    // Le CPE est référent du niveau cette année (mission en cours au jour).
+    let agent: Uuid = sqlx::query_scalar(
+        "SELECT a.id FROM ent_agent a JOIN ent_personne p ON p.etablissement_id = a.etablissement_id AND p.id = a.personne_id
+          WHERE a.etablissement_id = $1 AND p.user_id = $2 AND a.fusionne_dans_agent_id IS NULL",
+    )
+    .bind(w.etab)
+    .bind(fx.cpe)
+    .fetch_one(ent.pool_verif())
+    .await
+    .expect("le CPE du labo a un agent");
+    let mission = Uuid::new_v4();
+    sqlx::query(
+        "INSERT INTO ent_mission (id, etablissement_id, type_id, agent_id, du)
+         SELECT $1, $2, id, $3, '2031-09-01' FROM ent_mission_type WHERE code = 'cpe_referent' AND etablissement_id IS NULL",
+    )
+    .bind(mission)
+    .bind(w.etab)
+    .bind(agent)
+    .execute(ent.pool_verif())
+    .await
+    .unwrap();
+    exec(
+        &ent,
+        "INSERT INTO ent_mission_perimetre (id, etablissement_id, mission_id, nature, cible_id)
+         VALUES (gen_random_uuid(), $1, $2, 'niveau', $3)",
+        vec![u(w.etab), u(mission), u(niveau)],
+    )
+    .await;
+    // Il suit la classe de cette année...
+    ent.eva_v11_alertes_classe_for_actor(w.etab, fx.cpe, CPE, jour(), w.classe_a, w.t2)
+        .await
+        .unwrap();
+    ent.eva_v11_suites_for_actor(w.etab, fx.cpe, CPE, jour(), w.eleves_a[0], w.t2)
+        .await
+        .unwrap();
+    // ... mais pas la classe homonyme de niveau de l'an dernier (E1, C1).
+    refuse_partout(&ent, w, fx.cpe, CPE, passee.classe, passee.t3).await;
+}
+
+#[tokio::test]
+async fn v11_ce_qui_a_change_distingue_deux_matieres_de_meme_libelle() {
+    let Some((ent, cast)) = labo().await else {
+        return eprintln!("skip: ENT_DATABASE_URL");
+    };
+    let fx = monde(&ent, &cast).await;
+    let w = &fx.w;
+    let a = w.eleves_a[0];
+    // Une seconde matière « Mathématiques » (autre code), enseignée par l'autre professeur : 10 puis 10.
+    let maths_bis = Uuid::new_v4();
+    exec(
+        &ent,
+        "INSERT INTO ent_matiere (id, etablissement_id, code, libelle) VALUES ($1, $2, $3, 'Mathématiques')",
+        vec![
+            u(maths_bis),
+            u(w.etab),
+            crate::tests_evaluations_v1::t(&format!("MB{}", &maths_bis.simple().to_string()[..6])),
+        ],
+    )
+    .await;
+    exec(
+        &ent,
+        "INSERT INTO ent_service_enseignement (id, etablissement_id, annee_id, prof_user_id, matiere_id, matiere_libelle, classe_id)
+         VALUES ($1, $2, $3, $4, $5, '', $6)",
+        vec![
+            u(Uuid::new_v4()),
+            u(w.etab),
+            u(w.annee),
+            u(fx.autre_prof),
+            u(maths_bis),
+            u(w.classe_a),
+        ],
+    )
+    .await;
+    let cours_bis: Uuid = sqlx::query_scalar(
+        "SELECT cours_id FROM ent_service_enseignement WHERE etablissement_id = $1 AND matiere_id = $2",
+    )
+    .bind(w.etab)
+    .bind(maths_bis)
+    .fetch_one(ent.pool_verif())
+    .await
+    .unwrap();
+    for (date, titre) in [
+        (d(2031, 10, 12), "Maths bis T1"),
+        (d(2032, 1, 17), "Maths bis T2"),
+    ] {
+        let ev = eval(&ent, w, cours_bis, date, titre).await;
+        ecrire(&ent, fx.autre_prof, ev, a, 10_000).await;
+    }
+    let c = ent
+        .eva_v11_changements_for_actor(w.etab, w.prof, PROF, jour(), a, w.t2)
+        .await
+        .unwrap();
+    let maths: Vec<&EvolutionMatiereDto> = c
+        .matieres
+        .iter()
+        .filter(|m| m.libelle == "Mathématiques")
+        .collect();
+    assert_eq!(
+        maths.len(),
+        2,
+        "deux matières de même libellé ne se confondent pas : {:?}",
+        c.matieres
+    );
+    let premiere = maths
+        .iter()
+        .find(|m| m.matiere_id == Some(w.maths))
+        .expect("les maths du labo");
+    assert_eq!(
+        (premiere.avant_m, premiere.apres_m),
+        (Some(16_000), Some(6_000))
+    );
+    let bis = maths
+        .iter()
+        .find(|m| m.matiere_id == Some(maths_bis))
+        .expect("la seconde matière");
+    assert_eq!(
+        (bis.avant_m, bis.apres_m, bis.ecart_m),
+        (Some(10_000), Some(10_000), Some(0))
+    );
+}
