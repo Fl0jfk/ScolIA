@@ -689,7 +689,9 @@ impl Presigner {
     /// `GET /fichiers/{jeton}` et non par une URL SigV4 directe.
     pub fn avec_signataire_application(mut self, secret: &[u8]) -> Self {
         if secret.len() >= MIN_SIGNING_KEY_LEN {
-            self.app = Some(LocalSigner { secret: secret.to_vec() });
+            self.app = Some(LocalSigner {
+                secret: secret.to_vec(),
+            });
         }
         self
     }
@@ -991,7 +993,11 @@ impl LocalSigner {
         p.extend_from_slice(&nonce);
         put_field(&mut p, &self.xor_cle(&nonce, c.key.as_bytes()));
         let tag = self.mac_envoi(&p).finalize().into_bytes();
-        format!("{}.{}", URL_SAFE_NO_PAD.encode(&p), URL_SAFE_NO_PAD.encode(tag))
+        format!(
+            "{}.{}",
+            URL_SAFE_NO_PAD.encode(&p),
+            URL_SAFE_NO_PAD.encode(tag)
+        )
     }
 
     fn verify_envoi(&self, token: &str, now: i64) -> Result<UploadClaims, PresignError> {
@@ -999,8 +1005,12 @@ impl LocalSigner {
             return Err(PresignError::Malformed);
         }
         let (p64, t64) = token.split_once('.').ok_or(PresignError::Malformed)?;
-        let payload = URL_SAFE_NO_PAD.decode(p64).map_err(|_| PresignError::Malformed)?;
-        let tag = URL_SAFE_NO_PAD.decode(t64).map_err(|_| PresignError::Malformed)?;
+        let payload = URL_SAFE_NO_PAD
+            .decode(p64)
+            .map_err(|_| PresignError::Malformed)?;
+        let tag = URL_SAFE_NO_PAD
+            .decode(t64)
+            .map_err(|_| PresignError::Malformed)?;
         self.mac_envoi(&payload)
             .verify_slice(&tag)
             .map_err(|_| PresignError::BadSignature)?;
@@ -1009,18 +1019,25 @@ impl LocalSigner {
             return Err(PresignError::Malformed);
         }
         let exp = i64::from_be_bytes(
-            r.take(8).ok_or(PresignError::Malformed)?.try_into().map_err(|_| PresignError::Malformed)?,
+            r.take(8)
+                .ok_or(PresignError::Malformed)?
+                .try_into()
+                .map_err(|_| PresignError::Malformed)?,
         );
         let user_id = Uuid::from_slice(r.take(16).ok_or(PresignError::Malformed)?)
             .map_err(|_| PresignError::Malformed)?;
         let etablissement_id = Uuid::from_slice(r.take(16).ok_or(PresignError::Malformed)?)
             .map_err(|_| PresignError::Malformed)?;
         let taille = u64::from_be_bytes(
-            r.take(8).ok_or(PresignError::Malformed)?.try_into().map_err(|_| PresignError::Malformed)?,
+            r.take(8)
+                .ok_or(PresignError::Malformed)?
+                .try_into()
+                .map_err(|_| PresignError::Malformed)?,
         );
         let nonce = r.take(NONCE_LEN).ok_or(PresignError::Malformed)?;
         let cle_chiffree = r.field().ok_or(PresignError::Malformed)?;
-        let key = String::from_utf8(self.xor_cle(nonce, cle_chiffree)).map_err(|_| PresignError::Malformed)?;
+        let key = String::from_utf8(self.xor_cle(nonce, cle_chiffree))
+            .map_err(|_| PresignError::Malformed)?;
         if !r.0.is_empty() {
             return Err(PresignError::Malformed);
         }
@@ -1030,14 +1047,24 @@ impl LocalSigner {
         if assert_safe_key(&key).is_err() || taille == 0 || taille > PLAFOND_ENVOI_OCTETS {
             return Err(PresignError::InvalidParam);
         }
-        Ok(UploadClaims { key, expires_at: exp, user_id, etablissement_id, taille })
+        Ok(UploadClaims {
+            key,
+            expires_at: exp,
+            user_id,
+            etablissement_id,
+            taille,
+        })
     }
 }
 
 impl Presigner {
     /// Émet une URL d'envoi à **taille signée**. La clé doit être sûre et appartenir à l'établissement ; la taille
     /// doit être comprise entre 1 octet et le plafond. Durée de vie : [`UPLOAD_TTL_SECS`].
-    pub fn issue_upload(&self, spec: &UploadSpec, now: i64) -> Result<PresignedUpload, PresignError> {
+    pub fn issue_upload(
+        &self,
+        spec: &UploadSpec,
+        now: i64,
+    ) -> Result<PresignedUpload, PresignError> {
         if !self.is_enabled() {
             return Err(PresignError::Disabled);
         }
@@ -1064,11 +1091,21 @@ impl Presigner {
                     Some(b) => format!("{b}{path}"),
                     None => path,
                 };
-                Ok(PresignedUpload { url, methode: "PUT", en_tetes, expires_at })
+                Ok(PresignedUpload {
+                    url,
+                    methode: "PUT",
+                    en_tetes,
+                    expires_at,
+                })
             }
             Backend::S3(cfg) => {
                 let url = s3_presign_put(cfg, &spec.key, spec.taille, now, UPLOAD_TTL_SECS);
-                Ok(PresignedUpload { url, methode: "PUT", en_tetes, expires_at })
+                Ok(PresignedUpload {
+                    url,
+                    methode: "PUT",
+                    en_tetes,
+                    expires_at,
+                })
             }
         }
     }
@@ -1517,8 +1554,15 @@ mod tests_envoi {
     }
 
     fn cfg() -> S3Config {
-        S3Config::new("scola-test", "fr-par", "AKTEST", "secret-de-test", Some("https://s3.fr-par.scw.cloud"), false)
-            .unwrap()
+        S3Config::new(
+            "scola-test",
+            "fr-par",
+            "AKTEST",
+            "secret-de-test",
+            Some("https://s3.fr-par.scw.cloud"),
+            false,
+        )
+        .unwrap()
     }
 
     /// Ce que fait le fournisseur : il reconstruit la requête canonique avec le `Content-Length` **reçu** et compare la
@@ -1527,7 +1571,10 @@ mod tests_envoi {
         let (avant, signature) = url.rsplit_once("&X-Amz-Signature=").unwrap();
         let (chemin_hote, requete) = avant.split_once('?').unwrap();
         let sans_schema = chemin_hote.split_once("://").unwrap().1;
-        let (host, path) = sans_schema.split_once('/').map(|(h, p)| (h, format!("/{p}"))).unwrap();
+        let (host, path) = sans_schema
+            .split_once('/')
+            .map(|(h, p)| (h, format!("/{p}")))
+            .unwrap();
         let champ = |nom: &str| {
             requete
                 .split('&')
@@ -1544,7 +1591,10 @@ mod tests_envoi {
             "AWS4-HMAC-SHA256\n{amz_date}\n{scope}\n{}",
             hex(&Sha256::digest(canonical_request.as_bytes()))
         );
-        let k_date = hmac_raw(format!("AWS4{}", cfg.secret()).as_bytes(), &amz_date.as_bytes()[..8]);
+        let k_date = hmac_raw(
+            format!("AWS4{}", cfg.secret()).as_bytes(),
+            &amz_date.as_bytes()[..8],
+        );
         let k_region = hmac_raw(&k_date, cfg.region.as_bytes());
         let k_service = hmac_raw(&k_region, b"s3");
         let k_signing = hmac_raw(&k_service, b"aws4_request");
@@ -1557,8 +1607,15 @@ mod tests_envoi {
         let s = spec(MIB);
         let u = p.issue_upload(&s, NOW).unwrap();
         assert_eq!(u.methode, "PUT");
-        assert_eq!(u.en_tetes, vec![("Content-Length".to_string(), MIB.to_string())]);
-        assert!(u.url.contains("X-Amz-SignedHeaders=content-length%3Bhost"), "{}", u.url);
+        assert_eq!(
+            u.en_tetes,
+            vec![("Content-Length".to_string(), MIB.to_string())]
+        );
+        assert!(
+            u.url.contains("X-Amz-SignedHeaders=content-length%3Bhost"),
+            "{}",
+            u.url
+        );
         assert_eq!(u.expires_at, NOW + UPLOAD_TTL_SECS as i64);
         // Taille annoncée : acceptée. Corps de 70 Mio, ou d'un seul octet de plus : refusé.
         assert!(s3_accepte(&cfg(), &u.url, MIB));
@@ -1576,22 +1633,40 @@ mod tests_envoi {
         let a = p.issue_upload(&s, NOW).unwrap().url;
         s.taille = 2 * MIB;
         let b = p.issue_upload(&s, NOW).unwrap().url;
-        assert_ne!(a.rsplit_once("&X-Amz-Signature=").unwrap().1, b.rsplit_once("&X-Amz-Signature=").unwrap().1);
+        assert_ne!(
+            a.rsplit_once("&X-Amz-Signature=").unwrap().1,
+            b.rsplit_once("&X-Amz-Signature=").unwrap().1
+        );
     }
 
     #[test]
     fn taille_hors_bornes_ou_cle_d_un_autre_etablissement_refusees() {
-        for p in [Presigner::s3(cfg(), 60), Presigner::local(SECRET, 60).unwrap()] {
-            assert_eq!(p.issue_upload(&spec(0), NOW), Err(PresignError::InvalidParam));
-            assert_eq!(p.issue_upload(&spec(70 * MIB), NOW), Err(PresignError::InvalidParam));
+        for p in [
+            Presigner::s3(cfg(), 60),
+            Presigner::local(SECRET, 60).unwrap(),
+        ] {
+            assert_eq!(
+                p.issue_upload(&spec(0), NOW),
+                Err(PresignError::InvalidParam)
+            );
+            assert_eq!(
+                p.issue_upload(&spec(70 * MIB), NOW),
+                Err(PresignError::InvalidParam)
+            );
             let mut autre = spec(MIB);
             autre.key = format!("{}/espaces/{}", Uuid::new_v4(), Uuid::new_v4());
             assert_eq!(p.issue_upload(&autre, NOW), Err(PresignError::InvalidParam));
             let mut hostile = spec(MIB);
             hostile.key = format!("{}/espaces/../x", hostile.etablissement_id);
-            assert_eq!(p.issue_upload(&hostile, NOW), Err(PresignError::InvalidParam));
+            assert_eq!(
+                p.issue_upload(&hostile, NOW),
+                Err(PresignError::InvalidParam)
+            );
         }
-        assert_eq!(Presigner::disabled().issue_upload(&spec(MIB), NOW), Err(PresignError::Disabled));
+        assert_eq!(
+            Presigner::disabled().issue_upload(&spec(MIB), NOW),
+            Err(PresignError::Disabled)
+        );
     }
 
     #[test]
@@ -1603,9 +1678,15 @@ mod tests_envoi {
         let jeton = u.url.trim_start_matches("/espaces/envoi/");
         assert!(!u.url.contains(&s.key));
         let c = p.verify_upload_local(jeton, NOW + 899).unwrap();
-        assert_eq!((c.key.as_str(), c.taille, c.user_id), (s.key.as_str(), 3 * MIB, s.user_id));
+        assert_eq!(
+            (c.key.as_str(), c.taille, c.user_id),
+            (s.key.as_str(), 3 * MIB, s.user_id)
+        );
         assert_eq!(c.etablissement_id, s.etablissement_id);
-        assert_eq!(p.verify_upload_local(jeton, NOW + 900), Err(PresignError::Expired));
+        assert_eq!(
+            p.verify_upload_local(jeton, NOW + 900),
+            Err(PresignError::Expired)
+        );
     }
 
     #[test]
@@ -1631,7 +1712,9 @@ mod tests_envoi {
             )
             .unwrap()
             .url;
-        assert!(p.verify_upload_local(lecture.trim_start_matches("/fichiers/"), NOW).is_err());
+        assert!(p
+            .verify_upload_local(lecture.trim_start_matches("/fichiers/"), NOW)
+            .is_err());
     }
 
     #[test]
@@ -1644,9 +1727,18 @@ mod tests_envoi {
         // Octets de taille (après version 1 + expiration 8 + utilisateur 16 + établissement 16) : on annonce 64 Mio.
         octets[41..49].copy_from_slice(&(64 * MIB).to_be_bytes());
         let truque = format!("{}.{tag}", URL_SAFE_NO_PAD.encode(&octets));
-        assert_eq!(p.verify_upload_local(&truque, NOW), Err(PresignError::BadSignature));
+        assert_eq!(
+            p.verify_upload_local(&truque, NOW),
+            Err(PresignError::BadSignature)
+        );
         let autre = Presigner::local(b"un-tout-autre-secret-de-32-octets-ou-plus!", 60).unwrap();
-        assert_eq!(autre.verify_upload_local(jeton, NOW), Err(PresignError::BadSignature));
-        assert_eq!(p.verify_upload_local("n'importe quoi", NOW), Err(PresignError::Malformed));
+        assert_eq!(
+            autre.verify_upload_local(jeton, NOW),
+            Err(PresignError::BadSignature)
+        );
+        assert_eq!(
+            p.verify_upload_local("n'importe quoi", NOW),
+            Err(PresignError::Malformed)
+        );
     }
 }

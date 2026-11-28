@@ -104,7 +104,9 @@ fn uuid(v: &Value) -> Uuid {
 fn jour_classe() -> chrono::NaiveDate {
     use chrono::Datelike;
     let j = domain_eleve::horloge::jour_paris();
-    j - chrono::Duration::days(i64::from(j.weekday().number_from_monday().saturating_sub(5)))
+    j - chrono::Duration::days(i64::from(
+        j.weekday().number_from_monday().saturating_sub(5),
+    ))
 }
 
 fn jour_semaine_courant() -> u32 {
@@ -759,15 +761,37 @@ fn rp1_c11_parent_separe_ne_lit_pas_le_fil_de_l_autre_parent() {
         );
         // M2 : 404 uniforme sur TOUTES les routes de lecture d'un fil. Un tiers ne distingue pas un fil existant
         // (celui de Lily) d'un fil inexistant : même statut exact, même corps. Témoin : Lily lit son fil.
-        let temoin = s.req("GET", &format!("/messages/fils/{fil}"), Some("Lily Potter"), None).await;
-        assert_eq!(temoin.statut, StatusCode::OK, "témoin : Lily lit son fil : {}", temoin.texte);
+        let temoin = s
+            .req(
+                "GET",
+                &format!("/messages/fils/{fil}"),
+                Some("Lily Potter"),
+                None,
+            )
+            .await;
+        assert_eq!(
+            temoin.statut,
+            StatusCode::OK,
+            "témoin : Lily lit son fil : {}",
+            temoin.texte
+        );
         let inconnu = Uuid::new_v4();
         for suffixe in ["", "/cartes", "/lecture"] {
             let existant = s
-                .appel("GET", &format!("/messages/fils/{fil}{suffixe}"), Some(&jeton_james), None)
+                .appel(
+                    "GET",
+                    &format!("/messages/fils/{fil}{suffixe}"),
+                    Some(&jeton_james),
+                    None,
+                )
                 .await;
             let absent = s
-                .appel("GET", &format!("/messages/fils/{inconnu}{suffixe}"), Some(&jeton_james), None)
+                .appel(
+                    "GET",
+                    &format!("/messages/fils/{inconnu}{suffixe}"),
+                    Some(&jeton_james),
+                    None,
+                )
                 .await;
             assert_eq!(
                 existant.statut,
@@ -776,8 +800,14 @@ fn rp1_c11_parent_separe_ne_lit_pas_le_fil_de_l_autre_parent() {
                 existant.statut,
                 existant.texte
             );
-            assert_eq!(existant.statut, absent.statut, "même statut qu'un fil absent (« {suffixe} »)");
-            assert_eq!(existant.texte, absent.texte, "même corps qu'un fil absent (« {suffixe} »)");
+            assert_eq!(
+                existant.statut, absent.statut,
+                "même statut qu'un fil absent (« {suffixe} »)"
+            );
+            assert_eq!(
+                existant.texte, absent.texte,
+                "même corps qu'un fil absent (« {suffixe} »)"
+            );
         }
     });
 }
@@ -948,22 +978,42 @@ fn rp1_c02_gerer_les_membres_d_un_groupe() {
         }
         // Le secrétariat et la direction gèrent.
         let r = s
-            .req("POST", &chemin, Some("Administratif"), Some(&json!({"eleve_id":harry})))
+            .req(
+                "POST",
+                &chemin,
+                Some("Administratif"),
+                Some(&json!({"eleve_id":harry})),
+            )
             .await;
         assert_eq!(r.statut, StatusCode::CREATED, "ajout Harry : {}", r.texte);
         let r = s
-            .req("POST", &chemin, Some("Direction"), Some(&json!({"eleve_id":harry})))
+            .req(
+                "POST",
+                &chemin,
+                Some("Direction"),
+                Some(&json!({"eleve_id":harry})),
+            )
             .await;
         assert_eq!(r.statut, StatusCode::CONFLICT, "doublon : {}", r.texte);
         let r = s
-            .req("POST", &chemin, Some("Direction"), Some(&json!({"eleve_id":ginny})))
+            .req(
+                "POST",
+                &chemin,
+                Some("Direction"),
+                Some(&json!({"eleve_id":ginny})),
+            )
             .await;
         assert_eq!(r.statut, StatusCode::CREATED, "ajout Ginny : {}", r.texte);
 
         // Liste : la direction voit les deux ; le professeur du groupe les deux (ce sont ses
         // élèves) ; un professeur sans lien aucun.
         let l = s.req("GET", &chemin, Some("Direction"), None).await;
-        assert_eq!(l.json.as_array().map(Vec::len), Some(2), "membres : {}", l.texte);
+        assert_eq!(
+            l.json.as_array().map(Vec::len),
+            Some(2),
+            "membres : {}",
+            l.texte
+        );
         let l = s.req("GET", &chemin, Some("Prof 3"), None).await;
         assert!(l.texte.contains(&ginny.to_string()), "Prof 3 : {}", l.texte);
         let l = s.req("GET", &chemin, Some("Prof 5"), None).await;
@@ -988,15 +1038,29 @@ fn rp1_c02_gerer_les_membres_d_un_groupe() {
             .await;
         assert_eq!(r.statut, StatusCode::NO_CONTENT, "retrait : {}", r.texte);
         let l = s.req("GET", &chemin, Some("Direction"), None).await;
-        assert!(!l.texte.contains(&ginny.to_string()), "Ginny reste : {}", l.texte);
+        assert!(
+            !l.texte.contains(&ginny.to_string()),
+            "Ginny reste : {}",
+            l.texte
+        );
         let r = s
-            .req("DELETE", &format!("{chemin}/{ginny}"), Some("Direction"), None)
+            .req(
+                "DELETE",
+                &format!("{chemin}/{ginny}"),
+                Some("Direction"),
+                None,
+            )
             .await;
         assert!(r.est_refus(), "second retrait : {}", r.statut);
 
         // Journal : une ligne par geste, avec l'auteur.
         let j = s
-            .req("GET", "/audit/journal?domaine=referentiel", Some("Direction"), None)
+            .req(
+                "GET",
+                "/audit/journal?domaine=referentiel",
+                Some("Direction"),
+                None,
+            )
             .await;
         assert!(
             j.texte.contains("groupe_membre_ajoute") && j.texte.contains("groupe_membre_retire"),
@@ -1022,7 +1086,10 @@ fn rp1_c06_profil_personnel_minimal() {
             )
             .await;
         assert_eq!(p.statut, StatusCode::CREATED, "création : {}", p.texte);
-        assert!(p.json.get("mot_de_passe_temporaire").is_none(), "aucun secret renvoyé");
+        assert!(
+            p.json.get("mot_de_passe_temporaire").is_none(),
+            "aucun secret renvoyé"
+        );
         let user = uuid(&p.json["user_id"]);
         // La personne définirait son mot de passe par le lien d'invitation (testé en P0) : ici,
         // SQL de la base de test — elle reçoit le mot de passe de labo pour ouvrir une session.
@@ -1068,7 +1135,12 @@ fn rp1_c06_profil_personnel_minimal() {
         let decl = json!({"eleve_id":harry,"debut_jour":aujourdhui(),"fin_jour":aujourdhui(),
             "motif":"maladie","declarant_nom":"Mme Potter","declarant_qualite":"mère"});
         let r = s
-            .appel("POST", "/vs/declarations/accueil", Some(&jeton), Some(&decl))
+            .appel(
+                "POST",
+                "/vs/declarations/accueil",
+                Some(&jeton),
+                Some(&decl),
+            )
             .await;
         assert!(r.est_refus(), "déclaration sans rôle : {}", r.statut);
 
@@ -1084,21 +1156,49 @@ fn rp1_c06_profil_personnel_minimal() {
         assert!(role.statut.is_success(), "rôle : {}", role.texte);
         let rid = uuid(&role.json["id"]);
         let a = s
-            .req("PUT", &format!("/roles/{rid}/membres/{user}"), Some("Direction"), Some(&json!({})))
+            .req(
+                "PUT",
+                &format!("/roles/{rid}/membres/{user}"),
+                Some("Direction"),
+                Some(&json!({})),
+            )
             .await;
-        assert_eq!(a.statut, StatusCode::NO_CONTENT, "attribution : {}", a.texte);
+        assert_eq!(
+            a.statut,
+            StatusCode::NO_CONTENT,
+            "attribution : {}",
+            a.texte
+        );
         let r = s
-            .appel("POST", "/vs/declarations/accueil", Some(&jeton), Some(&decl))
+            .appel(
+                "POST",
+                "/vs/declarations/accueil",
+                Some(&jeton),
+                Some(&decl),
+            )
             .await;
-        assert_eq!(r.statut, StatusCode::CREATED, "déclaration avec rôle : {}", r.texte);
+        assert_eq!(
+            r.statut,
+            StatusCode::CREATED,
+            "déclaration avec rôle : {}",
+            r.texte
+        );
         for chemin in ["/audit/journal", "/facturation/factures", "/exports/onde"] {
             let r = s.appel("GET", chemin, Some(&jeton), None).await;
-            assert!(r.est_refus(), "le rôle Accueil ouvre {chemin} : {}", r.statut);
+            assert!(
+                r.est_refus(),
+                "le rôle Accueil ouvre {chemin} : {}",
+                r.statut
+            );
         }
         let r = s
             .appel("GET", &format!("/eleves/{harry}/notes"), Some(&jeton), None)
             .await;
-        assert!(r.est_refus(), "le rôle Accueil lit les notes : {}", r.statut);
+        assert!(
+            r.est_refus(),
+            "le rôle Accueil lit les notes : {}",
+            r.statut
+        );
     });
 }
 
@@ -1111,7 +1211,12 @@ fn rp1_c11_bis_documents_famille_cloisonnes_par_foyer() {
         let pool = s.pool().await;
         // Un second foyer (James) et un document de famille déposé par Lily.
         let f = s
-            .req("POST", "/foyers", Some("Administratif"), Some(&json!({"libelle":"Foyer James"})))
+            .req(
+                "POST",
+                "/foyers",
+                Some("Administratif"),
+                Some(&json!({"libelle":"Foyer James"})),
+            )
             .await;
         let foyer = uuid(&f.json["id"]);
         let email = format!("james-{}@ent.lab", Uuid::new_v4());
@@ -1195,27 +1300,69 @@ fn rp1_c11_bis_documents_famille_cloisonnes_par_foyer() {
             .await
             .expect("reprise des fils hérités");
         pool.close().await;
-        let liste = s.req("GET", "/messages/fils", Some("Lily Potter"), None).await;
-        assert!(liste.texte.contains(&fil.to_string()), "Lily ne voit pas sa relance : {}", liste.texte);
-        let liste = s.appel("GET", "/messages/fils", Some(&jeton_james), None).await;
-        assert!(!liste.texte.contains(&fil.to_string()), "James voit la relance de Lily : {}", liste.texte);
-        let g = s
-            .appel("GET", &format!("/messages/fils/{fil}"), Some(&jeton_james), None)
+        let liste = s
+            .req("GET", "/messages/fils", Some("Lily Potter"), None)
             .await;
-        assert_eq!(g.statut, StatusCode::NOT_FOUND, "James lit la relance de Lily : {}", g.statut);
+        assert!(
+            liste.texte.contains(&fil.to_string()),
+            "Lily ne voit pas sa relance : {}",
+            liste.texte
+        );
+        let liste = s
+            .appel("GET", "/messages/fils", Some(&jeton_james), None)
+            .await;
+        assert!(
+            !liste.texte.contains(&fil.to_string()),
+            "James voit la relance de Lily : {}",
+            liste.texte
+        );
+        let g = s
+            .appel(
+                "GET",
+                &format!("/messages/fils/{fil}"),
+                Some(&jeton_james),
+                None,
+            )
+            .await;
+        assert_eq!(
+            g.statut,
+            StatusCode::NOT_FOUND,
+            "James lit la relance de Lily : {}",
+            g.statut
+        );
         let inconnu = s
-            .appel("GET", &format!("/messages/fils/{}", Uuid::new_v4()), Some(&jeton_james), None)
+            .appel(
+                "GET",
+                &format!("/messages/fils/{}", Uuid::new_v4()),
+                Some(&jeton_james),
+                None,
+            )
             .await;
         assert_eq!(g.texte, inconnu.texte, "même corps qu'un fil absent");
         let chez_lily = s
-            .req("GET", &format!("/eleves/{harry}/documents"), Some("Lily Potter"), None)
-            .await;
-        assert!(chez_lily.texte.contains("nouvelle adresse"), "Lily ne voit pas son document : {}", chez_lily.texte);
-        let chez_james = s
-            .appel("GET", &format!("/eleves/{harry}/documents"), Some(&jeton_james), None)
+            .req(
+                "GET",
+                &format!("/eleves/{harry}/documents"),
+                Some("Lily Potter"),
+                None,
+            )
             .await;
         assert!(
-            !chez_james.texte.contains("nouvelle adresse") && !chez_james.texte.contains(&doc.to_string()),
+            chez_lily.texte.contains("nouvelle adresse"),
+            "Lily ne voit pas son document : {}",
+            chez_lily.texte
+        );
+        let chez_james = s
+            .appel(
+                "GET",
+                &format!("/eleves/{harry}/documents"),
+                Some(&jeton_james),
+                None,
+            )
+            .await;
+        assert!(
+            !chez_james.texte.contains("nouvelle adresse")
+                && !chez_james.texte.contains(&doc.to_string()),
             "James voit le document de Lily : {}",
             chez_james.texte
         );

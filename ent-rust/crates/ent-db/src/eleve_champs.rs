@@ -8,7 +8,9 @@
 
 use std::collections::HashSet;
 
-use domain_eleve::{Eleve, GroupeChamps, GroupesAutorises, NiveauIdentite, PorteeGroupe, ProfilChamps};
+use domain_eleve::{
+    Eleve, GroupeChamps, GroupesAutorises, NiveauIdentite, PorteeGroupe, ProfilChamps,
+};
 use ent_auth::{modele_par_defaut, Action, Portee, Role};
 use uuid::Uuid;
 
@@ -65,7 +67,8 @@ impl PgEnt {
         let mut tx = crate::tenant_tx::TenantTx::begin(self.pool(), etablissement_id)
             .await
             .map_err(EntDbError::from)?;
-        self.profil_champs_conn(&mut tx, etablissement_id, user_id, role).await
+        self.profil_champs_conn(&mut tx, etablissement_id, user_id, role)
+            .await
     }
 
     /// Même calcul sur la connexion **déjà ouverte** de l'appelant (F7 : aucune connexion supplémentaire).
@@ -277,7 +280,11 @@ impl PgEnt {
         };
         let retenus: Vec<EleveVue> = tout
             .into_iter()
-            .filter(|v| de_la_pastille.as_ref().is_none_or(|ids| ids.contains(&v.eleve.id)))
+            .filter(|v| {
+                de_la_pastille
+                    .as_ref()
+                    .is_none_or(|ids| ids.contains(&v.eleve.id))
+            })
             .collect();
         let mut classes: Vec<String> = retenus
             .iter()
@@ -289,8 +296,12 @@ impl PgEnt {
         let filtres: Vec<EleveVue> = retenus
             .into_iter()
             .filter(|v| {
-                f.classe.is_none_or(|c| v.eleve.classe.as_deref().is_some_and(|x| x.eq_ignore_ascii_case(c)))
-                    && f.statut.is_none_or(|s| v.eleve.status.as_str() == s)
+                f.classe.is_none_or(|c| {
+                    v.eleve
+                        .classe
+                        .as_deref()
+                        .is_some_and(|x| x.eq_ignore_ascii_case(c))
+                }) && f.statut.is_none_or(|s| v.eleve.status.as_str() == s)
             })
             .collect();
         let total = i64::try_from(filtres.len()).unwrap_or(i64::MAX);
@@ -301,7 +312,15 @@ impl PgEnt {
             .skip(usize::try_from(decalage).unwrap_or(usize::MAX))
             .take(usize::try_from(limite).unwrap_or(100))
             .collect();
-        Ok(ListeEleves { eleves: page, total, decalage, limite, tronque, portee_etendue: etendue, classes })
+        Ok(ListeEleves {
+            eleves: page,
+            total,
+            decalage,
+            limite,
+            tronque,
+            portee_etendue: etendue,
+            classes,
+        })
     }
 
     /// Un élève pour un acteur, minimisé (annuaire requis, puis groupes).
@@ -327,7 +346,9 @@ impl PgEnt {
             let protege: bool = sqlx::query_scalar("SELECT ent_eleve_confidentiel($1, $2)")
                 .bind(etablissement_id)
                 .bind(e.id)
-                .fetch_one(&mut *crate::tenant_tx::TenantTx::begin(self.pool(), etablissement_id).await?)
+                .fetch_one(
+                    &mut *crate::tenant_tx::TenantTx::begin(self.pool(), etablissement_id).await?,
+                )
                 .await?;
             let mut lectures: Vec<(&str, &str)> = Vec::new();
             if protege {
@@ -341,8 +362,16 @@ impl PgEnt {
             }
             let tiers = protege && !profil.ouvert_partout(GroupeChamps::Sensible);
             for (action, libelle) in lectures {
-                self.tracer_consultation(etablissement_id, user_id, role, Some(e.id), action, libelle, tiers && action == "fiche_protegee")
-                    .await?;
+                self.tracer_consultation(
+                    etablissement_id,
+                    user_id,
+                    role,
+                    Some(e.id),
+                    action,
+                    libelle,
+                    tiers && action == "fiche_protegee",
+                )
+                .await?;
             }
         }
         Ok(Some(EleveVue::de(e, g)))
@@ -360,7 +389,9 @@ impl PgEnt {
         let profil = self.profil_champs(etablissement_id, user_id, role).await?;
         // E7 : un élève protégé n'apparaît pas dans une liste pour un tiers.
         let ids: Vec<Uuid> = eleves.iter().map(|e| e.id).collect();
-        let caches = self.proteges_caches(etablissement_id, role, &profil, &ids).await?;
+        let caches = self
+            .proteges_caches(etablissement_id, role, &profil, &ids)
+            .await?;
         Ok(eleves
             .into_iter()
             .filter(|e| !caches.contains(&e.id))

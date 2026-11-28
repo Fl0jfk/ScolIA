@@ -181,7 +181,11 @@ mod tests {
         assert_eq!(h.len(), 64);
         assert_eq!(h, b.hmac_hex("code", b"123456").unwrap());
         assert_ne!(h, b.hmac_hex("autre-usage", b"123456").unwrap());
-        assert_ne!(h, autre.hmac_hex("code", b"123456").unwrap(), "dépend du secret serveur");
+        assert_ne!(
+            h,
+            autre.hmac_hex("code", b"123456").unwrap(),
+            "dépend du secret serveur"
+        );
         assert_ne!(h, b.hmac_hex("code", b"123457").unwrap());
     }
 

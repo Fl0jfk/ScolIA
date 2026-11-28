@@ -110,7 +110,9 @@ impl SmsService {
         let s = Self::from_env();
         if s.live && !s.force_dry_run && !non_prod {
             if let Some(e) = &s.erreur_config {
-                return Err(format!("ENT_SMS_LIVE=1 mais configuration OVH invalide : {e}"));
+                return Err(format!(
+                    "ENT_SMS_LIVE=1 mais configuration OVH invalide : {e}"
+                ));
             }
             if s.ovh.is_none() {
                 return Err(
@@ -283,11 +285,7 @@ pub fn normalize_phone(raw: &str) -> String {
     out
 }
 
-async fn send_provider(
-    cfg: &SmsConfig,
-    to: &str,
-    body: &str,
-) -> Result<Option<String>, SmsError> {
+async fn send_provider(cfg: &SmsConfig, to: &str, body: &str) -> Result<Option<String>, SmsError> {
     // Provider générique HTTP — volontairement minimal (pas de crate reqwest
     // obligatoire si non live). Live réel : brancher le SDK du fournisseur.
     let _ = (cfg, to, body);
@@ -336,7 +334,8 @@ mod tests {
             let corps = if r.url.ends_with("/auth/time") {
                 "1700000000".to_string()
             } else {
-                "{\"ids\":[77],\"validReceivers\":[\"+33612345678\"],\"invalidReceivers\":[]}".to_string()
+                "{\"ids\":[77],\"validReceivers\":[\"+33612345678\"],\"invalidReceivers\":[]}"
+                    .to_string()
             };
             Box::pin(async move { Ok(ovh::OvhReponse { statut: 200, corps }) })
         }
@@ -363,7 +362,10 @@ mod tests {
         assert!(live.is_live());
         assert_eq!(live.fournisseur(), "ovh");
         let r = live
-            .send(OutgoingSms { to: "0612345678".into(), body: "Réunion jeudi".into() })
+            .send(OutgoingSms {
+                to: "0612345678".into(),
+                body: "Réunion jeudi".into(),
+            })
             .await
             .unwrap();
         assert_eq!(r.status, SmsSendStatus::Sent);
@@ -372,7 +374,10 @@ mod tests {
         let simule = SmsService::avec_ovh(client_ovh(), false);
         assert!(!simule.is_live());
         let r = simule
-            .send(OutgoingSms { to: "0612345678".into(), body: "x".into() })
+            .send(OutgoingSms {
+                to: "0612345678".into(),
+                body: "x".into(),
+            })
             .await
             .unwrap();
         assert_eq!(r.status, SmsSendStatus::DryRun);

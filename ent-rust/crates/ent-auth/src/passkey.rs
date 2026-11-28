@@ -42,7 +42,9 @@ pub enum PasskeyError {
     #[error("état de passkey illisible")]
     BadState,
     /// Compteur de signature non croissant : la clé a probablement été clonée.
-    #[error("authentification par passkey refusée : compteur de signature régressé (clonage possible)")]
+    #[error(
+        "authentification par passkey refusée : compteur de signature régressé (clonage possible)"
+    )]
     PossibleCompromise,
     /// Configuration WebAuthn refusée au démarrage (message explicite pour l'opérateur).
     #[error("configuration WebAuthn invalide : {0}")]
@@ -94,8 +96,14 @@ fn is_android_origin(u: &Url) -> bool {
     u.scheme() == "android"
         && u.path().strip_prefix("apk-key-hash:").is_some_and(|h| {
             !h.is_empty()
-                && h.bytes()
-                    .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_' || b == b'+' || b == b'/' || b == b'=')
+                && h.bytes().all(|b| {
+                    b.is_ascii_alphanumeric()
+                        || b == b'-'
+                        || b == b'_'
+                        || b == b'+'
+                        || b == b'/'
+                        || b == b'='
+                })
         })
         && u.query().is_none()
         && u.fragment().is_none()
@@ -115,7 +123,11 @@ impl RpConfig {
         get: &dyn Fn(&str) -> Option<String>,
         non_prod: bool,
     ) -> Result<Self, PasskeyError> {
-        let var = |k: &str| get(k).map(|v| v.trim().to_string()).filter(|v| !v.is_empty());
+        let var = |k: &str| {
+            get(k)
+                .map(|v| v.trim().to_string())
+                .filter(|v| !v.is_empty())
+        };
         let rp_name = var("ENT_RP_NAME").unwrap_or_else(|| DEFAULT_RP_NAME.to_string());
         let rp_id = match var("ENT_RP_ID") {
             Some(v) => v.to_ascii_lowercase(),
@@ -127,9 +139,13 @@ impl RpConfig {
                 ))
             }
         };
-        if rp_id.contains(['/', ':', '@', ' ', '?', '#']) || rp_id.starts_with('.') || rp_id.ends_with('.')
+        if rp_id.contains(['/', ':', '@', ' ', '?', '#'])
+            || rp_id.starts_with('.')
+            || rp_id.ends_with('.')
         {
-            return Err(cfg_err("ENT_RP_ID doit être un nom de domaine sans schéma ni port"));
+            return Err(cfg_err(
+                "ENT_RP_ID doit être un nom de domaine sans schéma ni port",
+            ));
         }
         if !non_prod {
             let est_ip = rp_id.parse::<std::net::IpAddr>().is_ok();
@@ -168,10 +184,14 @@ impl RpConfig {
                 // Origine native : comparée exactement par webauthn-rs.
             } else {
                 if !matches!(url.scheme(), "http" | "https") {
-                    return Err(cfg_err(format!("schéma d'origine non pris en charge : {o}")));
+                    return Err(cfg_err(format!(
+                        "schéma d'origine non pris en charge : {o}"
+                    )));
                 }
                 if url.scheme() == "http" && !non_prod {
-                    return Err(cfg_err(format!("origine http refusée hors labo/test : {o}")));
+                    return Err(cfg_err(format!(
+                        "origine http refusée hors labo/test : {o}"
+                    )));
                 }
                 if url.path() != "/"
                     || url.query().is_some()
@@ -183,7 +203,9 @@ impl RpConfig {
                         "une origine ne porte ni chemin, ni requête, ni identifiants : {o}"
                     )));
                 }
-                let host = url.domain().ok_or_else(|| cfg_err(format!("origine sans nom de domaine : {o}")))?;
+                let host = url
+                    .domain()
+                    .ok_or_else(|| cfg_err(format!("origine sans nom de domaine : {o}")))?;
                 if host != rp_id && !host.ends_with(&format!(".{rp_id}")) {
                     return Err(cfg_err(format!(
                         "l'origine {o} n'est pas sous le rp_id « {rp_id} »"
@@ -195,13 +217,17 @@ impl RpConfig {
             }
         }
         if !non_prod && !origins.iter().any(|u| u.scheme() == "https") {
-            return Err(cfg_err("au moins une origine https est obligatoire hors labo/test"));
+            return Err(cfg_err(
+                "au moins une origine https est obligatoire hors labo/test",
+            ));
         }
         // L'origine principale doit être une origine web (le builder la valide face au rp_id).
         if let Some(i) = origins.iter().position(|u| u.scheme() != "android") {
             origins.swap(0, i);
         } else {
-            return Err(cfg_err("au moins une origine web est requise (en plus des origines natives)"));
+            return Err(cfg_err(
+                "au moins une origine web est requise (en plus des origines natives)",
+            ));
         }
         let allow_subdomains = var("ENT_RP_ALLOW_SUBDOMAINS")
             .is_some_and(|v| matches!(v.to_ascii_lowercase().as_str(), "1" | "true" | "oui"));
@@ -215,10 +241,7 @@ impl RpConfig {
 
     /// Depuis les variables d'environnement du processus et `ENT_ENV`.
     pub fn from_env() -> Result<Self, PasskeyError> {
-        Self::resolve(
-            &|k| std::env::var(k).ok(),
-            crate::env::env_non_prod(),
-        )
+        Self::resolve(&|k| std::env::var(k).ok(), crate::env::env_non_prod())
     }
 }
 
@@ -438,17 +461,35 @@ mod tests {
         assert!(msg(cfg(&[("ENT_RP_ORIGIN", "https://scolia.fr")], false)).contains("ENT_RP_ID"));
         assert!(msg(cfg(&[], false)).contains("ENT_RP_ID"));
         // Pas de repli silencieux sur localhost.
-        assert!(msg(cfg(&[("ENT_RP_ID", "localhost"), ("ENT_RP_ORIGIN", "https://localhost")], false))
-            .contains("domaine public"));
-        assert!(msg(cfg(&[("ENT_RP_ID", "10.0.0.1"), ("ENT_RP_ORIGIN", "https://10.0.0.1")], false))
-            .contains("domaine public"));
+        assert!(msg(cfg(
+            &[
+                ("ENT_RP_ID", "localhost"),
+                ("ENT_RP_ORIGIN", "https://localhost")
+            ],
+            false
+        ))
+        .contains("domaine public"));
+        assert!(msg(cfg(
+            &[
+                ("ENT_RP_ID", "10.0.0.1"),
+                ("ENT_RP_ORIGIN", "https://10.0.0.1")
+            ],
+            false
+        ))
+        .contains("domaine public"));
     }
 
     #[test]
     fn prod_exige_une_origine_https() {
         assert!(msg(cfg(&[("ENT_RP_ID", "scolia.fr")], false)).contains("origine https"));
-        assert!(msg(cfg(&[("ENT_RP_ID", "scolia.fr"), ("ENT_RP_ORIGIN", "http://scolia.fr")], false))
-            .contains("http refusée"));
+        assert!(msg(cfg(
+            &[
+                ("ENT_RP_ID", "scolia.fr"),
+                ("ENT_RP_ORIGIN", "http://scolia.fr")
+            ],
+            false
+        ))
+        .contains("http refusée"));
         // Une seule origine http parmi plusieurs https est aussi refusée.
         assert!(msg(cfg(
             &[
@@ -463,12 +504,30 @@ mod tests {
 
     #[test]
     fn origine_hors_rp_id_ou_avec_chemin_refusee() {
-        assert!(msg(cfg(&[("ENT_RP_ID", "scolia.fr"), ("ENT_RP_ORIGIN", "https://evil.example")], false))
-            .contains("pas sous le rp_id"));
-        assert!(msg(cfg(&[("ENT_RP_ID", "scolia.fr"), ("ENT_RP_ORIGIN", "https://notscolia.fr")], false))
-            .contains("pas sous le rp_id"));
-        assert!(msg(cfg(&[("ENT_RP_ID", "scolia.fr"), ("ENT_RP_ORIGIN", "https://scolia.fr/login")], false))
-            .contains("chemin"));
+        assert!(msg(cfg(
+            &[
+                ("ENT_RP_ID", "scolia.fr"),
+                ("ENT_RP_ORIGIN", "https://evil.example")
+            ],
+            false
+        ))
+        .contains("pas sous le rp_id"));
+        assert!(msg(cfg(
+            &[
+                ("ENT_RP_ID", "scolia.fr"),
+                ("ENT_RP_ORIGIN", "https://notscolia.fr")
+            ],
+            false
+        ))
+        .contains("pas sous le rp_id"));
+        assert!(msg(cfg(
+            &[
+                ("ENT_RP_ID", "scolia.fr"),
+                ("ENT_RP_ORIGIN", "https://scolia.fr/login")
+            ],
+            false
+        ))
+        .contains("chemin"));
     }
 
     #[test]
@@ -476,7 +535,10 @@ mod tests {
         let c = cfg(
             &[
                 ("ENT_RP_ID", "Scolia.fr"),
-                ("ENT_RP_ORIGINS", "https://lpnb.scolia.fr, https://scolia.fr,android:apk-key-hash:abc-_123"),
+                (
+                    "ENT_RP_ORIGINS",
+                    "https://lpnb.scolia.fr, https://scolia.fr,android:apk-key-hash:abc-_123",
+                ),
             ],
             false,
         )
@@ -486,9 +548,15 @@ mod tests {
         assert!(!c.allow_subdomains);
         let engine = PasskeyEngine::from_config(&c).expect("moteur");
         let uid = Uuid::new_v4();
-        assert!(engine.start_registration(uid, "a@b.fr", "A", vec![]).is_ok());
+        assert!(engine
+            .start_registration(uid, "a@b.fr", "A", vec![])
+            .is_ok());
         let c2 = cfg(
-            &[("ENT_RP_ID", "scolia.fr"), ("ENT_RP_ORIGIN", "https://scolia.fr"), ("ENT_RP_ALLOW_SUBDOMAINS", "1")],
+            &[
+                ("ENT_RP_ID", "scolia.fr"),
+                ("ENT_RP_ORIGIN", "https://scolia.fr"),
+                ("ENT_RP_ALLOW_SUBDOMAINS", "1"),
+            ],
             false,
         )
         .unwrap();
@@ -498,7 +566,11 @@ mod tests {
     #[test]
     fn origine_native_android_forme_stricte() {
         assert!(msg(cfg(
-            &[("ENT_RP_ID", "scolia.fr"), ("ENT_RP_ORIGIN", "https://scolia.fr"), ("ENT_RP_ORIGINS", "android:autre:xyz")],
+            &[
+                ("ENT_RP_ID", "scolia.fr"),
+                ("ENT_RP_ORIGIN", "https://scolia.fr"),
+                ("ENT_RP_ORIGINS", "android:autre:xyz")
+            ],
             false
         ))
         .contains("schéma"));
@@ -531,9 +603,15 @@ mod tests {
                 Err(_) => false,
             }
         };
-        let base = [("ENT_RP_ID", "scolia.fr"), ("ENT_RP_ORIGIN", "https://scolia.fr")];
+        let base = [
+            ("ENT_RP_ID", "scolia.fr"),
+            ("ENT_RP_ORIGIN", "https://scolia.fr"),
+        ];
         assert!(ok_pour(&base, "https://scolia.fr"));
-        assert!(!ok_pour(&base, "https://lpnb.scolia.fr"), "sous-domaine refusé par défaut");
+        assert!(
+            !ok_pour(&base, "https://lpnb.scolia.fr"),
+            "sous-domaine refusé par défaut"
+        );
         assert!(!ok_pour(&base, "https://evil.example"));
         let liste = [
             ("ENT_RP_ID", "scolia.fr"),
@@ -541,13 +619,19 @@ mod tests {
             ("ENT_RP_ORIGINS", "https://lpnb.scolia.fr"),
         ];
         assert!(ok_pour(&liste, "https://lpnb.scolia.fr"), "origine listée");
-        assert!(!ok_pour(&liste, "https://autre.scolia.fr"), "origine non listée");
+        assert!(
+            !ok_pour(&liste, "https://autre.scolia.fr"),
+            "origine non listée"
+        );
         let sous = [
             ("ENT_RP_ID", "scolia.fr"),
             ("ENT_RP_ORIGIN", "https://scolia.fr"),
             ("ENT_RP_ALLOW_SUBDOMAINS", "1"),
         ];
-        assert!(ok_pour(&sous, "https://autre.scolia.fr"), "sous-domaine autorisé");
+        assert!(
+            ok_pour(&sous, "https://autre.scolia.fr"),
+            "sous-domaine autorisé"
+        );
         assert!(!ok_pour(&sous, "https://scolia.fr.evil.example"));
         assert!(!ok_pour(&sous, "http://autre.scolia.fr"), "http refusé");
     }
@@ -568,7 +652,9 @@ mod tests {
         let mut pk = engine.finish_registration(&reg, &st).unwrap();
 
         let mut authentifier = |pk: &Passkey| {
-            let (rcr, st) = engine.start_authentication(std::slice::from_ref(pk)).unwrap();
+            let (rcr, st) = engine
+                .start_authentication(std::slice::from_ref(pk))
+                .unwrap();
             let cred = dev.do_authentication(origin.clone(), rcr).unwrap();
             engine.finish_authentication(&cred, &st)
         };
@@ -596,15 +682,22 @@ mod tests {
         let engine = PasskeyEngine::new("localhost", origin.as_str(), DEFAULT_RP_NAME).unwrap();
         let enrol = || {
             let mut dev = WebauthnAuthenticator::new(SoftPasskey::new(true));
-            let (ccr, st) = engine.start_registration(Uuid::new_v4(), "a@b.fr", "A", vec![]).unwrap();
+            let (ccr, st) = engine
+                .start_registration(Uuid::new_v4(), "a@b.fr", "A", vec![])
+                .unwrap();
             let reg = dev.do_registration(origin.clone(), ccr).unwrap();
             (dev, engine.finish_registration(&reg, &st).unwrap())
         };
         let (mut dev1, pk1) = enrol();
         let (_dev2, mut pk2) = enrol();
-        let (rcr, st) = engine.start_authentication(std::slice::from_ref(&pk1)).unwrap();
+        let (rcr, st) = engine
+            .start_authentication(std::slice::from_ref(&pk1))
+            .unwrap();
         let cred = dev1.do_authentication(origin.clone(), rcr).unwrap();
         let res = engine.finish_authentication(&cred, &st).unwrap();
-        assert_eq!(PasskeyEngine::apply_counter(&mut pk2, &res), Err(PasskeyError::AuthFinish));
+        assert_eq!(
+            PasskeyEngine::apply_counter(&mut pk2, &res),
+            Err(PasskeyError::AuthFinish)
+        );
     }
 }

@@ -44,7 +44,9 @@ impl PgEnt {
         {
             return Err(EntDbError::Forbidden);
         }
-        let mut tx = crate::tenant_tx::TenantTx::begin(self.pool(), etablissement_id).await.map_err(db)?;
+        let mut tx = crate::tenant_tx::TenantTx::begin(self.pool(), etablissement_id)
+            .await
+            .map_err(db)?;
         sqlx::query(
             "INSERT INTO ent_module_etablissement (etablissement_id, module, actif, modifie_par)
              VALUES ($1, 'sante', $2, $3)
@@ -62,7 +64,11 @@ impl PgEnt {
             etablissement_id,
             acteur,
             role,
-            if actif { "module_sante_active" } else { "module_sante_desactive" },
+            if actif {
+                "module_sante_active"
+            } else {
+                "module_sante_desactive"
+            },
             "Module santé (activation par l'établissement)",
             json!({ "actif": actif }),
         )
@@ -89,7 +95,9 @@ impl PgEnt {
 impl PgEnt {
     /// Tests : active le module santé d'un établissement sans acteur (le verrou D-02 le demande).
     pub(crate) async fn activer_module_sante_test(&self, etablissement_id: Uuid) {
-        let mut tx = TenantTx::begin(self.pool(), etablissement_id).await.expect("tx");
+        let mut tx = TenantTx::begin(self.pool(), etablissement_id)
+            .await
+            .expect("tx");
         sqlx::query(
             "INSERT INTO ent_module_etablissement (etablissement_id, module, actif)
              VALUES ($1, 'sante', true)

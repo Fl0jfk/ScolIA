@@ -9,6 +9,7 @@
 
 use crate::outbox::{Causalite, Publier};
 use crate::service::{EntDbError, PgEnt};
+use crate::tenant_tx::TenantTx;
 use crate::vie_scolaire::{db, introuvable, invalide, types_vs};
 use chrono::{Datelike, Months, NaiveDate};
 use domain_eleve::DomainError;
@@ -17,7 +18,6 @@ use ent_events::{AggregateKind, MetierEventDraft};
 use serde::Serialize;
 use serde_json::json;
 use uuid::Uuid;
-use crate::tenant_tx::TenantTx;
 
 const MAX_TEXTE: usize = 2000;
 
@@ -68,7 +68,11 @@ pub fn date_effacement(jour: NaiveDate, mode: ModeEffacement) -> Option<NaiveDat
         ModeEffacement::DelaiMois(n) => jour.checked_add_months(Months::new(n)),
         ModeEffacement::FinAnneeScolaire => {
             // Année scolaire : 1ᵉʳ septembre → 31 août ; effacement le 1ᵉʳ septembre suivant.
-            let annee = if jour.month() >= 9 { jour.year() + 1 } else { jour.year() };
+            let annee = if jour.month() >= 9 {
+                jour.year() + 1
+            } else {
+                jour.year()
+            };
             NaiveDate::from_ymd_opt(annee, 9, 1)
         }
     }
@@ -234,12 +238,17 @@ impl PgEnt {
     }
 
     async fn semer_types_punition_defaut(&self, etablissement_id: Uuid) -> Result<(), EntDbError> {
-        let mut tx = TenantTx::begin(self.pool(), etablissement_id).await.map_err(db)?;
+        let mut tx = TenantTx::begin(self.pool(), etablissement_id)
+            .await
+            .map_err(db)?;
         for (code, libelle) in [
             ("excuse", "Excuse orale ou écrite"),
             ("devoir_supplementaire", "Devoir supplémentaire"),
             ("retenue", "Retenue"),
-            ("exclusion_ponctuelle_cours", "Exclusion ponctuelle de cours"),
+            (
+                "exclusion_ponctuelle_cours",
+                "Exclusion ponctuelle de cours",
+            ),
         ] {
             sqlx::query(
                 "INSERT INTO ent_punition_type (id, etablissement_id, code, libelle)
@@ -317,7 +326,9 @@ impl PgEnt {
             }
         }
         let id = Uuid::new_v4();
-        let mut tx = TenantTx::begin(self.pool(), cmd.etablissement_id).await.map_err(db)?;
+        let mut tx = TenantTx::begin(self.pool(), cmd.etablissement_id)
+            .await
+            .map_err(db)?;
         sqlx::query(
             "INSERT INTO ent_punition
                 (id, etablissement_id, eleve_id, type_id, jour, motif, echeance, duree_minutes,
@@ -436,10 +447,22 @@ impl PgEnt {
         self.exiger_eleve_existe(etablissement_id, eleve_id).await?;
         let autorise = match Role::parse(role) {
             Some(r) if r.is_staff() => {
-                self.autoriser_eleve(etablissement_id, acteur, role, Action::PunitionsDonner, eleve_id)
-                    .await?
+                self.autoriser_eleve(
+                    etablissement_id,
+                    acteur,
+                    role,
+                    Action::PunitionsDonner,
+                    eleve_id,
+                )
+                .await?
                     || self
-                        .autoriser_eleve(etablissement_id, acteur, role, Action::AbsencesLire, eleve_id)
+                        .autoriser_eleve(
+                            etablissement_id,
+                            acteur,
+                            role,
+                            Action::AbsencesLire,
+                            eleve_id,
+                        )
                         .await?
             }
             _ => {
@@ -537,7 +560,9 @@ impl PgEnt {
         }
         let (m, delai) = match mode {
             ModeEffacement::FinAnneeScolaire => ("fin_annee_scolaire", None),
-            ModeEffacement::DelaiMois(n) if (1..=120).contains(&n) => ("delai_mois", Some(n as i32)),
+            ModeEffacement::DelaiMois(n) if (1..=120).contains(&n) => {
+                ("delai_mois", Some(n as i32))
+            }
             ModeEffacement::DelaiMois(_) => return Err(invalide()),
             ModeEffacement::Jamais => ("jamais", None),
         };
@@ -612,7 +637,9 @@ impl PgEnt {
             if au_jour < due {
                 continue;
             }
-            let mut tx = TenantTx::begin(self.pool(), etablissement_id).await.map_err(db)?;
+            let mut tx = TenantTx::begin(self.pool(), etablissement_id)
+                .await
+                .map_err(db)?;
             let r = sqlx::query(
                 "UPDATE ent_sanction
                     SET effacee_at = now(), effacee_motif = 'delai_reglementaire', note = NULL
@@ -655,7 +682,10 @@ impl PgEnt {
         let etab = cmd.etablissement_id;
         self.exiger_action_eleve(etab, acteur, role, Action::DisciplineGerer, cmd.eleve_id)
             .await?;
-        if !matches!(cmd.instance.as_str(), "chef_etablissement" | "conseil_discipline") {
+        if !matches!(
+            cmd.instance.as_str(),
+            "chef_etablissement" | "conseil_discipline"
+        ) {
             return Err(invalide());
         }
         let faits = texte(&cmd.faits, MAX_TEXTE)?;
@@ -679,7 +709,9 @@ impl PgEnt {
             }
         }
         let id = Uuid::new_v4();
-        let mut tx = TenantTx::begin(self.pool(), cmd.etablissement_id).await.map_err(db)?;
+        let mut tx = TenantTx::begin(self.pool(), cmd.etablissement_id)
+            .await
+            .map_err(db)?;
         sqlx::query(
             "INSERT INTO ent_procedure_disciplinaire
                 (id, etablissement_id, eleve_id, incident_id, instance, faits, engagee_le,
@@ -743,7 +775,9 @@ impl PgEnt {
     ) -> Result<ProcedureDisciplinaire, EntDbError> {
         self.exiger_action_etab(etablissement_id, acteur, role, Action::DisciplineGerer)
             .await?;
-        let mut tx = TenantTx::begin(self.pool(), etablissement_id).await.map_err(db)?;
+        let mut tx = TenantTx::begin(self.pool(), etablissement_id)
+            .await
+            .map_err(db)?;
         let p = self
             .lire_procedure_tx(&mut tx, etablissement_id, procedure_id)
             .await?;
@@ -763,7 +797,9 @@ impl PgEnt {
         .execute(&mut *tx)
         .await
         .map_err(db)?;
-        let p = self.lire_procedure_tx(&mut tx, etablissement_id, procedure_id).await?;
+        let p = self
+            .lire_procedure_tx(&mut tx, etablissement_id, procedure_id)
+            .await?;
         tx.commit().await.map_err(db)?;
         Ok(p)
     }
@@ -781,14 +817,17 @@ impl PgEnt {
     ) -> Result<ProcedureDisciplinaire, EntDbError> {
         self.exiger_action_etab(etablissement_id, acteur, role, Action::DisciplineGerer)
             .await?;
-        let mut tx = TenantTx::begin(self.pool(), etablissement_id).await.map_err(db)?;
+        let mut tx = TenantTx::begin(self.pool(), etablissement_id)
+            .await
+            .map_err(db)?;
         let p = self
             .lire_procedure_tx(&mut tx, etablissement_id, procedure_id)
             .await?;
         if p.instance != "conseil_discipline" || p.statut != "engagee" {
             return Err(EntDbError::Domain(DomainError::Conflit));
         }
-        let minimum = convocation_envoyee_le + chrono::Duration::days(i64::from(p.delai_convocation_jours));
+        let minimum =
+            convocation_envoyee_le + chrono::Duration::days(i64::from(p.delai_convocation_jours));
         if convocation_envoyee_le < p.engagee_le
             || convocation_envoyee_le > aujourdhui()
             || conseil_le < minimum
@@ -807,7 +846,9 @@ impl PgEnt {
         .execute(&mut *tx)
         .await
         .map_err(db)?;
-        let p = self.lire_procedure_tx(&mut tx, etablissement_id, procedure_id).await?;
+        let p = self
+            .lire_procedure_tx(&mut tx, etablissement_id, procedure_id)
+            .await?;
         tx.commit().await.map_err(db)?;
         Ok(p)
     }
@@ -828,12 +869,16 @@ impl PgEnt {
         self.exiger_action_etab(etablissement_id, acteur, role, Action::DisciplineGerer)
             .await?;
         let decision = texte(decision, MAX_TEXTE)?;
-        let mut tx = TenantTx::begin(self.pool(), etablissement_id).await.map_err(db)?;
+        let mut tx = TenantTx::begin(self.pool(), etablissement_id)
+            .await
+            .map_err(db)?;
         let p = self
             .lire_procedure_tx(&mut tx, etablissement_id, procedure_id)
             .await?;
         let pret = match p.instance.as_str() {
-            "chef_etablissement" => p.statut == "engagee" && p.observations_recueillies_le.is_some(),
+            "chef_etablissement" => {
+                p.statut == "engagee" && p.observations_recueillies_le.is_some()
+            }
             _ => p.statut == "convoquee" && p.conseil_le.is_some_and(|c| decision_le >= c),
         };
         if !pret {
@@ -841,7 +886,8 @@ impl PgEnt {
         }
         // Une décision n'est jamais datée dans le futur ni avant le contradictoire.
         if decision_le > aujourdhui()
-            || p.observations_recueillies_le.is_some_and(|o| decision_le < o)
+            || p.observations_recueillies_le
+                .is_some_and(|o| decision_le < o)
         {
             return Err(invalide());
         }
@@ -889,7 +935,9 @@ impl PgEnt {
             actor_user_id: Some(acteur.to_string()),
         })
         .await?;
-        let p = self.lire_procedure_tx(&mut tx, etablissement_id, procedure_id).await?;
+        let p = self
+            .lire_procedure_tx(&mut tx, etablissement_id, procedure_id)
+            .await?;
         tx.commit().await.map_err(db)?;
         Ok(p)
     }
@@ -904,7 +952,9 @@ impl PgEnt {
     ) -> Result<ProcedureDisciplinaire, EntDbError> {
         self.exiger_action_etab(etablissement_id, acteur, role, Action::DisciplineGerer)
             .await?;
-        let mut tx = TenantTx::begin(self.pool(), etablissement_id).await.map_err(db)?;
+        let mut tx = TenantTx::begin(self.pool(), etablissement_id)
+            .await
+            .map_err(db)?;
         let p = self
             .lire_procedure_tx(&mut tx, etablissement_id, procedure_id)
             .await?;
@@ -920,7 +970,9 @@ impl PgEnt {
         .execute(&mut *tx)
         .await
         .map_err(db)?;
-        let p = self.lire_procedure_tx(&mut tx, etablissement_id, procedure_id).await?;
+        let p = self
+            .lire_procedure_tx(&mut tx, etablissement_id, procedure_id)
+            .await?;
         tx.commit().await.map_err(db)?;
         Ok(p)
     }
@@ -932,8 +984,14 @@ impl PgEnt {
         role: &str,
         eleve_id: Uuid,
     ) -> Result<Vec<ProcedureDisciplinaire>, EntDbError> {
-        self.exiger_action_eleve(etablissement_id, acteur, role, Action::DisciplineGerer, eleve_id)
-            .await?;
+        self.exiger_action_eleve(
+            etablissement_id,
+            acteur,
+            role,
+            Action::DisciplineGerer,
+            eleve_id,
+        )
+        .await?;
         sqlx::query_as::<_, ProcedureDisciplinaire>(&format!(
             "SELECT {COLONNES_PROCEDURE} FROM ent_procedure_disciplinaire
               WHERE etablissement_id = $1 AND eleve_id = $2 ORDER BY engagee_le DESC"
@@ -972,7 +1030,9 @@ impl PgEnt {
                 .iter()
                 .filter(|d| d.eleve_id == e.eleve_id && d.non_justifiee)
                 .collect();
-            let mut tx = TenantTx::begin(self.pool(), etablissement_id).await.map_err(db)?;
+            let mut tx = TenantTx::begin(self.pool(), etablissement_id)
+                .await
+                .map_err(db)?;
             // Une proposition déjà décidée n'est pas modifiée (aucune ligne renvoyée).
             let ecrit: Option<(Uuid,)> = sqlx::query_as(
                 "INSERT INTO ent_signalement_assiduite
@@ -1029,13 +1089,11 @@ impl PgEnt {
         etablissement_id: Uuid,
         mois: NaiveDate,
     ) -> Result<Vec<SignalementAssiduite>, EntDbError> {
-        sqlx::query_as::<_, SignalementAssiduite>(
-            &format!(
+        sqlx::query_as::<_, SignalementAssiduite>(&format!(
             "{SELECT_SIGNALEMENT}
               WHERE s.etablissement_id = $1 AND s.mois = $2
               ORDER BY s.demi_journees DESC, s.eleve_id"
-        ),
-        )
+        ))
         .bind(etablissement_id)
         .bind(mois)
         .fetch_all(&mut *TenantTx::begin(self.pool(), etablissement_id).await?)
@@ -1076,13 +1134,13 @@ impl PgEnt {
             "emettre" => ("valide", "emis"),
             _ => return Err(invalide()),
         };
-        let mut tx = TenantTx::begin(self.pool(), etablissement_id).await.map_err(db)?;
-        let s = sqlx::query_as::<_, SignalementAssiduite>(
-            &format!(
-                "{SELECT_SIGNALEMENT}
+        let mut tx = TenantTx::begin(self.pool(), etablissement_id)
+            .await
+            .map_err(db)?;
+        let s = sqlx::query_as::<_, SignalementAssiduite>(&format!(
+            "{SELECT_SIGNALEMENT}
               WHERE s.etablissement_id = $1 AND s.id = $2 FOR UPDATE OF s"
-            ),
-        )
+        ))
         .bind(etablissement_id)
         .bind(signalement_id)
         .fetch_optional(&mut *tx)
@@ -1160,7 +1218,10 @@ mod tests {
             date_effacement(d(2026, 3, 15), ModeEffacement::DelaiMois(12)),
             Some(d(2027, 3, 15))
         );
-        assert_eq!(date_effacement(d(2026, 3, 15), ModeEffacement::Jamais), None);
+        assert_eq!(
+            date_effacement(d(2026, 3, 15), ModeEffacement::Jamais),
+            None
+        );
     }
 
     #[test]
@@ -1169,7 +1230,13 @@ mod tests {
             // Aucune catégorie ne panique ; l'exclusion définitive n'est jamais effacée.
             let _ = regle_effacement_defaut(c);
         }
-        assert_eq!(regle_effacement_defaut("exclusion_definitive"), ModeEffacement::Jamais);
-        assert_eq!(regle_effacement_defaut("blame"), ModeEffacement::FinAnneeScolaire);
+        assert_eq!(
+            regle_effacement_defaut("exclusion_definitive"),
+            ModeEffacement::Jamais
+        );
+        assert_eq!(
+            regle_effacement_defaut("blame"),
+            ModeEffacement::FinAnneeScolaire
+        );
     }
 }

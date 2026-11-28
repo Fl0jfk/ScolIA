@@ -1,9 +1,9 @@
+use crate::tenant_tx::TenantTx;
 use chrono::{DateTime, NaiveDate, NaiveTime, Utc};
 use domain_eleve::{
     CommissionDossier, CommissionStatut, CommissionVs, DecisionCommission, DomainError, Incident,
     IncidentType, Sanction, SanctionMotif, SanctionStatut, SanctionType,
 };
-use crate::tenant_tx::TenantTx;
 use sqlx::PgPool;
 use uuid::Uuid;
 
@@ -17,7 +17,9 @@ impl PgSanctionRepo {
     }
 
     pub async fn upsert_incident_type(&self, t: &IncidentType) -> Result<(), DomainError> {
-        let mut tx = TenantTx::begin(&self.pool, t.etablissement_id).await.map_err(map_sqlx)?;
+        let mut tx = TenantTx::begin(&self.pool, t.etablissement_id)
+            .await
+            .map_err(map_sqlx)?;
         sqlx::query(
             r#"
             INSERT INTO ent_incident_type (
@@ -46,7 +48,9 @@ impl PgSanctionRepo {
         etablissement_id: Uuid,
         type_id: Uuid,
     ) -> Result<Option<IncidentType>, DomainError> {
-        let mut tx = TenantTx::begin(&self.pool, etablissement_id).await.map_err(map_sqlx)?;
+        let mut tx = TenantTx::begin(&self.pool, etablissement_id)
+            .await
+            .map_err(map_sqlx)?;
         let row = sqlx::query_as::<_, TypeRow>(
             r#"
             SELECT id, etablissement_id, code, libelle, actif
@@ -68,7 +72,9 @@ impl PgSanctionRepo {
         etablissement_id: Uuid,
         code: &str,
     ) -> Result<Option<IncidentType>, DomainError> {
-        let mut tx = TenantTx::begin(&self.pool, etablissement_id).await.map_err(map_sqlx)?;
+        let mut tx = TenantTx::begin(&self.pool, etablissement_id)
+            .await
+            .map_err(map_sqlx)?;
         let row = sqlx::query_as::<_, TypeRow>(
             r#"
             SELECT id, etablissement_id, code, libelle, actif
@@ -89,7 +95,9 @@ impl PgSanctionRepo {
         &self,
         etablissement_id: Uuid,
     ) -> Result<Vec<IncidentType>, DomainError> {
-        let mut tx = TenantTx::begin(&self.pool, etablissement_id).await.map_err(map_sqlx)?;
+        let mut tx = TenantTx::begin(&self.pool, etablissement_id)
+            .await
+            .map_err(map_sqlx)?;
         let rows = sqlx::query_as::<_, TypeRow>(
             r#"
             SELECT id, etablissement_id, code, libelle, actif
@@ -107,7 +115,9 @@ impl PgSanctionRepo {
     }
 
     pub async fn upsert_sanction_type(&self, t: &SanctionType) -> Result<(), DomainError> {
-        let mut tx = TenantTx::begin(&self.pool, t.etablissement_id).await.map_err(map_sqlx)?;
+        let mut tx = TenantTx::begin(&self.pool, t.etablissement_id)
+            .await
+            .map_err(map_sqlx)?;
         sqlx::query(
             r#"
             INSERT INTO ent_sanction_type (
@@ -136,7 +146,9 @@ impl PgSanctionRepo {
         etablissement_id: Uuid,
         type_id: Uuid,
     ) -> Result<Option<SanctionType>, DomainError> {
-        let mut tx = TenantTx::begin(&self.pool, etablissement_id).await.map_err(map_sqlx)?;
+        let mut tx = TenantTx::begin(&self.pool, etablissement_id)
+            .await
+            .map_err(map_sqlx)?;
         let row = sqlx::query_as::<_, TypeRow>(
             r#"
             SELECT id, etablissement_id, code, libelle, actif
@@ -158,7 +170,9 @@ impl PgSanctionRepo {
         etablissement_id: Uuid,
         code: &str,
     ) -> Result<Option<SanctionType>, DomainError> {
-        let mut tx = TenantTx::begin(&self.pool, etablissement_id).await.map_err(map_sqlx)?;
+        let mut tx = TenantTx::begin(&self.pool, etablissement_id)
+            .await
+            .map_err(map_sqlx)?;
         let row = sqlx::query_as::<_, TypeRow>(
             r#"
             SELECT id, etablissement_id, code, libelle, actif
@@ -179,7 +193,9 @@ impl PgSanctionRepo {
         &self,
         etablissement_id: Uuid,
     ) -> Result<Vec<SanctionType>, DomainError> {
-        let mut tx = TenantTx::begin(&self.pool, etablissement_id).await.map_err(map_sqlx)?;
+        let mut tx = TenantTx::begin(&self.pool, etablissement_id)
+            .await
+            .map_err(map_sqlx)?;
         let rows = sqlx::query_as::<_, TypeRow>(
             r#"
             SELECT id, etablissement_id, code, libelle, actif
@@ -197,7 +213,9 @@ impl PgSanctionRepo {
     }
 
     pub async fn upsert_sanction_motif(&self, m: &SanctionMotif) -> Result<(), DomainError> {
-        let mut tx = TenantTx::begin(&self.pool, m.etablissement_id).await.map_err(map_sqlx)?;
+        let mut tx = TenantTx::begin(&self.pool, m.etablissement_id)
+            .await
+            .map_err(map_sqlx)?;
         sqlx::query(
             r#"
             INSERT INTO ent_sanction_motif (
@@ -226,7 +244,9 @@ impl PgSanctionRepo {
         etablissement_id: Uuid,
         motif_id: Uuid,
     ) -> Result<Option<SanctionMotif>, DomainError> {
-        let mut tx = TenantTx::begin(&self.pool, etablissement_id).await.map_err(map_sqlx)?;
+        let mut tx = TenantTx::begin(&self.pool, etablissement_id)
+            .await
+            .map_err(map_sqlx)?;
         let row = sqlx::query_as::<_, TypeRow>(
             r#"
             SELECT id, etablissement_id, code, libelle, actif
@@ -248,7 +268,9 @@ impl PgSanctionRepo {
         etablissement_id: Uuid,
         code: &str,
     ) -> Result<Option<SanctionMotif>, DomainError> {
-        let mut tx = TenantTx::begin(&self.pool, etablissement_id).await.map_err(map_sqlx)?;
+        let mut tx = TenantTx::begin(&self.pool, etablissement_id)
+            .await
+            .map_err(map_sqlx)?;
         let row = sqlx::query_as::<_, TypeRow>(
             r#"
             SELECT id, etablissement_id, code, libelle, actif
@@ -269,7 +291,9 @@ impl PgSanctionRepo {
         &self,
         etablissement_id: Uuid,
     ) -> Result<Vec<SanctionMotif>, DomainError> {
-        let mut tx = TenantTx::begin(&self.pool, etablissement_id).await.map_err(map_sqlx)?;
+        let mut tx = TenantTx::begin(&self.pool, etablissement_id)
+            .await
+            .map_err(map_sqlx)?;
         let rows = sqlx::query_as::<_, TypeRow>(
             r#"
             SELECT id, etablissement_id, code, libelle, actif
@@ -287,7 +311,9 @@ impl PgSanctionRepo {
     }
 
     pub async fn upsert_incident(&self, i: &Incident) -> Result<(), DomainError> {
-        let mut tx = TenantTx::begin(&self.pool, i.etablissement_id).await.map_err(map_sqlx)?;
+        let mut tx = TenantTx::begin(&self.pool, i.etablissement_id)
+            .await
+            .map_err(map_sqlx)?;
         sqlx::query(
             r#"
             INSERT INTO ent_incident (
@@ -318,7 +344,9 @@ impl PgSanctionRepo {
         etablissement_id: Uuid,
         incident_id: Uuid,
     ) -> Result<Option<Incident>, DomainError> {
-        let mut tx = TenantTx::begin(&self.pool, etablissement_id).await.map_err(map_sqlx)?;
+        let mut tx = TenantTx::begin(&self.pool, etablissement_id)
+            .await
+            .map_err(map_sqlx)?;
         let row = sqlx::query_as::<_, IncidentRow>(
             r#"
             SELECT id, etablissement_id, eleve_id, type_id, jour, description, created_by_user_id
@@ -340,7 +368,9 @@ impl PgSanctionRepo {
         etablissement_id: Uuid,
         eleve_id: Uuid,
     ) -> Result<Vec<Incident>, DomainError> {
-        let mut tx = TenantTx::begin(&self.pool, etablissement_id).await.map_err(map_sqlx)?;
+        let mut tx = TenantTx::begin(&self.pool, etablissement_id)
+            .await
+            .map_err(map_sqlx)?;
         let rows = sqlx::query_as::<_, IncidentRow>(
             r#"
             SELECT id, etablissement_id, eleve_id, type_id, jour, description, created_by_user_id
@@ -359,7 +389,9 @@ impl PgSanctionRepo {
     }
 
     pub async fn upsert_sanction(&self, s: &Sanction) -> Result<(), DomainError> {
-        let mut tx = TenantTx::begin(&self.pool, s.etablissement_id).await.map_err(map_sqlx)?;
+        let mut tx = TenantTx::begin(&self.pool, s.etablissement_id)
+            .await
+            .map_err(map_sqlx)?;
         sqlx::query(
             r#"
             INSERT INTO ent_sanction (
@@ -399,7 +431,9 @@ impl PgSanctionRepo {
         sanction_id: Uuid,
         actor_user_id: Uuid,
     ) -> Result<(), DomainError> {
-        let mut tx = TenantTx::begin(&self.pool, etablissement_id).await.map_err(map_sqlx)?;
+        let mut tx = TenantTx::begin(&self.pool, etablissement_id)
+            .await
+            .map_err(map_sqlx)?;
         let res = sqlx::query(
             r#"
             UPDATE ent_sanction
@@ -427,7 +461,9 @@ impl PgSanctionRepo {
         etablissement_id: Uuid,
         sanction_id: Uuid,
     ) -> Result<Option<Sanction>, DomainError> {
-        let mut tx = TenantTx::begin(&self.pool, etablissement_id).await.map_err(map_sqlx)?;
+        let mut tx = TenantTx::begin(&self.pool, etablissement_id)
+            .await
+            .map_err(map_sqlx)?;
         let row = sqlx::query_as::<_, SanctionRow>(
             r#"
             SELECT id, etablissement_id, eleve_id, type_id, motif_id, incident_id,
@@ -450,7 +486,9 @@ impl PgSanctionRepo {
         etablissement_id: Uuid,
         eleve_id: Uuid,
     ) -> Result<Vec<Sanction>, DomainError> {
-        let mut tx = TenantTx::begin(&self.pool, etablissement_id).await.map_err(map_sqlx)?;
+        let mut tx = TenantTx::begin(&self.pool, etablissement_id)
+            .await
+            .map_err(map_sqlx)?;
         let rows = sqlx::query_as::<_, SanctionRow>(
             r#"
             SELECT id, etablissement_id, eleve_id, type_id, motif_id, incident_id,
@@ -467,14 +505,16 @@ impl PgSanctionRepo {
         .await
         .map_err(map_sqlx)?;
         tx.commit().await.map_err(map_sqlx)?;
-        Ok(rows.into_iter().filter_map(SanctionRow::into_sanction).collect())
+        Ok(rows
+            .into_iter()
+            .filter_map(SanctionRow::into_sanction)
+            .collect())
     }
 
-    pub async fn insert_commission(
-        &self,
-        c: &CommissionVs,
-    ) -> Result<(), DomainError> {
-        let mut tx = TenantTx::begin(&self.pool, c.etablissement_id).await.map_err(map_sqlx)?;
+    pub async fn insert_commission(&self, c: &CommissionVs) -> Result<(), DomainError> {
+        let mut tx = TenantTx::begin(&self.pool, c.etablissement_id)
+            .await
+            .map_err(map_sqlx)?;
         sqlx::query(
             r#"
             INSERT INTO ent_vs_commission (
@@ -504,7 +544,9 @@ impl PgSanctionRepo {
         etablissement_id: Uuid,
         commission_id: Uuid,
     ) -> Result<Option<CommissionVs>, DomainError> {
-        let mut tx = TenantTx::begin(&self.pool, etablissement_id).await.map_err(map_sqlx)?;
+        let mut tx = TenantTx::begin(&self.pool, etablissement_id)
+            .await
+            .map_err(map_sqlx)?;
         let row = sqlx::query_as::<_, CommissionRow>(
             r#"
             SELECT id, etablissement_id, jour, heure, objet, lieu, statut,
@@ -522,11 +564,10 @@ impl PgSanctionRepo {
         Ok(row.and_then(CommissionRow::into_commission))
     }
 
-    pub async fn update_commission_statut(
-        &self,
-        c: &CommissionVs,
-    ) -> Result<(), DomainError> {
-        let mut tx = TenantTx::begin(&self.pool, c.etablissement_id).await.map_err(map_sqlx)?;
+    pub async fn update_commission_statut(&self, c: &CommissionVs) -> Result<(), DomainError> {
+        let mut tx = TenantTx::begin(&self.pool, c.etablissement_id)
+            .await
+            .map_err(map_sqlx)?;
         sqlx::query(
             r#"
             UPDATE ent_vs_commission SET statut = $3
@@ -549,7 +590,9 @@ impl PgSanctionRepo {
         jour: NaiveDate,
         limit: i64,
     ) -> Result<Vec<CommissionVs>, DomainError> {
-        let mut tx = TenantTx::begin(&self.pool, etablissement_id).await.map_err(map_sqlx)?;
+        let mut tx = TenantTx::begin(&self.pool, etablissement_id)
+            .await
+            .map_err(map_sqlx)?;
         let rows = sqlx::query_as::<_, CommissionRow>(
             r#"
             SELECT id, etablissement_id, jour, heure, objet, lieu, statut,
@@ -567,14 +610,19 @@ impl PgSanctionRepo {
         .await
         .map_err(map_sqlx)?;
         tx.commit().await.map_err(map_sqlx)?;
-        Ok(rows.into_iter().filter_map(CommissionRow::into_commission).collect())
+        Ok(rows
+            .into_iter()
+            .filter_map(CommissionRow::into_commission)
+            .collect())
     }
 
     pub async fn insert_commission_dossier(
         &self,
         d: &CommissionDossier,
     ) -> Result<(), DomainError> {
-        let mut tx = TenantTx::begin(&self.pool, d.etablissement_id).await.map_err(map_sqlx)?;
+        let mut tx = TenantTx::begin(&self.pool, d.etablissement_id)
+            .await
+            .map_err(map_sqlx)?;
         sqlx::query(
             r#"
             INSERT INTO ent_vs_commission_dossier (
@@ -613,7 +661,9 @@ impl PgSanctionRepo {
         etablissement_id: Uuid,
         dossier_id: Uuid,
     ) -> Result<Option<CommissionDossier>, DomainError> {
-        let mut tx = TenantTx::begin(&self.pool, etablissement_id).await.map_err(map_sqlx)?;
+        let mut tx = TenantTx::begin(&self.pool, etablissement_id)
+            .await
+            .map_err(map_sqlx)?;
         let row = sqlx::query_as::<_, DossierRow>(
             r#"
             SELECT id, etablissement_id, commission_id, eleve_id, motifs, note_interne,
@@ -637,7 +687,9 @@ impl PgSanctionRepo {
         &self,
         d: &CommissionDossier,
     ) -> Result<(), DomainError> {
-        let mut tx = TenantTx::begin(&self.pool, d.etablissement_id).await.map_err(map_sqlx)?;
+        let mut tx = TenantTx::begin(&self.pool, d.etablissement_id)
+            .await
+            .map_err(map_sqlx)?;
         sqlx::query(
             r#"
             UPDATE ent_vs_commission_dossier SET
@@ -668,7 +720,9 @@ impl PgSanctionRepo {
         etablissement_id: Uuid,
         commission_id: Uuid,
     ) -> Result<Vec<CommissionDossier>, DomainError> {
-        let mut tx = TenantTx::begin(&self.pool, etablissement_id).await.map_err(map_sqlx)?;
+        let mut tx = TenantTx::begin(&self.pool, etablissement_id)
+            .await
+            .map_err(map_sqlx)?;
         let rows = sqlx::query_as::<_, DossierRow>(
             r#"
             SELECT id, etablissement_id, commission_id, eleve_id, motifs, note_interne,
@@ -686,7 +740,10 @@ impl PgSanctionRepo {
         .await
         .map_err(map_sqlx)?;
         tx.commit().await.map_err(map_sqlx)?;
-        Ok(rows.into_iter().filter_map(DossierRow::into_dossier).collect())
+        Ok(rows
+            .into_iter()
+            .filter_map(DossierRow::into_dossier)
+            .collect())
     }
 
     pub async fn list_dossiers_eleve(
@@ -695,7 +752,9 @@ impl PgSanctionRepo {
         eleve_id: Uuid,
         limit: i64,
     ) -> Result<Vec<CommissionDossier>, DomainError> {
-        let mut tx = TenantTx::begin(&self.pool, etablissement_id).await.map_err(map_sqlx)?;
+        let mut tx = TenantTx::begin(&self.pool, etablissement_id)
+            .await
+            .map_err(map_sqlx)?;
         let rows = sqlx::query_as::<_, DossierRow>(
             r#"
             SELECT id, etablissement_id, commission_id, eleve_id, motifs, note_interne,
@@ -715,7 +774,10 @@ impl PgSanctionRepo {
         .await
         .map_err(map_sqlx)?;
         tx.commit().await.map_err(map_sqlx)?;
-        Ok(rows.into_iter().filter_map(DossierRow::into_dossier).collect())
+        Ok(rows
+            .into_iter()
+            .filter_map(DossierRow::into_dossier)
+            .collect())
     }
 
     pub async fn sum_points_retires_eleve(
@@ -723,7 +785,9 @@ impl PgSanctionRepo {
         etablissement_id: Uuid,
         eleve_id: Uuid,
     ) -> Result<i32, DomainError> {
-        let mut tx = TenantTx::begin(&self.pool, etablissement_id).await.map_err(map_sqlx)?;
+        let mut tx = TenantTx::begin(&self.pool, etablissement_id)
+            .await
+            .map_err(map_sqlx)?;
         let row: (Option<i64>,) = sqlx::query_as(
             r#"
             SELECT COALESCE(SUM(points_retires), 0)::bigint

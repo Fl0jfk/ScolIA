@@ -1,3 +1,4 @@
+use crate::tenant_tx::TenantTx;
 use chrono::NaiveDate;
 use domain_eleve::{
     BourseStatus, BourseType, DispenseSource, DomainError, EleveBourse, EleveDispenseRepas,
@@ -5,7 +6,6 @@ use domain_eleve::{
 };
 use sqlx::PgPool;
 use uuid::Uuid;
-use crate::tenant_tx::TenantTx;
 
 pub struct PgRepasRepo {
     pool: PgPool,
@@ -17,7 +17,9 @@ impl PgRepasRepo {
     }
 
     pub async fn upsert_activite(&self, a: &RepasActivite) -> Result<(), DomainError> {
-        let mut tx = TenantTx::begin(&self.pool, a.etablissement_id).await.map_err(map_sqlx)?;
+        let mut tx = TenantTx::begin(&self.pool, a.etablissement_id)
+            .await
+            .map_err(map_sqlx)?;
         sqlx::query(
             r#"
             INSERT INTO ent_repas_activite (
@@ -57,7 +59,11 @@ impl PgRepasRepo {
             "#,
         )
         .bind(etablissement_id)
-        .fetch_all(&mut *TenantTx::begin(&self.pool, etablissement_id).await.map_err(map_sqlx)?)
+        .fetch_all(
+            &mut *TenantTx::begin(&self.pool, etablissement_id)
+                .await
+                .map_err(map_sqlx)?,
+        )
         .await
         .map_err(map_sqlx)?;
         Ok(rows.into_iter().filter_map(ActiviteRow::into_act).collect())
@@ -77,14 +83,20 @@ impl PgRepasRepo {
         )
         .bind(etablissement_id)
         .bind(activite_id)
-        .fetch_optional(&mut *TenantTx::begin(&self.pool, etablissement_id).await.map_err(map_sqlx)?)
+        .fetch_optional(
+            &mut *TenantTx::begin(&self.pool, etablissement_id)
+                .await
+                .map_err(map_sqlx)?,
+        )
         .await
         .map_err(map_sqlx)?;
         Ok(row.and_then(ActiviteRow::into_act))
     }
 
     pub async fn upsert_grille(&self, g: &EleveGrilleRepas) -> Result<(), DomainError> {
-        let mut tx = TenantTx::begin(&self.pool, g.etablissement_id).await.map_err(map_sqlx)?;
+        let mut tx = TenantTx::begin(&self.pool, g.etablissement_id)
+            .await
+            .map_err(map_sqlx)?;
         sqlx::query(
             r#"
             INSERT INTO ent_eleve_grille_repas (
@@ -140,7 +152,11 @@ impl PgRepasRepo {
         )
         .bind(etablissement_id)
         .bind(eleve_id)
-        .fetch_all(&mut *TenantTx::begin(&self.pool, etablissement_id).await.map_err(map_sqlx)?)
+        .fetch_all(
+            &mut *TenantTx::begin(&self.pool, etablissement_id)
+                .await
+                .map_err(map_sqlx)?,
+        )
         .await
         .map_err(map_sqlx)?;
         Ok(rows.into_iter().map(GrilleRow::into_grille).collect())
@@ -160,7 +176,11 @@ impl PgRepasRepo {
             "#,
         )
         .bind(etablissement_id)
-        .fetch_all(&mut *TenantTx::begin(&self.pool, etablissement_id).await.map_err(map_sqlx)?)
+        .fetch_all(
+            &mut *TenantTx::begin(&self.pool, etablissement_id)
+                .await
+                .map_err(map_sqlx)?,
+        )
         .await
         .map_err(map_sqlx)?;
         Ok(rows.into_iter().map(GrilleRow::into_grille).collect())
@@ -174,7 +194,9 @@ impl PgRepasRepo {
         eleve_id: Uuid,
         date_fin: chrono::NaiveDate,
     ) -> Result<u64, DomainError> {
-        let mut tx = TenantTx::begin(&self.pool, etablissement_id).await.map_err(map_sqlx)?;
+        let mut tx = TenantTx::begin(&self.pool, etablissement_id)
+            .await
+            .map_err(map_sqlx)?;
         let res = sqlx::query(
             r#"
             UPDATE ent_eleve_grille_repas
@@ -198,7 +220,9 @@ impl PgRepasRepo {
     }
 
     pub async fn upsert_bourse_type(&self, t: &BourseType) -> Result<(), DomainError> {
-        let mut tx = TenantTx::begin(&self.pool, t.etablissement_id).await.map_err(map_sqlx)?;
+        let mut tx = TenantTx::begin(&self.pool, t.etablissement_id)
+            .await
+            .map_err(map_sqlx)?;
         sqlx::query(
             r#"
             INSERT INTO ent_bourse_type (
@@ -236,7 +260,11 @@ impl PgRepasRepo {
             "#,
         )
         .bind(etablissement_id)
-        .fetch_all(&mut *TenantTx::begin(&self.pool, etablissement_id).await.map_err(map_sqlx)?)
+        .fetch_all(
+            &mut *TenantTx::begin(&self.pool, etablissement_id)
+                .await
+                .map_err(map_sqlx)?,
+        )
         .await
         .map_err(map_sqlx)?;
         Ok(rows.into_iter().map(BourseTypeRow::into_type).collect())
@@ -256,14 +284,20 @@ impl PgRepasRepo {
         )
         .bind(etablissement_id)
         .bind(bourse_type_id)
-        .fetch_optional(&mut *TenantTx::begin(&self.pool, etablissement_id).await.map_err(map_sqlx)?)
+        .fetch_optional(
+            &mut *TenantTx::begin(&self.pool, etablissement_id)
+                .await
+                .map_err(map_sqlx)?,
+        )
         .await
         .map_err(map_sqlx)?;
         Ok(row.map(BourseTypeRow::into_type))
     }
 
     pub async fn upsert_bourse(&self, b: &EleveBourse) -> Result<(), DomainError> {
-        let mut tx = TenantTx::begin(&self.pool, b.etablissement_id).await.map_err(map_sqlx)?;
+        let mut tx = TenantTx::begin(&self.pool, b.etablissement_id)
+            .await
+            .map_err(map_sqlx)?;
         sqlx::query(
             r#"
             INSERT INTO ent_eleve_bourse (
@@ -310,7 +344,11 @@ impl PgRepasRepo {
         )
         .bind(etablissement_id)
         .bind(bourse_id)
-        .fetch_optional(&mut *TenantTx::begin(&self.pool, etablissement_id).await.map_err(map_sqlx)?)
+        .fetch_optional(
+            &mut *TenantTx::begin(&self.pool, etablissement_id)
+                .await
+                .map_err(map_sqlx)?,
+        )
         .await
         .map_err(map_sqlx)?;
         Ok(row.and_then(BourseRow::into_bourse))
@@ -332,14 +370,23 @@ impl PgRepasRepo {
         )
         .bind(etablissement_id)
         .bind(eleve_id)
-        .fetch_all(&mut *TenantTx::begin(&self.pool, etablissement_id).await.map_err(map_sqlx)?)
+        .fetch_all(
+            &mut *TenantTx::begin(&self.pool, etablissement_id)
+                .await
+                .map_err(map_sqlx)?,
+        )
         .await
         .map_err(map_sqlx)?;
-        Ok(rows.into_iter().filter_map(BourseRow::into_bourse).collect())
+        Ok(rows
+            .into_iter()
+            .filter_map(BourseRow::into_bourse)
+            .collect())
     }
 
     pub async fn insert_dispense(&self, d: &EleveDispenseRepas) -> Result<(), DomainError> {
-        let mut tx = TenantTx::begin(&self.pool, d.etablissement_id).await.map_err(map_sqlx)?;
+        let mut tx = TenantTx::begin(&self.pool, d.etablissement_id)
+            .await
+            .map_err(map_sqlx)?;
         let res = sqlx::query(
             r#"
             INSERT INTO ent_eleve_dispense_repas (
@@ -368,7 +415,9 @@ impl PgRepasRepo {
     }
 
     pub async fn update_dispense_annulee(&self, d: &EleveDispenseRepas) -> Result<(), DomainError> {
-        let mut tx = TenantTx::begin(&self.pool, d.etablissement_id).await.map_err(map_sqlx)?;
+        let mut tx = TenantTx::begin(&self.pool, d.etablissement_id)
+            .await
+            .map_err(map_sqlx)?;
         let n = sqlx::query(
             r#"
             UPDATE ent_eleve_dispense_repas
@@ -404,7 +453,11 @@ impl PgRepasRepo {
         )
         .bind(etablissement_id)
         .bind(dispense_id)
-        .fetch_optional(&mut *TenantTx::begin(&self.pool, etablissement_id).await.map_err(map_sqlx)?)
+        .fetch_optional(
+            &mut *TenantTx::begin(&self.pool, etablissement_id)
+                .await
+                .map_err(map_sqlx)?,
+        )
         .await
         .map_err(map_sqlx)?;
         Ok(row.and_then(DispenseRow::into_dispense))
@@ -416,7 +469,9 @@ impl PgRepasRepo {
         eleve_id: Uuid,
         actives_only: bool,
     ) -> Result<Vec<EleveDispenseRepas>, DomainError> {
-        let mut tx = TenantTx::begin(&self.pool, etablissement_id).await.map_err(map_sqlx)?;
+        let mut tx = TenantTx::begin(&self.pool, etablissement_id)
+            .await
+            .map_err(map_sqlx)?;
         let rows = if actives_only {
             sqlx::query_as::<_, DispenseRow>(
                 r#"
@@ -473,7 +528,11 @@ impl PgRepasRepo {
         .bind(eleve_id)
         .bind(debut)
         .bind(fin)
-        .fetch_all(&mut *TenantTx::begin(&self.pool, etablissement_id).await.map_err(map_sqlx)?)
+        .fetch_all(
+            &mut *TenantTx::begin(&self.pool, etablissement_id)
+                .await
+                .map_err(map_sqlx)?,
+        )
         .await
         .map_err(map_sqlx)?;
         Ok(rows
@@ -501,7 +560,11 @@ impl PgRepasRepo {
         .bind(etablissement_id)
         .bind(debut)
         .bind(fin)
-        .fetch_all(&mut *TenantTx::begin(&self.pool, etablissement_id).await.map_err(map_sqlx)?)
+        .fetch_all(
+            &mut *TenantTx::begin(&self.pool, etablissement_id)
+                .await
+                .map_err(map_sqlx)?,
+        )
         .await
         .map_err(map_sqlx)?;
         Ok(rows
@@ -511,7 +574,9 @@ impl PgRepasRepo {
     }
 
     pub async fn insert_passage(&self, p: &PassageRepas) -> Result<(), DomainError> {
-        let mut tx = TenantTx::begin(&self.pool, p.etablissement_id).await.map_err(map_sqlx)?;
+        let mut tx = TenantTx::begin(&self.pool, p.etablissement_id)
+            .await
+            .map_err(map_sqlx)?;
         let res = sqlx::query(
             r#"
             INSERT INTO ent_repas_passage (
@@ -558,7 +623,11 @@ impl PgRepasRepo {
         .bind(eleve_id)
         .bind(activite_id)
         .bind(jour)
-        .fetch_one(&mut *TenantTx::begin(&self.pool, etablissement_id).await.map_err(map_sqlx)?)
+        .fetch_one(
+            &mut *TenantTx::begin(&self.pool, etablissement_id)
+                .await
+                .map_err(map_sqlx)?,
+        )
         .await
         .map_err(map_sqlx)?;
         Ok(n.0 > 0)
@@ -579,7 +648,11 @@ impl PgRepasRepo {
         )
         .bind(etablissement_id)
         .bind(jour)
-        .fetch_all(&mut *TenantTx::begin(&self.pool, etablissement_id).await.map_err(map_sqlx)?)
+        .fetch_all(
+            &mut *TenantTx::begin(&self.pool, etablissement_id)
+                .await
+                .map_err(map_sqlx)?,
+        )
         .await
         .map_err(map_sqlx)?;
         Ok(rows
@@ -608,7 +681,11 @@ impl PgRepasRepo {
         .bind(eleve_id)
         .bind(debut)
         .bind(fin)
-        .fetch_all(&mut *TenantTx::begin(&self.pool, etablissement_id).await.map_err(map_sqlx)?)
+        .fetch_all(
+            &mut *TenantTx::begin(&self.pool, etablissement_id)
+                .await
+                .map_err(map_sqlx)?,
+        )
         .await
         .map_err(map_sqlx)?;
         Ok(rows
@@ -625,7 +702,9 @@ impl PgRepasRepo {
         fin: NaiveDate,
         activite_id: Option<Uuid>,
     ) -> Result<u32, DomainError> {
-        let mut tx = TenantTx::begin(&self.pool, etablissement_id).await.map_err(map_sqlx)?;
+        let mut tx = TenantTx::begin(&self.pool, etablissement_id)
+            .await
+            .map_err(map_sqlx)?;
         let n: (i64,) = if let Some(aid) = activite_id {
             sqlx::query_as(
                 r#"

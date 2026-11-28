@@ -1604,7 +1604,10 @@ impl Action {
     pub fn est_saisie_enseignement(self) -> bool {
         matches!(
             self,
-            Self::NotesSaisir | Self::CompetencesEvaluer | Self::CahierEcrire | Self::AbsencesDeclarer
+            Self::NotesSaisir
+                | Self::CompetencesEvaluer
+                | Self::CahierEcrire
+                | Self::AbsencesDeclarer
         )
     }
 
@@ -2371,7 +2374,11 @@ pub fn modele_par_defaut(role: Role) -> Vec<(Action, Portee)> {
         }
     }
     if matches!(role, Role::Admin | Role::Direction) {
-        for a in [ResponsablesProtegeLire, ResponsablesProtegeGerer, RemiseInterdire] {
+        for a in [
+            ResponsablesProtegeLire,
+            ResponsablesProtegeGerer,
+            RemiseInterdire,
+        ] {
             d.push(etab(a));
         }
     }
@@ -2442,7 +2449,12 @@ fn socle_24_finances(role: Role, d: &mut Vec<(Action, Portee)>) {
         }
     }
     if matches!(role, Role::Admin | Role::Direction) {
-        for a in [FacturationVoter, FacturationPilotage, FacturationJournal, FacturationPublier] {
+        for a in [
+            FacturationVoter,
+            FacturationPilotage,
+            FacturationJournal,
+            FacturationPublier,
+        ] {
             d.push(etab(a));
         }
     }
@@ -2466,7 +2478,10 @@ fn socle_10_edt(role: Role, d: &mut Vec<(Action, Portee)>) {
         // Lot T4 : le tableau « demain » et « maintenant » (vie scolaire comprise).
         d.push(etab(EdtDemainLire));
     }
-    if matches!(role, Role::Direction | Role::Administratif | Role::Cpe | Role::Accueil) {
+    if matches!(
+        role,
+        Role::Direction | Role::Administratif | Role::Cpe | Role::Accueil
+    ) {
         d.push(etab(EdtMaintenantLire));
     }
     if role == Role::Direction {
@@ -2492,7 +2507,10 @@ fn socle_15_absences_personnels(role: Role, d: &mut Vec<(Action, Portee)>) {
     if matches!(role, Role::Direction | Role::Administratif | Role::Compta) {
         d.push(etab(PersonnelsAbsencesDeclarer));
     }
-    if matches!(role, Role::Direction | Role::Administratif | Role::Cpe | Role::Accueil) {
+    if matches!(
+        role,
+        Role::Direction | Role::Administratif | Role::Cpe | Role::Accueil
+    ) {
         d.push(etab(PersonnelsAbsencesSignaler));
     }
     if matches!(role, Role::Direction | Role::Administratif | Role::Cpe) {
@@ -2559,7 +2577,10 @@ fn socle_15_absences_personnels(role: Role, d: &mut Vec<(Action, Portee)>) {
 fn socle_06_personnels(role: Role, d: &mut Vec<(Action, Portee)>) {
     use Action::*;
     let etab = |a: Action| (a, Portee::Etablissement);
-    if matches!(role, Role::Admin | Role::Direction | Role::Administratif | Role::Cpe) {
+    if matches!(
+        role,
+        Role::Admin | Role::Direction | Role::Administratif | Role::Cpe
+    ) {
         d.push(etab(EquipesGerer));
     }
     if matches!(role, Role::Admin | Role::Direction) {
@@ -2592,7 +2613,10 @@ fn socle_16_messagerie(role: Role, d: &mut Vec<(Action, Portee)>) {
     if role.is_staff() && role != Role::Compta {
         d.push((MessagerieBoiteTraiter, Portee::Etablissement));
     }
-    if matches!(role, Role::Admin | Role::Direction | Role::Administratif | Role::Cpe | Role::Accueil) {
+    if matches!(
+        role,
+        Role::Admin | Role::Direction | Role::Administratif | Role::Cpe | Role::Accueil
+    ) {
         d.push((MessagerieMessageTelSaisir, Portee::Etablissement));
     }
     if matches!(role, Role::Admin | Role::Direction | Role::Cpe | Role::Prof) {
@@ -2663,20 +2687,35 @@ fn socle_12_assiduite(role: Role, d: &mut Vec<(Action, Portee)>) {
     // Le modèle par défaut reproduit exactement `can_faire_appel`, `can_trancher_justificatif`,
     // `can_annuler_absence_vers_present` et `can_gerer_dispenses_vs` ; un rôle libre (D-017) peut
     // désormais ouvrir `appel.faire` à un AED ou `absences.proposer_qualification` sans qualifier.
-    if matches!(role, Role::Admin | Role::Direction | Role::Administratif | Role::Cpe | Role::Prof) {
+    if matches!(
+        role,
+        Role::Admin | Role::Direction | Role::Administratif | Role::Cpe | Role::Prof
+    ) {
         d.push(etab(AppelFaire));
     }
-    if matches!(role, Role::Admin | Role::Direction | Role::Administratif | Role::Cpe) {
+    if matches!(
+        role,
+        Role::Admin | Role::Direction | Role::Administratif | Role::Cpe
+    ) {
         // `absences.proposer_qualification` est listée à part (même profils) : l'anti-escalade compare
         // les actions exactement, la vie scolaire doit donc la détenir pour pouvoir la confier à un rôle libre.
-        for a in [AppelFaireTout, AppelCorriger, AbsencesLireMotif, AbsencesQualifier, AbsencesProposerQualification] {
+        for a in [
+            AppelFaireTout,
+            AppelCorriger,
+            AbsencesLireMotif,
+            AbsencesQualifier,
+            AbsencesProposerQualification,
+        ] {
             d.push(etab(a));
         }
     }
     if role == Role::Prof {
         d.push(etab(AppelDeleguer));
     }
-    if matches!(role, Role::Admin | Role::Direction | Role::Administratif | Role::Cpe | Role::Infirmerie) {
+    if matches!(
+        role,
+        Role::Admin | Role::Direction | Role::Administratif | Role::Cpe | Role::Infirmerie
+    ) {
         d.push(etab(LocalisationPoser));
     }
     if matches!(role, Role::Admin | Role::Direction) {
@@ -2685,7 +2724,10 @@ fn socle_12_assiduite(role: Role, d: &mut Vec<(Action, Portee)>) {
     // AS3 : pièces justificatives. Les pièces non médicales sont lues de la vie scolaire (comme la
     // qualification) ; les pièces **médicales** (C3) seulement de la direction et du CPE : ni le
     // secrétariat ni l'administrateur technique. Le professeur n'en lit aucune, jamais (R-AS19).
-    if matches!(role, Role::Admin | Role::Direction | Role::Administratif | Role::Cpe) {
+    if matches!(
+        role,
+        Role::Admin | Role::Direction | Role::Administratif | Role::Cpe
+    ) {
         d.push(etab(AbsencesJustificatifLire));
     }
     if matches!(role, Role::Direction | Role::Cpe) {
@@ -2697,7 +2739,10 @@ fn socle_12_assiduite(role: Role, d: &mut Vec<(Action, Portee)>) {
     }
     // AS5 : suivi de l'information des familles (contacts, relances, courriers). La vie scolaire et le
     // secrétariat le détiennent ; un AED l'obtient par un rôle libre (D-017). Jamais le professeur.
-    if matches!(role, Role::Admin | Role::Direction | Role::Administratif | Role::Cpe) {
+    if matches!(
+        role,
+        Role::Admin | Role::Direction | Role::Administratif | Role::Cpe
+    ) {
         d.push(etab(AssiduiteSuivre));
     }
     // AS6 : « prévenir maintenant » (alerte urgente d'une famille) : la direction et la CPE décident ; le
@@ -2808,7 +2853,10 @@ fn socle_42_voyages(role: Role, d: &mut Vec<(Action, Portee)>) {
     // minimale est ouverte à tout le personnel ; le détail, la gestion et les validations sont
     // réservés. Le porteur et les encadrants d'une sortie agissent sur la leur sans droit d'établissement.
     d.push(etab(VoyagesAnnuaire));
-    if matches!(role, Role::Admin | Role::Direction | Role::Administratif | Role::Compta) {
+    if matches!(
+        role,
+        Role::Admin | Role::Direction | Role::Administratif | Role::Compta
+    ) {
         d.push(etab(VoyagesLire));
     }
     if matches!(
@@ -2822,7 +2870,10 @@ fn socle_42_voyages(role: Role, d: &mut Vec<(Action, Portee)>) {
             d.push(etab(a));
         }
     }
-    if matches!(role, Role::Admin | Role::Direction | Role::Administratif | Role::Compta) {
+    if matches!(
+        role,
+        Role::Admin | Role::Direction | Role::Administratif | Role::Compta
+    ) {
         d.push(etab(VoyagesPrestataires));
     }
     if matches!(role, Role::Admin | Role::Direction) {
@@ -2886,7 +2937,10 @@ fn socle_n1_demandes(role: Role, d: &mut Vec<(Action, Portee)>) {
     let etab = |a: Action| (a, Portee::Etablissement);
     // Tout le personnel dépose pour lui-même (la nature ouvre ou non le public « personnel »).
     d.push(etab(DemandesDeposer));
-    if matches!(role, Role::Accueil | Role::Administratif | Role::Compta | Role::Direction) {
+    if matches!(
+        role,
+        Role::Accueil | Role::Administratif | Role::Compta | Role::Direction
+    ) {
         d.push(etab(DemandesDeposerPourCompte));
     }
     if role == Role::Direction {
@@ -2924,7 +2978,10 @@ fn socle_n1_demandes(role: Role, d: &mut Vec<(Action, Portee)>) {
 fn socle_07_documents(role: Role, d: &mut Vec<(Action, Portee)>) {
     use Action::*;
     let etab = |a: Action| (a, Portee::Etablissement);
-    if matches!(role, Role::Administratif | Role::Cpe | Role::Direction | Role::Compta) {
+    if matches!(
+        role,
+        Role::Administratif | Role::Cpe | Role::Direction | Role::Compta
+    ) {
         d.push(etab(DocumentsEmettre));
     }
     if matches!(role, Role::Administratif | Role::Direction) {
@@ -2947,7 +3004,10 @@ fn socle_07_documents(role: Role, d: &mut Vec<(Action, Portee)>) {
     }
     // Lot D5 : demander et contrôler les pièces (secrétariat, direction, comptabilité pour les bourses, infirmerie pour
     // la santé ; l'accueil ne contrôle que les pièces d'identité : restriction exercée par le service, par type de pièce).
-    if matches!(role, Role::Administratif | Role::Direction | Role::Compta | Role::Infirmerie) {
+    if matches!(
+        role,
+        Role::Administratif | Role::Direction | Role::Compta | Role::Infirmerie
+    ) {
         d.push(etab(DocumentsPiecesDemander));
     }
     if matches!(
@@ -2960,7 +3020,10 @@ fn socle_07_documents(role: Role, d: &mut Vec<(Action, Portee)>) {
     if matches!(role, Role::Administratif | Role::Cpe | Role::Direction) {
         d.push(etab(DocumentsSignaturesGerer));
     }
-    if matches!(role, Role::Administratif | Role::Cpe | Role::Direction | Role::Accueil) {
+    if matches!(
+        role,
+        Role::Administratif | Role::Cpe | Role::Direction | Role::Accueil
+    ) {
         d.push(etab(DocumentsSignaturesConstater));
     }
 }
@@ -3022,32 +3085,91 @@ mod tests {
     #[test]
     fn socle_18_droits_par_defaut() {
         use Action::*;
-        let a = |r: Role, x: Action, p: Portee| modele_par_defaut(r).iter().any(|(y, q)| *y == x && *q == p);
+        let a = |r: Role, x: Action, p: Portee| {
+            modele_par_defaut(r).iter().any(|(y, q)| *y == x && *q == p)
+        };
         let tout = |r: Role, x: Action| modele_par_defaut(r).iter().any(|(y, _)| *y == x);
-        assert!(a(Role::Direction, AutorisationsParametrer, Portee::Etablissement));
-        assert!(a(Role::Direction, AutorisationsGerer, Portee::Etablissement));
-        assert!(a(Role::Administratif, AutorisationsGerer, Portee::Etablissement));
+        assert!(a(
+            Role::Direction,
+            AutorisationsParametrer,
+            Portee::Etablissement
+        ));
+        assert!(a(
+            Role::Direction,
+            AutorisationsGerer,
+            Portee::Etablissement
+        ));
+        assert!(a(
+            Role::Administratif,
+            AutorisationsGerer,
+            Portee::Etablissement
+        ));
         assert!(!tout(Role::Administratif, AutorisationsParametrer));
         assert!(a(Role::Cpe, AutorisationsLire, Portee::Etablissement));
         assert!(!tout(Role::Cpe, AutorisationsGerer));
         assert!(a(Role::Prof, AutorisationsLire, Portee::MesClasses));
-        assert!(!a(Role::Prof, AutorisationsLire, Portee::Etablissement), "un professeur ne lit que sa classe");
+        assert!(
+            !a(Role::Prof, AutorisationsLire, Portee::Etablissement),
+            "un professeur ne lit que sa classe"
+        );
         // FO2 : créer un formulaire (portée), valider (direction seule, jamais l'administratif ni le professeur).
         assert!(a(Role::Direction, FormulairesCreer, Portee::Etablissement));
-        assert!(a(Role::Direction, FormulairesValider, Portee::Etablissement));
-        assert!(a(Role::Administratif, FormulairesCreer, Portee::Etablissement));
+        assert!(a(
+            Role::Direction,
+            FormulairesValider,
+            Portee::Etablissement
+        ));
+        assert!(a(
+            Role::Administratif,
+            FormulairesCreer,
+            Portee::Etablissement
+        ));
         assert!(a(Role::Cpe, FormulairesCreer, Portee::Etablissement));
         assert!(a(Role::Prof, FormulairesCreer, Portee::MesClasses));
-        assert!(!a(Role::Prof, FormulairesCreer, Portee::Etablissement), "un professeur ne cible que ses classes");
-        for r in [Role::Administratif, Role::Cpe, Role::Prof, Role::Parent, Role::Eleve] {
-            assert!(!tout(r, FormulairesValider), "{r:?} ne valide pas un formulaire");
+        assert!(
+            !a(Role::Prof, FormulairesCreer, Portee::Etablissement),
+            "un professeur ne cible que ses classes"
+        );
+        for r in [
+            Role::Administratif,
+            Role::Cpe,
+            Role::Prof,
+            Role::Parent,
+            Role::Eleve,
+        ] {
+            assert!(
+                !tout(r, FormulairesValider),
+                "{r:?} ne valide pas un formulaire"
+            );
         }
-        for r in [Role::Parent, Role::Eleve, Role::Infirmerie, Role::Compta, Role::Psy, Role::Accueil, Role::Personnel, Role::Admin] {
-            for x in [AutorisationsLire, AutorisationsGerer, AutorisationsParametrer] {
-                assert!(!tout(r, x), "{r:?} n'a aucun droit d'accord par défaut ({x:?})");
+        for r in [
+            Role::Parent,
+            Role::Eleve,
+            Role::Infirmerie,
+            Role::Compta,
+            Role::Psy,
+            Role::Accueil,
+            Role::Personnel,
+            Role::Admin,
+        ] {
+            for x in [
+                AutorisationsLire,
+                AutorisationsGerer,
+                AutorisationsParametrer,
+            ] {
+                assert!(
+                    !tout(r, x),
+                    "{r:?} n'a aucun droit d'accord par défaut ({x:?})"
+                );
             }
         }
-        assert_eq!(Action::TOUTES.iter().filter(|x| x.code().starts_with("autorisations.")).count(), 3);
+        assert_eq!(
+            Action::TOUTES
+                .iter()
+                .filter(|x| x.code().starts_with("autorisations."))
+                .count(),
+            3
+        );
     }
 
     /// Socle 27 : droits par défaut de la conformité. Personne ne valide une règle de conservation
@@ -3058,12 +3180,25 @@ mod tests {
         use Action::*;
         let a = |r: Role, x: Action| modele_par_defaut(r).iter().any(|(y, _)| *y == x);
         for r in [
-            Role::Admin, Role::Administratif, Role::Cpe, Role::Compta, Role::Prof, Role::Infirmerie,
-            Role::Psy, Role::Accueil, Role::Personnel, Role::Parent, Role::Eleve,
+            Role::Admin,
+            Role::Administratif,
+            Role::Cpe,
+            Role::Compta,
+            Role::Prof,
+            Role::Infirmerie,
+            Role::Psy,
+            Role::Accueil,
+            Role::Personnel,
+            Role::Parent,
+            Role::Eleve,
         ] {
             for x in [
-                ConformiteLire, ConformiteGerer, ConformiteValider, SoustraitantsGerer,
-                ConservationReglesProposer, ConservationReglesValider,
+                ConformiteLire,
+                ConformiteGerer,
+                ConformiteValider,
+                SoustraitantsGerer,
+                ConservationReglesProposer,
+                ConservationReglesValider,
             ] {
                 assert!(!a(r, x), "{r:?} ne doit pas avoir {x:?} par défaut");
             }
@@ -3071,10 +3206,23 @@ mod tests {
         // Lot G3a : le guichet des droits n'est ouvert qu'à la direction et au secrétariat ; remise et
         // arbitrage restent à la direction (§12.1, R-RG17).
         for r in [
-            Role::Admin, Role::Cpe, Role::Compta, Role::Prof, Role::Infirmerie,
-            Role::Psy, Role::Accueil, Role::Personnel, Role::Parent, Role::Eleve,
+            Role::Admin,
+            Role::Cpe,
+            Role::Compta,
+            Role::Prof,
+            Role::Infirmerie,
+            Role::Psy,
+            Role::Accueil,
+            Role::Personnel,
+            Role::Parent,
+            Role::Eleve,
         ] {
-            for x in [DroitsRecevoir, DroitsTraiter, DroitsRemettre, DroitsArbitrer] {
+            for x in [
+                DroitsRecevoir,
+                DroitsTraiter,
+                DroitsRemettre,
+                DroitsArbitrer,
+            ] {
                 assert!(!a(r, x), "{r:?} ne doit pas avoir {x:?} par défaut");
             }
         }
@@ -3097,7 +3245,10 @@ mod tests {
         assert!(a(Role::Direction, ConservationReglesProposer));
         assert!(a(Role::Direction, ConformiteValider));
         assert!(a(Role::Direction, SoustraitantsGerer));
-        assert!(!a(Role::Direction, ConservationReglesValider), "la validation est celle du DPO");
+        assert!(
+            !a(Role::Direction, ConservationReglesValider),
+            "la validation est celle du DPO"
+        );
     }
 
     #[test]
@@ -3131,23 +3282,47 @@ mod tests {
         assert_eq!(a(Role::Compta, DossierLire), Some(Portee::Etablissement));
         assert_eq!(a(Role::Direction, RolesGerer), Some(Portee::Etablissement));
         assert_eq!(a(Role::Administratif, RolesGerer), None);
-        assert_eq!(a(Role::Administratif, PersonnesGerer), Some(Portee::Etablissement));
+        assert_eq!(
+            a(Role::Administratif, PersonnesGerer),
+            Some(Portee::Etablissement)
+        );
         assert_eq!(a(Role::Compta, PayeursDefinir), Some(Portee::Etablissement));
         assert_eq!(a(Role::Compta, PersonnesGerer), None);
         assert_eq!(a(Role::Administratif, LiensSuspendre), None);
-        assert_eq!(a(Role::Direction, LiensSuspendre), Some(Portee::Etablissement));
+        assert_eq!(
+            a(Role::Direction, LiensSuspendre),
+            Some(Portee::Etablissement)
+        );
         assert_eq!(a(Role::Cpe, PersonnesFusionner), None);
         assert_eq!(a(Role::Prof, PersonnesGerer), None);
         // D-022 : exports officiels réservés aux administratifs.
         assert_eq!(a(Role::Prof, ExportsOfficiels), None);
         assert_eq!(a(Role::Cpe, ExportsOfficiels), None);
-        assert_eq!(a(Role::Direction, ExportsOfficiels), Some(Portee::Etablissement));
-        assert_eq!(a(Role::Administratif, ExportsOfficiels), Some(Portee::Etablissement));
-        assert_eq!(a(Role::Administratif, InscriptionsGerer), Some(Portee::Etablissement));
+        assert_eq!(
+            a(Role::Direction, ExportsOfficiels),
+            Some(Portee::Etablissement)
+        );
+        assert_eq!(
+            a(Role::Administratif, ExportsOfficiels),
+            Some(Portee::Etablissement)
+        );
+        assert_eq!(
+            a(Role::Administratif, InscriptionsGerer),
+            Some(Portee::Etablissement)
+        );
         assert_eq!(a(Role::Administratif, InscriptionsDecider), None);
-        assert_eq!(a(Role::Direction, InscriptionsDecider), Some(Portee::Etablissement));
-        assert_eq!(a(Role::Administratif, InscriptionsValider), Some(Portee::Etablissement));
-        assert_eq!(a(Role::Direction, InscriptionsValider), Some(Portee::Etablissement));
+        assert_eq!(
+            a(Role::Direction, InscriptionsDecider),
+            Some(Portee::Etablissement)
+        );
+        assert_eq!(
+            a(Role::Administratif, InscriptionsValider),
+            Some(Portee::Etablissement)
+        );
+        assert_eq!(
+            a(Role::Direction, InscriptionsValider),
+            Some(Portee::Etablissement)
+        );
         assert_eq!(a(Role::Cpe, InscriptionsValider), None);
         assert_eq!(a(Role::Cpe, InscriptionsGerer), None);
         assert_eq!(a(Role::Compta, ImportsAppliquer), None);
@@ -3290,7 +3465,12 @@ mod tests {
             // Annuaire : tout le personnel (comme `Role::is_staff` pour `/personnel/search`).
             assert_eq!(a(PersonnelsAnnuaire) == 1, r.is_staff(), "{r:?} annuaire");
             // Gestion et accès : l'ancien contrôle codé en dur (Admin, Direction).
-            for x in [PersonnelsGerer, PersonnelsAccesGerer, PersonnelsConfidentielGerer, PersonnelsPersonnelLire] {
+            for x in [
+                PersonnelsGerer,
+                PersonnelsAccesGerer,
+                PersonnelsConfidentielGerer,
+                PersonnelsPersonnelLire,
+            ] {
                 assert_eq!(a(x) == 1, r.can_gerer_personnels(), "{r:?} {}", x.code());
             }
             // Fiche d'organisation : Admin, Direction, Administratif ; le secrétariat ne crée pas
@@ -3300,18 +3480,31 @@ mod tests {
                 matches!(r, Role::Admin | Role::Direction | Role::Administratif),
                 "{r:?} lire"
             );
-            assert_eq!(a(PersonnelsGerer), usize::from(r == Role::Admin || r == Role::Direction));
+            assert_eq!(
+                a(PersonnelsGerer),
+                usize::from(r == Role::Admin || r == Role::Direction)
+            );
             // Lot P2 : inviter = direction, administration, secrétariat (PRS-20 à 23).
             assert_eq!(
                 a(PersonnelsInviter),
-                usize::from(matches!(r, Role::Admin | Role::Direction | Role::Administratif)),
+                usize::from(matches!(
+                    r,
+                    Role::Admin | Role::Direction | Role::Administratif
+                )),
                 "{r:?} inviter"
             );
             // Lot P3 : lecture = `referentiel.lire` (tout le personnel), gestion = `referentiel.gerer`.
-            assert_eq!(a(PersonnelsServicesLire) == 1, r.is_staff(), "{r:?} services.lire");
+            assert_eq!(
+                a(PersonnelsServicesLire) == 1,
+                r.is_staff(),
+                "{r:?} services.lire"
+            );
             assert_eq!(
                 a(ServicesGerer),
-                usize::from(matches!(r, Role::Admin | Role::Direction | Role::Administratif)),
+                usize::from(matches!(
+                    r,
+                    Role::Admin | Role::Direction | Role::Administratif
+                )),
                 "{r:?} services.gerer"
             );
             for (x, p) in &m {
@@ -3338,35 +3531,80 @@ mod tests {
     fn absences_personnels_modele_par_defaut() {
         use Action::*;
         let a = |r: Role, x: Action| modele_par_defaut(r).iter().any(|(y, _)| *y == x);
-        for r in [Role::Admin, Role::Direction, Role::Administratif, Role::Cpe, Role::Compta, Role::Prof, Role::Infirmerie, Role::Psy, Role::Accueil, Role::Personnel, Role::Parent, Role::Eleve] {
+        for r in [
+            Role::Admin,
+            Role::Direction,
+            Role::Administratif,
+            Role::Cpe,
+            Role::Compta,
+            Role::Prof,
+            Role::Infirmerie,
+            Role::Psy,
+            Role::Accueil,
+            Role::Personnel,
+            Role::Parent,
+            Role::Eleve,
+        ] {
             assert_eq!(
                 a(r, PersonnelsAbsencesLireNature),
                 matches!(r, Role::Direction | Role::Administratif),
                 "{r:?} lire_nature"
             );
-            assert_eq!(a(r, PersonnelsAbsencesValider), r == Role::Direction, "{r:?} valider");
-            assert_eq!(a(r, PersonnelsAbsencesConserver), r == Role::Direction, "{r:?} conserver");
+            assert_eq!(
+                a(r, PersonnelsAbsencesValider),
+                r == Role::Direction,
+                "{r:?} valider"
+            );
+            assert_eq!(
+                a(r, PersonnelsAbsencesConserver),
+                r == Role::Direction,
+                "{r:?} conserver"
+            );
             assert_eq!(
                 a(r, PersonnelsAbsencesSuppleer),
                 matches!(r, Role::Direction | Role::Administratif),
                 "{r:?} suppleer"
             );
-            assert_eq!(a(r, PersonnelsRcdGerer), r == Role::Direction, "{r:?} rcd.gerer");
+            assert_eq!(
+                a(r, PersonnelsRcdGerer),
+                r == Role::Direction,
+                "{r:?} rcd.gerer"
+            );
             assert_eq!(
                 a(r, PersonnelsRcdRemontee),
                 matches!(r, Role::Direction | Role::Administratif),
                 "{r:?} rcd.remontee"
             );
-            assert_eq!(a(r, PersonnelsHeuresLire), matches!(r, Role::Direction | Role::Administratif), "{r:?} heures.lire");
-            assert_eq!(a(r, PersonnelsHeuresValider), r == Role::Direction, "{r:?} heures.valider");
-            assert_eq!(a(r, PersonnelsHeuresSigner), r == Role::Direction, "{r:?} heures.signer");
+            assert_eq!(
+                a(r, PersonnelsHeuresLire),
+                matches!(r, Role::Direction | Role::Administratif),
+                "{r:?} heures.lire"
+            );
+            assert_eq!(
+                a(r, PersonnelsHeuresValider),
+                r == Role::Direction,
+                "{r:?} heures.valider"
+            );
+            assert_eq!(
+                a(r, PersonnelsHeuresSigner),
+                r == Role::Direction,
+                "{r:?} heures.signer"
+            );
             assert_eq!(
                 a(r, PersonnelsHeuresExporter),
                 matches!(r, Role::Direction | Role::Administratif | Role::Compta),
                 "{r:?} heures.exporter"
             );
-            assert_eq!(a(r, PersonnelsPaieAbsences), matches!(r, Role::Direction | Role::Compta), "{r:?} paie.absences");
-            assert_eq!(a(r, PersonnelsGreveGerer), r == Role::Direction, "{r:?} greve.gerer");
+            assert_eq!(
+                a(r, PersonnelsPaieAbsences),
+                matches!(r, Role::Direction | Role::Compta),
+                "{r:?} paie.absences"
+            );
+            assert_eq!(
+                a(r, PersonnelsGreveGerer),
+                r == Role::Direction,
+                "{r:?} greve.gerer"
+            );
             assert_eq!(
                 a(r, PersonnelsAbsencesParametrer),
                 matches!(r, Role::Admin | Role::Direction),
@@ -3413,19 +3651,62 @@ mod tests {
     fn edt_t3_modeles_par_defaut() {
         use Action::*;
         let a = |r: Role, x: Action| modele_par_defaut(r).iter().any(|(y, _)| *y == x);
-        for r in [Role::Admin, Role::Direction, Role::Administratif, Role::Cpe, Role::Compta, Role::Prof, Role::Infirmerie, Role::Psy, Role::Accueil, Role::Personnel, Role::Parent, Role::Eleve] {
+        for r in [
+            Role::Admin,
+            Role::Direction,
+            Role::Administratif,
+            Role::Cpe,
+            Role::Compta,
+            Role::Prof,
+            Role::Infirmerie,
+            Role::Psy,
+            Role::Accueil,
+            Role::Personnel,
+            Role::Parent,
+            Role::Eleve,
+        ] {
             let dir_adm = matches!(r, Role::Direction | Role::Administratif);
             assert_eq!(a(r, EdtModifier), dir_adm, "{r:?} edt.modifier");
             assert_eq!(a(r, EdtLotAppliquer), dir_adm, "{r:?} edt.lot_appliquer");
             assert_eq!(a(r, EdtMotifInterneLire), dir_adm, "{r:?} motif interne");
-            assert_eq!(a(r, EdtModifierLieu), dir_adm || r == Role::Cpe, "{r:?} lieu");
-            assert_eq!(a(r, EdtModificationsLire), dir_adm || r == Role::Cpe, "{r:?} journal");
-            assert_eq!(a(r, EdtCorrigerPasse), r == Role::Direction, "{r:?} correction du passé");
+            assert_eq!(
+                a(r, EdtModifierLieu),
+                dir_adm || r == Role::Cpe,
+                "{r:?} lieu"
+            );
+            assert_eq!(
+                a(r, EdtModificationsLire),
+                dir_adm || r == Role::Cpe,
+                "{r:?} journal"
+            );
+            assert_eq!(
+                a(r, EdtCorrigerPasse),
+                r == Role::Direction,
+                "{r:?} correction du passé"
+            );
             assert_eq!(a(r, EdtForcerConflit), r == Role::Direction, "{r:?} forcer");
-            assert_eq!(a(r, EdtDemainLire), dir_adm || r == Role::Cpe, "{r:?} demain");
-            assert_eq!(a(r, EdtMaintenantLire), dir_adm || matches!(r, Role::Cpe | Role::Accueil), "{r:?} maintenant");
+            assert_eq!(
+                a(r, EdtDemainLire),
+                dir_adm || r == Role::Cpe,
+                "{r:?} demain"
+            );
+            assert_eq!(
+                a(r, EdtMaintenantLire),
+                dir_adm || matches!(r, Role::Cpe | Role::Accueil),
+                "{r:?} maintenant"
+            );
         }
-        for x in [EdtModifier, EdtModifierLieu, EdtLotAppliquer, EdtCorrigerPasse, EdtMotifInterneLire, EdtModificationsLire, EdtForcerConflit, EdtDemainLire, EdtMaintenantLire] {
+        for x in [
+            EdtModifier,
+            EdtModifierLieu,
+            EdtLotAppliquer,
+            EdtCorrigerPasse,
+            EdtMotifInterneLire,
+            EdtModificationsLire,
+            EdtForcerConflit,
+            EdtDemainLire,
+            EdtMaintenantLire,
+        ] {
             assert_eq!(x.portees_admises(), &[Portee::Etablissement]);
         }
     }
@@ -3436,11 +3717,28 @@ mod tests {
     fn edt_t5_modeles_par_defaut() {
         use Action::*;
         let a = |r: Role, x: Action| modele_par_defaut(r).iter().any(|(y, _)| *y == x);
-        for r in [Role::Admin, Role::Direction, Role::Administratif, Role::Cpe, Role::Compta, Role::Prof, Role::Infirmerie, Role::Psy, Role::Accueil, Role::Personnel, Role::Parent, Role::Eleve] {
+        for r in [
+            Role::Admin,
+            Role::Direction,
+            Role::Administratif,
+            Role::Cpe,
+            Role::Compta,
+            Role::Prof,
+            Role::Infirmerie,
+            Role::Psy,
+            Role::Accueil,
+            Role::Personnel,
+            Role::Parent,
+            Role::Eleve,
+        ] {
             let dir_adm = matches!(r, Role::Direction | Role::Administratif);
             assert_eq!(a(r, EdtPublicationLire), dir_adm, "{r:?} publication_lire");
             assert_eq!(a(r, EdtPublier), dir_adm, "{r:?} publier");
-            assert_eq!(a(r, EdtRevenirVersion), r == Role::Direction, "{r:?} revenir");
+            assert_eq!(
+                a(r, EdtRevenirVersion),
+                r == Role::Direction,
+                "{r:?} revenir"
+            );
         }
         for x in [EdtPublicationLire, EdtPublier, EdtRevenirVersion] {
             assert_eq!(x.portees_admises(), &[Portee::Etablissement]);
@@ -3451,8 +3749,19 @@ mod tests {
     #[test]
     fn st0_stages_modeles_par_defaut() {
         use Action::*;
-        for r in [Role::Admin, Role::Direction, Role::Administratif, Role::Cpe, Role::Compta, Role::Prof,
-                  Role::Infirmerie, Role::Psy, Role::Accueil, Role::Parent, Role::Eleve] {
+        for r in [
+            Role::Admin,
+            Role::Direction,
+            Role::Administratif,
+            Role::Cpe,
+            Role::Compta,
+            Role::Prof,
+            Role::Infirmerie,
+            Role::Psy,
+            Role::Accueil,
+            Role::Parent,
+            Role::Eleve,
+        ] {
             let m = modele_par_defaut(r);
             let a = |x: Action| m.iter().find(|(y, _)| *y == x).map(|(_, p)| *p);
             let gere = matches!(r, Role::Admin | Role::Direction | Role::Administratif);
@@ -3460,7 +3769,11 @@ mod tests {
                 assert_eq!(a(x).is_some(), gere, "{r:?} {x:?}");
             }
             for x in [StagesParametrer, StagesPeriodesGerer] {
-                assert_eq!(a(x).is_some(), matches!(r, Role::Admin | Role::Direction), "{r:?} {x:?}");
+                assert_eq!(
+                    a(x).is_some(),
+                    matches!(r, Role::Admin | Role::Direction),
+                    "{r:?} {x:?}"
+                );
             }
             let lire = if gere {
                 Some(Portee::Etablissement)
@@ -3473,10 +3786,19 @@ mod tests {
         }
         assert_eq!(Action::parse("stages.lire"), Some(StagesLire));
         assert_eq!(Action::parse("stages.preparer"), Some(StagesPreparer));
-        assert_eq!(Action::parse("stages.organismes.gerer"), Some(StagesOrganismesGerer));
-        assert_eq!(StagesOrganismesGerer.portees_admises(), &[Portee::Etablissement]);
+        assert_eq!(
+            Action::parse("stages.organismes.gerer"),
+            Some(StagesOrganismesGerer)
+        );
+        assert_eq!(
+            StagesOrganismesGerer.portees_admises(),
+            &[Portee::Etablissement]
+        );
         assert_eq!(Action::parse("stages.parametrer"), Some(StagesParametrer));
-        assert_eq!(Action::parse("stages.periodes.gerer"), Some(StagesPeriodesGerer));
+        assert_eq!(
+            Action::parse("stages.periodes.gerer"),
+            Some(StagesPeriodesGerer)
+        );
         assert_eq!(StagesParametrer.portees_admises(), &[Portee::Etablissement]);
         assert!(StagesLire.portees_admises().contains(&Portee::MesClasses));
     }
@@ -3487,22 +3809,51 @@ mod tests {
     #[test]
     fn p5_p6_equipes_et_signature_modele_par_defaut() {
         use Action::*;
-        for r in [Role::Admin, Role::Direction, Role::Administratif, Role::Cpe, Role::Compta, Role::Prof,
-                  Role::Infirmerie, Role::Psy, Role::Accueil, Role::Parent, Role::Eleve] {
+        for r in [
+            Role::Admin,
+            Role::Direction,
+            Role::Administratif,
+            Role::Cpe,
+            Role::Compta,
+            Role::Prof,
+            Role::Infirmerie,
+            Role::Psy,
+            Role::Accueil,
+            Role::Parent,
+            Role::Eleve,
+        ] {
             let m = modele_par_defaut(r);
             let a = |x: Action| m.iter().filter(|(y, _)| *y == x).count();
-            assert_eq!(a(EquipesGerer),
-                       usize::from(matches!(r, Role::Admin | Role::Direction | Role::Administratif | Role::Cpe)),
-                       "{r:?} equipes.gerer");
-            assert_eq!(a(SignatureHabiliter), usize::from(matches!(r, Role::Admin | Role::Direction)),
-                       "{r:?} signature.habiliter");
+            assert_eq!(
+                a(EquipesGerer),
+                usize::from(matches!(
+                    r,
+                    Role::Admin | Role::Direction | Role::Administratif | Role::Cpe
+                )),
+                "{r:?} equipes.gerer"
+            );
+            assert_eq!(
+                a(SignatureHabiliter),
+                usize::from(matches!(r, Role::Admin | Role::Direction)),
+                "{r:?} signature.habiliter"
+            );
         }
         for x in [EquipesGerer, SignatureHabiliter] {
-            assert_eq!(x.portees_admises(), &[Portee::Etablissement], "{x:?} : établissement seulement");
-            assert!(x.accordee_par().is_empty(), "{x:?} : aucune inclusion implicite");
+            assert_eq!(
+                x.portees_admises(),
+                &[Portee::Etablissement],
+                "{x:?} : établissement seulement"
+            );
+            assert!(
+                x.accordee_par().is_empty(),
+                "{x:?} : aucune inclusion implicite"
+            );
         }
         assert_eq!(Action::parse("equipes.gerer"), Some(EquipesGerer));
-        assert_eq!(Action::parse("signature.habiliter"), Some(SignatureHabiliter));
+        assert_eq!(
+            Action::parse("signature.habiliter"),
+            Some(SignatureHabiliter)
+        );
         // Une équipe ne donne aucun droit sur les élèves : `equipes.gerer` n'est pas une action d'élève.
         assert!(!EquipesGerer.portees_admises().contains(&Portee::MesClasses));
     }
@@ -3513,30 +3864,75 @@ mod tests {
     #[test]
     fn s6_structure_groupes_modele_par_defaut() {
         use Action::*;
-        for r in [Role::Admin, Role::Direction, Role::Administratif, Role::Cpe, Role::Compta, Role::Prof,
-                  Role::Infirmerie, Role::Psy, Role::Accueil, Role::Parent, Role::Eleve] {
+        for r in [
+            Role::Admin,
+            Role::Direction,
+            Role::Administratif,
+            Role::Cpe,
+            Role::Compta,
+            Role::Prof,
+            Role::Infirmerie,
+            Role::Psy,
+            Role::Accueil,
+            Role::Parent,
+            Role::Eleve,
+        ] {
             let m = modele_par_defaut(r);
             let a = |x: Action| m.iter().filter(|(y, _)| *y == x).count();
-            let gestion = usize::from(matches!(r, Role::Admin | Role::Direction | Role::Administratif));
+            let gestion = usize::from(matches!(
+                r,
+                Role::Admin | Role::Direction | Role::Administratif
+            ));
             assert_eq!(a(StructureGerer), gestion, "{r:?} structure.gerer");
             assert_eq!(a(AffectationsGerer), gestion, "{r:?} affectations.gerer");
-            assert_eq!(a(GroupesComposer), 0, "{r:?} groupes.composer : aucun défaut");
-            assert_eq!(a(GroupesCreerActivite), 0, "{r:?} groupes.creer_activite : aucun défaut");
+            assert_eq!(
+                a(GroupesComposer),
+                0,
+                "{r:?} groupes.composer : aucun défaut"
+            );
+            assert_eq!(
+                a(GroupesCreerActivite),
+                0,
+                "{r:?} groupes.creer_activite : aucun défaut"
+            );
             // Les nouvelles actions suivent exactement `referentiel.gerer` (même population).
             assert_eq!(a(StructureGerer), a(ReferentielGerer), "{r:?}");
         }
         assert_eq!(StructureGerer.portees_admises(), &[Portee::Etablissement]);
-        assert_eq!(GroupesCreerActivite.portees_admises(), &[Portee::Etablissement]);
-        assert!(AffectationsGerer.portees_admises().contains(&Portee::Designes));
-        assert!(!AffectationsGerer.portees_admises().contains(&Portee::MesGroupes));
-        assert!(GroupesComposer.portees_admises().contains(&Portee::MesGroupes));
-        assert!(!GroupesComposer.portees_admises().contains(&Portee::MesClasses));
-        for x in [StructureGerer, AffectationsGerer, GroupesComposer, GroupesCreerActivite] {
-            assert!(x.accordee_par().contains(&ReferentielGerer), "{x:?} : couverte par le raccourci");
+        assert_eq!(
+            GroupesCreerActivite.portees_admises(),
+            &[Portee::Etablissement]
+        );
+        assert!(AffectationsGerer
+            .portees_admises()
+            .contains(&Portee::Designes));
+        assert!(!AffectationsGerer
+            .portees_admises()
+            .contains(&Portee::MesGroupes));
+        assert!(GroupesComposer
+            .portees_admises()
+            .contains(&Portee::MesGroupes));
+        assert!(!GroupesComposer
+            .portees_admises()
+            .contains(&Portee::MesClasses));
+        for x in [
+            StructureGerer,
+            AffectationsGerer,
+            GroupesComposer,
+            GroupesCreerActivite,
+        ] {
+            assert!(
+                x.accordee_par().contains(&ReferentielGerer),
+                "{x:?} : couverte par le raccourci"
+            );
         }
         assert!(ReferentielGerer.accordee_par().is_empty());
-        for (code, a) in [("structure.gerer", StructureGerer), ("affectations.gerer", AffectationsGerer),
-                          ("groupes.composer", GroupesComposer), ("groupes.creer_activite", GroupesCreerActivite)] {
+        for (code, a) in [
+            ("structure.gerer", StructureGerer),
+            ("affectations.gerer", AffectationsGerer),
+            ("groupes.composer", GroupesComposer),
+            ("groupes.creer_activite", GroupesCreerActivite),
+        ] {
             assert_eq!(Action::parse(code), Some(a));
             assert_eq!(a.code(), code);
         }
@@ -3547,36 +3943,78 @@ mod tests {
     #[test]
     fn p4_missions_portees_et_actions_de_saisie() {
         use Action::*;
-        for r in [Role::Admin, Role::Direction, Role::Administratif, Role::Cpe, Role::Compta, Role::Prof,
-                  Role::Infirmerie, Role::Psy, Role::Accueil, Role::Parent, Role::Eleve] {
+        for r in [
+            Role::Admin,
+            Role::Direction,
+            Role::Administratif,
+            Role::Cpe,
+            Role::Compta,
+            Role::Prof,
+            Role::Infirmerie,
+            Role::Psy,
+            Role::Accueil,
+            Role::Parent,
+            Role::Eleve,
+        ] {
             let m = modele_par_defaut(r);
             let a = |x: Action| m.iter().filter(|(y, _)| *y == x).count();
             assert_eq!(
                 a(MissionsGerer),
-                usize::from(matches!(r, Role::Admin | Role::Direction | Role::Administratif)),
+                usize::from(matches!(
+                    r,
+                    Role::Admin | Role::Direction | Role::Administratif
+                )),
                 "{r:?} missions.gerer"
             );
-            assert_eq!(a(MissionsTypesGerer), usize::from(r == Role::Admin), "{r:?} missions.types.gerer");
-            assert_eq!(a(AccesRevue), usize::from(matches!(r, Role::Admin | Role::Direction)), "{r:?} acces.revue");
+            assert_eq!(
+                a(MissionsTypesGerer),
+                usize::from(r == Role::Admin),
+                "{r:?} missions.types.gerer"
+            );
+            assert_eq!(
+                a(AccesRevue),
+                usize::from(matches!(r, Role::Admin | Role::Direction)),
+                "{r:?} acces.revue"
+            );
         }
         for x in [MissionsGerer, MissionsTypesGerer, AccesRevue] {
-            assert_eq!(x.portees_admises(), &[Portee::Etablissement], "{x:?} : établissement seulement");
-            assert!(x.accordee_par().is_empty(), "{x:?} : aucune inclusion implicite");
+            assert_eq!(
+                x.portees_admises(),
+                &[Portee::Etablissement],
+                "{x:?} : établissement seulement"
+            );
+            assert!(
+                x.accordee_par().is_empty(),
+                "{x:?} : aucune inclusion implicite"
+            );
         }
         assert_eq!(Action::parse("missions.gerer"), Some(MissionsGerer));
         assert_eq!(Action::parse("acces.revue"), Some(AccesRevue));
         // Les actions de saisie de l'enseignant exigent une intervention qui saisit.
-        for x in [NotesSaisir, CompetencesEvaluer, CahierEcrire, AbsencesDeclarer] {
+        for x in [
+            NotesSaisir,
+            CompetencesEvaluer,
+            CahierEcrire,
+            AbsencesDeclarer,
+        ] {
             assert!(x.est_saisie_enseignement(), "{x:?}");
         }
-        for x in [NotesLire, CahierLire, DossierLire, AbsencesLire, MissionsGerer] {
+        for x in [
+            NotesLire,
+            CahierLire,
+            DossierLire,
+            AbsencesLire,
+            MissionsGerer,
+        ] {
             assert!(!x.est_saisie_enseignement(), "{x:?}");
         }
         // Portées : `mon_perimetre` et `sites_designes` s'ajoutent aux actions d'élèves ;
         // `moi` est définie mais aucune action ne l'admet encore (lot P6).
         assert!(NotesLire.portees_admises().contains(&Portee::MonPerimetre));
         assert!(NotesLire.portees_admises().contains(&Portee::SitesDesignes));
-        assert!(Action::TOUTES.iter().all(|x| !x.portees_admises().contains(&Portee::Moi)));
+        assert!(Action::TOUTES
+            .iter()
+            .all(|x| !x.portees_admises().contains(&Portee::Moi)));
         assert_eq!(Portee::parse("mon_perimetre"), Some(Portee::MonPerimetre));
         assert_eq!(Portee::parse("moi"), Some(Portee::Moi));
         assert_eq!(Portee::parse("sites_designes"), Some(Portee::SitesDesignes));
@@ -3586,9 +4024,10 @@ mod tests {
         assert!(!Portee::MonPerimetre.couvre(Portee::MesClasses));
         assert!(Portee::Etablissement.couvre(Portee::MonPerimetre));
         // Le modèle d'un professeur ne reçoit AUCUNE de ces portées par défaut.
-        assert!(modele_par_defaut(Role::Prof)
-            .iter()
-            .all(|(_, p)| !matches!(p, Portee::MonPerimetre | Portee::Moi | Portee::SitesDesignes)));
+        assert!(modele_par_defaut(Role::Prof).iter().all(|(_, p)| !matches!(
+            p,
+            Portee::MonPerimetre | Portee::Moi | Portee::SitesDesignes
+        )));
     }
 
     /// E1 : les nouvelles actions « élève » reproduisent exactement les capacités
@@ -3611,7 +4050,10 @@ mod tests {
         let a_action = |r: Role, x: Action| {
             let m = modele_par_defaut(r);
             let dir: Vec<_> = m.iter().filter(|(y, _)| *y == x).collect();
-            assert!(dir.iter().all(|(_, p)| *p == Portee::Etablissement), "{r:?} {x:?}");
+            assert!(
+                dir.iter().all(|(_, p)| *p == Portee::Etablissement),
+                "{r:?} {x:?}"
+            );
             !dir.is_empty()
         };
         for r in tous {
@@ -3625,7 +4067,11 @@ mod tests {
                     .collect();
                 assert_eq!(portees, vec![Portee::MesClasses], "Prof annuaire");
             } else {
-                assert_eq!(a_action(r, ElevesAnnuaire), r.can_read_all_eleves(), "{r:?} annuaire");
+                assert_eq!(
+                    a_action(r, ElevesAnnuaire),
+                    r.can_read_all_eleves(),
+                    "{r:?} annuaire"
+                );
             }
             // Écritures et historique : ancien `can_manage_eleves`.
             for x in [
@@ -3641,7 +4087,11 @@ mod tests {
                 assert_eq!(a_action(r, x), r.can_manage_eleves(), "{r:?} {}", x.code());
             }
             // Identifiants (INE, badge) et détail de scolarité : niveau « complet ».
-            assert_eq!(a_action(r, ElevesIdentifiantsLire), r.can_manage_eleves(), "{r:?}");
+            assert_eq!(
+                a_action(r, ElevesIdentifiantsLire),
+                r.can_manage_eleves(),
+                "{r:?}"
+            );
             assert_eq!(a_action(r, ElevesLire), r.can_manage_eleves(), "{r:?}");
             // État civil : niveau « complet » et « santé ».
             assert_eq!(
@@ -3656,12 +4106,18 @@ mod tests {
             assert_eq!(a_action(r, ElevesParametrer), r == Role::Admin);
             assert_eq!(
                 a_action(r, ElevesPhotoGerer),
-                matches!(r, Role::Admin | Role::Direction | Role::Administratif | Role::Cpe)
+                matches!(
+                    r,
+                    Role::Admin | Role::Direction | Role::Administratif | Role::Cpe
+                )
             );
             // ELV-41 : le badge perdu est géré aussi par la vie scolaire (CPE).
             assert_eq!(
                 a_action(r, ElevesBadgeGerer),
-                matches!(r, Role::Admin | Role::Direction | Role::Administratif | Role::Cpe)
+                matches!(
+                    r,
+                    Role::Admin | Role::Direction | Role::Administratif | Role::Cpe
+                )
             );
         }
         // `eleves.gerer` reste dans le catalogue et accompagne les nouvelles écritures.
@@ -3669,14 +4125,23 @@ mod tests {
             assert_eq!(a_action(r, ElevesGerer), a_action(r, ElevesCreer), "{r:?}");
         }
         // Inclusions explicites (§12.2), et aucune autre.
-        assert_eq!(ElevesEtatCivilLire.accordee_par(), &[ElevesIdentiteModifier]);
-        assert_eq!(ElevesIdentifiantsLire.accordee_par(), &[ElevesIdentifiantsGerer]);
+        assert_eq!(
+            ElevesEtatCivilLire.accordee_par(),
+            &[ElevesIdentiteModifier]
+        );
+        assert_eq!(
+            ElevesIdentifiantsLire.accordee_par(),
+            &[ElevesIdentifiantsGerer]
+        );
         assert!(ElevesLire.accordee_par().is_empty());
         // Portées : lectures par groupe sur 4 portées, le reste d'établissement.
         assert_eq!(ElevesAnnuaire.portees_admises().len(), 4);
         assert_eq!(ElevesLire.portees_admises().len(), 4);
         assert_eq!(ElevesFusionner.portees_admises(), &[Portee::Etablissement]);
-        assert_eq!(Action::parse("eleves.confidentiel.gerer"), Some(ElevesConfidentielGerer));
+        assert_eq!(
+            Action::parse("eleves.confidentiel.gerer"),
+            Some(ElevesConfidentielGerer)
+        );
     }
 
     #[test]
@@ -3697,230 +4162,252 @@ mod oracle_a1 {
     use super::*;
 
     const HISTORIQUE: [(&str, &[&str]); 10] = [
-        ("admin", &[
-            "absences.declarer@etablissement",
-            "absences.justifier@etablissement",
-            "absences.lire@etablissement",
-            "annonces.publier@etablissement",
-            "appel.verifier@etablissement",
-            "assiduite.signaler@etablissement",
-            "audit.lire@etablissement",
-            "bourses.gerer@etablissement",
-            "cahier.ecrire@etablissement",
-            "cahier.lire@etablissement",
-            "cahier.viser@etablissement",
-            "competences.evaluer@etablissement",
-            "conseils.gerer@etablissement",
-            "discipline.gerer@etablissement",
-            "docs_a_signer.publier@etablissement",
-            "documents.deposer@etablissement",
-            "documents.gerer_droits@etablissement",
-            "documents.lire@etablissement",
-            "documents.lire_sante@etablissement",
-            "dossier.lire@etablissement",
-            "edt.gerer@etablissement",
-            "eleves.gerer@etablissement",
-            "facturation.gerer@etablissement",
-            "facturation.lire@etablissement",
-            "imports.appliquer@etablissement",
-            "incidents.declarer@etablissement",
-            "inscriptions.decider@etablissement",
-            "inscriptions.gerer@etablissement",
-            "internat.gerer@etablissement",
-            "journal.lire@etablissement",
-            "liens.suspendre@etablissement",
-            "matieres.gerer@etablissement",
-            "messagerie.eleve@etablissement",
-            "notes.lire@etablissement",
-            "notes.saisir@etablissement",
-            "payeurs.definir@etablissement",
-            "personnes.fusionner@etablissement",
-            "personnes.gerer@etablissement",
-            "psy.lire@etablissement",
-            "psy.saisir@etablissement",
-            "punitions.donner@etablissement",
-            "referentiel.gerer@etablissement",
-            "referentiel.lire@etablissement",
-            "repas.gerer@etablissement",
-            "repas.scanner@etablissement",
-            "roles.gerer@etablissement",
-            "sanctions.prononcer@etablissement",
-            "sante.lire@etablissement",
-            "sante.saisir@etablissement",
-            "securite.politique@etablissement",
-            "sorties.controler@etablissement",
-            "sorties.gerer@etablissement",
-            "suivi.eleve@etablissement",
-        ]),
-        ("direction", &[
-            "absences.declarer@etablissement",
-            "absences.justifier@etablissement",
-            "absences.lire@etablissement",
-            "annonces.publier@etablissement",
-            "appel.verifier@etablissement",
-            "assiduite.signaler@etablissement",
-            "audit.lire@etablissement",
-            "bourses.gerer@etablissement",
-            "cahier.ecrire@etablissement",
-            "cahier.lire@etablissement",
-            "cahier.viser@etablissement",
-            "competences.evaluer@etablissement",
-            "conseils.gerer@etablissement",
-            "discipline.gerer@etablissement",
-            "docs_a_signer.publier@etablissement",
-            "documents.deposer@etablissement",
-            "documents.gerer_droits@etablissement",
-            "documents.lire@etablissement",
-            "documents.lire_sante@etablissement",
-            "dossier.lire@etablissement",
-            "edt.gerer@etablissement",
-            "eleves.gerer@etablissement",
-            "facturation.gerer@etablissement",
-            "facturation.lire@etablissement",
-            "imports.appliquer@etablissement",
-            "incidents.declarer@etablissement",
-            "inscriptions.decider@etablissement",
-            "inscriptions.gerer@etablissement",
-            "internat.gerer@etablissement",
-            "journal.lire@etablissement",
-            "liens.suspendre@etablissement",
-            "matieres.gerer@etablissement",
-            "messagerie.eleve@etablissement",
-            "notes.lire@etablissement",
-            "notes.saisir@etablissement",
-            "payeurs.definir@etablissement",
-            "personnes.fusionner@etablissement",
-            "personnes.gerer@etablissement",
-            "psy.lire@etablissement",
-            "psy.saisir@etablissement",
-            "punitions.donner@etablissement",
-            "referentiel.gerer@etablissement",
-            "referentiel.lire@etablissement",
-            "repas.gerer@etablissement",
-            "repas.scanner@etablissement",
-            "roles.gerer@etablissement",
-            "sanctions.prononcer@etablissement",
-            "sante.lire@etablissement",
-            "sante.saisir@etablissement",
-            "securite.politique@etablissement",
-            "sorties.controler@etablissement",
-            "sorties.gerer@etablissement",
-            "suivi.eleve@etablissement",
-        ]),
-        ("administratif", &[
-            "absences.declarer@etablissement",
-            "absences.justifier@etablissement",
-            "absences.lire@etablissement",
-            "annonces.publier@etablissement",
-            "appel.verifier@etablissement",
-            "audit.lire@etablissement",
-            // F0 (FD-27) : « bourses.gerer » et « facturation.gerer » retirés par défaut du
-            // secrétariat (séparation des tâches) ; F1 (R-F37) : « facturation.lire » aussi, remplacé
-            // par la vue guichet (« facturation.guichet », hors matrice historique).
-            "cahier.lire@etablissement",
-            "conseils.gerer@etablissement",
-            "docs_a_signer.publier@etablissement",
-            "documents.deposer@etablissement",
-            "documents.gerer_droits@etablissement",
-            "documents.lire@etablissement",
-            "documents.lire_sante@etablissement",
-            "dossier.lire@etablissement",
-            "edt.gerer@etablissement",
-            "eleves.gerer@etablissement",
-            "imports.appliquer@etablissement",
-            "incidents.declarer@etablissement",
-            "inscriptions.gerer@etablissement",
-            "internat.gerer@etablissement",
-            "journal.lire@etablissement",
-            "matieres.gerer@etablissement",
-            "messagerie.eleve@etablissement",
-            "notes.lire@etablissement",
-            "payeurs.definir@etablissement",
-            "personnes.gerer@etablissement",
-            "punitions.donner@etablissement",
-            "referentiel.gerer@etablissement",
-            "referentiel.lire@etablissement",
-            "repas.gerer@etablissement",
-            "repas.scanner@etablissement",
-            "sanctions.prononcer@etablissement",
-            "sorties.controler@etablissement",
-            "sorties.gerer@etablissement",
-            "suivi.eleve@etablissement",
-        ]),
-        ("cpe", &[
-            "absences.declarer@etablissement",
-            "absences.justifier@etablissement",
-            "absences.lire@etablissement",
-            "annonces.publier@etablissement",
-            "appel.verifier@etablissement",
-            "assiduite.signaler@etablissement",
-            "cahier.lire@etablissement",
-            "conseils.gerer@etablissement",
-            "docs_a_signer.publier@etablissement",
-            "dossier.lire@etablissement",
-            "edt.gerer@etablissement",
-            "incidents.declarer@etablissement",
-            "internat.gerer@etablissement",
-            "journal.lire@etablissement",
-            "messagerie.eleve@etablissement",
-            "notes.lire@etablissement",
-            "punitions.donner@etablissement",
-            "referentiel.lire@etablissement",
-            "repas.scanner@etablissement",
-            "sanctions.prononcer@etablissement",
-            "sorties.controler@etablissement",
-            "sorties.gerer@etablissement",
-            "suivi.eleve@etablissement",
-        ]),
+        (
+            "admin",
+            &[
+                "absences.declarer@etablissement",
+                "absences.justifier@etablissement",
+                "absences.lire@etablissement",
+                "annonces.publier@etablissement",
+                "appel.verifier@etablissement",
+                "assiduite.signaler@etablissement",
+                "audit.lire@etablissement",
+                "bourses.gerer@etablissement",
+                "cahier.ecrire@etablissement",
+                "cahier.lire@etablissement",
+                "cahier.viser@etablissement",
+                "competences.evaluer@etablissement",
+                "conseils.gerer@etablissement",
+                "discipline.gerer@etablissement",
+                "docs_a_signer.publier@etablissement",
+                "documents.deposer@etablissement",
+                "documents.gerer_droits@etablissement",
+                "documents.lire@etablissement",
+                "documents.lire_sante@etablissement",
+                "dossier.lire@etablissement",
+                "edt.gerer@etablissement",
+                "eleves.gerer@etablissement",
+                "facturation.gerer@etablissement",
+                "facturation.lire@etablissement",
+                "imports.appliquer@etablissement",
+                "incidents.declarer@etablissement",
+                "inscriptions.decider@etablissement",
+                "inscriptions.gerer@etablissement",
+                "internat.gerer@etablissement",
+                "journal.lire@etablissement",
+                "liens.suspendre@etablissement",
+                "matieres.gerer@etablissement",
+                "messagerie.eleve@etablissement",
+                "notes.lire@etablissement",
+                "notes.saisir@etablissement",
+                "payeurs.definir@etablissement",
+                "personnes.fusionner@etablissement",
+                "personnes.gerer@etablissement",
+                "psy.lire@etablissement",
+                "psy.saisir@etablissement",
+                "punitions.donner@etablissement",
+                "referentiel.gerer@etablissement",
+                "referentiel.lire@etablissement",
+                "repas.gerer@etablissement",
+                "repas.scanner@etablissement",
+                "roles.gerer@etablissement",
+                "sanctions.prononcer@etablissement",
+                "sante.lire@etablissement",
+                "sante.saisir@etablissement",
+                "securite.politique@etablissement",
+                "sorties.controler@etablissement",
+                "sorties.gerer@etablissement",
+                "suivi.eleve@etablissement",
+            ],
+        ),
+        (
+            "direction",
+            &[
+                "absences.declarer@etablissement",
+                "absences.justifier@etablissement",
+                "absences.lire@etablissement",
+                "annonces.publier@etablissement",
+                "appel.verifier@etablissement",
+                "assiduite.signaler@etablissement",
+                "audit.lire@etablissement",
+                "bourses.gerer@etablissement",
+                "cahier.ecrire@etablissement",
+                "cahier.lire@etablissement",
+                "cahier.viser@etablissement",
+                "competences.evaluer@etablissement",
+                "conseils.gerer@etablissement",
+                "discipline.gerer@etablissement",
+                "docs_a_signer.publier@etablissement",
+                "documents.deposer@etablissement",
+                "documents.gerer_droits@etablissement",
+                "documents.lire@etablissement",
+                "documents.lire_sante@etablissement",
+                "dossier.lire@etablissement",
+                "edt.gerer@etablissement",
+                "eleves.gerer@etablissement",
+                "facturation.gerer@etablissement",
+                "facturation.lire@etablissement",
+                "imports.appliquer@etablissement",
+                "incidents.declarer@etablissement",
+                "inscriptions.decider@etablissement",
+                "inscriptions.gerer@etablissement",
+                "internat.gerer@etablissement",
+                "journal.lire@etablissement",
+                "liens.suspendre@etablissement",
+                "matieres.gerer@etablissement",
+                "messagerie.eleve@etablissement",
+                "notes.lire@etablissement",
+                "notes.saisir@etablissement",
+                "payeurs.definir@etablissement",
+                "personnes.fusionner@etablissement",
+                "personnes.gerer@etablissement",
+                "psy.lire@etablissement",
+                "psy.saisir@etablissement",
+                "punitions.donner@etablissement",
+                "referentiel.gerer@etablissement",
+                "referentiel.lire@etablissement",
+                "repas.gerer@etablissement",
+                "repas.scanner@etablissement",
+                "roles.gerer@etablissement",
+                "sanctions.prononcer@etablissement",
+                "sante.lire@etablissement",
+                "sante.saisir@etablissement",
+                "securite.politique@etablissement",
+                "sorties.controler@etablissement",
+                "sorties.gerer@etablissement",
+                "suivi.eleve@etablissement",
+            ],
+        ),
+        (
+            "administratif",
+            &[
+                "absences.declarer@etablissement",
+                "absences.justifier@etablissement",
+                "absences.lire@etablissement",
+                "annonces.publier@etablissement",
+                "appel.verifier@etablissement",
+                "audit.lire@etablissement",
+                // F0 (FD-27) : « bourses.gerer » et « facturation.gerer » retirés par défaut du
+                // secrétariat (séparation des tâches) ; F1 (R-F37) : « facturation.lire » aussi, remplacé
+                // par la vue guichet (« facturation.guichet », hors matrice historique).
+                "cahier.lire@etablissement",
+                "conseils.gerer@etablissement",
+                "docs_a_signer.publier@etablissement",
+                "documents.deposer@etablissement",
+                "documents.gerer_droits@etablissement",
+                "documents.lire@etablissement",
+                "documents.lire_sante@etablissement",
+                "dossier.lire@etablissement",
+                "edt.gerer@etablissement",
+                "eleves.gerer@etablissement",
+                "imports.appliquer@etablissement",
+                "incidents.declarer@etablissement",
+                "inscriptions.gerer@etablissement",
+                "internat.gerer@etablissement",
+                "journal.lire@etablissement",
+                "matieres.gerer@etablissement",
+                "messagerie.eleve@etablissement",
+                "notes.lire@etablissement",
+                "payeurs.definir@etablissement",
+                "personnes.gerer@etablissement",
+                "punitions.donner@etablissement",
+                "referentiel.gerer@etablissement",
+                "referentiel.lire@etablissement",
+                "repas.gerer@etablissement",
+                "repas.scanner@etablissement",
+                "sanctions.prononcer@etablissement",
+                "sorties.controler@etablissement",
+                "sorties.gerer@etablissement",
+                "suivi.eleve@etablissement",
+            ],
+        ),
+        (
+            "cpe",
+            &[
+                "absences.declarer@etablissement",
+                "absences.justifier@etablissement",
+                "absences.lire@etablissement",
+                "annonces.publier@etablissement",
+                "appel.verifier@etablissement",
+                "assiduite.signaler@etablissement",
+                "cahier.lire@etablissement",
+                "conseils.gerer@etablissement",
+                "docs_a_signer.publier@etablissement",
+                "dossier.lire@etablissement",
+                "edt.gerer@etablissement",
+                "incidents.declarer@etablissement",
+                "internat.gerer@etablissement",
+                "journal.lire@etablissement",
+                "messagerie.eleve@etablissement",
+                "notes.lire@etablissement",
+                "punitions.donner@etablissement",
+                "referentiel.lire@etablissement",
+                "repas.scanner@etablissement",
+                "sanctions.prononcer@etablissement",
+                "sorties.controler@etablissement",
+                "sorties.gerer@etablissement",
+                "suivi.eleve@etablissement",
+            ],
+        ),
         // RP1-07 (recette personas 1) : la comptabilité n'a ni `journal.lire` ni `suivi.eleve`
         // (écart voulu avec la matrice historique figée par A1).
-        ("compta", &[
-            "bourses.gerer@etablissement",
-            "dossier.lire@etablissement",
-            "facturation.gerer@etablissement",
-            "facturation.lire@etablissement",
-            "payeurs.definir@etablissement",
-            "referentiel.lire@etablissement",
-            "repas.gerer@etablissement",
-            "repas.scanner@etablissement",
-        ]),
-        ("prof", &[
-            "absences.lire@mes_classes",
-            "cahier.ecrire@mes_classes",
-            "cahier.lire@mes_classes",
-            "competences.evaluer@mes_classes",
-            "conseils.gerer@etablissement",
-            "dossier.lire@mes_classes",
-            "incidents.declarer@etablissement",
-            "journal.lire@mes_classes",
-            "messagerie.eleve@mes_classes",
-            "notes.lire@mes_classes",
-            "notes.saisir@mes_classes",
-            "punitions.donner@mes_classes",
-            "referentiel.lire@etablissement",
-            "suivi.eleve@mes_classes",
-        ]),
-        ("infirmerie", &[
-            "documents.lire_sante@etablissement",
-            "dossier.lire@etablissement",
-            "journal.lire@etablissement",
-            "referentiel.lire@etablissement",
-            "sante.lire@etablissement",
-            "sante.saisir@etablissement",
-            "suivi.eleve@etablissement",
-        ]),
-        ("psy", &[
-            "dossier.lire@etablissement",
-            "journal.lire@etablissement",
-            "psy.lire@etablissement",
-            "psy.saisir@etablissement",
-            "referentiel.lire@etablissement",
-            "suivi.eleve@etablissement",
-        ]),
-        ("parent", &[
-        ]),
-        ("eleve", &[
-        ]),
+        (
+            "compta",
+            &[
+                "bourses.gerer@etablissement",
+                "dossier.lire@etablissement",
+                "facturation.gerer@etablissement",
+                "facturation.lire@etablissement",
+                "payeurs.definir@etablissement",
+                "referentiel.lire@etablissement",
+                "repas.gerer@etablissement",
+                "repas.scanner@etablissement",
+            ],
+        ),
+        (
+            "prof",
+            &[
+                "absences.lire@mes_classes",
+                "cahier.ecrire@mes_classes",
+                "cahier.lire@mes_classes",
+                "competences.evaluer@mes_classes",
+                "conseils.gerer@etablissement",
+                "dossier.lire@mes_classes",
+                "incidents.declarer@etablissement",
+                "journal.lire@mes_classes",
+                "messagerie.eleve@mes_classes",
+                "notes.lire@mes_classes",
+                "notes.saisir@mes_classes",
+                "punitions.donner@mes_classes",
+                "referentiel.lire@etablissement",
+                "suivi.eleve@mes_classes",
+            ],
+        ),
+        (
+            "infirmerie",
+            &[
+                "documents.lire_sante@etablissement",
+                "dossier.lire@etablissement",
+                "journal.lire@etablissement",
+                "referentiel.lire@etablissement",
+                "sante.lire@etablissement",
+                "sante.saisir@etablissement",
+                "suivi.eleve@etablissement",
+            ],
+        ),
+        (
+            "psy",
+            &[
+                "dossier.lire@etablissement",
+                "journal.lire@etablissement",
+                "psy.lire@etablissement",
+                "psy.saisir@etablissement",
+                "referentiel.lire@etablissement",
+                "suivi.eleve@etablissement",
+            ],
+        ),
+        ("parent", &[]),
+        ("eleve", &[]),
     ];
 
     /// Les 53 actions historiques (catalogue de la base du lot A1). Depuis l'intégration avec
@@ -3952,7 +4439,10 @@ mod oracle_a1 {
                 .collect();
             obtenu.sort();
             let attendu: Vec<String> = attendu.iter().map(|x| x.to_string()).collect();
-            assert_eq!(obtenu, attendu, "profil {code_role} : la matrice historique a changé");
+            assert_eq!(
+                obtenu, attendu,
+                "profil {code_role} : la matrice historique a changé"
+            );
         }
         // Les actions historiques sont bien au nombre de 53.
         assert_eq!(historiques().len(), 53);
@@ -3966,28 +4456,64 @@ mod oracle_a1 {
             .map(|(a, _)| a)
             .filter(|a| historiques().contains(a))
             .collect();
-        assert_eq!(historiques, vec![Action::ReferentielLire, Action::AbsencesDeclarer]);
+        assert_eq!(
+            historiques,
+            vec![Action::ReferentielLire, Action::AbsencesDeclarer]
+        );
     }
 
     /// Chaque action ajoutée par A1 respecte ses portées admises dans tous les modèles.
     #[test]
     fn modeles_a1_respectent_les_portees() {
-        for r in [Role::Admin, Role::Direction, Role::Administratif, Role::Cpe, Role::Compta, Role::Prof, Role::Infirmerie, Role::Psy, Role::Accueil] {
+        for r in [
+            Role::Admin,
+            Role::Direction,
+            Role::Administratif,
+            Role::Cpe,
+            Role::Compta,
+            Role::Prof,
+            Role::Infirmerie,
+            Role::Psy,
+            Role::Accueil,
+        ] {
             for (a, p) in modele_par_defaut(r) {
                 assert!(a.portees_admises().contains(&p), "{r:?} {a:?} {p:?}");
             }
         }
         // `responsables.protege.*`, `remise.interdire` et le bris de glace : établissement seul.
-        for a in [Action::ResponsablesProtegeLire, Action::ResponsablesProtegeGerer, Action::RemiseInterdire, Action::ResponsablesAccesUrgence] {
+        for a in [
+            Action::ResponsablesProtegeLire,
+            Action::ResponsablesProtegeGerer,
+            Action::RemiseInterdire,
+            Action::ResponsablesAccesUrgence,
+        ] {
             assert_eq!(a.portees_admises(), &[Portee::Etablissement]);
         }
         // Le bris de glace n'est dans aucun modèle hors Direction.
-        for r in [Role::Admin, Role::Administratif, Role::Cpe, Role::Compta, Role::Prof, Role::Infirmerie, Role::Psy, Role::Accueil] {
-            assert!(!modele_par_defaut(r).iter().any(|(a, _)| *a == Action::ResponsablesAccesUrgence), "{r:?}");
+        for r in [
+            Role::Admin,
+            Role::Administratif,
+            Role::Cpe,
+            Role::Compta,
+            Role::Prof,
+            Role::Infirmerie,
+            Role::Psy,
+            Role::Accueil,
+        ] {
+            assert!(
+                !modele_par_defaut(r)
+                    .iter()
+                    .any(|(a, _)| *a == Action::ResponsablesAccesUrgence),
+                "{r:?}"
+            );
         }
-        assert!(modele_par_defaut(Role::Direction).iter().any(|(a, _)| *a == Action::ResponsablesAccesUrgence));
+        assert!(modele_par_defaut(Role::Direction)
+            .iter()
+            .any(|(a, _)| *a == Action::ResponsablesAccesUrgence));
         // Familles et élèves : aucun droit paramétrable.
-        assert!(modele_par_defaut(Role::Parent).is_empty() && modele_par_defaut(Role::Eleve).is_empty());
+        assert!(
+            modele_par_defaut(Role::Parent).is_empty() && modele_par_defaut(Role::Eleve).is_empty()
+        );
     }
 
     /// Socle 19, lot AG1 : modèles par défaut des actions `agenda.*` (`19_AGENDA_RDV.md` §21.1).
@@ -3996,24 +4522,55 @@ mod oracle_a1 {
         use Action::*;
         let a = |r: Role, x: Action| modele_par_defaut(r).iter().any(|(y, _)| *y == x);
         // Créer un événement et lire la structure : tout le personnel, jamais une famille ni un élève.
-        for r in [Role::Admin, Role::Direction, Role::Administratif, Role::Cpe, Role::Compta, Role::Prof, Role::Infirmerie, Role::Psy, Role::Accueil] {
+        for r in [
+            Role::Admin,
+            Role::Direction,
+            Role::Administratif,
+            Role::Cpe,
+            Role::Compta,
+            Role::Prof,
+            Role::Infirmerie,
+            Role::Psy,
+            Role::Accueil,
+        ] {
             assert!(a(r, AgendaEvenementsCreer), "{r:?} agenda.evenements.creer");
             assert!(a(r, AgendaLireStructure), "{r:?} agenda.lire_structure");
         }
         for r in [Role::Parent, Role::Eleve] {
-            assert!(modele_par_defaut(r).is_empty(), "{r:?} : aucun droit paramétrable");
+            assert!(
+                modele_par_defaut(r).is_empty(),
+                "{r:?} : aucun droit paramétrable"
+            );
         }
         // Publier à une audience : direction et CPE ; pas un professeur ni l'accueil.
-        for (r, attendu) in [(Role::Admin, true), (Role::Direction, true), (Role::Cpe, true), (Role::Prof, false), (Role::Accueil, false), (Role::Administratif, false)] {
+        for (r, attendu) in [
+            (Role::Admin, true),
+            (Role::Direction, true),
+            (Role::Cpe, true),
+            (Role::Prof, false),
+            (Role::Accueil, false),
+            (Role::Administratif, false),
+        ] {
             assert_eq!(a(r, AgendaEvenementsPublier), attendu, "{r:?} publier");
         }
         // Journaux : direction ; paramétrage : administrateur seul.
-        for (r, j, p) in [(Role::Admin, true, true), (Role::Direction, true, false), (Role::Cpe, false, false), (Role::Prof, false, false)] {
+        for (r, j, p) in [
+            (Role::Admin, true, true),
+            (Role::Direction, true, false),
+            (Role::Cpe, false, false),
+            (Role::Prof, false, false),
+        ] {
             assert_eq!(a(r, AgendaJournalLire), j, "{r:?} journal");
             assert_eq!(a(r, AgendaParametrer), p, "{r:?} parametrer");
         }
         // Feuille de semaine : direction et administrateur seulement.
-        for (r, attendu) in [(Role::Admin, true), (Role::Direction, true), (Role::Cpe, false), (Role::Prof, false), (Role::Administratif, false)] {
+        for (r, attendu) in [
+            (Role::Admin, true),
+            (Role::Direction, true),
+            (Role::Cpe, false),
+            (Role::Prof, false),
+            (Role::Administratif, false),
+        ] {
             assert_eq!(a(r, AgendaSemaineGerer), attendu, "{r:?} semaine");
         }
         // Réservation de lieux : lire et réserver pour tout le personnel ; gérer ajoute le secrétariat.
@@ -4055,8 +4612,13 @@ mod oracle_a1 {
             assert_eq!(Action::parse(x.code()), Some(x));
         }
         // Publier accepte la portée « mes classes » (un professeur principal par rôle paramétré).
-        assert!(AgendaEvenementsPublier.portees_admises().contains(&Portee::MesClasses));
-        assert_eq!(AgendaEvenementsCreer.portees_admises(), &[Portee::Etablissement]);
+        assert!(AgendaEvenementsPublier
+            .portees_admises()
+            .contains(&Portee::MesClasses));
+        assert_eq!(
+            AgendaEvenementsCreer.portees_admises(),
+            &[Portee::Etablissement]
+        );
     }
 
     /// Socle 42, lot V0a : modèles par défaut des onze actions `voyages.*` (`42_SORTIES_VOYAGES.md` §21.1).
@@ -4065,70 +4627,157 @@ mod oracle_a1 {
         use Action::*;
         let a = |r: Role, x: Action| modele_par_defaut(r).iter().any(|(y, _)| *y == x);
         // Aucun rôle ne reçoit `demandes.traiter` ni `demandes.file.repartir` : la file ouvre l'accès (R-DM8).
-        let tous = [Role::Admin, Role::Direction, Role::Administratif, Role::Cpe, Role::Compta, Role::Prof,
-                    Role::Infirmerie, Role::Psy, Role::Accueil, Role::Personnel, Role::Parent, Role::Eleve];
+        let tous = [
+            Role::Admin,
+            Role::Direction,
+            Role::Administratif,
+            Role::Cpe,
+            Role::Compta,
+            Role::Prof,
+            Role::Infirmerie,
+            Role::Psy,
+            Role::Accueil,
+            Role::Personnel,
+            Role::Parent,
+            Role::Eleve,
+        ];
         for r in tous {
-            assert!(!a(r, DemandesTraiter), "{r:?} ne doit pas avoir demandes.traiter");
-            assert!(!a(r, DemandesFileRepartir), "{r:?} ne doit pas avoir demandes.file.repartir");
+            assert!(
+                !a(r, DemandesTraiter),
+                "{r:?} ne doit pas avoir demandes.traiter"
+            );
+            assert!(
+                !a(r, DemandesFileRepartir),
+                "{r:?} ne doit pas avoir demandes.file.repartir"
+            );
             // L'attestation du service fait est désactivée par défaut (D-061) ; l'impression vient d'une mission.
             assert!(!a(r, DemandesHseAttester), "{r:?} hse.attester");
             assert!(!a(r, DemandesReproImprimer), "{r:?} repro.imprimer");
         }
         // Familles et élèves : aucune action (D-017).
         for r in [Role::Parent, Role::Eleve] {
-            assert!(modele_par_defaut(r).iter().all(|(x, _)| !x.code().starts_with("demandes.")), "{r:?}");
+            assert!(
+                modele_par_defaut(r)
+                    .iter()
+                    .all(|(x, _)| !x.code().starts_with("demandes.")),
+                "{r:?}"
+            );
         }
-        for r in [Role::Admin, Role::Direction, Role::Administratif, Role::Cpe, Role::Compta, Role::Prof,
-                  Role::Infirmerie, Role::Psy, Role::Accueil, Role::Personnel] {
+        for r in [
+            Role::Admin,
+            Role::Direction,
+            Role::Administratif,
+            Role::Cpe,
+            Role::Compta,
+            Role::Prof,
+            Role::Infirmerie,
+            Role::Psy,
+            Role::Accueil,
+            Role::Personnel,
+        ] {
             assert!(a(r, DemandesDeposer), "{r:?} dépose pour lui-même");
         }
         for (r, pour_compte, lire_toutes, hse, param) in [
-            (Role::Direction, true, true, true, true), (Role::Admin, false, false, false, true),
-            (Role::Administratif, true, false, false, false), (Role::Compta, true, false, false, false),
-            (Role::Accueil, true, false, false, false), (Role::Prof, false, false, false, false),
-            (Role::Cpe, false, false, false, false), (Role::Personnel, false, false, false, false),
+            (Role::Direction, true, true, true, true),
+            (Role::Admin, false, false, false, true),
+            (Role::Administratif, true, false, false, false),
+            (Role::Compta, true, false, false, false),
+            (Role::Accueil, true, false, false, false),
+            (Role::Prof, false, false, false, false),
+            (Role::Cpe, false, false, false, false),
+            (Role::Personnel, false, false, false, false),
         ] {
-            assert_eq!(a(r, DemandesDeposerPourCompte), pour_compte, "{r:?} pour_compte");
+            assert_eq!(
+                a(r, DemandesDeposerPourCompte),
+                pour_compte,
+                "{r:?} pour_compte"
+            );
             assert_eq!(a(r, DemandesLireToutes), lire_toutes, "{r:?} lire_toutes");
             assert_eq!(a(r, DemandesHseDecider), hse, "{r:?} hse.decider");
             assert_eq!(a(r, DemandesParametrer), param, "{r:?} parametrer");
         }
         assert!(a(Role::Admin, DemandesReprise) && !a(Role::Direction, DemandesReprise));
-        for x in Action::TOUTES.into_iter().filter(|x| x.code().starts_with("demandes.")) {
+        for x in Action::TOUTES
+            .into_iter()
+            .filter(|x| x.code().starts_with("demandes."))
+        {
             assert_eq!(Action::parse(x.code()), Some(x));
             assert_eq!(x.portees_admises(), &[Portee::Etablissement]);
         }
-        assert_eq!(Action::TOUTES.iter().filter(|x| x.code().starts_with("demandes.")).count(), 16);
+        assert_eq!(
+            Action::TOUTES
+                .iter()
+                .filter(|x| x.code().starts_with("demandes."))
+                .count(),
+            16
+        );
     }
 
     /// Socle 28, lot R3 : `reprise.decider` est réservée à la direction et au secrétariat, à l'échelle de l'établissement.
     #[test]
     fn reprise_decider_direction_et_secretariat_seulement() {
-        let a = |r: Role| modele_par_defaut(r).iter().any(|(y, _)| *y == Action::RepriseDecider);
+        let a = |r: Role| {
+            modele_par_defaut(r)
+                .iter()
+                .any(|(y, _)| *y == Action::RepriseDecider)
+        };
         for (r, attendu) in [
-            (Role::Direction, true), (Role::Administratif, true), (Role::Admin, false), (Role::Compta, false),
-            (Role::Prof, false), (Role::Cpe, false), (Role::Accueil, false), (Role::Infirmerie, false),
-            (Role::Psy, false), (Role::Personnel, false), (Role::Parent, false), (Role::Eleve, false),
+            (Role::Direction, true),
+            (Role::Administratif, true),
+            (Role::Admin, false),
+            (Role::Compta, false),
+            (Role::Prof, false),
+            (Role::Cpe, false),
+            (Role::Accueil, false),
+            (Role::Infirmerie, false),
+            (Role::Psy, false),
+            (Role::Personnel, false),
+            (Role::Parent, false),
+            (Role::Eleve, false),
         ] {
             assert_eq!(a(r), attendu, "{r:?} reprise.decider");
         }
-        assert_eq!(Action::parse("reprise.decider"), Some(Action::RepriseDecider));
-        assert_eq!(Action::RepriseDecider.portees_admises(), &[Portee::Etablissement]);
+        assert_eq!(
+            Action::parse("reprise.decider"),
+            Some(Action::RepriseDecider)
+        );
+        assert_eq!(
+            Action::RepriseDecider.portees_admises(),
+            &[Portee::Etablissement]
+        );
     }
 
     /// Socle 42, lot V0d : `voyages.reprise` (reprise de Next.js) est réservée à l'administrateur et à la direction.
     #[test]
     fn voyages_v0d_reprise_admin_et_direction_seulement() {
-        let a = |r: Role| modele_par_defaut(r).iter().any(|(y, _)| *y == Action::VoyagesReprise);
+        let a = |r: Role| {
+            modele_par_defaut(r)
+                .iter()
+                .any(|(y, _)| *y == Action::VoyagesReprise)
+        };
         for (r, attendu) in [
-            (Role::Admin, true), (Role::Direction, true), (Role::Administratif, false), (Role::Compta, false),
-            (Role::Prof, false), (Role::Cpe, false), (Role::Accueil, false), (Role::Infirmerie, false),
-            (Role::Psy, false), (Role::Parent, false), (Role::Eleve, false),
+            (Role::Admin, true),
+            (Role::Direction, true),
+            (Role::Administratif, false),
+            (Role::Compta, false),
+            (Role::Prof, false),
+            (Role::Cpe, false),
+            (Role::Accueil, false),
+            (Role::Infirmerie, false),
+            (Role::Psy, false),
+            (Role::Parent, false),
+            (Role::Eleve, false),
         ] {
             assert_eq!(a(r), attendu, "{r:?} voyages.reprise");
         }
-        assert_eq!(Action::parse("voyages.reprise"), Some(Action::VoyagesReprise));
-        assert_eq!(Action::VoyagesReprise.portees_admises(), &[Portee::Etablissement]);
+        assert_eq!(
+            Action::parse("voyages.reprise"),
+            Some(Action::VoyagesReprise)
+        );
+        assert_eq!(
+            Action::VoyagesReprise.portees_admises(),
+            &[Portee::Etablissement]
+        );
     }
 
     /// Socle 42, lot V2a : l'argent nominatif des sorties (`voyages.argent`) est réservé à la comptabilité, à la
@@ -4138,16 +4787,39 @@ mod oracle_a1 {
     fn voyages_v2a_argent_compta_direction_remise_secretariat() {
         let a = |r: Role, x: Action| modele_par_defaut(r).iter().any(|(y, _)| *y == x);
         for r in [
-            Role::Admin, Role::Direction, Role::Administratif, Role::Compta, Role::Prof, Role::Cpe,
-            Role::Accueil, Role::Infirmerie, Role::Psy, Role::Parent, Role::Eleve,
+            Role::Admin,
+            Role::Direction,
+            Role::Administratif,
+            Role::Compta,
+            Role::Prof,
+            Role::Cpe,
+            Role::Accueil,
+            Role::Infirmerie,
+            Role::Psy,
+            Role::Parent,
+            Role::Eleve,
         ] {
-            assert_eq!(a(r, Action::VoyagesArgent), matches!(r, Role::Admin | Role::Direction | Role::Compta), "{r:?} voyages.argent");
-            assert_eq!(a(r, Action::VoyagesRemise), matches!(r, Role::Administratif), "{r:?} voyages.remise");
+            assert_eq!(
+                a(r, Action::VoyagesArgent),
+                matches!(r, Role::Admin | Role::Direction | Role::Compta),
+                "{r:?} voyages.argent"
+            );
+            assert_eq!(
+                a(r, Action::VoyagesRemise),
+                matches!(r, Role::Administratif),
+                "{r:?} voyages.remise"
+            );
         }
         assert_eq!(Action::parse("voyages.argent"), Some(Action::VoyagesArgent));
         assert_eq!(Action::parse("voyages.remise"), Some(Action::VoyagesRemise));
-        assert_eq!(Action::VoyagesArgent.portees_admises(), &[Portee::Etablissement]);
-        assert_eq!(Action::VoyagesRemise.portees_admises(), &[Portee::Etablissement]);
+        assert_eq!(
+            Action::VoyagesArgent.portees_admises(),
+            &[Portee::Etablissement]
+        );
+        assert_eq!(
+            Action::VoyagesRemise.portees_admises(),
+            &[Portee::Etablissement]
+        );
     }
 
     #[test]
@@ -4155,29 +4827,59 @@ mod oracle_a1 {
         use Action::*;
         let a = |r: Role, x: Action| modele_par_defaut(r).iter().any(|(y, _)| *y == x);
         // Tout le personnel (jamais une famille ni un élève) lit la liste minimale.
-        for r in [Role::Admin, Role::Direction, Role::Administratif, Role::Cpe, Role::Compta, Role::Prof, Role::Infirmerie, Role::Psy, Role::Accueil] {
+        for r in [
+            Role::Admin,
+            Role::Direction,
+            Role::Administratif,
+            Role::Cpe,
+            Role::Compta,
+            Role::Prof,
+            Role::Infirmerie,
+            Role::Psy,
+            Role::Accueil,
+        ] {
             assert!(a(r, VoyagesAnnuaire), "{r:?} voyages.annuaire");
         }
         for r in [Role::Parent, Role::Eleve] {
-            assert!(modele_par_defaut(r).is_empty(), "{r:?} : aucun droit paramétrable");
+            assert!(
+                modele_par_defaut(r).is_empty(),
+                "{r:?} : aucun droit paramétrable"
+            );
         }
         // Création : professeurs, CPE, secrétariat, direction ; pas l'accueil ni la comptabilité.
         for (r, attendu) in [
-            (Role::Prof, true), (Role::Cpe, true), (Role::Administratif, true), (Role::Direction, true),
-            (Role::Admin, true), (Role::Accueil, false), (Role::Compta, false), (Role::Infirmerie, false),
+            (Role::Prof, true),
+            (Role::Cpe, true),
+            (Role::Administratif, true),
+            (Role::Direction, true),
+            (Role::Admin, true),
+            (Role::Accueil, false),
+            (Role::Compta, false),
+            (Role::Infirmerie, false),
         ] {
             assert_eq!(a(r, VoyagesCreer), attendu, "{r:?} voyages.creer");
         }
         // Un professeur ne lit ni ne valide, ne modifie pas les sorties des autres, n'écrit pas aux prestataires.
-        for x in [VoyagesLire, VoyagesModifier, VoyagesParticipants, VoyagesEncadrement, VoyagesValider,
-                  VoyagesAutoriser, VoyagesBudgetValider, VoyagesPorteur, VoyagesPrestataires] {
+        for x in [
+            VoyagesLire,
+            VoyagesModifier,
+            VoyagesParticipants,
+            VoyagesEncadrement,
+            VoyagesValider,
+            VoyagesAutoriser,
+            VoyagesBudgetValider,
+            VoyagesPorteur,
+            VoyagesPrestataires,
+        ] {
             assert!(!a(Role::Prof, x), "professeur : {x:?}");
             assert!(!a(Role::Accueil, x), "accueil : {x:?}");
         }
         // Validation et autorisation : direction et administrateur seulement ; budget : comptabilité.
         for (r, v, au, b) in [
-            (Role::Direction, true, true, false), (Role::Admin, true, true, true),
-            (Role::Administratif, false, false, false), (Role::Compta, false, false, true),
+            (Role::Direction, true, true, false),
+            (Role::Admin, true, true, true),
+            (Role::Administratif, false, false, false),
+            (Role::Compta, false, false, true),
             (Role::Cpe, false, false, false),
         ] {
             assert_eq!(a(r, VoyagesValider), v, "{r:?} valider");
@@ -4185,12 +4887,29 @@ mod oracle_a1 {
             assert_eq!(a(r, VoyagesBudgetValider), b, "{r:?} budget_valider");
         }
         // Prestataires (défaut de Next.js corrigé) : secrétariat, comptabilité, direction.
-        for (r, attendu) in [(Role::Administratif, true), (Role::Compta, true), (Role::Direction, true), (Role::Prof, false), (Role::Cpe, false)] {
+        for (r, attendu) in [
+            (Role::Administratif, true),
+            (Role::Compta, true),
+            (Role::Direction, true),
+            (Role::Prof, false),
+            (Role::Cpe, false),
+        ] {
             assert_eq!(a(r, VoyagesPrestataires), attendu, "{r:?} prestataires");
         }
         // Codes lisibles et uniques ; établissement entier seulement.
-        for x in [VoyagesAnnuaire, VoyagesLire, VoyagesCreer, VoyagesModifier, VoyagesParticipants, VoyagesEncadrement,
-                  VoyagesValider, VoyagesAutoriser, VoyagesBudgetValider, VoyagesPorteur, VoyagesPrestataires] {
+        for x in [
+            VoyagesAnnuaire,
+            VoyagesLire,
+            VoyagesCreer,
+            VoyagesModifier,
+            VoyagesParticipants,
+            VoyagesEncadrement,
+            VoyagesValider,
+            VoyagesAutoriser,
+            VoyagesBudgetValider,
+            VoyagesPorteur,
+            VoyagesPrestataires,
+        ] {
             assert!(x.code().starts_with("voyages."));
             assert_eq!(Action::parse(x.code()), Some(x));
             assert_eq!(x.portees_admises(), &[Portee::Etablissement]);
@@ -4203,13 +4922,40 @@ mod oracle_a1 {
         let a = |r: Role, x: Action| modele_par_defaut(r).iter().any(|(y, _)| *y == x);
         for (r, emettre, annuler, registre, param, restreint, financier, rh) in [
             (Role::Direction, true, true, true, true, true, false, true),
-            (Role::Administratif, true, true, true, false, false, false, false),
+            (
+                Role::Administratif,
+                true,
+                true,
+                true,
+                false,
+                false,
+                false,
+                false,
+            ),
             (Role::Cpe, true, false, false, false, false, false, false),
             (Role::Compta, true, false, false, false, false, true, false),
             (Role::Admin, false, false, false, true, false, false, false),
             (Role::Prof, false, false, false, false, false, false, false),
-            (Role::Accueil, false, false, false, false, false, false, false),
-            (Role::Infirmerie, false, false, false, false, false, false, false),
+            (
+                Role::Accueil,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+            ),
+            (
+                Role::Infirmerie,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+            ),
         ] {
             assert_eq!(a(r, DocumentsEmettre), emettre, "{r:?} emettre");
             assert_eq!(a(r, DocumentsAnnuler), annuler, "{r:?} annuler");
@@ -4221,10 +4967,22 @@ mod oracle_a1 {
         }
         // Familles et élèves : aucune action documentaire nouvelle (D-017).
         for r in [Role::Parent, Role::Eleve] {
-            assert!(modele_par_defaut(r).iter().all(|(x, _)| !x.code().starts_with("documents.emettre")), "{r:?}");
+            assert!(
+                modele_par_defaut(r)
+                    .iter()
+                    .all(|(x, _)| !x.code().starts_with("documents.emettre")),
+                "{r:?}"
+            );
         }
-        for x in [DocumentsEmettre, DocumentsAnnuler, DocumentsRegistreLire, DocumentsModelesParametrer,
-                  DocumentsRestreintsLire, DocumentsFinancierLire, DocumentsPersonnelsLire] {
+        for x in [
+            DocumentsEmettre,
+            DocumentsAnnuler,
+            DocumentsRegistreLire,
+            DocumentsModelesParametrer,
+            DocumentsRestreintsLire,
+            DocumentsFinancierLire,
+            DocumentsPersonnelsLire,
+        ] {
             assert!(x.code().starts_with("documents."));
             assert_eq!(Action::parse(x.code()), Some(x));
             assert_eq!(x.portees_admises(), &[Portee::Etablissement]);
@@ -4236,22 +4994,48 @@ mod oracle_a1 {
     #[test]
     fn espaces_et1_droits_par_defaut() {
         use Action::*;
-        let a = |r: Role, x: Action| modele_par_defaut(r).iter().any(|(y, p)| *y == x && *p == Portee::Etablissement);
+        let a = |r: Role, x: Action| {
+            modele_par_defaut(r)
+                .iter()
+                .any(|(y, p)| *y == x && *p == Portee::Etablissement)
+        };
         for r in [
-            Role::Admin, Role::Direction, Role::Administratif, Role::Cpe, Role::Compta, Role::Prof,
-            Role::Infirmerie, Role::Psy, Role::Accueil, Role::Personnel,
+            Role::Admin,
+            Role::Direction,
+            Role::Administratif,
+            Role::Cpe,
+            Role::Compta,
+            Role::Prof,
+            Role::Infirmerie,
+            Role::Psy,
+            Role::Accueil,
+            Role::Personnel,
         ] {
             for x in [EspacesUtiliser, EspacesCreer, EspacesPartager] {
                 assert!(a(r, x), "{r:?} {}", x.code());
             }
-            assert_eq!(a(r, EspacesJournalLire), r == Role::Direction, "{r:?} journal");
+            assert_eq!(
+                a(r, EspacesJournalLire),
+                r == Role::Direction,
+                "{r:?} journal"
+            );
         }
         for r in [Role::Parent, Role::Eleve] {
-            for x in [EspacesUtiliser, EspacesCreer, EspacesPartager, EspacesJournalLire] {
+            for x in [
+                EspacesUtiliser,
+                EspacesCreer,
+                EspacesPartager,
+                EspacesJournalLire,
+            ] {
                 assert!(!a(r, x), "{r:?} {}", x.code());
             }
         }
-        for x in [EspacesUtiliser, EspacesCreer, EspacesPartager, EspacesJournalLire] {
+        for x in [
+            EspacesUtiliser,
+            EspacesCreer,
+            EspacesPartager,
+            EspacesJournalLire,
+        ] {
             assert_eq!(Action::parse(x.code()), Some(x));
             assert_eq!(x.portees_admises(), &[Portee::Etablissement]);
         }
@@ -4282,10 +5066,22 @@ mod f1_droits_fins {
         // voter, simuler, parametrer, engagements, cloturer, exporter, pilotage, journal, reprise, publier).
         assert_eq!(fins.len(), 18, "{fins:?}");
         for c in [
-            "facturation.guichet", "facturation.emettre", "facturation.avoirs", "facturation.echeanciers",
-            "facturation.reductions", "facturation.tarifs", "facturation.voter", "facturation.simuler",
-            "facturation.parametrer", "facturation.engagements", "facturation.cloturer", "facturation.exporter",
-            "facturation.pilotage", "facturation.journal", "facturation.reprise", "facturation.publier",
+            "facturation.guichet",
+            "facturation.emettre",
+            "facturation.avoirs",
+            "facturation.echeanciers",
+            "facturation.reductions",
+            "facturation.tarifs",
+            "facturation.voter",
+            "facturation.simuler",
+            "facturation.parametrer",
+            "facturation.engagements",
+            "facturation.cloturer",
+            "facturation.exporter",
+            "facturation.pilotage",
+            "facturation.journal",
+            "facturation.reprise",
+            "facturation.publier",
         ] {
             assert!(fins.contains(&c), "{c} manque");
             assert!(Action::parse(c).is_some(), "{c} ne se relit pas");
@@ -4306,10 +5102,25 @@ mod f1_droits_fins {
     /// R-F37 : le secrétariat n'a que la vue guichet et les engagements ; l'accueil que la vue guichet.
     #[test]
     fn secretariat_en_vue_guichet_accueil_sans_engagements() {
-        assert_eq!(droits(Role::Administratif), vec!["facturation.guichet", "facturation.engagements"]);
+        assert_eq!(
+            droits(Role::Administratif),
+            vec!["facturation.guichet", "facturation.engagements"]
+        );
         assert_eq!(droits(Role::Accueil), vec!["facturation.guichet"]);
-        for r in [Role::Cpe, Role::Prof, Role::Infirmerie, Role::Psy, Role::Personnel, Role::Parent, Role::Eleve] {
-            assert!(droits(r).is_empty(), "{r:?} n'a aucun droit financier par défaut : {:?}", droits(r));
+        for r in [
+            Role::Cpe,
+            Role::Prof,
+            Role::Infirmerie,
+            Role::Psy,
+            Role::Personnel,
+            Role::Parent,
+            Role::Eleve,
+        ] {
+            assert!(
+                droits(r).is_empty(),
+                "{r:?} n'a aucun droit financier par défaut : {:?}",
+                droits(r)
+            );
         }
     }
 
@@ -4318,15 +5129,31 @@ mod f1_droits_fins {
     #[test]
     fn compta_n_a_ni_vote_ni_journal_ni_pilotage_direction_a_tout() {
         let compta = droits(Role::Compta);
-        for c in ["facturation.gerer", "facturation.lire", "facturation.emettre", "facturation.avoirs", "facturation.engagements", "facturation.reprise", "bourses.gerer"] {
+        for c in [
+            "facturation.gerer",
+            "facturation.lire",
+            "facturation.emettre",
+            "facturation.avoirs",
+            "facturation.engagements",
+            "facturation.reprise",
+            "bourses.gerer",
+        ] {
             assert!(compta.contains(&c), "Compta : {c} manque");
         }
-        for c in ["facturation.voter", "facturation.journal", "facturation.pilotage", "facturation.publier"] {
+        for c in [
+            "facturation.voter",
+            "facturation.journal",
+            "facturation.pilotage",
+            "facturation.publier",
+        ] {
             assert!(!compta.contains(&c), "Compta ne doit pas avoir {c}");
         }
         for r in [Role::Admin, Role::Direction] {
             let d = droits(r);
-            for a in Action::TOUTES.iter().filter(|a| a.code().starts_with("facturation.")) {
+            for a in Action::TOUTES
+                .iter()
+                .filter(|a| a.code().starts_with("facturation."))
+            {
                 assert!(d.contains(&a.code()), "{r:?} : {} manque", a.code());
             }
         }
@@ -4335,17 +5162,32 @@ mod f1_droits_fins {
     /// Lire tous les comptes inclut la vue guichet ; rien d'autre n'est accordé par `lire`.
     #[test]
     fn lire_et_gerer_incluent_le_guichet_pas_l_emission() {
-        assert!(Action::FacturationGuichet.accordee_par().contains(&Action::FacturationLire));
-        assert!(Action::FacturationGuichet.accordee_par().contains(&Action::FacturationGerer));
-        assert!(Action::FacturationEmettre.accordee_par().is_empty(), "émettre ne s'obtient jamais par gerer (R-F23)");
+        assert!(Action::FacturationGuichet
+            .accordee_par()
+            .contains(&Action::FacturationLire));
+        assert!(Action::FacturationGuichet
+            .accordee_par()
+            .contains(&Action::FacturationGerer));
+        assert!(
+            Action::FacturationEmettre.accordee_par().is_empty(),
+            "émettre ne s'obtient jamais par gerer (R-F23)"
+        );
         assert!(Action::FacturationAvoirs.accordee_par().is_empty());
         assert!(Action::FacturationJournal.accordee_par().is_empty());
     }
 
     #[test]
     fn portees_des_droits_financiers_etablissement_seulement() {
-        for a in Action::TOUTES.iter().filter(|a| a.code().starts_with("facturation.")) {
-            assert_eq!(a.portees_admises(), &[Portee::Etablissement], "{}", a.code());
+        for a in Action::TOUTES
+            .iter()
+            .filter(|a| a.code().starts_with("facturation."))
+        {
+            assert_eq!(
+                a.portees_admises(),
+                &[Portee::Etablissement],
+                "{}",
+                a.code()
+            );
         }
     }
 }

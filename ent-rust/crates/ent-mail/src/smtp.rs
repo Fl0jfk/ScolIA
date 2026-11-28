@@ -6,10 +6,7 @@ use lettre::{AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor};
 
 use crate::{MailError, OutgoingMail, SmtpConfig};
 
-pub async fn send_smtp(
-    cfg: &SmtpConfig,
-    mail: &OutgoingMail,
-) -> Result<Option<String>, MailError> {
+pub async fn send_smtp(cfg: &SmtpConfig, mail: &OutgoingMail) -> Result<Option<String>, MailError> {
     let builder = Message::builder()
         .from(
             cfg.from
@@ -38,9 +35,8 @@ pub async fn send_smtp(
                 .mime
                 .parse()
                 .unwrap_or(ContentType::parse("application/octet-stream").expect("octet"));
-            multipart = multipart.singlepart(
-                Attachment::new(att.filename.clone()).body(att.bytes.clone(), ctype),
-            );
+            multipart = multipart
+                .singlepart(Attachment::new(att.filename.clone()).body(att.bytes.clone(), ctype));
         }
         builder
             .multipart(multipart)

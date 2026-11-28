@@ -34,7 +34,9 @@ pub fn rt() -> &'static tokio::runtime::Runtime {
 /// Monde partagé (construit une fois). `None` = SKIP (pas de base de test).
 pub fn monde() -> Option<&'static Monde> {
     static MONDE: OnceLock<Option<Monde>> = OnceLock::new();
-    MONDE.get_or_init(|| rt().block_on(Monde::construire())).as_ref()
+    MONDE
+        .get_or_init(|| rt().block_on(Monde::construire()))
+        .as_ref()
 }
 
 // ───────────────────────── Acteurs ─────────────────────────
@@ -133,12 +135,12 @@ pub enum Attendu {
 #[derive(Clone, Debug, Default)]
 pub struct Objets {
     pub etab: Uuid,
-    pub eleve: Uuid,       // Harry Potter
-    pub eleve_autre: Uuid, // Draco Malefoy
-    pub eleve_ginny: Uuid, // Ginny Weasley (parent sans drapeaux)
-    pub eleve_ron: Uuid,   // Ron Weasley
-    pub foyer: Uuid,       // foyer de Harry
-    pub foyer_autre: Uuid, // foyer de Draco
+    pub eleve: Uuid,        // Harry Potter
+    pub eleve_autre: Uuid,  // Draco Malefoy
+    pub eleve_ginny: Uuid,  // Ginny Weasley (parent sans drapeaux)
+    pub eleve_ron: Uuid,    // Ron Weasley
+    pub foyer: Uuid,        // foyer de Harry
+    pub foyer_autre: Uuid,  // foyer de Draco
     pub eleve_neutre: Uuid, // Luna Lovegood (cible des tests de création de compte)
     pub foyer_neutre: Uuid,
     pub doc: Option<Uuid>,       // document standard de Harry
@@ -528,7 +530,9 @@ impl Monde {
         let dir = jetons[&Acteur::Direction].clone();
         self.decouvrir(&mut o, &dir).await;
         let prof = jetons[&Acteur::Prof].clone();
-        let ens = self.appel("GET", "/referentiel/mes-enseignements", Some(&prof), None).await;
+        let ens = self
+            .appel("GET", "/referentiel/mes-enseignements", Some(&prof), None)
+            .await;
         o.cours = ens
             .json
             .as_array()
@@ -553,7 +557,12 @@ impl Monde {
 
         let docs = liste(
             &self
-                .appel("GET", &format!("/eleves/{}/documents", o.eleve), Some(dir), None)
+                .appel(
+                    "GET",
+                    &format!("/eleves/{}/documents", o.eleve),
+                    Some(dir),
+                    None,
+                )
                 .await,
         );
         o.doc = docs
@@ -586,7 +595,11 @@ impl Monde {
             .find(|f| f["eleve_id"] == json!(o.eleve_autre))
             .and_then(id_de);
 
-        let facs = liste(&self.appel("GET", "/facturation/factures", Some(dir), None).await);
+        let facs = liste(
+            &self
+                .appel("GET", "/facturation/factures", Some(dir), None)
+                .await,
+        );
         o.facture = facs
             .iter()
             .find(|f| f["foyer_id"] == json!(o.foyer))
@@ -598,7 +611,12 @@ impl Monde {
 
         let abs = liste(
             &self
-                .appel("GET", &format!("/eleves/{}/absences", o.eleve), Some(dir), None)
+                .appel(
+                    "GET",
+                    &format!("/eleves/{}/absences", o.eleve),
+                    Some(dir),
+                    None,
+                )
                 .await,
         );
         o.absence = abs.first().and_then(id_de);
@@ -620,7 +638,12 @@ impl Monde {
         // Socle 24 : un compte d'organisme avec prise en charge, une désignation effective (jugement + document),
         // une désignation en attente (donc une tâche) : de vrais identifiants de compte, de groupe et de tâche.
         let org = self
-            .appel("POST", "/finances/comptes", Some(dir), Some(&json!({ "libelle": "Organisme de séparation" })))
+            .appel(
+                "POST",
+                "/finances/comptes",
+                Some(dir),
+                Some(&json!({ "libelle": "Organisme de séparation" })),
+            )
             .await;
         o.compte = id_de(&org.json);
         if let (Some(c), Some(doc)) = (o.compte, o.doc) {
@@ -644,7 +667,9 @@ impl Monde {
                                   "piece": { "nature": "jugement", "reference": "SEP", "document_id": doc } })),
                 )
                 .await;
-            o.groupe = g.json["groupe_id"].as_str().and_then(|x| Uuid::parse_str(x).ok());
+            o.groupe = g.json["groupe_id"]
+                .as_str()
+                .and_then(|x| Uuid::parse_str(x).ok());
             self.appel(
                 "POST",
                 &format!("/finances/eleves/{}/designations", o.eleve_autre),
@@ -705,7 +730,8 @@ pub fn fuites(monde: &Monde, texte: &str, interdits: &[&str]) -> Vec<String> {
     }
     for i in interdits {
         let present = if *i == "storage_key" {
-            serde_json::from_str::<Value>(texte).map_or_else(|_| texte.contains(i), |v| cle_non_nulle(&v, i))
+            serde_json::from_str::<Value>(texte)
+                .map_or_else(|_| texte.contains(i), |v| cle_non_nulle(&v, i))
         } else {
             texte.contains(i)
         };
@@ -729,7 +755,12 @@ impl Monde {
         for decalage in 0..7 {
             let jour = base + chrono::Duration::days(decalage);
             let r = self
-                .appel("GET", &format!("/edt/mes-creneaux?jour={jour}"), Some(prof), None)
+                .appel(
+                    "GET",
+                    &format!("/edt/mes-creneaux?jour={jour}"),
+                    Some(prof),
+                    None,
+                )
                 .await;
             let Some(c) = r.json.as_array().and_then(|a| a.first()).cloned() else {
                 continue;

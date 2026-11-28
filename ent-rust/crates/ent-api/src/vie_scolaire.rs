@@ -47,7 +47,10 @@ pub fn routes() -> Router<AppState> {
         // Punitions (≠ sanctions)
         .route("/vs/punition-types", get(types_punition))
         .route("/vs/punition-types/amorcer", post(amorcer_punitions))
-        .route("/eleves/{id}/punitions", get(punitions_eleve).post(donner_punition))
+        .route(
+            "/eleves/{id}/punitions",
+            get(punitions_eleve).post(donner_punition),
+        )
         .route("/vs/punitions/{id}/clore", post(clore_punition))
         // Discipline
         .route("/vs/sanction-types/{id}/categorie", put(categoriser_type))
@@ -340,7 +343,12 @@ async fn proposer_signalements(
     Json(b): Json<MoisBody>,
 ) -> Res<Json<Vec<SignalementAssiduite>>> {
     ent(&state)
-        .proposer_signalements(session.etablissement_id, session.user_id, &session.role, b.mois)
+        .proposer_signalements(
+            session.etablissement_id,
+            session.user_id,
+            &session.role,
+            b.mois,
+        )
         .await
         .map(Json)
         .map_err(map_db)
@@ -600,7 +608,13 @@ async fn observations(
     Json(b): Json<ObservationsBody>,
 ) -> Res<Json<ProcedureDisciplinaire>> {
     ent(&state)
-        .recueillir_observations(session.etablissement_id, id, session.user_id, &session.role, b.le)
+        .recueillir_observations(
+            session.etablissement_id,
+            id,
+            session.user_id,
+            &session.role,
+            b.le,
+        )
         .await
         .map(Json)
         .map_err(map_db)

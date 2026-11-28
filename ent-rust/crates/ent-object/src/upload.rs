@@ -760,7 +760,12 @@ fn detecter_media(b: &[u8]) -> Option<TypeFichier> {
         return Some(TypeFichier::Mp3);
     }
     // Synchro de trame MPEG audio : 11 bits à 1, version et couche valides.
-    if b.len() >= 4 && b[0] == 0xFF && (b[1] & 0xE0) == 0xE0 && (b[1] & 0x18) != 0x08 && (b[1] & 0x06) != 0x00 {
+    if b.len() >= 4
+        && b[0] == 0xFF
+        && (b[1] & 0xE0) == 0xE0
+        && (b[1] & 0x18) != 0x08
+        && (b[1] & 0x06) != 0x00
+    {
         return Some(TypeFichier::Mp3);
     }
     if b.starts_with(b"OggS") {
@@ -772,7 +777,9 @@ fn detecter_media(b: &[u8]) -> Option<TypeFichier> {
     if b.len() >= 12 && &b[4..8] == b"ftyp" {
         return match &b[8..12] {
             b"M4A " | b"M4B " => Some(TypeFichier::M4a),
-            b"isom" | b"iso2" | b"mp41" | b"mp42" | b"avc1" | b"dash" | b"MSNV" | b"M4V " => Some(TypeFichier::Mp4),
+            b"isom" | b"iso2" | b"mp41" | b"mp42" | b"avc1" | b"dash" | b"MSNV" | b"M4V " => {
+                Some(TypeFichier::Mp4)
+            }
             _ => None,
         };
     }
@@ -821,7 +828,10 @@ fn pdf_a_jeton(b: &[u8], jeton: &[u8]) -> bool {
     let delim = |c: u8| {
         c.is_ascii_whitespace()
             || c == 0
-            || matches!(c, b'(' | b')' | b'<' | b'>' | b'[' | b']' | b'{' | b'}' | b'/' | b'%')
+            || matches!(
+                c,
+                b'(' | b')' | b'<' | b'>' | b'[' | b']' | b'{' | b'}' | b'/' | b'%'
+            )
     };
     let mut i = 0;
     while i < b.len() {
@@ -1042,7 +1052,9 @@ fn partie_zip(b: &[u8], e: &EntreeZip, plafond: usize) -> Option<Vec<u8>> {
     let donnees = b.get(debut..fin)?;
     match e.methode {
         0 if donnees.len() <= plafond => Some(donnees.to_vec()),
-        8 => ent_pdf::inflate::deflate_brut(donnees, plafond).ok().map(|(v, _)| v),
+        8 => ent_pdf::inflate::deflate_brut(donnees, plafond)
+            .ok()
+            .map(|(v, _)| v),
         _ => None,
     }
 }
@@ -1055,7 +1067,9 @@ const ACTIF: fn(&'static str) -> ErreurFichier = ErreurFichier::FichierActif;
 /// sont examinés. Une partie qu'on ne peut pas lire ou qui dépasse les plafonds fait refuser le document
 /// (pessimiste : on ne sert pas ce qu'on n'a pas pu inspecter).
 fn inspecter_ooxml(b: &[u8], entrees: &[EntreeZip]) -> Result<(), ErreurFichier> {
-    let non_inspectable = ErreurFichier::FichierActif("document non inspectable (partie illisible ou trop volumineuse)");
+    let non_inspectable = ErreurFichier::FichierActif(
+        "document non inspectable (partie illisible ou trop volumineuse)",
+    );
     // 1. Noms de parties.
     for e in entrees {
         let n = e.nom.to_ascii_lowercase();
@@ -1068,7 +1082,9 @@ fn inspecter_ooxml(b: &[u8], entrees: &[EntreeZip]) -> Result<(), ErreurFichier>
             || n.contains("/activex")
             || n.ends_with(".ole")
         {
-            return Err(ACTIF("document avec macros, objet incorporé ou contrôle actif"));
+            return Err(ACTIF(
+                "document avec macros, objet incorporé ou contrôle actif",
+            ));
         }
     }
     // 2. Contenu des parties qui décrivent la structure, et du XML de contenu (DDE, champs exécutables).
@@ -1078,7 +1094,10 @@ fn inspecter_ooxml(b: &[u8], entrees: &[EntreeZip]) -> Result<(), ErreurFichier>
         let est_types = n == "[content_types].xml";
         let est_rels = n.ends_with(".rels");
         let est_contenu = n.ends_with(".xml")
-            && (n.starts_with("word/") || n.starts_with("xl/externallinks/") || n.starts_with("ppt/") || n.starts_with("xl/"));
+            && (n.starts_with("word/")
+                || n.starts_with("xl/externallinks/")
+                || n.starts_with("ppt/")
+                || n.starts_with("xl/"));
         if !(est_types || est_rels || est_contenu) {
             continue;
         }
@@ -1091,7 +1110,14 @@ fn inspecter_ooxml(b: &[u8], entrees: &[EntreeZip]) -> Result<(), ErreurFichier>
         }
         let texte = String::from_utf8_lossy(&octets).to_ascii_lowercase();
         if est_types {
-            for m in ["macroenabled", "vbaproject", "activex", "oleobject", "ms-office.vbadata", "macrosheet"] {
+            for m in [
+                "macroenabled",
+                "vbaproject",
+                "activex",
+                "oleobject",
+                "ms-office.vbadata",
+                "macrosheet",
+            ] {
                 if texte.contains(m) {
                     return Err(ACTIF("document de type macro-activé ou à objet incorporé"));
                 }
@@ -1100,7 +1126,8 @@ fn inspecter_ooxml(b: &[u8], entrees: &[EntreeZip]) -> Result<(), ErreurFichier>
         if est_rels {
             for balise in texte.split("<relationship ").skip(1) {
                 let balise = balise.split('>').next().unwrap_or("");
-                let externe = balise.contains("targetmode=\"external\"") || balise.contains("targetmode='external'");
+                let externe = balise.contains("targetmode=\"external\"")
+                    || balise.contains("targetmode='external'");
                 // `/relationships/package` (paquet incorporé) et `/relationships/control` : suffixe exact du type, car
                 // l'espace de noms standard `…/package/2006/relationships/…` contient lui aussi « /package ».
                 for m in [
@@ -1114,15 +1141,27 @@ fn inspecter_ooxml(b: &[u8], entrees: &[EntreeZip]) -> Result<(), ErreurFichier>
                     "/relationships/control'",
                 ] {
                     if balise.contains(m) {
-                        return Err(ACTIF("document avec macros, objet incorporé ou contrôle actif"));
+                        return Err(ACTIF(
+                            "document avec macros, objet incorporé ou contrôle actif",
+                        ));
                     }
                 }
                 if externe
-                    && ["attachedtemplate", "frame", "subdocument", "externallink", "oleobject", "/relationships/image", "/relationships/control"]
-                        .iter()
-                        .any(|m| balise.contains(m))
+                    && [
+                        "attachedtemplate",
+                        "frame",
+                        "subdocument",
+                        "externallink",
+                        "oleobject",
+                        "/relationships/image",
+                        "/relationships/control",
+                    ]
+                    .iter()
+                    .any(|m| balise.contains(m))
                 {
-                    return Err(ACTIF("document qui charge un modèle ou une ressource distante"));
+                    return Err(ACTIF(
+                        "document qui charge un modèle ou une ressource distante",
+                    ));
                 }
             }
         }
@@ -1131,13 +1170,12 @@ fn inspecter_ooxml(b: &[u8], entrees: &[EntreeZip]) -> Result<(), ErreurFichier>
                 || texte.contains("ddelink")
                 || texte.contains("olelink")
                 || texte.contains("macrobutton")
-                || texte
-                    .match_indices("dde")
-                    .any(|(i, _)| {
-                        let avant = texte[..i].chars().next_back();
-                        let apres = texte[i + 3..].chars().next();
-                        !avant.is_some_and(char::is_alphanumeric) && apres.is_some_and(|c| c == ' ' || c == '"' || c == '\'')
-                    });
+                || texte.match_indices("dde").any(|(i, _)| {
+                    let avant = texte[..i].chars().next_back();
+                    let apres = texte[i + 3..].chars().next();
+                    !avant.is_some_and(char::is_alphanumeric)
+                        && apres.is_some_and(|c| c == ' ' || c == '"' || c == '\'')
+                });
             if dde {
                 return Err(ACTIF("document avec liaison DDE ou champ exécutable"));
             }
@@ -1545,7 +1583,10 @@ pub(crate) mod tests {
     #[test]
     fn espace_admet_zip_audio_video_et_refuse_ole_et_actifs() {
         let p = pol();
-        let ok = |nom: &str, o: &[u8]| p.valider(UsageFichier::Espace, nom, None, o).map(|v| v.type_fichier);
+        let ok = |nom: &str, o: &[u8]| {
+            p.valider(UsageFichier::Espace, nom, None, o)
+                .map(|v| v.type_fichier)
+        };
         // Archive ZIP : admise dans un espace, refusée pour un document de dossier (comme avant).
         let z = zip(&[("a.txt", b"bonjour")]);
         assert_eq!(ok("lot.zip", &z), Ok(TypeFichier::Zip));
@@ -1554,30 +1595,71 @@ pub(crate) mod tests {
             Err(ErreurFichier::TypeInconnu)
         );
         // Une archive à chemins piégés ou contenant un programme reste refusée.
-        assert!(matches!(ok("x.zip", &zip(&[("../e.txt", b"x")])), Err(ErreurFichier::FichierActif(_))));
-        assert!(matches!(ok("x.zip", &zip(&[("a/setup.exe", b"x")])), Err(ErreurFichier::FichierActif(_))));
+        assert!(matches!(
+            ok("x.zip", &zip(&[("../e.txt", b"x")])),
+            Err(ErreurFichier::FichierActif(_))
+        ));
+        assert!(matches!(
+            ok("x.zip", &zip(&[("a/setup.exe", b"x")])),
+            Err(ErreurFichier::FichierActif(_))
+        ));
         // Audio et vidéo reconnus par signature.
-        assert_eq!(ok("a.mp3", b"ID3\x04\x00\x00\x00\x00\x00\x00reste"), Ok(TypeFichier::Mp3));
-        assert_eq!(ok("a.mp3", &[0xFF, 0xFB, 0x90, 0x00, 1, 2, 3]), Ok(TypeFichier::Mp3));
+        assert_eq!(
+            ok("a.mp3", b"ID3\x04\x00\x00\x00\x00\x00\x00reste"),
+            Ok(TypeFichier::Mp3)
+        );
+        assert_eq!(
+            ok("a.mp3", &[0xFF, 0xFB, 0x90, 0x00, 1, 2, 3]),
+            Ok(TypeFichier::Mp3)
+        );
         assert_eq!(ok("a.ogg", b"OggS\x00\x02reste"), Ok(TypeFichier::Ogg));
-        assert_eq!(ok("a.webm", &[0x1A, 0x45, 0xDF, 0xA3, 1, 2, 3]), Ok(TypeFichier::Webm));
-        assert_eq!(ok("a.m4a", b"\x00\x00\x00\x20ftypM4A \x00\x00\x00\x00"), Ok(TypeFichier::M4a));
-        assert_eq!(ok("a.mp4", b"\x00\x00\x00\x20ftypisom\x00\x00\x02\x00"), Ok(TypeFichier::Mp4));
+        assert_eq!(
+            ok("a.webm", &[0x1A, 0x45, 0xDF, 0xA3, 1, 2, 3]),
+            Ok(TypeFichier::Webm)
+        );
+        assert_eq!(
+            ok("a.m4a", b"\x00\x00\x00\x20ftypM4A \x00\x00\x00\x00"),
+            Ok(TypeFichier::M4a)
+        );
+        assert_eq!(
+            ok("a.mp4", b"\x00\x00\x00\x20ftypisom\x00\x00\x02\x00"),
+            Ok(TypeFichier::Mp4)
+        );
         // Marque inconnue (QuickTime, HEIC) : refusée.
-        assert_eq!(ok("a.mov", b"\x00\x00\x00\x14ftypqt  \x00\x00\x00\x00"), Err(ErreurFichier::TypeInconnu));
+        assert_eq!(
+            ok("a.mov", b"\x00\x00\x00\x14ftypqt  \x00\x00\x00\x00"),
+            Err(ErreurFichier::TypeInconnu)
+        );
         // Un CSV qui commence par « ID3 » reste du texte (l'étiquette ID3 exige une version binaire).
-        assert_eq!(ok("notes.csv", b"ID3,nom,note\n1,Ada,15\n"), Ok(TypeFichier::Texte));
+        assert_eq!(
+            ok("notes.csv", b"ID3,nom,note\n1,Ada,15\n"),
+            Ok(TypeFichier::Texte)
+        );
         // Anciens formats OLE : non admis (macros non vérifiables sans le moteur isolé, lot ET5a).
         assert_eq!(
-            ok("vieux.doc", &[0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1, 0]),
+            ok(
+                "vieux.doc",
+                &[0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1, 0]
+            ),
             Err(ErreurFichier::TypeInconnu)
         );
         // Macros, HTML, SVG, scripts : refusés partout.
-        assert!(matches!(ok("page.pdf", b"<html></html>"), Err(ErreurFichier::FichierActif(_))));
-        assert!(matches!(ok("script.pdf", b"#!/bin/sh\necho"), Err(ErreurFichier::FichierActif(_))));
+        assert!(matches!(
+            ok("page.pdf", b"<html></html>"),
+            Err(ErreurFichier::FichierActif(_))
+        ));
+        assert!(matches!(
+            ok("script.pdf", b"#!/bin/sh\necho"),
+            Err(ErreurFichier::FichierActif(_))
+        ));
         // Type déclaré incohérent : refusé.
         assert!(matches!(
-            p.valider(UsageFichier::Espace, "a.mp3", Some("application/pdf"), &[0xFF, 0xFB, 0x90, 0x00, 1]),
+            p.valider(
+                UsageFichier::Espace,
+                "a.mp3",
+                Some("application/pdf"),
+                &[0xFF, 0xFB, 0x90, 0x00, 1]
+            ),
             Err(ErreurFichier::TypeDeclareIncoherent { .. })
         ));
     }
@@ -1593,9 +1675,14 @@ pub(crate) mod tests {
     #[test]
     fn espace_plafond_64_mio_et_reglage_borne() {
         assert_eq!(TaillesMax::default().espace, 64 * MIB);
-        let t = TaillesMax::depuis(|k| (k == "ENT_UPLOAD_MAX_ESPACE").then(|| "999999999m".to_string()));
+        let t = TaillesMax::depuis(|k| {
+            (k == "ENT_UPLOAD_MAX_ESPACE").then(|| "999999999m".to_string())
+        });
         assert_eq!(t.pour(UsageFichier::Espace), PLAFOND_MAX_OCTETS);
-        let p = PolitiqueFichiers::nouvelle(TaillesMax { espace: 64, ..TaillesMax::default() });
+        let p = PolitiqueFichiers::nouvelle(TaillesMax {
+            espace: 64,
+            ..TaillesMax::default()
+        });
         let mut gros = PDF.to_vec();
         gros.resize(65, b' ');
         assert_eq!(
@@ -1648,7 +1735,8 @@ pub(crate) mod tests {
 
     const TYPES_PROPRES: &[u8] = b"<Types><Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/></Types>";
     const RELS_PROPRES: &[u8] = b"<Relationships><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"word/document.xml\"/></Relationships>";
-    const DOC_PROPRE: &[u8] = b"<w:document><w:body><w:p><w:r><w:t>Bonjour</w:t></w:r></w:p></w:body></w:document>";
+    const DOC_PROPRE: &[u8] =
+        b"<w:document><w:body><w:p><w:r><w:t>Bonjour</w:t></w:r></w:p></w:body></w:document>";
 
     fn docx_avec(types: &[u8], rels: &[u8], doc: &[u8], en_plus: &[(&str, &[u8])]) -> Vec<u8> {
         let mut e: Vec<(&str, &[u8])> = vec![
@@ -1667,10 +1755,16 @@ pub(crate) mod tests {
 
     #[test]
     fn ooxml_propre_est_accepte_et_les_parties_deflate_sont_lues() {
-        assert_eq!(detecter(&docx_avec(TYPES_PROPRES, RELS_PROPRES, DOC_PROPRE, &[])), Ok(TypeFichier::Docx));
+        assert_eq!(
+            detecter(&docx_avec(TYPES_PROPRES, RELS_PROPRES, DOC_PROPRE, &[])),
+            Ok(TypeFichier::Docx)
+        );
         // Un lien hypertexte externe n'est pas un modèle distant.
         let rels = b"<Relationships><Relationship Id=\"r2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink\" Target=\"https://exemple.fr\" TargetMode=\"External\"/></Relationships>";
-        assert_eq!(detecter(&docx_avec(TYPES_PROPRES, rels, DOC_PROPRE, &[])), Ok(TypeFichier::Docx));
+        assert_eq!(
+            detecter(&docx_avec(TYPES_PROPRES, rels, DOC_PROPRE, &[])),
+            Ok(TypeFichier::Docx)
+        );
     }
 
     #[test]
@@ -1682,8 +1776,12 @@ pub(crate) mod tests {
             "application/vnd.ms-office.activeX+xml",
             "application/vnd.openxmlformats-officedocument.oleObject",
         ] {
-            let types = format!("<Types><Override PartName=\"/word/x\" ContentType=\"{t}\"/></Types>");
-            assert!(refuse(&docx_avec(types.as_bytes(), RELS_PROPRES, DOC_PROPRE, &[])), "{t}");
+            let types =
+                format!("<Types><Override PartName=\"/word/x\" ContentType=\"{t}\"/></Types>");
+            assert!(
+                refuse(&docx_avec(types.as_bytes(), RELS_PROPRES, DOC_PROPRE, &[])),
+                "{t}"
+            );
         }
     }
 
@@ -1691,18 +1789,43 @@ pub(crate) mod tests {
     fn ooxml_vba_sous_tout_nom_refuse() {
         // Le projet VBA nommé autrement : c'est la relation qui le désigne.
         let rels = b"<Relationships><Relationship Id=\"r9\" Type=\"http://schemas.microsoft.com/office/2006/relationships/vbaProject\" Target=\"donnees.bin\"/></Relationships>";
-        assert!(refuse(&docx_avec(TYPES_PROPRES, rels, DOC_PROPRE, &[("word/donnees.bin", b"\xD0\xCF\x11\xE0")])));
+        assert!(refuse(&docx_avec(
+            TYPES_PROPRES,
+            rels,
+            DOC_PROPRE,
+            &[("word/donnees.bin", b"\xD0\xCF\x11\xE0")]
+        )));
         // Et sous son nom habituel, quelle que soit la casse ou le dossier.
-        assert!(refuse(&docx_avec(TYPES_PROPRES, RELS_PROPRES, DOC_PROPRE, &[("word/VBAProject.BIN", b"x")])));
-        assert!(refuse(&docx_avec(TYPES_PROPRES, RELS_PROPRES, DOC_PROPRE, &[("custom/monvbaproject.bin", b"x")])));
+        assert!(refuse(&docx_avec(
+            TYPES_PROPRES,
+            RELS_PROPRES,
+            DOC_PROPRE,
+            &[("word/VBAProject.BIN", b"x")]
+        )));
+        assert!(refuse(&docx_avec(
+            TYPES_PROPRES,
+            RELS_PROPRES,
+            DOC_PROPRE,
+            &[("custom/monvbaproject.bin", b"x")]
+        )));
     }
 
     #[test]
     fn ooxml_ole_embeddings_et_activex_refuses() {
         let rels = b"<Relationships><Relationship Id=\"r3\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/oleObject\" Target=\"embeddings/o.bin\"/></Relationships>";
         assert!(refuse(&docx_avec(TYPES_PROPRES, rels, DOC_PROPRE, &[])));
-        assert!(refuse(&docx_avec(TYPES_PROPRES, RELS_PROPRES, DOC_PROPRE, &[("word/embeddings/objet1.bin", b"x")])));
-        assert!(refuse(&docx_avec(TYPES_PROPRES, RELS_PROPRES, DOC_PROPRE, &[("word/activeX/activeX1.xml", b"<ax/>")])));
+        assert!(refuse(&docx_avec(
+            TYPES_PROPRES,
+            RELS_PROPRES,
+            DOC_PROPRE,
+            &[("word/embeddings/objet1.bin", b"x")]
+        )));
+        assert!(refuse(&docx_avec(
+            TYPES_PROPRES,
+            RELS_PROPRES,
+            DOC_PROPRE,
+            &[("word/activeX/activeX1.xml", b"<ax/>")]
+        )));
         let rels_pkg = b"<Relationships><Relationship Id=\"r4\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/package\" Target=\"e.docx\"/></Relationships>";
         assert!(refuse(&docx_avec(TYPES_PROPRES, rels_pkg, DOC_PROPRE, &[])));
     }
@@ -1719,20 +1842,39 @@ pub(crate) mod tests {
         }
         // Excel : liaison DDE ou OLE dans un classeur externe, et feuille macro Excel 4.
         let xl = |part: (&'static str, &'static [u8])| {
-            zip_deflate(&[("[Content_Types].xml", TYPES_PROPRES), ("xl/workbook.xml", b"<workbook/>"), part])
+            zip_deflate(&[
+                ("[Content_Types].xml", TYPES_PROPRES),
+                ("xl/workbook.xml", b"<workbook/>"),
+                part,
+            ])
         };
-        assert!(refuse(&xl(("xl/externalLinks/externalLink1.xml", b"<externalLink><ddeLink ddeService=\"cmd\"/></externalLink>"))));
+        assert!(refuse(&xl((
+            "xl/externalLinks/externalLink1.xml",
+            b"<externalLink><ddeLink ddeService=\"cmd\"/></externalLink>"
+        ))));
         assert!(refuse(&xl(("xl/macrosheets/sheet1.xml", b"<macrosheet/>"))));
-        assert_eq!(detecter(&xl(("xl/worksheets/sheet1.xml", b"<worksheet/>"))), Ok(TypeFichier::Xlsx));
+        assert_eq!(
+            detecter(&xl(("xl/worksheets/sheet1.xml", b"<worksheet/>"))),
+            Ok(TypeFichier::Xlsx)
+        );
     }
 
     #[test]
     fn ooxml_modele_distant_refuse() {
-        for cible in ["https://exemple.fr/modele.dotm", "file:///C:/Users/x/Normal.dotm", "\\\\serveur\\partage\\modele.dotm"] {
+        for cible in [
+            "https://exemple.fr/modele.dotm",
+            "file:///C:/Users/x/Normal.dotm",
+            "\\\\serveur\\partage\\modele.dotm",
+        ] {
             let rels = format!(
                 "<Relationships><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/attachedTemplate\" Target=\"{cible}\" TargetMode=\"External\"/></Relationships>"
             );
-            let d = docx_avec(TYPES_PROPRES, RELS_PROPRES, DOC_PROPRE, &[("word/_rels/settings.xml.rels", rels.as_bytes())]);
+            let d = docx_avec(
+                TYPES_PROPRES,
+                RELS_PROPRES,
+                DOC_PROPRE,
+                &[("word/_rels/settings.xml.rels", rels.as_bytes())],
+            );
             assert!(refuse(&d), "{cible}");
         }
     }

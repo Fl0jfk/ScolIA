@@ -170,7 +170,8 @@ async fn traiter_alertes(tx: &mut PgConnection, evt: &EvenementDistribue) -> Res
     // elles, ne sont jamais regroupées : un avis par événement.
     // Une demande de retour (refus d'un parent après le départ) n'est jamais regroupée non plus : chacune est un mineur
     // dehors contre l'avis d'un parent.
-    let regroupe = e.type_name != types::INTERNAT_ALERTE && e.type_name != types::INTERNAT_RETOUR_DEMANDE;
+    let regroupe =
+        e.type_name != types::INTERNAT_ALERTE && e.type_name != types::INTERNAT_RETOUR_DEMANDE;
     let minute = e.created_at.timestamp().div_euclid(60);
     let debut_minute = DateTime::<Utc>::from_timestamp(minute * 60, 0).unwrap_or(e.created_at);
     let mut corps_avis = corps_base.clone();

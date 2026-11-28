@@ -14,7 +14,6 @@
 -- confirmation par un GET). Aucune fonction nouvelle (les déclencheurs réutilisent `ent_internat_sans_suppression` de
 -- 2820 et `ent_internat_sans_truncate` de 2824). Aucune colonne JSON (D-036), aucun BYTEA (E5). Additive et rejouable (E8).
 
-SET search_path = pg_catalog, public, pg_temp;
 
 -- ───────────────────────── 1. Campagne (INT-220) ─────────────────────────
 CREATE TABLE IF NOT EXISTS public.ent_internat_installation_campagne (

@@ -108,7 +108,10 @@ pub fn verify_rs256(jwk: &Jwk, signing_input: &[u8], signature: &[u8]) -> Result
     verifier
         .update(signing_input)
         .map_err(|_| OidcError::Signature)?;
-    if verifier.verify(signature).map_err(|_| OidcError::Signature)? {
+    if verifier
+        .verify(signature)
+        .map_err(|_| OidcError::Signature)?
+    {
         Ok(())
     } else {
         Err(OidcError::Signature)
@@ -196,15 +199,8 @@ mod tests {
         parts[2] = crate::random_token();
         let casse = parts.join(".");
         assert_eq!(
-            verify_id_token(
-                &casse,
-                &idp.jwks(),
-                &idp.issuer,
-                &idp.client_id,
-                None,
-                NOW
-            )
-            .unwrap_err(),
+            verify_id_token(&casse, &idp.jwks(), &idp.issuer, &idp.client_id, None, NOW)
+                .unwrap_err(),
             OidcError::Signature
         );
     }
@@ -214,8 +210,15 @@ mod tests {
         let idp = TestIdp::new();
         let jwt = idp.sign_id_token("attendu", NOW + 300);
         assert_eq!(
-            verify_id_token(&jwt, &idp.jwks(), &idp.issuer, &idp.client_id, Some("autre"), NOW)
-                .unwrap_err(),
+            verify_id_token(
+                &jwt,
+                &idp.jwks(),
+                &idp.issuer,
+                &idp.client_id,
+                Some("autre"),
+                NOW
+            )
+            .unwrap_err(),
             OidcError::BadNonce
         );
         assert_eq!(
@@ -224,8 +227,15 @@ mod tests {
             OidcError::BadAudience
         );
         assert_eq!(
-            verify_id_token(&jwt, &idp.jwks(), "https://autre-idp", &idp.client_id, None, NOW)
-                .unwrap_err(),
+            verify_id_token(
+                &jwt,
+                &idp.jwks(),
+                "https://autre-idp",
+                &idp.client_id,
+                None,
+                NOW
+            )
+            .unwrap_err(),
             OidcError::BadIssuer
         );
     }
@@ -245,7 +255,8 @@ mod tests {
         let idp = TestIdp::new();
         // En-tête forgé en HS256 : doit être refusé **avant** toute signature.
         let header = URL_SAFE_NO_PAD.encode(br#"{"alg":"HS256","typ":"JWT"}"#);
-        let payload = URL_SAFE_NO_PAD.encode(br#"{"iss":"x","aud":"y","exp":9999999999,"sub":"s"}"#);
+        let payload =
+            URL_SAFE_NO_PAD.encode(br#"{"iss":"x","aud":"y","exp":9999999999,"sub":"s"}"#);
         let forged = format!("{header}.{payload}.AAAA");
         assert_eq!(
             verify_id_token(&forged, &idp.jwks(), "x", "y", None, NOW).unwrap_err(),
@@ -257,7 +268,8 @@ mod tests {
     fn kid_inconnu_refuse() {
         let idp = TestIdp::new();
         let header = URL_SAFE_NO_PAD.encode(br#"{"alg":"RS256","kid":"inconnu"}"#);
-        let payload = URL_SAFE_NO_PAD.encode(br#"{"iss":"x","aud":"y","exp":9999999999,"sub":"s"}"#);
+        let payload =
+            URL_SAFE_NO_PAD.encode(br#"{"iss":"x","aud":"y","exp":9999999999,"sub":"s"}"#);
         let forged = format!("{header}.{payload}.AAAA");
         assert_eq!(
             verify_id_token(&forged, &idp.jwks(), "x", "y", None, NOW).unwrap_err(),

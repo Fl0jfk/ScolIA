@@ -14,7 +14,6 @@
 -- (chambre par chambre) écrit, par les affectations existantes (motif `rentree`). Aucune fonction nouvelle. Aucune
 -- colonne JSON (D-036). Additive et rejouable (E8).
 
-SET search_path = pg_catalog, public, pg_temp;
 
 -- ───────────────────────── 1. Vœux de cohabitation (INT-225) ─────────────────────────
 CREATE TABLE IF NOT EXISTS public.ent_internat_voeu_cohabitation (

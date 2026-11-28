@@ -20,7 +20,10 @@ const ANNEE: &str = "2030-2031";
 
 async fn labo() -> Option<(PgEnt, LaboCast)> {
     let url = crate::url_guard::url_labo_ou_echec()?;
-    let (ent, cast) = crate::tests_rls_stricte::labo_selon_mode(&url, |e| { e.install_mail_dry_run(); }).await;
+    let (ent, cast) = crate::tests_rls_stricte::labo_selon_mode(&url, |e| {
+        e.install_mail_dry_run();
+    })
+    .await;
     Some((ent, cast))
 }
 
@@ -510,10 +513,18 @@ async fn prorata_fratrie_quotient_bourse() {
     }
     let mut tx = ent.pool_verif().begin().await.unwrap();
     for el in [dp_petite, dp_grande] {
-        crate::finances::facturer_annee_eleve(&mut tx, etab, ANNEE, el, None, None, Default::default())
-            .await
-            .unwrap()
-            .unwrap();
+        crate::finances::facturer_annee_eleve(
+            &mut tx,
+            etab,
+            ANNEE,
+            el,
+            None,
+            None,
+            Default::default(),
+        )
+        .await
+        .unwrap()
+        .unwrap();
     }
     tx.commit().await.unwrap();
     let ldp = lignes_foyer(&ent, etab, f_dp).await;
@@ -523,8 +534,16 @@ async fn prorata_fratrie_quotient_bourse() {
             .map(|x| x.1)
             .sum()
     };
-    assert_eq!(bourse_de(dp_petite), -120_000, "bourse de 1 200 € imputée en entier sur la restauration");
-    assert_eq!(bourse_de(dp_grande), -300_000, "bourse de 4 000 € plafonnée à la restauration (3 000 €)");
+    assert_eq!(
+        bourse_de(dp_petite),
+        -120_000,
+        "bourse de 1 200 € imputée en entier sur la restauration"
+    );
+    assert_eq!(
+        bourse_de(dp_grande),
+        -300_000,
+        "bourse de 4 000 € plafonnée à la restauration (3 000 €)"
+    );
     let restauration: i64 = ldp
         .iter()
         .filter(|x| x.2.as_deref() == Some("restauration"))
@@ -1038,7 +1057,10 @@ async fn sepa_rejets_reglements_relances_export() {
         .unwrap();
     assert_eq!(rej.suite, "representation");
     assert_eq!(rej.frais_centimes, 0);
-    assert!(rej.facture_frais_id.is_none(), "FD-13 : facture de frais émise");
+    assert!(
+        rej.facture_frais_id.is_none(),
+        "FD-13 : facture de frais émise"
+    );
     assert!(matches!(
         ent.traiter_rejet_for_actor(
             etab,
@@ -1411,15 +1433,15 @@ async fn droits_et_isolation() {
     let mut tx = ent.pool_verif().begin().await.unwrap();
     let forge = tx
         .publier(MetierEventDraft {
-        etablissement_id: c2.etablissement_id,
-        type_name: types::INSCRIPTION_VALIDEE.into(),
-        aggregate: AggregateKind::Eleve,
-        aggregate_id: e,
-        eleve_id: Some(e),
-        payload: json!({ "eleve_id": e, "annee_cible": ANNEE }),
-        actor_user_id: None,
-    })
-    .await;
+            etablissement_id: c2.etablissement_id,
+            type_name: types::INSCRIPTION_VALIDEE.into(),
+            aggregate: AggregateKind::Eleve,
+            aggregate_id: e,
+            eleve_id: Some(e),
+            payload: json!({ "eleve_id": e, "annee_cible": ANNEE }),
+            actor_user_id: None,
+        })
+        .await;
     assert!(forge.is_err(), "événement inter-établissements accepté");
     drop(tx);
     distributeur(&ent, c2.etablissement_id)

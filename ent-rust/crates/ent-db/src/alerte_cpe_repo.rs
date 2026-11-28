@@ -1,8 +1,8 @@
+use crate::tenant_tx::TenantTx;
 use chrono::{DateTime, NaiveDate, Utc};
 use domain_eleve::{AlerteCpe, AlerteCpeSeverite, AlerteCpeStatut, DomainError};
 use sqlx::PgPool;
 use uuid::Uuid;
-use crate::tenant_tx::TenantTx;
 
 pub struct PgAlerteCpeRepo {
     pool: PgPool,
@@ -14,7 +14,9 @@ impl PgAlerteCpeRepo {
     }
 
     pub async fn insert(&self, a: &AlerteCpe) -> Result<(), DomainError> {
-        let mut tx = TenantTx::begin(&self.pool, a.etablissement_id).await.map_err(map_sqlx)?;
+        let mut tx = TenantTx::begin(&self.pool, a.etablissement_id)
+            .await
+            .map_err(map_sqlx)?;
         sqlx::query(
             r#"
             INSERT INTO ent_alerte_cpe (
@@ -46,7 +48,9 @@ impl PgAlerteCpeRepo {
     }
 
     pub async fn update_cloture(&self, a: &AlerteCpe) -> Result<(), DomainError> {
-        let mut tx = TenantTx::begin(&self.pool, a.etablissement_id).await.map_err(map_sqlx)?;
+        let mut tx = TenantTx::begin(&self.pool, a.etablissement_id)
+            .await
+            .map_err(map_sqlx)?;
         sqlx::query(
             r#"
             UPDATE ent_alerte_cpe
@@ -83,7 +87,11 @@ impl PgAlerteCpeRepo {
         )
         .bind(etablissement_id)
         .bind(alerte_id)
-        .fetch_optional(&mut *TenantTx::begin(&self.pool, etablissement_id).await.map_err(map_sqlx)?)
+        .fetch_optional(
+            &mut *TenantTx::begin(&self.pool, etablissement_id)
+                .await
+                .map_err(map_sqlx)?,
+        )
         .await
         .map_err(map_sqlx)?;
         Ok(row.and_then(Row::into_alerte))
@@ -106,7 +114,11 @@ impl PgAlerteCpeRepo {
             "#,
         )
         .bind(etablissement_id)
-        .fetch_all(&mut *TenantTx::begin(&self.pool, etablissement_id).await.map_err(map_sqlx)?)
+        .fetch_all(
+            &mut *TenantTx::begin(&self.pool, etablissement_id)
+                .await
+                .map_err(map_sqlx)?,
+        )
         .await
         .map_err(map_sqlx)?;
         Ok(rows.into_iter().filter_map(Row::into_alerte).collect())
@@ -118,7 +130,9 @@ impl PgAlerteCpeRepo {
         eleve_id: Uuid,
         famille_seulement: bool,
     ) -> Result<Vec<AlerteCpe>, DomainError> {
-        let mut tx = TenantTx::begin(&self.pool, etablissement_id).await.map_err(map_sqlx)?;
+        let mut tx = TenantTx::begin(&self.pool, etablissement_id)
+            .await
+            .map_err(map_sqlx)?;
         let rows = if famille_seulement {
             sqlx::query_as::<_, Row>(
                 r#"

@@ -607,13 +607,11 @@ impl PgEnt {
                 .execute(&mut *tx)
                 .await
                 .map_err(db)?;
-                for t in [
-                    "ent_internat_installation_jour",
-                    "ent_internat_installation_creneau_ferme",
+                for sql in [
+                    "DELETE FROM ent_internat_installation_jour WHERE etablissement_id = $1 AND campagne_id = $2",
+                    "DELETE FROM ent_internat_installation_creneau_ferme WHERE etablissement_id = $1 AND campagne_id = $2",
                 ] {
-                    sqlx::query(&format!(
-                        "DELETE FROM {t} WHERE etablissement_id = $1 AND campagne_id = $2"
-                    ))
+                    sqlx::query(sql)
                     .bind(etab)
                     .bind(id)
                     .execute(&mut *tx)

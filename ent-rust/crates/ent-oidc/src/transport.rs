@@ -182,7 +182,9 @@ mod tests {
         let h = tokio::spawn(async move {
             let mut n = 0;
             for r in reponses {
-                let Ok((mut sock, _)) = l.accept().await else { break };
+                let Ok((mut sock, _)) = l.accept().await else {
+                    break;
+                };
                 let mut b = [0u8; 2048];
                 let _ = sock.read(&mut b).await;
                 let _ = sock.write_all(r.as_bytes()).await;
@@ -215,7 +217,10 @@ mod tests {
             "https://169.254.169.254/latest/meta-data/".to_string(),
             "https://[::1]/".to_string(),
         ] {
-            assert!(matches!(t.get_json(&u).await, Err(OidcError::Discovery(_))), "{u}");
+            assert!(
+                matches!(t.get_json(&u).await, Err(OidcError::Discovery(_))),
+                "{u}"
+            );
             assert!(matches!(
                 t.post_form_json(&u, &[]).await,
                 Err(OidcError::Discovery(_))
@@ -243,7 +248,9 @@ mod tests {
             let mut n = 0;
             // 1 redirection suivie (OK), puis boucle infinie de redirections.
             loop {
-                let Ok((mut sock, _)) = l.accept().await else { break };
+                let Ok((mut sock, _)) = l.accept().await else {
+                    break;
+                };
                 let mut b = [0u8; 2048];
                 let _ = sock.read(&mut b).await;
                 let rep = redir.clone();
@@ -253,7 +260,10 @@ mod tests {
             }
             n
         });
-        let err = permissif().get_json(&format!("http://{addr}/")).await.unwrap_err();
+        let err = permissif()
+            .get_json(&format!("http://{addr}/"))
+            .await
+            .unwrap_err();
         assert!(matches!(err, OidcError::Discovery(m) if m.contains("trop de redirections")));
         h.abort();
     }

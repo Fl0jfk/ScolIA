@@ -614,10 +614,16 @@ pub(crate) struct FluxPdf {
 impl FluxPdf {
     /// Contenu compressé, par un filtre connu : on ne le lit pas, mais on le sait opaque.
     pub fn opaque(&self) -> bool {
-        !self.filtres.is_empty() && self.filtres.iter().all(|f| FILTRES_CONNUS.contains(&f.as_str()))
+        !self.filtres.is_empty()
+            && self
+                .filtres
+                .iter()
+                .all(|f| FILTRES_CONNUS.contains(&f.as_str()))
     }
     pub fn filtre_inconnu(&self) -> bool {
-        self.filtres.iter().any(|f| !FILTRES_CONNUS.contains(&f.as_str()))
+        self.filtres
+            .iter()
+            .any(|f| !FILTRES_CONNUS.contains(&f.as_str()))
     }
 }
 
@@ -1369,7 +1375,14 @@ mod tests {
                     "la seconde passe doit accepter la sortie"
                 );
                 let a = String::from_utf8_lossy(&d.octets).to_string();
-                for interdit in ["/OpenAction", "/JavaScript", "/AA", "/Launch", "/J#61v", "/Open#41"] {
+                for interdit in [
+                    "/OpenAction",
+                    "/JavaScript",
+                    "/AA",
+                    "/Launch",
+                    "/J#61v",
+                    "/Open#41",
+                ] {
                     assert!(!a.contains(interdit), "{interdit} subsiste");
                 }
             }
@@ -1394,7 +1407,10 @@ mod tests {
     #[test]
     fn hostile_commentaire_parenthese_n_avale_pas_la_suite() {
         // Un `(` dans un commentaire ne doit pas ouvrir une chaîne qui cache `/OpenAction`.
-        let src = pdf_min("", "% voici ( une parenthèse\n6 0 obj\n<< /OpenAction 5 0 R >>\nendobj\n");
+        let src = pdf_min(
+            "",
+            "% voici ( une parenthèse\n6 0 obj\n<< /OpenAction 5 0 R >>\nendobj\n",
+        );
         let d = desarmer_pdf(&src).unwrap();
         assert!(d.neutralises.iter().any(|n| n == "OpenAction"));
         doit_etre_sur(&src);
@@ -1444,7 +1460,9 @@ mod tests {
         src.extend_from_slice(
             b"5 0 obj\n<< /S /Launch /F (cmd.exe) >>\nendobj\nxref\n0 1\n0000000000 65535 f \ntrailer\n<< /Root 1 0 R /Prev 0 >>\nstartxref\n0\n%%EOF\n",
         );
-        assert!(trouver(&src, b"%%EOF", 0).and_then(|p| trouver(&src, b"%%EOF", p + 1)).is_some());
+        assert!(trouver(&src, b"%%EOF", 0)
+            .and_then(|p| trouver(&src, b"%%EOF", p + 1))
+            .is_some());
         let d = desarmer_pdf(&src).unwrap();
         assert!(d.neutralises.iter().any(|n| n == "OpenAction"));
         assert!(d.neutralises.iter().any(|n| n == "Launch"));

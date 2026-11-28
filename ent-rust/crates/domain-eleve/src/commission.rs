@@ -196,9 +196,7 @@ pub fn plan_convoquer_commission(
     commission: &CommissionVs,
     cmd: ConvoquerCommission,
 ) -> Result<CommissionDossier, DomainError> {
-    if commission.etablissement_id != cmd.etablissement_id
-        || commission.id != cmd.commission_id
-    {
+    if commission.etablissement_id != cmd.etablissement_id || commission.id != cmd.commission_id {
         return Err(DomainError::NotFound);
     }
     if commission.statut == CommissionStatut::Annulee {
