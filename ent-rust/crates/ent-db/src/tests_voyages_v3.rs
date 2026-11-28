@@ -5479,16 +5479,8 @@ async fn v3b2_un_avoir_collectif_ne_depasse_pas_l_argent_verse_et_sa_decision_es
     let r = avoir(x.p1, x.compte_c, 3_000, libre.user_id, None)
         .execute(ent.pool_verif())
         .await;
-    assert_eq!(
-        code_sql(&r).as_deref(),
-        Some("23514"),
-        "cumul au-delà du versé"
-    );
-    assert!(
-        message_sql(&r).contains("déjà couvert"),
-        "{}",
-        message_sql(&r)
-    );
+    assert_eq!(code_sql(&r).as_deref(), Some("23514"), "cumul au-delà du versé");
+    assert!(message_sql(&r).contains("déjà couvert"), "{}", message_sql(&r));
     // Faible 1 : la décision portée par la ligne est contrôlée (parent de l'élève, payeur du compte : refusés ; libre : ok).
     for (nom, qui) in [
         ("parent de l'élève", lie.user_id),
@@ -5652,13 +5644,7 @@ async fn faibles_l2_m2_revocation_et_usage_concurrents_en_sql_direct_un_seul_pas
         ent.voyage_contournement_decider_a(&libre, x.s.id, c.id, true, None, t0)
             .await
             .unwrap();
-        let qui = |ev: &str| {
-            if ev == "revoque" {
-                libre.user_id
-            } else {
-                lie.user_id
-            }
-        };
+        let qui = |ev: &str| if ev == "revoque" { libre.user_id } else { lie.user_id };
         let cible = |ev: &str| (ev == "utilise").then_some(ac.id);
         let mut t1 = ent.pool_verif().begin().await.unwrap();
         fait(&x, c.id, premier, qui(premier), cible(premier))
@@ -5676,11 +5662,7 @@ async fn faibles_l2_m2_revocation_et_usage_concurrents_en_sql_direct_un_seul_pas
         );
         t1.commit().await.unwrap();
         let r = h.await.unwrap();
-        assert_eq!(
-            code_sql(&r).as_deref(),
-            Some("23514"),
-            "{premier} puis {second}"
-        );
+        assert_eq!(code_sql(&r).as_deref(), Some("23514"), "{premier} puis {second}");
         assert!(message_sql(&r).contains(attendu), "{}", message_sql(&r));
     }
 }

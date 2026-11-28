@@ -1178,8 +1178,7 @@ impl PgEnt {
             absences.push(vue_absence(&mut tx, etab, *id, montrer).await?);
         }
         for id in &ids {
-            self.recalculer_impact_tolerant(&mut tx, etab, *id, actor)
-                .await;
+            self.recalculer_impact_tolerant(&mut tx, etab, *id, actor).await;
         }
         tx.commit().await.map_err(db)?;
         self.diffuser_apres_commit(&evenements);
@@ -1260,8 +1259,7 @@ impl PgEnt {
             absences.push(vue_absence(&mut tx, etab, *id, false).await?);
         }
         for id in &ids {
-            self.recalculer_impact_tolerant(&mut tx, etab, *id, actor)
-                .await;
+            self.recalculer_impact_tolerant(&mut tx, etab, *id, actor).await;
         }
         tx.commit().await.map_err(db)?;
         self.diffuser_apres_commit(&evenements);
@@ -1709,15 +1707,10 @@ impl PgEnt {
         }
         let vue = vue_absence(&mut tx, etab, id, lire_nature || suis_absent).await?;
         // Impact : une validation, un refus, une réouverture ou une annulation changent ce que l'absence touche.
-        self.recalculer_impact_tolerant(&mut tx, etab, id, actor)
-            .await;
+        self.recalculer_impact_tolerant(&mut tx, etab, id, actor).await;
         // A8 (ABP-190) : une absence validée avec le traitement « rattrapage » crée le rattrapage dû, heures tirées de l'impact.
-        if traitement
-            .as_deref()
-            .is_some_and(rattrapage::est_traitement_rattrapage)
-        {
-            self.creer_rattrapage_du_tolerant(&mut tx, etab, id, actor)
-                .await;
+        if traitement.as_deref().is_some_and(rattrapage::est_traitement_rattrapage) {
+            self.creer_rattrapage_du_tolerant(&mut tx, etab, id, actor).await;
         }
         tx.commit().await.map_err(db)?;
         self.diffuser_apres_commit(&evenements);
@@ -2260,8 +2253,7 @@ impl PgEnt {
         .await?;
         let v = vue_absence(&mut tx, etab, id, lire_nature || suis_absent).await?;
         // Impact : la fin change, les séances touchées aussi.
-        self.recalculer_impact_tolerant(&mut tx, etab, id, actor)
-            .await;
+        self.recalculer_impact_tolerant(&mut tx, etab, id, actor).await;
         tx.commit().await.map_err(db)?;
         self.diffuser_apres_commit(&[ev]);
         Ok(v)

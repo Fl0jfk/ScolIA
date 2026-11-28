@@ -164,8 +164,7 @@ mod tests {
         })
         .unwrap();
         assert_eq!(a.statut, AlerteCpeStatut::Ouverte);
-        let closed =
-            plan_clore_alerte_cpe(a, etab, Uuid::new_v4(), "Entretien fait".into()).unwrap();
+        let closed = plan_clore_alerte_cpe(a, etab, Uuid::new_v4(), "Entretien fait".into()).unwrap();
         assert_eq!(closed.statut, AlerteCpeStatut::Close);
     }
 }

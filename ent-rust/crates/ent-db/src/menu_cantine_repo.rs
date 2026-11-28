@@ -1,8 +1,8 @@
-use crate::tenant_tx::TenantTx;
 use chrono::{DateTime, NaiveDate, Utc};
 use domain_eleve::{DomainError, MenuCantineJour};
 use sqlx::PgPool;
 use uuid::Uuid;
+use crate::tenant_tx::TenantTx;
 
 pub struct PgMenuCantineRepo {
     pool: PgPool,
@@ -14,9 +14,7 @@ impl PgMenuCantineRepo {
     }
 
     pub async fn upsert(&self, m: &MenuCantineJour) -> Result<(), DomainError> {
-        let mut tx = TenantTx::begin(&self.pool, m.etablissement_id)
-            .await
-            .map_err(map_sqlx)?;
+        let mut tx = TenantTx::begin(&self.pool, m.etablissement_id).await.map_err(map_sqlx)?;
         sqlx::query(
             r#"
             INSERT INTO ent_menu_cantine (
@@ -58,9 +56,7 @@ impl PgMenuCantineRepo {
         fin: NaiveDate,
         publies_seulement: bool,
     ) -> Result<Vec<MenuCantineJour>, DomainError> {
-        let mut tx = TenantTx::begin(&self.pool, etablissement_id)
-            .await
-            .map_err(map_sqlx)?;
+        let mut tx = TenantTx::begin(&self.pool, etablissement_id).await.map_err(map_sqlx)?;
         let rows = if publies_seulement {
             sqlx::query_as::<_, Row>(
                 r#"

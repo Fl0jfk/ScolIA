@@ -167,10 +167,7 @@ impl VueGroupes {
     }
 
     pub fn raison(&self, g: Groupe) -> Option<Raison> {
-        self.masquages
-            .iter()
-            .find(|m| m.groupe == g)
-            .map(|m| m.raison)
+        self.masquages.iter().find(|m| m.groupe == g).map(|m| m.raison)
     }
 
     /// Au moins un groupe lisible ?

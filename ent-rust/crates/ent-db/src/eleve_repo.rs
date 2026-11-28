@@ -1,8 +1,8 @@
-use crate::tenant_tx::TenantTx;
 use chrono::NaiveDate;
 use domain_eleve::{DomainError, Eleve, EleveStatus};
 use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
+use crate::tenant_tx::TenantTx;
 
 /// Paramètres de [`PgEleveRepo::rechercher`] : tout ce que l'appelant a le droit de voir.
 pub(crate) struct ParamsRecherche<'a> {
@@ -48,11 +48,7 @@ impl PgEleveRepo {
         )
         .bind(etablissement_id)
         .bind(eleve_id)
-        .fetch_optional(
-            &mut *TenantTx::begin(&self.pool, etablissement_id)
-                .await
-                .map_err(map_sqlx)?,
-        )
+        .fetch_optional(&mut *TenantTx::begin(&self.pool, etablissement_id).await.map_err(map_sqlx)?)
         .await
         .map_err(map_sqlx)?;
 
@@ -81,11 +77,7 @@ impl PgEleveRepo {
         )
         .bind(etablissement_id)
         .bind(badge)
-        .fetch_optional(
-            &mut *TenantTx::begin(&self.pool, etablissement_id)
-                .await
-                .map_err(map_sqlx)?,
-        )
+        .fetch_optional(&mut *TenantTx::begin(&self.pool, etablissement_id).await.map_err(map_sqlx)?)
         .await
         .map_err(map_sqlx)?;
         Ok(row.map(EleveRow::into_eleve))
@@ -108,11 +100,7 @@ impl PgEleveRepo {
         )
         .bind(etablissement_id)
         .bind(eleve_ids)
-        .fetch_all(
-            &mut *TenantTx::begin(&self.pool, etablissement_id)
-                .await
-                .map_err(map_sqlx)?,
-        )
+        .fetch_all(&mut *TenantTx::begin(&self.pool, etablissement_id).await.map_err(map_sqlx)?)
         .await
         .map_err(map_sqlx)?;
         Ok(rows
@@ -167,11 +155,7 @@ impl PgEleveRepo {
         .bind(like)
         .bind(limit)
         .bind(par_badge)
-        .fetch_all(
-            &mut *TenantTx::begin(&self.pool, etablissement_id)
-                .await
-                .map_err(map_sqlx)?,
-        )
+        .fetch_all(&mut *TenantTx::begin(&self.pool, etablissement_id).await.map_err(map_sqlx)?)
         .await
         .map_err(map_sqlx)?;
         Ok(rows.into_iter().map(EleveRow::into_eleve).collect())
@@ -224,12 +208,8 @@ impl PgEleveRepo {
             .collect::<String>()
             .to_uppercase();
         let ident_ok = p.identifiants && ident.chars().count() >= 4;
-        let numero: String = brut
-            .chars()
-            .filter(|c| c.is_ascii_alphanumeric() || *c == '-')
-            .collect();
-        let numero_ok =
-            p.numero && numero.chars().count() >= 4 && numero.chars().any(|c| c.is_ascii_digit());
+        let numero: String = brut.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').collect();
+        let numero_ok = p.numero && numero.chars().count() >= 4 && numero.chars().any(|c| c.is_ascii_digit());
 
         let mut conds: Vec<String> = Vec::new();
         let mut scores: Vec<String> = Vec::new();
@@ -264,11 +244,7 @@ impl PgEleveRepo {
                           word_similarity(${n}, e.cle_recherche))"
             ));
         }
-        let noms = if conds.is_empty() {
-            "TRUE".to_string()
-        } else {
-            conds.join(" AND ")
-        };
+        let noms = if conds.is_empty() { "TRUE".to_string() } else { conds.join(" AND ") };
         // Requête vide : pas de classement par pertinence (un ORDER BY constant est refusé).
         let ordre = if scores.is_empty() {
             "e.nom, e.prenom, e.id".to_string()
@@ -315,11 +291,7 @@ impl PgEleveRepo {
         for t in &tokens {
             q = q.bind(t.clone());
         }
-        Ok(q.fetch_all(&mut *conn)
-            .await?
-            .into_iter()
-            .map(EleveRow::into_eleve)
-            .collect())
+        Ok(q.fetch_all(&mut *conn).await?.into_iter().map(EleveRow::into_eleve).collect())
     }
 
     /// Élèves d'un établissement par identifiants (ordre alphabétique).
@@ -340,11 +312,7 @@ impl PgEleveRepo {
         )
         .bind(etablissement_id)
         .bind(ids)
-        .fetch_all(
-            &mut *TenantTx::begin(&self.pool, etablissement_id)
-                .await
-                .map_err(map_sqlx)?,
-        )
+        .fetch_all(&mut *TenantTx::begin(&self.pool, etablissement_id).await.map_err(map_sqlx)?)
         .await
         .map_err(map_sqlx)?;
         Ok(rows.into_iter().map(EleveRow::into_eleve).collect())
@@ -379,11 +347,7 @@ impl PgEleveRepo {
         .bind(etablissement_id)
         .bind(classe)
         .bind(jour)
-        .fetch_all(
-            &mut *TenantTx::begin(&self.pool, etablissement_id)
-                .await
-                .map_err(map_sqlx)?,
-        )
+        .fetch_all(&mut *TenantTx::begin(&self.pool, etablissement_id).await.map_err(map_sqlx)?)
         .await
         .map_err(map_sqlx)?;
 
@@ -408,11 +372,7 @@ impl PgEleveRepo {
         )
         .bind(etablissement_id)
         .bind(jour)
-        .fetch_one(
-            &mut *TenantTx::begin(&self.pool, etablissement_id)
-                .await
-                .map_err(map_sqlx)?,
-        )
+        .fetch_one(&mut *TenantTx::begin(&self.pool, etablissement_id).await.map_err(map_sqlx)?)
         .await
         .map_err(map_sqlx)?;
         Ok(n)
@@ -439,20 +399,14 @@ impl PgEleveRepo {
         )
         .bind(etablissement_id)
         .bind(jour)
-        .fetch_all(
-            &mut *TenantTx::begin(&self.pool, etablissement_id)
-                .await
-                .map_err(map_sqlx)?,
-        )
+        .fetch_all(&mut *TenantTx::begin(&self.pool, etablissement_id).await.map_err(map_sqlx)?)
         .await
         .map_err(map_sqlx)?;
         Ok(rows.into_iter().map(EleveRow::into_eleve).collect())
     }
 
     pub async fn upsert(&self, eleve: &Eleve) -> Result<(), DomainError> {
-        let mut tx = TenantTx::begin(&self.pool, eleve.etablissement_id)
-            .await
-            .map_err(map_sqlx)?;
+        let mut tx = TenantTx::begin(&self.pool, eleve.etablissement_id).await.map_err(map_sqlx)?;
         Self::upsert_sur(&mut tx, eleve).await?;
         tx.commit().await.map_err(map_sqlx)
     }

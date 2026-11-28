@@ -17,9 +17,14 @@ pub struct LigneLsl {
 }
 
 pub fn render_lsl_csv(lignes: &[LigneLsl]) -> String {
-    let mut out = String::from("ine;nom;prenom;classe;matiere;note_20;appreciation;periode\n");
+    let mut out = String::from(
+        "ine;nom;prenom;classe;matiere;note_20;appreciation;periode\n",
+    );
     for l in lignes {
-        let note = l.note_sur_20.map(|n| format!("{n:.2}")).unwrap_or_default();
+        let note = l
+            .note_sur_20
+            .map(|n| format!("{n:.2}"))
+            .unwrap_or_default();
         out.push_str(&format!(
             "{};{};{};{};{};{};{};{}\n",
             csv_esc(&l.ine),
@@ -41,11 +46,7 @@ pub fn render_lsl_csv(lignes: &[LigneLsl]) -> String {
 /// préfixe d'une apostrophe.
 fn csv_esc(s: &str) -> String {
     let proteger = s.starts_with(['=', '+', '-', '@', '\t', '\r']);
-    let s = if proteger {
-        format!("'{s}")
-    } else {
-        s.to_string()
-    };
+    let s = if proteger { format!("'{s}") } else { s.to_string() };
     if s.contains(';') || s.contains('"') || s.contains('\n') || s.contains('\r') {
         format!("\"{}\"", s.replace('"', "\"\""))
     } else {

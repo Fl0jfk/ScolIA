@@ -10,25 +10,29 @@ use crate::note_repo::SaisirNote;
 use crate::service::{EntDbError, PgEnt};
 use crate::tenant_tx::TenantTx;
 use chrono::{Datelike, Duration, NaiveDate, NaiveTime, Utc};
-use domain_eleve::Devoir;
 use domain_eleve::{
-    annee_relative, annee_scolaire_de, annees_continuum, debut_annee_scolaire, today_utc,
-    AbsenceStatut, AffecterEleveInternat, AjouterDossierConseil, AlerteCpeSeverite,
-    AlerteCpeStatut, CarnetCategorie, ChangeRegime, ChoisirOptionN1, ConvoquerCommission,
-    CreateEleve, CreerAlerteCpe, CreerCahierTexte, CreerCarnetEntree, CreerChambreInternat,
-    CreerCommissionVs, CreerConseilClasse, CreerDevoir, CreerFacture, CreerInfoCompChamp,
-    CreerMandatSepa, CreerNotePeriode, CreerPassageInfirmerie, CreerRdvPsy, CreerSuiviInternat,
-    DeciderCommissionDossier, DeciderDossierConseil, DecisionCommission, DeclareAbsence,
-    DeclarerIncident, DemanderGrant, DemanderSortieExceptionnelle, DispenseSource, DispenseVsMotif,
-    DispenseVsStatut, DocConfidentialite, DocTiroir, EcheanceCmd, EncaisserFacture,
-    EntretienPsyKind, FactureStatut, LigneFactureCmd, MandatSepaStatut, MonteeRapide,
-    MoyenPaiement, NotePeriodeStatut, OptionAnneeStatut, OptionNature, OuvrirCampagneReinscription,
-    OuvrirFil, PassageInfirmerieMotif, PointerPresenceInternat, PoserDispenseRepas,
-    PoserDispenseVs, PoserEcheancier, PrononcerSanction, PublierDocASigner, RepasActiviteKind,
-    RepondreFil, SaisirAppreciation, SortieCreneau, UpsertAutorisationSortie, UpsertDossierPsy,
-    UpsertFicheSante, UpsertInfoCompValeur, UpsertInscriptionSuivi, UpsertMenuCantine, UpsertPai,
-    UpsertQuotientFoyer, POINTS_VS_DEPART,
+    annee_relative, annee_scolaire_de, annees_continuum, debut_annee_scolaire, today_utc, CreateEleve,
+    CreerAlerteCpe, CreerCarnetEntree, CreerDevoir, CreerNotePeriode, CreerPassageInfirmerie,
+    AbsenceStatut, AffecterEleveInternat, AjouterDossierConseil, CarnetCategorie, ChangeRegime,
+    ChoisirOptionN1, ConvoquerCommission, CreerCahierTexte, CreerChambreInternat,
+    CreerCommissionVs, CreerConseilClasse, CreerFacture, DeciderDossierConseil,
+    CreerInfoCompChamp, CreerMandatSepa, CreerRdvPsy, CreerSuiviInternat, DeclarerIncident,
+    DeclareAbsence, DemanderGrant, DemanderSortieExceptionnelle, DocConfidentialite, DocTiroir,
+    EcheanceCmd, EncaisserFacture,
+    EntretienPsyKind, FactureStatut, MandatSepaStatut,
+    AlerteCpeSeverite, AlerteCpeStatut, DispenseVsMotif, DispenseVsStatut, PoserDispenseVs,
+    UpsertAutorisationSortie,
+    LigneFactureCmd, MonteeRapide, MoyenPaiement, OptionAnneeStatut, OptionNature,
+    NotePeriodeStatut, OuvrirCampagneReinscription, OuvrirFil, PassageInfirmerieMotif,
+    RepondreFil,
+    SortieCreneau,
+    PointerPresenceInternat, PoserEcheancier,
+    PrononcerSanction, PublierDocASigner, RepasActiviteKind, SaisirAppreciation, UpsertDossierPsy,
+    UpsertFicheSante, UpsertInfoCompValeur, UpsertMenuCantine, UpsertPai, UpsertQuotientFoyer,
+    UpsertInscriptionSuivi, DeciderCommissionDossier, DecisionCommission, POINTS_VS_DEPART,
+    PoserDispenseRepas, DispenseSource,
 };
+use domain_eleve::Devoir;
 use ent_auth::{AuthError, Role};
 use uuid::Uuid;
 
@@ -168,11 +172,7 @@ impl PgEnt {
         r
     }
 
-    async fn seed_labo_cast_etab(
-        &self,
-        etab: Uuid,
-        jour: NaiveDate,
-    ) -> Result<LaboCast, EntDbError> {
+    async fn seed_labo_cast_etab(&self, etab: Uuid, jour: NaiveDate) -> Result<LaboCast, EntDbError> {
         let suffix = etab.simple().to_string();
         let short = &suffix[..8];
         // Messagerie (M0b, D24) : le labo reste déterministe à toute heure ; la plage calme
@@ -245,8 +245,13 @@ impl PgEnt {
         for (i, name) in PROFS_SEED.iter().enumerate() {
             let n = i + 1;
             profs.push(
-                self.register_login(&format!("prof{n}-{short}@ent.lab"), Role::Prof, name, etab)
-                    .await?,
+                self.register_login(
+                    &format!("prof{n}-{short}@ent.lab"),
+                    Role::Prof,
+                    name,
+                    etab,
+                )
+                .await?,
             );
         }
 
@@ -254,8 +259,13 @@ impl PgEnt {
         for (i, name) in ["Remus Lupin", "Severus Rogue"].iter().enumerate() {
             let n = i + 1;
             cpes.push(
-                self.register_login(&format!("cpe{n}-{short}@ent.lab"), Role::Cpe, name, etab)
-                    .await?,
+                self.register_login(
+                    &format!("cpe{n}-{short}@ent.lab"),
+                    Role::Cpe,
+                    name,
+                    etab,
+                )
+                .await?,
             );
         }
 
@@ -277,8 +287,13 @@ impl PgEnt {
         for (i, name) in ["Sybille Trelawney", "Firenze"].iter().enumerate() {
             let n = i + 1;
             psys.push(
-                self.register_login(&format!("psy{n}-{short}@ent.lab"), Role::Psy, name, etab)
-                    .await?,
+                self.register_login(
+                    &format!("psy{n}-{short}@ent.lab"),
+                    Role::Psy,
+                    name,
+                    etab,
+                )
+                .await?,
             );
         }
 
@@ -286,7 +301,9 @@ impl PgEnt {
         let entree = debut_annee_scolaire(jour);
 
         // Référentiel repas + type bourse (configurable établissement).
-        use domain_eleve::{CreerBourseType, CreerRepasActivite, RepasActiviteKind};
+        use domain_eleve::{
+            CreerBourseType, CreerRepasActivite, RepasActiviteKind,
+        };
         let act_midi = self
             .creer_repas_activite(CreerRepasActivite {
                 etablissement_id: etab,
@@ -384,7 +401,10 @@ impl PgEnt {
                     .await?;
                 // Mobile lab (SMS dry-run) — unique par parent.
                 let _ = self
-                    .set_user_telephone(p.user_id, &format!("06{:08}", 12_000_000 + idx as i32))
+                    .set_user_telephone(
+                        p.user_id,
+                        &format!("06{:08}", 12_000_000 + idx as i32),
+                    )
                     .await;
                 p
             };
@@ -426,8 +446,13 @@ impl PgEnt {
                 .await?;
 
             // Continuité : snapshot N (année courante) depuis la projection.
-            self.sync_scolarite_courante(etab, eleve.id, entree, Some(admin.user_id.to_string()))
-                .await?;
+            self.sync_scolarite_courante(
+                etab,
+                eleve.id,
+                entree,
+                Some(admin.user_id.to_string()),
+            )
+            .await?;
 
             // Options : académique + interne pour les premiers dossiers.
             if idx < 4 {
@@ -547,7 +572,9 @@ impl PgEnt {
                 .await?;
 
                 // Grille midi lun–ven (DP) + bourse acceptée avec procuration.
-                use domain_eleve::{AffecterBourse, DeciderBourse, JoursMasque, PoserGrilleRepas};
+                use domain_eleve::{
+                    AffecterBourse, DeciderBourse, JoursMasque, PoserGrilleRepas,
+                };
                 self.poser_grille_repas(PoserGrilleRepas {
                     etablissement_id: etab,
                     eleve_id: eleve.id,
@@ -583,7 +610,8 @@ impl PgEnt {
                 self.enregistrer_scolarite_annee(EnregistrerScolariteAnnee {
                     etablissement_id: etab,
                     eleve_id: eleve.id,
-                    annee_scolaire: annee_relative(&annee_scolaire_de(jour), -1).expect("N-1"),
+                    annee_scolaire: annee_relative(&annee_scolaire_de(jour), -1)
+                        .expect("N-1"),
                     niveau: Some("5e".into()),
                     mef: Some("MEF5".into()),
                     classe: Some("5A".into()),
@@ -686,9 +714,7 @@ impl PgEnt {
         // Seulement s'il reste des données héritées non reprises : le semis est rejoué par chaque test (établissement
         // partagé) ; une reprise à chaque appel serialiserait les tests (verrou, ALTER TABLE) et ajouterait une
         // exécution et un événement à chacun.
-        let mut tx_lecture = TenantTx::begin(self.pool(), etab)
-            .await
-            .map_err(crate::evaluations::db)?;
+        let mut tx_lecture = TenantTx::begin(self.pool(), etab).await.map_err(crate::evaluations::db)?;
         let a_reprendre: bool = sqlx::query_scalar(
             "SELECT EXISTS (SELECT 1 FROM ent_devoir_archive d WHERE d.etablissement_id = $1
                              AND NOT EXISTS (SELECT 1 FROM eva_evaluation e WHERE e.id = d.id AND e.etablissement_id = d.etablissement_id))
@@ -706,9 +732,7 @@ impl PgEnt {
         // L'année précédente existe parce que la période T0 (démo bulletin, fermée) la précède : elle est
         // ici **explicite** — close, datée de ses vraies bornes — et non une année « préparation »
         // parasite qui doublerait les classes de l'année courante (4B, 5A) dans les recherches.
-        let mut tx_cloture = TenantTx::begin(self.pool(), etab)
-            .await
-            .map_err(crate::evaluations::db)?;
+        let mut tx_cloture = TenantTx::begin(self.pool(), etab).await.map_err(crate::evaluations::db)?;
         sqlx::query(
             "UPDATE ent_annee_scolaire SET cloturee_le = now()
               WHERE etablissement_id = $1 AND date_fin < $2 AND NOT courante AND cloturee_le IS NULL",
@@ -1116,9 +1140,8 @@ impl PgEnt {
                     eleve_id: harry.id,
                     jour,
                     motif: PassageInfirmerieMotif::Malaise,
-                    note_soins:
-                        "Malaise léger en cours d'EPS — repos 20 min, hydratation, parent prévenu."
-                            .into(),
+                    note_soins: "Malaise léger en cours d'EPS — repos 20 min, hydratation, parent prévenu."
+                        .into(),
                     visible_famille: true,
                     actor_user_id: inf.user_id,
                 },
@@ -1130,11 +1153,21 @@ impl PgEnt {
         let sanction_types = self.list_sanction_types(etab).await?;
         let sanction_motifs = self.list_sanction_motifs(etab).await?;
         let sanctions_existantes = self
-            .list_sanctions_eleve_for_actor(etab, cpe.user_id, Role::Cpe.as_str(), harry.id)
+            .list_sanctions_eleve_for_actor(
+                etab,
+                cpe.user_id,
+                Role::Cpe.as_str(),
+                harry.id,
+            )
             .await?;
         const INCIDENT_DESC: &str = "Seed labo — perturbation en Potions.";
         let incidents_harry = self
-            .list_incidents_eleve_for_actor(etab, cpe.user_id, Role::Cpe.as_str(), harry.id)
+            .list_incidents_eleve_for_actor(
+                etab,
+                cpe.user_id,
+                Role::Cpe.as_str(),
+                harry.id,
+            )
             .await?;
         let incident_harry = if let Some(i) = incidents_harry
             .iter()
@@ -1164,11 +1197,10 @@ impl PgEnt {
             None
         };
 
-        if !sanctions_existantes.iter().any(|s| {
-            sanction_types
-                .iter()
-                .any(|t| t.id == s.type_id && t.code.eq_ignore_ascii_case("avertissement"))
-        }) {
+        if !sanctions_existantes
+            .iter()
+            .any(|s| sanction_types.iter().any(|t| t.id == s.type_id && t.code.eq_ignore_ascii_case("avertissement")))
+        {
             if let Some(typ) = sanction_types
                 .iter()
                 .find(|t| t.code.eq_ignore_ascii_case("avertissement"))
@@ -1198,7 +1230,10 @@ impl PgEnt {
                 .iter()
                 .find(|t| t.code.eq_ignore_ascii_case("retenue")),
         ) {
-            if !sanctions_existantes.iter().any(|s| s.type_id == retenue.id) {
+            if !sanctions_existantes
+                .iter()
+                .any(|s| s.type_id == retenue.id)
+            {
                 self.prononcer_sanction(PrononcerSanction {
                     etablissement_id: etab,
                     eleve_id: harry.id,
@@ -1251,7 +1286,12 @@ impl PgEnt {
         .await?;
 
         if self
-            .get_fiche_sante_for_actor(etab, inf.user_id, Role::Infirmerie.as_str(), harry.id)
+            .get_fiche_sante_for_actor(
+                etab,
+                inf.user_id,
+                Role::Infirmerie.as_str(),
+                harry.id,
+            )
             .await?
             .is_none()
         {
@@ -1274,7 +1314,12 @@ impl PgEnt {
         }
 
         if self
-            .get_pai_for_actor(etab, inf.user_id, Role::Infirmerie.as_str(), harry.id)
+            .get_pai_for_actor(
+                etab,
+                inf.user_id,
+                Role::Infirmerie.as_str(),
+                harry.id,
+            )
             .await?
             .is_none()
         {
@@ -1347,8 +1392,7 @@ impl PgEnt {
                     eleve_id: harry.id,
                     code: "REGLEMENT_LAB".into(),
                     titre: "Règlement intérieur — signature requise".into(),
-                    corps: "Merci de prendre connaissance du règlement et de le signer en ligne."
-                        .into(),
+                    corps: "Merci de prendre connaissance du règlement et de le signer en ligne.".into(),
                     annee_scolaire: annee.clone(),
                     echeance: Some(jour + Duration::days(30)),
                     actor_user_id: cpe.user_id,
@@ -1364,8 +1408,7 @@ impl PgEnt {
                     eleve_id: harry.id,
                     code: "CHARTE_LAB".into(),
                     titre: "Charte numérique — signature requise".into(),
-                    corps: "Merci de lire et signer la charte d'usage des outils numériques."
-                        .into(),
+                    corps: "Merci de lire et signer la charte d'usage des outils numériques.".into(),
                     annee_scolaire: annee.clone(),
                     echeance: Some(jour + Duration::days(21)),
                     actor_user_id: cpe.user_id,
@@ -1376,7 +1419,12 @@ impl PgEnt {
 
         const CARNET_AUDIT_TITRE: &str = "AUDIT: Rappel conduite";
         let carnet_harry = self
-            .list_carnet_for_actor(etab, cpe.user_id, Role::Cpe.as_str(), harry.id)
+            .list_carnet_for_actor(
+                etab,
+                cpe.user_id,
+                Role::Cpe.as_str(),
+                harry.id,
+            )
             .await?;
         if !carnet_harry.iter().any(|c| c.titre == CARNET_AUDIT_TITRE) {
             self.creer_carnet_entree(CreerCarnetEntree {
@@ -1395,12 +1443,16 @@ impl PgEnt {
 
         const ALERTE_CPE_AUDIT_TITRE: &str = "Retard répété — suivi CPE";
         let alertes_harry = self
-            .list_alertes_cpe_eleve_for_actor(etab, cpe.user_id, Role::Cpe.as_str(), harry.id)
+            .list_alertes_cpe_eleve_for_actor(
+                etab,
+                cpe.user_id,
+                Role::Cpe.as_str(),
+                harry.id,
+            )
             .await?;
-        if !alertes_harry
-            .iter()
-            .any(|a| a.titre == ALERTE_CPE_AUDIT_TITRE && a.statut == AlerteCpeStatut::Ouverte)
-        {
+        if !alertes_harry.iter().any(|a| {
+            a.titre == ALERTE_CPE_AUDIT_TITRE && a.statut == AlerteCpeStatut::Ouverte
+        }) {
             self.creer_alerte_cpe_for_actor(
                 Role::Cpe.as_str(),
                 CreerAlerteCpe {
@@ -1634,7 +1686,9 @@ impl PgEnt {
                 break;
             }
             if let Some(j_disp) = jour_dispense {
-                let dispenses_harry = self.list_dispenses_repas_eleve(etab, harry.id).await?;
+                let dispenses_harry = self
+                    .list_dispenses_repas_eleve(etab, harry.id)
+                    .await?;
                 if !dispenses_harry.iter().any(|d| {
                     !d.annulee
                         && d.activite_id == act_midi.id
@@ -1785,11 +1839,12 @@ impl PgEnt {
             )
             .await?;
         }
-        let opts_np1 = self.options_continuum_eleve(etab, harry.id, &np1).await?;
-        if !opts_np1
-            .iter()
-            .any(|o| o.code == "LV1_ANG" && o.statut == OptionAnneeStatut::Retenue)
-        {
+        let opts_np1 = self
+            .options_continuum_eleve(etab, harry.id, &np1)
+            .await?;
+        if !opts_np1.iter().any(|o| {
+            o.code == "LV1_ANG" && o.statut == OptionAnneeStatut::Retenue
+        }) {
             self.choisir_option_n1(
                 ChoisirOptionN1 {
                     etablissement_id: etab,
@@ -1808,7 +1863,12 @@ impl PgEnt {
 
         // --- Grant PAP en attente (prof Rogue → doc restreint Harry)
         let docs_meta = self
-            .list_documents_meta_eleve_for_actor(etab, administratif.user_id, role_admini, harry.id)
+            .list_documents_meta_eleve_for_actor(
+                etab,
+                administratif.user_id,
+                role_admini,
+                harry.id,
+            )
             .await?;
         if let Some((pap, _)) = docs_meta
             .iter()
@@ -1835,7 +1895,12 @@ impl PgEnt {
         // --- Dossier commission VS Harry (convocation seed)
         const COMMISSION_MOTIFS: &str = "Seed labo — commission Harry audit";
         let dossiers_vs = self
-            .list_commissions_eleve_for_actor(etab, cpe.user_id, Role::Cpe.as_str(), harry.id)
+            .list_commissions_eleve_for_actor(
+                etab,
+                cpe.user_id,
+                Role::Cpe.as_str(),
+                harry.id,
+            )
             .await?;
         if !dossiers_vs
             .iter()
@@ -1874,11 +1939,21 @@ impl PgEnt {
         }
 
         let solde_harry = self
-            .solde_points_vs_for_actor(etab, cpe.user_id, Role::Cpe.as_str(), harry.id)
+            .solde_points_vs_for_actor(
+                etab,
+                cpe.user_id,
+                Role::Cpe.as_str(),
+                harry.id,
+            )
             .await?;
         if solde_harry == POINTS_VS_DEPART {
             let dossiers_harry_pts = self
-                .list_commissions_eleve_for_actor(etab, cpe.user_id, Role::Cpe.as_str(), harry.id)
+                .list_commissions_eleve_for_actor(
+                    etab,
+                    cpe.user_id,
+                    Role::Cpe.as_str(),
+                    harry.id,
+                )
                 .await?;
             if let Some(dossier) = dossiers_harry_pts
                 .iter()
@@ -1891,8 +1966,7 @@ impl PgEnt {
                             etablissement_id: etab,
                             dossier_id: dossier.id,
                             decision: DecisionCommission::Avertissement,
-                            decision_texte: "Avertissement écrit — seed audit permis à points."
-                                .into(),
+                            decision_texte: "Avertissement écrit — seed audit permis à points.".into(),
                             points_retires: 5,
                             actor_user_id: cpe.user_id,
                         },
@@ -1902,10 +1976,7 @@ impl PgEnt {
         }
 
         // --- Photo trombi + 2 champs info-comp
-        if self
-            .get_eleve(etab, harry.id)
-            .await?
-            .is_some_and(|e| e.photo_key.is_none())
+        if self.get_eleve(etab, harry.id).await?.is_some_and(|e| e.photo_key.is_none())
         {
             let _ = self
                 .poser_photo_eleve_for_actor(
@@ -1974,7 +2045,12 @@ impl PgEnt {
             .await?
         };
         let (_champs_eleve, valeurs_ic) = self
-            .list_info_comp_eleve_for_actor(etab, administratif.user_id, role_admini, harry.id)
+            .list_info_comp_eleve_for_actor(
+                etab,
+                administratif.user_id,
+                role_admini,
+                harry.id,
+            )
             .await?;
         if !valeurs_ic
             .iter()
@@ -2011,8 +2087,7 @@ impl PgEnt {
 
         // --- Parent multi-enfants : Ron + Ginny → même compte Molly (foyer Weasley)
         let role_admin = Role::Admin.as_str();
-        let weasley_seed = labo_eleve_prenom(eleves, "Ron")
-            .zip(labo_eleve_prenom(eleves, "Ginny"))
+        let weasley_seed = labo_eleve_prenom(eleves, "Ron").zip(labo_eleve_prenom(eleves, "Ginny"))
             .map(|(ron, ginny)| {
                 (
                     ron.parent.clone(),
@@ -2035,7 +2110,9 @@ impl PgEnt {
         )) = weasley_seed
         {
             let molly_user = molly_persona.user_id;
-            let deja = self.lien_parent_eleve(etab, molly_user, ginny_id).await?;
+            let deja = self
+                .lien_parent_eleve(etab, molly_user, ginny_id)
+                .await?;
             if deja.is_none() {
                 if ginny_old_parent != molly_user {
                     if let Some(old) = self
@@ -2131,10 +2208,9 @@ impl PgEnt {
                 true,
             )
             .await?;
-        if !dispenses_harry
-            .iter()
-            .any(|d| d.motif == DispenseVsMotif::Eps && d.statut == DispenseVsStatut::Active)
-        {
+        if !dispenses_harry.iter().any(|d| {
+            d.motif == DispenseVsMotif::Eps && d.statut == DispenseVsStatut::Active
+        }) {
             self.poser_dispense_vs_for_actor(
                 Role::Cpe.as_str(),
                 PoserDispenseVs {
@@ -2150,7 +2226,12 @@ impl PgEnt {
             .await?;
         }
         let recap_sortie = self
-            .get_recap_sortie_for_actor(etab, harry.parent.user_id, Role::Parent.as_str(), harry.id)
+            .get_recap_sortie_for_actor(
+                etab,
+                harry.parent.user_id,
+                Role::Parent.as_str(),
+                harry.id,
+            )
             .await?;
         let autorisation_incomplete = recap_sortie
             .autorisation
@@ -2272,7 +2353,13 @@ impl PgEnt {
                     .await;
             }
             let recap = self
-                .get_recap_internat_for_actor(etab, cpe.user_id, role_cpe, neville.id, nuit)
+                .get_recap_internat_for_actor(
+                    etab,
+                    cpe.user_id,
+                    role_cpe,
+                    neville.id,
+                    nuit,
+                )
                 .await?;
             if !recap
                 .suivis_famille
@@ -2403,8 +2490,7 @@ impl PgEnt {
 
         // --- File admin inscriptions : 1 dossier à l'étape « pièces » (Cedric, sans toucher Harry)
         const INSCRIPTION_FILE_ELEVE: &str = "Cedric";
-        const INSCRIPTION_FILE_COMMENT: &str =
-            "Seed audit — dossier en attente de pièces (démo /inscriptions).";
+        const INSCRIPTION_FILE_COMMENT: &str = "Seed audit — dossier en attente de pièces (démo /inscriptions).";
         if let Some(cedric) = labo_eleve_prenom(eleves, INSCRIPTION_FILE_ELEVE) {
             let annee_insc = annee_scolaire_de(jour);
             let deja = self
@@ -2504,7 +2590,12 @@ impl PgEnt {
             }
 
             let sanctions_hermione = self
-                .list_sanctions_eleve_for_actor(etab, cpe.user_id, Role::Cpe.as_str(), hermione.id)
+                .list_sanctions_eleve_for_actor(
+                    etab,
+                    cpe.user_id,
+                    Role::Cpe.as_str(),
+                    hermione.id,
+                )
                 .await?;
             const HERMIONE_SANCTION_NOTE: &str =
                 "Seed labo — avertissement Hermione (diversité cast VS).";
@@ -2552,9 +2643,14 @@ impl PgEnt {
             )
             .await?;
         if periode_t0.statut.autorise_saisie_notes()
-            && !self.notes_for_eleve(etab, harry.id).await?.iter().any(|n| {
-                n.periode_id == Some(periode_t0.id) && n.libelle.as_deref() == Some(T0_NOTE_LIB)
-            })
+            && !self
+                .notes_for_eleve(etab, harry.id)
+                .await?
+                .iter()
+                .any(|n| {
+                    n.periode_id == Some(periode_t0.id)
+                        && n.libelle.as_deref() == Some(T0_NOTE_LIB)
+                })
         {
             self.saisir_note(SaisirNote {
                 etablissement_id: etab,
@@ -2582,7 +2678,12 @@ impl PgEnt {
             periode_t0
         };
         let docs_harry_bul = self
-            .list_documents_meta_eleve_for_actor(etab, administratif.user_id, role_admini, harry.id)
+            .list_documents_meta_eleve_for_actor(
+                etab,
+                administratif.user_id,
+                role_admini,
+                harry.id,
+            )
             .await?;
         let bulletin_t0_code = format!("BULLETIN_{}", periode_t0.code);
         if !docs_harry_bul
@@ -2651,16 +2752,18 @@ impl PgEnt {
             let carnet_cho = self
                 .list_carnet_for_actor(etab, cpe.user_id, Role::Cpe.as_str(), cho.id)
                 .await?;
-            if !carnet_cho.iter().any(|c| c.titre == CHO_CARNET_AUDIT_TITRE) {
+            if !carnet_cho
+                .iter()
+                .any(|c| c.titre == CHO_CARNET_AUDIT_TITRE)
+            {
                 self.creer_carnet_entree(CreerCarnetEntree {
                     etablissement_id: etab,
                     eleve_id: cho.id,
                     date_entree: jour,
                     categorie: CarnetCategorie::Information,
                     titre: CHO_CARNET_AUDIT_TITRE.into(),
-                    corps:
-                        "Seed labo lot A — entrée carnet visible famille pour audit portail Cho."
-                            .into(),
+                    corps: "Seed labo lot A — entrée carnet visible famille pour audit portail Cho."
+                        .into(),
                     visible_famille: true,
                     actor_user_id: cpe.user_id,
                 })
@@ -2669,10 +2772,14 @@ impl PgEnt {
         }
 
         if let Some(seamus) = labo_eleve_prenom(eleves, "Seamus") {
-            const SEAMUS_INCIDENT_DESC: &str =
-                "Seed labo lot A — incident VS mineur (retard cours).";
+            const SEAMUS_INCIDENT_DESC: &str = "Seed labo lot A — incident VS mineur (retard cours).";
             let incidents_seamus = self
-                .list_incidents_eleve_for_actor(etab, cpe.user_id, Role::Cpe.as_str(), seamus.id)
+                .list_incidents_eleve_for_actor(
+                    etab,
+                    cpe.user_id,
+                    Role::Cpe.as_str(),
+                    seamus.id,
+                )
                 .await?;
             if !incidents_seamus
                 .iter()
@@ -2704,12 +2811,12 @@ impl PgEnt {
         let mandats_sepa = self
             .list_mandats_sepa_for_actor(etab, compta.user_id, role_compta)
             .await?;
-        let harry_mandat_seed = mandats_sepa
-            .iter()
-            .any(|m| m.foyer_id == harry.foyer_id && m.rum == rum_harry_sepa);
-        let harry_mandat_actif = mandats_sepa
-            .iter()
-            .any(|m| m.foyer_id == harry.foyer_id && m.statut == MandatSepaStatut::Actif);
+        let harry_mandat_seed = mandats_sepa.iter().any(|m| {
+            m.foyer_id == harry.foyer_id && m.rum == rum_harry_sepa
+        });
+        let harry_mandat_actif = mandats_sepa.iter().any(|m| {
+            m.foyer_id == harry.foyer_id && m.statut == MandatSepaStatut::Actif
+        });
         if !harry_mandat_seed && !harry_mandat_actif {
             let _ = self
                 .creer_mandat_sepa_for_actor(
@@ -2873,7 +2980,10 @@ impl PgEnt {
                 .get_facture_for_actor(etab, compta.user_id, role_compta, facture_harry_2_id)
                 .await?;
             if echeances_h2.is_empty() {
-                let montant_rappel = facture_h2.total_centimes.saturating_sub(encaisse_h2).max(1);
+                let montant_rappel = facture_h2
+                    .total_centimes
+                    .saturating_sub(encaisse_h2)
+                    .max(1);
                 let _ = self
                     .poser_echeancier_for_actor(
                         role_compta,
@@ -2891,7 +3001,12 @@ impl PgEnt {
                     .await;
             }
             let _ = self
-                .lancer_rappels_echeances_for_actor(etab, role_compta, compta.user_id, jour)
+                .lancer_rappels_echeances_for_actor(
+                    etab,
+                    role_compta,
+                    compta.user_id,
+                    jour,
+                )
                 .await;
         }
 
@@ -2974,13 +3089,16 @@ impl PgEnt {
 
         const HARRY_SORTIE_EXCEPT_MOTIF: &str = "Seed labo lot AD-A — RDV médical jour J";
         let recap_harry_sortie = self
-            .get_recap_sortie_for_actor(etab, harry.parent.user_id, Role::Parent.as_str(), harry.id)
+            .get_recap_sortie_for_actor(
+                etab,
+                harry.parent.user_id,
+                Role::Parent.as_str(),
+                harry.id,
+            )
             .await?;
-        if !recap_harry_sortie
-            .demandes_ouvertes
-            .iter()
-            .any(|d| d.jour == jour && d.motif == HARRY_SORTIE_EXCEPT_MOTIF)
-        {
+        if !recap_harry_sortie.demandes_ouvertes.iter().any(|d| {
+            d.jour == jour && d.motif == HARRY_SORTIE_EXCEPT_MOTIF
+        }) {
             let _ = self
                 .demander_sortie_exceptionnelle_for_actor(
                     Role::Parent.as_str(),
@@ -3035,7 +3153,12 @@ impl PgEnt {
         }
 
         let docs_harry_t0_ensure = self
-            .list_documents_meta_eleve_for_actor(etab, administratif.user_id, role_admini, harry.id)
+            .list_documents_meta_eleve_for_actor(
+                etab,
+                administratif.user_id,
+                role_admini,
+                harry.id,
+            )
             .await?;
         if !docs_harry_t0_ensure
             .iter()
@@ -3080,7 +3203,10 @@ impl PgEnt {
 
         if let Some(ron) = labo_eleve_prenom(eleves, "Ron") {
             let absence_ron_nj = jour - Duration::days(3);
-            if !self.eleve_est_absent(etab, ron.id, absence_ron_nj).await? {
+            if !self
+                .eleve_est_absent(etab, ron.id, absence_ron_nj)
+                .await?
+            {
                 let motifs = self.list_motifs_absence(etab).await?;
                 let motif_code = motifs
                     .iter()
@@ -3125,7 +3251,12 @@ impl PgEnt {
         }
 
         let alertes_harry_ae = self
-            .list_alertes_cpe_eleve_for_actor(etab, cpe.user_id, Role::Cpe.as_str(), harry.id)
+            .list_alertes_cpe_eleve_for_actor(
+                etab,
+                cpe.user_id,
+                Role::Cpe.as_str(),
+                harry.id,
+            )
             .await?;
         let harry_a_urgent = alertes_harry_ae.iter().any(|a| {
             a.severite == AlerteCpeSeverite::Urgent && a.statut == AlerteCpeStatut::Ouverte
@@ -3205,12 +3336,7 @@ impl PgEnt {
             "Seed labo AF-A — trimestre solide, poursuite des efforts.";
         let role_cpe_conseil = Role::Cpe.as_str();
         let conseils_harry_classe = self
-            .list_conseils_classe_for_actor(
-                etab,
-                admin.user_id,
-                role_cpe_conseil,
-                Some(&harry.classe),
-            )
+            .list_conseils_classe_for_actor(etab, admin.user_id, role_cpe_conseil, Some(&harry.classe))
             .await?;
         let conseil_harry_af = if let Some(c) = conseils_harry_classe
             .iter()
@@ -3233,28 +3359,25 @@ impl PgEnt {
             .await?
         };
         let dossiers_conseil_af = self
-            .list_dossiers_conseil_for_actor(
-                etab,
-                admin.user_id,
-                role_cpe_conseil,
-                conseil_harry_af.id,
-            )
+            .list_dossiers_conseil_for_actor(etab, admin.user_id, role_cpe_conseil, conseil_harry_af.id)
             .await?;
-        let dossier_harry_af =
-            if let Some(d) = dossiers_conseil_af.iter().find(|d| d.eleve_id == harry.id) {
-                d.clone()
-            } else {
-                self.ajouter_dossier_conseil_for_actor(
-                    Role::Prof.as_str(),
-                    AjouterDossierConseil {
-                        etablissement_id: etab,
-                        conseil_id: conseil_harry_af.id,
-                        eleve_id: harry.id,
-                        actor_user_id: prof_rogue.user_id,
-                    },
-                )
-                .await?
-            };
+        let dossier_harry_af = if let Some(d) = dossiers_conseil_af
+            .iter()
+            .find(|d| d.eleve_id == harry.id)
+        {
+            d.clone()
+        } else {
+            self.ajouter_dossier_conseil_for_actor(
+                Role::Prof.as_str(),
+                AjouterDossierConseil {
+                    etablissement_id: etab,
+                    conseil_id: conseil_harry_af.id,
+                    eleve_id: harry.id,
+                    actor_user_id: prof_rogue.user_id,
+                },
+            )
+            .await?
+        };
         if dossier_harry_af.decided_at.is_none() {
             let _ = self
                 .decider_dossier_conseil_for_actor(
@@ -3405,8 +3528,7 @@ impl PgEnt {
                         heure_fin: NaiveTime::from_hms_opt(11, 45, 0).unwrap(),
                         kind: EntretienPsyKind::Individuel,
                         motif: RDV_PSY_AG_AUDIT.into(),
-                        note_interne: "Seed labo lot AG-A — créneau J+10 pour audit API psy."
-                            .into(),
+                        note_interne: "Seed labo lot AG-A — créneau J+10 pour audit API psy.".into(),
                         signale_famille: true,
                         actor_user_id: psy.user_id,
                     },
@@ -3454,8 +3576,7 @@ impl PgEnt {
                     eleve_id: harry.id,
                     code: "REGLEMENT_LAB".into(),
                     titre: "Règlement intérieur — signature requise".into(),
-                    corps: "Merci de prendre connaissance du règlement et de le signer en ligne."
-                        .into(),
+                    corps: "Merci de prendre connaissance du règlement et de le signer en ligne.".into(),
                     annee_scolaire: annee.clone(),
                     echeance: Some(jour + Duration::days(30)),
                     actor_user_id: cpe.user_id,
@@ -3471,8 +3592,7 @@ impl PgEnt {
                     eleve_id: harry.id,
                     code: "CHARTE_LAB".into(),
                     titre: "Charte numérique — signature requise".into(),
-                    corps: "Merci de lire et signer la charte d'usage des outils numériques."
-                        .into(),
+                    corps: "Merci de lire et signer la charte d'usage des outils numériques.".into(),
                     annee_scolaire: annee.clone(),
                     echeance: Some(jour + Duration::days(21)),
                     actor_user_id: cpe.user_id,
@@ -3664,7 +3784,8 @@ impl PgEnt {
             let luna_deja_carnet_ah = carnet_luna
                 .iter()
                 .any(|c| c.titre.starts_with(LUNA_CARNET_AH_PREFIX));
-            if !luna_deja_carnet_ah && !carnet_luna.iter().any(|c| c.titre == LUNA_CARNET_AI_TITRE)
+            if !luna_deja_carnet_ah
+                && !carnet_luna.iter().any(|c| c.titre == LUNA_CARNET_AI_TITRE)
             {
                 self.creer_carnet_entree(CreerCarnetEntree {
                     etablissement_id: etab,
@@ -3860,10 +3981,9 @@ impl PgEnt {
                 true,
             )
             .await?;
-        if !dispenses_harry_aj
-            .iter()
-            .any(|d| d.motif == DispenseVsMotif::Eps && d.statut == DispenseVsStatut::Active)
-        {
+        if !dispenses_harry_aj.iter().any(|d| {
+            d.motif == DispenseVsMotif::Eps && d.statut == DispenseVsStatut::Active
+        }) {
             self.poser_dispense_vs_for_actor(
                 Role::Cpe.as_str(),
                 PoserDispenseVs {
@@ -3932,7 +4052,12 @@ impl PgEnt {
         };
         if facture_draco_aj.statut == FactureStatut::Brouillon {
             let _ = self
-                .emettre_facture_for_actor(etab, facture_draco_aj.id, compta.user_id, role_compta)
+                .emettre_facture_for_actor(
+                    etab,
+                    facture_draco_aj.id,
+                    compta.user_id,
+                    role_compta,
+                )
                 .await?;
         }
 
@@ -4039,7 +4164,9 @@ impl PgEnt {
                 .emettre_facture_for_actor(etab, facture_harry_2_id, compta.user_id, role_compta)
                 .await?;
         }
-        let reste_h2_ak = facture_h2_ak.total_centimes.saturating_sub(enc_h2_ak);
+        let reste_h2_ak = facture_h2_ak
+            .total_centimes
+            .saturating_sub(enc_h2_ak);
         debug_assert!(
             reste_h2_ak > 0 || facture_h2_ak.total_centimes == 0,
             "LAB-HARRY-2 seed audit : reste à payer attendu > 0"
@@ -4053,8 +4180,9 @@ impl PgEnt {
         let fils_harry = self
             .list_fils_for_actor(etab, cpe.user_id, role_cpe, Some(harry.id), false, None)
             .await?;
-        let fil_cpe_audit_id = if let Some(f) =
-            fils_harry.iter().find(|f| f.sujet == FIL_CPE_AUDIT_SUJET)
+        let fil_cpe_audit_id = if let Some(f) = fils_harry
+            .iter()
+            .find(|f| f.sujet == FIL_CPE_AUDIT_SUJET)
         {
             f.id
         } else {
@@ -4164,7 +4292,12 @@ impl PgEnt {
         const COMMISSION_MOTIFS_AL: &str = "Seed labo AL-A — commission Harry (dossier ouvert)";
         let role_cpe_commission = Role::Cpe.as_str();
         let dossiers_commission_harry = self
-            .list_commissions_eleve_for_actor(etab, cpe.user_id, role_cpe_commission, harry.id)
+            .list_commissions_eleve_for_actor(
+                etab,
+                cpe.user_id,
+                role_cpe_commission,
+                harry.id,
+            )
             .await?;
         let harry_a_dossier_commission_ouvert = dossiers_commission_harry
             .iter()
@@ -4191,8 +4324,7 @@ impl PgEnt {
                         commission_id: commission_al.id,
                         eleve_id: harry.id,
                         motifs: COMMISSION_MOTIFS_AL.into(),
-                        note_interne: "Seed labo AL-A — dossier laissé ouvert (decision null)."
-                            .into(),
+                        note_interne: "Seed labo AL-A — dossier laissé ouvert (decision null).".into(),
                         sanction_id: None,
                         incident_id: incident_harry,
                         signale_famille: true,
@@ -4261,9 +4393,9 @@ impl PgEnt {
             let carnet_cedric_am = self
                 .list_carnet_for_actor(etab, cpe.user_id, Role::Cpe.as_str(), cedric.id)
                 .await?;
-            let cedric_a_carnet_recent = carnet_cedric_am
-                .iter()
-                .any(|c| c.visible_famille && c.date_entree >= seuil_carnet_recent);
+            let cedric_a_carnet_recent = carnet_cedric_am.iter().any(|c| {
+                c.visible_famille && c.date_entree >= seuil_carnet_recent
+            });
             if !cedric_a_carnet_recent {
                 const CEDRIC_CARNET_AM_TITRE: &str = "AUDIT AM-A: Suivi positif Cedric (famille)";
                 self.creer_carnet_entree(CreerCarnetEntree {
@@ -4325,7 +4457,12 @@ impl PgEnt {
         let fin_as_pai_am = NaiveDate::from_ymd_opt(debut_as.year() + 1, 7, 5)
             .unwrap_or_else(|| debut_as + Duration::days(300));
         match self
-            .get_pai_for_actor(etab, inf.user_id, Role::Infirmerie.as_str(), harry.id)
+            .get_pai_for_actor(
+                etab,
+                inf.user_id,
+                Role::Infirmerie.as_str(),
+                harry.id,
+            )
             .await?
         {
             None => {
@@ -4401,7 +4538,12 @@ impl PgEnt {
         };
         if facture_draco_am.statut == FactureStatut::Brouillon {
             let _ = self
-                .emettre_facture_for_actor(etab, facture_draco_am.id, compta.user_id, role_compta)
+                .emettre_facture_for_actor(
+                    etab,
+                    facture_draco_am.id,
+                    compta.user_id,
+                    role_compta,
+                )
                 .await?;
         }
 
@@ -4493,8 +4635,7 @@ impl PgEnt {
                     eleve_id: harry.id,
                     code: "REGLEMENT_LAB".into(),
                     titre: "Règlement intérieur — signature requise".into(),
-                    corps: "Merci de prendre connaissance du règlement et de le signer en ligne."
-                        .into(),
+                    corps: "Merci de prendre connaissance du règlement et de le signer en ligne.".into(),
                     annee_scolaire: annee.clone(),
                     echeance: Some(jour + Duration::days(30)),
                     actor_user_id: cpe.user_id,
@@ -4510,8 +4651,7 @@ impl PgEnt {
                     eleve_id: harry.id,
                     code: "CHARTE_LAB".into(),
                     titre: "Charte numérique — signature requise".into(),
-                    corps: "Merci de lire et signer la charte d'usage des outils numériques."
-                        .into(),
+                    corps: "Merci de lire et signer la charte d'usage des outils numériques.".into(),
                     annee_scolaire: annee.clone(),
                     echeance: Some(jour + Duration::days(21)),
                     actor_user_id: cpe.user_id,
@@ -4821,9 +4961,9 @@ impl PgEnt {
             let carnet_cedric_ap = self
                 .list_carnet_for_actor(etab, cpe.user_id, Role::Cpe.as_str(), cedric.id)
                 .await?;
-            let cedric_a_carnet_recent = carnet_cedric_ap
-                .iter()
-                .any(|c| c.visible_famille && c.date_entree >= seuil_carnet_recent_ap);
+            let cedric_a_carnet_recent = carnet_cedric_ap.iter().any(|c| {
+                c.visible_famille && c.date_entree >= seuil_carnet_recent_ap
+            });
             if !cedric_a_carnet_recent {
                 const CEDRIC_CARNET_AP_TITRE: &str = "AUDIT AP-A: Suivi positif Cedric (famille)";
                 self.creer_carnet_entree(CreerCarnetEntree {
@@ -4861,7 +5001,12 @@ impl PgEnt {
         }
 
         let docs_harry_t0_ap = self
-            .list_documents_meta_eleve_for_actor(etab, administratif.user_id, role_admini, harry.id)
+            .list_documents_meta_eleve_for_actor(
+                etab,
+                administratif.user_id,
+                role_admini,
+                harry.id,
+            )
             .await?;
         if !docs_harry_t0_ap
             .iter()
@@ -4882,12 +5027,12 @@ impl PgEnt {
         let mandats_sepa_ap = self
             .list_mandats_sepa_for_actor(etab, compta.user_id, role_compta)
             .await?;
-        let harry_mandat_seed_ap = mandats_sepa_ap
-            .iter()
-            .any(|m| m.foyer_id == harry.foyer_id && m.rum == rum_harry_sepa_ap);
-        let harry_mandat_actif_ap = mandats_sepa_ap
-            .iter()
-            .any(|m| m.foyer_id == harry.foyer_id && m.statut == MandatSepaStatut::Actif);
+        let harry_mandat_seed_ap = mandats_sepa_ap.iter().any(|m| {
+            m.foyer_id == harry.foyer_id && m.rum == rum_harry_sepa_ap
+        });
+        let harry_mandat_actif_ap = mandats_sepa_ap.iter().any(|m| {
+            m.foyer_id == harry.foyer_id && m.statut == MandatSepaStatut::Actif
+        });
         if !harry_mandat_seed_ap && !harry_mandat_actif_ap {
             let _ = self
                 .creer_mandat_sepa_for_actor(
@@ -4936,7 +5081,10 @@ impl PgEnt {
             let carnet_ron = self
                 .list_carnet_for_actor(etab, cpe.user_id, Role::Cpe.as_str(), ron.id)
                 .await?;
-            if !carnet_ron.iter().any(|c| c.titre == RON_CARNET_AQ_TITRE) {
+            if !carnet_ron
+                .iter()
+                .any(|c| c.titre == RON_CARNET_AQ_TITRE)
+            {
                 self.creer_carnet_entree(CreerCarnetEntree {
                     etablissement_id: etab,
                     eleve_id: ron.id,
@@ -4972,7 +5120,12 @@ impl PgEnt {
         }
 
         let alertes_harry_aq = self
-            .list_alertes_cpe_eleve_for_actor(etab, cpe.user_id, Role::Cpe.as_str(), harry.id)
+            .list_alertes_cpe_eleve_for_actor(
+                etab,
+                cpe.user_id,
+                Role::Cpe.as_str(),
+                harry.id,
+            )
             .await?;
         let harry_a_urgent_aq = alertes_harry_aq.iter().any(|a| {
             a.severite == AlerteCpeSeverite::Urgent && a.statut == AlerteCpeStatut::Ouverte
@@ -4997,22 +5150,36 @@ impl PgEnt {
 
         if facture_harry.statut == FactureStatut::Brouillon {
             facture_harry = self
-                .emettre_facture_for_actor(etab, facture_harry.id, compta.user_id, role_compta)
+                .emettre_facture_for_actor(
+                    etab,
+                    facture_harry.id,
+                    compta.user_id,
+                    role_compta,
+                )
                 .await?;
         }
         let (_, _, _, enc_harry_1_aq, _, _, _) = self
             .get_facture_for_actor(etab, compta.user_id, role_compta, facture_harry.id)
             .await?;
-        let mut reste_lab_harry_aq = facture_harry.total_centimes.saturating_sub(enc_harry_1_aq);
+        let mut reste_lab_harry_aq = facture_harry
+            .total_centimes
+            .saturating_sub(enc_harry_1_aq);
         let (mut facture_h2_aq, _, _, enc_harry_2_aq, _, _, _) = self
             .get_facture_for_actor(etab, compta.user_id, role_compta, facture_harry_2_id)
             .await?;
         if facture_h2_aq.statut == FactureStatut::Brouillon {
             facture_h2_aq = self
-                .emettre_facture_for_actor(etab, facture_harry_2_id, compta.user_id, role_compta)
+                .emettre_facture_for_actor(
+                    etab,
+                    facture_harry_2_id,
+                    compta.user_id,
+                    role_compta,
+                )
                 .await?;
         }
-        let reste_h2_aq = facture_h2_aq.total_centimes.saturating_sub(enc_harry_2_aq);
+        let reste_h2_aq = facture_h2_aq
+            .total_centimes
+            .saturating_sub(enc_harry_2_aq);
         if reste_lab_harry_aq == 0 && reste_h2_aq > 0 {
             reste_lab_harry_aq = reste_h2_aq;
         } else if reste_lab_harry_aq == 0 && reste_h2_aq == 0 && facture_h2_aq.total_centimes > 0 {
@@ -5083,7 +5250,12 @@ impl PgEnt {
             let fin_as_pai_ar = NaiveDate::from_ymd_opt(debut_as.year() + 1, 7, 5)
                 .unwrap_or_else(|| debut_as + Duration::days(300));
             if self
-                .get_pai_for_actor(etab, inf.user_id, Role::Infirmerie.as_str(), neville.id)
+                .get_pai_for_actor(
+                    etab,
+                    inf.user_id,
+                    Role::Infirmerie.as_str(),
+                    neville.id,
+                )
                 .await?
                 .is_none()
             {
@@ -5333,11 +5505,18 @@ impl PgEnt {
             .list_commissions_for_actor(etab, role_cpe_commission_as, jour)
             .await?;
         let dossiers_commission_harry_as = self
-            .list_commissions_eleve_for_actor(etab, cpe.user_id, role_cpe_commission_as, harry.id)
+            .list_commissions_eleve_for_actor(
+                etab,
+                cpe.user_id,
+                role_cpe_commission_as,
+                harry.id,
+            )
             .await?;
-        let harry_commission_jour_as = dossiers_commission_harry_as
-            .iter()
-            .any(|d| commissions_jour_as.iter().any(|c| c.id == d.commission_id));
+        let harry_commission_jour_as = dossiers_commission_harry_as.iter().any(|d| {
+            commissions_jour_as
+                .iter()
+                .any(|c| c.id == d.commission_id)
+        });
         if !harry_commission_jour_as {
             let commission_as_id = if let Some(c) = commissions_jour_as.first() {
                 c.id
@@ -5368,9 +5547,8 @@ impl PgEnt {
                             commission_id: commission_as_id,
                             eleve_id: harry.id,
                             motifs: COMMISSION_MOTIFS_AS_RENFORCE.into(),
-                            note_interne:
-                                "Seed labo AS-A — ré-ensure commission jour J (sans wipe absences)."
-                                    .into(),
+                            note_interne: "Seed labo AS-A — ré-ensure commission jour J (sans wipe absences)."
+                                .into(),
                             sanction_id: None,
                             incident_id: incident_harry,
                             signale_famille: true,
@@ -5506,11 +5684,18 @@ impl PgEnt {
             .list_commissions_for_actor(etab, role_cpe_commission_at, jour)
             .await?;
         let dossiers_commission_harry_at = self
-            .list_commissions_eleve_for_actor(etab, cpe.user_id, role_cpe_commission_at, harry.id)
+            .list_commissions_eleve_for_actor(
+                etab,
+                cpe.user_id,
+                role_cpe_commission_at,
+                harry.id,
+            )
             .await?;
-        let harry_commission_jour_at = dossiers_commission_harry_at
-            .iter()
-            .any(|d| commissions_jour_at.iter().any(|c| c.id == d.commission_id));
+        let harry_commission_jour_at = dossiers_commission_harry_at.iter().any(|d| {
+            commissions_jour_at
+                .iter()
+                .any(|c| c.id == d.commission_id)
+        });
         if !harry_commission_jour_at {
             let commission_at_id = if let Some(c) = commissions_jour_at.first() {
                 c.id
@@ -5541,9 +5726,8 @@ impl PgEnt {
                             commission_id: commission_at_id,
                             eleve_id: harry.id,
                             motifs: COMMISSION_MOTIFS_AT_RENFORCE.into(),
-                            note_interne:
-                                "Seed labo AT-A — ré-ensure commission jour J (sans wipe absences)."
-                                    .into(),
+                            note_interne: "Seed labo AT-A — ré-ensure commission jour J (sans wipe absences)."
+                                .into(),
                             sanction_id: None,
                             incident_id: incident_harry,
                             signale_famille: true,
@@ -5681,11 +5865,18 @@ impl PgEnt {
             .list_commissions_for_actor(etab, role_cpe_commission_au, jour)
             .await?;
         let dossiers_commission_harry_au = self
-            .list_commissions_eleve_for_actor(etab, cpe.user_id, role_cpe_commission_au, harry.id)
+            .list_commissions_eleve_for_actor(
+                etab,
+                cpe.user_id,
+                role_cpe_commission_au,
+                harry.id,
+            )
             .await?;
-        let harry_commission_jour_au = dossiers_commission_harry_au
-            .iter()
-            .any(|d| commissions_jour_au.iter().any(|c| c.id == d.commission_id));
+        let harry_commission_jour_au = dossiers_commission_harry_au.iter().any(|d| {
+            commissions_jour_au
+                .iter()
+                .any(|c| c.id == d.commission_id)
+        });
         if !harry_commission_jour_au {
             let commission_au_id = if let Some(c) = commissions_jour_au.first() {
                 c.id
@@ -5716,9 +5907,8 @@ impl PgEnt {
                             commission_id: commission_au_id,
                             eleve_id: harry.id,
                             motifs: COMMISSION_MOTIFS_AU_RENFORCE.into(),
-                            note_interne:
-                                "Seed labo AU-A — ré-ensure commission jour J (sans wipe absences)."
-                                    .into(),
+                            note_interne: "Seed labo AU-A — ré-ensure commission jour J (sans wipe absences)."
+                                .into(),
                             sanction_id: None,
                             incident_id: incident_harry,
                             signale_famille: true,
@@ -5808,7 +5998,10 @@ impl PgEnt {
             let carnet_cho_av = self
                 .list_carnet_for_actor(etab, cpe.user_id, Role::Cpe.as_str(), cho.id)
                 .await?;
-            if !carnet_cho_av.iter().any(|c| c.titre == CHO_CARNET_AV_TITRE) {
+            if !carnet_cho_av
+                .iter()
+                .any(|c| c.titre == CHO_CARNET_AV_TITRE)
+            {
                 self.creer_carnet_entree(CreerCarnetEntree {
                     etablissement_id: etab,
                     eleve_id: cho.id,
@@ -5853,11 +6046,18 @@ impl PgEnt {
             .list_commissions_for_actor(etab, role_cpe_commission_av, jour)
             .await?;
         let dossiers_commission_harry_av = self
-            .list_commissions_eleve_for_actor(etab, cpe.user_id, role_cpe_commission_av, harry.id)
+            .list_commissions_eleve_for_actor(
+                etab,
+                cpe.user_id,
+                role_cpe_commission_av,
+                harry.id,
+            )
             .await?;
-        let harry_commission_jour_av = dossiers_commission_harry_av
-            .iter()
-            .any(|d| commissions_jour_av.iter().any(|c| c.id == d.commission_id));
+        let harry_commission_jour_av = dossiers_commission_harry_av.iter().any(|d| {
+            commissions_jour_av
+                .iter()
+                .any(|c| c.id == d.commission_id)
+        });
         if !harry_commission_jour_av {
             let commission_av_id = if let Some(c) = commissions_jour_av.first() {
                 c.id
@@ -5888,9 +6088,8 @@ impl PgEnt {
                             commission_id: commission_av_id,
                             eleve_id: harry.id,
                             motifs: COMMISSION_MOTIFS_AV_RENFORCE.into(),
-                            note_interne:
-                                "Seed labo AV-A — ré-ensure commission jour J (sans wipe absences)."
-                                    .into(),
+                            note_interne: "Seed labo AV-A — ré-ensure commission jour J (sans wipe absences)."
+                                .into(),
                             sanction_id: None,
                             incident_id: incident_harry,
                             signale_famille: true,
@@ -6026,11 +6225,18 @@ impl PgEnt {
             .list_commissions_for_actor(etab, role_cpe_commission_aw, jour)
             .await?;
         let dossiers_commission_harry_aw = self
-            .list_commissions_eleve_for_actor(etab, cpe.user_id, role_cpe_commission_aw, harry.id)
+            .list_commissions_eleve_for_actor(
+                etab,
+                cpe.user_id,
+                role_cpe_commission_aw,
+                harry.id,
+            )
             .await?;
-        let harry_commission_jour_aw = dossiers_commission_harry_aw
-            .iter()
-            .any(|d| commissions_jour_aw.iter().any(|c| c.id == d.commission_id));
+        let harry_commission_jour_aw = dossiers_commission_harry_aw.iter().any(|d| {
+            commissions_jour_aw
+                .iter()
+                .any(|c| c.id == d.commission_id)
+        });
         if !harry_commission_jour_aw {
             let commission_aw_id = if let Some(c) = commissions_jour_aw.first() {
                 c.id
@@ -6061,9 +6267,8 @@ impl PgEnt {
                             commission_id: commission_aw_id,
                             eleve_id: harry.id,
                             motifs: COMMISSION_MOTIFS_AW_RENFORCE.into(),
-                            note_interne:
-                                "Seed labo AW-A — ré-ensure commission jour J (sans wipe absences)."
-                                    .into(),
+                            note_interne: "Seed labo AW-A — ré-ensure commission jour J (sans wipe absences)."
+                                .into(),
                             sanction_id: None,
                             incident_id: incident_harry,
                             signale_famille: true,
@@ -6199,11 +6404,18 @@ impl PgEnt {
             .list_commissions_for_actor(etab, role_cpe_commission_ax, jour)
             .await?;
         let dossiers_commission_harry_ax = self
-            .list_commissions_eleve_for_actor(etab, cpe.user_id, role_cpe_commission_ax, harry.id)
+            .list_commissions_eleve_for_actor(
+                etab,
+                cpe.user_id,
+                role_cpe_commission_ax,
+                harry.id,
+            )
             .await?;
-        let harry_commission_jour_ax = dossiers_commission_harry_ax
-            .iter()
-            .any(|d| commissions_jour_ax.iter().any(|c| c.id == d.commission_id));
+        let harry_commission_jour_ax = dossiers_commission_harry_ax.iter().any(|d| {
+            commissions_jour_ax
+                .iter()
+                .any(|c| c.id == d.commission_id)
+        });
         if !harry_commission_jour_ax {
             let commission_ax_id = if let Some(c) = commissions_jour_ax.first() {
                 c.id
@@ -6234,9 +6446,8 @@ impl PgEnt {
                             commission_id: commission_ax_id,
                             eleve_id: harry.id,
                             motifs: COMMISSION_MOTIFS_AX_RENFORCE.into(),
-                            note_interne:
-                                "Seed labo AX-A — ré-ensure commission jour J (sans wipe absences)."
-                                    .into(),
+                            note_interne: "Seed labo AX-A — ré-ensure commission jour J (sans wipe absences)."
+                                .into(),
                             sanction_id: None,
                             incident_id: incident_harry,
                             signale_famille: true,
@@ -6380,11 +6591,18 @@ impl PgEnt {
             .list_commissions_for_actor(etab, role_cpe_commission_ay, jour)
             .await?;
         let dossiers_commission_harry_ay = self
-            .list_commissions_eleve_for_actor(etab, cpe.user_id, role_cpe_commission_ay, harry.id)
+            .list_commissions_eleve_for_actor(
+                etab,
+                cpe.user_id,
+                role_cpe_commission_ay,
+                harry.id,
+            )
             .await?;
-        let harry_commission_jour_ay = dossiers_commission_harry_ay
-            .iter()
-            .any(|d| commissions_jour_ay.iter().any(|c| c.id == d.commission_id));
+        let harry_commission_jour_ay = dossiers_commission_harry_ay.iter().any(|d| {
+            commissions_jour_ay
+                .iter()
+                .any(|c| c.id == d.commission_id)
+        });
         if !harry_commission_jour_ay {
             let commission_ay_id = if let Some(c) = commissions_jour_ay.first() {
                 c.id
@@ -6415,9 +6633,8 @@ impl PgEnt {
                             commission_id: commission_ay_id,
                             eleve_id: harry.id,
                             motifs: COMMISSION_MOTIFS_AY_RENFORCE.into(),
-                            note_interne:
-                                "Seed labo AY-A — ré-ensure commission jour J (sans wipe absences)."
-                                    .into(),
+                            note_interne: "Seed labo AY-A — ré-ensure commission jour J (sans wipe absences)."
+                                .into(),
                             sanction_id: None,
                             incident_id: incident_harry,
                             signale_famille: true,
@@ -6550,11 +6767,18 @@ impl PgEnt {
             .list_commissions_for_actor(etab, role_cpe_commission_az, jour)
             .await?;
         let dossiers_commission_harry_az = self
-            .list_commissions_eleve_for_actor(etab, cpe.user_id, role_cpe_commission_az, harry.id)
+            .list_commissions_eleve_for_actor(
+                etab,
+                cpe.user_id,
+                role_cpe_commission_az,
+                harry.id,
+            )
             .await?;
-        let harry_commission_jour_az = dossiers_commission_harry_az
-            .iter()
-            .any(|d| commissions_jour_az.iter().any(|c| c.id == d.commission_id));
+        let harry_commission_jour_az = dossiers_commission_harry_az.iter().any(|d| {
+            commissions_jour_az
+                .iter()
+                .any(|c| c.id == d.commission_id)
+        });
         if !harry_commission_jour_az {
             let commission_az_id = if let Some(c) = commissions_jour_az.first() {
                 c.id
@@ -6585,9 +6809,8 @@ impl PgEnt {
                             commission_id: commission_az_id,
                             eleve_id: harry.id,
                             motifs: COMMISSION_MOTIFS_AZ_RENFORCE.into(),
-                            note_interne:
-                                "Seed labo AZ-A — ré-ensure commission jour J (sans wipe absences)."
-                                    .into(),
+                            note_interne: "Seed labo AZ-A — ré-ensure commission jour J (sans wipe absences)."
+                                .into(),
                             sanction_id: None,
                             incident_id: incident_harry,
                             signale_famille: true,
@@ -6651,7 +6874,10 @@ impl PgEnt {
             let carnet_ron_ba = self
                 .list_carnet_for_actor(etab, cpe.user_id, Role::Cpe.as_str(), ron.id)
                 .await?;
-            if !carnet_ron_ba.iter().any(|c| c.titre == RON_CARNET_BA_TITRE) {
+            if !carnet_ron_ba
+                .iter()
+                .any(|c| c.titre == RON_CARNET_BA_TITRE)
+            {
                 self.creer_carnet_entree(CreerCarnetEntree {
                     etablissement_id: etab,
                     eleve_id: ron.id,
@@ -6715,11 +6941,18 @@ impl PgEnt {
             .list_commissions_for_actor(etab, role_cpe_commission_ba, jour)
             .await?;
         let dossiers_commission_harry_ba = self
-            .list_commissions_eleve_for_actor(etab, cpe.user_id, role_cpe_commission_ba, harry.id)
+            .list_commissions_eleve_for_actor(
+                etab,
+                cpe.user_id,
+                role_cpe_commission_ba,
+                harry.id,
+            )
             .await?;
-        let harry_commission_jour_ba = dossiers_commission_harry_ba
-            .iter()
-            .any(|d| commissions_jour_ba.iter().any(|c| c.id == d.commission_id));
+        let harry_commission_jour_ba = dossiers_commission_harry_ba.iter().any(|d| {
+            commissions_jour_ba
+                .iter()
+                .any(|c| c.id == d.commission_id)
+        });
         if !harry_commission_jour_ba {
             let commission_ba_id = if let Some(c) = commissions_jour_ba.first() {
                 c.id
@@ -6750,9 +6983,8 @@ impl PgEnt {
                             commission_id: commission_ba_id,
                             eleve_id: harry.id,
                             motifs: COMMISSION_MOTIFS_BA_RENFORCE.into(),
-                            note_interne:
-                                "Seed labo BA-A — ré-ensure commission jour J (sans wipe absences)."
-                                    .into(),
+                            note_interne: "Seed labo BA-A — ré-ensure commission jour J (sans wipe absences)."
+                                .into(),
                             sanction_id: None,
                             incident_id: incident_harry,
                             signale_famille: true,
@@ -6888,11 +7120,18 @@ impl PgEnt {
             .list_commissions_for_actor(etab, role_cpe_commission_bb, jour)
             .await?;
         let dossiers_commission_harry_bb = self
-            .list_commissions_eleve_for_actor(etab, cpe.user_id, role_cpe_commission_bb, harry.id)
+            .list_commissions_eleve_for_actor(
+                etab,
+                cpe.user_id,
+                role_cpe_commission_bb,
+                harry.id,
+            )
             .await?;
-        let harry_commission_jour_bb = dossiers_commission_harry_bb
-            .iter()
-            .any(|d| commissions_jour_bb.iter().any(|c| c.id == d.commission_id));
+        let harry_commission_jour_bb = dossiers_commission_harry_bb.iter().any(|d| {
+            commissions_jour_bb
+                .iter()
+                .any(|c| c.id == d.commission_id)
+        });
         if !harry_commission_jour_bb {
             let commission_bb_id = if let Some(c) = commissions_jour_bb.first() {
                 c.id
@@ -6923,9 +7162,8 @@ impl PgEnt {
                             commission_id: commission_bb_id,
                             eleve_id: harry.id,
                             motifs: COMMISSION_MOTIFS_BB_RENFORCE.into(),
-                            note_interne:
-                                "Seed labo BB-A — ré-ensure commission jour J (sans wipe absences)."
-                                    .into(),
+                            note_interne: "Seed labo BB-A — ré-ensure commission jour J (sans wipe absences)."
+                                .into(),
                             sanction_id: None,
                             incident_id: incident_harry,
                             signale_famille: true,
@@ -7061,11 +7299,18 @@ impl PgEnt {
             .list_commissions_for_actor(etab, role_cpe_commission_bc, jour)
             .await?;
         let dossiers_commission_harry_bc = self
-            .list_commissions_eleve_for_actor(etab, cpe.user_id, role_cpe_commission_bc, harry.id)
+            .list_commissions_eleve_for_actor(
+                etab,
+                cpe.user_id,
+                role_cpe_commission_bc,
+                harry.id,
+            )
             .await?;
-        let harry_commission_jour_bc = dossiers_commission_harry_bc
-            .iter()
-            .any(|d| commissions_jour_bc.iter().any(|c| c.id == d.commission_id));
+        let harry_commission_jour_bc = dossiers_commission_harry_bc.iter().any(|d| {
+            commissions_jour_bc
+                .iter()
+                .any(|c| c.id == d.commission_id)
+        });
         if !harry_commission_jour_bc {
             let commission_bc_id = if let Some(c) = commissions_jour_bc.first() {
                 c.id
@@ -7096,9 +7341,8 @@ impl PgEnt {
                             commission_id: commission_bc_id,
                             eleve_id: harry.id,
                             motifs: COMMISSION_MOTIFS_BC_RENFORCE.into(),
-                            note_interne:
-                                "Seed labo BC-A — ré-ensure commission jour J (sans wipe absences)."
-                                    .into(),
+                            note_interne: "Seed labo BC-A — ré-ensure commission jour J (sans wipe absences)."
+                                .into(),
                             sanction_id: None,
                             incident_id: incident_harry,
                             signale_famille: true,
@@ -7234,11 +7478,18 @@ impl PgEnt {
             .list_commissions_for_actor(etab, role_cpe_commission_bd, jour)
             .await?;
         let dossiers_commission_harry_bd = self
-            .list_commissions_eleve_for_actor(etab, cpe.user_id, role_cpe_commission_bd, harry.id)
+            .list_commissions_eleve_for_actor(
+                etab,
+                cpe.user_id,
+                role_cpe_commission_bd,
+                harry.id,
+            )
             .await?;
-        let harry_commission_jour_bd = dossiers_commission_harry_bd
-            .iter()
-            .any(|d| commissions_jour_bd.iter().any(|c| c.id == d.commission_id));
+        let harry_commission_jour_bd = dossiers_commission_harry_bd.iter().any(|d| {
+            commissions_jour_bd
+                .iter()
+                .any(|c| c.id == d.commission_id)
+        });
         if !harry_commission_jour_bd {
             let commission_bd_id = if let Some(c) = commissions_jour_bd.first() {
                 c.id
@@ -7269,9 +7520,8 @@ impl PgEnt {
                             commission_id: commission_bd_id,
                             eleve_id: harry.id,
                             motifs: COMMISSION_MOTIFS_BD_RENFORCE.into(),
-                            note_interne:
-                                "Seed labo BD-A — ré-ensure commission jour J (sans wipe absences)."
-                                    .into(),
+                            note_interne: "Seed labo BD-A — ré-ensure commission jour J (sans wipe absences)."
+                                .into(),
                             sanction_id: None,
                             incident_id: incident_harry,
                             signale_famille: true,
@@ -7404,11 +7654,18 @@ impl PgEnt {
             .list_commissions_for_actor(etab, role_cpe_commission_be, jour)
             .await?;
         let dossiers_commission_harry_be = self
-            .list_commissions_eleve_for_actor(etab, cpe.user_id, role_cpe_commission_be, harry.id)
+            .list_commissions_eleve_for_actor(
+                etab,
+                cpe.user_id,
+                role_cpe_commission_be,
+                harry.id,
+            )
             .await?;
-        let harry_commission_jour_be = dossiers_commission_harry_be
-            .iter()
-            .any(|d| commissions_jour_be.iter().any(|c| c.id == d.commission_id));
+        let harry_commission_jour_be = dossiers_commission_harry_be.iter().any(|d| {
+            commissions_jour_be
+                .iter()
+                .any(|c| c.id == d.commission_id)
+        });
         if !harry_commission_jour_be {
             let commission_be_id = if let Some(c) = commissions_jour_be.first() {
                 c.id
@@ -7439,9 +7696,8 @@ impl PgEnt {
                             commission_id: commission_be_id,
                             eleve_id: harry.id,
                             motifs: COMMISSION_MOTIFS_BE_RENFORCE.into(),
-                            note_interne:
-                                "Seed labo BE-A — ré-ensure commission jour J (sans wipe absences)."
-                                    .into(),
+                            note_interne: "Seed labo BE-A — ré-ensure commission jour J (sans wipe absences)."
+                                .into(),
                             sanction_id: None,
                             incident_id: incident_harry,
                             signale_famille: true,
@@ -7486,7 +7742,10 @@ impl PgEnt {
             let carnet_cho_bf = self
                 .list_carnet_for_actor(etab, cpe.user_id, Role::Cpe.as_str(), cho.id)
                 .await?;
-            if !carnet_cho_bf.iter().any(|c| c.titre == CHO_CARNET_BF_TITRE) {
+            if !carnet_cho_bf
+                .iter()
+                .any(|c| c.titre == CHO_CARNET_BF_TITRE)
+            {
                 self.creer_carnet_entree(CreerCarnetEntree {
                     etablissement_id: etab,
                     eleve_id: cho.id,
@@ -7574,11 +7833,18 @@ impl PgEnt {
             .list_commissions_for_actor(etab, role_cpe_commission_bf, jour)
             .await?;
         let dossiers_commission_harry_bf = self
-            .list_commissions_eleve_for_actor(etab, cpe.user_id, role_cpe_commission_bf, harry.id)
+            .list_commissions_eleve_for_actor(
+                etab,
+                cpe.user_id,
+                role_cpe_commission_bf,
+                harry.id,
+            )
             .await?;
-        let harry_commission_jour_bf = dossiers_commission_harry_bf
-            .iter()
-            .any(|d| commissions_jour_bf.iter().any(|c| c.id == d.commission_id));
+        let harry_commission_jour_bf = dossiers_commission_harry_bf.iter().any(|d| {
+            commissions_jour_bf
+                .iter()
+                .any(|c| c.id == d.commission_id)
+        });
         if !harry_commission_jour_bf {
             let commission_bf_id = if let Some(c) = commissions_jour_bf.first() {
                 c.id
@@ -7609,9 +7875,8 @@ impl PgEnt {
                             commission_id: commission_bf_id,
                             eleve_id: harry.id,
                             motifs: COMMISSION_MOTIFS_BF_RENFORCE.into(),
-                            note_interne:
-                                "Seed labo BF-A — ré-ensure commission jour J (sans wipe absences)."
-                                    .into(),
+                            note_interne: "Seed labo BF-A — ré-ensure commission jour J (sans wipe absences)."
+                                .into(),
                             sanction_id: None,
                             incident_id: incident_harry,
                             signale_famille: true,
@@ -7747,11 +8012,18 @@ impl PgEnt {
             .list_commissions_for_actor(etab, role_cpe_commission_bg, jour)
             .await?;
         let dossiers_commission_harry_bg = self
-            .list_commissions_eleve_for_actor(etab, cpe.user_id, role_cpe_commission_bg, harry.id)
+            .list_commissions_eleve_for_actor(
+                etab,
+                cpe.user_id,
+                role_cpe_commission_bg,
+                harry.id,
+            )
             .await?;
-        let harry_commission_jour_bg = dossiers_commission_harry_bg
-            .iter()
-            .any(|d| commissions_jour_bg.iter().any(|c| c.id == d.commission_id));
+        let harry_commission_jour_bg = dossiers_commission_harry_bg.iter().any(|d| {
+            commissions_jour_bg
+                .iter()
+                .any(|c| c.id == d.commission_id)
+        });
         if !harry_commission_jour_bg {
             let commission_bg_id = if let Some(c) = commissions_jour_bg.first() {
                 c.id
@@ -7782,9 +8054,8 @@ impl PgEnt {
                             commission_id: commission_bg_id,
                             eleve_id: harry.id,
                             motifs: COMMISSION_MOTIFS_BG_RENFORCE.into(),
-                            note_interne:
-                                "Seed labo BG-A — ré-ensure commission jour J (sans wipe absences)."
-                                    .into(),
+                            note_interne: "Seed labo BG-A — ré-ensure commission jour J (sans wipe absences)."
+                                .into(),
                             sanction_id: None,
                             incident_id: incident_harry,
                             signale_famille: true,
@@ -7922,11 +8193,18 @@ impl PgEnt {
             .list_commissions_for_actor(etab, role_cpe_commission_bh, jour)
             .await?;
         let dossiers_commission_harry_bh = self
-            .list_commissions_eleve_for_actor(etab, cpe.user_id, role_cpe_commission_bh, harry.id)
+            .list_commissions_eleve_for_actor(
+                etab,
+                cpe.user_id,
+                role_cpe_commission_bh,
+                harry.id,
+            )
             .await?;
-        let harry_commission_jour_bh = dossiers_commission_harry_bh
-            .iter()
-            .any(|d| commissions_jour_bh.iter().any(|c| c.id == d.commission_id));
+        let harry_commission_jour_bh = dossiers_commission_harry_bh.iter().any(|d| {
+            commissions_jour_bh
+                .iter()
+                .any(|c| c.id == d.commission_id)
+        });
         if !harry_commission_jour_bh {
             let commission_bh_id = if let Some(c) = commissions_jour_bh.first() {
                 c.id
@@ -7957,9 +8235,8 @@ impl PgEnt {
                             commission_id: commission_bh_id,
                             eleve_id: harry.id,
                             motifs: COMMISSION_MOTIFS_BH_RENFORCE.into(),
-                            note_interne:
-                                "Seed labo BH-A — ré-ensure commission jour J (sans wipe absences)."
-                                    .into(),
+                            note_interne: "Seed labo BH-A — ré-ensure commission jour J (sans wipe absences)."
+                                .into(),
                             sanction_id: None,
                             incident_id: incident_harry,
                             signale_famille: true,
@@ -8098,11 +8375,18 @@ impl PgEnt {
             .list_commissions_for_actor(etab, role_cpe_commission_bi, jour)
             .await?;
         let dossiers_commission_harry_bi = self
-            .list_commissions_eleve_for_actor(etab, cpe.user_id, role_cpe_commission_bi, harry.id)
+            .list_commissions_eleve_for_actor(
+                etab,
+                cpe.user_id,
+                role_cpe_commission_bi,
+                harry.id,
+            )
             .await?;
-        let harry_commission_jour_bi = dossiers_commission_harry_bi
-            .iter()
-            .any(|d| commissions_jour_bi.iter().any(|c| c.id == d.commission_id));
+        let harry_commission_jour_bi = dossiers_commission_harry_bi.iter().any(|d| {
+            commissions_jour_bi
+                .iter()
+                .any(|c| c.id == d.commission_id)
+        });
         if !harry_commission_jour_bi {
             let commission_bi_id = if let Some(c) = commissions_jour_bi.first() {
                 c.id
@@ -8133,9 +8417,8 @@ impl PgEnt {
                             commission_id: commission_bi_id,
                             eleve_id: harry.id,
                             motifs: COMMISSION_MOTIFS_BI_RENFORCE.into(),
-                            note_interne:
-                                "Seed labo BI-A — ré-ensure commission jour J (sans wipe absences)."
-                                    .into(),
+                            note_interne: "Seed labo BI-A — ré-ensure commission jour J (sans wipe absences)."
+                                .into(),
                             sanction_id: None,
                             incident_id: incident_harry,
                             signale_famille: true,
@@ -8273,11 +8556,18 @@ impl PgEnt {
             .list_commissions_for_actor(etab, role_cpe_commission_bj, jour)
             .await?;
         let dossiers_commission_harry_bj = self
-            .list_commissions_eleve_for_actor(etab, cpe.user_id, role_cpe_commission_bj, harry.id)
+            .list_commissions_eleve_for_actor(
+                etab,
+                cpe.user_id,
+                role_cpe_commission_bj,
+                harry.id,
+            )
             .await?;
-        let harry_commission_jour_bj = dossiers_commission_harry_bj
-            .iter()
-            .any(|d| commissions_jour_bj.iter().any(|c| c.id == d.commission_id));
+        let harry_commission_jour_bj = dossiers_commission_harry_bj.iter().any(|d| {
+            commissions_jour_bj
+                .iter()
+                .any(|c| c.id == d.commission_id)
+        });
         if !harry_commission_jour_bj {
             let commission_bj_id = if let Some(c) = commissions_jour_bj.first() {
                 c.id
@@ -8308,9 +8598,8 @@ impl PgEnt {
                             commission_id: commission_bj_id,
                             eleve_id: harry.id,
                             motifs: COMMISSION_MOTIFS_BJ_RENFORCE.into(),
-                            note_interne:
-                                "Seed labo BJ-A — ré-ensure commission jour J (sans wipe absences)."
-                                    .into(),
+                            note_interne: "Seed labo BJ-A — ré-ensure commission jour J (sans wipe absences)."
+                                .into(),
                             sanction_id: None,
                             incident_id: incident_harry,
                             signale_famille: true,
@@ -8453,11 +8742,18 @@ impl PgEnt {
             .list_commissions_for_actor(etab, role_cpe_commission_bk, jour)
             .await?;
         let dossiers_commission_harry_bk = self
-            .list_commissions_eleve_for_actor(etab, cpe.user_id, role_cpe_commission_bk, harry.id)
+            .list_commissions_eleve_for_actor(
+                etab,
+                cpe.user_id,
+                role_cpe_commission_bk,
+                harry.id,
+            )
             .await?;
-        let harry_commission_jour_bk = dossiers_commission_harry_bk
-            .iter()
-            .any(|d| commissions_jour_bk.iter().any(|c| c.id == d.commission_id));
+        let harry_commission_jour_bk = dossiers_commission_harry_bk.iter().any(|d| {
+            commissions_jour_bk
+                .iter()
+                .any(|c| c.id == d.commission_id)
+        });
         if !harry_commission_jour_bk {
             let commission_bk_id = if let Some(c) = commissions_jour_bk.first() {
                 c.id
@@ -8488,9 +8784,8 @@ impl PgEnt {
                             commission_id: commission_bk_id,
                             eleve_id: harry.id,
                             motifs: COMMISSION_MOTIFS_BK_RENFORCE.into(),
-                            note_interne:
-                                "Seed labo BK-A — ré-ensure commission jour J (sans wipe absences)."
-                                    .into(),
+                            note_interne: "Seed labo BK-A — ré-ensure commission jour J (sans wipe absences)."
+                                .into(),
                             sanction_id: None,
                             incident_id: incident_harry,
                             signale_famille: true,
@@ -8559,7 +8854,10 @@ impl PgEnt {
             let carnet_ron_bl = self
                 .list_carnet_for_actor(etab, cpe.user_id, Role::Cpe.as_str(), ron.id)
                 .await?;
-            if !carnet_ron_bl.iter().any(|c| c.titre == RON_CARNET_BL_TITRE) {
+            if !carnet_ron_bl
+                .iter()
+                .any(|c| c.titre == RON_CARNET_BL_TITRE)
+            {
                 self.creer_carnet_entree(CreerCarnetEntree {
                     etablissement_id: etab,
                     eleve_id: ron.id,
@@ -8623,11 +8921,18 @@ impl PgEnt {
             .list_commissions_for_actor(etab, role_cpe_commission_bl, jour)
             .await?;
         let dossiers_commission_harry_bl = self
-            .list_commissions_eleve_for_actor(etab, cpe.user_id, role_cpe_commission_bl, harry.id)
+            .list_commissions_eleve_for_actor(
+                etab,
+                cpe.user_id,
+                role_cpe_commission_bl,
+                harry.id,
+            )
             .await?;
-        let harry_commission_jour_bl = dossiers_commission_harry_bl
-            .iter()
-            .any(|d| commissions_jour_bl.iter().any(|c| c.id == d.commission_id));
+        let harry_commission_jour_bl = dossiers_commission_harry_bl.iter().any(|d| {
+            commissions_jour_bl
+                .iter()
+                .any(|c| c.id == d.commission_id)
+        });
         if !harry_commission_jour_bl {
             let commission_bl_id = if let Some(c) = commissions_jour_bl.first() {
                 c.id
@@ -8658,9 +8963,8 @@ impl PgEnt {
                             commission_id: commission_bl_id,
                             eleve_id: harry.id,
                             motifs: COMMISSION_MOTIFS_BL_RENFORCE.into(),
-                            note_interne:
-                                "Seed labo BL-A — ré-ensure commission jour J (sans wipe absences)."
-                                    .into(),
+                            note_interne: "Seed labo BL-A — ré-ensure commission jour J (sans wipe absences)."
+                                .into(),
                             sanction_id: None,
                             incident_id: incident_harry,
                             signale_famille: true,
@@ -8731,7 +9035,10 @@ impl PgEnt {
             let carnet_cho_bm = self
                 .list_carnet_for_actor(etab, cpe.user_id, Role::Cpe.as_str(), cho.id)
                 .await?;
-            if !carnet_cho_bm.iter().any(|c| c.titre == CHO_CARNET_BM_TITRE) {
+            if !carnet_cho_bm
+                .iter()
+                .any(|c| c.titre == CHO_CARNET_BM_TITRE)
+            {
                 self.creer_carnet_entree(CreerCarnetEntree {
                     etablissement_id: etab,
                     eleve_id: cho.id,
@@ -8795,11 +9102,18 @@ impl PgEnt {
             .list_commissions_for_actor(etab, role_cpe_commission_bm, jour)
             .await?;
         let dossiers_commission_harry_bm = self
-            .list_commissions_eleve_for_actor(etab, cpe.user_id, role_cpe_commission_bm, harry.id)
+            .list_commissions_eleve_for_actor(
+                etab,
+                cpe.user_id,
+                role_cpe_commission_bm,
+                harry.id,
+            )
             .await?;
-        let harry_commission_jour_bm = dossiers_commission_harry_bm
-            .iter()
-            .any(|d| commissions_jour_bm.iter().any(|c| c.id == d.commission_id));
+        let harry_commission_jour_bm = dossiers_commission_harry_bm.iter().any(|d| {
+            commissions_jour_bm
+                .iter()
+                .any(|c| c.id == d.commission_id)
+        });
         if !harry_commission_jour_bm {
             let commission_bm_id = if let Some(c) = commissions_jour_bm.first() {
                 c.id
@@ -8830,9 +9144,8 @@ impl PgEnt {
                             commission_id: commission_bm_id,
                             eleve_id: harry.id,
                             motifs: COMMISSION_MOTIFS_BM_RENFORCE.into(),
-                            note_interne:
-                                "Seed labo BM-A — ré-ensure commission jour J (sans wipe absences)."
-                                    .into(),
+                            note_interne: "Seed labo BM-A — ré-ensure commission jour J (sans wipe absences)."
+                                .into(),
                             sanction_id: None,
                             incident_id: incident_harry,
                             signale_famille: true,
@@ -8966,11 +9279,18 @@ impl PgEnt {
             .list_commissions_for_actor(etab, role_cpe_commission_bn, jour)
             .await?;
         let dossiers_commission_harry_bn = self
-            .list_commissions_eleve_for_actor(etab, cpe.user_id, role_cpe_commission_bn, harry.id)
+            .list_commissions_eleve_for_actor(
+                etab,
+                cpe.user_id,
+                role_cpe_commission_bn,
+                harry.id,
+            )
             .await?;
-        let harry_commission_jour_bn = dossiers_commission_harry_bn
-            .iter()
-            .any(|d| commissions_jour_bn.iter().any(|c| c.id == d.commission_id));
+        let harry_commission_jour_bn = dossiers_commission_harry_bn.iter().any(|d| {
+            commissions_jour_bn
+                .iter()
+                .any(|c| c.id == d.commission_id)
+        });
         if !harry_commission_jour_bn {
             let commission_bn_id = if let Some(c) = commissions_jour_bn.first() {
                 c.id
@@ -9001,9 +9321,8 @@ impl PgEnt {
                             commission_id: commission_bn_id,
                             eleve_id: harry.id,
                             motifs: COMMISSION_MOTIFS_BN_RENFORCE.into(),
-                            note_interne:
-                                "Seed labo BN-A — ré-ensure commission jour J (sans wipe absences)."
-                                    .into(),
+                            note_interne: "Seed labo BN-A — ré-ensure commission jour J (sans wipe absences)."
+                                .into(),
                             sanction_id: None,
                             incident_id: incident_harry,
                             signale_famille: true,
@@ -9146,11 +9465,18 @@ impl PgEnt {
             .list_commissions_for_actor(etab, role_cpe_commission_bo, jour)
             .await?;
         let dossiers_commission_harry_bo = self
-            .list_commissions_eleve_for_actor(etab, cpe.user_id, role_cpe_commission_bo, harry.id)
+            .list_commissions_eleve_for_actor(
+                etab,
+                cpe.user_id,
+                role_cpe_commission_bo,
+                harry.id,
+            )
             .await?;
-        let harry_commission_jour_bo = dossiers_commission_harry_bo
-            .iter()
-            .any(|d| commissions_jour_bo.iter().any(|c| c.id == d.commission_id));
+        let harry_commission_jour_bo = dossiers_commission_harry_bo.iter().any(|d| {
+            commissions_jour_bo
+                .iter()
+                .any(|c| c.id == d.commission_id)
+        });
         if !harry_commission_jour_bo {
             let commission_bo_id = if let Some(c) = commissions_jour_bo.first() {
                 c.id
@@ -9181,9 +9507,8 @@ impl PgEnt {
                             commission_id: commission_bo_id,
                             eleve_id: harry.id,
                             motifs: COMMISSION_MOTIFS_BO_RENFORCE.into(),
-                            note_interne:
-                                "Seed labo BO-A — ré-ensure commission jour J (sans wipe absences)."
-                                    .into(),
+                            note_interne: "Seed labo BO-A — ré-ensure commission jour J (sans wipe absences)."
+                                .into(),
                             sanction_id: None,
                             incident_id: incident_harry,
                             signale_famille: true,
@@ -9321,11 +9646,18 @@ impl PgEnt {
             .list_commissions_for_actor(etab, role_cpe_commission_bp, jour)
             .await?;
         let dossiers_commission_harry_bp = self
-            .list_commissions_eleve_for_actor(etab, cpe.user_id, role_cpe_commission_bp, harry.id)
+            .list_commissions_eleve_for_actor(
+                etab,
+                cpe.user_id,
+                role_cpe_commission_bp,
+                harry.id,
+            )
             .await?;
-        let harry_commission_jour_bp = dossiers_commission_harry_bp
-            .iter()
-            .any(|d| commissions_jour_bp.iter().any(|c| c.id == d.commission_id));
+        let harry_commission_jour_bp = dossiers_commission_harry_bp.iter().any(|d| {
+            commissions_jour_bp
+                .iter()
+                .any(|c| c.id == d.commission_id)
+        });
         if !harry_commission_jour_bp {
             let commission_bp_id = if let Some(c) = commissions_jour_bp.first() {
                 c.id
@@ -9356,9 +9688,8 @@ impl PgEnt {
                             commission_id: commission_bp_id,
                             eleve_id: harry.id,
                             motifs: COMMISSION_MOTIFS_BP_RENFORCE.into(),
-                            note_interne:
-                                "Seed labo BP-A — ré-ensure commission jour J (sans wipe absences)."
-                                    .into(),
+                            note_interne: "Seed labo BP-A — ré-ensure commission jour J (sans wipe absences)."
+                                .into(),
                             sanction_id: None,
                             incident_id: incident_harry,
                             signale_famille: true,
@@ -9444,7 +9775,10 @@ impl PgEnt {
             let carnet_ron_bq = self
                 .list_carnet_for_actor(etab, cpe.user_id, Role::Cpe.as_str(), ron.id)
                 .await?;
-            if !carnet_ron_bq.iter().any(|c| c.titre == RON_CARNET_BQ_TITRE) {
+            if !carnet_ron_bq
+                .iter()
+                .any(|c| c.titre == RON_CARNET_BQ_TITRE)
+            {
                 self.creer_carnet_entree(CreerCarnetEntree {
                     etablissement_id: etab,
                     eleve_id: ron.id,
@@ -9489,11 +9823,18 @@ impl PgEnt {
             .list_commissions_for_actor(etab, role_cpe_commission_bq, jour)
             .await?;
         let dossiers_commission_harry_bq = self
-            .list_commissions_eleve_for_actor(etab, cpe.user_id, role_cpe_commission_bq, harry.id)
+            .list_commissions_eleve_for_actor(
+                etab,
+                cpe.user_id,
+                role_cpe_commission_bq,
+                harry.id,
+            )
             .await?;
-        let harry_commission_jour_bq = dossiers_commission_harry_bq
-            .iter()
-            .any(|d| commissions_jour_bq.iter().any(|c| c.id == d.commission_id));
+        let harry_commission_jour_bq = dossiers_commission_harry_bq.iter().any(|d| {
+            commissions_jour_bq
+                .iter()
+                .any(|c| c.id == d.commission_id)
+        });
         if !harry_commission_jour_bq {
             let commission_bq_id = if let Some(c) = commissions_jour_bq.first() {
                 c.id
@@ -9524,9 +9865,8 @@ impl PgEnt {
                             commission_id: commission_bq_id,
                             eleve_id: harry.id,
                             motifs: COMMISSION_MOTIFS_BQ_RENFORCE.into(),
-                            note_interne:
-                                "Seed labo BQ-A — ré-ensure commission jour J (sans wipe absences)."
-                                    .into(),
+                            note_interne: "Seed labo BQ-A — ré-ensure commission jour J (sans wipe absences)."
+                                .into(),
                             sanction_id: None,
                             incident_id: incident_harry,
                             signale_famille: true,
@@ -9597,7 +9937,10 @@ impl PgEnt {
             let carnet_cho_br = self
                 .list_carnet_for_actor(etab, cpe.user_id, Role::Cpe.as_str(), cho.id)
                 .await?;
-            if !carnet_cho_br.iter().any(|c| c.titre == CHO_CARNET_BR_TITRE) {
+            if !carnet_cho_br
+                .iter()
+                .any(|c| c.titre == CHO_CARNET_BR_TITRE)
+            {
                 self.creer_carnet_entree(CreerCarnetEntree {
                     etablissement_id: etab,
                     eleve_id: cho.id,
@@ -9666,11 +10009,18 @@ impl PgEnt {
             .list_commissions_for_actor(etab, role_cpe_commission_br, jour)
             .await?;
         let dossiers_commission_harry_br = self
-            .list_commissions_eleve_for_actor(etab, cpe.user_id, role_cpe_commission_br, harry.id)
+            .list_commissions_eleve_for_actor(
+                etab,
+                cpe.user_id,
+                role_cpe_commission_br,
+                harry.id,
+            )
             .await?;
-        let harry_commission_jour_br = dossiers_commission_harry_br
-            .iter()
-            .any(|d| commissions_jour_br.iter().any(|c| c.id == d.commission_id));
+        let harry_commission_jour_br = dossiers_commission_harry_br.iter().any(|d| {
+            commissions_jour_br
+                .iter()
+                .any(|c| c.id == d.commission_id)
+        });
         if !harry_commission_jour_br {
             let commission_br_id = if let Some(c) = commissions_jour_br.first() {
                 c.id
@@ -9701,9 +10051,8 @@ impl PgEnt {
                             commission_id: commission_br_id,
                             eleve_id: harry.id,
                             motifs: COMMISSION_MOTIFS_BR_RENFORCE.into(),
-                            note_interne:
-                                "Seed labo BR-A — ré-ensure commission jour J (sans wipe absences)."
-                                    .into(),
+                            note_interne: "Seed labo BR-A — ré-ensure commission jour J (sans wipe absences)."
+                                .into(),
                             sanction_id: None,
                             incident_id: incident_harry,
                             signale_famille: true,
@@ -9819,11 +10168,18 @@ impl PgEnt {
             .list_commissions_for_actor(etab, role_cpe_commission_bs, jour)
             .await?;
         let dossiers_commission_harry_bs = self
-            .list_commissions_eleve_for_actor(etab, cpe.user_id, role_cpe_commission_bs, harry.id)
+            .list_commissions_eleve_for_actor(
+                etab,
+                cpe.user_id,
+                role_cpe_commission_bs,
+                harry.id,
+            )
             .await?;
-        let harry_commission_jour_bs = dossiers_commission_harry_bs
-            .iter()
-            .any(|d| commissions_jour_bs.iter().any(|c| c.id == d.commission_id));
+        let harry_commission_jour_bs = dossiers_commission_harry_bs.iter().any(|d| {
+            commissions_jour_bs
+                .iter()
+                .any(|c| c.id == d.commission_id)
+        });
         if !harry_commission_jour_bs {
             let commission_bs_id = if let Some(c) = commissions_jour_bs.first() {
                 c.id
@@ -9975,11 +10331,18 @@ impl PgEnt {
             .list_commissions_for_actor(etab, role_cpe_commission_bt, jour)
             .await?;
         let dossiers_commission_harry_bt = self
-            .list_commissions_eleve_for_actor(etab, cpe.user_id, role_cpe_commission_bt, harry.id)
+            .list_commissions_eleve_for_actor(
+                etab,
+                cpe.user_id,
+                role_cpe_commission_bt,
+                harry.id,
+            )
             .await?;
-        let harry_commission_jour_bt = dossiers_commission_harry_bt
-            .iter()
-            .any(|d| commissions_jour_bt.iter().any(|c| c.id == d.commission_id));
+        let harry_commission_jour_bt = dossiers_commission_harry_bt.iter().any(|d| {
+            commissions_jour_bt
+                .iter()
+                .any(|c| c.id == d.commission_id)
+        });
         if !harry_commission_jour_bt {
             let commission_bt_id = if let Some(c) = commissions_jour_bt.first() {
                 c.id
@@ -10136,11 +10499,18 @@ impl PgEnt {
             .list_commissions_for_actor(etab, role_cpe_commission_bu, jour)
             .await?;
         let dossiers_commission_harry_bu = self
-            .list_commissions_eleve_for_actor(etab, cpe.user_id, role_cpe_commission_bu, harry.id)
+            .list_commissions_eleve_for_actor(
+                etab,
+                cpe.user_id,
+                role_cpe_commission_bu,
+                harry.id,
+            )
             .await?;
-        let harry_commission_jour_bu = dossiers_commission_harry_bu
-            .iter()
-            .any(|d| commissions_jour_bu.iter().any(|c| c.id == d.commission_id));
+        let harry_commission_jour_bu = dossiers_commission_harry_bu.iter().any(|d| {
+            commissions_jour_bu
+                .iter()
+                .any(|c| c.id == d.commission_id)
+        });
         if !harry_commission_jour_bu {
             let commission_bu_id = if let Some(c) = commissions_jour_bu.first() {
                 c.id
@@ -10285,11 +10655,18 @@ impl PgEnt {
             .list_commissions_for_actor(etab, role_cpe_commission_bv, jour)
             .await?;
         let dossiers_commission_harry_bv = self
-            .list_commissions_eleve_for_actor(etab, cpe.user_id, role_cpe_commission_bv, harry.id)
+            .list_commissions_eleve_for_actor(
+                etab,
+                cpe.user_id,
+                role_cpe_commission_bv,
+                harry.id,
+            )
             .await?;
-        let harry_commission_jour_bv = dossiers_commission_harry_bv
-            .iter()
-            .any(|d| commissions_jour_bv.iter().any(|c| c.id == d.commission_id));
+        let harry_commission_jour_bv = dossiers_commission_harry_bv.iter().any(|d| {
+            commissions_jour_bv
+                .iter()
+                .any(|c| c.id == d.commission_id)
+        });
         if !harry_commission_jour_bv {
             let commission_bv_id = if let Some(c) = commissions_jour_bv.first() {
                 c.id
@@ -10438,11 +10815,18 @@ impl PgEnt {
             .list_commissions_for_actor(etab, role_cpe_commission_bw, jour)
             .await?;
         let dossiers_commission_harry_bw = self
-            .list_commissions_eleve_for_actor(etab, cpe.user_id, role_cpe_commission_bw, harry.id)
+            .list_commissions_eleve_for_actor(
+                etab,
+                cpe.user_id,
+                role_cpe_commission_bw,
+                harry.id,
+            )
             .await?;
-        let harry_commission_jour_bw = dossiers_commission_harry_bw
-            .iter()
-            .any(|d| commissions_jour_bw.iter().any(|c| c.id == d.commission_id));
+        let harry_commission_jour_bw = dossiers_commission_harry_bw.iter().any(|d| {
+            commissions_jour_bw
+                .iter()
+                .any(|c| c.id == d.commission_id)
+        });
         if !harry_commission_jour_bw {
             let commission_bw_id = if let Some(c) = commissions_jour_bw.first() {
                 c.id
@@ -10590,11 +10974,18 @@ impl PgEnt {
             .list_commissions_for_actor(etab, role_cpe_commission_bx, jour)
             .await?;
         let dossiers_commission_harry_bx = self
-            .list_commissions_eleve_for_actor(etab, cpe.user_id, role_cpe_commission_bx, harry.id)
+            .list_commissions_eleve_for_actor(
+                etab,
+                cpe.user_id,
+                role_cpe_commission_bx,
+                harry.id,
+            )
             .await?;
-        let harry_commission_jour_bx = dossiers_commission_harry_bx
-            .iter()
-            .any(|d| commissions_jour_bx.iter().any(|c| c.id == d.commission_id));
+        let harry_commission_jour_bx = dossiers_commission_harry_bx.iter().any(|d| {
+            commissions_jour_bx
+                .iter()
+                .any(|c| c.id == d.commission_id)
+        });
         if !harry_commission_jour_bx {
             let commission_bx_id = if let Some(c) = commissions_jour_bx.first() {
                 c.id
@@ -10746,11 +11137,18 @@ impl PgEnt {
             .list_commissions_for_actor(etab, role_cpe_commission_by, jour)
             .await?;
         let dossiers_commission_harry_by = self
-            .list_commissions_eleve_for_actor(etab, cpe.user_id, role_cpe_commission_by, harry.id)
+            .list_commissions_eleve_for_actor(
+                etab,
+                cpe.user_id,
+                role_cpe_commission_by,
+                harry.id,
+            )
             .await?;
-        let harry_commission_jour_by = dossiers_commission_harry_by
-            .iter()
-            .any(|d| commissions_jour_by.iter().any(|c| c.id == d.commission_id));
+        let harry_commission_jour_by = dossiers_commission_harry_by.iter().any(|d| {
+            commissions_jour_by
+                .iter()
+                .any(|c| c.id == d.commission_id)
+        });
         if !harry_commission_jour_by {
             let commission_by_id = if let Some(c) = commissions_jour_by.first() {
                 c.id
@@ -10902,11 +11300,18 @@ impl PgEnt {
             .list_commissions_for_actor(etab, role_cpe_commission_bz, jour)
             .await?;
         let dossiers_commission_harry_bz = self
-            .list_commissions_eleve_for_actor(etab, cpe.user_id, role_cpe_commission_bz, harry.id)
+            .list_commissions_eleve_for_actor(
+                etab,
+                cpe.user_id,
+                role_cpe_commission_bz,
+                harry.id,
+            )
             .await?;
-        let harry_commission_jour_bz = dossiers_commission_harry_bz
-            .iter()
-            .any(|d| commissions_jour_bz.iter().any(|c| c.id == d.commission_id));
+        let harry_commission_jour_bz = dossiers_commission_harry_bz.iter().any(|d| {
+            commissions_jour_bz
+                .iter()
+                .any(|c| c.id == d.commission_id)
+        });
         if !harry_commission_jour_bz {
             let commission_bz_id = if let Some(c) = commissions_jour_bz.first() {
                 c.id
@@ -11051,11 +11456,18 @@ impl PgEnt {
             .list_commissions_for_actor(etab, role_cpe_commission_ca, jour)
             .await?;
         let dossiers_commission_harry_ca = self
-            .list_commissions_eleve_for_actor(etab, cpe.user_id, role_cpe_commission_ca, harry.id)
+            .list_commissions_eleve_for_actor(
+                etab,
+                cpe.user_id,
+                role_cpe_commission_ca,
+                harry.id,
+            )
             .await?;
-        let harry_commission_jour_ca = dossiers_commission_harry_ca
-            .iter()
-            .any(|d| commissions_jour_ca.iter().any(|c| c.id == d.commission_id));
+        let harry_commission_jour_ca = dossiers_commission_harry_ca.iter().any(|d| {
+            commissions_jour_ca
+                .iter()
+                .any(|c| c.id == d.commission_id)
+        });
         if !harry_commission_jour_ca {
             let commission_ca_id = if let Some(c) = commissions_jour_ca.first() {
                 c.id
@@ -11204,11 +11616,18 @@ impl PgEnt {
             .list_commissions_for_actor(etab, role_cpe_commission_cb, jour)
             .await?;
         let dossiers_commission_harry_cb = self
-            .list_commissions_eleve_for_actor(etab, cpe.user_id, role_cpe_commission_cb, harry.id)
+            .list_commissions_eleve_for_actor(
+                etab,
+                cpe.user_id,
+                role_cpe_commission_cb,
+                harry.id,
+            )
             .await?;
-        let harry_commission_jour_cb = dossiers_commission_harry_cb
-            .iter()
-            .any(|d| commissions_jour_cb.iter().any(|c| c.id == d.commission_id));
+        let harry_commission_jour_cb = dossiers_commission_harry_cb.iter().any(|d| {
+            commissions_jour_cb
+                .iter()
+                .any(|c| c.id == d.commission_id)
+        });
         if !harry_commission_jour_cb {
             let commission_cb_id = if let Some(c) = commissions_jour_cb.first() {
                 c.id
@@ -11356,11 +11775,18 @@ impl PgEnt {
             .list_commissions_for_actor(etab, role_cpe_commission_cc, jour)
             .await?;
         let dossiers_commission_harry_cc = self
-            .list_commissions_eleve_for_actor(etab, cpe.user_id, role_cpe_commission_cc, harry.id)
+            .list_commissions_eleve_for_actor(
+                etab,
+                cpe.user_id,
+                role_cpe_commission_cc,
+                harry.id,
+            )
             .await?;
-        let harry_commission_jour_cc = dossiers_commission_harry_cc
-            .iter()
-            .any(|d| commissions_jour_cc.iter().any(|c| c.id == d.commission_id));
+        let harry_commission_jour_cc = dossiers_commission_harry_cc.iter().any(|d| {
+            commissions_jour_cc
+                .iter()
+                .any(|c| c.id == d.commission_id)
+        });
         if !harry_commission_jour_cc {
             let commission_cc_id = if let Some(c) = commissions_jour_cc.first() {
                 c.id
@@ -11512,11 +11938,18 @@ impl PgEnt {
             .list_commissions_for_actor(etab, role_cpe_commission_cd, jour)
             .await?;
         let dossiers_commission_harry_cd = self
-            .list_commissions_eleve_for_actor(etab, cpe.user_id, role_cpe_commission_cd, harry.id)
+            .list_commissions_eleve_for_actor(
+                etab,
+                cpe.user_id,
+                role_cpe_commission_cd,
+                harry.id,
+            )
             .await?;
-        let harry_commission_jour_cd = dossiers_commission_harry_cd
-            .iter()
-            .any(|d| commissions_jour_cd.iter().any(|c| c.id == d.commission_id));
+        let harry_commission_jour_cd = dossiers_commission_harry_cd.iter().any(|d| {
+            commissions_jour_cd
+                .iter()
+                .any(|c| c.id == d.commission_id)
+        });
         if !harry_commission_jour_cd {
             let commission_cd_id = if let Some(c) = commissions_jour_cd.first() {
                 c.id
@@ -11668,11 +12101,18 @@ impl PgEnt {
             .list_commissions_for_actor(etab, role_cpe_commission_ce, jour)
             .await?;
         let dossiers_commission_harry_ce = self
-            .list_commissions_eleve_for_actor(etab, cpe.user_id, role_cpe_commission_ce, harry.id)
+            .list_commissions_eleve_for_actor(
+                etab,
+                cpe.user_id,
+                role_cpe_commission_ce,
+                harry.id,
+            )
             .await?;
-        let harry_commission_jour_ce = dossiers_commission_harry_ce
-            .iter()
-            .any(|d| commissions_jour_ce.iter().any(|c| c.id == d.commission_id));
+        let harry_commission_jour_ce = dossiers_commission_harry_ce.iter().any(|d| {
+            commissions_jour_ce
+                .iter()
+                .any(|c| c.id == d.commission_id)
+        });
         if !harry_commission_jour_ce {
             let commission_ce_id = if let Some(c) = commissions_jour_ce.first() {
                 c.id
@@ -11828,11 +12268,18 @@ impl PgEnt {
             .list_commissions_for_actor(etab, role_cpe_commission_cf, jour)
             .await?;
         let dossiers_commission_harry_cf = self
-            .list_commissions_eleve_for_actor(etab, cpe.user_id, role_cpe_commission_cf, harry.id)
+            .list_commissions_eleve_for_actor(
+                etab,
+                cpe.user_id,
+                role_cpe_commission_cf,
+                harry.id,
+            )
             .await?;
-        let harry_commission_jour_cf = dossiers_commission_harry_cf
-            .iter()
-            .any(|d| commissions_jour_cf.iter().any(|c| c.id == d.commission_id));
+        let harry_commission_jour_cf = dossiers_commission_harry_cf.iter().any(|d| {
+            commissions_jour_cf
+                .iter()
+                .any(|c| c.id == d.commission_id)
+        });
         if !harry_commission_jour_cf {
             let commission_cf_id = if let Some(c) = commissions_jour_cf.first() {
                 c.id
@@ -11879,11 +12326,16 @@ impl PgEnt {
         // carnet Seamus (famille) ; ré-ensure commission Harry jour J (sans absence jour J, garde abs=1 com=1).
         if let Some(luna) = labo_eleve_prenom(eleves, "Luna") {
             const LUNA_NOTE_CG_LIB: &str = "Luna CG-A";
-            if !self.notes_for_eleve(etab, luna.id).await?.iter().any(|n| {
-                n.libelle
-                    .as_deref()
-                    .is_some_and(|l| l.contains(LUNA_NOTE_CG_LIB))
-            }) {
+            if !self
+                .notes_for_eleve(etab, luna.id)
+                .await?
+                .iter()
+                .any(|n| {
+                    n.libelle
+                        .as_deref()
+                        .is_some_and(|l| l.contains(LUNA_NOTE_CG_LIB))
+                })
+            {
                 self.saisir_note(SaisirNote {
                     etablissement_id: etab,
                     eleve_id: luna.id,
@@ -11934,7 +12386,10 @@ impl PgEnt {
             let carnet_cho_cg = self
                 .list_carnet_for_actor(etab, cpe.user_id, Role::Cpe.as_str(), cho.id)
                 .await?;
-            if !carnet_cho_cg.iter().any(|c| c.titre == CHO_CARNET_CG_TITRE) {
+            if !carnet_cho_cg
+                .iter()
+                .any(|c| c.titre == CHO_CARNET_CG_TITRE)
+            {
                 self.creer_carnet_entree(CreerCarnetEntree {
                     etablissement_id: etab,
                     eleve_id: cho.id,
@@ -11980,11 +12435,18 @@ impl PgEnt {
             .list_commissions_for_actor(etab, role_cpe_commission_cg, jour)
             .await?;
         let dossiers_commission_harry_cg = self
-            .list_commissions_eleve_for_actor(etab, cpe.user_id, role_cpe_commission_cg, harry.id)
+            .list_commissions_eleve_for_actor(
+                etab,
+                cpe.user_id,
+                role_cpe_commission_cg,
+                harry.id,
+            )
             .await?;
-        let harry_commission_jour_cg = dossiers_commission_harry_cg
-            .iter()
-            .any(|d| commissions_jour_cg.iter().any(|c| c.id == d.commission_id));
+        let harry_commission_jour_cg = dossiers_commission_harry_cg.iter().any(|d| {
+            commissions_jour_cg
+                .iter()
+                .any(|c| c.id == d.commission_id)
+        });
         if !harry_commission_jour_cg {
             let commission_cg_id = if let Some(c) = commissions_jour_cg.first() {
                 c.id
@@ -12030,11 +12492,16 @@ impl PgEnt {
         // --- Bot CH-A lot CH (zone exclusive CH-A) : note Harry, devoir Draco, carnet Ron (famille),
         // carnet Hermione (famille) ; ré-ensure commission Harry jour J (sans absence jour J, garde abs=1 com=1).
         const HARRY_NOTE_CH_LIB: &str = "Harry CH-A";
-        if !self.notes_for_eleve(etab, harry.id).await?.iter().any(|n| {
-            n.libelle
-                .as_deref()
-                .is_some_and(|l| l.contains(HARRY_NOTE_CH_LIB))
-        }) {
+        if !self
+            .notes_for_eleve(etab, harry.id)
+            .await?
+            .iter()
+            .any(|n| {
+                n.libelle
+                    .as_deref()
+                    .is_some_and(|l| l.contains(HARRY_NOTE_CH_LIB))
+            })
+        {
             self.saisir_note(SaisirNote {
                 etablissement_id: etab,
                 eleve_id: harry.id,
@@ -12128,11 +12595,18 @@ impl PgEnt {
             .list_commissions_for_actor(etab, role_cpe_commission_ch, jour)
             .await?;
         let dossiers_commission_harry_ch = self
-            .list_commissions_eleve_for_actor(etab, cpe.user_id, role_cpe_commission_ch, harry.id)
+            .list_commissions_eleve_for_actor(
+                etab,
+                cpe.user_id,
+                role_cpe_commission_ch,
+                harry.id,
+            )
             .await?;
-        let harry_commission_jour_ch = dossiers_commission_harry_ch
-            .iter()
-            .any(|d| commissions_jour_ch.iter().any(|c| c.id == d.commission_id));
+        let harry_commission_jour_ch = dossiers_commission_harry_ch.iter().any(|d| {
+            commissions_jour_ch
+                .iter()
+                .any(|c| c.id == d.commission_id)
+        });
         if !harry_commission_jour_ch {
             let commission_ch_id = if let Some(c) = commissions_jour_ch.first() {
                 c.id
@@ -12288,11 +12762,18 @@ impl PgEnt {
             .list_commissions_for_actor(etab, role_cpe_commission_ci, jour)
             .await?;
         let dossiers_commission_harry_ci = self
-            .list_commissions_eleve_for_actor(etab, cpe.user_id, role_cpe_commission_ci, harry.id)
+            .list_commissions_eleve_for_actor(
+                etab,
+                cpe.user_id,
+                role_cpe_commission_ci,
+                harry.id,
+            )
             .await?;
-        let harry_commission_jour_ci = dossiers_commission_harry_ci
-            .iter()
-            .any(|d| commissions_jour_ci.iter().any(|c| c.id == d.commission_id));
+        let harry_commission_jour_ci = dossiers_commission_harry_ci.iter().any(|d| {
+            commissions_jour_ci
+                .iter()
+                .any(|c| c.id == d.commission_id)
+        });
         if !harry_commission_jour_ci {
             let commission_ci_id = if let Some(c) = commissions_jour_ci.first() {
                 c.id
@@ -12339,11 +12820,16 @@ impl PgEnt {
         // carnet Ron (famille) ; ré-ensure commission Harry jour J (sans absence jour J, garde abs=1 com=1).
         if let Some(cho) = labo_eleve_prenom(eleves, "Cho") {
             const CHO_NOTE_CJ_LIB: &str = "Cho CJ-A";
-            if !self.notes_for_eleve(etab, cho.id).await?.iter().any(|n| {
-                n.libelle
-                    .as_deref()
-                    .is_some_and(|l| l.contains(CHO_NOTE_CJ_LIB))
-            }) {
+            if !self
+                .notes_for_eleve(etab, cho.id)
+                .await?
+                .iter()
+                .any(|n| {
+                    n.libelle
+                        .as_deref()
+                        .is_some_and(|l| l.contains(CHO_NOTE_CJ_LIB))
+                })
+            {
                 self.saisir_note(SaisirNote {
                     etablissement_id: etab,
                     eleve_id: cho.id,
@@ -12418,7 +12904,10 @@ impl PgEnt {
             let carnet_ron_cj = self
                 .list_carnet_for_actor(etab, cpe.user_id, Role::Cpe.as_str(), ron.id)
                 .await?;
-            if !carnet_ron_cj.iter().any(|c| c.titre == RON_CARNET_CJ_TITRE) {
+            if !carnet_ron_cj
+                .iter()
+                .any(|c| c.titre == RON_CARNET_CJ_TITRE)
+            {
                 self.creer_carnet_entree(CreerCarnetEntree {
                     etablissement_id: etab,
                     eleve_id: ron.id,
@@ -12440,11 +12929,18 @@ impl PgEnt {
             .list_commissions_for_actor(etab, role_cpe_commission_cj, jour)
             .await?;
         let dossiers_commission_harry_cj = self
-            .list_commissions_eleve_for_actor(etab, cpe.user_id, role_cpe_commission_cj, harry.id)
+            .list_commissions_eleve_for_actor(
+                etab,
+                cpe.user_id,
+                role_cpe_commission_cj,
+                harry.id,
+            )
             .await?;
-        let harry_commission_jour_cj = dossiers_commission_harry_cj
-            .iter()
-            .any(|d| commissions_jour_cj.iter().any(|c| c.id == d.commission_id));
+        let harry_commission_jour_cj = dossiers_commission_harry_cj.iter().any(|d| {
+            commissions_jour_cj
+                .iter()
+                .any(|c| c.id == d.commission_id)
+        });
         if !harry_commission_jour_cj {
             let commission_cj_id = if let Some(c) = commissions_jour_cj.first() {
                 c.id
@@ -12490,11 +12986,16 @@ impl PgEnt {
         // --- Bot CK-A lot CK (zone exclusive CK-A) : note Draco, devoir Harry, carnet Neville (famille),
         // carnet Cedric (famille) ; ré-ensure commission Harry jour J (sans absence jour J, garde abs=1 com=1).
         const DRACO_NOTE_CK_LIB: &str = "Draco CK-A";
-        if !self.notes_for_eleve(etab, draco.id).await?.iter().any(|n| {
-            n.libelle
-                .as_deref()
-                .is_some_and(|l| l.contains(DRACO_NOTE_CK_LIB))
-        }) {
+        if !self
+            .notes_for_eleve(etab, draco.id)
+            .await?
+            .iter()
+            .any(|n| {
+                n.libelle
+                    .as_deref()
+                    .is_some_and(|l| l.contains(DRACO_NOTE_CK_LIB))
+            })
+        {
             self.saisir_note(SaisirNote {
                 etablissement_id: etab,
                 eleve_id: draco.id,
@@ -12591,11 +13092,18 @@ impl PgEnt {
             .list_commissions_for_actor(etab, role_cpe_commission_ck, jour)
             .await?;
         let dossiers_commission_harry_ck = self
-            .list_commissions_eleve_for_actor(etab, cpe.user_id, role_cpe_commission_ck, harry.id)
+            .list_commissions_eleve_for_actor(
+                etab,
+                cpe.user_id,
+                role_cpe_commission_ck,
+                harry.id,
+            )
             .await?;
-        let harry_commission_jour_ck = dossiers_commission_harry_ck
-            .iter()
-            .any(|d| commissions_jour_ck.iter().any(|c| c.id == d.commission_id));
+        let harry_commission_jour_ck = dossiers_commission_harry_ck.iter().any(|d| {
+            commissions_jour_ck
+                .iter()
+                .any(|c| c.id == d.commission_id)
+        });
         if !harry_commission_jour_ck {
             let commission_ck_id = if let Some(c) = commissions_jour_ck.first() {
                 c.id
@@ -12642,11 +13150,16 @@ impl PgEnt {
         // carnet Seamus (famille) ; ré-ensure commission Harry jour J (sans absence jour J, garde abs=1 com=1).
         if let Some(ginny) = labo_eleve_prenom(eleves, "Ginny") {
             const GINNY_NOTE_CL_LIB: &str = "Ginny CL-A";
-            if !self.notes_for_eleve(etab, ginny.id).await?.iter().any(|n| {
-                n.libelle
-                    .as_deref()
-                    .is_some_and(|l| l.contains(GINNY_NOTE_CL_LIB))
-            }) {
+            if !self
+                .notes_for_eleve(etab, ginny.id)
+                .await?
+                .iter()
+                .any(|n| {
+                    n.libelle
+                        .as_deref()
+                        .is_some_and(|l| l.contains(GINNY_NOTE_CL_LIB))
+                })
+            {
                 self.saisir_note(SaisirNote {
                     etablissement_id: etab,
                     eleve_id: ginny.id,
@@ -12697,7 +13210,10 @@ impl PgEnt {
             let carnet_cho_cl = self
                 .list_carnet_for_actor(etab, cpe.user_id, Role::Cpe.as_str(), cho.id)
                 .await?;
-            if !carnet_cho_cl.iter().any(|c| c.titre == CHO_CARNET_CL_TITRE) {
+            if !carnet_cho_cl
+                .iter()
+                .any(|c| c.titre == CHO_CARNET_CL_TITRE)
+            {
                 self.creer_carnet_entree(CreerCarnetEntree {
                     etablissement_id: etab,
                     eleve_id: cho.id,
@@ -12743,11 +13259,18 @@ impl PgEnt {
             .list_commissions_for_actor(etab, role_cpe_commission_cl, jour)
             .await?;
         let dossiers_commission_harry_cl = self
-            .list_commissions_eleve_for_actor(etab, cpe.user_id, role_cpe_commission_cl, harry.id)
+            .list_commissions_eleve_for_actor(
+                etab,
+                cpe.user_id,
+                role_cpe_commission_cl,
+                harry.id,
+            )
             .await?;
-        let harry_commission_jour_cl = dossiers_commission_harry_cl
-            .iter()
-            .any(|d| commissions_jour_cl.iter().any(|c| c.id == d.commission_id));
+        let harry_commission_jour_cl = dossiers_commission_harry_cl.iter().any(|d| {
+            commissions_jour_cl
+                .iter()
+                .any(|c| c.id == d.commission_id)
+        });
         if !harry_commission_jour_cl {
             let commission_cl_id = if let Some(c) = commissions_jour_cl.first() {
                 c.id
@@ -12901,11 +13424,18 @@ impl PgEnt {
             .list_commissions_for_actor(etab, role_cpe_commission_cm, jour)
             .await?;
         let dossiers_commission_harry_cm = self
-            .list_commissions_eleve_for_actor(etab, cpe.user_id, role_cpe_commission_cm, harry.id)
+            .list_commissions_eleve_for_actor(
+                etab,
+                cpe.user_id,
+                role_cpe_commission_cm,
+                harry.id,
+            )
             .await?;
-        let harry_commission_jour_cm = dossiers_commission_harry_cm
-            .iter()
-            .any(|d| commissions_jour_cm.iter().any(|c| c.id == d.commission_id));
+        let harry_commission_jour_cm = dossiers_commission_harry_cm.iter().any(|d| {
+            commissions_jour_cm
+                .iter()
+                .any(|c| c.id == d.commission_id)
+        });
         if !harry_commission_jour_cm {
             let commission_cm_id = if let Some(c) = commissions_jour_cm.first() {
                 c.id
@@ -13061,11 +13591,18 @@ impl PgEnt {
             .list_commissions_for_actor(etab, role_cpe_commission_cn, jour)
             .await?;
         let dossiers_commission_harry_cn = self
-            .list_commissions_eleve_for_actor(etab, cpe.user_id, role_cpe_commission_cn, harry.id)
+            .list_commissions_eleve_for_actor(
+                etab,
+                cpe.user_id,
+                role_cpe_commission_cn,
+                harry.id,
+            )
             .await?;
-        let harry_commission_jour_cn = dossiers_commission_harry_cn
-            .iter()
-            .any(|d| commissions_jour_cn.iter().any(|c| c.id == d.commission_id));
+        let harry_commission_jour_cn = dossiers_commission_harry_cn.iter().any(|d| {
+            commissions_jour_cn
+                .iter()
+                .any(|c| c.id == d.commission_id)
+        });
         if !harry_commission_jour_cn {
             let commission_cn_id = if let Some(c) = commissions_jour_cn.first() {
                 c.id
@@ -13112,11 +13649,16 @@ impl PgEnt {
         // carnet Ron (famille) ; ré-ensure commission Harry jour J (sans absence jour J, garde abs=1 com=1).
         if let Some(cho) = labo_eleve_prenom(eleves, "Cho") {
             const CHO_NOTE_CO_LIB: &str = "Cho CO-A";
-            if !self.notes_for_eleve(etab, cho.id).await?.iter().any(|n| {
-                n.libelle
-                    .as_deref()
-                    .is_some_and(|l| l.contains(CHO_NOTE_CO_LIB))
-            }) {
+            if !self
+                .notes_for_eleve(etab, cho.id)
+                .await?
+                .iter()
+                .any(|n| {
+                    n.libelle
+                        .as_deref()
+                        .is_some_and(|l| l.contains(CHO_NOTE_CO_LIB))
+                })
+            {
                 self.saisir_note(SaisirNote {
                     etablissement_id: etab,
                     eleve_id: cho.id,
@@ -13191,7 +13733,10 @@ impl PgEnt {
             let carnet_ron_co = self
                 .list_carnet_for_actor(etab, cpe.user_id, Role::Cpe.as_str(), ron.id)
                 .await?;
-            if !carnet_ron_co.iter().any(|c| c.titre == RON_CARNET_CO_TITRE) {
+            if !carnet_ron_co
+                .iter()
+                .any(|c| c.titre == RON_CARNET_CO_TITRE)
+            {
                 self.creer_carnet_entree(CreerCarnetEntree {
                     etablissement_id: etab,
                     eleve_id: ron.id,
@@ -13213,11 +13758,18 @@ impl PgEnt {
             .list_commissions_for_actor(etab, role_cpe_commission_co, jour)
             .await?;
         let dossiers_commission_harry_co = self
-            .list_commissions_eleve_for_actor(etab, cpe.user_id, role_cpe_commission_co, harry.id)
+            .list_commissions_eleve_for_actor(
+                etab,
+                cpe.user_id,
+                role_cpe_commission_co,
+                harry.id,
+            )
             .await?;
-        let harry_commission_jour_co = dossiers_commission_harry_co
-            .iter()
-            .any(|d| commissions_jour_co.iter().any(|c| c.id == d.commission_id));
+        let harry_commission_jour_co = dossiers_commission_harry_co.iter().any(|d| {
+            commissions_jour_co
+                .iter()
+                .any(|c| c.id == d.commission_id)
+        });
         if !harry_commission_jour_co {
             let commission_co_id = if let Some(c) = commissions_jour_co.first() {
                 c.id
@@ -13298,15 +13850,8 @@ impl PgEnt {
         date_fin: NaiveDate,
         actor_user_id: &str,
     ) -> Result<domain_eleve::NotePeriode, EntDbError> {
-        self.ensure_note_periode_lab(
-            etab,
-            "T1",
-            "Trimestre 1",
-            date_debut,
-            date_fin,
-            actor_user_id,
-        )
-        .await
+        self.ensure_note_periode_lab(etab, "T1", "Trimestre 1", date_debut, date_fin, actor_user_id)
+            .await
     }
 
     async fn ensure_note_periode_lab(
@@ -13373,9 +13918,7 @@ impl PgEnt {
 }
 
 fn labo_eleve_prenom<'a>(eleves: &'a [LaboEleve], prenom: &str) -> Option<&'a LaboEleve> {
-    eleves
-        .iter()
-        .find(|e| e.prenom.eq_ignore_ascii_case(prenom))
+    eleves.iter().find(|e| e.prenom.eq_ignore_ascii_case(prenom))
 }
 
 /// Lundi de la semaine calendaire du jour (ISO).
@@ -13384,14 +13927,13 @@ fn debut_semaine_lundi(jour: NaiveDate) -> NaiveDate {
 }
 
 /// PDF minimal valide pour justificatif d'absence seed.
-const PDF_JUSTIF_MINIMAL: &[u8] =
-    b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n";
+const PDF_JUSTIF_MINIMAL: &[u8] = b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n";
 
 /// PNG 1×1 px (trombi seed).
 const LABO_PNG_1X1: &[u8] = &[
-    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
-    0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x02, 0x00, 0x00, 0x00, 0x90, 0x77, 0x53,
-    0xde, 0x00, 0x00, 0x00, 0x0c, 0x49, 0x44, 0x41, 0x54, 0x08, 0xd7, 0x63, 0xf8, 0xcf, 0xc0, 0x00,
-    0x00, 0x00, 0x03, 0x00, 0x01, 0x00, 0x05, 0xfe, 0xd4, 0xef, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45,
-    0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44,
+    0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x02, 0x00, 0x00, 0x00, 0x90,
+    0x77, 0x53, 0xde, 0x00, 0x00, 0x00, 0x0c, 0x49, 0x44, 0x41, 0x54, 0x08, 0xd7, 0x63, 0xf8,
+    0xcf, 0xc0, 0x00, 0x00, 0x00, 0x03, 0x00, 0x01, 0x00, 0x05, 0xfe, 0xd4, 0xef, 0x00, 0x00,
+    0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
 ];

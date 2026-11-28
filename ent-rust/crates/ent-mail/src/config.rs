@@ -27,8 +27,12 @@ pub enum SmtpConfigError {
 
 impl SmtpConfig {
     pub fn from_env() -> Result<Self, SmtpConfigError> {
-        let from = first_nonempty(&["MAILER_EMAIL", "TRAVEL_INBOUND_EMAIL", "SMTP_USER"])
-            .ok_or(SmtpConfigError::MissingFrom)?;
+        let from = first_nonempty(&[
+            "MAILER_EMAIL",
+            "TRAVEL_INBOUND_EMAIL",
+            "SMTP_USER",
+        ])
+        .ok_or(SmtpConfigError::MissingFrom)?;
 
         let smtp_host = first_nonempty(&["MAILER_SMTP_HOST", "SMTP_HOST"]);
         let smtp_user = first_nonempty(&["MAILER_SMTP_USER", "SMTP_USER"]);
@@ -41,11 +45,7 @@ impl SmtpConfig {
             if !host.is_empty() && !auth_user.is_empty() && !pass.is_empty() {
                 let port = parse_port(
                     first_nonempty(&["MAILER_SMTP_PORT", "SMTP_PORT"]).as_deref(),
-                    if is_tem_host(&host) {
-                        587
-                    } else {
-                        default_port_for_host(&host, &from)
-                    },
+                    if is_tem_host(&host) { 587 } else { default_port_for_host(&host, &from) },
                 );
                 let secure = parse_secure(
                     first_nonempty(&["MAILER_SMTP_SECURE", "SMTP_SECURE"]).as_deref(),

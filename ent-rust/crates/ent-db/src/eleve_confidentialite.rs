@@ -53,9 +53,7 @@ pub(crate) fn invalide(e: ErreurProtection) -> EntDbError {
         ErreurProtection::PeriodeInvalide => "période de la mesure invalide",
         ErreurProtection::MotifPhotoInconnu => "motif de photo inconnu",
         ErreurProtection::UsageInconnu => "usage de coordonnée inconnu",
-        ErreurProtection::UsageIncompatible => {
-            "cet usage n'est pas possible pour ce type de coordonnée"
-        }
+        ErreurProtection::UsageIncompatible => "cet usage n'est pas possible pour ce type de coordonnée",
         ErreurProtection::TypeInconnu => "type de coordonnée inconnu",
         ErreurProtection::MotifCoordonneeInconnu => "motif de coordonnée inconnu",
     })
@@ -177,16 +175,8 @@ pub(crate) async fn journaliser_tx(
 }
 
 impl PgEnt {
-    async fn exiger_droit_confidentialite(
-        &self,
-        etab: Uuid,
-        acteur: Uuid,
-        role: &str,
-    ) -> Result<(), EntDbError> {
-        if self
-            .a_action_etablissement(etab, acteur, role, Action::ElevesConfidentielGerer)
-            .await?
-        {
+    async fn exiger_droit_confidentialite(&self, etab: Uuid, acteur: Uuid, role: &str) -> Result<(), EntDbError> {
+        if self.a_action_etablissement(etab, acteur, role, Action::ElevesConfidentielGerer).await? {
             Ok(())
         } else {
             Err(EntDbError::Forbidden)
@@ -210,18 +200,12 @@ impl PgEnt {
         .await?;
         match r {
             None => Err(DomainError::NotFound.into()),
-            Some((Some(_),)) => Err(EntDbError::ConflitDossier(
-                "cette fiche a été fusionnée dans une autre",
-            )),
+            Some((Some(_),)) => Err(EntDbError::ConflitDossier("cette fiche a été fusionnée dans une autre")),
             Some((None,)) => Ok(()),
         }
     }
 
-    async fn jour_a(
-        tx: &mut PgConnection,
-        etab: Uuid,
-        instant: DateTime<Utc>,
-    ) -> Result<NaiveDate, EntDbError> {
+    async fn jour_a(tx: &mut PgConnection, etab: Uuid, instant: DateTime<Utc>) -> Result<NaiveDate, EntDbError> {
         Ok(sqlx::query_scalar("SELECT ent_aujourdhui_etab($1, $2)")
             .bind(etab)
             .bind(instant)
@@ -353,14 +337,12 @@ impl PgEnt {
         maintenant: DateTime<Utc>,
     ) -> Result<MesureConfidentialiteVue, EntDbError> {
         let (etab, eleve, acteur) = (cmd.etablissement_id, cmd.eleve_id, cmd.acteur);
-        self.exiger_droit_confidentialite(etab, acteur, role)
-            .await?;
+        self.exiger_droit_confidentialite(etab, acteur, role).await?;
         // Validation avant toute écriture (aucune transaction ouverte pour rien).
         valider_motif_confidentialite(&cmd.motif).map_err(invalide)?;
         normaliser_mesures(&cmd.mesures).map_err(invalide)?;
         // R-E10 : pas de décision sensible sur un élève avec lequel l'agent est en conflit.
-        self.exiger_pas_de_conflit(etab, acteur, role, eleve)
-            .await?;
+        self.exiger_pas_de_conflit(etab, acteur, role, eleve).await?;
         let mut tx = TenantTx::begin(self.pool(), etab).await?;
         Self::verrouiller_fiche(&mut tx, etab, eleve).await?;
         let jour = Self::jour_a(&mut tx, etab, maintenant).await?;
@@ -379,8 +361,7 @@ impl PgEnt {
                 "une mesure est déjà en vigueur : la modifier ou la lever",
             ));
         }
-        let vue = Self::inserer_mesure_tx(&mut tx, role, &cmd, maintenant, "confidentialite_posee")
-            .await?;
+        let vue = Self::inserer_mesure_tx(&mut tx, role, &cmd, maintenant, "confidentialite_posee").await?;
         Self::publier_changement_tx(&mut tx, etab, eleve, acteur, "pose", Some(vue.id)).await?;
         tx.commit().await?;
         Ok(vue)
@@ -404,31 +385,19 @@ impl PgEnt {
         maintenant: DateTime<Utc>,
     ) -> Result<MesureConfidentialiteVue, EntDbError> {
         let (etab, eleve, acteur) = (cmd.etablissement_id, cmd.eleve_id, cmd.acteur);
-        self.exiger_droit_confidentialite(etab, acteur, role)
-            .await?;
+        self.exiger_droit_confidentialite(etab, acteur, role).await?;
         valider_motif_confidentialite(&cmd.motif).map_err(invalide)?;
         normaliser_mesures(&cmd.mesures).map_err(invalide)?;
-        self.exiger_pas_de_conflit(etab, acteur, role, eleve)
-            .await?;
+        self.exiger_pas_de_conflit(etab, acteur, role, eleve).await?;
         let mut tx = TenantTx::begin(self.pool(), etab).await?;
         Self::verrouiller_fiche(&mut tx, etab, eleve).await?;
-        let levees = Self::lever_mesures_tx(
-            &mut tx,
-            etab,
-            eleve,
-            acteur,
-            "changement_de_mesure",
-            maintenant,
-        )
-        .await?;
+        let levees =
+            Self::lever_mesures_tx(&mut tx, etab, eleve, acteur, "changement_de_mesure", maintenant).await?;
         if levees == 0 {
             return Err(DomainError::NotFound.into());
         }
-        let vue =
-            Self::inserer_mesure_tx(&mut tx, role, &cmd, maintenant, "confidentialite_modifiee")
-                .await?;
-        Self::publier_changement_tx(&mut tx, etab, eleve, acteur, "modification", Some(vue.id))
-            .await?;
+        let vue = Self::inserer_mesure_tx(&mut tx, role, &cmd, maintenant, "confidentialite_modifiee").await?;
+        Self::publier_changement_tx(&mut tx, etab, eleve, acteur, "modification", Some(vue.id)).await?;
         tx.commit().await?;
         Ok(vue)
     }
@@ -443,8 +412,7 @@ impl PgEnt {
         eleve: Uuid,
         motif_code: &str,
     ) -> Result<u64, EntDbError> {
-        self.lever_confidentialite_a(role, etab, acteur, eleve, motif_code, Utc::now())
-            .await
+        self.lever_confidentialite_a(role, etab, acteur, eleve, motif_code, Utc::now()).await
     }
 
     pub async fn lever_confidentialite_a(
@@ -456,15 +424,12 @@ impl PgEnt {
         motif_code: &str,
         maintenant: DateTime<Utc>,
     ) -> Result<u64, EntDbError> {
-        self.exiger_droit_confidentialite(etab, acteur, role)
-            .await?;
+        self.exiger_droit_confidentialite(etab, acteur, role).await?;
         let motif_code = valider_motif_levee(motif_code).map_err(invalide)?;
-        self.exiger_pas_de_conflit(etab, acteur, role, eleve)
-            .await?;
+        self.exiger_pas_de_conflit(etab, acteur, role, eleve).await?;
         let mut tx = TenantTx::begin(self.pool(), etab).await?;
         Self::verrouiller_fiche(&mut tx, etab, eleve).await?;
-        let n =
-            Self::lever_mesures_tx(&mut tx, etab, eleve, acteur, motif_code, maintenant).await?;
+        let n = Self::lever_mesures_tx(&mut tx, etab, eleve, acteur, motif_code, maintenant).await?;
         if n == 0 {
             return Err(DomainError::NotFound.into());
         }
@@ -496,8 +461,7 @@ impl PgEnt {
         acteur: Uuid,
         eleve: Uuid,
     ) -> Result<Vec<MesureConfidentialiteVue>, EntDbError> {
-        self.mesures_confidentialite_pour_acteur_a(role, etab, acteur, eleve, Utc::now())
-            .await
+        self.mesures_confidentialite_pour_acteur_a(role, etab, acteur, eleve, Utc::now()).await
     }
 
     pub async fn mesures_confidentialite_pour_acteur_a(
@@ -508,10 +472,7 @@ impl PgEnt {
         eleve: Uuid,
         maintenant: DateTime<Utc>,
     ) -> Result<Vec<MesureConfidentialiteVue>, EntDbError> {
-        if !self
-            .autoriser_eleve(etab, acteur, role, Action::ElevesConfidentielGerer, eleve)
-            .await?
-        {
+        if !self.autoriser_eleve(etab, acteur, role, Action::ElevesConfidentielGerer, eleve).await? {
             return Err(DomainError::NotFound.into());
         }
         let sql = format!(
@@ -526,41 +487,24 @@ impl PgEnt {
             .await?;
         // Un élève absent ou d'un autre établissement : `NotFound` (G6 partout ne prouve pas
         // l'existence) ; un élève sans mesure : liste vide.
-        let existe: Option<(Uuid,)> =
-            sqlx::query_as("SELECT id FROM ent_eleve WHERE etablissement_id = $1 AND id = $2")
-                .bind(etab)
-                .bind(eleve)
-                .fetch_optional(&mut *TenantTx::begin(self.pool(), etab).await?)
-                .await?;
+        let existe: Option<(Uuid,)> = sqlx::query_as("SELECT id FROM ent_eleve WHERE etablissement_id = $1 AND id = $2")
+            .bind(etab)
+            .bind(eleve)
+            .fetch_optional(&mut *TenantTx::begin(self.pool(), etab).await?)
+            .await?;
         if existe.is_none() {
             return Err(DomainError::NotFound.into());
         }
-        self.tracer_consultation_a(
-            etab,
-            acteur,
-            role,
-            Some(eleve),
-            "sensible",
-            "Consultation de la mesure de confidentialité",
-            false,
-            maintenant,
-        )
-        .await?;
+        self.tracer_consultation_a(etab, acteur, role, Some(eleve), "sensible", "Consultation de la mesure de confidentialité", false, maintenant)
+            .await?;
         // R-E10 : un agent en conflit d'intérêts avec l'élève ne lit pas le motif descellé.
-        let avec_motif = self
-            .conflit_interet_eleve(etab, acteur, role, eleve)
-            .await?
-            .is_none();
+        let avec_motif = self.conflit_interet_eleve(etab, acteur, role, eleve).await?.is_none();
         lignes.into_iter().map(|l| l.en_vue(avec_motif)).collect()
     }
 
     /// Parmi `ids`, les élèves actuellement protégés (sans considération de lien : sert à filtrer
     /// les journaux et listes qui ne doivent jamais montrer un protégé hors G6).
-    pub(crate) async fn eleves_proteges_parmi(
-        &self,
-        etab: Uuid,
-        ids: &[Uuid],
-    ) -> Result<HashSet<Uuid>, EntDbError> {
+    pub(crate) async fn eleves_proteges_parmi(&self, etab: Uuid, ids: &[Uuid]) -> Result<HashSet<Uuid>, EntDbError> {
         if ids.is_empty() {
             return Ok(HashSet::new());
         }
@@ -601,16 +545,8 @@ impl PgEnt {
             .fetch_all(&mut *TenantTx::begin(self.pool(), etab).await?)
             .await?;
         // F4 : la liste de tous les élèves protégés est elle-même une lecture sensible, tracée.
-        self.tracer_consultation(
-            etab,
-            acteur,
-            role,
-            None,
-            "liste_proteges",
-            "Consultation de la liste des élèves protégés",
-            false,
-        )
-        .await?;
+        self.tracer_consultation(etab, acteur, role, None, "liste_proteges", "Consultation de la liste des élèves protégés", false)
+            .await?;
         lignes.into_iter().map(|l| l.en_vue(false)).collect()
     }
 
@@ -624,10 +560,7 @@ impl PgEnt {
         eleve: Uuid,
         limite: i64,
     ) -> Result<Vec<ConsultationVue>, EntDbError> {
-        if !self
-            .a_action_etablissement(etab, acteur, role, Action::AuditLire)
-            .await?
-        {
+        if !self.a_action_etablissement(etab, acteur, role, Action::AuditLire).await? {
             return Err(EntDbError::Forbidden);
         }
         // E7 : le journal d'un élève protégé n'existe pas pour un tiers (404, comme sa fiche).
@@ -642,14 +575,7 @@ impl PgEnt {
         if existe.is_none() {
             return Err(DomainError::NotFound.into());
         }
-        let lignes: Vec<(
-            Uuid,
-            Option<Uuid>,
-            Option<Uuid>,
-            String,
-            String,
-            DateTime<Utc>,
-        )> = sqlx::query_as(
+        let lignes: Vec<(Uuid, Option<Uuid>, Option<Uuid>, String, String, DateTime<Utc>)> = sqlx::query_as(
             "SELECT id, eleve_id, actor_user_id, action, libelle, created_at FROM ent_journal_modif
               WHERE etablissement_id = $1 AND eleve_id = $2 AND domaine = 'consultation'
               ORDER BY created_at DESC, id LIMIT $3",
@@ -661,16 +587,14 @@ impl PgEnt {
         .await?;
         Ok(lignes
             .into_iter()
-            .map(
-                |(id, eleve_id, acteur, action, libelle, quand)| ConsultationVue {
-                    id,
-                    eleve_id,
-                    acteur,
-                    action,
-                    libelle,
-                    quand,
-                },
-            )
+            .map(|(id, eleve_id, acteur, action, libelle, quand)| ConsultationVue {
+                id,
+                eleve_id,
+                acteur,
+                action,
+                libelle,
+                quand,
+            })
             .collect())
     }
 
@@ -693,8 +617,7 @@ impl PgEnt {
             return Ok(HashSet::new());
         }
         let mut tx = TenantTx::begin(self.pool(), etab).await?;
-        self.proteges_caches_conn(&mut tx, etab, role, profil, ids)
-            .await
+        self.proteges_caches_conn(&mut tx, etab, role, profil, ids).await
     }
 
     /// Même calcul sur la connexion **déjà ouverte** de l'appelant (F7).
@@ -706,12 +629,7 @@ impl PgEnt {
         profil: &ProfilChamps,
         ids: &[Uuid],
     ) -> Result<HashSet<Uuid>, EntDbError> {
-        crate::tenant_tx::verifier_connexion_etablissement(
-            &mut *conn,
-            etab,
-            "proteges_caches_conn",
-        )
-        .await;
+        crate::tenant_tx::verifier_connexion_etablissement(&mut *conn, etab, "proteges_caches_conn").await;
         if ids.is_empty()
             || !Role::parse(role).is_some_and(Role::is_staff)
             || profil.ouvert_partout(GroupeChamps::Sensible)
@@ -731,11 +649,7 @@ impl PgEnt {
                 .into_iter()
                 .any(|g| matches!(profil.portee(g), PorteeGroupe::Ensemble(s) if s.contains(&id)))
         };
-        Ok(proteges
-            .into_iter()
-            .map(|(id,)| id)
-            .filter(|id| !lien_direct(*id))
-            .collect())
+        Ok(proteges.into_iter().map(|(id,)| id).filter(|id| !lien_direct(*id)).collect())
     }
 
     /// Vrai si la fiche de cet élève est protégée **et** que l'acteur est un tiers (accès direct
@@ -751,8 +665,7 @@ impl PgEnt {
             return Ok(false);
         }
         let mut tx = TenantTx::begin(self.pool(), etab).await?;
-        self.eleve_cache_au_tiers_conn(&mut tx, etab, acteur, role, eleve)
-            .await
+        self.eleve_cache_au_tiers_conn(&mut tx, etab, acteur, role, eleve).await
     }
 
     /// Même réponse, sur la connexion de la transaction **déjà ouverte** de l'appelant : aucune connexion
@@ -766,22 +679,12 @@ impl PgEnt {
         role: &str,
         eleve: Uuid,
     ) -> Result<bool, EntDbError> {
-        crate::tenant_tx::verifier_connexion_etablissement(
-            &mut *conn,
-            etab,
-            "eleve_cache_au_tiers_conn",
-        )
-        .await;
+        crate::tenant_tx::verifier_connexion_etablissement(&mut *conn, etab, "eleve_cache_au_tiers_conn").await;
         if !Role::parse(role).is_some_and(Role::is_staff) {
             return Ok(false);
         }
-        let profil = self
-            .profil_champs_conn(&mut *conn, etab, acteur, role)
-            .await?;
-        Ok(!self
-            .proteges_caches_conn(&mut *conn, etab, role, &profil, &[eleve])
-            .await?
-            .is_empty())
+        let profil = self.profil_champs_conn(&mut *conn, etab, acteur, role).await?;
+        Ok(!self.proteges_caches_conn(&mut *conn, etab, role, &profil, &[eleve]).await?.is_empty())
     }
 
     /// `NotFound` quand la fiche est cachée à ce tiers (à placer avant toute lecture par
@@ -809,10 +712,7 @@ impl PgEnt {
         role: &str,
         eleve: Uuid,
     ) -> Result<(), EntDbError> {
-        if self
-            .eleve_cache_au_tiers_conn(conn, etab, acteur, role, eleve)
-            .await?
-        {
+        if self.eleve_cache_au_tiers_conn(conn, etab, acteur, role, eleve).await? {
             return Err(DomainError::NotFound.into());
         }
         Ok(())
@@ -834,17 +734,7 @@ impl PgEnt {
         libelle: &str,
         _alerter: bool,
     ) -> Result<(), EntDbError> {
-        self.tracer_consultation_a(
-            etab,
-            acteur,
-            role,
-            eleve,
-            action,
-            libelle,
-            false,
-            Utc::now(),
-        )
-        .await
+        self.tracer_consultation_a(etab, acteur, role, eleve, action, libelle, false, Utc::now()).await
     }
 
     pub(crate) async fn tracer_consultation_a(
@@ -868,13 +758,11 @@ impl PgEnt {
         // établissement ou inexistant) ne laisse aucune trace : le journal de l'établissement ne
         // doit contenir aucune ligne qui désigne un élève d'ailleurs.
         if let Some(e) = eleve {
-            let existe: bool = sqlx::query_scalar(
-                "SELECT EXISTS (SELECT 1 FROM ent_eleve WHERE etablissement_id = $1 AND id = $2)",
-            )
-            .bind(etab)
-            .bind(e)
-            .fetch_one(&mut *tx)
-            .await?;
+            let existe: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM ent_eleve WHERE etablissement_id = $1 AND id = $2)")
+                .bind(etab)
+                .bind(e)
+                .fetch_one(&mut *tx)
+                .await?;
             if !existe {
                 return Ok(());
             }

@@ -20,8 +20,8 @@
 
 use crate::notifications::{notifier_personne, EnvoiAPlanifier};
 use crate::outbox::{Consommateur, EvenementDistribue, FutureTraitement};
-use chrono::{DateTime, Utc};
 use ent_events::types;
+use chrono::{DateTime, Utc};
 use sqlx::{PgConnection, PgPool};
 use std::sync::Arc;
 use uuid::Uuid;
@@ -168,9 +168,7 @@ async fn notifier(tx: &mut PgConnection, evt: &EvenementDistribue) -> Result<(),
     // Socle 8 N1 : quand la brique de notifications sert cette nature pour l'établissement, l'ancien chemin
     // se tait (jamais les deux). Bascule par établissement : `ent_ntf_nature_etab.via_brique`.
     if let Some(nature) = crate::ntf::catalogue::nature_de_kind_ancien(m.kind) {
-        let r = crate::ntf::service::reglage_nature(&mut *tx, etab, nature)
-            .await
-            .map_err(|e| e.to_string())?;
+        let r = crate::ntf::service::reglage_nature(&mut *tx, etab, nature).await.map_err(|e| e.to_string())?;
         if r.via_brique {
             return Ok(());
         }
@@ -287,9 +285,7 @@ impl Consommateur for ConsommateurArretDeces {
             .await
             .map_err(|err| err.to_string())?;
             // Socle 8 N2 (CN-13) : gel tracé du sujet, puis annulation des avis et remises de la brique.
-            let ok = |r: Result<sqlx::postgres::PgQueryResult, sqlx::Error>| {
-                r.map(|_| ()).map_err(|err| err.to_string())
-            };
+            let ok = |r: Result<sqlx::postgres::PgQueryResult, sqlx::Error>| r.map(|_| ()).map_err(|err| err.to_string());
             ok(sqlx::query(
                 "INSERT INTO ent_ntf_gel (id, etablissement_id, sujet_type, sujet_id, motif_code)
                  VALUES ($1, $2, 'eleve', $3, 'deces') ON CONFLICT DO NOTHING",
@@ -461,11 +457,7 @@ pub const CONSOMMATEUR_EVALUATIONS: &str = "d6.evaluations";
 
 pub struct ConsommateurEvaluations;
 
-const TYPES_EVALUATIONS: &[&str] = &[
-    "evaluation.publiee",
-    "evaluations.publiee",
-    types::NOTE_BULLETIN_PUBLIE,
-];
+const TYPES_EVALUATIONS: &[&str] = &["evaluation.publiee", "evaluations.publiee", types::NOTE_BULLETIN_PUBLIE];
 
 /// Destinataires d'un élève relus au traitement : responsables au lien ACTIF avec
 /// `peut_voir_notes` (compte parent membre) et le compte de l'élève lui-même.
@@ -529,10 +521,7 @@ async fn inserer_notification(
 }
 
 /// Aucune note ni appréciation recopiée : la famille consulte le portail (droits relus).
-async fn notifier_evaluations(
-    tx: &mut PgConnection,
-    evt: &EvenementDistribue,
-) -> Result<(), String> {
+async fn notifier_evaluations(tx: &mut PgConnection, evt: &EvenementDistribue) -> Result<(), String> {
     let etab = evt.etablissement_id();
     let e = evt.event();
     match e.type_name.as_str() {

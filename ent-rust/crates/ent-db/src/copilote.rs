@@ -22,7 +22,10 @@ pub enum Intention {
     /// Combien d'élèves (total ou dans une classe).
     Effectif { classe: Option<String> },
     /// Absences non justifiées sur une fenêtre glissante.
-    AbsencesNonJustifiees { classe: Option<String>, jours: u32 },
+    AbsencesNonJustifiees {
+        classe: Option<String>,
+        jours: u32,
+    },
     /// Factures non soldées (reste dû).
     Impayes,
     /// Élèves actifs sans compte ENT.
@@ -93,29 +96,11 @@ pub fn analyser(question: &str) -> Intention {
     let jours = extraire_jours(&q);
 
     // « aide » / capacités : question sur le copilote lui-même.
-    if contient_un(
-        &q,
-        &[
-            "aide",
-            "au secours",
-            "que peux",
-            "que sais",
-            "capacite",
-            "capacites",
-        ],
-    ) {
+    if contient_un(&q, &["aide", "au secours", "que peux", "que sais", "capacite", "capacites"]) {
         return Intention::Capacites;
     }
 
-    if contient_un(
-        &q,
-        &[
-            "sans compte",
-            "sans comptes",
-            "pas de compte",
-            "compte manquant",
-        ],
-    ) {
+    if contient_un(&q, &["sans compte", "sans comptes", "pas de compte", "compte manquant"]) {
         return Intention::SansCompte;
     }
 
@@ -125,33 +110,13 @@ pub fn analyser(question: &str) -> Intention {
 
     if contient_un(
         &q,
-        &[
-            "impaye",
-            "impayes",
-            "impayee",
-            "reste a payer",
-            "reste du",
-            "non soldee",
-            "non soldees",
-            "solde du",
-        ],
+        &["impaye", "impayes", "impayee", "reste a payer", "reste du", "non soldee", "non soldees", "solde du"],
     ) {
         return Intention::Impayes;
     }
 
     // Absences : « absence » ou « absent », y compris « non justifie ».
-    if contient_un(
-        &q,
-        &[
-            "absence",
-            "absences",
-            "absent",
-            "absents",
-            "non justifie",
-            "non justifiee",
-            "non justifiees",
-        ],
-    ) {
+    if contient_un(&q, &["absence", "absences", "absent", "absents", "non justifie", "non justifiee", "non justifiees"]) {
         let jours = jours.unwrap_or(COPILOTE_JOURS_DEFAUT);
         // « justifie » seul (sans « non ») reste utile : on garde l'intention
         // absences, le libellé final précisera « non justifiées ».
@@ -224,14 +189,8 @@ pub fn extraire_jours(q_normalisee: &str) -> Option<u32> {
         if let Ok(n) = tok.parse::<u32>() {
             if (1..=365).contains(&n) {
                 // « N jours » / « N derniers jours » / « N dernieres jours »
-                if toks
-                    .get(i + 1)
-                    .map(|t| t.starts_with("jour"))
-                    .unwrap_or(false)
-                    || toks
-                        .get(i + 2)
-                        .map(|t| t.starts_with("jour"))
-                        .unwrap_or(false)
+                if toks.get(i + 1).map(|t| t.starts_with("jour")).unwrap_or(false)
+                    || toks.get(i + 2).map(|t| t.starts_with("jour")).unwrap_or(false)
                 {
                     return Some(n);
                 }
@@ -314,10 +273,7 @@ mod tests {
 
     #[test]
     fn analyser_autres_intentions() {
-        assert_eq!(
-            analyser("Quelles factures sont impayées ?"),
-            Intention::Impayes
-        );
+        assert_eq!(analyser("Quelles factures sont impayées ?"), Intention::Impayes);
         assert_eq!(analyser("reste à payer ?"), Intention::Impayes);
         assert_eq!(analyser("élèves sans compte"), Intention::SansCompte);
         assert_eq!(analyser("alertes CPE ouvertes"), Intention::AlertesCpe);

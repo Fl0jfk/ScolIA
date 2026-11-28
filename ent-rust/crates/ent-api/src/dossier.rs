@@ -11,27 +11,25 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use ent_db::{
-    ChoixDivergence, ConflitInteretVu, Consentement, ContactSaisie, ContactUrgence, Coordonnee,
-    CoordonneeSaisie, CoordonneesPersonne, DivergenceCompte, EntreeChronologie, FicheEleve,
-    FusionPersonne, HistoriqueCoordonnee, IdentiteSaisie, InterdictionSaisie, InterdictionVue,
-    LienResultat, LienSaisie, NatureIdentite, NatureRemplacement, Personne, PersonneSaisie,
-    PersonneTrouvee, PreferencesPersonne, PropositionSeparation, RaisonCoordonnee, Responsable,
-    SeparationNom, VerificationEnvoyee, VersionIdentite, CONSENTEMENTS,
+    ChoixDivergence, Consentement, Coordonnee, CoordonneeSaisie, CoordonneesPersonne, DivergenceCompte,
+    HistoriqueCoordonnee, IdentiteSaisie, NatureIdentite, NatureRemplacement, PreferencesPersonne,
+    PropositionSeparation, RaisonCoordonnee, SeparationNom, VerificationEnvoyee, VersionIdentite,
+    CONSENTEMENTS, ConflitInteretVu, ContactSaisie, ContactUrgence, EntreeChronologie, FicheEleve, FusionPersonne,
+    InterdictionSaisie, InterdictionVue, LienResultat, LienSaisie, Personne, PersonneSaisie,
+    PersonneTrouvee, Responsable,
 };
 use ent_types::dossier::{
-    ActionFicheDto, AdresseParqueeDto, AdresseProtegeeDto, AjoutResponsableBody,
-    AlertesProtectionDto, AncienneIdentiteDto, CodeBody, CompteBody, ConfirmationGuichetBody,
-    ConfirmationGuichetDto, ConflitInteretBody, ConflitInteretDto, ConsentementBody,
-    ConsentementCatalogueDto, ConsentementDto, ConsentementsDto, ContactBody, ContactUrgenceDto,
-    CoordonneeBody, CoordonneeDto, CoordonneeRemplacementBody, CoordonneeRetraitBody,
+    AncienneIdentiteDto, CodeBody, ConsentementBody, ConsentementCatalogueDto, ConsentementDto,
+    ConsentementsDto, CoordonneeBody, CoordonneeDto, CoordonneeRemplacementBody, CoordonneeRetraitBody,
     CoordonneeUsagesBody, CoordonneesDto, DivergenceCompteDto, DivergenceDecisionBody,
-    EntreeChronologieDto, FicheEleveDto, FusionBody, FusionDto, HistoriqueCoordonneeDto,
-    IdentiteBody, InterdictionBody, InterdictionDto, LeverInterdictionBody, LienBody,
-    LienEnAttenteDto, LienEnAttenteEleveDto, MasquageDto, MonLienEnAttenteDto, NePasSolliciterBody,
-    PayeursBody, PersonneBody, PersonneDto, PersonneTrouveeDto, PreferencesDto,
-    PropositionSeparationDto, ProtectionADeclarerDto, ReponseLienBody, ResponsableDto,
-    ResumeSectionsDto, SectionsDto, SeparationsBody, SeparationsResultatDto, SuspensionBody,
-    VerificationEnvoyeeDto, VersionIdentiteDto,
+    HistoriqueCoordonneeDto, IdentiteBody, PreferencesDto, PropositionSeparationDto, SeparationsBody,
+    SeparationsResultatDto, VerificationEnvoyeeDto, VersionIdentiteDto,
+    ConflitInteretBody, ConflitInteretDto, InterdictionBody, InterdictionDto, LeverInterdictionBody,
+    MasquageDto,
+    ActionFicheDto, AdresseParqueeDto, AdresseProtegeeDto, AjoutResponsableBody, AlertesProtectionDto,
+    ConfirmationGuichetBody, ConfirmationGuichetDto, LienEnAttenteEleveDto, NePasSolliciterBody, ProtectionADeclarerDto, LienEnAttenteDto, MonLienEnAttenteDto, ReponseLienBody, CompteBody, ContactBody, ContactUrgenceDto, EntreeChronologieDto,
+    FicheEleveDto, FusionBody, FusionDto, LienBody, PayeursBody, PersonneBody, PersonneDto,
+    PersonneTrouveeDto, ResponsableDto, ResumeSectionsDto, SectionsDto, SuspensionBody,
 };
 use serde::Deserialize;
 use uuid::Uuid;
@@ -50,10 +48,7 @@ pub fn routes() -> Router<AppState> {
             "/dossier/eleves/{id}/responsables",
             get(responsables).post(lier),
         )
-        .route(
-            "/dossier/eleves/{id}/responsables/ajout",
-            post(ajouter_responsable),
-        )
+        .route("/dossier/eleves/{id}/responsables/ajout", post(ajouter_responsable))
         .route("/dossier/mes-liens-en-attente", get(mes_liens_en_attente))
         .route(
             "/dossier/mes-liens-en-attente/{id}/reponse",
@@ -69,10 +64,7 @@ pub fn routes() -> Router<AppState> {
             get(liens_en_attente_eleve),
         )
         .route("/dossier/alertes-protection", get(alertes_protection))
-        .route(
-            "/dossier/personnes/{id}/ne-pas-solliciter",
-            post(ne_pas_solliciter),
-        )
+        .route("/dossier/personnes/{id}/ne-pas-solliciter", post(ne_pas_solliciter))
         .route(
             "/dossier/adresses-protegees/{id}/ouvrir",
             post(ouvrir_adresse_protegee),
@@ -82,24 +74,12 @@ pub fn routes() -> Router<AppState> {
             "/dossier/eleves/{id}/interdictions",
             get(interdictions).post(poser_interdiction),
         )
-        .route(
-            "/dossier/interdictions/{id}/lever",
-            post(lever_interdiction),
-        )
-        .route(
-            "/dossier/eleves/{id}/conflit-interet",
-            post(declarer_conflit_interet),
-        )
+        .route("/dossier/interdictions/{id}/lever", post(lever_interdiction))
+        .route("/dossier/eleves/{id}/conflit-interet", post(declarer_conflit_interet))
         .route("/dossier/conflits-interet", get(conflits_interet))
-        .route(
-            "/dossier/conflits-interet/{id}/lever",
-            post(lever_conflit_interet),
-        )
+        .route("/dossier/conflits-interet/{id}/lever", post(lever_conflit_interet))
         .route("/dossier/eleves/{id}/payeurs", put(payeurs))
-        .route(
-            "/dossier/eleves/{id}/contacts",
-            get(contacts).post(ajouter_contact),
-        )
+        .route("/dossier/eleves/{id}/contacts", get(contacts).post(ajouter_contact))
         .route("/dossier/eleves/{id}/personne-eleve", post(personne_eleve))
         .route("/dossier/liens/{id}", put(modifier_lien))
         .route("/dossier/liens/{id}/suspendre", post(suspendre))
@@ -173,26 +153,11 @@ pub fn routes() -> Router<AppState> {
             get(historique_identite),
         )
         // Lot A2 : la personne elle-même
-        .route(
-            "/dossier/moi/coordonnees",
-            get(mes_coordonnees).post(ajouter_ma_coordonnee),
-        )
-        .route(
-            "/dossier/moi/coordonnees/historique",
-            get(mon_historique_coordonnees),
-        )
-        .route(
-            "/dossier/moi/coordonnees/{cid}",
-            put(remplacer_ma_coordonnee),
-        )
-        .route(
-            "/dossier/moi/coordonnees/{cid}/retirer",
-            post(retirer_ma_coordonnee),
-        )
-        .route(
-            "/dossier/moi/coordonnees/{cid}/usages",
-            post(usages_ma_coordonnee),
-        )
+        .route("/dossier/moi/coordonnees", get(mes_coordonnees).post(ajouter_ma_coordonnee))
+        .route("/dossier/moi/coordonnees/historique", get(mon_historique_coordonnees))
+        .route("/dossier/moi/coordonnees/{cid}", put(remplacer_ma_coordonnee))
+        .route("/dossier/moi/coordonnees/{cid}/retirer", post(retirer_ma_coordonnee))
+        .route("/dossier/moi/coordonnees/{cid}/usages", post(usages_ma_coordonnee))
         .route(
             "/dossier/moi/coordonnees/{cid}/verification",
             post(demander_verification_moi),
@@ -201,10 +166,7 @@ pub fn routes() -> Router<AppState> {
             "/dossier/moi/coordonnees/{cid}/verification/confirmer",
             post(confirmer_verification_moi),
         )
-        .route(
-            "/dossier/moi/preferences",
-            get(mes_preferences).put(definir_mes_preferences),
-        )
+        .route("/dossier/moi/preferences", get(mes_preferences).put(definir_mes_preferences))
         .route(
             "/dossier/moi/consentements",
             get(mes_consentements).post(enregistrer_mon_consentement),
@@ -213,10 +175,7 @@ pub fn routes() -> Router<AppState> {
             "/dossier/moi/consentements/{objet}/retirer",
             post(retirer_mon_consentement),
         )
-        .route(
-            "/dossier/moi/divergences-compte",
-            get(mes_divergences_compte),
-        )
+        .route("/dossier/moi/divergences-compte", get(mes_divergences_compte))
         .route(
             "/dossier/moi/divergences-compte/{champ}",
             post(resoudre_ma_divergence),
@@ -529,12 +488,7 @@ async fn rechercher(
 ) -> Res<Json<Vec<PersonneTrouveeDto>>> {
     let v = state
         .ent
-        .rechercher_personnes_for_actor(
-            session.etablissement_id,
-            session.user_id,
-            &session.role,
-            &q.q,
-        )
+        .rechercher_personnes_for_actor(session.etablissement_id, session.user_id, &session.role, &q.q)
         .await
         .map_err(map_db)?;
     Ok(Json(v.into_iter().map(trouvee_dto).collect()))
@@ -630,12 +584,7 @@ async fn personne_eleve(
 ) -> Res<Json<PersonneDto>> {
     let p = state
         .ent
-        .personne_eleve_majeur_for_actor(
-            session.etablissement_id,
-            session.user_id,
-            &session.role,
-            id,
-        )
+        .personne_eleve_majeur_for_actor(session.etablissement_id, session.user_id, &session.role, id)
         .await
         .map_err(map_db)?;
     Ok(Json(personne_dto(p)))
@@ -1032,12 +981,7 @@ async fn defusionner(
 ) -> Res<Json<FusionDto>> {
     let f = state
         .ent
-        .defusionner_personnes_for_actor(
-            session.etablissement_id,
-            session.user_id,
-            &session.role,
-            id,
-        )
+        .defusionner_personnes_for_actor(session.etablissement_id, session.user_id, &session.role, id)
         .await
         .map_err(map_db)?;
     Ok(Json(fusion_dto(f)))
@@ -1056,9 +1000,7 @@ async fn interdictions(
         .interdictions_eleve_for_actor(session.etablissement_id, session.user_id, &session.role, id)
         .await
         .map_err(map_db)?;
-    Ok(sans_cache(
-        v.into_iter().map(interdiction_dto).collect::<Vec<_>>(),
-    ))
+    Ok(sans_cache(v.into_iter().map(interdiction_dto).collect::<Vec<_>>()))
 }
 
 async fn poser_interdiction(
@@ -1139,12 +1081,7 @@ async fn lever_conflit_interet(
 ) -> Res<StatusCode> {
     state
         .ent
-        .lever_conflit_interet_for_actor(
-            session.etablissement_id,
-            session.user_id,
-            &session.role,
-            id,
-        )
+        .lever_conflit_interet_for_actor(session.etablissement_id, session.user_id, &session.role, id)
         .await
         .map_err(map_db)?;
     Ok(StatusCode::NO_CONTENT)
@@ -1163,15 +1100,16 @@ fn conflit_dto(c: ConflitInteretVu) -> ConflitInteretDto {
 }
 
 /// Tableau de la direction : conflits déclarés et accès tracés.
-async fn conflits_interet(State(state): State<AppState>, session: EntSession) -> Res<Response> {
+async fn conflits_interet(
+    State(state): State<AppState>,
+    session: EntSession,
+) -> Res<Response> {
     let v = state
         .ent
         .conflits_interet_for_actor(session.etablissement_id, session.user_id, &session.role)
         .await
         .map_err(map_db)?;
-    Ok(sans_cache(
-        v.into_iter().map(conflit_dto).collect::<Vec<_>>(),
-    ))
+    Ok(sans_cache(v.into_iter().map(conflit_dto).collect::<Vec<_>>()))
 }
 
 // -- Lot A2 : conversions ---------------------------------------------------
@@ -1339,13 +1277,7 @@ async fn coordonnees_personne(
 ) -> Res<Response> {
     let c = state
         .ent
-        .coordonnees_personne_for_actor(
-            session.etablissement_id,
-            session.user_id,
-            &session.role,
-            id,
-            q.fermees,
-        )
+        .coordonnees_personne_for_actor(session.etablissement_id, session.user_id, &session.role, id, q.fermees)
         .await
         .map_err(map_db)?;
     Ok(sans_cache(coordonnees_dto(c)))
@@ -1360,13 +1292,7 @@ async fn ajouter_coordonnee(
     let s = saisie_coordonnee(b)?;
     let c = state
         .ent
-        .ajouter_coordonnee_for_actor(
-            session.etablissement_id,
-            session.user_id,
-            &session.role,
-            id,
-            &s,
-        )
+        .ajouter_coordonnee_for_actor(session.etablissement_id, session.user_id, &session.role, id, &s)
         .await
         .map_err(map_db)?;
     Ok((StatusCode::CREATED, Json(coordonnee_dto(c))))
@@ -1447,17 +1373,10 @@ async fn historique_coordonnees(
 ) -> Res<Response> {
     let h = state
         .ent
-        .historique_coordonnees_for_actor(
-            session.etablissement_id,
-            session.user_id,
-            &session.role,
-            id,
-        )
+        .historique_coordonnees_for_actor(session.etablissement_id, session.user_id, &session.role, id)
         .await
         .map_err(map_db)?;
-    Ok(sans_cache(
-        h.into_iter().map(historique_dto).collect::<Vec<_>>(),
-    ))
+    Ok(sans_cache(h.into_iter().map(historique_dto).collect::<Vec<_>>()))
 }
 
 async fn demander_verification(
@@ -1467,13 +1386,7 @@ async fn demander_verification(
 ) -> Res<Json<VerificationEnvoyeeDto>> {
     let v = state
         .ent
-        .demander_verification_for_actor(
-            session.etablissement_id,
-            session.user_id,
-            &session.role,
-            id,
-            cid,
-        )
+        .demander_verification_for_actor(session.etablissement_id, session.user_id, &session.role, id, cid)
         .await
         .map_err(map_db)?;
     Ok(Json(verification_dto(v)))
@@ -1487,14 +1400,7 @@ async fn confirmer_verification(
 ) -> Res<Json<CoordonneeDto>> {
     let c = state
         .ent
-        .verifier_coordonnee_for_actor(
-            session.etablissement_id,
-            session.user_id,
-            &session.role,
-            id,
-            cid,
-            &b.code,
-        )
+        .verifier_coordonnee_for_actor(session.etablissement_id, session.user_id, &session.role, id, cid, &b.code)
         .await
         .map_err(map_db)?;
     Ok(Json(coordonnee_dto(c)))
@@ -1507,12 +1413,7 @@ async fn preferences_personne(
 ) -> Res<Json<PreferencesDto>> {
     let p = state
         .ent
-        .preferences_personne_for_actor(
-            session.etablissement_id,
-            session.user_id,
-            &session.role,
-            id,
-        )
+        .preferences_personne_for_actor(session.etablissement_id, session.user_id, &session.role, id)
         .await
         .map_err(map_db)?;
     Ok(Json(preferences_dto(p)))
@@ -1545,12 +1446,7 @@ async fn consentements_personne(
 ) -> Res<Json<ConsentementsDto>> {
     let v = state
         .ent
-        .consentements_personne_for_actor(
-            session.etablissement_id,
-            session.user_id,
-            &session.role,
-            id,
-        )
+        .consentements_personne_for_actor(session.etablissement_id, session.user_id, &session.role, id)
         .await
         .map_err(map_db)?;
     Ok(Json(consentements_dto(v)))
@@ -1587,22 +1483,13 @@ async fn retirer_consentement_personne(
 ) -> Res<StatusCode> {
     state
         .ent
-        .retirer_consentement_for_actor(
-            session.etablissement_id,
-            session.user_id,
-            &session.role,
-            id,
-            &objet,
-        )
+        .retirer_consentement_for_actor(session.etablissement_id, session.user_id, &session.role, id, &objet)
         .await
         .map_err(map_db)?;
     Ok(StatusCode::NO_CONTENT)
 }
 
-async fn divergences_compte(
-    State(state): State<AppState>,
-    session: EntSession,
-) -> Res<Json<Vec<DivergenceCompteDto>>> {
+async fn divergences_compte(State(state): State<AppState>, session: EntSession) -> Res<Json<Vec<DivergenceCompteDto>>> {
     let v = state
         .ent
         .divergences_compte_for_actor(session.etablissement_id, session.user_id, &session.role)
@@ -1698,9 +1585,7 @@ async fn historique_identite(
         .historique_identite_for_actor(session.etablissement_id, session.user_id, &session.role, id)
         .await
         .map_err(map_db)?;
-    Ok(sans_cache(
-        v.into_iter().map(version_dto).collect::<Vec<_>>(),
-    ))
+    Ok(sans_cache(v.into_iter().map(version_dto).collect::<Vec<_>>()))
 }
 
 fn proposition_dto(p: PropositionSeparation) -> PropositionSeparationDto {
@@ -1713,18 +1598,10 @@ fn proposition_dto(p: PropositionSeparation) -> PropositionSeparationDto {
     }
 }
 
-async fn noms_a_separer(
-    State(state): State<AppState>,
-    session: EntSession,
-) -> Res<Json<Vec<PropositionSeparationDto>>> {
+async fn noms_a_separer(State(state): State<AppState>, session: EntSession) -> Res<Json<Vec<PropositionSeparationDto>>> {
     let v = state
         .ent
-        .propositions_separation_noms_for_actor(
-            session.etablissement_id,
-            session.user_id,
-            &session.role,
-            200,
-        )
+        .propositions_separation_noms_for_actor(session.etablissement_id, session.user_id, &session.role, 200)
         .await
         .map_err(map_db)?;
     Ok(Json(v.into_iter().map(proposition_dto).collect()))
@@ -1746,12 +1623,7 @@ async fn separer_noms(
         .collect();
     let n = state
         .ent
-        .separer_noms_for_actor(
-            session.etablissement_id,
-            session.user_id,
-            &session.role,
-            &items,
-        )
+        .separer_noms_for_actor(session.etablissement_id, session.user_id, &session.role, &items)
         .await
         .map_err(map_db)?;
     Ok(Json(SeparationsResultatDto { appliquees: n }))
@@ -1790,13 +1662,7 @@ async fn remplacer_ma_coordonnee(
 ) -> Res<Json<CoordonneeDto>> {
     let c = state
         .ent
-        .remplacer_ma_coordonnee(
-            session.etablissement_id,
-            session.user_id,
-            cid,
-            &b.valeur,
-            &b.motif,
-        )
+        .remplacer_ma_coordonnee(session.etablissement_id, session.user_id, cid, &b.valeur, &b.motif)
         .await
         .map_err(map_db)?;
     Ok(Json(coordonnee_dto(c)))
@@ -1824,30 +1690,19 @@ async fn usages_ma_coordonnee(
 ) -> Res<Json<CoordonneeDto>> {
     let c = state
         .ent
-        .usages_ma_coordonnee(
-            session.etablissement_id,
-            session.user_id,
-            cid,
-            &b.usages,
-            b.principal,
-        )
+        .usages_ma_coordonnee(session.etablissement_id, session.user_id, cid, &b.usages, b.principal)
         .await
         .map_err(map_db)?;
     Ok(Json(coordonnee_dto(c)))
 }
 
-async fn mon_historique_coordonnees(
-    State(state): State<AppState>,
-    session: EntSession,
-) -> Res<Response> {
+async fn mon_historique_coordonnees(State(state): State<AppState>, session: EntSession) -> Res<Response> {
     let h = state
         .ent
         .mon_historique_coordonnees(session.etablissement_id, session.user_id)
         .await
         .map_err(map_db)?;
-    Ok(sans_cache(
-        h.into_iter().map(historique_dto).collect::<Vec<_>>(),
-    ))
+    Ok(sans_cache(h.into_iter().map(historique_dto).collect::<Vec<_>>()))
 }
 
 async fn demander_verification_moi(
@@ -1877,10 +1732,7 @@ async fn confirmer_verification_moi(
     Ok(Json(coordonnee_dto(c)))
 }
 
-async fn mes_preferences(
-    State(state): State<AppState>,
-    session: EntSession,
-) -> Res<Json<PreferencesDto>> {
+async fn mes_preferences(State(state): State<AppState>, session: EntSession) -> Res<Json<PreferencesDto>> {
     let p = state
         .ent
         .mes_preferences(session.etablissement_id, session.user_id)
@@ -1896,20 +1748,13 @@ async fn definir_mes_preferences(
 ) -> Res<Json<PreferencesDto>> {
     let p = state
         .ent
-        .definir_mes_preferences(
-            session.etablissement_id,
-            session.user_id,
-            &preferences_depuis(b),
-        )
+        .definir_mes_preferences(session.etablissement_id, session.user_id, &preferences_depuis(b))
         .await
         .map_err(map_db)?;
     Ok(Json(preferences_dto(p)))
 }
 
-async fn mes_consentements(
-    State(state): State<AppState>,
-    session: EntSession,
-) -> Res<Json<ConsentementsDto>> {
+async fn mes_consentements(State(state): State<AppState>, session: EntSession) -> Res<Json<ConsentementsDto>> {
     let v = state
         .ent
         .mes_consentements(session.etablissement_id, session.user_id)
@@ -1925,13 +1770,7 @@ async fn enregistrer_mon_consentement(
 ) -> Res<(StatusCode, Json<ConsentementDto>)> {
     let c = state
         .ent
-        .enregistrer_mon_consentement(
-            session.etablissement_id,
-            session.user_id,
-            &b.objet,
-            b.accorde,
-            &b.texte_version,
-        )
+        .enregistrer_mon_consentement(session.etablissement_id, session.user_id, &b.objet, b.accorde, &b.texte_version)
         .await
         .map_err(map_db)?;
     Ok((StatusCode::CREATED, Json(consentement_dto(c))))
@@ -1950,10 +1789,7 @@ async fn retirer_mon_consentement(
     Ok(StatusCode::NO_CONTENT)
 }
 
-async fn mes_divergences_compte(
-    State(state): State<AppState>,
-    session: EntSession,
-) -> Res<Json<Vec<DivergenceCompteDto>>> {
+async fn mes_divergences_compte(State(state): State<AppState>, session: EntSession) -> Res<Json<Vec<DivergenceCompteDto>>> {
     let v = state
         .ent
         .mes_divergences_compte(session.etablissement_id, session.user_id)
@@ -1970,13 +1806,7 @@ async fn resoudre_ma_divergence(
 ) -> Res<StatusCode> {
     state
         .ent
-        .resoudre_ma_divergence(
-            session.etablissement_id,
-            session.user_id,
-            &champ,
-            choix_de(&b)?,
-            &b.motif,
-        )
+        .resoudre_ma_divergence(session.etablissement_id, session.user_id, &champ, choix_de(&b)?, &b.motif)
         .await
         .map_err(map_db)?;
     Ok(StatusCode::NO_CONTENT)

@@ -90,8 +90,7 @@ impl Default for PushService {
 
 impl PushService {
     pub fn from_env() -> Self {
-        let configured =
-            first_nonempty(&["FCM_SERVER_KEY", "APNS_KEY_ID", "ENT_PUSH_KEY"]).is_some();
+        let configured = first_nonempty(&["FCM_SERVER_KEY", "APNS_KEY_ID", "ENT_PUSH_KEY"]).is_some();
         Self {
             live: env_flag("ENT_PUSH_LIVE"),
             force_dry_run: env_flag("ENT_PUSH_DRY_RUN"),
@@ -104,8 +103,7 @@ impl PushService {
         Self {
             live: false,
             force_dry_run: true,
-            configured: first_nonempty(&["FCM_SERVER_KEY", "APNS_KEY_ID", "ENT_PUSH_KEY"])
-                .is_some(),
+            configured: first_nonempty(&["FCM_SERVER_KEY", "APNS_KEY_ID", "ENT_PUSH_KEY"]).is_some(),
             log: Arc::new(Mutex::new(Vec::new())),
         }
     }
