@@ -725,7 +725,7 @@ fn valider_question(q: &QuestionBody) -> Result<QuestionValide, EntDbError> {
     }
     valider_reponses(&q.type_question, &enonce, &reponses)?;
     let tolerance = match (q.type_question.as_str(), q.tolerance) {
-        ("numerique", Some(t)) if t.is_finite() && t >= 0.0 && t < 1e9 => Some(t),
+        ("numerique", Some(t)) if t.is_finite() && (0.0..1e9).contains(&t) => Some(t),
         ("numerique", Some(_)) => return Err(invalide("tolérance : un nombre positif")),
         _ => None,
     };
