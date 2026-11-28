@@ -3429,3 +3429,44 @@ fn evaluations_v5_externes_famille_rend_le_resultat_publie_a_la_famille_liee() {
         assert_eq!(r.statut.as_u16(), 403, "{}", r.texte);
     });
 }
+
+/// V4b : les 18 points d'entrée `/eva/v4b/*` (séances de rattrapage, inscriptions, constat, sujets, partage avec l'AESH,
+/// préparation, rappels, conflits d'accompagnement) répondent **403** à la famille et à l'élève, quel que soit le corps,
+/// avant toute lecture ni écriture : un sujet (adapté ou non) n'est jamais servi à une famille ni à un élève.
+#[test]
+fn evaluations_v4b_famille_et_eleve_recoivent_403_sur_toutes_les_routes() {
+    let Some(m) = monde() else { return };
+    let id = Uuid::new_v4();
+    let eleve = Uuid::new_v4();
+    let routes: Vec<(&str, String, Option<Value>)> = vec![
+        ("POST", "/eva/v4b/seances".into(),
+         Some(json!({"jour": "2031-10-27", "debut": "14:00:00", "fin": "16:00:00", "lieu": null, "surveillant_user_id": null}))),
+        ("GET", "/eva/v4b/seances?du=2031-10-01&au=2031-10-31".into(), None),
+        ("GET", format!("/eva/v4b/seances/{id}"), None),
+        ("POST", format!("/eva/v4b/seances/{id}/annuler"), Some(json!({"version_attendue": 1, "motif": "essai de la famille"}))),
+        ("POST", format!("/eva/v4b/seances/{id}/inscriptions"), Some(json!({"rattrapages": [id]}))),
+        ("POST", format!("/eva/v4b/inscriptions/{id}/retirer"), None),
+        ("POST", format!("/eva/v4b/inscriptions/{id}/constat"), Some(json!({"constat": "compose"}))),
+        ("GET", format!("/eva/v4b/evaluations/{id}/inscriptions"), None),
+        ("POST", format!("/eva/v4b/evaluations/{id}/sujets"),
+         Some(json!({"genre": "commun", "eleves": [], "nom": "sujet.txt", "mime_type": "text/plain", "contenu_base64": "c3VqZXQ="}))),
+        ("GET", format!("/eva/v4b/evaluations/{id}/sujets"), None),
+        ("POST", format!("/eva/v4b/sujets/{id}/retirer"), None),
+        ("POST", format!("/eva/v4b/sujets/{id}/lien"), None),
+        ("POST", format!("/eva/v4b/sujets/{id}/partages"), Some(json!({"eleve_id": eleve, "aesh_user_id": id}))),
+        ("POST", format!("/eva/v4b/partages/{id}/retirer"), None),
+        ("GET", "/eva/v4b/aesh/sujets".into(), None),
+        ("GET", format!("/eva/v4b/evaluations/{id}/preparation"), None),
+        ("GET", "/eva/v4b/rappels-sujets-adaptes".into(), None),
+        ("GET", "/eva/v4b/conflits-accompagnement?du=2031-10-01&au=2031-10-31".into(), None),
+    ];
+    assert_eq!(routes.len(), 18, "toutes les routes /eva/v4b de evaluations_v4b.rs (GET et POST d'un même chemin comptés)");
+    rt().block_on(async {
+        for a in [Parent, Eleve, ParentAutreFoyer, ParentSansDrapeaux] {
+            for (methode, chemin, corps) in &routes {
+                let r = m.appel(methode, chemin, Some(m.jeton(a)), corps.as_ref()).await;
+                assert_eq!(r.statut.as_u16(), 403, "{a:?} {methode} {chemin} : {}", r.texte);
+            }
+        }
+    });
+}
