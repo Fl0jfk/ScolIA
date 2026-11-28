@@ -32,9 +32,11 @@ aucun service ne les écrivait. V6 apporte le service, les routes et les garanti
 | EVA-196 banque de phrases | chaque membre du personnel, pour lui | `GET/POST /eva/v6/banque`, `POST /eva/v6/banque/{id}/retirer` | personnelle et propre à l'établissement (R-V35) ; 500 phrases au plus ; un doublon rend la phrase existante |
 | Mots à éviter (S-117) | lecture : personnel ; réglage : `bulletins.publier` ou `notes.corriger` | `GET/POST /eva/v6/mots-interdits`, `POST /eva/v6/mots-interdits/{id}/retirer` | liste courte (100 au plus), casse ignorée |
 
-Toutes les routes sont réservées au personnel : la famille et l'élève reçoivent 403 (test de séparation). Ils continuent
-de lire les appréciations publiées par les lectures existantes (vue `ent_note_appreciation_v`, appréciations closes
-pour la classe de l'élève).
+Toutes les routes sont réservées au personnel : la famille et l'élève reçoivent 403 (test de séparation). **Aucun
+lecteur du bulletin ni de la famille ne lit encore `eva_appreciation`** : le bulletin, `GET /eleves/{id}/appreciations`
+et la préparation du conseil lisent `ent_note_appreciation`, écrite par les anciennes routes. La vue
+`ent_note_appreciation_v` (468) n'est lue par aucun code ; seul l'export du droit d'accès suit sa règle. Les textes
+saisis par `/eva/v6/*` n'apparaîtront au bulletin qu'à la bascule des lecteurs (M3 du lot).
 
 ### 1.1 Fenêtre (état de la période de la classe de l'élève, R-V29)
 
@@ -105,8 +107,8 @@ Registre des données : les trois tables au domaine `evaluations_pedagogie` ; re
   - `saisie_versions_brouillons_fenetres_et_corrections` : brouillon privé, droits (autre professeur, élève hors du
     cours, famille, cours inconnu sans oracle), refus (type, cours absent, 401 caractères), conflits de version,
     validation, réécriture identique sans nouvelle version, historique filtré pour la direction, intermédiaire, fenêtre
-    après l'arrêt des notes puis après la clôture, correction motivée journalisée, **vue famille** (la version validée
-    apparaît après la clôture, l'intermédiaire jamais), générale du PP, vie scolaire de la CPE, relecture du PP, conseil
+    après l'arrêt des notes puis après la clôture, correction motivée journalisée, règle de la vue 468 (lue par
+    aucun code à ce jour), générale du PP, vie scolaire de la CPE, relecture du PP, conseil
     tenu ;
   - `serie_controles_banque_mots_interdits_et_remarques` : mots interdits (droit, doublon), contrôles à la saisie,
     série du professeur et de la direction (brouillon d'un autre signalé, non montré, clé refusée), remarques (version,

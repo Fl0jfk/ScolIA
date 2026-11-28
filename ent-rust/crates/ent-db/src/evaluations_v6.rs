@@ -32,7 +32,7 @@ use sqlx::Row;
 use uuid::Uuid;
 
 use crate::evaluations::{conflit, db, introuvable, refus, texte_borne};
-use crate::evaluations_v1::moyennes_tx;
+use crate::evaluations_v1::{moyennes_tx, verrouiller_etat_classe_tx, PeriodeEleve};
 use crate::service::{EntDbError, PgEnt};
 use crate::tenant_tx::TenantTx;
 
@@ -311,6 +311,18 @@ impl PgEnt {
         if !ok {
             return Err(EntDbError::Forbidden);
         }
+        // F1 (contre-revue V6) : `notes.corriger` saute le droit sur le cours, pas le public du cours. La direction ne
+        // crée pas d'appréciation de cours ou intermédiaire pour un élève qui ne suit pas ce cours pendant la période
+        // (clé incohérente, imprimée au bulletin, qui occuperait l'index unique).
+        if corriger && type_avec_cours(type_appreciation) {
+            let cours = cours.ok_or_else(|| refus("cours requis"))?;
+            let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
+            let du_cours = eleve_du_cours_tx(&mut tx, etab, cours, eleve, s).await?;
+            tx.commit().await.map_err(db)?;
+            if !du_cours {
+                return Err(refus("élève hors du public du cours pour cette période"));
+            }
+        }
         self.exiger_eleve_visible(etab, acteur, role, eleve).await?;
         Ok(corriger)
     }
@@ -550,6 +562,27 @@ impl PgEnt {
         };
 
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
+        // M1 (contre-revue V6, motif F2 de V1) : la fenêtre a été décidée sur un état lu hors de cette transaction.
+        // L'état de la classe est donc VERROUILLÉ en lecture (`FOR SHARE`) puis RELU ici : une clôture concurrente
+        // attend la fin de cette écriture, ou cette écriture la voit et s'arrête en conflit (rien n'est écrit).
+        if let Some(classe_id) = s.classe_id {
+            let relu = verrouiller_etat_classe_tx(
+                &mut tx,
+                etab,
+                PeriodeEleve {
+                    classe_id,
+                    periode_id: body.periode_id,
+                    etat: etat_periode.clone(),
+                    date_arret_effective: None,
+                },
+            )
+            .await?;
+            if relu.etat != etat_periode {
+                return Err(conflit(
+                    "état de la période changé pendant l'enregistrement : relisez",
+                ));
+            }
+        }
         let existante = sqlx::query(&format!(
             "SELECT {COLONNES} FROM eva_appreciation a
               WHERE a.etablissement_id = $1 AND a.periode_id = $2 AND a.eleve_id = $3 AND a.type = $4
@@ -925,11 +958,15 @@ impl PgEnt {
         let s = self
             .eva_v6_situation(etab, l.dto.eleve_id, l.dto.periode_id, jour)
             .await?;
-        if l.editeur != acteur
-            && self
-                .eva_v6_droit_relire(etab, acteur, role, l.dto.eleve_id, &s)
-                .await
-                .is_err()
+        if l.editeur == acteur {
+            // F2 (contre-revue V6) : l'auteur de la dernière version la relit sans autre droit, mais seulement s'il
+            // voit encore l'élève (socle 2) ; un élève devenu protégé lui est introuvable.
+            self.exiger_eleve_visible(etab, acteur, role, l.dto.eleve_id)
+                .await?;
+        } else if self
+            .eva_v6_droit_relire(etab, acteur, role, l.dto.eleve_id, &s)
+            .await
+            .is_err()
         {
             self.eva_v6_droit_ecrire(
                 etab,

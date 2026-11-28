@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::tests_evaluations::labo;
-use crate::tests_evaluations_v1::{arreter, d, monde_v1, DIR, PROF, W};
+use crate::tests_evaluations_v1::{arreter, d, exec, monde_v1, u, DIR, PROF, W};
 use chrono::{NaiveDate, TimeZone, Utc};
 use domain_eleve::DomainError;
 use ent_types::evaluations_v6::*;
@@ -962,4 +962,187 @@ async fn serie_controles_banque_mots_interdits_et_remarques() {
         .find(|l| l.eleve_id == w.eleves_a[0])
         .unwrap();
     assert!(l0.controles.is_empty(), "{:?}", l0.controles);
+}
+
+async fn nb_appreciations(ent: &PgEnt, w: &W, eleve: Uuid) -> i64 {
+    sqlx::query_scalar(
+        "SELECT count(*) FROM eva_appreciation WHERE etablissement_id = $1 AND periode_id = $2 AND eleve_id = $3",
+    )
+    .bind(w.etab)
+    .bind(w.t1)
+    .bind(eleve)
+    .fetch_one(ent.pool_verif())
+    .await
+    .unwrap()
+}
+
+/// M1 (contre-revue V6) : la clôture des appréciations se commet PENDANT l'enregistrement d'une appréciation de cours
+/// décidée sur « notes arrêtées ». L'écriture attend le verrou partagé sur l'état de la classe, le relit et répond en
+/// conflit : rien n'est écrit, aucune écriture ordinaire ne passe après la clôture.
+#[tokio::test]
+async fn m1_cloture_concurrente_pendant_la_saisie_conflit_sans_ecriture() {
+    let Some((ent, cast)) = labo().await else {
+        return;
+    };
+    let w = monde_v1(&ent, &cast).await;
+    let e = w.eleves_a[1];
+    arreter(&ent, &w, w.t1, w.classe_a).await;
+    // La clôture est posée dans une transaction tenue ouverte : la ligne d'état de la classe est verrouillée.
+    let mut cloture = ent.pool_verif().begin().await.unwrap();
+    let n = sqlx::query(
+        "UPDATE eva_periode_etat SET etat = 'appreciations_closes', origine = 'geste', modifie_par = $4
+          WHERE etablissement_id = $1 AND periode_id = $2 AND classe_id = $3",
+    )
+    .bind(w.etab)
+    .bind(w.t1)
+    .bind(w.classe_a)
+    .bind(w.direction)
+    .execute(&mut *cloture)
+    .await
+    .unwrap()
+    .rows_affected();
+    assert_eq!(n, 1);
+    let body = corps(
+        &w,
+        e,
+        "cours",
+        Some(w.cours_maths),
+        "Bon trimestre.",
+        true,
+        None,
+    );
+    let saisie = ent.eva_v6_saisir_for_actor(w.etab, w.prof, PROF, jour(), &body);
+    tokio::pin!(saisie);
+    assert!(
+        tokio::time::timeout(std::time::Duration::from_millis(400), &mut saisie)
+            .await
+            .is_err(),
+        "l'écriture attend la clôture en cours (verrou partagé sur l'état de la classe)"
+    );
+    cloture.commit().await.unwrap();
+    est_conflit(saisie.await);
+    assert_eq!(nb_appreciations(&ent, &w, e).await, 0, "rien n'est écrit");
+    // Une fois la clôture commise, la même écriture reste refusée au professeur (fenêtre fermée).
+    est_conflit(
+        ent.eva_v6_saisir_for_actor(
+            w.etab,
+            w.prof,
+            PROF,
+            jour(),
+            &corps(
+                &w,
+                e,
+                "cours",
+                Some(w.cours_maths),
+                "Bon trimestre.",
+                true,
+                None,
+            ),
+        )
+        .await,
+    );
+}
+
+/// F1 (contre-revue V6) : `notes.corriger` saute le droit sur le cours, pas le public du cours. La direction ne crée
+/// pas d'appréciation de cours ni d'intermédiaire pour un élève qui ne suit pas le cours ; un élève du cours, oui.
+#[tokio::test]
+async fn f1_la_direction_n_ecrit_pas_de_cours_pour_un_eleve_hors_du_cours() {
+    let Some((ent, cast)) = labo().await else {
+        return;
+    };
+    let w = monde_v1(&ent, &cast).await;
+    let maths = Some(w.cours_maths);
+    let hors = w.eleves_d[0];
+    for t in ["cours", "intermediaire"] {
+        est_refus(
+            ent.eva_v6_saisir_for_actor(
+                w.etab,
+                w.direction,
+                DIR,
+                jour(),
+                &corps(&w, hors, t, maths, "Texte de la direction.", true, None),
+            )
+            .await,
+        );
+    }
+    assert_eq!(
+        nb_appreciations(&ent, &w, hors).await,
+        0,
+        "aucune clé incohérente"
+    );
+    // Témoin : pour un élève du cours, la direction écrit.
+    let a = ent
+        .eva_v6_saisir_for_actor(
+            w.etab,
+            w.direction,
+            DIR,
+            jour(),
+            &corps(
+                &w,
+                w.eleves_a[0],
+                "cours",
+                maths,
+                "Texte de la direction.",
+                true,
+                None,
+            ),
+        )
+        .await
+        .unwrap()
+        .appreciation;
+    assert_eq!((a.etat.as_str(), a.version), ("validee", 1));
+}
+
+/// F2 (contre-revue V6) : l'auteur de la dernière version relit l'historique tant qu'il voit l'élève ; un élève devenu
+/// protégé (socle 2) lui est introuvable. La direction, qui voit les élèves protégés, relit toujours.
+#[tokio::test]
+async fn f2_l_auteur_ne_relit_plus_l_historique_d_un_eleve_devenu_protege() {
+    let Some((ent, cast)) = labo().await else {
+        return;
+    };
+    let w = monde_v1(&ent, &cast).await;
+    let e = w.eleves_a[2];
+    let v = ent
+        .eva_v6_saisir_for_actor(
+            w.etab,
+            w.prof,
+            PROF,
+            jour(),
+            &corps(
+                &w,
+                e,
+                "cours",
+                Some(w.cours_maths),
+                "Travail régulier.",
+                true,
+                None,
+            ),
+        )
+        .await
+        .unwrap()
+        .appreciation;
+    assert_eq!(
+        ent.eva_v6_historique_for_actor(w.etab, w.prof, PROF, v.id, jour())
+            .await
+            .unwrap()
+            .len(),
+        1
+    );
+    exec(
+        &ent,
+        "INSERT INTO ent_eleve_confidentialite (id, etablissement_id, eleve_id, niveau, motif_scelle, du, decide_par)
+         VALUES ($1, $2, $3, 'renforcee', 'enc:v1:mesure', '2020-01-01', $4)",
+        vec![u(Uuid::new_v4()), u(w.etab), u(e), u(w.direction)],
+    )
+    .await;
+    assert!(matches!(
+        ent.eva_v6_historique_for_actor(w.etab, w.prof, PROF, v.id, jour())
+            .await,
+        Err(EntDbError::Domain(DomainError::NotFound))
+    ));
+    let h = ent
+        .eva_v6_historique_for_actor(w.etab, w.direction, DIR, v.id, jour())
+        .await
+        .unwrap();
+    assert_eq!(h.iter().map(|x| x.version).collect::<Vec<_>>(), [1]);
 }
