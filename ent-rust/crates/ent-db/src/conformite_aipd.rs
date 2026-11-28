@@ -2,8 +2,8 @@
 //! annuel de conformité. Réf. : `27_RGPD_ARCHIVES.md` §8.9, §14.1 (RGP-116, RGP-117), §14.7 (RGP-200, RGP-205 à
 //! RGP-209), §14.9 (RGP-237, RGP-239), §17.1. Migration 715.
 //!
-//! * **Questionnaire** (RGP-200) : ScolIA ne demande que ce qu'il ignore. Ce qu'il sait (profil, DPO, module
-//!   santé, sous-traitants de la plateforme) est **recalculé** à chaque lecture, jamais copié en base ; une
+//! * **Questionnaire** (RGP-200) : ScolIA ne demande que ce qu'il ignore. Ce qu'il sait (profil quand la
+//!   gouvernance est posée, DPO, module santé) est **recalculé** à chaque lecture, jamais copié en base ; une
 //!   réponse saisie pour une question déjà connue est refusée. La reprise se fait à la première étape qui a une
 //!   question obligatoire sans réponse.
 //! * **AIPD assistée** (RGP-207 à RGP-209) : les neuf critères des lignes directrices du CEPD (reprises par la
@@ -89,8 +89,9 @@ const fn q(
 
 use TypeQuestion::{Nombre, OuiNon, Texte};
 
-/// Catalogue des questions. `profil_etablissement` et `dpo_designe` sont **toujours connus** de ScolIA (G1) ;
-/// `sante` l'est quand le module santé est actif ; les autres sont déclarées.
+/// Catalogue des questions. `dpo_designe` est **toujours connu** de ScolIA (G1), `profil_etablissement` l'est
+/// quand la gouvernance est posée (il ne se saisit jamais ici) ; `sante` l'est quand le module santé est actif ;
+/// les autres sont déclarées.
 pub const QUESTIONS: &[Question] = &[
     q("profil_etablissement", "profil", "Statut de l'établissement", Texte, true),
     q("dpo_designe", "profil", "Un délégué à la protection des données est-il désigné ?", OuiNon, true),
@@ -143,13 +144,21 @@ pub struct Questionnaire {
     pub nb_a_repondre: usize,
 }
 
-/// Ce que ScolIA sait déjà, recalculé (jamais copié en base).
-fn connues(vue: &VueRegistre, module_sante: bool) -> BTreeMap<&'static str, ValeurReponse> {
+/// Ce que ScolIA sait déjà, recalculé (jamais copié en base). Le profil n'est « connu » que si la gouvernance
+/// de l'établissement est posée : sinon `lire_gouvernance` rend une **valeur par défaut**, qu'on ne présente pas
+/// comme un fait (RGP-200) ; la question reste alors « à répondre », à renseigner dans la gouvernance.
+fn connues(
+    vue: &VueRegistre,
+    gouvernance_posee: bool,
+    module_sante: bool,
+) -> BTreeMap<&'static str, ValeurReponse> {
     let mut m = BTreeMap::new();
-    m.insert(
-        "profil_etablissement",
-        ValeurReponse::Texte(vue.politique.profil.clone()),
-    );
+    if gouvernance_posee {
+        m.insert(
+            "profil_etablissement",
+            ValeurReponse::Texte(vue.politique.profil.clone()),
+        );
+    }
     m.insert(
         "dpo_designe",
         ValeurReponse::Code(
@@ -274,7 +283,14 @@ impl PgEnt {
         let vue = self.vue_registre_tx(c, etab).await?;
         let module_sante = self.module_sante_actif(etab).await?;
         let reponses = reponses_de(c, etab).await?;
-        let connu = connues(&vue, module_sante);
+        let gouvernance_posee: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM rgp_gouvernance WHERE etablissement_id = $1)",
+        )
+        .bind(etab)
+        .fetch_one(&mut *c)
+        .await
+        .map_err(db)?;
+        let connu = connues(&vue, gouvernance_posee, module_sante);
         let questionnaire = assembler_questionnaire(&connu, &reponses);
         Ok(ContexteG9 {
             module_sante,
@@ -312,6 +328,12 @@ impl PgEnt {
             .iter()
             .find(|x| x.code == code)
             .ok_or(invalide("question inconnue"))?;
+        // Le statut de l'établissement a sa source dans la gouvernance (G1), même tant qu'il n'y est pas posé.
+        if code == "profil_etablissement" {
+            return Err(EntDbError::ConflitDossier(
+                "le statut de l'établissement se renseigne dans la gouvernance, pas au questionnaire",
+            ));
+        }
         let valeur = valeur.map(|v| valider_valeur(qu, &v)).transpose()?;
         let mut tx = TenantTx::begin(self.pool(), etab).await?;
         let ctx = self.contexte_g9(&mut tx, etab).await?;
@@ -500,11 +522,15 @@ pub fn evaluer_criteres(q: &Questionnaire, module_sante: bool) -> Vec<CritereEva
     ]
 }
 
-/// Empreinte des critères : ne dépend que de « rempli » (une précision de source ne rouvre pas l'AIPD).
-pub fn empreinte_criteres(c: &[CritereEvalue]) -> String {
+/// Empreinte des critères et des fiches concernées : « rempli » et la liste des fiches, jamais la source (une
+/// précision de source ne rouvre pas l'AIPD ; une fiche nouvellement concernée, si : R-RG26). Les fiches sont une
+/// fonction pure des critères remplis et du module santé : activer le module santé alors que la santé était déjà
+/// déclarée change l'empreinte (la fiche `sante` devient concernée).
+pub fn empreinte_criteres(c: &[CritereEvalue], concernes: &[&str]) -> String {
     let mut lignes: Vec<String> = c
         .iter()
         .map(|x| format!("{}={}", x.code, x.rempli))
+        .chain(concernes.iter().map(|f| format!("fiche={f}")))
         .collect();
     lignes.sort();
     let mut h = Sha256::new();
@@ -664,7 +690,9 @@ impl PgEnt {
     async fn etat_aipd_tx(&self, c: &mut PgConnection, etab: Uuid) -> Result<EtatAipd, EntDbError> {
         let ctx = self.contexte_g9(c, etab).await?;
         let criteres = evaluer_criteres(&ctx.questionnaire, ctx.module_sante);
-        let empreinte = empreinte_criteres(&criteres);
+        // Les fiches concernées entrent dans l'empreinte : calculées avant elle.
+        let traitements = traitements_concernes(&criteres, ctx.module_sante);
+        let empreinte = empreinte_criteres(&criteres, &traitements);
         let nb_remplis = criteres.iter().filter(|x| x.rempli).count();
         let mut a_declarer: Vec<&'static str> = criteres
             .iter()
@@ -673,7 +701,6 @@ impl PgEnt {
             .collect();
         a_declarer.sort_unstable();
         a_declarer.dedup();
-        let traitements = traitements_concernes(&criteres, ctx.module_sante);
         let brouillon = version_aipd(c, etab, "etat = 'brouillon'", &empreinte).await?;
         let en_vigueur =
             version_aipd(c, etab, "etat IN ('validee', 'a_revoir')", &empreinte).await?;
@@ -708,7 +735,8 @@ impl PgEnt {
 
     /// Rédige l'AIPD assistée (RGP-207) : crée le brouillon, ou le **recalcule** s'il existe (critères du jour,
     /// mesures locales). Droit `conformite.gerer`. Refuse tant qu'une question qui fonde un critère est sans
-    /// réponse. Un nouveau brouillon est lié d'office aux fiches concernées **initialisées** du registre.
+    /// réponse. `mesures_locales = None` **garde** les mesures déjà rédigées. À chaque rédaction, le brouillon
+    /// est lié aux fiches concernées **initialisées** du registre (une fiche déjà liée le reste).
     pub async fn rediger_aipd(
         &self,
         etab: Uuid,
@@ -732,11 +760,12 @@ impl PgEnt {
                 e.a_declarer.join(", ")
             )));
         }
-        let empreinte = empreinte_criteres(&e.criteres);
+        let empreinte = empreinte_criteres(&e.criteres, &e.traitements_concernes);
         let id = match &e.brouillon {
             Some(b) => {
                 sqlx::query(
-                    "UPDATE rgp_aipd SET empreinte_criteres = $3, mesures_locales = $4, modifie_le = now()
+                    "UPDATE rgp_aipd SET empreinte_criteres = $3, mesures_locales = COALESCE($4, mesures_locales),
+                            modifie_le = now()
                       WHERE etablissement_id = $1 AND id = $2",
                 )
                 .bind(etab)
@@ -778,26 +807,28 @@ impl PgEnt {
                 .execute(&mut *tx)
                 .await
                 .map_err(db)?;
-                let concernes: Vec<String> = e
-                    .traitements_concernes
-                    .iter()
-                    .map(|s| s.to_string())
-                    .collect();
-                sqlx::query(
-                    "INSERT INTO rgp_aipd_traitement (id, etablissement_id, aipd_id, traitement_id, lie_par_compte_id)
-                     SELECT gen_random_uuid(), t.etablissement_id, $2, t.id, $3
-                       FROM rgp_traitement t WHERE t.etablissement_id = $1 AND t.code = ANY($4)",
-                )
-                .bind(etab)
-                .bind(id)
-                .bind(acteur)
-                .bind(&concernes)
-                .execute(&mut *tx)
-                .await
-                .map_err(db)?;
                 id
             }
         };
+        // Création comme recalcul : le brouillon couvre les fiches concernées du jour (RGP-116, RGP-117).
+        let concernes: Vec<String> = e
+            .traitements_concernes
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        sqlx::query(
+            "INSERT INTO rgp_aipd_traitement (id, etablissement_id, aipd_id, traitement_id, lie_par_compte_id)
+             SELECT gen_random_uuid(), t.etablissement_id, $2, t.id, $3
+               FROM rgp_traitement t WHERE t.etablissement_id = $1 AND t.code = ANY($4)
+             ON CONFLICT (aipd_id, traitement_id) DO NOTHING",
+        )
+        .bind(etab)
+        .bind(id)
+        .bind(acteur)
+        .bind(&concernes)
+        .execute(&mut *tx)
+        .await
+        .map_err(db)?;
         for c in &e.criteres {
             sqlx::query(
                 "INSERT INTO rgp_aipd_critere (id, etablissement_id, aipd_id, critere_code, rempli, source)
@@ -886,8 +917,9 @@ impl PgEnt {
     /// Valide et signe l'AIPD (RGP-208) : le brouillon devient la version en vigueur, la précédente est
     /// remplacée, le document « aipd » du catalogue passe « validé ». Droit `conformite.valider`.
     ///
-    /// Refuse : sans brouillon ; si les critères ont changé depuis la rédaction (le brouillon doit être recalculé) ;
-    /// si l'AIPD est requise et qu'aucune fiche n'est liée.
+    /// Refuse : sans brouillon ; tant qu'une question qui fonde un critère reste à renseigner ; si les critères ont
+    /// changé depuis la rédaction (le brouillon doit être recalculé) ; si l'AIPD est requise et qu'aucune fiche
+    /// n'est liée.
     pub async fn valider_aipd(
         &self,
         etab: Uuid,
@@ -909,6 +941,13 @@ impl PgEnt {
                 "aucun brouillon d'analyse d'impact à valider",
             ));
         };
+        // Une réponse effacée après la rédaction peut laisser l'empreinte inchangée : on revérifie ici.
+        if !e.a_declarer.is_empty() {
+            return Err(EntDbError::ConflitDossierDetail(format!(
+                "questions à renseigner avant de valider l'analyse d'impact : {}",
+                e.a_declarer.join(", ")
+            )));
+        }
         if !b.a_jour {
             return Err(EntDbError::ConflitDossier(
                 "les critères ont changé depuis la rédaction : rédiger de nouveau avant de valider",
@@ -968,14 +1007,16 @@ impl PgEnt {
         if v.etat != "validee" || v.a_jour {
             return Ok(None);
         }
+        // Motif sur la **source** du critère « données sensibles » : déduit du module santé maintenant, pas dans
+        // la version validée (la santé seulement déclarée y laissait déjà le critère rempli).
         let avant = v
             .criteres
             .iter()
-            .any(|(c, r, _)| c == "donnees_sensibles" && *r);
+            .any(|(c, _, s)| c == "donnees_sensibles" && s == "deduit");
         let maintenant = e
             .criteres
             .iter()
-            .any(|c| c.code == "donnees_sensibles" && c.rempli && c.source == "deduit");
+            .any(|c| c.code == "donnees_sensibles" && c.source == "deduit");
         let motif = if maintenant && !avant {
             "module_active"
         } else {
@@ -1359,6 +1400,10 @@ pub struct RapportAnnuel {
     pub revue_faite: bool,
     pub soustraitants_plateforme: usize,
     pub soustraitants_locaux: i64,
+    /// Jour (de l'établissement) de l'état courant : registre, règles, mentions, documents, AIPD et
+    /// sous-traitants sont lus **aujourd'hui**, pas à la fin de l'année du rapport ; seules les demandes et la
+    /// revue portent sur l'année.
+    pub etat_au: NaiveDate,
     pub texte: String,
 }
 
@@ -1441,11 +1486,13 @@ impl PgEnt {
         };
         let recues: i64 = r.get("recues");
         let hors_delai: i64 = r.get("hors_delai");
+        // Ce qui porte sur l'année (demandes, revue) d'abord ; l'état courant ensuite, daté.
         let texte = format!(
-            "Année scolaire {annee}-{} : registre {fiches_validees}/{} fiche(s) validée(s) ; {recues} demande(s) de droits reçue(s), dont {hors_delai} hors délai ; analyse d'impact {aipd} ; revue annuelle {}. Ce rapport décrit l'état du paramétrage dans ScolIA ; il ne vaut pas attestation de conformité.",
+            "Année scolaire {annee}-{} : {recues} demande(s) de droits reçue(s), dont {hors_delai} hors délai ; revue annuelle {}. État au {} : registre {fiches_validees}/{} fiche(s) validée(s) ; analyse d'impact {aipd}. Ce rapport décrit l'état du paramétrage dans ScolIA ; il ne vaut pas attestation de conformité.",
             annee + 1,
-            actives.len(),
             if revue_faite { "faite" } else { "non faite" },
+            jour.format("%d/%m/%Y"),
+            actives.len(),
         );
         Ok(RapportAnnuel {
             annee_scolaire: annee,
@@ -1463,6 +1510,7 @@ impl PgEnt {
             revue_faite,
             soustraitants_plateforme: plateforme,
             soustraitants_locaux: locaux,
+            etat_au: jour,
             texte,
         })
     }
@@ -1543,11 +1591,38 @@ mod tests {
     #[test]
     fn empreinte_ignore_la_source() {
         let mut a = evaluer_criteres(&questionnaire(&[], false), false);
-        let e1 = empreinte_criteres(&a);
+        let e1 = empreinte_criteres(&a, &[]);
         a[2].source = "declare";
-        assert_eq!(e1, empreinte_criteres(&a));
+        assert_eq!(e1, empreinte_criteres(&a, &[]));
         a[2].rempli = true;
-        assert_ne!(e1, empreinte_criteres(&a));
+        assert_ne!(e1, empreinte_criteres(&a, &[]));
+    }
+
+    #[test]
+    fn empreinte_suit_les_fiches_concernees() {
+        // E1 : santé déclarée « oui », puis module santé activé. Le critère reste rempli (déclaré puis déduit),
+        // mais la fiche `sante` devient concernée : l'empreinte doit changer.
+        let declare = evaluer_criteres(&questionnaire(&[("sante", "oui")], false), false);
+        let deduit = evaluer_criteres(&questionnaire(&[], true), true);
+        fn rempli(c: &[CritereEvalue]) -> Option<bool> {
+            c.iter()
+                .find(|x| x.code == "donnees_sensibles")
+                .map(|x| x.rempli)
+        }
+        assert_eq!(rempli(&declare), Some(true));
+        assert_eq!(rempli(&deduit), Some(true));
+        let f_avant = traitements_concernes(&declare, false);
+        let f_apres = traitements_concernes(&deduit, true);
+        assert!(!f_avant.contains(&"sante") && f_apres.contains(&"sante"));
+        assert_ne!(
+            empreinte_criteres(&declare, &f_avant),
+            empreinte_criteres(&deduit, &f_apres)
+        );
+        // L'ordre des fiches ne compte pas.
+        assert_eq!(
+            empreinte_criteres(&declare, &["discipline", "sante"]),
+            empreinte_criteres(&declare, &["sante", "discipline"])
+        );
     }
 
     #[test]

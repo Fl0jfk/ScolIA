@@ -28,9 +28,11 @@ RGP-209), §14.9 (RGP-237, RGP-239), §17.1, §20 (lot G9). Dépend de G2 (regis
 
 - Catalogue de 16 questions en 5 étapes (profil, traitements sensibles, éléments de l'analyse d'impact,
   mesures, synthèse), reprise de NX27-01 sans l'étape « outils », que G2 porte déjà.
-- **Ce que ScolIA sait n'est pas demandé** : le profil et le DPO (G1), la santé quand le module est actif. Ces
-  valeurs sont **recalculées** à chaque lecture, jamais copiées en base. Une réponse saisie pour une question
-  connue est refusée (`ConflitDossier` : « la corriger à sa source »).
+- **Ce que ScolIA sait n'est pas demandé** : le profil (seulement quand la gouvernance G1 est posée : sinon ce
+  n'est qu'une valeur par défaut, la question reste « à répondre » et se renseigne dans la gouvernance) et le DPO
+  (G1), la santé quand le module est actif. Ces valeurs sont **recalculées** à chaque lecture, jamais copiées en
+  base. Une réponse saisie pour une question connue, ou pour le profil, est refusée (`ConflitDossier` : « la
+  corriger à sa source »).
 - Valeur **typée** (oui / non, texte, nombre) : une seule colonne remplie, contrainte en base.
 - **Reprise** à la première étape qui a une question obligatoire sans réponse ; `synthese` quand tout est rempli.
 - Effacer une réponse (`None`) la remet « à répondre ».
@@ -48,17 +50,19 @@ RGP-209), §14.9 (RGP-237, RGP-239), §17.1, §20 (lot G9). Dépend de G2 (regis
 - **Fiches concernées** (RGP-116) : évaluations, discipline, assiduité ; santé si le module est actif ; dossier
   de scolarité si croisement ou technologie innovante ; comptes et sécurité si vidéosurveillance.
 - **Rédiger** (`rediger_aipd`, `conformite.gerer`) : refusé tant qu'une question qui fonde un critère est sans
-  réponse. Crée le brouillon, ou le recalcule s'il existe (même version). Un nouveau brouillon est lié d'office
-  aux fiches concernées initialisées. Mesures de la plateforme pré-remplies (`MESURES_SECURITE`), mesures
+  réponse. Crée le brouillon, ou le recalcule s'il existe (même version ; `None` garde les mesures locales). Le
+  brouillon est lié aux fiches concernées initialisées à chaque rédaction (une fiche déjà liée le reste). Mesures de la plateforme pré-remplies (`MESURES_SECURITE`), mesures
   locales en texte.
 - **Lier / délier une fiche** (`lier_traitement_aipd`, RGP-117) : seulement sur un brouillon.
-- **Valider** (`valider_aipd`, `conformite.valider`) : refusé sans brouillon, si les critères ont changé depuis
-  la rédaction, ou si l'AIPD requise ne couvre aucune fiche. La version précédente passe « remplacée » ; le
+- **Valider** (`valider_aipd`, `conformite.valider`) : refusé sans brouillon, tant qu'une question qui fonde un
+  critère reste à renseigner, si les critères ont changé depuis la rédaction, ou si l'AIPD requise ne couvre aucune fiche. La version précédente passe « remplacée » ; le
   document `aipd` du catalogue G2 passe « validé ». Verrou des versions de l'établissement pendant la validation.
 - **Réviser au changement** (`reviser_aipd_si_change`, appel système, RGP-209, R-RG26) : la version validée dont
-  l'empreinte des critères ne correspond plus passe « à revoir », motif `module_active` (le module santé fonde la
-  différence) ou `criteres_changes`. Idempotent. L'empreinte ne dépend que de « rempli » : préciser une source ne
-  rouvre pas l'AIPD.
+  l'empreinte des critères ne correspond plus passe « à revoir », motif `module_active` (le critère « données sensibles »
+  est désormais déduit du module santé, ce qu'il n'était pas dans la version validée) ou `criteres_changes`.
+  Idempotent. L'empreinte ne dépend que de « rempli » et des fiches concernées : préciser une source ne rouvre pas
+  l'AIPD ; activer le module santé alors que la santé était déjà déclarée la rouvre (la fiche santé devient
+  concernée).
 - **En base** : un brouillon et une version en vigueur au plus par établissement (index uniques partiels) ; une
   version non brouillon est **figée**, critères et fiches liées compris (déclencheurs) ; aucune suppression.
 
@@ -81,7 +85,8 @@ l'AIPD est signée par l'établissement (§24.2), ScolIA ne peut pas l'exiger de
 `rapport_annuel_conformite` (`conformite.lire`), pour le CA ou l'OGEC : fiches validées, règles, mentions
 publiées, documents, demandes de droits de l'année (reçues, closes, **hors délai** prolongation comprise, en
 cours), AIPD, revue faite ou non, sous-traitants. Que des chiffres. Le texte finit par « ne vaut pas
-attestation de conformité » (R-RG9). Année future refusée.
+attestation de conformité » (R-RG9). Année future refusée. Seules les demandes et la revue portent sur l'année ;
+le reste est l'état courant, daté (`etat_au`, « État au JJ/MM/AAAA » dans le texte).
 
 ---
 

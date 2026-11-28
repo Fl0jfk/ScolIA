@@ -75,8 +75,30 @@ async fn g9_questionnaire_pre_rempli_et_droits() {
             Err(EntDbError::Forbidden)
         ));
     }
+    // Gouvernance non posée : le profil n'est qu'une valeur par défaut, il n'est pas « connu » (M5) ; il ne se
+    // saisit pas ici pour autant (sa source est la gouvernance), et la reprise se fait à l'étape « profil ».
     let q = ent.questionnaire_conformite(etab, dir, DIR).await.unwrap();
-    // Le profil et le DPO sont connus : ils ne sont pas demandés, on reprend aux traitements sensibles.
+    assert_eq!(q.etape_courante, "profil");
+    assert!(q
+        .questions
+        .iter()
+        .any(|x| x.code == "profil_etablissement" && x.statut == "a_repondre"));
+    assert!(matches!(
+        ent.repondre_question(
+            etab,
+            dir,
+            DIR,
+            "profil_etablissement",
+            Some(ValeurReponse::Texte("public".into()))
+        )
+        .await,
+        Err(EntDbError::ConflitDossier(_))
+    ));
+    // Gouvernance posée (DPO désigné) : le profil et le DPO sont connus, on reprend aux traitements sensibles.
+    ent.designer_dpo(etab, dir, DIR, "DPO de labo", "dpo@labo.test", true)
+        .await
+        .unwrap();
+    let q = ent.questionnaire_conformite(etab, dir, DIR).await.unwrap();
     assert_eq!(q.etape_courante, "traitements_sensibles");
     assert!(q
         .questions
@@ -205,10 +227,14 @@ async fn g9_aipd_redaction_validation_revision() {
         !b.traitements.iter().any(|t| t == "sante"),
         "module santé inactif"
     );
-    // Recalcul du brouillon : même version, pas de doublon de critères.
+    // Recalcul du brouillon : même version, pas de doublon de critères, mesures locales gardées (M1).
     let e = ent.rediger_aipd(etab, dir, DIR, None).await.unwrap();
     assert_eq!(e.brouillon.as_ref().unwrap().version, 1);
     assert_eq!(e.brouillon.as_ref().unwrap().criteres.len(), 9);
+    assert_eq!(
+        e.brouillon.as_ref().unwrap().mesures_locales.as_deref(),
+        Some("Registre papier sous clé.")
+    );
     // Validation : droit `conformite.valider` (le professeur ne l'a pas).
     assert!(matches!(
         ent.valider_aipd(etab, cast.prof.user_id, "prof").await,
@@ -289,9 +315,25 @@ async fn g9_aipd_redaction_validation_revision() {
         ent.valider_aipd(etab, dir, DIR).await,
         Err(EntDbError::ConflitDossier(_))
     ));
-    ent.rediger_aipd(etab, dir, DIR, None).await.unwrap();
+    // Le recalcul lie aussi la fiche nouvellement concernée (vidéosurveillance → comptes et sécurité, M2).
+    let e = ent.rediger_aipd(etab, dir, DIR, None).await.unwrap();
+    assert!(e.traitements_concernes.contains(&"comptes_securite"));
+    assert!(e
+        .brouillon
+        .as_ref()
+        .unwrap()
+        .traitements
+        .iter()
+        .any(|t| t == "comptes_securite"));
     let e = ent.valider_aipd(etab, dir, DIR).await.unwrap();
     assert_eq!(e.en_vigueur.as_ref().unwrap().version, 2);
+    assert!(e
+        .en_vigueur
+        .as_ref()
+        .unwrap()
+        .traitements
+        .iter()
+        .any(|t| t == "comptes_securite"));
     let etats: Vec<(i32, String)> = sqlx::query(
         "SELECT version, etat FROM rgp_aipd WHERE etablissement_id = $1 ORDER BY version",
     )
@@ -361,6 +403,26 @@ async fn g9_lier_une_fiche_a_l_aipd() {
         Err(EntDbError::ConflitDossier(_))
     ));
     ent.lier_traitement_aipd(etab, dir, DIR, "evaluations_bulletins", true)
+        .await
+        .unwrap();
+    // Une réponse « non » effacée après la rédaction laisse l'empreinte inchangée : la validation est refusée
+    // tant que la question reste à renseigner (F1).
+    ent.repondre_question(etab, dir, DIR, "grande_echelle", None)
+        .await
+        .unwrap();
+    assert!(
+        ent.etat_aipd(etab, dir, DIR)
+            .await
+            .unwrap()
+            .brouillon
+            .unwrap()
+            .a_jour
+    );
+    assert!(matches!(
+        ent.valider_aipd(etab, dir, DIR).await,
+        Err(EntDbError::ConflitDossierDetail(_))
+    ));
+    ent.repondre_question(etab, dir, DIR, "grande_echelle", non())
         .await
         .unwrap();
     ent.valider_aipd(etab, dir, DIR).await.unwrap();
@@ -474,4 +536,282 @@ async fn g9_revue_annuelle_et_rapport() {
         .await
         .unwrap();
     assert!(!passe.revue_faite);
+    // L'état courant est daté : il n'est pas présenté comme celui de l'année passée (M4).
+    assert!(passe.texte.contains("État au"));
+    assert!(passe
+        .texte
+        .contains(&passe.etat_au.format("%d/%m/%Y").to_string()));
+}
+
+/// E1 : santé déclarée « oui » (infirmerie, PAI papier), AIPD validée, puis module santé activé. Le critère
+/// « données sensibles » reste rempli, mais la fiche santé devient concernée : la version validée n'est plus à
+/// jour, un point « à revoir » s'ouvre et la révision pose `module_active`.
+#[tokio::test]
+async fn g9_sante_declaree_puis_module_active_rouvre_l_aipd() {
+    let Some((ent, cast)) = labo().await else {
+        return;
+    };
+    let (etab, dir) = (cast.etablissement_id, cast.direction.user_id);
+    module_sante(&ent, &cast, false).await;
+    ent.initialiser_registre(etab, dir, DIR).await.unwrap();
+    ent.repondre_question(etab, dir, DIR, "sante", oui())
+        .await
+        .unwrap();
+    repondre_tout_non(&ent, etab, dir).await;
+    let e = ent.rediger_aipd(etab, dir, DIR, None).await.unwrap();
+    assert!(e
+        .criteres
+        .iter()
+        .any(|c| c.code == "donnees_sensibles" && c.rempli && c.source == "declare"));
+    assert!(!e.traitements_concernes.contains(&"sante"));
+    let e = ent.valider_aipd(etab, dir, DIR).await.unwrap();
+    assert!(e.en_vigueur.as_ref().unwrap().a_jour);
+    assert_eq!(ent.reviser_aipd_si_change(etab).await.unwrap(), None);
+    module_sante(&ent, &cast, true).await;
+    let e = ent.etat_aipd(etab, dir, DIR).await.unwrap();
+    assert!(e
+        .criteres
+        .iter()
+        .any(|c| c.code == "donnees_sensibles" && c.rempli && c.source == "deduit"));
+    assert!(e.traitements_concernes.contains(&"sante"));
+    assert!(
+        !e.en_vigueur.as_ref().unwrap().a_jour,
+        "la fiche santé n'est pas couverte"
+    );
+    assert!(ent
+        .points_ouverts(etab, dir, DIR)
+        .await
+        .unwrap()
+        .points
+        .iter()
+        .any(|p| p.code == "aipd_a_revoir"));
+    assert_eq!(
+        ent.reviser_aipd_si_change(etab).await.unwrap().as_deref(),
+        Some("module_active")
+    );
+    let e = ent.etat_aipd(etab, dir, DIR).await.unwrap();
+    assert_eq!(e.en_vigueur.as_ref().unwrap().etat, "a_revoir");
+}
+
+/// F10 : droits sur toutes les fonctions publiques (professeur, parent), puis cloisonnement : ce que la direction
+/// de A répond, rédige et valide n'apparaît pas chez B. Le rôle d'un compte sur un autre établissement que le
+/// sien est vérifié en amont (session) : les droits par défaut du modèle suivent le rôle de base, comme ailleurs
+/// dans les tests de labo, d'où un contrôle par les données et non par `Forbidden`.
+#[tokio::test]
+async fn g9_droits_complets_et_inter_etablissements() {
+    let Some((ent, cast)) = labo().await else {
+        return;
+    };
+    let (etab, dir) = (cast.etablissement_id, cast.direction.user_id);
+    let autre = crate::tests_rls_stricte::seed_supplementaire(&ent).await;
+    assert_ne!(autre.etablissement_id, etab);
+    let points = [
+        SaisiePointRevue {
+            code: "habilitations",
+            constat: "revu_sans_suite",
+            commentaire: None,
+        },
+        SaisiePointRevue {
+            code: "regles_conservation",
+            constat: "revu_sans_suite",
+            commentaire: None,
+        },
+        SaisiePointRevue {
+            code: "soustraitants",
+            constat: "revu_sans_suite",
+            commentaire: None,
+        },
+        SaisiePointRevue {
+            code: "aipd",
+            constat: "revu_sans_suite",
+            commentaire: None,
+        },
+    ];
+    for (u, role) in [
+        (cast.prof.user_id, "prof"),
+        (cast.parent_lea.user_id, "parent"),
+    ] {
+        let refuse = |r: Result<(), EntDbError>, f: &str| {
+            assert!(
+                matches!(r, Err(EntDbError::Forbidden)),
+                "{role} / {f} : {r:?}"
+            );
+        };
+        refuse(
+            ent.questionnaire_conformite(etab, u, role)
+                .await
+                .map(|_| ()),
+            "questionnaire_conformite",
+        );
+        refuse(
+            ent.repondre_question(etab, u, role, "biometrie", oui())
+                .await
+                .map(|_| ()),
+            "repondre_question",
+        );
+        refuse(ent.etat_aipd(etab, u, role).await.map(|_| ()), "etat_aipd");
+        refuse(
+            ent.rediger_aipd(etab, u, role, None).await.map(|_| ()),
+            "rediger_aipd",
+        );
+        refuse(
+            ent.lier_traitement_aipd(etab, u, role, "communication", true)
+                .await
+                .map(|_| ()),
+            "lier_traitement_aipd",
+        );
+        refuse(
+            ent.valider_aipd(etab, u, role).await.map(|_| ()),
+            "valider_aipd",
+        );
+        refuse(
+            ent.preparer_revue_annuelle(etab, u, role).await.map(|_| ()),
+            "preparer_revue_annuelle",
+        );
+        refuse(
+            ent.enregistrer_revue_annuelle(etab, u, role, &points, None)
+                .await
+                .map(|_| ()),
+            "enregistrer_revue_annuelle",
+        );
+        refuse(
+            ent.rapport_annuel_conformite(etab, u, role, None)
+                .await
+                .map(|_| ()),
+            "rapport_annuel_conformite",
+        );
+    }
+    // Rien n'a été écrit chez A par ces refus.
+    for table in [
+        "rgp_questionnaire_reponse",
+        "rgp_aipd",
+        "rgp_revue_annuelle",
+    ] {
+        let n: i64 = sqlx::query_scalar(&format!(
+            "SELECT count(*) FROM {table} WHERE etablissement_id = $1"
+        ))
+        .bind(etab)
+        .fetch_one(ent.pool_verif())
+        .await
+        .unwrap();
+        assert_eq!(n, 0, "{table}");
+    }
+    // A répond, rédige et valide ; B ne voit rien de tout cela.
+    let (etab_b, dir_b) = (autre.etablissement_id, autre.direction.user_id);
+    module_sante(&ent, &cast, false).await;
+    ent.initialiser_registre(etab, dir, DIR).await.unwrap();
+    repondre_tout_non(&ent, etab, dir).await;
+    ent.rediger_aipd(etab, dir, DIR, Some("Mesures de A."))
+        .await
+        .unwrap();
+    ent.valider_aipd(etab, dir, DIR).await.unwrap();
+    let q_b = ent
+        .questionnaire_conformite(etab_b, dir_b, DIR)
+        .await
+        .unwrap();
+    assert!(q_b.questions.iter().all(|x| x.statut != "repondu"));
+    let e_b = ent.etat_aipd(etab_b, dir_b, DIR).await.unwrap();
+    assert!(e_b.brouillon.is_none() && e_b.en_vigueur.is_none());
+    assert!(!e_b.a_declarer.is_empty());
+    assert!(matches!(
+        ent.rediger_aipd(etab_b, dir_b, DIR, None).await,
+        Err(EntDbError::ConflitDossierDetail(_))
+    ));
+    assert!(matches!(
+        ent.lier_traitement_aipd(etab_b, dir_b, DIR, "communication", true)
+            .await,
+        Err(EntDbError::ConflitDossier(_))
+    ));
+    assert!(matches!(
+        ent.valider_aipd(etab_b, dir_b, DIR).await,
+        Err(EntDbError::ConflitDossier(_))
+    ));
+    let rap_b = ent
+        .rapport_annuel_conformite(etab_b, dir_b, DIR, None)
+        .await
+        .unwrap();
+    assert_eq!(rap_b.aipd, "requise, non validée");
+    let n_b: i64 = sqlx::query_scalar("SELECT count(*) FROM rgp_aipd WHERE etablissement_id = $1")
+        .bind(etab_b)
+        .fetch_one(ent.pool_verif())
+        .await
+        .unwrap();
+    assert_eq!(n_b, 0);
+}
+
+/// F10 (e) : chiffres des demandes du rapport, sur l'année scolaire passée (toutes les dates y sont échues) :
+/// une close dans le délai, une close après une prolongation dépassée, une ouverte à échéance dépassée.
+#[tokio::test]
+async fn g9_rapport_compte_les_demandes() {
+    let Some((ent, cast)) = labo().await else {
+        return;
+    };
+    let (etab, dir) = (cast.etablissement_id, cast.direction.user_id);
+    let jour = ent.aujourdhui_etablissement(etab).await.unwrap();
+    let passee = crate::conformite_aipd::annee_scolaire(jour) - 1;
+    let d = |mois: u32, j: u32| {
+        let an = if mois >= 9 { passee } else { passee + 1 };
+        chrono::NaiveDate::from_ymd_opt(an, mois, j).unwrap()
+    };
+    let midi = |date: chrono::NaiveDate| date.and_hms_opt(12, 0, 0).unwrap().and_utc();
+    // (reçue, échéance, prolongée jusqu'au, close le, état)
+    let jeu: [(
+        chrono::NaiveDate,
+        chrono::NaiveDate,
+        Option<chrono::NaiveDate>,
+        Option<chrono::DateTime<chrono::Utc>>,
+        &str,
+    ); 3] = [
+        (d(9, 10), d(10, 10), None, Some(midi(d(10, 1))), "close"),
+        (
+            d(9, 15),
+            d(10, 15),
+            Some(d(12, 15)),
+            Some(midi(d(12, 20))),
+            "close",
+        ),
+        (d(10, 1), d(11, 1), None, None, "en_cours"),
+    ];
+    for (recue, echeance, prolongee, close, etat) in jeu {
+        sqlx::query(
+            "INSERT INTO rgp_demande
+                 (id, etablissement_id, canal, recue_le, echeance_le, demandeur_nom_saisi, qualite, sujet_type,
+                  sujet_nom_saisi, etat, close_le, prolongee_jusqu_au, prolongation_motif, prolongee_le)
+             VALUES ($1, $2, 'courrier', $3, $4, 'Demandeur de labo', 'tiers', 'inconnu', 'Sujet de labo', $5, $6,
+                     $7, CASE WHEN $7::date IS NULL THEN NULL ELSE 'Demande complexe.' END,
+                     CASE WHEN $7::date IS NULL THEN NULL ELSE now() END)",
+        )
+        .bind(Uuid::new_v4())
+        .bind(etab)
+        .bind(recue)
+        .bind(echeance)
+        .bind(etat)
+        .bind(close)
+        .bind(prolongee)
+        .execute(ent.pool_verif())
+        .await
+        .unwrap();
+    }
+    let rap = ent
+        .rapport_annuel_conformite(etab, dir, DIR, Some(passee))
+        .await
+        .unwrap();
+    assert_eq!(
+        (
+            rap.demandes_recues,
+            rap.demandes_closes,
+            rap.demandes_hors_delai,
+            rap.demandes_en_cours
+        ),
+        (3, 2, 2, 1)
+    );
+    assert!(rap
+        .texte
+        .contains("3 demande(s) de droits reçue(s), dont 2 hors délai"));
+    // L'année en cours n'en compte aucune.
+    let courant = ent
+        .rapport_annuel_conformite(etab, dir, DIR, None)
+        .await
+        .unwrap();
+    assert_eq!(courant.demandes_recues, 0);
 }
