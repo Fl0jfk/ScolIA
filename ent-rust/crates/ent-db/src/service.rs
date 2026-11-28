@@ -143,7 +143,7 @@ use domain_eleve::{
     plan_upsert_dossier_psy, plan_upsert_fiche_sante,
     render_courrier_orientation_pdf, render_resume_fiche_sante_pdf, semaine_ab_au_jour,
     vue_dossier_famille, vue_entretien_psy_famille, vue_fiche_sante_famille, vue_pai_famille,
-    vue_passage_infirmerie_famille, vue_rdv_famille, AttacherOrdonnancePai,
+    vue_rdv_famille, AttacherOrdonnancePai,
     GenererCourrierOrientationPsy, GenererResumeFicheSante, Pai, PaiPiece, PaiPieceMeta,
     SignerPaiFamille, UpsertPai,
     appliquer_regle_niveau_parent, appliquer_regle_regime_parent, normalize_sortie_regime,
@@ -4857,7 +4857,13 @@ Ce dernier lien reste valable {} h après cette date. Une connexion réussie par
         } else {
             Vec::new()
         };
-        let dispositifs = if sections.dispositifs {
+        // Socle 34 S0 (SD-03, SD-21) : le type de dispositif (PAP, PPS, PAI, ULIS) et son libellé libre sont des données
+        // de santé ou de handicap : servis à la direction (accompagnement), à l'infirmerie et au psychologue seulement,
+        // et jamais quand le module santé est inactif (verrou « pas de santé sans HDS » dans le service).
+        let dispositifs_permis = sections.dispositifs
+            && matches!(Role::parse(role), Some(Role::Direction | Role::Infirmerie | Role::Psy))
+            && self.module_sante_actif(etablissement_id).await?;
+        let dispositifs = if dispositifs_permis {
             self.documents
                 .list_dispositifs(etablissement_id, eleve_id)
                 .await?
@@ -16407,17 +16413,7 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
             .list_eleve(etablissement_id, eleve_id, actives_seulement)
             .await?)
         .map(|mut l: Vec<DispenseVs>| {
-            // RP1-20 : le professeur et le reste du personnel non soignant voient la
-            // dispense (dates, motif général) mais pas le commentaire libre, qui porte
-            // le motif médical.
-            if parsed.is_staff() && !matches!(parsed, Role::Admin | Role::Direction | Role::Cpe | Role::Infirmerie | Role::Psy) {
-                for d in &mut l {
-                    d.commentaire.clear();
-                    if d.motif == domain_eleve::DispenseVsMotif::Medical {
-                        d.motif = domain_eleve::DispenseVsMotif::Autre;
-                    }
-                }
-            }
+            crate::sante_acc::masquer_dispenses_vs(parsed, &mut l);
             l
         })
     }
@@ -16429,16 +16425,16 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
         role: &str,
         jour: NaiveDate,
     ) -> Result<Vec<DispenseVs>, EntDbError> {
+        let parsed = Role::parse(role).ok_or(EntDbError::Forbidden)?;
         if Self::role_can_gerer_dispenses_vs(role) {
-            return Ok(self
+            let mut l = self
                 .dispenses_vs
                 .list_actives_au_jour(etablissement_id, jour)
-                .await?);
+                .await?;
+            crate::sante_acc::masquer_dispenses_vs(parsed, &mut l);
+            return Ok(l);
         }
-        if !Role::parse(role)
-            .map(|r| r.can_faire_appel() || r.can_lire_vs_absences())
-            .unwrap_or(false)
-        {
+        if !(parsed.can_faire_appel() || parsed.can_lire_vs_absences()) {
             return Err(EntDbError::Forbidden);
         }
         // Revue finale socle 1 : hors gestionnaires des dispenses, la liste (motif
@@ -16447,13 +16443,16 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
             .dispenses_vs
             .list_actives_au_jour(etablissement_id, jour)
             .await?;
-        match self
+        let mut l: Vec<DispenseVs> = match self
             .eleves_autorises(etablissement_id, actor_user_id, role, Action::SuiviEleve)
             .await?
         {
-            None => Ok(toutes),
-            Some(ids) => Ok(toutes.into_iter().filter(|d| ids.contains(&d.eleve_id)).collect()),
-        }
+            None => toutes,
+            Some(ids) => toutes.into_iter().filter(|d| ids.contains(&d.eleve_id)).collect(),
+        };
+        // Socle 34 S0 (SD-04) : la liste du jour suit la même minimisation que la liste par élève.
+        crate::sante_acc::masquer_dispenses_vs(parsed, &mut l);
+        Ok(l)
     }
 
     /// Helper appel / EDT : dispense active couvrant la matière ce jour.
@@ -16505,7 +16504,10 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
             .await?
             .ok_or(DomainError::NotFound)?;
         let actor = cmd.actor_user_id;
-        let passage = plan_creer_passage_infirmerie(cmd)?;
+        let mut passage = plan_creer_passage_infirmerie(cmd)?;
+        // Socle 34 S0 (SD-08) : aucun passage n'est servi à la famille tant que le cabinet (S5) n'existe pas ; la
+        // famille est informée par l'avis neutre (SAN-03), jamais par la lecture du registre.
+        passage.visible_famille = false;
         self.infirmerie.insert(&passage).await?;
         self.events
             .publish(MetierEventDraft {
@@ -16552,10 +16554,7 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
             if staff_saisie {
                 // ok
             } else if is_parent {
-                let lien = self
-                    .lien_parent_eleve(etablissement_id, actor_user_id, eid)
-                    .await?;
-                if lien.is_none() {
+                if !self.famille_sante_autorisee(etablissement_id, actor_user_id, eid).await? {
                     return Err(EntDbError::Forbidden);
                 }
             } else if is_eleve {
@@ -16595,11 +16594,9 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
             }
         }
         if is_parent || is_eleve {
-            list = list
-                .into_iter()
-                .filter(|p| p.visible_famille)
-                .map(|p| vue_passage_infirmerie_famille(&p))
-                .collect();
+            // Socle 34 S0 (SD-08) : aucun passage servi à la famille ni à l'élève tant que le cabinet (S5) n'existe
+            // pas (`visible_famille` forcé à faux, y compris pour les lignes héritées qui le portaient).
+            list.clear();
         }
         Ok(list)
     }
@@ -16625,10 +16622,7 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
             return Err(EntDbError::Forbidden);
         }
         if parent
-            && self
-                .lien_parent_eleve(cmd.etablissement_id, cmd.actor_user_id, cmd.eleve_id)
-                .await?
-                .is_none()
+            && !self.famille_sante_autorisee(cmd.etablissement_id, cmd.actor_user_id, cmd.eleve_id).await?
             {
                 return Err(EntDbError::Forbidden);
             }
@@ -16690,10 +16684,7 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
             return Ok(self.infirmerie.get_fiche(etablissement_id, eleve_id).await?);
         }
         if parsed == Role::Parent {
-            let lien = self
-                .lien_parent_eleve(etablissement_id, actor_user_id, eleve_id)
-                .await?;
-            if lien.is_none() {
+            if !self.famille_sante_autorisee(etablissement_id, actor_user_id, eleve_id).await? {
                 return Err(EntDbError::Forbidden);
             }
             return Ok(self
@@ -16745,10 +16736,7 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
             return Ok(self.infirmerie.get_pai(etablissement_id, eleve_id).await?);
         }
         if parsed == Role::Parent {
-            let lien = self
-                .lien_parent_eleve(etablissement_id, actor_user_id, eleve_id)
-                .await?;
-            if lien.is_none() {
+            if !self.famille_sante_autorisee(etablissement_id, actor_user_id, eleve_id).await? {
                 return Err(EntDbError::Forbidden);
             }
             return Ok(self
@@ -16816,10 +16804,7 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
             return Err(EntDbError::Forbidden);
         }
         if parent
-            && self
-                .lien_parent_eleve(cmd.etablissement_id, cmd.actor_user_id, cmd.eleve_id)
-                .await?
-                .is_none()
+            && !self.famille_sante_autorisee(cmd.etablissement_id, cmd.actor_user_id, cmd.eleve_id).await?
         {
             return Err(EntDbError::Forbidden);
         }
@@ -16951,6 +16936,9 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
         role: &str,
         eleve_id: Uuid,
     ) -> Result<Vec<u8>, EntDbError> {
+        // Socle 34 S0 (SD-03, SD-11) : verrou du module dans le service (la route n'était gardée que par son chemin)
+        // et consultation tracée, fermée en cas d'échec de la trace.
+        self.exiger_module_sante(etablissement_id).await?;
         let parsed = Role::parse(role).ok_or(EntDbError::Forbidden)?;
         let staff = self
             .staff_eleve(etablissement_id, actor_user_id, role, Action::SanteLire, eleve_id)
@@ -16965,10 +16953,7 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
                     return Err(EntDbError::Forbidden);
                 }
             } else if parsed == Role::Parent {
-                let lien = self
-                    .lien_parent_eleve(etablissement_id, actor_user_id, eleve_id)
-                    .await?;
-                if lien.is_none() {
+                if !self.famille_sante_autorisee(etablissement_id, actor_user_id, eleve_id).await? {
                     return Err(EntDbError::Forbidden);
                 }
             } else {
@@ -17008,6 +16993,16 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
                 actor_user_id: Some(actor_user_id.to_string()),
             })
             .await?;
+        self.tracer_acces_sensible(
+            etablissement_id,
+            actor_user_id,
+            role,
+            Some(eleve_id),
+            "consultation",
+            "fiche_sante_pdf",
+            "Téléchargement du résumé de la fiche santé",
+        )
+        .await?;
         Ok(bytes)
     }
 
@@ -21560,3 +21555,4 @@ mod tests_reglage_pool {
         assert!(ReglagePool::depuis(env(&[("ENT_DB_ACQUIRE_TIMEOUT_SECS", "0")])).is_err());
     }
 }
+

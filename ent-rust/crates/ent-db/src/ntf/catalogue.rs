@@ -101,9 +101,11 @@ pub const PASSAGE_INFIRMERIE: NatureAvisDecl = NatureAvisDecl {
     regroupement: Regroupement::Aucun,
     gabarit: Gabarit {
         id: "sante.passage_infirmerie",
-        titre: "Passage de {prenom} à l'infirmerie",
-        corps: "{prenom} s'est présenté(e) à l'infirmerie le {jour}. \
-                Pour en savoir plus, contactez l'infirmerie ou la vie scolaire.",
+        // Socle 34 S0 (SD-07) : enveloppe neutre. Le texte part chez le prestataire (e-mail, push) et s'affiche sur un
+        // écran verrouillé : il ne dit ni « infirmerie » ni « santé ».
+        titre: "Information concernant {prenom}",
+        corps: "L'établissement souhaite vous transmettre une information concernant {prenom} ({jour}). \
+                Contactez la vie scolaire.",
         sms: "ScolIA : une information concernant {prenom} vous attend.",
         variables: &[PRENOM, JOUR],
     },

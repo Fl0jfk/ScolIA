@@ -134,10 +134,11 @@ fn message_pour(evt: &EvenementDistribue, prenom: &str) -> Option<Message> {
             Some(Message {
                 kind: "infirmerie_passage",
                 regroupable: false,
-                titre: format!("Passage de {prenom} à l'infirmerie"),
+                // Socle 34 S0 (SD-07) : enveloppe neutre (prestataire e-mail / SMS, écran verrouillé).
+                titre: format!("Information concernant {prenom}"),
                 corps: format!(
-                    "{prenom} s'est présenté(e) à l'infirmerie le {jour}. \
-                     Pour en savoir plus, contactez l'infirmerie ou la vie scolaire."
+                    "L'établissement souhaite vous transmettre une information concernant {prenom} ({jour}). \
+                     Contactez la vie scolaire."
                 ),
             })
         }
@@ -184,6 +185,9 @@ async fn notifier(tx: &mut PgConnection, evt: &EvenementDistribue) -> Result<(),
           ON m.user_id = l.user_id AND m.etablissement_id = l.etablissement_id
         WHERE l.etablissement_id = $1 AND l.eleve_id = $2
           AND (l.peut_voir_vs OR $3) AND m.role = 'parent'
+          -- Socle 34 S0 (SD-08) : un avis de santé ne va qu'aux titulaires avec autorité, non visés par une
+          -- interdiction, d'un élève mineur (même règle que la lecture, migration 720).
+          AND (NOT $3 OR ent_san_famille_autorisee(l.etablissement_id, l.user_id, l.eleve_id))
         "#,
     )
     .bind(etab)

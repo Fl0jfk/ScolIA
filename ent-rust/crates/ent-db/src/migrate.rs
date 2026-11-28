@@ -616,6 +616,10 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // échec du contrôle d'existence d'un avis (faible 3 de la contre-revue E1 passe 5). 482 à 494 sont versées et ne changent
     // pas (règle 25). Aucune fonction. `MIGRATION_TAG` inchangé.
     m!("495_msg_controle_echec_depuis"),
+    // Socle 34 santé, lot S0 (720, plage d'extension 720–721) : accès des familles à la santé (autorité parentale,
+    // interdiction, majorité), passage clôturé une seule fois et corrections tracées, versions figées du PAI. Règle 38 :
+    // en fin de tableau ; ses fonctions portent leur `search_path`. Sous 3808 : `MIGRATION_TAG` inchangé.
+    m!("720_sante_s0_correctifs"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un

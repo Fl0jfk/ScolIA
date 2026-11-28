@@ -344,8 +344,9 @@ impl PgInfirmerieRepo {
             // avec l'id réellement stocké pour qu'elle reste lisible.
             let sc = self.sceller_pai(row.id, p)?;
             sqlx::query(
+                // Socle 34 S0 (720) : un contenu réécrit est une nouvelle version, figée à son tour.
                 r#"UPDATE ent_pai SET motif = $2, mesures_accueil = $3, protocole_urgence = $4,
-                       note_interne = $5
+                       note_interne = $5, version = version + 1
                    WHERE id = $1 AND etablissement_id = $6"#,
             )
             .bind(row.id)

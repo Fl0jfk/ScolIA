@@ -468,6 +468,41 @@ async fn tenant(pool: &sqlx::PgPool, etab: Uuid) -> Result<TenantTx<'static>, En
 }
 
 impl PgEnt {
+    /// Socle 34 S0 (SD-08) : un compte « famille » accède-t-il aux données de santé de l'élève ? Règle unique en base
+    /// (`ent_san_famille_autorisee`, migration 720) : lien actif **avec autorité parentale**, personne non visée par une
+    /// interdiction en cours, élève **mineur** non émancipé. Un parent sans autorité, visé par une interdiction ou parent
+    /// d'un élève majeur ne lit ni n'écrit rien de la santé (fiche, PAI, pièces, passages, résumé PDF, signature).
+    pub(crate) async fn famille_sante_autorisee(
+        &self,
+        etab: Uuid,
+        compte: Uuid,
+        eleve_id: Uuid,
+    ) -> Result<bool, EntDbError> {
+        let mut tx = tenant(self.pool(), etab).await?;
+        let ok: bool = sqlx::query_scalar("SELECT ent_san_famille_autorisee($1, $2, $3)")
+            .bind(etab)
+            .bind(compte)
+            .bind(eleve_id)
+            .fetch_one(&mut *tx)
+            .await
+            .map_err(db)?;
+        tx.commit().await.map_err(db)?;
+        Ok(ok)
+    }
+
+    /// Socle 34 S0 (SD-01) : la direction qui gère l'accompagnement de l'élève (`accompagnement.gerer`) lit la vue
+    /// d'organisation du PAI et signe sa partie ; ni motif, ni note interne, ni pièce.
+    async fn vue_organisation_pai(
+        &self,
+        etab: Uuid,
+        acteur: Uuid,
+        role: &str,
+        eleve_id: Uuid,
+    ) -> Result<bool, EntDbError> {
+        self.exiger_eleve_existe(etab, eleve_id).await?;
+        self.staff_eleve(etab, acteur, role, Action::AccompagnementGerer, eleve_id).await
+    }
+
     async fn est_personnel_sante(
         &self,
         etab: Uuid,
@@ -627,9 +662,7 @@ impl PgEnt {
         let parsed = Role::parse(role).ok_or(EntDbError::Forbidden)?;
         let nom: String;
         if partie == "famille" {
-            if parsed != Role::Parent
-                || self.lien_parent_eleve(etab, acteur, eleve_id).await?.is_none()
-            {
+            if parsed != Role::Parent || !self.famille_sante_autorisee(etab, acteur, eleve_id).await? {
                 return Err(EntDbError::Forbidden);
             }
             let n: Option<(Option<String>,)> =
@@ -642,12 +675,19 @@ impl PgEnt {
                 .and_then(|(d,)| d)
                 .filter(|d| !d.trim().is_empty())
                 .unwrap_or_else(|| "Responsable légal".into());
+        } else if partie == "chef_etablissement" {
+            // Socle 34 S0 (SD-01) : le chef d'établissement signe le PAI sans droit de santé ; il lit la vue
+            // d'organisation (mesures et conduite à tenir, ni motif ni note interne), jamais les pièces.
+            if parsed != Role::Direction || !self.vue_organisation_pai(etab, acteur, role, eleve_id).await? {
+                return Err(EntDbError::Forbidden);
+            }
+            nom = texte(signataire_nom.unwrap_or(""), 120)?;
+            if nom.is_empty() {
+                return Err(invalide());
+            }
         } else {
             self.exiger_sante(etab, acteur, role, Action::SanteSaisir, eleve_id)
                 .await?;
-            if partie == "chef_etablissement" && !matches!(parsed, Role::Direction | Role::Admin) {
-                return Err(EntDbError::Forbidden);
-            }
             // L'infirmier signe pour lui-même : pas de signature « infirmier » par un autre profil.
             if partie == "infirmier" && parsed != Role::Infirmerie {
                 return Err(EntDbError::Forbidden);
@@ -753,7 +793,32 @@ impl PgEnt {
         self.exiger_module_sante(etab).await?;
         // E6 : un élève protégé est introuvable d'un tiers (défense en profondeur, en plus de la couche HTTP).
         self.exiger_eleve_visible(etab, acteur, role, eleve_id).await?;
-        let Some(pai) = self.get_pai_for_actor(etab, acteur, role, eleve_id).await? else {
+        let organisation = Role::parse(role) == Some(Role::Direction)
+            && !self.est_personnel_sante(etab, acteur, role, Action::SanteLire, eleve_id).await?;
+        let pai = if organisation {
+            if !self.vue_organisation_pai(etab, acteur, role, eleve_id).await? {
+                return Err(EntDbError::Forbidden);
+            }
+            let p = self.infirmerie_repo().get_pai(etab, eleve_id).await?;
+            self.tracer_acces_sensible(
+                etab,
+                acteur,
+                role,
+                Some(eleve_id),
+                "consultation",
+                "pai_organisation",
+                "Consultation du PAI (vue d'organisation du chef d'établissement)",
+            )
+            .await?;
+            p.map(|mut p| {
+                p.motif.clear();
+                p.note_interne.clear();
+                p
+            })
+        } else {
+            self.get_pai_for_actor(etab, acteur, role, eleve_id).await?
+        };
+        let Some(pai) = pai else {
             return Ok(None);
         };
         let mut tx = tenant(self.pool(), etab).await?;
@@ -1149,7 +1214,8 @@ impl PgEnt {
         .bind(&cmd.motif)
         .bind(&note_s)
         .bind(&soins_s)
-        .bind(cmd.visible_famille)
+        // Socle 34 S0 (SD-08) : forcé à faux, quelle que soit la demande.
+        .bind(false)
         .bind(acteur)
         .bind(cmd.heure_arrivee)
         .bind(&cmd.issue)
@@ -1162,7 +1228,7 @@ impl PgEnt {
             types_sante::PASSAGE,
             id,
             Some(cmd.eleve_id),
-            json!({ "jour": cmd.jour.to_string(), "visible_famille": cmd.visible_famille }),
+            json!({ "jour": cmd.jour.to_string(), "visible_famille": false }),
             acteur,
         )
         .await?;
@@ -1228,12 +1294,14 @@ impl PgEnt {
             None => None,
         };
         let mut tx = tenant(self.pool(), etab).await?;
-        sqlx::query(
+        // Socle 34 S0 (SD-14) : la clôture n'a lieu qu'une fois (`cloture_le`, migration 720) ; un passage clôturé ne se
+        // réécrit plus que par une correction tracée (`corriger_passage_for_actor`).
+        let cloture = sqlx::query(
             "UPDATE ent_infirmerie_passage SET
                 heure_sortie = COALESCE($3, heure_sortie), issue = $4,
                 soins = COALESCE($5, soins), recupere_par_nom = $6, recupere_par_personne_id = $7,
-                updated_at = now()
-              WHERE etablissement_id = $1 AND id = $2",
+                cloture_le = now(), updated_at = now()
+              WHERE etablissement_id = $1 AND id = $2 AND cloture_le IS NULL",
         )
         .bind(etab)
         .bind(courant.id)
@@ -1245,6 +1313,11 @@ impl PgEnt {
         .execute(&mut *tx)
         .await
         .map_err(db)?;
+        if cloture.rows_affected() == 0 {
+            return Err(EntDbError::ConflitDossier(
+                "passage déjà clôturé : passez par une correction motivée",
+            ));
+        }
         if cmd.issue == "renvoi_domicile" {
             evenement(
                 &mut tx,
@@ -1263,6 +1336,114 @@ impl PgEnt {
             informer_famille_tx(&mut tx, etab, courant.id, courant.eleve_id, courant.jour, acteur)
                 .await?;
         }
+        tx.commit().await.map_err(db)?;
+        self.lire_passage(etab, courant.id).await
+    }
+
+    /// Socle 34 S0 (SD-14) : correction d'un passage **clôturé** (issue, soins ou heure de sortie), toujours motivée et
+    /// tracée en ajout seul (`ent_infirmerie_passage_correction` : qui, quand, motif, valeurs avant et après ; les soins
+    /// y sont scellés). Le renvoi au domicile ne s'obtient jamais par correction (il exige le contrôle de remise de la
+    /// clôture) ; un passage non clôturé se clôture, il ne se corrige pas. Le déclencheur de la migration 720 refuse toute
+    /// réécriture qui ne passe pas par ici.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn corriger_passage_for_actor(
+        &self,
+        etab: Uuid,
+        acteur: Uuid,
+        role: &str,
+        passage_id: Uuid,
+        champ: &str,
+        valeur: &str,
+        motif: &str,
+    ) -> Result<PassageSante, EntDbError> {
+        self.exiger_module_sante(etab).await?;
+        let mut courant = self.lire_passage(etab, passage_id).await?;
+        self.exiger_sante(etab, acteur, role, Action::SanteSaisir, courant.eleve_id)
+            .await?;
+        let motif = texte(motif, 300)?;
+        if motif.chars().count() < 5 {
+            return Err(EntDbError::SaisieInvalide("le motif de la correction est obligatoire"));
+        }
+        self.ouvrir_passage(&mut courant)?;
+        let correction_id = Uuid::new_v4();
+        let champs = self.infirmerie_repo().champs();
+        // (avant, après) écrits dans la correction ; valeur scellée pour la colonne du passage.
+        let (avant, apres, nouvelle): (Option<String>, Option<String>, String) = match champ {
+            "issue" => {
+                let v = valeur.trim();
+                if !ISSUES.contains(&v) || v == "non_renseignee" || v == "renvoi_domicile" {
+                    return Err(invalide());
+                }
+                if courant.issue == "renvoi_domicile" {
+                    // Le départ de l'élève a eu lieu : il reste la preuve de la remise.
+                    return Err(EntDbError::SaisieInvalide("un renvoi au domicile ne se corrige pas"));
+                }
+                (Some(courant.issue.clone()), Some(v.to_string()), v.to_string())
+            }
+            "soins" => {
+                let v = texte(valeur, 4000)?;
+                (
+                    Some(champs.sceller("ent_infirmerie_passage_correction", "avant", correction_id, &courant.soins)?),
+                    Some(champs.sceller("ent_infirmerie_passage_correction", "apres", correction_id, &v)?),
+                    champs.sceller("ent_infirmerie_passage", "soins", courant.id, &v)?,
+                )
+            }
+            "heure_sortie" => {
+                let v = NaiveTime::parse_from_str(valeur.trim(), "%H:%M").map_err(|_| invalide())?;
+                (courant.heure_sortie.map(|h| h.format("%H:%M").to_string()), Some(v.format("%H:%M").to_string()), v.format("%H:%M").to_string())
+            }
+            _ => return Err(invalide()),
+        };
+        let mut tx = tenant(self.pool(), etab).await?;
+        let clos: Option<Option<DateTime<Utc>>> = sqlx::query_scalar(
+            "SELECT cloture_le FROM ent_infirmerie_passage WHERE etablissement_id = $1 AND id = $2 FOR UPDATE",
+        )
+        .bind(etab)
+        .bind(courant.id)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(db)?;
+        if !matches!(clos, Some(Some(_))) {
+            return Err(EntDbError::ConflitDossier("passage non clôturé : clôturez-le plutôt que de le corriger"));
+        }
+        sqlx::query(
+            "INSERT INTO ent_infirmerie_passage_correction
+                (id, etablissement_id, passage_id, eleve_id, champ, avant, apres, motif, corrige_par)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)",
+        )
+        .bind(correction_id)
+        .bind(etab)
+        .bind(courant.id)
+        .bind(courant.eleve_id)
+        .bind(champ)
+        .bind(&avant)
+        .bind(&apres)
+        .bind(&motif)
+        .bind(acteur)
+        .execute(&mut *tx)
+        .await
+        .map_err(db)?;
+        sqlx::query("SELECT set_config('app.san_correction_passage', $1, true)")
+            .bind(courant.id.to_string())
+            .execute(&mut *tx)
+            .await
+            .map_err(db)?;
+        let sql = match champ {
+            "issue" => "UPDATE ent_infirmerie_passage SET issue = $3, updated_at = now() WHERE etablissement_id = $1 AND id = $2",
+            "soins" => "UPDATE ent_infirmerie_passage SET soins = $3, updated_at = now() WHERE etablissement_id = $1 AND id = $2",
+            _ => "UPDATE ent_infirmerie_passage SET heure_sortie = $3::time, updated_at = now() WHERE etablissement_id = $1 AND id = $2",
+        };
+        sqlx::query(sql)
+            .bind(etab)
+            .bind(courant.id)
+            .bind(&nouvelle)
+            .execute(&mut *tx)
+            .await
+            .map_err(db)?;
+        sqlx::query("SELECT set_config('app.san_correction_passage', '', true)")
+            .execute(&mut *tx)
+            .await
+            .map_err(db)?;
         tx.commit().await.map_err(db)?;
         self.lire_passage(etab, courant.id).await
     }
@@ -1377,7 +1558,7 @@ impl PgEnt {
             // Famille / élève : uniquement les passages d'un élève précis qui les concerne.
             let e = eleve_id.ok_or(EntDbError::Forbidden)?;
             let autorise = match parsed {
-                Role::Parent => self.lien_parent_eleve(etab, acteur, e).await?.is_some(),
+                Role::Parent => self.famille_sante_autorisee(etab, acteur, e).await?,
                 Role::Eleve => self.eleve_id_for_compte(etab, acteur).await? == Some(e),
                 _ => false,
             };
@@ -1423,7 +1604,9 @@ impl PgEnt {
             )
             .await?;
         } else {
-            rows.retain(|p| p.visible_famille);
+            // Socle 34 S0 (SD-08) : `visible_famille` ne sert plus rien tant que le cabinet (S5) n'existe pas ; la
+            // famille et l'élève apprennent un passage par l'avis neutre, jamais par le registre.
+            rows.clear();
             for p in rows.iter_mut() {
                 p.note_soins.clear();
                 p.soins.clear();
@@ -1828,6 +2011,21 @@ async fn informer_famille_tx(
         acteur,
     )
     .await
+}
+
+/// Socle 34 S0 (SD-04, RP1-20) : hors infirmerie, le personnel voit la dispense (élève, dates, matière) mais ni le
+/// commentaire libre, qui porte le motif médical, ni le motif « médical » lui-même (servi comme « autre ») : l'arrêté
+/// « SAGESSE » ne donne au chef, au CPE et aux professeurs que le nom de l'élève dispensé. La famille et l'élève
+/// gardent leur propre dispense entière.
+pub(crate) fn masquer_dispenses_vs(role: Role, l: &mut [domain_eleve::DispenseVs]) {
+    if role.is_staff() && role != Role::Infirmerie {
+        for d in l.iter_mut() {
+            d.commentaire.clear();
+            if d.motif == domain_eleve::DispenseVsMotif::Medical {
+                d.motif = domain_eleve::DispenseVsMotif::Autre;
+            }
+        }
+    }
 }
 
 #[cfg(test)]
