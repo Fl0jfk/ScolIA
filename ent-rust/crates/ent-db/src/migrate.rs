@@ -616,6 +616,10 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // échec du contrôle d'existence d'un avis (faible 3 de la contre-revue E1 passe 5). 482 à 494 sont versées et ne changent
     // pas (règle 25). Aucune fonction. `MIGRATION_TAG` inchangé.
     m!("495_msg_controle_echec_depuis"),
+    // Socle 41, palier I5 « Sécurité de nuit » (710, plage 710–719 confiée par le coordinateur ; **fin de tableau**, règle 38) :
+    // exercices d'évacuation et de confinement en ajout seul, rappels émis. Référence `ent_internat_appel` (2824) et
+    // `ent_batiment`, d'où sa place après le socle 41. Aucune fonction nouvelle. `MIGRATION_TAG` inchangé (sous 3808).
+    m!("710_internat_i5_securite"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un

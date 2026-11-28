@@ -180,6 +180,9 @@ pub enum Action {
     InternatLiaisonJour,
     /// Socle 41, lot I4 : déclarer et compléter un événement de nuit, ouvrir une préoccupation.
     InternatEvenementDeclarer,
+    /// Socle 41, palier I5 : sécurité de nuit (présents de nuit en un geste, liste imprimée, exercices d'évacuation et de
+    /// confinement, rappels ; INT-196 à INT-199).
+    InternatSecurite,
     /// Gérer les sorties (règles, autorisations, demandes exceptionnelles).
     SortiesGerer,
     /// Contrôler les sorties au portail (scan de badge).
@@ -696,7 +699,7 @@ pub enum Portee {
 }
 
 impl Action {
-    pub const TOUTES: [Action; 286] = [
+    pub const TOUTES: [Action; 287] = [
         Action::NotesLire,
         Action::NotesSaisir,
         Action::CompetencesEvaluer,
@@ -983,6 +986,7 @@ impl Action {
         Action::InternatLiaisonLire,
         Action::InternatLiaisonJour,
         Action::InternatEvenementDeclarer,
+        Action::InternatSecurite,
         Action::FacturationGuichet,
         Action::FacturationEmettre,
         Action::FacturationAvoirs,
@@ -1090,6 +1094,7 @@ impl Action {
             Self::InternatLiaisonLire => "internat.liaison.lire",
             Self::InternatLiaisonJour => "internat.liaison.jour",
             Self::InternatEvenementDeclarer => "internat.evenement.declarer",
+            Self::InternatSecurite => "internat.securite",
             Self::SortiesGerer => "sorties.gerer",
             Self::SortiesControler => "sorties.controler",
             Self::ElevesGerer => "eleves.gerer",
@@ -1382,6 +1387,7 @@ impl Action {
             Self::InternatLiaisonLire => "Lire la liaison et les événements de nuit de l'internat",
             Self::InternatLiaisonJour => "Lire, le matin, les faits de liaison marqués pour le jour",
             Self::InternatEvenementDeclarer => "Déclarer un événement de nuit ou ouvrir une préoccupation",
+            Self::InternatSecurite => "Produire les présents de nuit, tracer les exercices d'évacuation de l'internat",
             Self::SortiesGerer => "Gérer les sorties (règles, autorisations, demandes)",
             Self::SortiesControler => "Contrôler les sorties au portail",
             Self::ElevesGerer => "Gérer les élèves, foyers, liens et comptes",
@@ -1730,7 +1736,8 @@ impl Action {
             | Self::InternatLiaisonEcrire
             | Self::InternatLiaisonLire
             | Self::InternatLiaisonJour
-            | Self::InternatEvenementDeclarer => {
+            | Self::InternatEvenementDeclarer
+            | Self::InternatSecurite => {
                 &[Portee::Etablissement, Portee::Designes]
             }
             // E1 : lectures d'identité par groupe, 4 portées (comme `_` ci-dessous) ;
@@ -2795,6 +2802,7 @@ fn socle_41_internat(role: Role, d: &mut Vec<(Action, Portee)>) {
             InternatLiaisonLire,
             InternatLiaisonJour,
             InternatEvenementDeclarer,
+            InternatSecurite,
         ] {
             d.push((a, Portee::Etablissement));
         }

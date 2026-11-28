@@ -398,6 +398,14 @@ pub mod types {
     /// Suites d'I4 (F-g, D-069) : un parent a refusé après le départ de l'élève ; le retour est demandé. Charge : dates et
     /// cause ; jamais de nom, de motif libre ni d'identité du parent.
     pub const INTERNAT_RETOUR_DEMANDE: &str = "internat.retour_demande";
+    // Socle 41, palier I5 : sécurité de nuit. Compteurs, identifiants, codes et dates seulement ; jamais de nom ni de texte.
+    /// Liste des présents de nuit produite (à l'écran, en PDF ou pour le PPMS) : compteurs seulement (R-IT27).
+    pub const INTERNAT_PRESENTS_PRODUITS: &str = "internat.presents_produits";
+    /// Exercice d'évacuation ou de confinement enregistré (ou corrigé) : bâtiment, type, nuit ou jour, effectifs.
+    pub const INTERNAT_EXERCICE_ENREGISTRE: &str = "internat.exercice_enregistre";
+    /// Exercice de nuit à faire (mois de la rentrée, deux de nuit par an) : bâtiment, motif, échéance. Avis aux
+    /// responsables de l'internat (consommateur `i4.internat_alertes`).
+    pub const INTERNAT_EXERCICE_A_FAIRE: &str = "internat.exercice_a_faire";
     pub const DISPENSE_VS: &str = "vs.dispense";
     pub const DISPENSE_VS_CLOTURE: &str = "vs.dispense_cloture";
     pub const JOURNAL_ENTREE: &str = "journal.entree";

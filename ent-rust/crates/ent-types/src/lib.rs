@@ -52,6 +52,7 @@ pub mod inscriptions_decisions;
 pub mod inscriptions_pieces;
 pub mod internat;
 pub mod internat_nuit;
+pub mod internat_securite;
 pub mod internat_sorties;
 pub mod internat_vie;
 pub mod palette;

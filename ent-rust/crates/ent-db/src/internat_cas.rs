@@ -1770,7 +1770,7 @@ async fn eleve_numeros_masques_tx(
 /// (le second résultat vaut `true` : la vue renvoie à la direction ou au CPE d'astreinte). Sinon sont
 /// exclues les personnes visées par une interdiction active de communication ou de contact, et celles qui
 /// ont une adresse protégée.
-async fn numeros_titulaires_tx(
+pub(crate) async fn numeros_titulaires_tx(
     conn: &mut PgConnection,
     etab: Uuid,
     eleve: Uuid,
