@@ -6,6 +6,47 @@ Légende des étapes d'un socle (D-021) : C = conception Opus, Pe = passe person
 
 ---
 
+## 2026-11-28 (samedi soir, 18 h 45 Paris) — point du jour
+
+**Sur ENT, validé par la CI.** ENT = **06333a59**, CI verte (run 756, cinq jobs dont Android et iOS). Rien n'a été versé aujourd'hui. Hier soir, après le point, trois paliers du socle 11 et un correctif de la CI :
+- **Socle 11, palier MB1 client** (ENT = 6c40bc86, run 743 vert) : les applis Android et iOS entrent dans ENT, avec leurs jobs de CI. Contrat MB1 côté applis (en-tête d'appli, clé d'idempotence, erreurs codées), cache qui expire, désinscription push, contre-revue du lot 2 corrigée.
+- **Socle 11, palier MB2** : fixtures dorées, banc de parité web / appli, 401 « session expirée », restes de MB1.
+- **Socle 11, palier « notes eva »** : routes `/eva/*` dans le contrat mobile, saisie des notes dans les cœurs Kotlin et Swift, écrans « Saisir des notes » Android et iOS.
+- **CI Android** (ENT = 06333a59, run 756 vert) : cache Gradle, image Robolectric résolue et mise en cache par Gradle, plus de téléchargement au moment des tests.
+
+**Prêt mais pas encore sur ENT** : **18 PR de lot ouvertes vers ENT** (165 à 182), toutes en brouillon sauf la 166. Les fils les présentent comme prêtes pour ta relecture ; aucune contre-revue n'est encore rangée dans `docs/pilotage/revues/` pour elles.
+- **Socle 27, RGPD** : 165 (palier G3b + G4, extrait d'accès, remise, traces de consultation), 169 (ses suites : marquages, vue du secrétariat, gardes), 166 (palier G5, registre des violations, migration 2547, seule PR hors brouillon), 171 (complément G5 : console de l'éditeur, fiches PDF, signalement mobile).
+- **Transverse, deuxième personne fondée sur la personne physique** : 170, puis ses compléments empilés 172 (écrans et avis à l'intéressé) et 174 (« Mes autres comptes » dans les applis).
+- **Socle 11** : 173 (parité web / appli sur la matrice complète).
+- **Faibles** : 167 (palier des faibles n° 2 : voyages, idempotence mobile, messagerie) et 168 (faibles de facturation), sans migration.
+- **Socle 21, évaluations** (migrations 701 à 708) : 175 V14 (bulletins Charlemagne distribués par ScolIA), 176 V6 (appréciations), 177 V7 (famille et élève), 178 V8 (fin de période), 179 V10 (pilotage et statistiques), 180 V11 (alertes précoces, partie sans IA), 181 V3f (barème détaillé), 182 V4b (rattrapages, sujets adaptés, AESH).
+
+CI : verte sur les têtes de 180 (run 776) et 181 (run 777), d'après leurs fils ; 182 en cours ; les autres ne sont pas relevées ici.
+
+**En cours** : socle 21, **lot V16** (enseignements externes et contrôle du baccalauréat, migration 709) : codé, 5 tests sur 6 verts en local, PR à venir.
+
+**Conçu mais pas codé** (file) : le reste du socle 21 et des socles déjà ouverts ; la file détaillée n'a pas été remise à jour sur ent-mc0hoe depuis le 26.
+
+**Tableau d'avancement** : socle 11 (mobile) : applis Android et iOS désormais dans ENT, contrat, parité et saisie des notes. Socle 21 (évaluations) : neuf lots codés en une journée, aucun versé. Socle 27 (RGPD) : guichet sur ENT, extrait, journal des accès et violations en PR. Transverse « personne physique » en PR.
+
+**Décisions attendues de Florian**
+- **Relire les 18 PR ouvertes** (165 à 182), ou dire si le coordinateur verse après contre-revue sans attendre ta relecture.
+- Choix pris par défaut dans les lots, listés dans leurs docs de livraison, par exemple pour V11 : alertes réservées au CPE qui a la mission « CPE référent », seuils des positions souple et stricte choisis par défaut, pas d'alerte de baisse sur la première période ; pour V4b : qui organise une séance, fenêtre de 7 jours pour le constat.
+- Les PR 158 (G3a, déjà versé sur ENT) et 102 (internat I2, brouillon du 18-11) sont toujours ouvertes : à fermer ou à reprendre.
+
+**À fournir par Florian plus tard** (`A_FOURNIR_PAR_FLORIAN.md`)
+- **Bientôt** : vers le **5 décembre**, je te donnerai la liste exacte pour ScolIA chez Scaleway avant Noël (F-08). Rien à faire avant.
+- **F-09** : comptes développeur Apple et Google Play, **avant mars 2027** ; les applis sont maintenant dans ENT.
+- Exports anonymisés Charlemagne et SIECLE (F-01 à F-07) : au moment de la reprise, pas urgent.
+
+**Ce qui a coincé**
+- **CI d'ENT rouge** (run 748, `016636d9`, hier soir) sur le job Android : Maven Central a limité les téléchargements (« 429 Too Many Requests »), la relance aussi. Corrigé par le cache Gradle (06333a59, vert).
+- **Relevés du quota manqués** depuis hier soir : l'app Claude n'était pas ouverte sur ton ordinateur. Dernier relevé connu : semaine à 63 % vendredi 13 h.
+- **Pile de PR** : 18 PR attendent, aucune versée aujourd'hui, et le pilotage écrit (contre-revues, file, sessions) n'a pas été mis à jour sur ent-mc0hoe depuis le 26.
+- PR 180 : premier passage de CI rouge sur l'ordre d'une déclaration de module (formatage), corrigé.
+
+---
+
 ## 2026-11-27 (vendredi soir, 18 h 45 Paris) — point du jour
 
 **Sur ENT, validé par la CI.** ENT = **f9c54101**, CI verte (run 741, commentaire du bot sur la PR 93). Trois paliers versés depuis hier soir, chacun après une contre-revue indépendante, et chaque versement suivi d'une CI d'ENT verte (737, 739, 741).
