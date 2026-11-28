@@ -263,7 +263,9 @@ impl PgEnt {
                     EXISTS (SELECT 1 FROM eva_resultat r WHERE r.etablissement_id = e.etablissement_id
                                                           AND r.evaluation_id = e.id) AS a_des_resultats,
                     EXISTS (SELECT 1 FROM eva_resultat r WHERE r.etablissement_id = e.etablissement_id
-                                                          AND r.evaluation_id = e.id AND r.statut = 'note') AS a_des_notes
+                                                          AND r.evaluation_id = e.id AND r.statut = 'note') AS a_des_notes,
+                    EXISTS (SELECT 1 FROM eva_bareme_item i WHERE i.etablissement_id = e.etablissement_id
+                                                             AND i.evaluation_id = e.id AND NOT i.annule) AS a_bareme_detaille
                FROM eva_evaluation e JOIN ent_cours c ON c.id = e.cours_id AND c.etablissement_id = e.etablissement_id
               WHERE e.etablissement_id = $1 AND e.id = $2",
         )
@@ -279,6 +281,7 @@ impl PgEnt {
         let annee_id: Uuid = ev.try_get("annee_id").map_err(db)?;
         let a_des_resultats: bool = ev.try_get("a_des_resultats").map_err(db)?;
         let a_des_notes: bool = ev.try_get("a_des_notes").map_err(db)?;
+        let a_bareme_detaille: bool = ev.try_get("a_bareme_detaille").map_err(db)?;
         let bareme_m: i64 = ev.try_get("bareme_m").map_err(db)?;
         // Élèves du public dont la période est arrêtée à la date de l'évaluation.
         let arretes: i64 = sqlx::query_scalar(
@@ -350,6 +353,15 @@ impl PgEnt {
             if (a_des_resultats || arretes > 0) && motif.is_none_or(|m| m.chars().count() < 3) {
                 return Err(refus(
                     "motif écrit obligatoire : l'évaluation porte déjà des résultats ou la période est arrêtée",
+                ));
+            }
+            // V3f (E1) : sous un barème détaillé, la note est la somme des points sur le barème égal à la somme des
+            // maximums ; changer le barème ici ferait lire ces points sur un autre barème. Refus, même sans note : la
+            // voie est l'annulation d'un exercice ou la redéfinition des exercices (lu après le verrou `FOR UPDATE`,
+            // que la définition du barème détaillé prend aussi).
+            if body.bareme_m.is_some_and(|b| b != bareme_m) && a_bareme_detaille {
+                return Err(refus(
+                    "barème détaillé : annulez un exercice ou redéfinissez les exercices au lieu de changer le barème",
                 ));
             }
             // CONVERSION DES NOTES AU CHANGEMENT DE BARÈME (limite §5 de V3, tranchée en V3b) : REFUSÉ dès qu'une note

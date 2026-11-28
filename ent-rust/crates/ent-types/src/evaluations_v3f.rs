@@ -252,23 +252,38 @@ pub fn arrondir_au_pas(x: i64, pas_m: i64) -> i64 {
     }
 }
 
-/// Règle de trois exacte en entiers : `valeur × nouveau / ancien`, arrondie au pas (demi vers le haut) et bornée au
-/// nouveau barème. `None` si l'ancien barème est nul ou si le calcul déborde.
+/// Règle de trois exacte en entiers : `valeur × nouveau / ancien`, arrondie une seule fois au pas (demi vers le haut).
+/// Bornée au nouveau barème si `plafonner` (évaluation qui n'autorise pas le hors-barème) ; sinon une note au-dessus du
+/// barème le reste après conversion (le bonus n'est pas perdu). `None` si l'ancien barème est nul ou si le calcul
+/// déborde.
 pub fn convertir_proportion(
     valeur_m: i64,
     ancien_m: i64,
     nouveau_m: i64,
     pas_m: i64,
+    plafonner: bool,
 ) -> Option<i64> {
     if ancien_m <= 0 || nouveau_m <= 0 || valeur_m < 0 {
         return None;
     }
     let num = i128::from(valeur_m).checked_mul(i128::from(nouveau_m))?;
     let den = i128::from(ancien_m);
-    // Arrondi au millième le plus proche (demi vers le haut), puis au pas.
-    let m = (num * 2 + den).div_euclid(den * 2);
+    // Un seul arrondi, directement au pas : arrondir d'abord au millième ferait passer 4,5545 à 4,555 puis à 4,56 au
+    // pas de 0,01 (au lieu de 4,55). `pas_m <= 1` : arrondi au millième.
+    let p = i128::from(pas_m.max(1));
+    let m = (num.checked_mul(2)? + den * p).div_euclid(den * p * 2) * p;
     let m = i64::try_from(m).ok()?;
-    Some(arrondir_au_pas(m, pas_m).min(nouveau_m.max(0)))
+    Some(if plafonner { m.min(nouveau_m) } else { m })
+}
+
+/// Moyenne (millièmes) de `effectif` valeurs dont la somme est `somme`, arrondie au millième le plus proche (demi vers
+/// le haut) et non tronquée. `None` si l'effectif est nul.
+pub fn moyenne_arrondie(somme: i128, effectif: usize) -> Option<i64> {
+    if effectif == 0 {
+        return None;
+    }
+    let n = i128::try_from(effectif).ok()?;
+    Some(i64::try_from((somme * 2 + n).div_euclid(n * 2)).unwrap_or(i64::MAX))
 }
 
 /// Tranche (0 à 3) des points d'un exercice : moins du quart, moins de la moitié, moins des trois quarts, au-delà.
@@ -305,24 +320,76 @@ mod tests {
     fn proportion_sur_dix_vers_vingt_et_inverse() {
         // 7/10 → 14/20 ; 13/20 → 6,5/10 ; 13,5/20 au demi-point → 6,75 → 7 sur 10.
         assert_eq!(
-            convertir_proportion(7_000, 10_000, 20_000, 500),
+            convertir_proportion(7_000, 10_000, 20_000, 500, true),
             Some(14_000)
         );
         assert_eq!(
-            convertir_proportion(13_000, 20_000, 10_000, 500),
+            convertir_proportion(13_000, 20_000, 10_000, 500, true),
             Some(6_500)
         );
         assert_eq!(
-            convertir_proportion(13_500, 20_000, 10_000, 500),
+            convertir_proportion(13_500, 20_000, 10_000, 500, true),
             Some(7_000)
         );
-        assert_eq!(convertir_proportion(13_500, 20_000, 10_000, 1), Some(6_750));
+        assert_eq!(
+            convertir_proportion(13_500, 20_000, 10_000, 1, true),
+            Some(6_750)
+        );
         // Barème réduit de 20 à 17 (exercice de 3 points annulé) : 20/20 → 17/17, jamais au-delà.
         assert_eq!(
-            convertir_proportion(20_000, 20_000, 17_000, 250),
+            convertir_proportion(20_000, 20_000, 17_000, 250, true),
             Some(17_000)
         );
-        assert_eq!(convertir_proportion(1, 0, 17_000, 250), None);
+        assert_eq!(convertir_proportion(1, 0, 17_000, 250, true), None);
+    }
+
+    #[test]
+    fn proportion_un_seul_arrondi_au_pas() {
+        // 5,01/11 sur 10 = 4,5545… : 4,55 au pas de 0,01 (un double arrondi donnait 4,56).
+        assert_eq!(
+            convertir_proportion(5_010, 11_000, 10_000, 10, true),
+            Some(4_550)
+        );
+        // Demi exact : 6,75 au pas de 0,5 → 7 (demi vers le haut) ; 6,74 → 6,5.
+        assert_eq!(
+            convertir_proportion(13_500, 20_000, 10_000, 500, true),
+            Some(7_000)
+        );
+        assert_eq!(
+            convertir_proportion(13_480, 20_000, 10_000, 500, true),
+            Some(6_500)
+        );
+    }
+
+    #[test]
+    fn proportion_hors_bareme_non_plafonnee() {
+        // 22/20 converti sur 10 : 11 si le hors-barème est autorisé, 10 sinon.
+        assert_eq!(
+            convertir_proportion(22_000, 20_000, 10_000, 500, false),
+            Some(11_000)
+        );
+        assert_eq!(
+            convertir_proportion(22_000, 20_000, 10_000, 500, true),
+            Some(10_000)
+        );
+        // 21/20, exercice de 4 annulé (barème 16) : 16,8, au pas de 0,25 → 16,75 sans plafond.
+        assert_eq!(
+            convertir_proportion(21_000, 20_000, 16_000, 250, false),
+            Some(16_750)
+        );
+        assert_eq!(
+            convertir_proportion(21_000, 20_000, 16_000, 250, true),
+            Some(16_000)
+        );
+    }
+
+    #[test]
+    fn moyenne_arrondie_et_non_tronquee() {
+        // 2 ; 3 ; 3 → 2,667 (et non 2,666).
+        assert_eq!(moyenne_arrondie(8_000, 3), Some(2_667));
+        assert_eq!(moyenne_arrondie(7_000, 3), Some(2_333));
+        assert_eq!(moyenne_arrondie(5, 2), Some(3));
+        assert_eq!(moyenne_arrondie(0, 0), None);
     }
 
     #[test]

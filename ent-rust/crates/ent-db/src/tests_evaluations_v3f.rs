@@ -892,3 +892,304 @@ async fn v3f_dupliquer_plusieurs_evaluations_sans_resultats_avec_leurs_exercices
         .await;
     assert!(matches!(r, Err(EntDbError::SaisieInvalide(_))), "{r:?}");
 }
+
+// ───────────────────────── Contre-revue V3f (C1, C5, C7) ─────────────────────────
+
+/// E1 : sous un barème détaillé, la voie ordinaire ne change pas le barème (même sans note) ; et la saisie du détail
+/// refuse un barème devenu incohérent avec ses exercices (défense en profondeur).
+#[tokio::test]
+async fn v3f_e1_bareme_detaille_le_bareme_ne_change_pas_par_la_voie_ordinaire() {
+    let Some((ent, cast)) = labo().await else {
+        return eprintln!("skip: ENT_DATABASE_URL");
+    };
+    let w = monde_v1(&ent, &cast).await;
+    let a = w.eleves_a[0];
+    let ev = creer(&ent, &w, "DS 3", d(2031, 10, 10), 20_000).await;
+    let b0 = definir(
+        &ent,
+        &w,
+        ev,
+        &[("Ex. 1", 8_000), ("Ex. 2", 8_000), ("Ex. 3", 4_000)],
+    )
+    .await
+    .unwrap();
+    let modif =
+        |version: i32, titre: Option<&str>, bareme_m: Option<i64>| ModifierEvaluationV3Body {
+            version_attendue: version,
+            titre: titre.map(str::to_string),
+            date_eval: None,
+            bareme_m,
+            coef_m: None,
+            comptage: None,
+            hors_bareme_autorise: None,
+            annoncee: None,
+            motif: None,
+        };
+    // Barème 20 → 10 sans aucune note : refusé (barème détaillé).
+    let r = ent
+        .eva_v3_modifier_evaluation_for_actor(
+            w.etab,
+            w.prof,
+            PROF,
+            jour(),
+            maintenant(),
+            ev,
+            &modif(b0.version, None, Some(10_000)),
+        )
+        .await;
+    assert!(matches!(r, Err(EntDbError::SaisieInvalide(_))), "{r:?}");
+    let b1 = bareme(&ent, &w, ev).await;
+    assert_eq!((b1.version, b1.bareme_m), (b0.version, 20_000));
+    // Le même barème, ou le seul titre, se modifient encore.
+    let m = ent
+        .eva_v3_modifier_evaluation_for_actor(
+            w.etab,
+            w.prof,
+            PROF,
+            jour(),
+            maintenant(),
+            ev,
+            &modif(b0.version, Some("DS 3 bis"), Some(20_000)),
+        )
+        .await
+        .unwrap();
+    assert_eq!((m.titre.as_str(), m.bareme_m), ("DS 3 bis", 20_000));
+    // Barème rendu incohérent hors de l'application (aucun résultat : la base le laisse faire) : la saisie du détail
+    // est refusée, rien n'est écrit (8 points ne deviennent pas 8 sur 10).
+    sqlx::query(
+        "UPDATE eva_evaluation SET bareme = 10, modifie_par = $3 WHERE etablissement_id = $1 AND id = $2",
+    )
+    .bind(w.etab)
+    .bind(ev)
+    .bind(w.prof)
+    .execute(ent.pool_verif())
+    .await
+    .unwrap();
+    let r = ent
+        .eva_v3f_saisir_details_for_actor(
+            w.etab,
+            w.prof,
+            PROF,
+            jour(),
+            ev,
+            &SaisirDetailsBody {
+                eleves: vec![detail(a, &b0.exercices, &[4_000, 3_000, 1_000], None)],
+            },
+        )
+        .await;
+    assert!(matches!(r, Err(EntDbError::SaisieInvalide(_))), "{r:?}");
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM eva_resultat WHERE evaluation_id = $1")
+            .bind(ev)
+            .fetch_one(ent.pool_verif())
+            .await
+            .unwrap(),
+        0
+    );
+}
+
+/// EVA-125 : le cas principal, dupliquer une évaluation de l'an passé (cours de l'année précédente, que l'acteur
+/// tenait) vers son cours de l'année en cours ; exercices recopiés, aucun résultat.
+#[tokio::test]
+async fn v3f_dupliquer_une_evaluation_de_l_an_passe_vers_le_cours_de_l_annee() {
+    let Some((ent, cast)) = labo().await else {
+        return eprintln!("skip: ENT_DATABASE_URL");
+    };
+    let w = monde_v1(&ent, &cast).await;
+    let annee_passee = Uuid::new_v4();
+    sqlx::query(
+        "INSERT INTO ent_annee_scolaire (id, etablissement_id, libelle, date_debut, date_fin, courante)
+         VALUES ($1, $2, '2030-2031', '2030-09-01', '2031-06-30', false)",
+    )
+    .bind(annee_passee)
+    .bind(w.etab)
+    .execute(ent.pool_verif())
+    .await
+    .unwrap();
+    let classe_passee = Uuid::new_v4();
+    let code = format!("P{}", &Uuid::new_v4().simple().to_string()[..6]);
+    sqlx::query(
+        "INSERT INTO ent_classe (id, etablissement_id, annee_id, code, libelle) VALUES ($1, $2, $3, $4, $4)",
+    )
+    .bind(classe_passee)
+    .bind(w.etab)
+    .bind(annee_passee)
+    .bind(&code)
+    .execute(ent.pool_verif())
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO ent_service_enseignement (id, etablissement_id, annee_id, prof_user_id, matiere_id, matiere_libelle, classe_id)
+         VALUES ($1, $2, $3, $4, $5, '', $6)",
+    )
+    .bind(Uuid::new_v4())
+    .bind(w.etab)
+    .bind(annee_passee)
+    .bind(w.prof)
+    .bind(w.maths)
+    .bind(classe_passee)
+    .execute(ent.pool_verif())
+    .await
+    .unwrap();
+    let cours_passe: Uuid = sqlx::query_scalar(
+        "SELECT cours_id FROM ent_service_enseignement WHERE etablissement_id = $1 AND annee_id = $2
+            AND prof_user_id = $3 AND classe_id = $4",
+    )
+    .bind(w.etab)
+    .bind(annee_passee)
+    .bind(w.prof)
+    .bind(classe_passee)
+    .fetch_one(ent.pool_verif())
+    .await
+    .unwrap();
+    assert_ne!(cours_passe, w.cours_maths);
+    let source = Uuid::new_v4();
+    sqlx::query(
+        "INSERT INTO eva_evaluation (id, etablissement_id, annee_id, cours_id, date_eval, titre, bareme, coef,
+                                     comptage, publication, cree_par)
+         VALUES ($1, $2, $3, $4, '2031-03-10', 'DS fonctions', 20, 2, 'normal', 'explicite', $5)",
+    )
+    .bind(source)
+    .bind(w.etab)
+    .bind(annee_passee)
+    .bind(cours_passe)
+    .bind(w.prof)
+    .execute(ent.pool_verif())
+    .await
+    .unwrap();
+    definir(
+        &ent,
+        &w,
+        source,
+        &[("Lecture graphique", 6_000), ("Calculs", 14_000)],
+    )
+    .await
+    .unwrap();
+    let r = ent
+        .eva_v3f_dupliquer_for_actor(
+            w.etab,
+            w.prof,
+            PROF,
+            jour(),
+            &DupliquerBody {
+                cours_cible_id: w.cours_maths,
+                evaluations: vec![DupliquerItemDto {
+                    evaluation_id: source,
+                    date_eval: d(2031, 11, 14),
+                }],
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(r.creees.len(), 1);
+    assert_eq!(r.creees[0].nb_exercices, 2);
+    let copie = r.creees[0].evaluation_id;
+    let (annee, cours, titre, bareme_m, n_res): (Uuid, Uuid, String, i64, i64) = sqlx::query_as(
+        "SELECT annee_id, cours_id, titre, (bareme * 1000)::bigint,
+                (SELECT count(*) FROM eva_resultat r WHERE r.evaluation_id = e.id)
+           FROM eva_evaluation e WHERE id = $1",
+    )
+    .bind(copie)
+    .fetch_one(ent.pool_verif())
+    .await
+    .unwrap();
+    assert_eq!((annee, cours), (w.annee, w.cours_maths));
+    assert_eq!(
+        (titre.as_str(), bareme_m, n_res),
+        ("DS fonctions", 20_000, 0)
+    );
+    let b = bareme(&ent, &w, copie).await;
+    assert_eq!(b.somme_maximums_m, 20_000);
+    assert!(b.redefinissable);
+    // Le professeur de français, qui ne tenait pas ce cours l'an passé, ne la duplique pas.
+    let r = ent
+        .eva_v3f_dupliquer_for_actor(
+            w.etab,
+            autre_prof(&cast),
+            PROF,
+            jour(),
+            &DupliquerBody {
+                cours_cible_id: w.cours_fr,
+                evaluations: vec![DupliquerItemDto {
+                    evaluation_id: source,
+                    date_eval: d(2031, 11, 14),
+                }],
+            },
+        )
+        .await;
+    assert!(matches!(r, Err(EntDbError::Forbidden)), "{r:?}");
+}
+
+/// Rôle élève : il lit son propre détail publié et montré, jamais celui d'un camarade (refus, comme un lien sans
+/// droit), et la lecture ne charge que lui (C5).
+#[tokio::test]
+async fn v3f_un_eleve_ne_lit_pas_le_detail_d_un_autre_eleve() {
+    let Some((ent, cast)) = labo().await else {
+        return eprintln!("skip: ENT_DATABASE_URL");
+    };
+    let w = monde_v1(&ent, &cast).await;
+    let (a, b) = (w.eleves_a[0], w.eleves_a[1]);
+    // Compte face élève de B.
+    let compte_b = Uuid::new_v4();
+    sqlx::query(
+        "INSERT INTO ent_user (id, email, password_hash, display_name, created_at, updated_at)
+         VALUES ($1, $2, 'x', 'Élève B', now(), now())",
+    )
+    .bind(compte_b)
+    .bind(format!("eleve-b-{}@labo.invalid", compte_b.simple()))
+    .execute(ent.pool_verif())
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO ent_eleve_compte (etablissement_id, eleve_id, user_id, created_at) VALUES ($1, $2, $3, now())",
+    )
+    .bind(w.etab)
+    .bind(b)
+    .bind(compte_b)
+    .execute(ent.pool_verif())
+    .await
+    .unwrap();
+    let ev = creer(&ent, &w, "DS élèves", d(2031, 10, 10), 20_000).await;
+    let b0 = definir(&ent, &w, ev, &[("Calcul", 12_000), ("Problème", 8_000)])
+        .await
+        .unwrap();
+    let r = saisir(
+        &ent,
+        &w,
+        ev,
+        vec![
+            detail(a, &b0.exercices, &[10_000, 5_000], None),
+            detail(b, &b0.exercices, &[6_000, 2_000], None),
+        ],
+    )
+    .await;
+    assert!(r.eleves.iter().all(|e| e.issue == "ecrit"), "{r:?}");
+    publier(&ent, &w, ev).await;
+    let v = bareme(&ent, &w, ev).await.version;
+    ent.eva_v3f_visibilite_detail_for_actor(
+        w.etab,
+        w.prof,
+        PROF,
+        jour(),
+        ev,
+        &VisibiliteDetailBody {
+            version_attendue: v,
+            visible: true,
+        },
+    )
+    .await
+    .unwrap();
+    // Son propre détail : ses points, pas ceux de A.
+    let lui = ent
+        .eva_v3f_detail_famille_for_actor(w.etab, compte_b, "eleve", b, ev)
+        .await
+        .unwrap();
+    assert_eq!(lui.note_m, 8_000);
+    assert_eq!(lui.exercices[0].points_m, Some(6_000));
+    assert_eq!(lui.exercices[1].points_m, Some(2_000));
+    // Le détail d'un camarade, sur une évaluation réelle et publiée : refusé.
+    let r = ent
+        .eva_v3f_detail_famille_for_actor(w.etab, compte_b, "eleve", a, ev)
+        .await;
+    assert!(matches!(r, Err(EntDbError::Forbidden)), "{r:?}");
+}

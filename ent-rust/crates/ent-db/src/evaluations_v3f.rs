@@ -21,10 +21,10 @@ use chrono::NaiveDate;
 use domain_eleve::evaluation_moteur::StatutCalcul;
 use ent_types::evaluations_v3::{formater_milliemes, CelluleRetourDto, CelluleSaisieDto};
 use ent_types::evaluations_v3f::{
-    convertir_proportion, tranche, ApercuConversionDto, AppliquerConversionBody, BaremeDetailleDto,
-    ConversionAppliqueeDto, ConversionBody, DefinirBaremeBody, DetailEleveDto, DetailFamilleDto,
-    DetailsEvaluationDto, DuplicationDto, DupliquerBody, EvaluationDupliqueeDto, ExerciceDto,
-    ExerciceFamilleDto, LigneConversionDto, ReussiteExerciceDto, SaisirDetailsBody,
+    convertir_proportion, moyenne_arrondie, tranche, ApercuConversionDto, AppliquerConversionBody,
+    BaremeDetailleDto, ConversionAppliqueeDto, ConversionBody, DefinirBaremeBody, DetailEleveDto,
+    DetailFamilleDto, DetailsEvaluationDto, DuplicationDto, DupliquerBody, EvaluationDupliqueeDto,
+    ExerciceDto, ExerciceFamilleDto, LigneConversionDto, ReussiteExerciceDto, SaisirDetailsBody,
     SaisirDetailsRetourDto, VisibiliteDetailBody, MAX_DUPLICATIONS, MAX_ELEVES_DETAILS,
     MAX_EXERCICES,
 };
@@ -180,17 +180,22 @@ async fn charger_exercices(
         .map_err(db)
 }
 
+/// Les notes d'une évaluation et leur détail ; `eleve` : celles d'un seul élève (lecture famille, minimisation).
 async fn charger_notes(
     tx: &mut TenantTx<'_>,
     etab: Uuid,
     evaluation_id: Uuid,
+    eleve: Option<Uuid>,
 ) -> Result<Vec<NoteLue>, EntDbError> {
     let rows = sqlx::query(
         "SELECT r.id, r.eleve_id, r.statut, (r.valeur * 1000)::bigint AS valeur_m, r.version
-           FROM eva_resultat r WHERE r.etablissement_id = $1 AND r.evaluation_id = $2 ORDER BY r.eleve_id",
+           FROM eva_resultat r
+          WHERE r.etablissement_id = $1 AND r.evaluation_id = $2 AND ($3::uuid IS NULL OR r.eleve_id = $3)
+          ORDER BY r.eleve_id",
     )
     .bind(etab)
     .bind(evaluation_id)
+    .bind(eleve)
     .fetch_all(&mut **tx)
     .await
     .map_err(db)?;
@@ -214,10 +219,12 @@ async fn charger_notes(
                FROM eva_resultat_item ri
                JOIN eva_resultat r ON r.etablissement_id = ri.etablissement_id AND r.id = ri.resultat_id
                JOIN eva_bareme_item i ON i.etablissement_id = ri.etablissement_id AND i.id = ri.item_id
-              WHERE ri.etablissement_id = $1 AND r.evaluation_id = $2 AND NOT i.annule",
+              WHERE ri.etablissement_id = $1 AND r.evaluation_id = $2 AND NOT i.annule
+                AND ($3::uuid IS NULL OR r.eleve_id = $3)",
         )
         .bind(etab)
         .bind(evaluation_id)
+        .bind(eleve)
         .fetch_all(&mut **tx)
         .await
         .map_err(db)?;
@@ -333,7 +340,7 @@ impl PgEnt {
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
         let ev = charger_eval(&mut tx, etab, evaluation_id, false).await?;
         let exercices = charger_exercices(&mut tx, etab, evaluation_id).await?;
-        let notes = charger_notes(&mut tx, etab, evaluation_id).await?;
+        let notes = charger_notes(&mut tx, etab, evaluation_id, None).await?;
         tx.commit().await.map_err(db)?;
         Ok(Self::eva_v3f_bareme_dto(
             evaluation_id,
@@ -370,8 +377,8 @@ impl PgEnt {
                 ReussiteExerciceDto {
                     exercice_id: x.id,
                     effectif: i32::try_from(pts.len()).unwrap_or(i32::MAX),
-                    moyenne_m: (!pts.is_empty())
-                        .then(|| i64::try_from(somme / pts.len() as i128).unwrap_or(i64::MAX)),
+                    // Arrondie au millième (et non tronquée), comme les statistiques de la grille.
+                    moyenne_m: moyenne_arrondie(somme, pts.len()),
                     repartition,
                 }
             })
@@ -449,7 +456,7 @@ impl PgEnt {
             ));
         }
         let exercices = charger_exercices(&mut tx, etab, evaluation_id).await?;
-        let notes = charger_notes(&mut tx, etab, evaluation_id).await?;
+        let notes = charger_notes(&mut tx, etab, evaluation_id, None).await?;
         if exercices.iter().any(|x| x.annule) || notes.iter().any(|n| !n.points.is_empty()) {
             return Err(refus(
                 "des points sont saisis ou un exercice est annulé : le barème détaillé ne se redéfinit plus",
@@ -558,7 +565,7 @@ impl PgEnt {
             .await?;
         }
         let ev = charger_eval(&mut tx, etab, evaluation_id, false).await?;
-        let notes = charger_notes(&mut tx, etab, evaluation_id).await?;
+        let notes = charger_notes(&mut tx, etab, evaluation_id, None).await?;
         tx.commit().await.map_err(db)?;
         Ok(Self::eva_v3f_bareme_dto(
             evaluation_id,
@@ -584,7 +591,7 @@ impl PgEnt {
         let profil = self.profil_champs(etab, acteur, role).await?;
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
         let exercices = charger_exercices(&mut tx, etab, evaluation_id).await?;
-        let notes = charger_notes(&mut tx, etab, evaluation_id).await?;
+        let notes = charger_notes(&mut tx, etab, evaluation_id, None).await?;
         let public: Vec<Uuid> =
             sqlx::query_scalar("SELECT g.eleve_id FROM eva_grille_eleves($1, $2) g")
                 .bind(etab)
@@ -666,6 +673,13 @@ impl PgEnt {
             .collect();
         if exercices.is_empty() {
             return Err(refus("cette évaluation n'a pas de barème détaillé"));
+        }
+        // Défense en profondeur (E1) : la somme des points n'est une note juste que sur un barème égal à la somme des
+        // maximums des exercices non annulés.
+        if exercices.iter().map(|x| x.maximum_m).sum::<i64>() != ev.bareme_m {
+            return Err(refus(
+                "le barème de l'évaluation ne correspond plus à ses exercices : corrigez le barème détaillé",
+            ));
         }
         let pas_m = regles_tx(&mut tx, etab, ev.annee_id).await?.pas_saisie_m;
         let mut evs = HashMap::new();
@@ -777,13 +791,16 @@ impl PgEnt {
                             retour.issue = "ecrit".to_string();
                         }
                     }
-                    Err(_) => {
+                    // Seul un refus de garde de la base (`map_garde` : 23514, 23503) devient un refus de cet élève ; toute
+                    // autre erreur (connexion, erreur technique) annule la requête entière, comme dans `eva_v3_une_case`.
+                    Err(EntDbError::SaisieInvalide(_)) => {
                         sqlx::query("ROLLBACK TO SAVEPOINT eva_v3f_eleve")
                             .execute(&mut *tx)
                             .await
                             .map_err(db)?;
                         retour = base("refuse", "détail refusé par les règles du barème");
                     }
+                    Err(autre) => return Err(autre),
                 }
             }
             sqlx::query("RELEASE SAVEPOINT eva_v3f_eleve")
@@ -872,7 +889,7 @@ impl PgEnt {
             return Err(EntDbError::Forbidden);
         }
         let exercices = charger_exercices(tx, etab, evaluation_id).await?;
-        let notes = charger_notes(tx, etab, evaluation_id).await?;
+        let notes = charger_notes(tx, etab, evaluation_id, None).await?;
         let pas_m = regles_tx(tx, etab, ev.annee_id).await?.pas_saisie_m;
         let (bareme_apres_m, exercice) = match (nouveau_bareme_m, annuler_exercice_id) {
             (Some(b), None) => {
@@ -943,8 +960,14 @@ impl PgEnt {
                     "detail",
                 ),
                 _ => (
-                    convertir_proportion(avant, ev.bareme_m, bareme_apres_m, pas_m)
-                        .ok_or(refus("conversion impossible pour une note"))?,
+                    convertir_proportion(
+                        avant,
+                        ev.bareme_m,
+                        bareme_apres_m,
+                        pas_m,
+                        !ev.hors_bareme,
+                    )
+                    .ok_or(refus("conversion impossible pour une note"))?,
                     "proportion",
                 ),
             };
@@ -1387,7 +1410,7 @@ impl PgEnt {
             return Err(introuvable());
         }
         let exercices = charger_exercices(&mut tx, etab, evaluation_id).await?;
-        let notes = charger_notes(&mut tx, etab, evaluation_id).await?;
+        let notes = charger_notes(&mut tx, etab, evaluation_id, Some(eleve_id)).await?;
         tx.commit().await.map_err(db)?;
         let Some(n) = notes.iter().find(|n| n.eleve_id == eleve_id) else {
             return Err(introuvable());
