@@ -965,6 +965,108 @@ async fn g3c_e1_autre_parent_sans_compte_marque_meme_protege() {
     }
 }
 
+/// E1 (contre-revue des lots 3 à 5) : un demandeur **sans compte** ne fait pas sortir les autres titulaires de la
+/// liste des « autres ». Avant le correctif, `l.user_id = NULL` rendait NULL et écartait tout lien à compte : la
+/// protection et les coordonnées de l'autre parent (avec compte) passaient dans l'extrait.
+#[tokio::test]
+async fn g3c_e1_demandeur_sans_compte_autre_parent_protege_avec_compte() {
+    let Some((ent, cast)) = labo().await else {
+        return;
+    };
+    let (etab, dir) = (cast.etablissement_id, cast.direction.user_id);
+    // L'autre parent (avec compte : le parent de Tom, devenu responsable de Léa) est protégé et ne figure à aucun
+    // dossier d'inscription ni fil de Léa : seul son lien de responsabilité le désigne comme « autre ».
+    let p = ent.pool_verif();
+    let mere = personne_de(&ent, etab, cast.parent_tom.user_id).await;
+    sqlx::query(
+        "INSERT INTO ent_eleve_lien (id, etablissement_id, eleve_id, user_id, autorite_parentale)
+         VALUES ($1, $2, $3, $4, true) ON CONFLICT DO NOTHING",
+    )
+    .bind(Uuid::new_v4())
+    .bind(etab)
+    .bind(cast.eleve_lea_id)
+    .bind(cast.parent_tom.user_id)
+    .execute(p)
+    .await
+    .expect("lien de l'autre parent");
+    sqlx::query(
+        "INSERT INTO ent_adresse_protegee (id, etablissement_id, personne_id, adresse, origine)
+         VALUES ($1, $2, $3, 'enc:v1:fictif', 'saisie')",
+    )
+    .bind(Uuid::new_v4())
+    .bind(etab)
+    .bind(mere)
+    .execute(p)
+    .await
+    .expect("protection");
+    // Le demandeur : un père **sans compte**, fiche personne et lien de responsabilité sans compte.
+    let pere = Uuid::new_v4();
+    sqlx::query("INSERT INTO ent_personne (id, etablissement_id, nom, prenom) VALUES ($1, $2, 'Morel', 'Paul')")
+        .bind(pere)
+        .bind(etab)
+        .execute(p)
+        .await
+        .expect("personne sans compte");
+    sqlx::query(
+        "INSERT INTO ent_eleve_lien (id, etablissement_id, eleve_id, user_id, personne_id, autorite_parentale)
+         VALUES ($1, $2, $3, NULL, $4, true)",
+    )
+    .bind(Uuid::new_v4())
+    .bind(etab)
+    .bind(cast.eleve_lea_id)
+    .bind(pere)
+    .execute(p)
+    .await
+    .expect("lien sans compte");
+    let jour = ent.aujourdhui_etablissement(etab).await.unwrap();
+    let d = ent
+        .droits_saisir_au_guichet(
+            etab,
+            dir,
+            DIR,
+            crate::droits_demandes::SaisieDemande {
+                canal: "courrier",
+                recue_le: jour,
+                demandeur_compte_id: None,
+                demandeur_personne_id: Some(pere),
+                demandeur_nom_saisi: Some("Paul Morel"),
+                demandeur_contact: Some("courrier postal"),
+                qualite: "titulaire_autorite",
+                sujet_type: "eleve",
+                sujet_id: Some(cast.eleve_lea_id),
+                sujet_nom_saisi: None,
+                droits: &["acces"],
+                perimetre_texte: None,
+                perimetre_du: None,
+                perimetre_au: None,
+            },
+        )
+        .await
+        .expect("saisie");
+    let d = ent
+        .droits_verifier_identite(etab, dir, DIR, d.id, "mandat", true, Some("pièce vue au guichet"), None)
+        .await
+        .expect("identité");
+    // Sans compte, la qualité n'est pas constatable par le lien : la direction l'arbitre (motif tracé).
+    let d = ent
+        .droits_arbitrer_identite(etab, dir, DIR, d.id, true, "livret de famille vu au guichet")
+        .await
+        .expect("arbitrage");
+    let e = ent
+        .droits_extrait_assembler(etab, dir, DIR, d.id, None)
+        .await
+        .expect("assemblage");
+    let brut = ent
+        .droits_extrait_lire(etab, dir, DIR, d.id, e[0].id)
+        .await
+        .unwrap();
+    assert!(
+        brut.marquages.iter().any(|m| m.raison == "adresse_protegee"),
+        "la protection de l'autre parent (avec compte) est vue malgré un demandeur sans compte : {:?}",
+        brut.marquages.iter().map(|m| &m.raison).collect::<Vec<_>>()
+    );
+}
+
 /// E2 (M-2711) : un père sorti d'un fil ne reçoit pas les messages postérieurs à son départ ; celui qui entre tard
 /// ne reçoit pas l'historique antérieur ; les messages de sa période, eux, figurent.
 #[tokio::test]

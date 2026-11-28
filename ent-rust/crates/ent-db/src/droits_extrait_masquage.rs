@@ -373,8 +373,8 @@ pub(crate) async fn faits_eleve(
            LEFT JOIN public.ent_personne p
              ON p.etablissement_id = l.etablissement_id AND p.user_id = l.user_id
           WHERE l.etablissement_id = $1 AND l.eleve_id = $2
-            AND NOT (l.user_id IS NOT NULL AND l.user_id = $3)
-            AND NOT (COALESCE(l.personne_id, p.id) IS NOT NULL AND COALESCE(l.personne_id, p.id) = $4)",
+            AND NOT COALESCE(l.user_id = $3, false)
+            AND NOT COALESCE(COALESCE(l.personne_id, p.id) = $4, false)",
     )
     .bind(etab)
     .bind(sujet)
