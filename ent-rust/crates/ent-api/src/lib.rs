@@ -40,6 +40,7 @@ mod inscriptions_pieces;
 mod documents_verif;
 mod internat;
 mod internat_nuit;
+mod internat_rentree;
 mod internat_sorties;
 mod internat_vie;
 pub mod obs;

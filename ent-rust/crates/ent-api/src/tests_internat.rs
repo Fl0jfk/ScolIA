@@ -214,6 +214,27 @@ async fn internat_api_aucune_route_sans_session() {
         ("POST", format!("/internat/temps/{id}/pointage")),
         ("GET", "/internat/reglages-vie".into()),
         ("PUT", "/internat/reglages-vie".into()),
+        // Palier I8 : rentrée et installation.
+        ("GET", format!("/internat/installation/campagnes?annee_id={id}")),
+        ("PUT", "/internat/installation/campagnes".into()),
+        ("GET", format!("/internat/installation/campagnes/{id}/creneaux")),
+        ("GET", format!("/internat/installation/campagnes/{id}/reservations")),
+        ("GET", "/internat/installation/famille".into()),
+        ("POST", "/internat/installation/reservations".into()),
+        ("POST", format!("/internat/installation/reservations/{id}/annuler")),
+        ("GET", format!("/internat/installation/reservations/{id}/ics")),
+        ("GET", format!("/internat/rentree/voeux?annee_id={id}")),
+        ("PUT", "/internat/rentree/voeux".into()),
+        ("GET", format!("/internat/rentree/separations?annee_id={id}")),
+        ("POST", "/internat/rentree/separations".into()),
+        ("POST", format!("/internat/rentree/separations/{id}/retirer")),
+        ("POST", "/internat/rentree/repartition".into()),
+        ("POST", format!("/internat/rentree/repartition/chambres/{id}/accepter")),
+        ("GET", format!("/internat/rentree/reconductions?annee_id={id}")),
+        ("POST", "/internat/rentree/reconductions".into()),
+        ("GET", "/internat/rentree/capacite?date=2026-09-01".into()),
+        ("GET", format!("/internat/rentree/tableau?annee_id={id}")),
+        ("POST", "/internat/rentree/cloture".into()),
     ];
     for (methode, uri) in routes {
         let corps = if methode == "GET" || methode == "DELETE" { None } else { Some(json!({})) };

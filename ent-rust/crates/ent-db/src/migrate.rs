@@ -616,6 +616,12 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // échec du contrôle d'existence d'un avis (faible 3 de la contre-revue E1 passe 5). 482 à 494 sont versées et ne changent
     // pas (règle 25). Aucune fonction. `MIGRATION_TAG` inchangé.
     m!("495_msg_controle_echec_depuis"),
+    // Socle 41, palier I8 « Rentrée et installation » (711–712, numéros confiés par le coordinateur ; **fin de tableau**,
+    // règle 38) : campagne d'installation et réservations (711), vœux de cohabitation, séparations demandées, clôture
+    // d'année (712). Référencent `ent_annee_scolaire (etablissement_id, id)` (3040) et `ent_eleve`. Aucune fonction
+    // nouvelle. `MIGRATION_TAG` inchangé (sous 3808).
+    m!("711_internat_i8_installation"),
+    m!("712_internat_i8_rentree"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un

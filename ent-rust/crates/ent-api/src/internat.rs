@@ -52,6 +52,7 @@ pub fn routes() -> Router<AppState> {
         .merge(crate::internat_nuit::routes())
         .merge(crate::internat_sorties::routes())
         .merge(crate::internat_vie::routes())
+        .merge(crate::internat_rentree::routes())
 }
 
 #[derive(Debug, Deserialize)]

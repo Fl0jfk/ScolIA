@@ -289,7 +289,7 @@ async fn instant_mural_tx(
 /// L'élève décide-t-il lui-même au jour donné ? Majorité calculée depuis la date de naissance (socle 2 : date
 /// « jour » non contestée) **et** capacité juridique (migration 285) : un mineur **émancipé** est traité en
 /// majeur ; un majeur **sous tutelle** ne l'est pas (le tuteur, titulaire du lien, décide à sa place).
-async fn eleve_majeur_tx(conn: &mut PgConnection, etab: Uuid, eleve: Uuid, jour: NaiveDate) -> Result<bool, EntDbError> {
+pub(crate) async fn eleve_majeur_tx(conn: &mut PgConnection, etab: Uuid, eleve: Uuid, jour: NaiveDate) -> Result<bool, EntDbError> {
     // Une seule source de vérité, partagée avec l'attendu de la nuit (migration 2826).
     sqlx::query_scalar("SELECT ent_internat_eleve_majeur($1, $2, $3)")
         .bind(etab)
