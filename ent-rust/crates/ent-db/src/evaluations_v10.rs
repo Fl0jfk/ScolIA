@@ -227,6 +227,7 @@ async fn charger_periode_tx(
           WHERE e.etablissement_id = $1 AND e.mode = 'note' AND e.etat = 'ouverte'
             AND e.date_eval BETWEEN $3 AND $4 AND pe.periode_id = $2
             AND ($5::uuid[] IS NULL OR e.cours_id = ANY($5))
+            AND EXISTS (SELECT 1 FROM eva_grille_eleves(e.etablissement_id, e.id) g WHERE g.eleve_id = r.eleve_id)
           ORDER BY e.date_eval, e.id, r.eleve_id",
     )
     .bind(etab)
@@ -292,8 +293,10 @@ async fn charger_periode_tx(
     }
     let mut profs: HashMap<Uuid, BTreeSet<Uuid>> = HashMap::new();
     for l in sqlx::query(
+        // C4 (M2) : un service prévu ou annulé n'attribue pas le cours à son titulaire.
         "SELECT DISTINCT cours_id, prof_user_id FROM ent_service_enseignement
-          WHERE etablissement_id = $1 AND cours_id = ANY($2) AND prof_user_id IS NOT NULL",
+          WHERE etablissement_id = $1 AND cours_id = ANY($2) AND prof_user_id IS NOT NULL
+            AND etat IN ('ouvert', 'clos')",
     )
     .bind(etab)
     .bind(&ids_cours)
@@ -462,15 +465,15 @@ fn liste_evaluations(ids: &[Uuid]) -> Result<Vec<Uuid>, EntDbError> {
     Ok(ids)
 }
 
-/// Rattache des évaluations à une commune (verrou sur la commune puis sur chaque évaluation). Tout ou rien.
+/// Rattache des évaluations à une commune (verrou sur la commune puis sur chaque évaluation). Tout ou rien. Rend
+/// les évaluations effectivement rattachées (celles déjà dans la commune sont ignorées).
 async fn rattacher_tx(
     tx: &mut TenantTx<'_>,
     etab: Uuid,
-    acteur: Uuid,
     c: &CommuneLue,
     ids: &[Uuid],
-) -> Result<usize, EntDbError> {
-    let mut faits = 0;
+) -> Result<Vec<Uuid>, EntDbError> {
+    let mut faits = Vec::new();
     let mut cours_vus: HashSet<Uuid> =
         evaluations_commune_tx(tx, etab, c.id).await?.into_iter().map(|(_, cours, _, _)| cours).collect();
     for id in ids {
@@ -512,15 +515,16 @@ async fn rattacher_tx(
         if !cours_vus.insert(cours) {
             return Err(conflit("ce cours a déjà une évaluation dans cette évaluation commune (une par cours)"));
         }
-        sqlx::query("UPDATE eva_evaluation SET commune_id = $3, modifie_par = $4 WHERE etablissement_id = $1 AND id = $2")
+        // C3 (M3) : `modifie_par` reste le dernier auteur d'un champ de calcul (journal M4) ; le rattachement n'en
+        // change aucun. Le compte de la direction et la liste des évaluations sont dans l'événement.
+        sqlx::query("UPDATE eva_evaluation SET commune_id = $3 WHERE etablissement_id = $1 AND id = $2")
             .bind(etab)
             .bind(id)
             .bind(c.id)
-            .bind(acteur)
             .execute(&mut **tx)
             .await
             .map_err(db)?;
-        faits += 1;
+        faits.push(*id);
     }
     Ok(faits)
 }
@@ -532,6 +536,7 @@ async fn marquer_modifiee_tx(
     commune: Uuid,
     rattachees: usize,
     detachees: usize,
+    evaluations: &[Uuid],
 ) -> Result<(), EntDbError> {
     sqlx::query(
         "UPDATE eva_evaluation_commune SET modifie_par = $3, modifie_le = now() WHERE etablissement_id = $1 AND id = $2",
@@ -548,7 +553,13 @@ async fn marquer_modifiee_tx(
         aggregate: AggregateKind::Devoir,
         aggregate_id: commune,
         eleve_id: None,
-        payload: json!({ "commune_id": commune, "rattachees": rattachees, "detachees": detachees }),
+        // C3 (M3) : les évaluations rattachées ou détachées, pour savoir après coup lesquelles (aucun `eleve_id`, R-V17).
+        payload: json!({
+            "commune_id": commune,
+            "rattachees": rattachees,
+            "detachees": detachees,
+            "evaluations": evaluations,
+        }),
         actor_user_id: Some(acteur.to_string()),
     })
     .await?;
@@ -647,14 +658,20 @@ impl PgEnt {
         .await
         .map_err(db)?;
         let c = commune_tx(&mut tx, etab, id, true).await?;
-        let n = rattacher_tx(&mut tx, etab, acteur, &c, &ids).await?;
+        let faits = rattacher_tx(&mut tx, etab, &c, &ids).await?;
+        let n = faits.len();
         tx.publier(MetierEventDraft {
             etablissement_id: etab,
             type_name: types_v10::COMMUNE_CREEE.to_string(),
             aggregate: AggregateKind::Devoir,
             aggregate_id: id,
             eleve_id: None,
-            payload: json!({ "commune_id": id, "rattachees": n, "examen_blanc": body.examen_blanc }),
+            payload: json!({
+                "commune_id": id,
+                "rattachees": n,
+                "examen_blanc": body.examen_blanc,
+                "evaluations": faits,
+            }),
             actor_user_id: Some(acteur.to_string()),
         })
         .await?;
@@ -679,12 +696,13 @@ impl PgEnt {
         }
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
         let c = commune_tx(&mut tx, etab, commune, true).await?;
-        let n = rattacher_tx(&mut tx, etab, acteur, &c, &ids).await?;
+        let faits = rattacher_tx(&mut tx, etab, &c, &ids).await?;
+        let n = faits.len();
         if evaluations_commune_tx(&mut tx, etab, commune).await?.len() > MAX_EVALUATIONS_PAR_COMMUNE {
             return Err(refus("trop d'évaluations pour une évaluation commune (60 au plus)"));
         }
         if n > 0 {
-            marquer_modifiee_tx(&mut tx, etab, acteur, commune, n, 0).await?;
+            marquer_modifiee_tx(&mut tx, etab, acteur, commune, n, 0, &faits).await?;
         }
         let dto = Self::eva_v10_commune_dto(&mut tx, etab, &c, &HashSet::new()).await?;
         tx.commit().await.map_err(db)?;
@@ -710,13 +728,13 @@ impl PgEnt {
         let mut n = 0;
         for id in &ids {
             let r = sqlx::query(
-                "UPDATE eva_evaluation SET commune_id = NULL, modifie_par = $4
+                // C3 (M3) : `modifie_par` n'est pas réécrit (aucun champ de calcul ne change).
+                "UPDATE eva_evaluation SET commune_id = NULL
                   WHERE etablissement_id = $1 AND id = $2 AND commune_id = $3",
             )
             .bind(etab)
             .bind(id)
             .bind(commune)
-            .bind(acteur)
             .execute(&mut *tx)
             .await
             .map_err(db)?;
@@ -725,7 +743,7 @@ impl PgEnt {
             }
             n += 1;
         }
-        marquer_modifiee_tx(&mut tx, etab, acteur, commune, 0, n).await?;
+        marquer_modifiee_tx(&mut tx, etab, acteur, commune, 0, n, &ids).await?;
         let dto = Self::eva_v10_commune_dto(&mut tx, etab, &c, &HashSet::new()).await?;
         tx.commit().await.map_err(db)?;
         Ok(dto)
@@ -851,7 +869,7 @@ impl PgEnt {
         let mut toutes: Vec<Rat> = Vec::new();
         let mut autres: Vec<Rat> = Vec::new();
         let mut nb_autres = 0i64;
-        for (id, cours_id, titre, _) in &evs {
+        for (id, cours_id, titre, publiee) in &evs {
             let resultats = par_eval.get(id).cloned().unwrap_or_default();
             let notes = match entetes.get(id) {
                 Some(ev) => match notes_ramenees(ev, &resultats, &regles) {
@@ -873,7 +891,9 @@ impl PgEnt {
                     cours_libelle: libelle,
                     non_comptes: (resultats.len() - notes.len()) as i64,
                 });
-            } else {
+            } else if *publiee {
+                // C2 (R-V44, E1.3) : le professeur ne lit des autres groupes que ce qui est publié ; une évaluation
+                // encore en saisie chez un collègue n'entre ni dans l'effectif ni dans la moyenne.
                 nb_autres += 1;
                 autres.extend(notes);
             }
@@ -882,7 +902,13 @@ impl PgEnt {
         let (ensemble, autres_groupes) = if direction {
             (serie(&toutes, &regles, &mut avertissements, &c.libelle), None)
         } else {
-            let moyenne = if autres.len() >= seuil_anonymat(&regles) { moyenne_m(&autres, &regles) } else { None };
+            // C1 (R-V44, E1.1) : un seul autre groupe n'est pas anonyme (la liste des communes le nomme) ; la moyenne
+            // des autres n'est montrée qu'à partir de deux autres groupes, et au-dessus du seuil d'effectif.
+            let moyenne = if nb_autres >= 2 && autres.len() >= seuil_anonymat(&regles) {
+                moyenne_m(&autres, &regles)
+            } else {
+                None
+            };
             (None, Some(AutresGroupesDto { groupes: nb_autres, effectif: autres.len() as i64, moyenne_m: moyenne }))
         };
         if evs.is_empty() {
@@ -938,7 +964,9 @@ impl PgEnt {
                    FROM eva_evaluation e
                    JOIN eva_resultat r ON r.etablissement_id = e.etablissement_id AND r.evaluation_id = e.id
                   CROSS JOIN LATERAL eva_periode_eleve_jour(e.etablissement_id, r.eleve_id, e.date_eval) pe
-                  WHERE e.etablissement_id = $1 AND e.commune_id = $2 AND e.etat <> 'annulee')
+                  WHERE e.etablissement_id = $1 AND e.commune_id = $2 AND e.etat <> 'annulee'
+                    AND EXISTS (SELECT 1 FROM eva_grille_eleves(e.etablissement_id, e.id) g
+                                 WHERE g.eleve_id = r.eleve_id))
              SELECT x.examen_id, x.eleve_id, e.id, e.cours_id, e.titre, (e.bareme * 1000)::bigint AS bareme_m,
                     (e.coef * 1000)::bigint AS coef_m, e.comptage, e.hors_bareme_autorise,
                     r.statut, (r.valeur * 1000)::bigint AS valeur_m
@@ -948,7 +976,8 @@ impl PgEnt {
                JOIN eva_resultat r ON r.etablissement_id = e.etablissement_id AND r.evaluation_id = e.id
                                   AND r.eleve_id = x.eleve_id
               CROSS JOIN LATERAL eva_periode_eleve_jour(e.etablissement_id, r.eleve_id, e.date_eval) pe
-              WHERE pe.periode_id = x.periode_id",
+              WHERE pe.periode_id = x.periode_id
+                AND EXISTS (SELECT 1 FROM eva_grille_eleves(e.etablissement_id, e.id) g WHERE g.eleve_id = r.eleve_id)",
         )
         .bind(etab)
         .bind(commune)
@@ -1330,6 +1359,7 @@ impl PgEnt {
                 "SELECT EXISTS (SELECT 1 FROM ent_service_enseignement s
                                   JOIN ent_annee_scolaire y ON y.id = s.annee_id AND y.etablissement_id = s.etablissement_id
                                  WHERE s.etablissement_id = $1 AND s.prof_user_id = $2 AND s.classe_id = $3
+                                   AND s.etat IN ('ouvert', 'clos')
                                    AND y.date_debut <= $4 AND y.date_fin >= $4)
                      OR EXISTS (SELECT 1 FROM ent_cours c
                                  WHERE c.etablissement_id = $1 AND c.classe_id = $3
@@ -1421,15 +1451,20 @@ impl PgEnt {
                       WHERE r.etablissement_id = e.etablissement_id AND r.evaluation_id = e.id) AS saisis,
                     ARRAY(SELECT DISTINCT s.prof_user_id FROM ent_service_enseignement s
                            WHERE s.etablissement_id = e.etablissement_id AND s.cours_id = e.cours_id
-                             AND s.prof_user_id IS NOT NULL ORDER BY s.prof_user_id) AS profs
+                             AND s.prof_user_id IS NOT NULL AND s.etat IN ('ouvert', 'clos')
+                           ORDER BY s.prof_user_id) AS profs
                FROM eva_evaluation e
                JOIN ent_cours c ON c.id = e.cours_id AND c.etablissement_id = e.etablissement_id
               WHERE e.etablissement_id = $1 AND e.etat = 'ouverte' AND e.publiee_le IS NULL AND e.date_eval <= $2
+                AND EXISTS (SELECT 1 FROM ent_annee_scolaire y
+                             WHERE y.etablissement_id = e.etablissement_id AND y.id = e.annee_id
+                               AND y.date_debut <= $3 AND y.date_fin >= $3)
               ORDER BY e.date_eval, c.libelle, e.id
               LIMIT 1000",
         )
         .bind(etab)
         .bind(limite)
+        .bind(jour)
         .fetch_all(&mut *tx)
         .await
         .map_err(db)?;

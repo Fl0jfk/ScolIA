@@ -4,7 +4,7 @@
 use super::*;
 use crate::tests_evaluations::labo;
 use crate::tests_evaluations_v1::{
-    d, evaluation, exec, monde_v1, note, statut, t, u, DIR, PROF, W,
+    affecter, creer_eleve, d, dt, evaluation, exec, monde_v1, note, statut, t, u, DIR, PROF, W,
 };
 use chrono::NaiveDate;
 use domain_eleve::evaluation_moteur::{Comptage, StatutCalcul};
@@ -151,7 +151,8 @@ async fn v10_evaluation_commune_regles_de_rattachement_et_comparaison_r_v44() {
     assert_eq!(vue_p.groupes[0].evaluation_id, ex_a);
     assert_eq!(vue_p.groupes[0].stats.unwrap().moyenne_m, 12_000);
     let autres = vue_p.autres_groupes.unwrap();
-    assert_eq!((autres.groupes, autres.effectif, autres.moyenne_m), (1, 1, None));
+    // C2 : l'évaluation du collègue n'est pas publiée, elle n'entre pas dans « autres ».
+    assert_eq!((autres.groupes, autres.effectif, autres.moyenne_m), (0, 0, None));
     // Les deux lectures sont journalisées.
     assert_eq!(consultations(&ent, &w, w.direction, "commune").await, 1);
     assert_eq!(consultations(&ent, &w, w.prof, "commune").await, 1);
@@ -428,4 +429,351 @@ async fn v10_charge_de_classe_et_evaluations_non_publiees() {
         Err(EntDbError::Forbidden)
     ));
     ent.eva_v10_consultations_for_actor(w.etab, w.direction, DIR, Some(w.prof)).await.unwrap();
+}
+
+// ───────────────────────── Contre-revue V10 : correctifs C1 à C6 ─────────────────────────
+
+/// Publie une évaluation (le geste de publication est celui d'un autre lot : ici, le fait en base).
+async fn publier(ent: &PgEnt, w: &W, ev: Uuid) {
+    exec(
+        ent,
+        "UPDATE eva_evaluation SET publiee_le = now(), publiee_par = cree_par WHERE etablissement_id = $1 AND id = $2",
+        vec![u(w.etab), u(ev)],
+    )
+    .await;
+}
+
+/// Restreint le public d'une évaluation (demi-groupe) aux élèves donnés, après la saisie.
+async fn restreindre(ent: &PgEnt, w: &W, ev: Uuid, eleves: &[Uuid]) {
+    for e in eleves {
+        exec(
+            ent,
+            "INSERT INTO eva_evaluation_restriction (evaluation_id, eleve_id, etablissement_id, motif_code)
+             VALUES ($1, $2, $3, 'demi_groupe')",
+            vec![u(ev), u(*e), u(w.etab)],
+        )
+        .await;
+    }
+}
+
+/// Trois évaluations du 14 octobre sur 20 : maths A (professeur du labo : 10, 12, 14), maths D (autre professeur,
+/// cinq élèves : 8, 10, 12, 14, 16, moyenne 12) et français A (autre professeur : 6, 10, 12). Les deux groupes des
+/// autres réunis : 8 notes, moyenne 11. Seule celle de français est publiée.
+async fn trois_groupes(ent: &PgEnt, cast: &crate::seed::LaboCast, w: &W) -> (Uuid, Uuid, Uuid) {
+    let autre = autre_prof(cast);
+    let mut eleves_d = w.eleves_d.clone();
+    for nom in ["Finch", "Goldstein", "Hopkins"] {
+        let e = creer_eleve(ent, w.etab, nom).await;
+        affecter(ent, w.etab, w.annee, e, w.classe_d, d(2031, 9, 1)).await;
+        eleves_d.push(e);
+    }
+    let cours_d = cours_maths_d(ent, w, autre).await;
+    let jour_examen = d(2031, 10, 14);
+    let ex_a = eval20(ent, w, w.cours_maths, jour_examen, "Examen commun A").await;
+    let ex_d = eval20(ent, w, cours_d, jour_examen, "Examen commun D").await;
+    let ex_f = eval20(ent, w, w.cours_fr, jour_examen, "Examen commun A, français").await;
+    for (e, v) in w.eleves_a.iter().zip([10_000, 12_000, 14_000]) {
+        ecrire(ent, w, w.prof, ex_a, *e, v).await;
+    }
+    for (e, v) in eleves_d.iter().zip([8_000, 10_000, 12_000, 14_000, 16_000]) {
+        ecrire(ent, w, autre, ex_d, *e, v).await;
+    }
+    for (e, v) in w.eleves_a.iter().zip([6_000, 10_000, 12_000]) {
+        ecrire(ent, w, autre, ex_f, *e, v).await;
+    }
+    publier(ent, w, ex_f).await;
+    (ex_a, ex_d, ex_f)
+}
+
+async fn creer_commune(ent: &PgEnt, w: &W, evaluations: Vec<Uuid>) -> Uuid {
+    ent.eva_v10_creer_commune_for_actor(
+        w.etab,
+        w.direction,
+        DIR,
+        &CreerCommuneBody {
+            libelle: "Examen commun".into(),
+            date_eval: d(2031, 10, 14),
+            bareme_m: 20_000,
+            examen_blanc: false,
+            evaluations,
+        },
+    )
+    .await
+    .unwrap()
+    .id
+}
+
+async fn autres_du_prof(ent: &PgEnt, w: &W, commune: Uuid) -> (i64, i64, Option<i64>) {
+    let a = ent
+        .eva_v10_comparer_commune_for_actor(w.etab, w.prof, PROF, jour(), commune)
+        .await
+        .unwrap()
+        .autres_groupes
+        .expect("vue professeur");
+    (a.groupes, a.effectif, a.moyenne_m)
+}
+
+/// C1 (E1.1, R-V44) : un seul autre groupe, même au-dessus du seuil, ne donne jamais sa moyenne au professeur.
+#[tokio::test]
+async fn v10_c1_moyenne_des_autres_seulement_a_partir_de_deux_groupes() {
+    let Some((ent, cast)) = labo().await else {
+        return eprintln!("skip: ENT_DATABASE_URL");
+    };
+    let w = monde_v1(&ent, &cast).await;
+    let (ex_a, ex_d, ex_f) = trois_groupes(&ent, &cast, &w).await;
+    publier(&ent, &w, ex_d).await;
+    let commune = creer_commune(&ent, &w, vec![ex_a, ex_d, ex_f]).await;
+    // Deux autres groupes, 8 notes (seuil 5) : la moyenne anonyme est montrée.
+    assert_eq!(autres_du_prof(&ent, &w, commune).await, (2, 8, Some(11_000)));
+    // Un seul autre groupe, 5 notes, au seuil : ce serait la moyenne nommée du groupe d'un collègue.
+    ent.eva_v10_detacher_for_actor(w.etab, w.direction, DIR, commune, &EvaluationsBody { evaluations: vec![ex_f] })
+        .await
+        .unwrap();
+    assert_eq!(autres_du_prof(&ent, &w, commune).await, (1, 5, None));
+    // La direction, elle, voit toujours chaque groupe.
+    let vue = ent.eva_v10_comparer_commune_for_actor(w.etab, w.direction, DIR, jour(), commune).await.unwrap();
+    assert_eq!(vue.groupes.len(), 2);
+    assert_eq!(vue.groupes.iter().find(|g| g.evaluation_id == ex_d).unwrap().stats.unwrap().moyenne_m, 12_000);
+}
+
+/// C2 (E1.3, R-V44) : une évaluation non publiée d'un collègue n'entre pas dans « autres » ; elle y entre à sa
+/// publication. La vue de la direction la compte toujours.
+#[tokio::test]
+async fn v10_c2_autres_groupes_seulement_publies() {
+    let Some((ent, cast)) = labo().await else {
+        return eprintln!("skip: ENT_DATABASE_URL");
+    };
+    let w = monde_v1(&ent, &cast).await;
+    let (ex_a, ex_d, ex_f) = trois_groupes(&ent, &cast, &w).await;
+    let commune = creer_commune(&ent, &w, vec![ex_a, ex_d, ex_f]).await;
+    // Maths D non publiée : seul le groupe de français (publié) compte, un seul groupe, pas de moyenne.
+    assert_eq!(autres_du_prof(&ent, &w, commune).await, (1, 3, None));
+    let vue = ent.eva_v10_comparer_commune_for_actor(w.etab, w.direction, DIR, jour(), commune).await.unwrap();
+    assert_eq!(vue.groupes.len(), 3);
+    assert_eq!(vue.ensemble.unwrap().effectif, 11);
+    publier(&ent, &w, ex_d).await;
+    assert_eq!(autres_du_prof(&ent, &w, commune).await, (2, 8, Some(11_000)));
+}
+
+async fn modifie_par(ent: &PgEnt, w: &W, ids: &[Uuid]) -> Vec<Option<Uuid>> {
+    sqlx::query_scalar::<_, Option<Uuid>>(
+        "SELECT modifie_par FROM eva_evaluation WHERE etablissement_id = $1 AND id = ANY($2) ORDER BY id",
+    )
+    .bind(w.etab)
+    .bind(ids)
+    .fetch_all(ent.pool_verif())
+    .await
+    .unwrap()
+}
+
+/// C3 (M3) : rattacher ou détacher ne réécrit pas `modifie_par` ; les événements nomment les évaluations déplacées.
+#[tokio::test]
+async fn v10_c3_rattachement_garde_modifie_par_et_nomme_les_evaluations() {
+    let Some((ent, cast)) = labo().await else {
+        return eprintln!("skip: ENT_DATABASE_URL");
+    };
+    let w = monde_v1(&ent, &cast).await;
+    let (ex_a, ex_d, ex_f) = trois_groupes(&ent, &cast, &w).await;
+    let ids = vec![ex_a, ex_d, ex_f];
+    let avant = modifie_par(&ent, &w, &ids).await;
+    let commune = creer_commune(&ent, &w, vec![ex_a, ex_d]).await;
+    ent.eva_v10_rattacher_for_actor(w.etab, w.direction, DIR, commune, &EvaluationsBody { evaluations: vec![ex_f] })
+        .await
+        .unwrap();
+    ent.eva_v10_detacher_for_actor(w.etab, w.direction, DIR, commune, &EvaluationsBody { evaluations: vec![ex_d] })
+        .await
+        .unwrap();
+    let apres = modifie_par(&ent, &w, &ids).await;
+    assert_eq!(avant, apres, "le rattachement ne change aucun champ de calcul");
+    assert!(apres.iter().all(|m| *m != Some(w.direction)));
+
+    let evenements: Vec<(String, String)> = sqlx::query_as(
+        "SELECT type, payload::text FROM ent_metier_event
+          WHERE etablissement_id = $1 AND type LIKE 'evaluations.commune%' ORDER BY created_at, id",
+    )
+    .bind(w.etab)
+    .fetch_all(ent.pool_verif())
+    .await
+    .unwrap();
+    let charges: Vec<(String, serde_json::Value)> =
+        evenements.into_iter().map(|(t, p)| (t, serde_json::from_str(&p).unwrap())).collect();
+    assert_eq!(charges.len(), 3);
+    assert_eq!(charges[0].0, crate::evaluations_v10::types_v10::COMMUNE_CREEE);
+    assert_eq!(charges[0].1["evaluations"], serde_json::json!([ex_a, ex_d]));
+    assert_eq!(charges[1].0, crate::evaluations_v10::types_v10::COMMUNE_MODIFIEE);
+    assert_eq!((charges[1].1["rattachees"].as_i64(), charges[1].1["detachees"].as_i64()), (Some(1), Some(0)));
+    assert_eq!(charges[1].1["evaluations"], serde_json::json!([ex_f]));
+    assert_eq!((charges[2].1["rattachees"].as_i64(), charges[2].1["detachees"].as_i64()), (Some(0), Some(1)));
+    assert_eq!(charges[2].1["evaluations"], serde_json::json!([ex_d]));
+    // R-V17 : aucun élève dans ces événements.
+    for (_, p) in &charges {
+        assert!(p.get("eleve_id").is_none());
+    }
+}
+
+/// C4 (M2, première moitié) : un service annulé n'attribue le cours à personne (axe professeur, non publiées)
+/// et n'ouvre pas la charge de la classe.
+#[tokio::test]
+async fn v10_c4_service_annule_ne_compte_pas() {
+    let Some((ent, cast)) = labo().await else {
+        return eprintln!("skip: ENT_DATABASE_URL");
+    };
+    let w = monde_v1(&ent, &cast).await;
+    let autre = autre_prof(&cast);
+    // Service annulé de l'autre professeur sur le cours de maths de la classe A (même classe, même matière).
+    let annule = Uuid::new_v4();
+    exec(
+        &ent,
+        "INSERT INTO ent_service_enseignement (id, etablissement_id, annee_id, prof_user_id, matiere_id, matiere_libelle, classe_id, etat)
+         VALUES ($1, $2, $3, $4, $5, '', $6, 'ouvert')",
+        vec![u(annule), u(w.etab), u(w.annee), u(autre), u(w.maths), u(w.classe_a)],
+    )
+    .await;
+    // Inséré ouvert puis annulé : le déclencheur qui pose le titulaire refuse un service déjà annulé.
+    exec(
+        &ent,
+        "UPDATE ent_service_enseignement SET etat = 'annule' WHERE etablissement_id = $1 AND id = $2",
+        vec![u(w.etab), u(annule)],
+    )
+    .await;
+    let cours: Uuid = sqlx::query_scalar("SELECT cours_id FROM ent_service_enseignement WHERE etablissement_id = $1 AND id = $2")
+        .bind(w.etab)
+        .bind(annule)
+        .fetch_one(ent.pool_verif())
+        .await
+        .unwrap();
+    assert_eq!(cours, w.cours_maths);
+    // Service annulé du professeur du labo dans la classe D.
+    let annule_d = Uuid::new_v4();
+    exec(
+        &ent,
+        "INSERT INTO ent_service_enseignement (id, etablissement_id, annee_id, prof_user_id, matiere_id, matiere_libelle, classe_id, etat)
+         VALUES ($1, $2, $3, $4, $5, '', $6, 'ouvert')",
+        vec![u(annule_d), u(w.etab), u(w.annee), u(w.prof), u(w.maths), u(w.classe_d)],
+    )
+    .await;
+    exec(
+        &ent,
+        "UPDATE ent_service_enseignement SET etat = 'annule' WHERE etablissement_id = $1 AND id = $2",
+        vec![u(w.etab), u(annule_d)],
+    )
+    .await;
+    let m_a = eval20(&ent, &w, w.cours_maths, d(2031, 10, 6), "DS maths A").await;
+    for (e, v) in w.eleves_a.iter().zip([10_000, 12_000, 14_000]) {
+        ecrire(&ent, &w, w.prof, m_a, *e, v).await;
+    }
+    let vieille = eval20(&ent, &w, w.cours_maths, d(2031, 9, 15), "Interro de septembre").await;
+
+    let s = ent
+        .eva_v10_statistiques_for_actor(w.etab, w.direction, DIR, jour(), w.t1, AxeStatistiques::Professeur)
+        .await
+        .unwrap();
+    assert!(s.lignes.iter().any(|l| l.cle == Some(w.prof)));
+    assert!(s.lignes.iter().all(|l| l.cle != Some(autre)), "service annulé : pas d'attribution");
+    let np = ent.eva_v10_non_publiees_for_actor(w.etab, w.direction, DIR, jour(), None).await.unwrap();
+    let v = np.evaluations.iter().find(|e| e.evaluation_id == vieille).expect("évaluation de septembre signalée");
+    assert_eq!(v.professeurs, vec![w.prof]);
+    assert!(matches!(
+        ent.eva_v10_charge_for_actor(w.etab, w.prof, PROF, jour(), w.classe_d, d(2031, 10, 13), d(2031, 10, 26)).await,
+        Err(EntDbError::Forbidden)
+    ));
+}
+
+/// C5 (M1.2, R-V3) : un résultat resté sur un élève sorti d'une restriction de demi-groupe ne compte pas dans les
+/// statistiques de période, comme dans la grille.
+#[tokio::test]
+async fn v10_c5_statistiques_ignorent_les_eleves_non_concernes() {
+    let Some((ent, cast)) = labo().await else {
+        return eprintln!("skip: ENT_DATABASE_URL");
+    };
+    let w = monde_v1(&ent, &cast).await;
+    let m_a = eval20(&ent, &w, w.cours_maths, d(2031, 10, 6), "DS maths A").await;
+    for (e, v) in w.eleves_a.iter().zip([10_000, 12_000, 14_000]) {
+        ecrire(&ent, &w, w.prof, m_a, *e, v).await;
+    }
+    // Demi-groupe posé après la saisie : le troisième élève (14) n'est plus concerné.
+    restreindre(&ent, &w, m_a, &w.eleves_a[..2]).await;
+    let s = ent
+        .eva_v10_statistiques_for_actor(w.etab, w.prof, PROF, jour(), w.t1, AxeStatistiques::Cours)
+        .await
+        .unwrap();
+    assert_eq!(s.lignes.len(), 1);
+    let stats = s.lignes[0].stats.unwrap();
+    assert_eq!((stats.effectif, stats.moyenne_m), (2, 11_000));
+}
+
+/// C5 (M1.2) : les écarts à l'examen blanc ne gardent, à l'examen comme au contrôle continu, que les élèves
+/// concernés.
+#[tokio::test]
+async fn v10_c5_ecarts_ignorent_les_eleves_non_concernes() {
+    let Some((ent, cast)) = labo().await else {
+        return eprintln!("skip: ENT_DATABASE_URL");
+    };
+    let w = monde_v1(&ent, &cast).await;
+    let examen = eval20(&ent, &w, w.cours_maths, d(2031, 10, 14), "Bac blanc").await;
+    let cc1 = eval20(&ent, &w, w.cours_maths, d(2031, 9, 20), "DS 1").await;
+    let cc2 = eval20(&ent, &w, w.cours_maths, d(2031, 10, 5), "DS 2").await;
+    let [a, b, c] = [w.eleves_a[0], w.eleves_a[1], w.eleves_a[2]];
+    for (e, v) in [(a, 10_000), (b, 12_000), (c, 18_000)] {
+        ecrire(&ent, &w, w.prof, examen, e, v).await;
+    }
+    for (ev, e, v) in [(cc1, a, 12_000), (cc2, a, 16_000), (cc1, b, 12_000), (cc2, c, 18_000)] {
+        ecrire(&ent, &w, w.prof, ev, e, v).await;
+    }
+    // Après la saisie : c n'est plus concerné par l'examen, a n'est plus concerné par le DS 1.
+    restreindre(&ent, &w, examen, &[a, b]).await;
+    restreindre(&ent, &w, cc1, &[b]).await;
+    let blanc = ent
+        .eva_v10_creer_commune_for_actor(
+            w.etab,
+            w.direction,
+            DIR,
+            &CreerCommuneBody {
+                libelle: "Bac blanc".into(),
+                date_eval: d(2031, 10, 14),
+                bareme_m: 20_000,
+                examen_blanc: true,
+                evaluations: vec![examen],
+            },
+        )
+        .await
+        .unwrap();
+    let e = ent.eva_v10_ecarts_examen_for_actor(w.etab, w.direction, DIR, blanc.id).await.unwrap();
+    assert_eq!(e.groupes.len(), 1);
+    let g = &e.groupes[0];
+    // a : examen 10, contrôle continu 16 (DS 2 seul) ; b : 12 et 12 ; c écarté.
+    assert_eq!(g.effectif, 2);
+    assert_eq!(g.moyenne_examen_m, Some(11_000));
+    assert_eq!(g.moyenne_controle_continu_m, Some(14_000));
+    assert_eq!(g.ecart_m, Some(-3_000));
+}
+
+/// C6 (F4) : « non publiées » ne remonte que les évaluations de l'année du jour.
+#[tokio::test]
+async fn v10_c6_non_publiees_bornees_a_l_annee_du_jour() {
+    let Some((ent, cast)) = labo().await else {
+        return eprintln!("skip: ENT_DATABASE_URL");
+    };
+    let w = monde_v1(&ent, &cast).await;
+    let annee_passee = Uuid::new_v4();
+    exec(
+        &ent,
+        "INSERT INTO ent_annee_scolaire (id, etablissement_id, libelle, date_debut, date_fin, courante)
+         VALUES ($1, $2, '2030-2031', '2030-09-01', '2031-06-30', false)",
+        vec![u(annee_passee), u(w.etab)],
+    )
+    .await;
+    let ancienne = Uuid::new_v4();
+    exec(
+        &ent,
+        "INSERT INTO eva_evaluation (id, etablissement_id, annee_id, cours_id, date_eval, titre, bareme, coef, comptage,
+                                     publication, cree_par)
+         VALUES ($1, $2, $3, $4, $5, 'Interro de l''an dernier', 20, 1, 'normal', 'explicite', $6)",
+        vec![u(ancienne), u(w.etab), u(annee_passee), u(w.cours_maths), dt(d(2031, 5, 10)), u(w.prof)],
+    )
+    .await;
+    let vieille = eval20(&ent, &w, w.cours_maths, d(2031, 9, 15), "Interro de septembre").await;
+    let np = ent.eva_v10_non_publiees_for_actor(w.etab, w.direction, DIR, jour(), None).await.unwrap();
+    assert!(np.evaluations.iter().any(|e| e.evaluation_id == vieille));
+    assert!(np.evaluations.iter().all(|e| e.evaluation_id != ancienne), "année passée : hors de la liste");
 }
