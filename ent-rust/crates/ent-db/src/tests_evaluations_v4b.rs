@@ -1356,13 +1356,30 @@ async fn v4b_ce84_deux_evaluations_simultanees_d_eleves_accompagnes_par_le_meme_
     assert_eq!(evs, [ev_m, ev_f].into_iter().collect());
     assert_ne!(c[0].a.eleve_id, c[0].b.eleve_id);
     assert!(c[0].message.contains("décaler"), "{}", c[0].message);
-    // Les deux professeurs le voient.
-    for (u, r) in [(w.prof, PROF), (prof_fr, PROF)] {
+    // Les deux professeurs le voient, mais chacun de son seul côté (S1, E1 de la contre-revue) : l'autre cours, son
+    // élève accompagné et son évaluation (le français n'est pas annoncé) n'existent pas pour lui ; date et horaires restent.
+    for (u, r, sienne, cours) in [
+        (w.prof, PROF, ev_m, w.cours_maths),
+        (prof_fr, PROF, ev_f, w.cours_fr),
+    ] {
         let c = ent
             .eva_v4b_conflits_accompagnement_for_actor(w.etab, u, r, jour(), plage.0, plage.1)
             .await
             .unwrap();
         assert_eq!(c.len(), 1, "{u}");
+        let (mien, autre) = if c[0].a.evaluation_id == sienne {
+            (&c[0].a, &c[0].b)
+        } else {
+            (&c[0].b, &c[0].a)
+        };
+        assert_eq!((mien.evaluation_id, mien.cours_id), (sienne, cours));
+        assert_ne!(mien.eleve_id, Uuid::nil());
+        assert_eq!(
+            (autre.evaluation_id, autre.cours_id, autre.eleve_id),
+            (Uuid::nil(), Uuid::nil(), Uuid::nil()),
+            "le professeur de {cours} ne reçoit ni l'élève, ni le cours, ni l'évaluation de l'autre côté"
+        );
+        assert!(autre.debut < autre.fin);
     }
     // L'AESH ne le voit pas tant que le français n'est pas annoncé (une évaluation non annoncée n'existe pas pour lui).
     let c = ent
@@ -1437,4 +1454,300 @@ async fn v4b_ce84_deux_evaluations_simultanees_d_eleves_accompagnes_par_le_meme_
         .await
         .unwrap();
     assert!(c.is_empty(), "{c:?}");
+}
+
+// ───────────────────────── Correctifs de la contre-revue (S2 à S5) ─────────────────────────
+
+async fn fermer_module_sante(ent: &PgEnt, w: &W) {
+    sqlx::query(
+        "UPDATE ent_module_etablissement SET actif = false WHERE etablissement_id = $1 AND module = 'sante'",
+    )
+    .bind(w.etab)
+    .execute(ent.pool_verif())
+    .await
+    .unwrap();
+}
+
+/// S2, S2 bis (M1) : le module santé fermé APRÈS un partage ; l'AESH ne liste plus le sujet et n'obtient plus de lien,
+/// le professeur ne lit plus les destinataires du sujet adapté (donnée d'accompagnement).
+#[tokio::test]
+async fn v4b_s2_module_sante_ferme_apres_partage_plus_de_sujet_aesh_ni_destinataires() {
+    let Some((mut ent, cast)) = labo().await else {
+        return eprintln!("skip: ENT_DATABASE_URL");
+    };
+    ent.installer_presigner(Presigner::local(b"cle-de-test-v4b-0123456789abcdef0123", 60).unwrap());
+    let w = monde_v1(&ent, &cast).await;
+    let a = w.eleves_a[0];
+    let aesh = cast.compta.user_id;
+    affecter_aesh(&ent, &w, a, aesh).await;
+    ent.activer_module_sante_test(w.etab).await;
+    let ev = creer(&ent, &w, "DS partagé", d(2031, 10, 24), true).await;
+    let sa = ent
+        .eva_v4b_deposer_sujet_for_actor(
+            w.etab,
+            w.prof,
+            PROF,
+            jour(),
+            ev,
+            "adapte",
+            &[a],
+            &fichier("Sujet en A3"),
+        )
+        .await
+        .unwrap();
+    ent.eva_v4b_partager_sujet_for_actor(
+        w.etab,
+        w.prof,
+        PROF,
+        jour(),
+        sa.id,
+        &PartagerSujetBody {
+            eleve_id: a,
+            aesh_user_id: aesh,
+        },
+    )
+    .await
+    .unwrap();
+    // Module actif : l'AESH liste et ouvre le sujet ; le professeur lit les destinataires.
+    assert_eq!(
+        ent.eva_v4b_sujets_aesh_for_actor(w.etab, aesh, COMPTA, jour())
+            .await
+            .unwrap()
+            .len(),
+        1
+    );
+    ent.eva_v4b_lien_sujet_for_actor(w.etab, aesh, COMPTA, jour(), sa.id)
+        .await
+        .unwrap();
+    let liste = ent
+        .eva_v4b_sujets_evaluation_for_actor(w.etab, w.prof, PROF, jour(), ev)
+        .await
+        .unwrap();
+    assert_eq!(liste.len(), 1);
+    assert_eq!(liste[0].eleves, vec![a]);
+    // Le module se ferme : plus rien pour l'AESH, plus de destinataires pour le professeur (le sujet reste listé).
+    fermer_module_sante(&ent, &w).await;
+    assert!(ent
+        .eva_v4b_sujets_aesh_for_actor(w.etab, aesh, COMPTA, jour())
+        .await
+        .unwrap()
+        .is_empty());
+    let x = ent
+        .eva_v4b_lien_sujet_for_actor(w.etab, aesh, COMPTA, jour(), sa.id)
+        .await;
+    assert!(matches!(x, Err(EntDbError::Forbidden)), "{x:?}");
+    let liste = ent
+        .eva_v4b_sujets_evaluation_for_actor(w.etab, w.prof, PROF, jour(), ev)
+        .await
+        .unwrap();
+    assert_eq!(liste.len(), 1);
+    assert!(liste[0].eleves.is_empty(), "{:?}", liste[0].eleves);
+    // Le professeur du cours garde son lien (le sujet n'est pas une donnée d'accompagnement en soi).
+    ent.eva_v4b_lien_sujet_for_actor(w.etab, w.prof, PROF, jour(), sa.id)
+        .await
+        .unwrap();
+}
+
+/// S3 (M2) : une convocation déplacée par V4 après son inscription à une séance ne se constate plus à cette séance.
+#[tokio::test]
+async fn v4b_s3_constat_refuse_si_la_convocation_a_ete_deplacee_depuis_l_inscription() {
+    let Some((ent, cast)) = labo().await else {
+        return eprintln!("skip: ENT_DATABASE_URL");
+    };
+    let w = monde_v1(&ent, &cast).await;
+    let (a, b) = (w.eleves_a[0], w.eleves_a[1]);
+    let surveillant = autre_prof(&cast, &w);
+    let ev = creer(&ent, &w, "DS déplacé", d(2031, 10, 14), true).await;
+    let convs = planifier(&ent, &w, ev, vec![a, b]).await;
+    let conv = |e: Uuid| convs.iter().find(|c| c.eleve_id == e).unwrap().id;
+    let s = ent
+        .eva_v4b_creer_seance_for_actor(
+            w.etab,
+            cast.cpe.user_id,
+            CPE,
+            jour(),
+            &seance_body(d(2031, 10, 28), Some(surveillant)),
+        )
+        .await
+        .unwrap();
+    let det = ent
+        .eva_v4b_inscrire_for_actor(
+            w.etab,
+            cast.cpe.user_id,
+            CPE,
+            jour(),
+            s.id,
+            &InscrireBody {
+                rattrapages: vec![conv(a), conv(b)],
+            },
+        )
+        .await
+        .unwrap();
+    let ins = |e: Uuid| {
+        det.inscriptions
+            .iter()
+            .find(|i| i.eleve_id == e)
+            .unwrap()
+            .id
+    };
+    // Le professeur déplace la convocation de a au 30/10 par V4 ; l'inscription au 28/10 reste active.
+    let version: i32 = sqlx::query_scalar(
+        "SELECT version FROM eva_rattrapage WHERE etablissement_id = $1 AND id = $2",
+    )
+    .bind(w.etab)
+    .bind(conv(a))
+    .fetch_one(ent.pool_verif())
+    .await
+    .unwrap();
+    ent.eva_v4_deplacer_rattrapage_for_actor(
+        w.etab,
+        w.prof,
+        PROF,
+        jour(),
+        conv(a),
+        &DeplacerRattrapageBody {
+            prevu_le: d(2031, 10, 30),
+            heure: Some(h(9, 0)),
+            lieu: None,
+            modalite: None,
+            echeance: Some(d(2031, 10, 31)),
+            version_attendue: version,
+            motif: None,
+        },
+    )
+    .await
+    .unwrap();
+    let compose = ConstaterBody {
+        constat: "compose".into(),
+    };
+    let absent = ConstaterBody {
+        constat: "absent".into(),
+    };
+    // Le 28/10, le surveillant ne peut plus constater « absent » pour a (fait faux) ; b se constate normalement.
+    let x = ent
+        .eva_v4b_constater_for_actor(w.etab, surveillant, PROF, d(2031, 10, 28), ins(a), &absent)
+        .await;
+    assert!(matches!(x, Err(EntDbError::ConflitDossier(_))), "{x:?}");
+    ent.eva_v4b_constater_for_actor(w.etab, surveillant, PROF, d(2031, 10, 28), ins(b), &compose)
+        .await
+        .unwrap();
+    let constat: Option<String> = sqlx::query_scalar(
+        "SELECT constat FROM eva_rattrapage_inscription WHERE etablissement_id = $1 AND id = $2",
+    )
+    .bind(w.etab)
+    .bind(ins(a))
+    .fetch_one(ent.pool_verif())
+    .await
+    .unwrap();
+    assert_eq!(
+        constat, None,
+        "aucun constat posé sur la convocation déplacée"
+    );
+}
+
+/// S4 (M3) : un surveillant dont l'accès à l'établissement est fermé n'est pas désigné.
+#[tokio::test]
+async fn v4b_s4_surveillant_a_acces_ferme_refuse() {
+    let Some((ent, cast)) = labo().await else {
+        return eprintln!("skip: ENT_DATABASE_URL");
+    };
+    let w = monde_v1(&ent, &cast).await;
+    let surveillant = autre_prof(&cast, &w);
+    // Accès ouvert : accepté.
+    ent.eva_v4b_creer_seance_for_actor(
+        w.etab,
+        cast.cpe.user_id,
+        CPE,
+        jour(),
+        &seance_body(d(2031, 10, 28), Some(surveillant)),
+    )
+    .await
+    .unwrap();
+    for etat in ["suspendu", "ferme"] {
+        sqlx::query(
+            "UPDATE ent_membership SET etat = $3, etat_motif = 'fin_contrat' WHERE etablissement_id = $1 AND user_id = $2",
+        )
+        .bind(w.etab)
+        .bind(surveillant)
+        .bind(etat)
+        .execute(ent.pool_verif())
+        .await
+        .unwrap();
+        let x = ent
+            .eva_v4b_creer_seance_for_actor(
+                w.etab,
+                cast.cpe.user_id,
+                CPE,
+                jour(),
+                &seance_body(d(2031, 10, 29), Some(surveillant)),
+            )
+            .await;
+        assert!(
+            matches!(x, Err(EntDbError::SaisieInvalide(_))),
+            "{etat} : {x:?}"
+        );
+    }
+}
+
+/// S5 (M4, point 1) : la direction (`notes.corriger`) retire un partage fait à tort par le professeur ; un professeur
+/// d'un autre cours, non.
+#[tokio::test]
+async fn v4b_s5_la_direction_retire_un_partage_aesh() {
+    let Some((ent, cast)) = labo().await else {
+        return eprintln!("skip: ENT_DATABASE_URL");
+    };
+    let w = monde_v1(&ent, &cast).await;
+    let a = w.eleves_a[0];
+    let aesh = cast.compta.user_id;
+    affecter_aesh(&ent, &w, a, aesh).await;
+    ent.activer_module_sante_test(w.etab).await;
+    let ev = creer(&ent, &w, "DS partagé à tort", d(2031, 10, 24), true).await;
+    let sujet = ent
+        .eva_v4b_deposer_sujet_for_actor(
+            w.etab,
+            w.prof,
+            PROF,
+            jour(),
+            ev,
+            "commun",
+            &[],
+            &fichier("Sujet"),
+        )
+        .await
+        .unwrap();
+    let p = ent
+        .eva_v4b_partager_sujet_for_actor(
+            w.etab,
+            w.prof,
+            PROF,
+            jour(),
+            sujet.id,
+            &PartagerSujetBody {
+                eleve_id: a,
+                aesh_user_id: aesh,
+            },
+        )
+        .await
+        .unwrap();
+    let x = ent
+        .eva_v4b_retirer_partage_for_actor(w.etab, autre_prof(&cast, &w), PROF, jour(), p.id)
+        .await;
+    assert!(matches!(x, Err(EntDbError::Forbidden)), "{x:?}");
+    ent.eva_v4b_retirer_partage_for_actor(w.etab, w.direction, DIR, jour(), p.id)
+        .await
+        .unwrap();
+    assert!(ent
+        .eva_v4b_sujets_aesh_for_actor(w.etab, aesh, COMPTA, jour())
+        .await
+        .unwrap()
+        .is_empty());
+    let retire_par: Option<Uuid> = sqlx::query_scalar(
+        "SELECT retire_par FROM eva_sujet_partage WHERE etablissement_id = $1 AND id = $2",
+    )
+    .bind(w.etab)
+    .bind(p.id)
+    .fetch_one(ent.pool_verif())
+    .await
+    .unwrap();
+    assert_eq!(retire_par, Some(w.direction));
 }

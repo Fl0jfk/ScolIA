@@ -291,9 +291,10 @@ impl PgEnt {
         let lieu = lieu_valide(body.lieu.as_deref())?;
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
         if let Some(s) = body.surveillant_user_id {
-            // Le surveillant est un membre du PERSONNEL de cet établissement (jamais un parent, un élève, un inconnu).
+            // Le surveillant est un membre du PERSONNEL de cet établissement, à accès ouvert (jamais un parent, un élève,
+            // un inconnu, ni un accès suspendu ou fermé).
             let r: Option<String> = sqlx::query_scalar(
-                "SELECT role FROM ent_membership WHERE etablissement_id = $1 AND user_id = $2",
+                "SELECT role FROM ent_membership WHERE etablissement_id = $1 AND user_id = $2 AND etat = 'ouvert'",
             )
             .bind(etab)
             .bind(s)
@@ -796,21 +797,32 @@ impl PgEnt {
     ) -> Result<(), EntDbError> {
         let organisateur = self.eva_v4b_organisateur(etab, acteur, role).await?;
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
-        let ligne: Option<(Uuid, Uuid, Uuid, Option<String>, bool, NaiveDate, String, Option<Uuid>)> =
-            sqlx::query_as(
-                "SELECT i.rattrapage_id, r.evaluation_id, r.eleve_id, i.constat, i.retiree_le IS NOT NULL, s.jour, s.etat,
-                        s.surveillant_user_id
-                   FROM eva_rattrapage_inscription i
-                   JOIN eva_rattrapage_seance s ON s.etablissement_id = i.etablissement_id AND s.id = i.seance_id
-                   JOIN eva_rattrapage r ON r.etablissement_id = i.etablissement_id AND r.id = i.rattrapage_id
-                  WHERE i.etablissement_id = $1 AND i.id = $2
-                  FOR UPDATE OF i",
-            )
-            .bind(etab)
-            .bind(inscription_id)
-            .fetch_optional(&mut *tx)
-            .await
-            .map_err(db)?;
+        #[allow(clippy::type_complexity)]
+        let ligne: Option<(
+            Uuid,
+            Uuid,
+            Uuid,
+            Option<String>,
+            bool,
+            NaiveDate,
+            String,
+            Option<Uuid>,
+            String,
+            NaiveDate,
+        )> = sqlx::query_as(
+            "SELECT i.rattrapage_id, r.evaluation_id, r.eleve_id, i.constat, i.retiree_le IS NOT NULL, s.jour, s.etat,
+                    s.surveillant_user_id, r.etat, r.prevu_le
+               FROM eva_rattrapage_inscription i
+               JOIN eva_rattrapage_seance s ON s.etablissement_id = i.etablissement_id AND s.id = i.seance_id
+               JOIN eva_rattrapage r ON r.etablissement_id = i.etablissement_id AND r.id = i.rattrapage_id
+              WHERE i.etablissement_id = $1 AND i.id = $2
+              FOR UPDATE OF i",
+        )
+        .bind(etab)
+        .bind(inscription_id)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(db)?;
         let Some((
             rattrapage_id,
             evaluation_id,
@@ -820,6 +832,8 @@ impl PgEnt {
             s_jour,
             s_etat,
             surveillant,
+            r_etat,
+            r_prevu_le,
         )) = ligne
         else {
             return Err(if organisateur {
@@ -840,6 +854,12 @@ impl PgEnt {
         }
         if retiree || s_etat != "prevue" {
             return Err(conflit("inscription retirée ou séance annulée"));
+        }
+        // La convocation a pu être déplacée, notée ou annulée par V4 après l'inscription : le constat serait faux.
+        if r_etat != "convoque" || r_prevu_le != s_jour {
+            return Err(conflit(
+                "la convocation a été déplacée, notée ou annulée depuis l'inscription : retirer l'inscription",
+            ));
         }
         if constat.is_some() {
             return Err(conflit("le constat est déjà posé"));
@@ -1204,6 +1224,8 @@ impl PgEnt {
             .flatten()
             .collect();
         let caches = self.eva_v4b_caches(etab, acteur, role, &tous).await?;
+        // Les destinataires d'un sujet adapté sont une donnée d'accompagnement (registre) : module santé exigé (F-8 de V4).
+        let sante = self.module_sante_actif(etab).await?;
         lignes
             .iter()
             .map(|l| {
@@ -1215,7 +1237,11 @@ impl PgEnt {
                     nom: l.try_get("nom").map_err(db)?,
                     mime_type: l.try_get("mime_type").map_err(db)?,
                     taille_octets: l.try_get("taille_octets").map_err(db)?,
-                    eleves: eleves.into_iter().filter(|e| !caches.contains(e)).collect(),
+                    eleves: if sante {
+                        eleves.into_iter().filter(|e| !caches.contains(e)).collect()
+                    } else {
+                        Vec::new()
+                    },
                     depose_par: l.try_get("depose_par").map_err(db)?,
                 })
             })
@@ -1284,7 +1310,8 @@ impl PgEnt {
             .await
             .map_err(db)?;
             eleve_trace = eleve;
-            eleve.is_some() && ev.annoncee
+            // Module santé relu à chaque lien : fermé après le partage, l'AESH n'ouvre plus le sujet.
+            eleve.is_some() && ev.annoncee && self.module_sante_actif(etab).await?
         };
         if !autorise {
             return Err(EntDbError::Forbidden);
@@ -1502,7 +1529,8 @@ impl PgEnt {
         let acces = self
             .eva_v4b_droit_evaluation(etab, acteur, role, evaluation_id, jour)
             .await?;
-        if !(partage_par == acteur || acces.saisie) {
+        // L'auteur du partage, qui saisit sur le cours, ou la direction (`notes.corriger`) retirent un partage.
+        if !(partage_par == acteur || acces.saisie || acces.corriger) {
             return Err(EntDbError::Forbidden);
         }
         if retire {
@@ -1533,6 +1561,10 @@ impl PgEnt {
         jour: NaiveDate,
     ) -> Result<Vec<SujetPartageAeshDto>, EntDbError> {
         Self::exiger_staff(role)?;
+        // F-8 de V4 : un partage AESH est une donnée d'accompagnement ; module santé fermé, il n'existe plus.
+        if !self.module_sante_actif(etab).await? {
+            return Ok(Vec::new());
+        }
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
         let lignes = sqlx::query(
             "SELECT p.id AS partage_id, s.id AS sujet_id, e.id AS evaluation_id, p.eleve_id, e.date_eval, e.titre, s.nom
@@ -1927,14 +1959,14 @@ impl PgEnt {
         let mut cours_lus: HashMap<Uuid, bool> = HashMap::new();
         let mut out = Vec::new();
         for l in &lignes {
-            let a = EvaluationAccompagneeDto {
+            let mut a = EvaluationAccompagneeDto {
                 evaluation_id: l.try_get("a_id").map_err(db)?,
                 cours_id: l.try_get("a_cours").map_err(db)?,
                 eleve_id: l.try_get("a_eleve").map_err(db)?,
                 debut: l.try_get::<NaiveTime, _>("a_debut").map_err(db)?,
                 fin: l.try_get::<NaiveTime, _>("a_fin").map_err(db)?,
             };
-            let b = EvaluationAccompagneeDto {
+            let mut b = EvaluationAccompagneeDto {
                 evaluation_id: l.try_get("b_id").map_err(db)?,
                 cours_id: l.try_get("b_cours").map_err(db)?,
                 eleve_id: l.try_get("b_eleve").map_err(db)?,
@@ -1950,8 +1982,8 @@ impl PgEnt {
             } else if aesh_user_id == acteur {
                 annoncees.contains(&a.evaluation_id) && annoncees.contains(&b.evaluation_id)
             } else {
-                let mut mien = false;
-                for c in [a.cours_id, b.cours_id] {
+                let mut lus = [false, false];
+                for (i, c) in [a.cours_id, b.cours_id].into_iter().enumerate() {
                     let lu = match cours_lus.get(&c) {
                         Some(x) => *x,
                         None => {
@@ -1964,9 +1996,18 @@ impl PgEnt {
                             x
                         }
                     };
-                    mien |= lu;
+                    lus[i] = lu;
                 }
-                mien
+                // D-022, F-8 de V3d : l'autre cours, son élève (accompagné) et son évaluation (peut-être non annoncée)
+                // n'existent pas pour ce professeur ; seuls la date et les horaires restent.
+                for (lu, cote) in [(lus[0], &mut a), (lus[1], &mut b)] {
+                    if !lu {
+                        cote.evaluation_id = Uuid::nil();
+                        cote.cours_id = Uuid::nil();
+                        cote.eleve_id = Uuid::nil();
+                    }
+                }
+                lus[0] || lus[1]
             };
             if !garde {
                 continue;
