@@ -35,20 +35,26 @@ La migration est additive et rejouable. Elle a été insérée en fin de `MIGRAT
   - aperçu préalable (EVA-180) ;
   - arrêt manuel par classes (EVA-181) ;
   - changement de la date d'arrêt (EVA-182) ;
-  - arrêt automatique à la date.
+  - arrêt automatique à la date (EVA-181).
 
   **À l'arrêt, tout ce qui n'était pas publié l'est** (R-V9 : motif `publiee_auto_arret`, avis de publication), puis un **instantané versionné** est pris.
-- **Instantanés** (R-V11, EVA-185, EVA-186) : moyennes de chaque élève et appréciations validées, avec une empreinte SHA-256. Les fonctions sont :
+- **Instantanés** (R-V11, EVA-186) : moyennes de chaque élève et appréciations validées, avec une empreinte SHA-256. Les fonctions sont :
   - la liste des versions, avec l'indicateur « à jour » (empreinte courante comparée à la dernière) ;
   - la lecture d'une version ;
   - la comparaison de deux versions (écarts par élève et appréciations changées) ;
   - une nouvelle prise si quelque chose a changé.
 
-  Toute écriture postérieure à l'arrêt (correction, rattrapage) crée automatiquement une nouvelle version.
+  Une correction faite par `/eva/v8` (directe ou demande acceptée) et la clôture des appréciations créent une nouvelle
+  version si l'empreinte change. Un rattrapage saisi dans la grille, une correction faite par la grille V3 ou l'import V4
+  ne la créent pas : l'indicateur « à jour » le signale, et la direction reprend l'instantané (route `POST …/instantanes`).
+
+  Les appréciations figées et comptées viennent de `eva_appreciation`, qu'aucun code de `ENT` n'écrit encore (l'écrivain
+  vivant est `ent_note_appreciation`) : tant que V6 et la bascule des lecteurs ne sont pas versées, l'instantané ne fige
+  aucune appréciation et le pilotage les compte toutes manquantes.
 - **Rattrapages** (R-V10, EVA-183) : la direction peut autoriser une saisie après l'arrêt pour des élèves et une évaluation, jusqu'à la veille du conseil au plus tard.
-- **Clôture des appréciations** (EVA-187) : par geste, ou automatiquement la veille du conseil quand l'arrêt automatique est actif et qu'aucune réouverture n'est en cours.
-- **Réouverture** (EVA-184) : elle demande un motif, une durée (30 jours au plus) et des classes (60 au plus par geste). Elle revient à « ouverte » ou à « notes arrêtées ». À l'échéance, le passage quotidien referme la classe, ré-arrête les notes et reprend un instantané.
-- **Corrections** (EVA-188 à EVA-191) :
+- **Clôture des appréciations** (EVA-184) : par geste, ou automatiquement la veille du conseil quand l'arrêt automatique est actif et qu'aucune réouverture n'est en cours.
+- **Réouverture** (EVA-185) : elle demande un motif, une durée (30 jours au plus) et des classes (60 au plus par geste). Elle revient à « ouverte » ou à « notes arrêtées ». À l'échéance, le passage quotidien referme la classe, ré-arrête les notes et reprend un instantané.
+- **Corrections** (EVA-189 à EVA-191, journal EVA-193) :
   - le professeur demande une correction en indiquant la version qu'il a vue ;
   - la direction voit l'**effet chiffré** avant de décider : moyenne matière et moyenne générale, avant et après, et seuils franchis (8, 10, 12, 14, 16) ;
   - elle accepte (l'écriture passe par le moteur V3, en compare-et-écrit) ou refuse avec un motif ;
@@ -57,17 +63,17 @@ La migration est additive et rejouable. Elle a été insérée en fin de `MIGRAT
   - un **journal des corrections** réunit les demandes et les corrections directes.
 
   Les corrections ne sont possibles qu'entre l'arrêt et le conseil : avant l'arrêt, le professeur saisit lui-même ; après la clôture de la période, il faut une réouverture.
-- **Rappels automatiques J-7 et J-2** (EVA-192) avant la date d'arrêt, envoyés aux seuls professeurs qui ont des manques.
-- **Contrôle de 3ᵉ** (R-03, CE-63, EVA-193) : sur la dernière période d'une classe de 3ᵉ, il liste les élèves sans moyenne annuelle dans un enseignement obligatoire, hors dispense. **La clôture de la période est refusée tant qu'il reste un manque.**
-- **Passage quotidien** : `eva_v8_passage_au` est appelé par `passages_quotidiens`, avec un compteur `fin_de_periode` dans le bilan.
+- **Rappels automatiques J-7 et J-2** (relèvent d'EVA-181 et EVA-239) avant la date d'arrêt, envoyés aux seuls professeurs qui ont des manques.
+- **Contrôle de 3ᵉ** (R-03, CE-63, EVA-188) : sur la dernière période d'une classe de 3ᵉ, il liste les élèves sans moyenne annuelle dans un enseignement obligatoire, hors dispense. **La clôture de la période (EVA-187) est refusée tant qu'il reste un manque.**
+- **Passage quotidien** : `eva_v8_passage_au` est appelé par `passages_quotidiens`, avec un compteur `fin_de_periode` dans le bilan. Chaque classe y est revérifiée sous le verrou de son état, et traitée dans un point de sauvegarde : un échec sur une classe est annulé et compté (`classes_en_echec`) sans annuler les autres. Le passage reste une seule transaction : les verrous des classes traitées sont tenus jusqu'à la fin.
 - **19 routes** (22 couples méthode et chemin) dans `ent-api/src/evaluations_v8.rs`, qui délèguent toutes à `ent-db`. Elles sont ajoutées à `routes_src.rs` (78 sources).
 - **Registre des données** : 3 entrées. La première est `eva_instantane_appreciation`. Les deux autres sont `eva_relance` et `eva_reouverture`, toutes deux classées « personnel ». Pour `eva_correction_demande`, les demandes de professeur ne sont pas exportées (`export_si statut_propose IS NULL`), et les nouvelles colonnes sont hors export.
 
 ## Décisions prises par défaut (D-069, à relire par Florian)
 
 1. **Droits** : sans nouvelle `Action`, `Action::TOUTES` est inchangé.
-   - L'arrêt, la réouverture, la clôture, les instantanés et la décision sur une correction relèvent de `PeriodesVerrouiller`.
-   - Les rattrapages et la correction directe relèvent de `NotesCorriger`.
+   - L'arrêt, la réouverture, la clôture et les instantanés relèvent de `PeriodesVerrouiller`.
+   - Les rattrapages, la correction directe et la décision sur une demande de correction relèvent de `NotesCorriger`.
    - Le pilotage de la saisie est ouvert au personnel de direction et au professeur principal de la classe.
    - Une demande de correction est faite par le professeur du cours.
 2. À l'arrêt, **toutes** les évaluations non publiées sont publiées, y compris celles qui ont été retirées ou qui sont en cours de correction. Ce choix suit la lettre de R-V9 et évite un trou dans le bulletin.
@@ -76,16 +82,19 @@ La migration est additive et rejouable. Elle a été insérée en fin de `MIGRAT
 5. Les seuils signalés dans l'effet d'une correction sont 8, 10, 12, 14 et 16 (/20). Ils ne sont pas paramétrables dans ce lot.
 6. La clôture automatique des appréciations suit le réglage `arret_auto` de la période : pas de réglage distinct.
 7. La 3ᵉ est détectée par le code ou le libellé du niveau (motif `3e`/`3ème`/`troisième`). La moyenne annuelle d'un enseignement est présente dès qu'une période en a une. Le contrôle exclut les options facultatives, les dispositifs et l'accompagnement.
-8. Le passage à « conseil tenu » reste fait par le socle 23 (conseils) ou par la fonction V1. V8 ne clôt la période qu'à partir de cet état.
+8. Le passage à « conseil tenu » sera fait par le socle 23 (conseils). La fonction V1 `eva_v1_changer_etat_periode_for_actor`
+   n'est montée sur aucune route : aujourd'hui, la clôture de la période et le contrôle de 3ᵉ ne sont joignables que par les tests.
 9. Le bulletin v2 (export figé à partir de l'instantané) relève du socle 23 et n'est pas dans ce lot.
 
 ## Tests
 
-- 4 scénarios en base (`ent-db/src/tests_evaluations_v8.rs`) :
+- 6 scénarios en base (`ent-db/src/tests_evaluations_v8.rs`) :
   - arrêt, publication, instantané, correction directe et réouverture ;
   - demandes de correction, effet et décision ;
   - pilotage, relances, rappels, rattrapage et clôture automatique ;
-  - contrôle de 3ᵉ bloquant la clôture.
+  - contrôle de 3ᵉ bloquant la clôture ;
+  - corrections sous verrou de la classe (deux corrections simultanées ; correction refusée après une clôture concurrente) ;
+  - passage quotidien qui revérifie sous verrou (classe rouverte entre la lecture et le verrou).
 - 5 tests unitaires : message de relance, seuils franchis, écarts entre versions, stabilité de l'empreinte et fenêtre de correction.
 - Séparation : les 22 points sont refusés (403) aux parents (dont un autre foyer et un parent sans droits) et aux élèves.
 
@@ -93,6 +102,7 @@ La migration est additive et rejouable. Elle a été insérée en fin de `MIGRAT
 
 - Les écrans Leptos du tableau de bord de fin de période. Ce lot ne livre que l'API.
 - Des seuils paramétrables par établissement.
+- La correction d'une appréciation après l'arrêt (EVA-192).
 - Le rapprochement avec le conseil de classe (socle 23) : le passage à « conseil tenu » et le bulletin v2 lu depuis l'instantané.
 
 ## Lien avec les PR ouvertes

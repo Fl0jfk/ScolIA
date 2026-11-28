@@ -90,6 +90,8 @@ pub struct BilanFinDePeriode {
     pub publiees: usize,
     pub appreciations_closes: usize,
     pub rappels: usize,
+    /// Classes dont le traitement a échoué et a été annulé seul (point de sauvegarde) ; hors du total des actions.
+    pub classes_en_echec: usize,
 }
 
 impl BilanFinDePeriode {
@@ -518,6 +520,37 @@ async fn refermer_reouverture_tx(
     Ok(())
 }
 
+/// Ouvre le point de sauvegarde d'une classe du passage quotidien (M2).
+async fn point_classe_tx(tx: &mut TenantTx<'_>) -> Result<(), EntDbError> {
+    sqlx::query("SAVEPOINT eva_v8_classe").execute(&mut **tx).await.map_err(db)?;
+    Ok(())
+}
+
+/// Ferme le point de sauvegarde d'une classe : relâché si le traitement a réussi ; sinon annulé (la transaction reste
+/// utilisable pour les classes suivantes), l'échec est journalisé sans nom d'élève et compté, et l'on rend `None`.
+async fn fin_point_classe_tx<T>(
+    tx: &mut TenantTx<'_>,
+    r: Result<T, EntDbError>,
+    etape: &str,
+    periode: Uuid,
+    classe: Uuid,
+    echecs: &mut usize,
+) -> Result<Option<T>, EntDbError> {
+    match r {
+        Ok(v) => {
+            sqlx::query("RELEASE SAVEPOINT eva_v8_classe").execute(&mut **tx).await.map_err(db)?;
+            Ok(Some(v))
+        }
+        Err(e) => {
+            sqlx::query("ROLLBACK TO SAVEPOINT eva_v8_classe").execute(&mut **tx).await.map_err(db)?;
+            sqlx::query("RELEASE SAVEPOINT eva_v8_classe").execute(&mut **tx).await.map_err(db)?;
+            tracing::warn!(etape, %periode, %classe, error = ?e, "passage V8 : classe en échec, les autres continuent");
+            *echecs += 1;
+            Ok(None)
+        }
+    }
+}
+
 async fn changer_etat_tx(
     tx: &mut TenantTx<'_>,
     etab: Uuid,
@@ -617,6 +650,20 @@ fn exiger_fenetre_correction(etat: &str) -> Result<(), EntDbError> {
         1..=3 => Ok(()),
         _ => Err(conflit("période close : la correction passe par un bulletin rectificatif (socle 23)")),
     }
+}
+
+/// Verrouille (`FOR UPDATE`) l'état de la classe de la cible **avant** toute écriture, décide la fenêtre de correction
+/// sur cet état et le reporte dans la cible : l'écriture (`FOR SHARE` ensuite, compatible avec le verrou déjà tenu par
+/// la transaction) et la reversion de l'instantané (`FOR UPDATE`, déjà tenu) travaillent sur le même état.
+async fn verrouiller_cible_tx(
+    tx: &mut TenantTx<'_>,
+    etab: Uuid,
+    cible: CibleCorrection,
+) -> Result<(ClassePeriode, CibleCorrection), EntDbError> {
+    let cp = classe_periode_tx(tx, etab, cible.periode.periode_id, cible.periode.classe_id, true).await?;
+    exiger_fenetre_correction(&cp.etat)?;
+    let cible = CibleCorrection { periode: PeriodeEleve { etat: cp.etat.clone(), ..cible.periode }, ..cible };
+    Ok((cp, cible))
 }
 
 fn statut_propose(statut: &str, valeur_m: Option<i64>) -> Result<StatutCalcul, EntDbError> {
@@ -1741,7 +1788,8 @@ impl PgEnt {
             .map_err(db)?;
         } else {
             let cible = cible_tx(&mut tx, etab, d.evaluation_id, d.eleve_id).await?.ok_or_else(introuvable)?;
-            exiger_fenetre_correction(&cible.periode.etat)?;
+            // Verrou exclusif de l'état de la classe avant l'écriture (voir `eva_v8_corriger_for_actor`).
+            let (cp, cible) = verrouiller_cible_tx(&mut tx, etab, cible).await?;
             let texte = format!("Correction demandée par le professeur et acceptée : {}", d.motif);
             let corps = Self::corps_demande(&d, &texte)?;
             let attendu = d.version_vue.map_or(Attendu::Aucun, Attendu::Version);
@@ -1764,7 +1812,6 @@ impl PgEnt {
             .execute(&mut *tx)
             .await
             .map_err(db)?;
-            let cp = classe_periode_tx(&mut tx, etab, cible.periode.periode_id, cible.periode.classe_id, false).await?;
             reversionner_tx(&mut tx, etab, &cp, acteur, "correction acceptée").await?;
         }
         tx.publier(MetierEventDraft {
@@ -1824,7 +1871,10 @@ impl PgEnt {
         let statut = statut_propose(&body.statut, body.valeur_m)?;
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
         let cible = cible_tx(&mut tx, etab, body.evaluation_id, body.eleve_id).await?.ok_or_else(introuvable)?;
-        exiger_fenetre_correction(&cible.periode.etat)?;
+        // Verrou AVANT l'écriture (même règle que les gestes de période) : la fenêtre est décidée sur l'état qui sera
+        // en vigueur au commit (une clôture concurrente attend ou fait refuser la correction), et l'instantané se
+        // numérote sans passer d'un verrou partagé à un verrou exclusif sur la même ligne (interblocage, M1).
+        let (cp, cible) = verrouiller_cible_tx(&mut tx, etab, cible).await?;
         let corps = EcrireResultat {
             evaluation_id: body.evaluation_id,
             eleve_id: body.eleve_id,
@@ -1836,7 +1886,6 @@ impl PgEnt {
         };
         let attendu = body.version_attendue.map_or(Attendu::Vide, Attendu::Version);
         let (ecrit, effet) = ecrire_avec_effet_tx(&mut tx, etab, acteur, jour, &cible, &corps, attendu).await?;
-        let cp = classe_periode_tx(&mut tx, etab, cible.periode.periode_id, cible.periode.classe_id, false).await?;
         let v = reversionner_tx(&mut tx, etab, &cp, acteur, &format!("correction : {motif}")).await?;
         tx.commit().await.map_err(db)?;
         Ok(CorrectionFaiteDto { resultat_id: ecrit.resultat_id, version: ecrit.version, effet, instantane_version: v })
@@ -2005,6 +2054,10 @@ impl PgEnt {
         };
         let mut b = BilanFinDePeriode::default();
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
+        // Chaque classe de chaque étape est traitée dans son point de sauvegarde (M2) : un échec sur une classe (état
+        // changé, périodisation modifiée, erreur du moteur) est annulé, journalisé et compté, sans annuler les
+        // publications et instantanés des autres classes. Les listes sont lues sans verrou : la condition qui a fait
+        // choisir une classe est donc **revérifiée sous le verrou** de son état avant d'écrire.
         // 1. Réouvertures échues : la classe rouverte en saisie est de nouveau arrêtée.
         let echues: Vec<(Uuid, Uuid, String)> = sqlx::query_as(
             "SELECT periode_id, classe_id, etat_apres FROM eva_reouverture
@@ -2016,12 +2069,35 @@ impl PgEnt {
         .await
         .map_err(db)?;
         for (p, c, _) in echues {
-            let cp = classe_periode_tx(&mut tx, etab, p, c, true).await?;
-            if cp.etat == "ouverte" {
-                changer_etat_tx(&mut tx, etab, &cp, "notes_arretees", "auto", None, "fin de la réouverture").await?;
+            point_classe_tx(&mut tx).await?;
+            let r = async {
+                let cp = classe_periode_tx(&mut tx, etab, p, c, true).await?;
+                // Relu sous le verrou : la réouverture en cours est-elle toujours échue ? (Elle a pu être refermée
+                // puis une nouvelle ouverte, pour plus longtemps, entre la lecture de la liste et le verrou.)
+                let encore_echue: bool = sqlx::query_scalar(
+                    "SELECT EXISTS (SELECT 1 FROM eva_reouverture WHERE etablissement_id = $1 AND periode_id = $2
+                                       AND classe_id = $3 AND refermee_le IS NULL AND jusqu_au < $4)",
+                )
+                .bind(etab)
+                .bind(p)
+                .bind(c)
+                .bind(jour)
+                .fetch_one(&mut *tx)
+                .await
+                .map_err(db)?;
+                if !encore_echue {
+                    return Ok::<_, EntDbError>(false);
+                }
+                if cp.etat == "ouverte" {
+                    changer_etat_tx(&mut tx, etab, &cp, "notes_arretees", "auto", None, "fin de la réouverture").await?;
+                }
+                refermer_reouverture_tx(&mut tx, etab, &cp, "auto").await?;
+                Ok(true)
             }
-            refermer_reouverture_tx(&mut tx, etab, &cp, "auto").await?;
-            b.reouvertures_refermees += 1;
+            .await;
+            if let Some(true) = fin_point_classe_tx(&mut tx, r, "réouverture échue", p, c, &mut b.classes_en_echec).await? {
+                b.reouvertures_refermees += 1;
+            }
         }
         // 2. Arrêts sans instantané depuis leur dernier arrêt (arrêt automatique, fin de réouverture, reprise).
         let a_finaliser: Vec<(Uuid, Uuid)> = sqlx::query_as(
@@ -2037,10 +2113,39 @@ impl PgEnt {
         .await
         .map_err(db)?;
         for (p, c) in a_finaliser {
-            let cp = classe_periode_tx(&mut tx, etab, p, c, true).await?;
-            let (publiees, _, _) = finaliser_arret_tx(&mut tx, etab, &cp, None, maintenant).await?;
-            b.publiees += publiees as usize;
-            b.instantanes += 1;
+            point_classe_tx(&mut tx).await?;
+            let r = async {
+                let cp = classe_periode_tx(&mut tx, etab, p, c, true).await?;
+                // Relu sous le verrou : toujours arrêtée (pas rouverte entre-temps) et toujours sans instantané depuis
+                // l'arrêt (pas finalisée par un geste concurrent).
+                let encore: bool = sqlx::query_scalar(
+                    "SELECT e.etat = 'notes_arretees'
+                            AND NOT EXISTS (SELECT 1 FROM eva_instantane i
+                                             WHERE i.etablissement_id = e.etablissement_id AND i.periode_id = e.periode_id
+                                               AND i.classe_id = e.classe_id
+                                               AND i.pris_le >= COALESCE(e.arretee_le, '-infinity'))
+                       FROM eva_periode_etat e
+                      WHERE e.etablissement_id = $1 AND e.periode_id = $2 AND e.classe_id = $3",
+                )
+                .bind(etab)
+                .bind(p)
+                .bind(c)
+                .fetch_one(&mut *tx)
+                .await
+                .map_err(db)?;
+                if cp.etat != "notes_arretees" || !encore {
+                    return Ok::<_, EntDbError>(None);
+                }
+                let (publiees, _, _) = finaliser_arret_tx(&mut tx, etab, &cp, None, maintenant).await?;
+                Ok(Some(publiees))
+            }
+            .await;
+            if let Some(Some(publiees)) =
+                fin_point_classe_tx(&mut tx, r, "finalisation de l'arrêt", p, c, &mut b.classes_en_echec).await?
+            {
+                b.publiees += publiees as usize;
+                b.instantanes += 1;
+            }
         }
         // 3. Clôture des appréciations la veille du conseil (réglage d'arrêt automatique), hors réouverture en cours.
         let a_clore: Vec<(Uuid, Uuid)> = sqlx::query_as(
@@ -2059,13 +2164,37 @@ impl PgEnt {
         .await
         .map_err(db)?;
         for (p, c) in a_clore {
-            let cp = classe_periode_tx(&mut tx, etab, p, c, true).await?;
-            changer_etat_tx(&mut tx, etab, &cp, "appreciations_closes", "auto", None, "clôture automatique la veille du conseil").await?;
-            let cp = ClassePeriode { etat: "appreciations_closes".into(), ..cp };
-            if derniere_version_tx(&mut tx, etab, &cp).await?.is_some() {
-                prendre_instantane_tx(&mut tx, etab, &cp, None, Some("clôture des appréciations"), false).await?;
+            point_classe_tx(&mut tx).await?;
+            let r = async {
+                let cp = classe_periode_tx(&mut tx, etab, p, c, true).await?;
+                // Relu sous le verrou : toujours arrêtée et sans réouverture en cours (sinon la machine d'états refuse
+                // le saut depuis « ouverte », ou l'on clôrait pendant une réouverture).
+                let en_cours: bool = sqlx::query_scalar(
+                    "SELECT EXISTS (SELECT 1 FROM eva_reouverture WHERE etablissement_id = $1 AND periode_id = $2
+                                       AND classe_id = $3 AND refermee_le IS NULL)",
+                )
+                .bind(etab)
+                .bind(p)
+                .bind(c)
+                .fetch_one(&mut *tx)
+                .await
+                .map_err(db)?;
+                if cp.etat != "notes_arretees" || en_cours {
+                    return Ok::<_, EntDbError>(false);
+                }
+                changer_etat_tx(&mut tx, etab, &cp, "appreciations_closes", "auto", None, "clôture automatique la veille du conseil").await?;
+                let cp = ClassePeriode { etat: "appreciations_closes".into(), ..cp };
+                if derniere_version_tx(&mut tx, etab, &cp).await?.is_some() {
+                    prendre_instantane_tx(&mut tx, etab, &cp, None, Some("clôture des appréciations"), false).await?;
+                }
+                Ok(true)
             }
-            b.appreciations_closes += 1;
+            .await;
+            if let Some(true) =
+                fin_point_classe_tx(&mut tx, r, "clôture des appréciations", p, c, &mut b.classes_en_echec).await?
+            {
+                b.appreciations_closes += 1;
+            }
         }
         // 4. Rappels J-7 et J-2 aux professeurs des classes encore ouvertes.
         let ouvertes: Vec<(Uuid, Uuid, NaiveDate)> = sqlx::query_as(
@@ -2087,12 +2216,21 @@ impl PgEnt {
         for (p, c, arret) in ouvertes {
             let reste = (arret - jour).num_days();
             let nature = if reste <= RAPPEL_J2 { "j2" } else if reste <= RAPPEL_J7 { "j7" } else { continue };
-            let cp = classe_periode_tx(&mut tx, etab, p, c, false).await?;
-            let etat = etat_saisie_tx(&mut tx, etab, &cp, jour).await?;
-            for m in etat.professeurs.iter().filter(|m| m.a_des_manques()) {
-                if inserer_relance_tx(&mut tx, etab, &cp, m, nature, jour, Some(arret), Some(&m.message), None).await?.is_some() {
-                    b.rappels += 1;
+            point_classe_tx(&mut tx).await?;
+            let r = async {
+                let cp = classe_periode_tx(&mut tx, etab, p, c, false).await?;
+                let etat = etat_saisie_tx(&mut tx, etab, &cp, jour).await?;
+                let mut n = 0usize;
+                for m in etat.professeurs.iter().filter(|m| m.a_des_manques()) {
+                    if inserer_relance_tx(&mut tx, etab, &cp, m, nature, jour, Some(arret), Some(&m.message), None).await?.is_some() {
+                        n += 1;
+                    }
                 }
+                Ok::<_, EntDbError>(n)
+            }
+            .await;
+            if let Some(n) = fin_point_classe_tx(&mut tx, r, "rappels de saisie", p, c, &mut b.classes_en_echec).await? {
+                b.rappels += n;
             }
         }
         tx.commit().await.map_err(db)?;

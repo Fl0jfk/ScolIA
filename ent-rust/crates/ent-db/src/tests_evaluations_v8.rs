@@ -288,12 +288,17 @@ async fn arret_publication_instantane_correction_et_reouverture() {
 
     // Gardes de la base : instantané et journal en ajout seul.
     assert!(sqlx::query("DELETE FROM eva_reouverture WHERE etablissement_id = $1").bind(w.etab).execute(ent.pool_verif()).await.is_err());
-    assert!(sqlx::query("UPDATE eva_instantane_appreciation SET version = 9 WHERE etablissement_id = $1")
+    // Une réouverture refermée ne se rouvre pas et son motif ne se réécrit pas (la ligne existe : la garde agit vraiment).
+    assert!(sqlx::query("UPDATE eva_reouverture SET refermee_le = NULL, refermee_origine = NULL WHERE etablissement_id = $1")
         .bind(w.etab)
         .execute(ent.pool_verif())
         .await
-        .map(|r| r.rows_affected() == 0)
-        .unwrap_or(true));
+        .is_err());
+    assert!(sqlx::query("UPDATE eva_reouverture SET motif = 'motif réécrit après coup' WHERE etablissement_id = $1")
+        .bind(w.etab)
+        .execute(ent.pool_verif())
+        .await
+        .is_err());
 }
 
 /// Demandes de correction du professeur, effet vu par la direction sans écrire, refus motivé, acceptation, retrait,
@@ -502,6 +507,148 @@ async fn controle_3e_bloque_la_cloture_de_la_derniere_periode() {
     // La classe D (sans niveau) n'est pas concernée.
     let dd = ent.eva_v8_controle_3e_for_actor(w.etab, w.direction, DIR, jour(), w.t2, w.classe_d).await.unwrap();
     assert!(!dd.applicable);
+}
+
+/// Attente CONDITIONNELLE (jamais un délai pris pour une preuve) : une autre session est bloquée par la session `pid`.
+/// Échoue après 30 s.
+async fn attendre_bloquee_par(pool: &sqlx::PgPool, pid: i32) {
+    let debut = std::time::Instant::now();
+    loop {
+        let bloquee: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE $1 = ANY (pg_blocking_pids(pid)))")
+            .bind(pid)
+            .fetch_one(pool)
+            .await
+            .unwrap();
+        if bloquee {
+            return;
+        }
+        assert!(debut.elapsed() < std::time::Duration::from_secs(30), "aucune session bloquée par {pid}");
+        // Cadence de la sonde seulement (la condition observée fait foi, pas ce délai).
+        tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+    }
+}
+
+/// Session qui tient le verrou exclusif de l'état de la classe A pour T1 (comme un geste de période concurrent).
+async fn tenir_etat_classe(ent: &PgEnt, w: &W) -> (sqlx::Transaction<'static, sqlx::Postgres>, i32) {
+    let mut h = ent.pool_verif().begin().await.unwrap();
+    let pid: i32 = sqlx::query_scalar("SELECT pg_backend_pid()").fetch_one(&mut *h).await.unwrap();
+    sqlx::query("SELECT 1 FROM eva_periode_etat WHERE etablissement_id = $1 AND periode_id = $2 AND classe_id = $3 FOR UPDATE")
+        .bind(w.etab)
+        .bind(w.t1)
+        .bind(w.classe_a)
+        .execute(&mut *h)
+        .await
+        .unwrap();
+    (h, pid)
+}
+
+/// M1 : deux corrections simultanées dans la même classe passent toutes deux (verrou exclusif pris d'emblée, sans
+/// passage d'un verrou partagé à un verrou exclusif) ; une correction qui croise la clôture de la période est refusée,
+/// la fenêtre étant décidée sur l'état lu sous verrou.
+#[tokio::test]
+async fn correction_decidee_sous_verrou_de_la_classe() {
+    let Some((ent, cast)) = labo().await else { return };
+    let w = monde_v1(&ent, &cast).await;
+    let [a, b] = [w.eleves_a[0], w.eleves_a[1]];
+    let ev = creer(&ent, &w, w.prof, w.cours_maths, "Contrôle 1", d(2031, 10, 10)).await;
+    saisir(&ent, &w, jour(), ev, a, "12").await;
+    saisir(&ent, &w, jour(), ev, b, "8").await;
+    arreter(&ent, &w, jour()).await;
+    let corps = |eleve: Uuid, version: i32, valeur_m: i64| CorrigerBody {
+        evaluation_id: ev,
+        eleve_id: eleve,
+        version_attendue: Some(version),
+        statut: "note".into(),
+        valeur_m: Some(valeur_m),
+        motif: "erreur de report".into(),
+    };
+
+    // Deux corrections concurrentes (deux élèves, même classe) : aucune ne tombe en interblocage.
+    let (va, _) = version_case(&ent, &w, ev, a).await;
+    let (vb, _) = version_case(&ent, &w, ev, b).await;
+    let (ca, cb) = (corps(a, va, 13_000), corps(b, vb, 9_000));
+    let (ra, rb) = tokio::join!(
+        ent.eva_v8_corriger_for_actor(w.etab, w.direction, DIR, jour(), &ca),
+        ent.eva_v8_corriger_for_actor(w.etab, w.direction, DIR, jour(), &cb),
+    );
+    let (ra, rb) = (ra.unwrap(), rb.unwrap());
+    let mut versions = vec![ra.instantane_version, rb.instantane_version];
+    versions.sort();
+    assert_eq!(versions, vec![Some(2), Some(3)], "chaque correction reversionne, numérotation sérialisée");
+
+    // Clôture concurrente : la session tient l'état, passe la classe en « close » et ne valide qu'une fois la
+    // correction bloquée sur ce verrou ; la correction relit l'état sous verrou et est refusée.
+    for cible in ["appreciations_closes", "conseil_tenu"] {
+        ent.eva_v1_changer_etat_periode_for_actor(w.etab, w.direction, DIR, w.t1, w.classe_a, cible, None, None).await.unwrap();
+    }
+    let (va, _) = version_case(&ent, &w, ev, a).await;
+    let (mut h, pid) = tenir_etat_classe(&ent, &w).await;
+    sqlx::query(
+        "UPDATE eva_periode_etat SET etat = 'close', origine = 'geste', modifie_par = $4, motif = 'clôture concurrente'
+          WHERE etablissement_id = $1 AND periode_id = $2 AND classe_id = $3",
+    )
+    .bind(w.etab)
+    .bind(w.t1)
+    .bind(w.classe_a)
+    .bind(w.direction)
+    .execute(&mut *h)
+    .await
+    .unwrap();
+    let cc = corps(a, va, 15_000);
+    let (r, ()) = tokio::join!(ent.eva_v8_corriger_for_actor(w.etab, w.direction, DIR, jour(), &cc), async {
+        attendre_bloquee_par(ent.pool_verif(), pid).await;
+        h.commit().await.unwrap();
+    });
+    est_conflit(r);
+    assert_eq!(version_case(&ent, &w, ev, a).await, (va, Some(13_000)), "rien n'est écrit dans la période close");
+    let iv = ent.eva_v8_instantanes_for_actor(w.etab, w.direction, DIR, jour(), w.t1, w.classe_a).await.unwrap();
+    assert_eq!(iv.versions.len(), 3);
+}
+
+/// M2 : le passage quotidien revérifie sous le verrou la condition qui a fait choisir une classe. Une classe arrêtée
+/// sans instantané, rouverte entre la lecture de la liste et le verrou, n'est ni publiée ni figée ; l'autre classe est
+/// finalisée normalement.
+#[tokio::test]
+async fn passage_reverifie_sous_verrou() {
+    let Some((ent, cast)) = labo().await else { return };
+    let w = monde_v1(&ent, &cast).await;
+    let ev = creer(&ent, &w, w.prof, w.cours_maths, "Contrôle 1", d(2031, 10, 10)).await;
+    saisir(&ent, &w, jour(), ev, w.eleves_a[0], "12").await;
+    assert_eq!(ent.eva_v1_arret_auto_au(w.etab, Some(d(2031, 12, 6))).await.unwrap(), 2, "classes A et D");
+
+    // La session tient l'état de la classe A et la rouvre ; elle ne valide qu'une fois le passage bloqué sur ce verrou
+    // (le passage a donc lu sa liste avant la réouverture).
+    let (mut h, pid) = tenir_etat_classe(&ent, &w).await;
+    sqlx::query(
+        "UPDATE eva_periode_etat SET etat = 'ouverte', origine = 'geste', modifie_par = $4, motif = 'réouverture concurrente'
+          WHERE etablissement_id = $1 AND periode_id = $2 AND classe_id = $3",
+    )
+    .bind(w.etab)
+    .bind(w.t1)
+    .bind(w.classe_a)
+    .bind(w.direction)
+    .execute(&mut *h)
+    .await
+    .unwrap();
+    let (bilan, ()) = tokio::join!(ent.eva_v8_passage_au(w.etab, Some(d(2031, 12, 6)), a_midi(d(2031, 12, 6))), async {
+        attendre_bloquee_par(ent.pool_verif(), pid).await;
+        h.commit().await.unwrap();
+    });
+    let bilan = bilan.unwrap();
+    assert_eq!((bilan.instantanes, bilan.publiees, bilan.classes_en_echec), (1, 0, 0), "classe D seule : {bilan:?}");
+    assert_eq!(etat_classe(&ent, &w, w.t1).await, "ouverte");
+    let (publiee, instantanes): (bool, i64) = sqlx::query_as(
+        "SELECT (SELECT publiee_le IS NOT NULL FROM eva_evaluation WHERE id = $1),
+                (SELECT count(*) FROM eva_instantane WHERE etablissement_id = $2 AND periode_id = $3 AND classe_id = $4)",
+    )
+    .bind(ev)
+    .bind(w.etab)
+    .bind(w.t1)
+    .bind(w.classe_a)
+    .fetch_one(ent.pool_verif())
+    .await
+    .unwrap();
+    assert!(!publiee && instantanes == 0, "classe rouverte : ni publication ni instantané pendant la réouverture");
 }
 
 fn relance_a_tous() -> RelancerBody {
