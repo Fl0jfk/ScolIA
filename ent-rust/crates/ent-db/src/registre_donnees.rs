@@ -1343,6 +1343,19 @@ pub const REGISTRE: &[ClasseTable] = &[
     // Demande de revue de la famille et réponse qui lui a été faite (`reponse` n'existe que si l'état est « repondue »).
     t("eva_revision_demande", "evaluations_pedagogie", Portee::Etablissement).perso().export()
         .tout_exportable("message de la famille et réponse qui lui a été adressée : aucun champ interne dans la table"),
+    // V15 (717) : secrétariat des bulletins. Les bulletins eux-mêmes (`ent_bulletin`) portent ce que la famille a reçu et
+    // sont dans l'extrait ; ces tables sont des journaux internes de production et d'envoi (codes, nombres, empreintes).
+    t("eva_v15_archive_recherche", "evaluations_pedagogie", Portee::Etablissement).perso(),
+    t("eva_v15_controle", "evaluations_pedagogie", Portee::Etablissement),
+    t("eva_v15_controle_ligne", "evaluations_pedagogie", Portee::Etablissement).perso(),
+    t("eva_v15_destinataire", "evaluations_pedagogie", Portee::Etablissement).perso(),
+    t("eva_v15_duplicata", "evaluations_pedagogie", Portee::Etablissement).perso(),
+    t("eva_v15_lot", "evaluations_pedagogie", Portee::Etablissement).fichiers(Fichiers::Objet),
+    t("eva_v15_lot_piece", "evaluations_pedagogie", Portee::Etablissement).perso(),
+    t("eva_v15_programmation", "evaluations_pedagogie", Portee::Etablissement),
+    t("eva_v15_registre", "evaluations_pedagogie", Portee::Etablissement).fichiers(Fichiers::Objet),
+    t("eva_v15_registre_piece", "evaluations_pedagogie", Portee::Etablissement).perso(),
+    t("eva_v15_transfert", "evaluations_pedagogie", Portee::Etablissement).perso().fichiers(Fichiers::Objet),
     t("ref_asd_nature_motif", "assiduite", Portee::ReferentielGlobal),
     t("ref_asd_profil_academique", "assiduite", Portee::ReferentielGlobal),
     t("ref_asd_profil_niveau", "assiduite", Portee::ReferentielGlobal),

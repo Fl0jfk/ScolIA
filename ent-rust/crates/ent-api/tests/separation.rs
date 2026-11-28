@@ -3195,6 +3195,38 @@ fn evaluations_v5_famille_et_eleve_recoivent_403_sur_les_routes_et_sans_acces_a_
     });
 }
 
+/// Lot V15 (secrétariat des bulletins) : les 11 routes `/eva/v15/*` répondent **403** à la famille, à l'élève et au
+/// personnel sans `bulletins.publier` ni `livrets.exporter` (professeur, CPE, comptabilité, infirmerie, psychologue),
+/// avant toute lecture : aucun destinataire, aucune adresse, aucun bandeau de restriction ne sort.
+#[test]
+fn evaluations_v15_secretariat_seulement_sur_les_routes() {
+    let Some(m) = monde() else { return };
+    let id = Uuid::new_v4();
+    let eleve = Uuid::new_v4();
+    let routes: Vec<(&str, String, Option<Value>)> = vec![
+        ("POST", "/eva/v15/controles".into(), Some(json!({"classe_id": id, "periode_id": id}))),
+        ("POST", "/eva/v15/programmations".into(), Some(json!({"classe_id": id, "periode_id": id, "controle_id": id, "publier_a": "2099-01-01T08:00:00Z"}))),
+        ("GET", format!("/eva/v15/programmations?classe_id={id}&periode_id={id}"), None),
+        ("POST", format!("/eva/v15/programmations/{id}/annuler"), Some(json!({"motif": "essai hors droit"}))),
+        ("POST", "/eva/v15/lots".into(), Some(json!({"classe_id": id, "periode_id": id, "nature": "initial"}))),
+        ("POST", "/eva/v15/duplicata".into(), Some(json!({"bulletin_id": id, "demandeur_qualite": "eleve"}))),
+        ("GET", format!("/eva/v15/eleves/{eleve}/guichet"), None),
+        ("POST", "/eva/v15/archives/recherche".into(), Some(json!({"nom": "Potter"}))),
+        ("POST", "/eva/v15/registres".into(), Some(json!({"annee_id": id, "classe_id": id}))),
+        ("POST", format!("/eva/v15/eleves/{eleve}/transfert"), None),
+        ("GET", format!("/eva/v15/fichiers/lot/{id}"), None),
+    ];
+    assert_eq!(routes.len(), 11, "toutes les routes /eva/v15 de evaluations_v15.rs sont couvertes");
+    rt().block_on(async {
+        for a in [Parent, Eleve, ParentAutreFoyer, ParentSansDrapeaux, Prof, Cpe, Compta, Infirmiere, Psy] {
+            for (methode, chemin, corps) in &routes {
+                let r = m.appel(methode, chemin, Some(m.jeton(a)), corps.as_ref()).await;
+                assert_eq!(r.statut.as_u16(), 403, "{a:?} {methode} {chemin} : {}", r.texte);
+            }
+        }
+    });
+}
+
 /// Les 12 routes `/eva/v5/*` avec des identifiants fournis par l'appelant (revue de V5, F5).
 fn routes_v5(eleve: Uuid, matiere: Uuid, cours: Uuid, id: Uuid) -> Vec<(&'static str, String, Option<Value>)> {
     vec![

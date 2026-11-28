@@ -76,6 +76,12 @@ fn libelle_decision(d: &str) -> &'static str {
 /// PDF du bulletin (le PDF ne contient que l'instantané), mis en page par la brique `ent-pdf` :
 /// accents lisibles, tableau des moyennes à en-tête répété sur chaque page.
 pub(crate) fn rendre_bulletin_pdf(c: &BulletinContenuDto) -> Vec<u8> {
+    rendre_bulletin_pdf_mention(c, None)
+}
+
+/// Même PDF, avec une mention en tête (lot V15 : « Duplicata délivré le … », « Bulletin rectifié »). Le fond reste
+/// l'instantané immuable : seule la mention s'ajoute.
+pub(crate) fn rendre_bulletin_pdf_mention(c: &BulletinContenuDto, mention: Option<&str>) -> Vec<u8> {
     let mut d = Document::new(Meta {
         titre: format!("Bulletin — {} {} — {}", c.eleve_prenom, c.eleve_nom, c.periode_libelle),
         auteur: c.etablissement.clone(),
@@ -92,6 +98,9 @@ pub(crate) fn rendre_bulletin_pdf(c: &BulletinContenuDto) -> Vec<u8> {
     ));
     d.paragraphe(&format!("Élève : {} {} · Classe : {}", c.eleve_prenom, c.eleve_nom, c.classe));
     d.paragraphe(&format!("Version {}", c.version));
+    if let Some(m) = mention {
+        d.sous_titre(m);
+    }
     if let Some(m) = &c.motif {
         d.paragraphe(&format!("Motif de la nouvelle version : {m}"));
     }
@@ -243,7 +252,7 @@ impl PgEnt {
         Ok(out)
     }
 
-    async fn eva_nom_etablissement(&self, etab: Uuid) -> Result<String, EntDbError> {
+    pub(crate) async fn eva_nom_etablissement(&self, etab: Uuid) -> Result<String, EntDbError> {
         let row: Option<(String,)> = sqlx::query_as("SELECT nom FROM ent_etablissement WHERE id = $1")
             .bind(etab)
             .fetch_optional(&mut *TenantTx::begin(self.pool(), etab).await?)
@@ -624,6 +633,8 @@ impl PgEnt {
             .execute(&mut *tx)
             .await
             .map_err(db)?;
+            // V15 (R-V47) : destinataires calculés à la publication, pas à la génération, et figés avec la version.
+            crate::evaluations_v15::figer_destinataires(&mut tx, etab, id, eleve, Utc::now()).await?;
             tx.publier(MetierEventDraft {
                 etablissement_id: etab,
                 type_name: types::NOTE_BULLETIN_PUBLIE.to_string(),
@@ -701,6 +712,14 @@ impl PgEnt {
     ) -> Result<bool, EntDbError> {
         if !self.actor_can_read_notes(etab, acteur, role, eleve_id).await? {
             return Err(EntDbError::Forbidden);
+        }
+        // V15 : un responsable sous restriction (interdiction de communication, ordonnance de protection, gel) ne lit
+        // plus aucun bulletin, même si son lien ouvre encore les notes ; un ancien élève lit les siens un an (Q-EV22).
+        if let Some(r @ (Role::Parent | Role::Eleve)) = Role::parse(role) {
+            let mut tx = TenantTx::begin(self.pool(), etab).await?;
+            if !crate::evaluations_v15::famille_peut_lire_bulletins(&mut tx, etab, acteur, r, eleve_id, Utc::now()).await? {
+                return Err(EntDbError::Forbidden);
+            }
         }
         Ok(Role::parse(role).is_some_and(|r| r.is_staff()))
     }

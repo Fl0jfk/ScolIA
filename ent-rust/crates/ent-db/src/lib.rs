@@ -48,6 +48,7 @@ pub mod evaluations_v3_import;
 pub mod evaluations_v4;
 pub mod evaluations_v5;
 mod evaluations_bulletin;
+pub mod evaluations_v15;
 mod enseignements;
 pub mod cours;
 /// Socle N1 (demandes et flux de travail), lot N1-0 : cœur et garde-fous.
@@ -104,6 +105,8 @@ mod tests_evaluations_v3c;
 mod tests_evaluations_v4;
 #[cfg(all(test, feature = "labo"))]
 mod tests_evaluations_v5;
+#[cfg(all(test, feature = "labo"))]
+mod tests_evaluations_v15;
 #[cfg(all(test, feature = "labo"))]
 mod tests_documents_d0;
 pub mod campagnes;
