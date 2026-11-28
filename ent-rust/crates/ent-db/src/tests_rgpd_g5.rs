@@ -1427,3 +1427,388 @@ async fn g5_risque_releve_apres_non_notification() {
         .await
         .expect("notification après relèvement");
 }
+
+// ─────────────────────────── Contre-revue G5 : gardes ★ et destinataires ───────────────────────────
+
+/// Donne à l'administratif du jeu de labo un rôle « DPO » (D-017) qui ne porte que `violations.gerer`.
+async fn donner_role_dpo(ent: &PgEnt, cast: &LaboCast) {
+    let etab = cast.etablissement_id;
+    let role = ent
+        .creer_role_for_actor(
+            etab,
+            cast.admin.user_id,
+            "admin",
+            RoleSaisie {
+                nom: format!("DPO {}", Uuid::new_v4()),
+                description: Some("délégué à la protection des données".into()),
+                modele: None,
+                droits: vec![Droit {
+                    action: Action::ViolationsGerer,
+                    portee: Portee::Etablissement,
+                    cibles: vec![],
+                }],
+            },
+        )
+        .await
+        .expect("rôle DPO")
+        .id;
+    ent.attribuer_role_for_actor(
+        etab,
+        cast.admin.user_id,
+        "admin",
+        role,
+        cast.administratif.user_id,
+        None,
+    )
+    .await
+    .expect("attribution");
+}
+
+/// Contre-revue G5, E1 : le porteur de `violations.gerer` seul ne range pas une violation en « incident de
+/// sécurité » (ni par requalification, ni par saisie directe) : ce classement éteint l'horloge CNIL et dispense de
+/// décision, c'est une décision ★ de la direction (RGP-259).
+#[tokio::test]
+async fn g5_gerer_seul_ne_range_pas_en_incident_de_securite() {
+    let Some((ent, cast)) = labo().await else {
+        return;
+    };
+    let etab = cast.etablissement_id;
+    let dir = cast.direction.user_id;
+    let dpo = cast.administratif.user_id;
+    donner_role_dpo(&ent, &cast).await;
+    let maintenant = instant();
+    let id = violation_connue_il_y_a(&ent, &cast, maintenant, Duration::hours(2)).await;
+    // Le DPO qualifie en violation.
+    ent.violations_qualifier(etab, dpo, ADF, id, qualif(&["scol.registre"], false))
+        .await
+        .expect("le DPO qualifie");
+    let incident = || {
+        let mut q = qualif(&[], false);
+        q.nature_incident = "incident_securite";
+        q.confidentialite = false;
+        q
+    };
+    assert!(matches!(
+        ent.violations_qualifier(etab, dpo, ADF, id, incident())
+            .await,
+        Err(EntDbError::Forbidden)
+    ));
+    let v = ent.violations_fiche(etab, dir, DIR, id).await.unwrap();
+    assert_eq!(v.nature_incident, "violation", "rien n'a été écrit");
+    // Saisie directe en incident : refusée au DPO ; une saisie en violation reste possible.
+    let d = Declaration {
+        intitule: "tentative d'hameçonnage reçue",
+        incident_securite: true,
+        ..Default::default()
+    };
+    assert!(matches!(
+        ent.violations_saisir(etab, dpo, ADF, d, None).await,
+        Err(EntDbError::Forbidden)
+    ));
+    ent.violations_saisir(
+        etab,
+        dpo,
+        ADF,
+        decl("courriel envoyé au mauvais parent"),
+        None,
+    )
+    .await
+    .expect("le DPO saisit une violation");
+    // La direction requalifie et saisit en incident.
+    let v = ent
+        .violations_qualifier(etab, dir, DIR, id, incident())
+        .await
+        .expect("requalification par la direction");
+    assert_eq!(v.nature_incident, "incident_securite");
+    let d = Declaration {
+        intitule: "tentative d'hameçonnage reçue",
+        incident_securite: true,
+        ..Default::default()
+    };
+    let v = ent
+        .violations_saisir(etab, dir, DIR, d, None)
+        .await
+        .expect("saisie d'un incident par la direction");
+    assert_eq!(v.nature_incident, "incident_securite");
+}
+
+/// Contre-revue G5, M6 : chaque garde ★ refuse le porteur de `violations.gerer` seul (décision du risque,
+/// non-notification, information des personnes, exception à l'information), qui lit pourtant la fiche.
+#[tokio::test]
+async fn g5_gerer_seul_refuse_aux_gardes_etoile() {
+    use crate::violations_information::OriginePersonnes;
+    let Some((ent, cast)) = labo().await else {
+        return;
+    };
+    let etab = cast.etablissement_id;
+    let dir = cast.direction.user_id;
+    let dpo = cast.administratif.user_id;
+    donner_role_dpo(&ent, &cast).await;
+    let maintenant = instant();
+    let id = violation_connue_il_y_a(&ent, &cast, maintenant, Duration::hours(2)).await;
+    ent.violations_qualifier(etab, dpo, ADF, id, qualif(&["eva.note"], true))
+        .await
+        .unwrap();
+    ent.violations_avis_dpo(
+        etab,
+        dpo,
+        ADF,
+        id,
+        "DPO : notes de mineurs, informer les familles",
+    )
+    .await
+    .unwrap();
+    ent.violations_calculer_personnes(
+        etab,
+        dpo,
+        ADF,
+        id,
+        OriginePersonnes::Eleves(vec![cast.eleve_lea_id]),
+    )
+    .await
+    .expect("le DPO calcule les personnes");
+    ent.violations_fiche(etab, dpo, ADF, id)
+        .await
+        .expect("le DPO lit la fiche");
+    assert!(matches!(
+        ent.violations_decider_risque(etab, dpo, ADF, id, "eleve", "notes de mineurs")
+            .await,
+        Err(EntDbError::Forbidden)
+    ));
+    ent.violations_decider_risque(etab, dir, DIR, id, "eleve", "notes de mineurs")
+        .await
+        .unwrap();
+    let a = ent
+        .violations_apercu_information(etab, dpo, ADF, id)
+        .await
+        .expect("le DPO lit l'aperçu");
+    let message =
+        "Des notes de votre enfant ont été visibles par d'autres familles pendant une heure.";
+    assert!(matches!(
+        ent.violations_informer_personnes_a(
+            etab,
+            dpo,
+            ADF,
+            id,
+            message,
+            a.destinataires,
+            maintenant
+        )
+        .await,
+        Err(EntDbError::Forbidden)
+    ));
+    assert!(matches!(
+        ent.violations_motiver_non_information(etab, dpo, ADF, id, "fichier chiffré, clé intacte")
+            .await,
+        Err(EntDbError::Forbidden)
+    ));
+    // Non-notification : sur une seconde violation décidée faible par la direction.
+    let id2 = violation_connue_il_y_a(&ent, &cast, maintenant, Duration::hours(1)).await;
+    ent.violations_qualifier(etab, dpo, ADF, id2, qualif(&["scol.registre"], false))
+        .await
+        .unwrap();
+    ent.violations_avis_dpo(etab, dpo, ADF, id2, "DPO : nom et classe seulement")
+        .await
+        .unwrap();
+    ent.violations_decider_risque(etab, dir, DIR, id2, "faible", "nom et classe")
+        .await
+        .unwrap();
+    assert!(matches!(
+        ent.violations_justifier_non_notification(etab, dpo, ADF, id2, "risque faible décidé")
+            .await,
+        Err(EntDbError::Forbidden)
+    ));
+    let v = ent.violations_fiche(etab, dir, DIR, id).await.unwrap();
+    assert!(v.personnes_informees_le.is_none(), "rien n'est parti");
+    assert!(v.personnes_non_information_motif.is_none());
+}
+
+/// Contre-revue G5, M3 : entre le calcul et l'envoi, le lien d'autorité parentale du parent de Léa est suspendu ;
+/// l'information est refusée (rien ne part) jusqu'à un nouveau calcul, puis part sans lui.
+#[tokio::test]
+async fn g5_information_refusee_si_destinataires_changes() {
+    use crate::violations_information::{OriginePersonnes, KIND_PERSONNES};
+    let Some((ent, cast)) = labo().await else {
+        return;
+    };
+    let etab = cast.etablissement_id;
+    let dir = cast.direction.user_id;
+    let maintenant = instant();
+    let id = violation_connue_il_y_a(&ent, &cast, maintenant, Duration::hours(2)).await;
+    ent.violations_qualifier(etab, dir, DIR, id, qualif(&["eva.note"], true))
+        .await
+        .unwrap();
+    let eleves = || OriginePersonnes::Eleves(vec![cast.eleve_lea_id, cast.eleve_tom_id]);
+    ent.violations_calculer_personnes(etab, dir, DIR, id, eleves())
+        .await
+        .expect("calcul");
+    ent.violations_avis_dpo(etab, dir, DIR, id, "DPO : informer les familles concernées")
+        .await
+        .unwrap();
+    ent.violations_decider_risque(etab, dir, DIR, id, "eleve", "notes de mineurs visibles")
+        .await
+        .unwrap();
+    let a = ent
+        .violations_apercu_information(etab, dir, DIR, id)
+        .await
+        .unwrap();
+    sqlx::query(
+        "UPDATE ent_eleve_lien SET suspendu_le = now(), suspension_motif = 'suspension de test'
+          WHERE etablissement_id = $1 AND eleve_id = $2 AND user_id = $3",
+    )
+    .bind(etab)
+    .bind(cast.eleve_lea_id)
+    .bind(cast.parent_lea.user_id)
+    .execute(ent.pool_verif())
+    .await
+    .unwrap();
+    let message =
+        "Des notes de votre enfant ont été visibles par d'autres familles pendant une heure.";
+    match ent
+        .violations_informer_personnes_a(etab, dir, DIR, id, message, a.destinataires, maintenant)
+        .await
+    {
+        Err(EntDbError::ConflitDossier(m)) => assert!(m.contains("ont changé"), "{m}"),
+        r => panic!("information envoyée à des destinataires périmés : {r:?}"),
+    }
+    let envoyes = compter(
+        &ent,
+        &format!(
+            "SELECT count(*) FROM ent_notification WHERE kind = '{KIND_PERSONNES}' AND source_event_id = $1"
+        ),
+        id,
+    )
+    .await;
+    assert_eq!(envoyes, 0, "rien n'est parti");
+    // Nouveau calcul : le parent suspendu n'est plus destinataire ; l'information part sans lui.
+    ent.violations_calculer_personnes(etab, dir, DIR, id, eleves())
+        .await
+        .expect("recalcul");
+    let a2 = ent
+        .violations_apercu_information(etab, dir, DIR, id)
+        .await
+        .unwrap();
+    assert!(a2.destinataires < a.destinataires, "{a:?} puis {a2:?}");
+    ent.violations_informer_personnes_a(etab, dir, DIR, id, message, a2.destinataires, maintenant)
+        .await
+        .expect("information après recalcul");
+    let parent_lea = compter(
+        &ent,
+        &format!(
+            "SELECT count(*) FROM ent_notification WHERE kind = '{KIND_PERSONNES}' AND source_event_id = $1
+                AND destinataire_user_id = '{}'",
+            cast.parent_lea.user_id
+        ),
+        id,
+    )
+    .await;
+    assert_eq!(parent_lea, 0, "le titulaire suspendu n'est pas informé");
+}
+
+/// Contre-revue G5, M3 : un titulaire dont l'accès est fermé n'est pas un destinataire joignable ; un compte désigné
+/// dont l'accès est fermé reste une personne concernée, sans destinataire.
+#[tokio::test]
+async fn g5_acces_ferme_n_est_pas_destinataire() {
+    use crate::violations_information::OriginePersonnes;
+    let Some((ent, cast)) = labo().await else {
+        return;
+    };
+    let etab = cast.etablissement_id;
+    let dir = cast.direction.user_id;
+    for u in [cast.parent_lea.user_id, cast.cpe.user_id] {
+        sqlx::query(
+            "UPDATE ent_membership SET etat = 'ferme' WHERE etablissement_id = $1 AND user_id = $2",
+        )
+        .bind(etab)
+        .bind(u)
+        .execute(ent.pool_verif())
+        .await
+        .unwrap();
+    }
+    let id = violation_connue_il_y_a(&ent, &cast, instant(), Duration::hours(1)).await;
+    ent.violations_calculer_personnes(
+        etab,
+        dir,
+        DIR,
+        id,
+        OriginePersonnes::Eleves(vec![cast.eleve_lea_id]),
+    )
+    .await
+    .expect("calcul par élèves");
+    let parent = compter(
+        &ent,
+        &format!(
+            "SELECT count(*) FROM rgp_violation_personne WHERE violation_id = $1 AND destinataire_user_id = '{}'",
+            cast.parent_lea.user_id
+        ),
+        id,
+    )
+    .await;
+    assert_eq!(parent, 0, "titulaire à l'accès fermé : pas destinataire");
+    let id2 = violation_connue_il_y_a(&ent, &cast, instant(), Duration::hours(1)).await;
+    let v = ent
+        .violations_calculer_personnes(
+            etab,
+            dir,
+            DIR,
+            id2,
+            OriginePersonnes::Comptes(vec![cast.prof.user_id, cast.cpe.user_id]),
+        )
+        .await
+        .expect("calcul par comptes");
+    assert_eq!(
+        v.personnes_nombre,
+        Some(2),
+        "le compte fermé reste concerné"
+    );
+    let sans = compter(
+        &ent,
+        &format!(
+            "SELECT count(*) FROM rgp_violation_personne WHERE violation_id = $1 AND sujet_id = '{}'
+                AND destinataire_user_id IS NULL",
+            cast.cpe.user_id
+        ),
+        id2,
+    )
+    .await;
+    assert_eq!(
+        sans, 1,
+        "compte fermé : personne concernée sans destinataire"
+    );
+    let a = ent
+        .violations_apercu_information(etab, dir, DIR, id2)
+        .await
+        .unwrap();
+    assert_eq!(a.personnes_sans_destinataire, 1, "{a:?}");
+}
+
+/// Contre-revue G5, F1 : l'aperçu donne le **nombre** d'élèves mineurs concernés, pas le drapeau de la
+/// qualification (qui valait 1 pour une classe entière).
+#[tokio::test]
+async fn g5_apercu_compte_les_mineurs() {
+    use crate::violations_information::OriginePersonnes;
+    let Some((ent, cast)) = labo().await else {
+        return;
+    };
+    let etab = cast.etablissement_id;
+    let dir = cast.direction.user_id;
+    let id = violation_connue_il_y_a(&ent, &cast, instant(), Duration::hours(1)).await;
+    ent.violations_qualifier(etab, dir, DIR, id, qualif(&["eva.note"], true))
+        .await
+        .unwrap();
+    ent.violations_calculer_personnes(
+        etab,
+        dir,
+        DIR,
+        id,
+        OriginePersonnes::Eleves(vec![cast.eleve_lea_id, cast.eleve_tom_id]),
+    )
+    .await
+    .expect("calcul");
+    let a = ent
+        .violations_apercu_information(etab, dir, DIR, id)
+        .await
+        .unwrap();
+    assert_eq!(a.personnes, 2);
+    assert_eq!(a.mineurs, 2, "Léa et Tom sont mineurs : {a:?}");
+}

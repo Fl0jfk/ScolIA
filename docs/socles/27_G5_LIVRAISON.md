@@ -69,12 +69,15 @@ sécurité, close).
 ### 2.5 Personnes concernées et information (RGP-244, RGP-251, RGP-252, art. 34)
 
 * Calcul depuis une **classe** (affectations au jour de l'établissement), des **élèves** ou des **comptes** : les
-  titulaires de l'autorité parentale joignables, et l'élève lui-même à partir de 15 ans ; un compte désigné doit
-  appartenir à l'établissement. Le nombre devient exact.
-* **Aperçu** (personnes, destinataires, mineurs, personnes sans destinataire joignable), puis information
-  **confirmée par le nombre** de destinataires : si le calcul a changé entre-temps, rien ne part. Message en
-  langage clair, contact du DPO ajouté, envoi par le socle 8 (courriel et notification). **Une seule fois** ; le
-  calcul est alors figé (déclencheur).
+  titulaires de l'autorité parentale joignables (lien actif et accès ouvert), et l'élève lui-même à partir de 15 ans ;
+  un compte désigné doit appartenir à l'établissement (accès fermé : personne concernée sans destinataire). Le nombre
+  devient exact.
+* **Aperçu** (personnes, destinataires, nombre d'élèves mineurs, personnes sans destinataire joignable), puis
+  information **confirmée par le nombre** de destinataires ; les destinataires sont **recalculés à l'envoi** (lien
+  suspendu, accès fermé, élève devenu majeur) : s'ils ont changé, rien ne part (409, recalculer). Message en langage
+  clair, contact du DPO ajouté, envoi par le socle 8 (courriel et notification). **Une seule fois** ; le calcul est
+  alors figé **par le service** (la base fige la date et le nombre de l'information ; elle ne protège les lignes
+  des personnes et les mesures qu'à la clôture).
 * Risque élevé : information **ou** exception motivée (art. 34.3) exigée pour clore.
 
 ### 2.6 Mesures, clôture, registre (RGP-253, RGP-256 à RGP-259)
@@ -83,7 +86,8 @@ sécurité, close).
 * Clôture avec **retour d'expérience** ; la fiche dit ce qui manque (`manque_pour_clore`, même règle que la
   contrainte de base). Une violation close est **figée** (déclencheur), revue à 30 jours datée.
 * Registre trié par urgence, filtres (année, état, nature, à notifier), **export CSV** (formules neutralisées).
-* Incident de sécurité sans atteinte : même registre, sans horloge exigée, clos sans risque ni notification.
+* Incident de sécurité sans atteinte : même registre, sans horloge exigée, clos sans risque ni notification. Le
+  classement en incident (saisie directe ou requalification d'une violation) exige `violations.decider` ★.
 
 ### 2.7 Violations de la plateforme (RGP-254, RGP-255, RGP-311, R-RG36, CL27-44)
 
@@ -91,7 +95,9 @@ sécurité, close).
   éléments** : une violation d'origine `plateforme` est créée au registre de l'établissement, son horloge part de
   l'instant où l'éditeur l'informe (art. 33.2), sa direction est alertée ; idempotent ; la fiche montre ce que
   l'éditeur sait, sans rien d'un autre établissement (test).
-* Couche compte touchée : ScolIA, responsable, saisit sa propre notification (une fois).
+* Couche compte touchée : ScolIA, responsable, saisit sa propre notification (une fois). **Dette** : l'horloge de
+  72 h de ScolIA pour la couche compte n'est pas suivie (ni échéance, ni motif de retard, ni rappel) ; à traiter avant
+  la console plateforme (contre-revue G5, M4).
 * **Appels système** sans route : la console plateforme n'existe pas encore (même régime que les sous-traitants de
   la plateforme, G2 ; exceptions motivées dans `garde_rls_stricte.rs`).
 

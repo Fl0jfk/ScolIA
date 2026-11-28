@@ -12,7 +12,8 @@
 //! Choix par défaut (D-069), notés dans la doc du palier :
 //! * la décision du risque, la non-notification et l'information des personnes sont réservées à une action ★ distincte
 //!   (`violations.decider`, direction) : le DPO et le référent sécurité qualifient et conseillent (`violations.gerer`),
-//!   ils ne décident pas (RGP-245 : « décidé par la direction après avis du DPO ») ;
+//!   ils ne décident pas (RGP-245 : « décidé par la direction après avis du DPO ») ; ranger une violation en
+//!   « incident de sécurité » (saisie ou requalification), qui éteint l'horloge, relève aussi de cette action ;
 //! * l'avis du DPO est **exigé** avant la décision du risque : un établissement sans DPO nommé consigne l'avis de la
 //!   personne qui en tient lieu (le texte le dit) ; la base le garantit (`rgp_violation_risque_decide`) ;
 //! * la notification à la CNIL peut être saisie **avant** la décision du risque (art. 33.4 : notification par phases,
@@ -1132,7 +1133,8 @@ impl PgEnt {
     }
 
     /// Saisie par un gestionnaire (incident appris par téléphone, par courrier, par un sous-traitant local) : la prise
-    /// de connaissance peut être datée plus tôt que la saisie, jamais après, jamais plus d'un an en arrière.
+    /// de connaissance peut être datée plus tôt que la saisie, jamais après, jamais plus d'un an en arrière. Une saisie
+    /// directe en « incident de sécurité » (sans horloge CNIL) exige `violations.decider` ★ (RGP-259).
     pub async fn violations_saisir(
         &self,
         etab: Uuid,
@@ -1156,6 +1158,12 @@ impl PgEnt {
     ) -> Result<ViolationVue, EntDbError> {
         self.exiger_action_etab(etab, acteur, role, Action::ViolationsGerer)
             .await?;
+        // Contre-revue G5, E1 : saisir d'emblée un « incident de sécurité » range l'affaire hors des violations,
+        // sans horloge ni décision ; c'est une décision ★ de la direction (RGP-259), pas un geste de gestion.
+        if d.incident_securite {
+            self.exiger_action_etab(etab, acteur, role, Action::ViolationsDecider)
+                .await?;
+        }
         let connue_le = connue_le.unwrap_or(maintenant);
         if connue_le > maintenant {
             return Err(invalide(
@@ -1457,7 +1465,7 @@ impl PgEnt {
     /// **RGP-243** — qualification guidée : nature de l'atteinte, catégories de données (codes du catalogue de
     /// conservation), personnes (nombre, estimé ou calculé, mineurs), conséquences. Recalcule le risque proposé par la
     /// grille ; ne touche jamais au risque décidé. Une requalification en « incident de sécurité » n'est possible que
-    /// tant que rien n'a été notifié ni décidé.
+    /// tant que rien n'a été notifié ni décidé, et seulement par qui détient `violations.decider` ★.
     pub async fn violations_qualifier(
         &self,
         etab: Uuid,
@@ -1510,6 +1518,18 @@ impl PgEnt {
             return Err(EntDbError::ConflitDossier(
                 "la violation est déjà décidée ou notifiée : elle ne redevient pas un simple incident",
             ));
+        }
+        // Contre-revue G5, E1 : requalifier une violation en « incident de sécurité » éteint l'horloge CNIL et dispense
+        // de décision du risque, d'avis du DPO et de justification de la non-notification (art. 33.5) : c'est une
+        // décision ★ de la direction (RGP-259), refusée au porteur de `violations.gerer` seul. Vérifié avant toute
+        // écriture, sur la connexion de la transaction.
+        if !violation && b.nature_incident == "violation" {
+            let decide = self
+                .a_action_etablissement_conn(&mut tx, etab, acteur, role, Action::ViolationsDecider)
+                .await?;
+            if !decide {
+                return Err(EntDbError::Forbidden);
+            }
         }
         let propose = violation.then(|| {
             proposer_risque(&EntreesGrille {
@@ -1612,7 +1632,8 @@ impl PgEnt {
         Ok(v)
     }
 
-    /// **RGP-246** — consigne une mesure prise ou envisagée (art. 33.3 d). Les mesures ne s'effacent pas.
+    /// **RGP-246** — consigne une mesure prise ou envisagée (art. 33.3 d). Le service n'efface aucune mesure ; la base
+    /// ne les fige qu'à la clôture (contre-revue G5, M2).
     pub async fn violations_ajouter_mesure(
         &self,
         etab: Uuid,

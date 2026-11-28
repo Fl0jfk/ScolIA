@@ -8,7 +8,9 @@
 //! * **Information** ★ : la direction relit l'aperçu (nombre de destinataires, personnes sans destinataire joignable),
 //!   écrit le message, puis **confirme le nombre** affiché (confirmation humaine N3) ; l'avis part par le socle 8, selon
 //!   les préférences de chacun (ce n'est pas une alerte : la plage calme est respectée). Aucune donnée touchée n'est
-//!   écrite dans l'avis au-delà du message relu (E14). L'information est faite une fois ; elle est figée par la base.
+//!   écrite dans l'avis au-delà du message relu (E14). Les destinataires sont recalculés à l'envoi : s'ils ont changé
+//!   depuis le calcul, rien ne part. L'information est faite une fois : sa date et son nombre sont figés par la base ;
+//!   les lignes des personnes informées ne le sont que par le service tant que la violation est ouverte.
 
 use crate::notifications::{notifier_personne, EnvoiAPlanifier};
 use crate::service::{EntDbError, PgEnt};
@@ -19,6 +21,7 @@ use domain_eleve::DomainError;
 use ent_auth::Action;
 use serde::Serialize;
 use sqlx::PgConnection;
+use std::collections::BTreeSet;
 use uuid::Uuid;
 
 fn db(e: sqlx::Error) -> EntDbError {
@@ -55,6 +58,7 @@ pub struct ApercuInformation {
     /// Personnes concernées sans aucun destinataire joignable (aucun titulaire avec compte, élève sans compte) :
     /// à informer par un autre moyen (courrier), ou communication publique (art. 34.3 c).
     pub personnes_sans_destinataire: i64,
+    /// Nombre d'élèves concernés mineurs au jour de l'établissement (majorité inconnue : compté mineur).
     pub mineurs: i64,
     pub deja_informees: bool,
 }
@@ -104,6 +108,7 @@ async fn destinataires_eleve(
            FROM ent_eleve_lien l
            JOIN ent_personne p ON p.etablissement_id = l.etablissement_id AND p.id = l.personne_id
            JOIN ent_membership m ON m.etablissement_id = l.etablissement_id AND m.user_id = p.user_id
+                AND COALESCE(m.etat, 'ouvert') = 'ouvert' AND (m.date_fin IS NULL OR m.date_fin >= $3)
           WHERE l.etablissement_id = $1 AND l.eleve_id = $2
             AND l.autorite_parentale AND l.suspendu_le IS NULL
             AND (l.date_debut IS NULL OR l.date_debut <= $3)
@@ -124,6 +129,29 @@ async fn destinataires_eleve(
         }
     }
     Ok((true, out))
+}
+
+/// Comptes désignés rattachés à l'établissement, avec leur accès ouvert au `jour` (contre-revue G5, M3) : un compte
+/// dont l'accès est suspendu ou fermé reste une personne concernée, mais sans destinataire joignable.
+async fn comptes_et_acces(
+    conn: &mut PgConnection,
+    etab: Uuid,
+    comptes: &[Uuid],
+    jour: NaiveDate,
+) -> Result<Vec<(Uuid, bool)>, EntDbError> {
+    sqlx::query_as(
+        "SELECT user_id,
+                COALESCE(etat, 'ouvert') = 'ouvert' AND (date_fin IS NULL OR date_fin >= $3)
+           FROM ent_membership
+          WHERE etablissement_id = $1 AND user_id = ANY($2)
+          ORDER BY user_id",
+    )
+    .bind(etab)
+    .bind(comptes)
+    .bind(jour)
+    .fetch_all(&mut *conn)
+    .await
+    .map_err(db)
 }
 
 async fn eleves_de_classe(
@@ -164,6 +192,7 @@ async fn apercu(
     conn: &mut PgConnection,
     etab: Uuid,
     id: Uuid,
+    jour: NaiveDate,
 ) -> Result<ApercuInformation, EntDbError> {
     let (personnes, destinataires, sans, deja): (i64, i64, i64, bool) = sqlx::query_as(
         "SELECT count(DISTINCT (sujet_type, sujet_id)),
@@ -180,12 +209,22 @@ async fn apercu(
     .fetch_one(&mut *conn)
     .await
     .map_err(db)?;
-    let mineurs: i64 = sqlx::query_scalar("SELECT COALESCE(personnes_mineurs::int, 0)::bigint FROM rgp_violation WHERE etablissement_id = $1 AND id = $2")
-        .bind(etab)
-        .bind(id)
-        .fetch_one(&mut *conn)
-        .await
-        .map_err(db)?;
+    // Contre-revue G5, F1 : un nombre d'élèves mineurs, pas le drapeau de la qualification (qui valait 0 ou 1). Même
+    // règle que le calcul des destinataires : majorité inconnue (date imprécise ou contestée) comptée mineure.
+    let mineurs: i64 = sqlx::query_scalar(
+        "SELECT count(DISTINCT p.sujet_id)
+           FROM rgp_violation_personne p
+           JOIN ent_eleve e ON e.etablissement_id = p.etablissement_id AND e.id = p.sujet_id
+          WHERE p.etablissement_id = $1 AND p.violation_id = $2 AND p.sujet_type = 'eleve'
+            AND NOT COALESCE(ent_eleve_majorite_le(e.date_naissance, e.date_naissance_precision,
+                                                   e.date_naissance_statut) <= $3, false)",
+    )
+    .bind(etab)
+    .bind(id)
+    .bind(jour)
+    .fetch_one(&mut *conn)
+    .await
+    .map_err(db)?;
     Ok(ApercuInformation {
         personnes,
         destinataires,
@@ -286,14 +325,7 @@ impl PgEnt {
             OriginePersonnes::Comptes(mut l) => {
                 l.sort_unstable();
                 l.dedup();
-                let membres: Vec<Uuid> = sqlx::query_scalar(
-                        "SELECT DISTINCT user_id FROM ent_membership WHERE etablissement_id = $1 AND user_id = ANY($2)",
-                    )
-                    .bind(etab)
-                    .bind(&l)
-                    .fetch_all(&mut *tx)
-                    .await
-                    .map_err(db)?;
+                let membres = comptes_et_acces(&mut tx, etab, &l, jour).await?;
                 if membres.len() != l.len() {
                     return Err(invalide(
                         "un compte désigné n'est pas rattaché à cet établissement",
@@ -304,7 +336,7 @@ impl PgEnt {
                     None,
                     membres
                         .into_iter()
-                        .map(|u| ("compte", u, Some(u)))
+                        .map(|(u, ouvert)| ("compte", u, ouvert.then_some(u)))
                         .collect(),
                     false,
                 )
@@ -326,7 +358,7 @@ impl PgEnt {
             .await
             .map_err(db)?;
         }
-        let a = apercu(&mut tx, etab, id).await?;
+        let a = apercu(&mut tx, etab, id, jour).await?;
         sqlx::query(
             "UPDATE rgp_violation
                 SET personnes_nombre = $3, personnes_estime = false, personnes_mineurs = personnes_mineurs OR $4,
@@ -370,6 +402,7 @@ impl PgEnt {
     ) -> Result<ApercuInformation, EntDbError> {
         self.exiger_action_etab(etab, acteur, role, Action::ViolationsGerer)
             .await?;
+        let jour = self.aujourdhui_etablissement(etab).await?;
         let mut tx = TenantTx::begin(self.pool(), etab).await?;
         let existe: bool = sqlx::query_scalar(
             "SELECT EXISTS (SELECT 1 FROM rgp_violation WHERE etablissement_id = $1 AND id = $2)",
@@ -382,7 +415,7 @@ impl PgEnt {
         if !existe {
             return Err(EntDbError::Domain(DomainError::NotFound));
         }
-        let a = apercu(&mut tx, etab, id).await?;
+        let a = apercu(&mut tx, etab, id, jour).await?;
         tx.commit().await?;
         Ok(a)
     }
@@ -390,7 +423,8 @@ impl PgEnt {
     /// **RGP-252 ★** — informe les personnes concernées (art. 34), après **confirmation humaine** : `confirmation` doit
     /// être le nombre de destinataires de l'aperçu (si le calcul a changé entre-temps, rien ne part). Exige un risque
     /// décidé ; obligatoire pour « élevé », possible pour « avéré » par choix de la direction ; jamais pour « faible »
-    /// (on n'inquiète pas sans raison). Une seule fois.
+    /// (on n'inquiète pas sans raison). Une seule fois. Les destinataires sont **recalculés à l'envoi** : s'ils ne sont
+    /// plus ceux du calcul (lien suspendu, accès fermé, élève devenu majeur), rien ne part et il faut recalculer.
     #[allow(clippy::too_many_arguments)]
     pub async fn violations_informer_personnes(
         &self,
@@ -433,6 +467,7 @@ impl PgEnt {
                 "message aux personnes : 20 à 4 000 caractères, en langage clair",
             ));
         }
+        let jour = self.aujourdhui_etablissement(etab).await?;
         let mut tx = TenantTx::begin(self.pool(), etab).await?;
         let e = etat_verrouille(&mut tx, etab, id).await?;
         if e.informees {
@@ -451,7 +486,15 @@ impl PgEnt {
                 ))
             }
         }
-        let a = apercu(&mut tx, etab, id).await?;
+        // Contre-revue G5, M3 : entre le calcul et l'envoi (avis, décision, rédaction : souvent plusieurs jours), un lien
+        // d'autorité parentale peut être suspendu, un accès fermé, un élève devenir majeur. On n'informe pas l'ancien
+        // titulaire d'un incident touchant un enfant dont il n'a plus l'autorité : la direction recalcule et relit.
+        if destinataires_changes(&mut tx, etab, id, jour).await? {
+            return Err(EntDbError::ConflitDossier(
+                "les destinataires ont changé depuis le calcul : recalculez les personnes concernées",
+            ));
+        }
+        let a = apercu(&mut tx, etab, id, jour).await?;
         if a.personnes == 0 {
             return Err(EntDbError::ConflitDossier(
                 "calculer d'abord les personnes concernées",
@@ -563,6 +606,49 @@ impl PgEnt {
 }
 
 type Ligne = (&'static str, Uuid, Option<Uuid>);
+
+/// Les lignes enregistrées au calcul diffèrent-elles de celles que la règle de l'en-tête donne au `jour` ? Recalcul
+/// depuis les mêmes sujets (élèves et comptes enregistrés), comparé ligne à ligne `(sujet, destinataire)`.
+async fn destinataires_changes(
+    conn: &mut PgConnection,
+    etab: Uuid,
+    id: Uuid,
+    jour: NaiveDate,
+) -> Result<bool, EntDbError> {
+    let enregistrees: Vec<(String, Uuid, Option<Uuid>)> = sqlx::query_as(
+        "SELECT sujet_type, sujet_id, destinataire_user_id FROM rgp_violation_personne
+          WHERE etablissement_id = $1 AND violation_id = $2
+          ORDER BY sujet_type, sujet_id, destinataire_user_id",
+    )
+    .bind(etab)
+    .bind(id)
+    .fetch_all(&mut *conn)
+    .await
+    .map_err(db)?;
+    let sujets = |t: &str| {
+        let mut v: Vec<Uuid> = enregistrees
+            .iter()
+            .filter(|(st, _, _)| st == t)
+            .map(|(_, s, _)| *s)
+            .collect();
+        v.sort_unstable();
+        v.dedup();
+        v
+    };
+    let (eleves, comptes) = (sujets("eleve"), sujets("compte"));
+    let (lignes, _) = lignes_eleves(conn, etab, &eleves, jour).await?;
+    let mut attendues: BTreeSet<(String, Uuid, Option<Uuid>)> = lignes
+        .into_iter()
+        .map(|(t, s, d)| (t.to_string(), s, d))
+        .collect();
+    if !comptes.is_empty() {
+        for (u, ouvert) in comptes_et_acces(conn, etab, &comptes, jour).await? {
+            attendues.insert(("compte".to_string(), u, ouvert.then_some(u)));
+        }
+    }
+    let actuelles: BTreeSet<(String, Uuid, Option<Uuid>)> = enregistrees.into_iter().collect();
+    Ok(attendues != actuelles)
+}
 
 async fn lignes_eleves(
     conn: &mut PgConnection,

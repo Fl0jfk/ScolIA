@@ -8,6 +8,8 @@
 use super::*;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
+use ent_auth::{Action, Portee};
+use ent_db::{Droit, RoleSaisie};
 use http_body_util::BodyExt;
 use serde_json::{json, Value};
 use tower::ServiceExt;
@@ -266,4 +268,149 @@ async fn g5_http_registre_parcours_et_refus() {
     let corps =
         String::from_utf8(res.into_body().collect().await.unwrap().to_bytes().to_vec()).unwrap();
     assert!(corps.contains("Clé USB avec les notes"));
+}
+
+/// Contre-revue G5, E1 et M6 : un rôle « DPO » qui ne porte que `violations.gerer` lit la fiche et qualifie, mais les
+/// routes ★ lui répondent 403 : décision du risque, non-notification, information, exception à l'information, et
+/// classement en « incident de sécurité » (requalification ou saisie directe).
+#[tokio::test]
+async fn g5_http_gerer_seul_refuse_aux_routes_etoile() {
+    let Some(url) = super::tests_l3::url_locale() else {
+        eprintln!("skip G5 HTTP: ENT_DATABASE_URL");
+        return;
+    };
+    let ent = PgEnt::connect(&url).await.unwrap();
+    ent.migrate().await.unwrap();
+    let state = AppState::nouveau(ent);
+    let cast = state.ent.seed_labo_cast().await.expect("cast");
+    let app = app(state.clone());
+    let etab = cast.etablissement_id;
+    let role = state
+        .ent
+        .creer_role_for_actor(
+            etab,
+            cast.admin.user_id,
+            "admin",
+            RoleSaisie {
+                nom: format!("DPO {}", Uuid::new_v4()),
+                description: Some("délégué à la protection des données".into()),
+                modele: None,
+                droits: vec![Droit {
+                    action: Action::ViolationsGerer,
+                    portee: Portee::Etablissement,
+                    cibles: vec![],
+                }],
+            },
+        )
+        .await
+        .expect("rôle DPO");
+    state
+        .ent
+        .attribuer_role_for_actor(
+            etab,
+            cast.admin.user_id,
+            "admin",
+            role.id,
+            cast.administratif.user_id,
+            None,
+        )
+        .await
+        .expect("attribution");
+    let (dir, dpo) = (
+        cast.direction.token.as_str(),
+        cast.administratif.token.as_str(),
+    );
+    let (st, v) = appel(
+        &app,
+        "POST",
+        "/rgpd/violations",
+        Some(dir),
+        Some(json!({"intitule": "Liste de classe envoyée à tout le niveau"})),
+    )
+    .await;
+    assert_eq!(st, StatusCode::CREATED, "{v}");
+    let id: Uuid = v["id"].as_str().unwrap().parse().unwrap();
+
+    // Le DPO lit la fiche et qualifie.
+    let (st, v) = appel(
+        &app,
+        "GET",
+        &format!("/rgpd/violations/{id}"),
+        Some(dpo),
+        None,
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    let (st, v) = appel(
+        &app,
+        "POST",
+        &format!("/rgpd/violations/{id}/qualification"),
+        Some(dpo),
+        Some(json!({
+            "nature_incident": "violation", "confidentialite": true, "categories": ["scol.registre"],
+            "personnes_nombre": 28, "personnes_estime": false, "personnes_mineurs": true
+        })),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+
+    // Routes ★ : 403.
+    for (chemin, corps) in [
+        (
+            "risque",
+            json!({"risque": "faible", "motif": "nom et classe seulement"}),
+        ),
+        (
+            "non-notification",
+            json!({"texte": "risque faible décidé après avis du DPO"}),
+        ),
+        (
+            "information",
+            json!({"message": "Des noms et classes ont été visibles par d'autres familles.", "confirmation": 1}),
+        ),
+        (
+            "non-information",
+            json!({"texte": "fichier chiffré, clé intacte"}),
+        ),
+        (
+            "qualification",
+            json!({"nature_incident": "incident_securite"}),
+        ),
+    ] {
+        let (st, v) = appel(
+            &app,
+            "POST",
+            &format!("/rgpd/violations/{id}/{chemin}"),
+            Some(dpo),
+            Some(corps),
+        )
+        .await;
+        assert_eq!(st, StatusCode::FORBIDDEN, "{chemin} : {v}");
+    }
+    let (st, v) = appel(
+        &app,
+        "POST",
+        "/rgpd/violations",
+        Some(dpo),
+        Some(json!({"intitule": "Tentative d'hameçonnage reçue", "incident_securite": true})),
+    )
+    .await;
+    assert_eq!(
+        st,
+        StatusCode::FORBIDDEN,
+        "saisie directe d'un incident : {v}"
+    );
+
+    // Rien n'a bougé : toujours une violation, sans risque décidé.
+    let (st, v) = appel(
+        &app,
+        "GET",
+        &format!("/rgpd/violations/{id}"),
+        Some(dir),
+        None,
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert_eq!(v["nature_incident"], "violation");
+    assert!(v["risque"].is_null(), "{v}");
 }

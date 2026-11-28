@@ -603,7 +603,8 @@ pub enum Action {
     ViolationsGerer,
     /// ★ Socle 27, palier G5 : décider le niveau de risque d'une violation (après avis du DPO tracé), justifier sa
     /// non-notification et confirmer l'information des personnes (RGP-245, RGP-252, RGP-253). Direction ; établissement
-    /// seulement. Jamais auto-attribuable.
+    /// seulement. Elle seule range une violation en « incident de sécurité » (RGP-259). À ne donner que par rôle
+    /// nominatif ; le moteur de rôles ne l'interdit pas encore à l'auto-attribution (contre-revue G5, M5).
     ViolationsDecider,
     // ── Socle 12, lot AS1 : appel et assiduité (`12_ASSIDUITE.md` §15.1) ──
     /// Faire l'appel des séances et activités dont on est l'intervenant (socle 12).
