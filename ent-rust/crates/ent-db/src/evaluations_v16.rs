@@ -60,7 +60,10 @@ struct ClassePeriode {
 pub(crate) fn niveau_bac(code: &str, libelle: &str) -> Option<&'static str> {
     let c = code.trim().to_lowercase();
     let l = libelle.trim().to_lowercase();
-    if c.contains("pro") || c.contains("cap") || l.contains("pro") || l.contains("cap") {
+    // Libellé : « pro », « professionnel(le) » ou « CAP » comme mots entiers ; une sous-chaîne (« approfondissement »,
+    // « projet », « capacitaire ») ne fait pas sortir la classe du contrôle.
+    let mot_exclu = |w: &str| w == "pro" || w.starts_with("profession") || w == "cap";
+    if c.contains("pro") || c.contains("cap") || l.split(|x: char| !x.is_alphanumeric()).any(mot_exclu) {
         return None;
     }
     let premiere_code = matches!(c.as_str(), "1" | "1re" | "1ere" | "1ère" | "1e" | "1g" | "1t" | "1gt");
@@ -140,7 +143,8 @@ pub(crate) fn message_relance(
     periode: &str,
     echeance: NaiveDate,
 ) -> (String, String) {
-    let objet = format!("Moyenne de {matiere} de {prenom} {nom} : {periode}");
+    // « Moyenne en » : pas d'élision à faire devant une voyelle (« Moyenne de Allemand »).
+    let objet = format!("Moyenne en {matiere} de {prenom} {nom} : {periode}");
     let salutation = match referent.filter(|r| !r.trim().is_empty()) {
         Some(r) => format!("Bonjour {},", r.trim()),
         None => "Bonjour,".to_string(),
@@ -236,7 +240,9 @@ async fn est_pp_tx(
         "SELECT EXISTS (SELECT 1 FROM public.ent_service_enseignement s
                           JOIN public.ent_annee_scolaire y ON y.id = s.annee_id AND y.etablissement_id = s.etablissement_id
                          WHERE s.etablissement_id = $1 AND s.prof_user_id = $2 AND s.classe_id = $3
-                           AND s.professeur_principal AND y.date_debut <= $4 AND y.date_fin >= $4)",
+                           AND s.professeur_principal AND y.date_debut <= $4 AND y.date_fin >= $4
+                           AND s.etat <> 'annule'
+                           AND (s.du IS NULL OR s.du <= $4) AND (s.au IS NULL OR s.au >= $4))",
     )
     .bind(etab)
     .bind(acteur)
@@ -533,6 +539,18 @@ impl PgEnt {
             _ => None,
         };
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
+        // Dates relues dans la transaction de la relance, verrou partagé : une clôture concurrente (`/modifier`) ne
+        // passe pas entre la vérification des dates et l'écriture de la relance.
+        let (du, au): (NaiveDate, Option<NaiveDate>) = sqlx::query_as(
+            "SELECT du, au FROM public.eva_enseignement_externe WHERE etablissement_id = $1 AND id = $2 FOR SHARE",
+        )
+        .bind(etab)
+        .bind(enseignement)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(db)?
+        .ok_or_else(introuvable)?;
+        let e = EnseignementRelance { du, au, ..e };
         let p = Self::eva_v16_preparer_tx(&mut tx, etab, enseignement, &e, body.periode_id).await?;
         let saisie: bool = sqlx::query_scalar(
             "SELECT EXISTS (SELECT 1 FROM public.eva_moyenne_externe WHERE etablissement_id = $1
@@ -814,8 +832,8 @@ impl PgEnt {
         etab: Uuid,
         cp: &ClassePeriode,
     ) -> Result<Vec<ManqueBacDto>, EntDbError> {
-        let periodes: Vec<Uuid> = sqlx::query_scalar(
-            "SELECT p2.id FROM public.ent_periode p JOIN public.ent_periode p2 ON p2.etablissement_id = p.etablissement_id
+        let periodes: Vec<(Uuid, NaiveDate)> = sqlx::query_as(
+            "SELECT p2.id, p2.date_debut FROM public.ent_periode p JOIN public.ent_periode p2 ON p2.etablissement_id = p.etablissement_id
                 AND p2.periodisation_id IS NOT DISTINCT FROM p.periodisation_id AND p2.annee_id = p.annee_id
               WHERE p.etablissement_id = $1 AND p.id = $2 ORDER BY p2.date_debut",
         )
@@ -832,31 +850,40 @@ impl PgEnt {
         .fetch_one(&mut **tx)
         .await
         .map_err(db)?;
+        // Une dispense « de l'année » couvre de la première à la dernière période de la classe (cp est la dernière :
+        // le contrôle n'est applicable que sur elle).
+        let debut_annee_classe = periodes.first().map(|(_, d)| *d).unwrap_or(cp.debut);
         let mut manques = Vec::new();
         for eleve in eleves_classe_tx(tx, etab, cp).await? {
             // Moyenne annuelle présente dès qu'une période de l'année en a une (moteur unique de V1, moyennes
             // externes comptées comprises).
             let mut avec_moyenne: HashSet<Uuid> = HashSet::new();
-            for p in &periodes {
+            for (p, _) in &periodes {
                 let m = moyennes_tx(tx, etab, eleve, *p, false).await?;
                 avec_moyenne.extend(m.matieres.iter().filter(|x| x.moyenne.exacte.is_some()).map(|x| x.matiere_id));
             }
-            // Dispense d'enseignement ou inaptitude totale (EPS) sur l'année : aucune moyenne attendue.
+            // Dispense d'enseignement ou inaptitude totale (EPS) couvrant toute l'année (de la première à la dernière
+            // période), sur toutes les fiches de l'élève : aucune moyenne attendue. Une dispense de quelques jours ne
+            // retire ni la matière ni, sans matière, l'élève entier (un faux positif vaut mieux qu'un oubli).
             let dispenses: Vec<Option<Uuid>> = sqlx::query_scalar(
                 "SELECT matiere_id FROM public.eva_dispense_port
-                  WHERE etablissement_id = $1 AND eleve_id = $2 AND nature IN ('dispense', 'inaptitude_totale')
-                    AND retiree_le IS NULL AND du <= $4 AND (au IS NULL OR au >= $3)",
+                  WHERE etablissement_id = $1 AND eleve_id IN (SELECT eva_fiches_de_l_eleve($1, $2))
+                    AND nature IN ('dispense', 'inaptitude_totale')
+                    AND retiree_le IS NULL AND du <= $3 AND (au IS NULL OR au >= $4)",
             )
             .bind(etab)
             .bind(eleve)
-            .bind(annee_debut)
-            .bind(annee_fin)
+            .bind(debut_annee_classe)
+            .bind(cp.fin)
             .fetch_all(&mut **tx)
             .await
             .map_err(db)?;
             if dispenses.iter().any(Option::is_none) {
                 continue;
             }
+            // Enseignements suivis : le public du cours au dernier jour, sans court-circuit par la classe du cours.
+            // `ent_public_cours_jour` tient les exclusions, la fermeture du cours et la sortie de l'élève ; les cours
+            // de classe y figurent pour les élèves affectés à la classe ce jour-là.
             let suivis: Vec<(Uuid, String, bool)> = sqlx::query_as(
                 "SELECT co.matiere_id, mt.libelle, bool_and(COALESCE(o.modalite, 'commun') = 'option_facultative')
                    FROM public.ent_cours co
@@ -864,13 +891,12 @@ impl PgEnt {
                    LEFT JOIN public.ent_offre_enseignement o ON o.id = co.offre_id AND o.etablissement_id = co.etablissement_id
                   WHERE co.etablissement_id = $1 AND co.annee_id = $2 AND co.matiere_id IS NOT NULL
                     AND COALESCE(o.modalite, 'commun') NOT IN ('dispositif', 'accompagnement', 'autre')
-                    AND (co.classe_id = $3 OR EXISTS (SELECT 1 FROM ent_public_cours_jour($1, $4, co.id, NULL, $5)))
+                    AND EXISTS (SELECT 1 FROM public.ent_public_cours_jour($1, $3, co.id, NULL, $4))
                   GROUP BY co.matiere_id, mt.libelle
                   ORDER BY mt.libelle, co.matiere_id",
             )
             .bind(etab)
             .bind(cp.annee_id)
-            .bind(cp.classe_id)
             .bind(cp.fin)
             .bind(eleve)
             .fetch_all(&mut **tx)
@@ -958,6 +984,20 @@ mod tests {
     }
 
     #[test]
+    fn niveau_bac_pro_et_cap_comme_mots() {
+        // « pro » ou « cap » dans un autre mot du libellé ne sortent pas la classe du contrôle.
+        assert_eq!(niveau_bac("X", "Terminale générale – approfondissement"), Some("terminale"));
+        assert_eq!(niveau_bac("X", "Première – parcours projet"), Some("premiere"));
+        assert_eq!(niveau_bac("", "1re capacitaire"), Some("premiere"));
+        // Voie professionnelle et CAP, par le mot ou par le code : toujours exclus.
+        assert_eq!(niveau_bac("X", "Première professionnelle"), None);
+        assert_eq!(niveau_bac("X", "Terminale pro"), None);
+        assert_eq!(niveau_bac("X", "Terminale CAP"), None);
+        assert_eq!(niveau_bac("1PRO", "Première"), None);
+        assert_eq!(niveau_bac("TCAP", "Terminale"), None);
+    }
+
+    #[test]
     fn fenetre_de_relance() {
         let arret = Some(d(2032, 3, 20));
         // Saisie : jamais à relancer.
@@ -990,7 +1030,7 @@ mod tests {
             "Trimestre 2",
             d(2032, 3, 20),
         );
-        assert_eq!(objet, "Moyenne de Allemand de Léa Martin : Trimestre 2");
+        assert_eq!(objet, "Moyenne en Allemand de Léa Martin : Trimestre 2");
         assert!(message.starts_with("Bonjour M. Dupont,"));
         assert!(message.contains("suit l'enseignement « Allemand » auprès du CNED."));
         assert!(message.contains("20/03/2032"));

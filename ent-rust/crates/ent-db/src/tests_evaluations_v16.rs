@@ -485,3 +485,221 @@ async fn v16_controle_bac_moyennes_annuelles_manquantes_dispense_externe_remplac
     let r = ent.eva_v16_controle_bac_for_actor(w.etab, w.prof, PROF, jour, w.t2, w.classe_a).await.unwrap();
     assert!(r.applicable && r.manques.len() == 2, "français de b et maths de c (l'allemand est saisi) : {r:?}");
 }
+
+// ───────────────────────── Correctifs de la contre-revue (C1 à C3) ─────────────────────────
+
+async fn prof_du_cours(ent: &PgEnt, w: &W, cours: Uuid) -> Uuid {
+    sqlx::query_scalar(
+        "SELECT prof_user_id FROM ent_service_enseignement WHERE etablissement_id = $1 AND cours_id = $2 LIMIT 1",
+    )
+    .bind(w.etab)
+    .bind(cours)
+    .fetch_one(ent.pool_verif())
+    .await
+    .unwrap()
+}
+
+async fn dispense(
+    ent: &PgEnt,
+    w: &W,
+    eleve: Uuid,
+    matiere: Option<Uuid>,
+    nature: &str,
+    du: NaiveDate,
+    au: Option<NaiveDate>,
+) {
+    sqlx::query(
+        "INSERT INTO eva_dispense_port (id, etablissement_id, eleve_id, matiere_id, nature, du, au, saisi_par)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
+    )
+    .bind(Uuid::new_v4())
+    .bind(w.etab)
+    .bind(eleve)
+    .bind(matiere)
+    .bind(nature)
+    .bind(du)
+    .bind(au)
+    .bind(w.direction)
+    .execute(ent.pool_verif())
+    .await
+    .unwrap();
+}
+
+/// Couples (élève, matière) listés par le contrôle, triés.
+fn paires(r: &ControleBacDto) -> Vec<(Uuid, Uuid)> {
+    let mut v: Vec<(Uuid, Uuid)> = r.manques.iter().map(|m| (m.eleve_id, m.matiere_id)).collect();
+    v.sort();
+    v
+}
+
+fn tries(mut v: Vec<(Uuid, Uuid)>) -> Vec<(Uuid, Uuid)> {
+    v.sort();
+    v
+}
+
+/// C1 (E1) : une dispense de quelques jours, avec ou sans matière, ne retire ni la matière ni l'élève du contrôle ;
+/// seule une dispense (ou une inaptitude totale) couvrant de la première à la dernière période retire la matière.
+#[tokio::test]
+async fn v16_controle_bac_dispense_courte_ne_retire_pas_la_matiere() {
+    let Some((ent, cast)) = labo().await else {
+        return eprintln!("skip: ENT_DATABASE_URL");
+    };
+    let w = monde_v1(&ent, &cast).await;
+    niveau(&ent, &w, w.classe_a, "TLE", "Terminale générale").await;
+    let (a, b, c) = (w.eleves_a[0], w.eleves_a[1], w.eleves_a[2]);
+    // a : maths et français notés ; b : maths seulement ; c : rien.
+    let ev_m = evaluation(&ent, &w, w.cours_maths, d(2031, 10, 10), "DS 1", 20.0, 1.0, Comptage::Normal, true).await;
+    let ev_f = evaluation(&ent, &w, w.cours_fr, d(2031, 10, 12), "Dissertation", 20.0, 1.0, Comptage::Normal, true).await;
+    for e in [a, b] {
+        ent.eva_v1_ecrire_resultat_for_actor(w.etab, w.prof, PROF, &note(ev_m, e, 12_000)).await.unwrap();
+    }
+    let prof_fr = prof_du_cours(&ent, &w, w.cours_fr).await;
+    ent.eva_v1_ecrire_resultat_for_actor(w.etab, prof_fr, PROF, &note(ev_f, a, 11_000)).await.unwrap();
+    // c : hospitalisé du 6 au 17 octobre, dispense « tous enseignements » ; b : dispense de français de quinze jours.
+    dispense(&ent, &w, c, None, "dispense", d(2031, 10, 6), Some(d(2031, 10, 17))).await;
+    dispense(&ent, &w, b, Some(w.francais), "dispense", d(2031, 10, 6), Some(d(2031, 10, 20))).await;
+
+    let jour = d(2032, 3, 10);
+    let r = ent.eva_v16_controle_bac_for_actor(w.etab, w.direction, DIR, jour, w.t2, w.classe_a).await.unwrap();
+    assert!(r.applicable, "{r:?}");
+    assert_eq!(
+        paires(&r),
+        tries(vec![(b, w.francais), (c, w.maths), (c, w.francais)]),
+        "les dispenses courtes ne retirent rien : {r:?}"
+    );
+
+    // Dispense de français couvrant toute l'année (sans fin) et inaptitude totale de maths jusqu'à la fin de la
+    // dernière période : les deux matières de c sortent du contrôle ; b reste listé en français.
+    dispense(&ent, &w, c, Some(w.francais), "dispense", d(2031, 9, 1), None).await;
+    dispense(&ent, &w, c, Some(w.maths), "inaptitude_totale", d(2031, 9, 1), Some(d(2032, 3, 31))).await;
+    let r = ent.eva_v16_controle_bac_for_actor(w.etab, w.direction, DIR, jour, w.t2, w.classe_a).await.unwrap();
+    assert_eq!(paires(&r), vec![(b, w.francais)], "{r:?}");
+
+    // Une dispense qui commence après le début de la première période ne couvre pas l'année.
+    dispense(&ent, &w, b, Some(w.francais), "dispense", d(2031, 9, 15), None).await;
+    let r = ent.eva_v16_controle_bac_for_actor(w.etab, w.direction, DIR, jour, w.t2, w.classe_a).await.unwrap();
+    assert_eq!(paires(&r), vec![(b, w.francais)], "{r:?}");
+}
+
+/// C2 (M2) : un élève exclu du cours de la classe, ou un cours de classe fermé avant la fin de la dernière période,
+/// ne fait plus attendre de moyenne annuelle.
+#[tokio::test]
+async fn v16_controle_bac_cours_exclu_ou_ferme_non_compte() {
+    let Some((ent, cast)) = labo().await else {
+        return eprintln!("skip: ENT_DATABASE_URL");
+    };
+    let w = monde_v1(&ent, &cast).await;
+    niveau(&ent, &w, w.classe_a, "TLE", "Terminale générale").await;
+    let (a, b, c) = (w.eleves_a[0], w.eleves_a[1], w.eleves_a[2]);
+    // Tous notés en maths ; seul a l'est en français.
+    let ev_m = evaluation(&ent, &w, w.cours_maths, d(2031, 10, 10), "DS 1", 20.0, 1.0, Comptage::Normal, true).await;
+    let ev_f = evaluation(&ent, &w, w.cours_fr, d(2031, 10, 12), "Dissertation", 20.0, 1.0, Comptage::Normal, true).await;
+    for e in [a, b, c] {
+        ent.eva_v1_ecrire_resultat_for_actor(w.etab, w.prof, PROF, &note(ev_m, e, 12_000)).await.unwrap();
+    }
+    let prof_fr = prof_du_cours(&ent, &w, w.cours_fr).await;
+    ent.eva_v1_ecrire_resultat_for_actor(w.etab, prof_fr, PROF, &note(ev_f, a, 11_000)).await.unwrap();
+
+    let jour = d(2032, 3, 10);
+    let r = ent.eva_v16_controle_bac_for_actor(w.etab, w.direction, DIR, jour, w.t2, w.classe_a).await.unwrap();
+    assert!(r.applicable, "{r:?}");
+    assert_eq!(paires(&r), tries(vec![(b, w.francais), (c, w.francais)]), "{r:?}");
+
+    // b est exclu du cours de français de la classe (il le suit ailleurs) : plus attendu.
+    sqlx::query(
+        "INSERT INTO ent_cours_membre (id, etablissement_id, cours_id, eleve_id, nature, motif_code, du)
+         VALUES ($1, $2, $3, $4, 'exclusion', 'scolarite_partagee', '2031-09-01')",
+    )
+    .bind(Uuid::new_v4())
+    .bind(w.etab)
+    .bind(w.cours_fr)
+    .bind(b)
+    .execute(ent.pool_verif())
+    .await
+    .unwrap();
+    let r = ent.eva_v16_controle_bac_for_actor(w.etab, w.direction, DIR, jour, w.t2, w.classe_a).await.unwrap();
+    assert_eq!(paires(&r), vec![(c, w.francais)], "b exclu du cours : {r:?}");
+
+    // Le cours de français de la classe est fermé fin janvier : il n'est plus attendu de personne.
+    sqlx::query("UPDATE ent_cours SET ferme_le = '2032-01-31' WHERE etablissement_id = $1 AND id = $2")
+        .bind(w.etab)
+        .bind(w.cours_fr)
+        .execute(ent.pool_verif())
+        .await
+        .unwrap();
+    let r = ent.eva_v16_controle_bac_for_actor(w.etab, w.direction, DIR, jour, w.t2, w.classe_a).await.unwrap();
+    assert!(r.manques.is_empty(), "cours fermé : {r:?}");
+    assert_eq!(r.sans_remplacement, 0);
+}
+
+/// Met à jour le service de `w.prof` dans la classe A (`$1` établissement, `$2` professeur, `$3` classe).
+async fn maj_service_pp(ent: &PgEnt, w: &W, sql: &str) {
+    sqlx::query(sql)
+        .bind(w.etab)
+        .bind(w.prof)
+        .bind(w.classe_a)
+        .execute(ent.pool_verif())
+        .await
+        .unwrap_or_else(|e| panic!("{sql} : {e}"));
+}
+
+/// C3 (M3) : le professeur principal n'accède au contrôle que si son service est ouvert ce jour-là : un service échu
+/// (`au` passé), pas encore commencé (`du` à venir) ou annulé est refusé.
+#[tokio::test]
+async fn v16_controle_bac_pp_service_annule_ou_echu_refuse() {
+    let Some((ent, cast)) = labo().await else {
+        return eprintln!("skip: ENT_DATABASE_URL");
+    };
+    let w = monde_v1(&ent, &cast).await;
+    niveau(&ent, &w, w.classe_a, "TLE", "Terminale générale").await;
+    let jour = d(2032, 3, 10);
+    maj_service_pp(
+        &ent,
+        &w,
+        "UPDATE ent_service_enseignement SET professeur_principal = true
+          WHERE etablissement_id = $1 AND prof_user_id = $2 AND classe_id = $3",
+    )
+    .await;
+    assert!(ent.eva_v16_controle_bac_for_actor(w.etab, w.prof, PROF, jour, w.t2, w.classe_a).await.is_ok());
+
+    // Service échu la veille : refusé.
+    maj_service_pp(
+        &ent,
+        &w,
+        "UPDATE ent_service_enseignement SET au = '2032-03-09'
+          WHERE etablissement_id = $1 AND prof_user_id = $2 AND classe_id = $3",
+    )
+    .await;
+    let e = ent.eva_v16_controle_bac_for_actor(w.etab, w.prof, PROF, jour, w.t2, w.classe_a).await.unwrap_err();
+    assert!(matches!(e, EntDbError::Forbidden), "service échu : {e:?}");
+
+    // Service qui ne commence que le lendemain : refusé.
+    maj_service_pp(
+        &ent,
+        &w,
+        "UPDATE ent_service_enseignement SET au = NULL, du = '2032-03-11'
+          WHERE etablissement_id = $1 AND prof_user_id = $2 AND classe_id = $3",
+    )
+    .await;
+    let e = ent.eva_v16_controle_bac_for_actor(w.etab, w.prof, PROF, jour, w.t2, w.classe_a).await.unwrap_err();
+    assert!(matches!(e, EntDbError::Forbidden), "service à venir : {e:?}");
+
+    // Dates rétablies : le professeur principal lit de nouveau ; puis service annulé : refusé.
+    maj_service_pp(
+        &ent,
+        &w,
+        "UPDATE ent_service_enseignement SET du = NULL
+          WHERE etablissement_id = $1 AND prof_user_id = $2 AND classe_id = $3",
+    )
+    .await;
+    assert!(ent.eva_v16_controle_bac_for_actor(w.etab, w.prof, PROF, jour, w.t2, w.classe_a).await.is_ok());
+    maj_service_pp(
+        &ent,
+        &w,
+        "UPDATE ent_service_enseignement SET etat = 'annule'
+          WHERE etablissement_id = $1 AND prof_user_id = $2 AND classe_id = $3",
+    )
+    .await;
+    let e = ent.eva_v16_controle_bac_for_actor(w.etab, w.prof, PROF, jour, w.t2, w.classe_a).await.unwrap_err();
+    assert!(matches!(e, EntDbError::Forbidden), "service annulé : {e:?}");
+}
