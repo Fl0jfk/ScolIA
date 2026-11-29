@@ -6,6 +6,45 @@ Légende des étapes d'un socle (D-021) : C = conception Opus, Pe = passe person
 
 ---
 
+## 2026-11-29 (dimanche soir, 18 h 45 Paris) — point du jour
+
+**Sur ENT, validé par la CI.** ENT = **06333a59**, CI verte (run 756). **Rien n'a été versé depuis vendredi soir** (27-11, 23 h 58 Paris).
+
+**Prêt mais pas encore sur ENT** : **32 PR de lot ouvertes vers ENT** (165 à 196), toutes en brouillon sauf la 166. Quatorze sont nouvelles depuis hier soir.
+- **Déjà listées hier** (165 à 182) : RGPD G3b + G4 et suites (165, 169), G5 et complément (166, 171), deuxième personne fondée sur la personne physique (170, 172, 174), parité mobile (173), faibles (167, 168), socle 21 (175 à 182).
+- **Nouvelles** :
+  - socle 21 : 183 V16 (enseignements externes, contrôle du bac, 709), 188 V15 (secrétariat des bulletins, 717-718) ;
+  - internat : 184 I5 (sécurité de nuit, PPMS, 710), 187 I8 (rentrée et installation, 711-712) ;
+  - socle 20 : 186 C10 (exercices à correction automatique, 713) ;
+  - socle 27 : 185 G9 (questionnaire pré-rempli, AIPD assistée, rapport annuel, 715) ;
+  - correctifs urgents : 189 discipline D0 (714, 719), 190 santé S0 (720), 191 inclusion IN0 (722) ;
+  - **socle 13, discipline** : 192 D1 (brique et incidents, 2262-2263), 193 D2 (punitions et retenues, 2264), 194 D3 (procédure et sanctions, 2265, 2275), 195 D4 (exécution des sanctions, 2266, 2276), 196 D7 (effacement, gel, archives, 2269).
+- **Contre-revues** : écrites pour les PR 165 à 189 par le fil « Contre-revoir les PR ouvertes ». Correctifs poussés sur 165, 166 et 175 à 185, CI verte sur toutes. Correctifs de 169, 171 et 173 prêts, tests locaux verts, **en attente de ton accord** depuis 10 h 31. 187, 188 et 189 sont laissées à leurs fils. Aucune contre-revue de 190 à 196 pour l'instant. Les rapports ne sont pas encore rangés sur ent-mc0hoe.
+
+**En cours** : socle 13, **lot D5** (conseil de discipline en EPLE, migration 2267) : crate pure et migration écrites, routes et droits en cours ; PR empilée sur D7 à venir.
+
+**Conçu mais pas codé** (file) : D6 et la suite de la discipline ; le reste des socles déjà ouverts. La file écrite sur ent-mc0hoe n'a pas été mise à jour depuis le 26.
+
+**Tableau d'avancement** : socle 13 (discipline) ouvert en une journée, D0 à D4 et D7 en PR. Socles 34 (santé) et 35 (inclusion) entamés par leurs correctifs urgents. Socle 21 (évaluations) : onze lots en PR. Internat : I5 et I8 en PR. Rien de tout cela n'est sur ENT.
+
+**Décisions attendues de Florian**
+- **Les 32 PR ouvertes** : les relire, ou laisser le coordinateur verser celles dont la contre-revue est faite. Plus la pile grandit, plus la chaîne sera longue à fusionner (migrations 701 à 723 et 2262 à 2276 à ordonner).
+- **Accord sur les correctifs des PR 169, 171 et 173** (carte dans le fil « Contre-revoir les PR ouvertes »).
+- Les PR 158 (G3a, déjà versé) et 102 (internat I2, brouillon du 18-11) sont toujours ouvertes.
+
+**À fournir par Florian plus tard** (`A_FOURNIR_PAR_FLORIAN.md`)
+- **Bientôt** : vers le **5 décembre**, je te donnerai la liste exacte pour ScolIA chez Scaleway avant Noël (F-08). Rien à faire avant.
+- **F-09** : comptes développeur Apple et Google Play, **avant mars 2027**.
+- Exports anonymisés Charlemagne et SIECLE (F-01 à F-07) : au moment de la reprise, pas urgent.
+
+**Ce qui a coincé**
+- **Limite d'usage atteinte** cette nuit vers 1 h 10 (Paris), levée vers 10 h : les fils se sont arrêtés pendant ce temps. La semaine a été remise à zéro ce matin à 10 h.
+- **Relevés du quota** toujours impossibles (app Claude fermée sur ton ordinateur) : aucun relevé depuis vendredi 13 h.
+- **Rythme** : beaucoup plus de lots codés que versés ; la règle « au plus deux fils qui codent » et le versement après contre-revue ne suivent plus.
+- PR 191 : CI rouge une fois sur la garde « jour UTC interdit », corrigée.
+
+---
+
 ## 2026-11-28 (samedi soir, 18 h 45 Paris) — point du jour
 
 **Sur ENT, validé par la CI.** ENT = **06333a59**, CI verte (run 756, cinq jobs dont Android et iOS). Rien n'a été versé aujourd'hui. Hier soir, après le point, trois paliers du socle 11 et un correctif de la CI :
