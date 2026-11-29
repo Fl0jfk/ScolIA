@@ -199,6 +199,9 @@ pub enum Action {
     /// (DIS-230 à DIS-234, DIS-237). Les membres d'un suivi y écrivent sans ce droit ; le texte « CPE » reste lu par
     /// son auteur et les CPE (la direction sur motif tracé).
     DisciplineSuiviGerer,
+    /// Socle 13, lot D9 : ouvrir et conduire les situations de harcèlement (DIS-251 à DIS-258). Les référents
+    /// désignés sur une situation y agissent par leur désignation, sans ce droit ; personne d'autre ne la lit (R-DS23).
+    DisciplineHarcelementGerer,
     /// Consulter le journal d'audit de l'établissement (dont les consultations sensibles).
     AuditLire,
     // ── R2 (D-017) : domaines de gestion — actions d'établissement entier ──
@@ -752,7 +755,7 @@ pub enum Portee {
 }
 
 impl Action {
-    pub const TOUTES: [Action; 305] = [
+    pub const TOUTES: [Action; 306] = [
         Action::NotesLire,
         Action::NotesSaisir,
         Action::CompetencesEvaluer,
@@ -1089,6 +1092,8 @@ impl Action {
         Action::DisciplineRecoursGerer,
         // Socle 13, lot D8 (suivi éducatif, mesures).
         Action::DisciplineSuiviGerer,
+        // Socle 13, lot D9 (harcèlement).
+        Action::DisciplineHarcelementGerer,
     ];
 
     pub fn code(self) -> &'static str {
@@ -1175,6 +1180,7 @@ impl Action {
             Self::DisciplineConseilGerer => "discipline.conseil.gerer",
             Self::DisciplineRecoursGerer => "discipline.recours.gerer",
             Self::DisciplineSuiviGerer => "discipline.suivi.gerer",
+            Self::DisciplineHarcelementGerer => "discipline.harcelement.gerer",
             Self::AuditLire => "audit.lire",
             Self::FacturationGerer => "facturation.gerer",
             Self::FacturationLire => "facturation.lire",
@@ -1486,6 +1492,7 @@ impl Action {
             Self::DisciplineConseilGerer => "Conseil de discipline : membres, séances, convocations, votes et procès-verbal",
             Self::DisciplineRecoursGerer => "Recours contre une sanction : enregistrement, issue, dossier d'appel",
             Self::DisciplineSuiviGerer => "Suivis éducatifs et mesures éducatives (ouvrir, équipe, entrées, bilan)",
+            Self::DisciplineHarcelementGerer => "Situations de harcèlement : ouvrir, référents, étapes, éloignements, transmissions",
             Self::AuditLire => "Consulter le journal d'audit et des consultations sensibles",
             Self::FacturationGerer => "Facturation : créer, émettre, encaisser",
             Self::FacturationLire => "Facturation : consulter sans émettre",
@@ -1779,7 +1786,8 @@ impl Action {
             | Self::DisciplineDossierExtraire
             | Self::DisciplineConseilGerer
             | Self::DisciplineRecoursGerer
-            | Self::DisciplineSuiviGerer => {
+            | Self::DisciplineSuiviGerer
+            | Self::DisciplineHarcelementGerer => {
                 &[Portee::Etablissement]
             }
             Self::RolesGerer
@@ -2432,6 +2440,10 @@ pub fn modele_par_defaut(role: Role) -> Vec<(Action, Portee)> {
     // professeur principal ou un référent les reçoit par un rôle paramétrable (D-017) ou siège dans l'équipe du suivi.
     if matches!(role, Role::Admin | Role::Direction | Role::Cpe) {
         d.push(etab(DisciplineSuiviGerer));
+    }
+    // Lot D9 : la direction seule par défaut ; les référents agissent par leur désignation sur la situation (R-DS23).
+    if matches!(role, Role::Admin | Role::Direction) {
+        d.push(etab(DisciplineHarcelementGerer));
     }
     if role.can_declarer_incident() {
         d.push(etab(IncidentsDeclarer));
@@ -4508,8 +4520,9 @@ mod f1_droits_fins {
         // `cahier.exporter`) sont ajoutés après eux.
         // Socle 13, lot D0 : deux droits de la discipline ajoutés en fin de catalogue après eux ; puis cinq du lot D1,
         // puis un du lot D2.
-        // puis trois du lot D3, puis deux du lot D4, puis trois du lot D7, puis deux du lot D5, puis un du lot D8.
-        let fin = Action::TOUTES.len() - 17;
+        // puis trois du lot D3, puis deux du lot D4, puis trois du lot D7, puis deux du lot D5, puis un du lot D8, puis un du lot D9.
+        let fin = Action::TOUTES.len() - 18;
+        assert_eq!(Action::TOUTES[fin + 17], Action::DisciplineHarcelementGerer);
         assert_eq!(Action::TOUTES[fin + 16], Action::DisciplineSuiviGerer);
         assert_eq!(Action::TOUTES[fin + 14], Action::DisciplineConseilGerer);
         assert_eq!(Action::TOUTES[fin + 15], Action::DisciplineRecoursGerer);

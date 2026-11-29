@@ -16,6 +16,7 @@ pub mod educatif;
 pub mod effacement;
 pub mod evenements;
 pub mod execution;
+pub mod harcelement;
 pub mod projections;
 pub mod procedures;
 pub mod punitions;
@@ -39,4 +40,6 @@ pub use vocab::{
     QualiteAudition, QualiteMembre,
     EtatCasCommission, EtatMesure, EtatSeanceCommission, MotifCommission, MotifSuivi, NatureEntreeSuivi, NatureMesure,
     OrigineMesure, QualiteCommission, VisibiliteSuivi, MotifLectureConfidentielle, SignataireEngagement,
+    CadreSignalement, DestinataireTransmission, EtapeSituation, EtatSignalement, EtatSituation, IssueSituation,
+    LienSituation, NatureSituation, PorteeEloignement, RoleSituation, SourceSignalement, TypeProtection,
 };

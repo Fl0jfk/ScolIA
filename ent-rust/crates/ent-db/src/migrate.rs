@@ -664,6 +664,7 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // éducatives, commission éducative (membres, séances, cas, requalification de l'ancienne commission) ; huit
     // tables sous RLS ; listes du compteur et du journal élargies (`NOT VALID`). `MIGRATION_TAG` inchangé.
     m!("2270_dis_d8_suivi_commission"),
+    m!("2271_dis_d9_harcelement"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un

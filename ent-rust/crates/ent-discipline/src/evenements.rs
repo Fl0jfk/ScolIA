@@ -228,6 +228,25 @@ pub const COMMISSION_TENUE: &str = "discipline.commission_tenue";
 /// Dossier de l'ancienne commission « vie scolaire » requalifié (DV-10), sans reprendre de sanction ni de points.
 pub const ANCIEN_DOSSIER_REQUALIFIE: &str = "discipline.ancien_dossier_requalifie";
 
+// Lot D9 : harcèlement (§22). Charges sans nom ni récit ; destinataires : référents (8) et, pour une transmission, 36.
+/// Signalement reçu (recueil R470-1) : accusé de réception, rien d'autre.
+pub const SITUATION_SIGNALEE: &str = "discipline.situation_signalee";
+/// Situation ouverte.
+pub const SITUATION_OUVERTE: &str = "discipline.situation_ouverte";
+/// Étape du protocole faite.
+pub const SITUATION_ETAPE: &str = "discipline.situation_etape";
+/// Faits établis : la tâche « engager contre chaque auteur » s'ouvre (R-DS36).
+pub const SITUATION_FAITS_ETABLIS: &str = "discipline.situation_faits_etablis";
+/// Éloignement posé ou levé, publié sans motif aux socles 5, 10, 16, 41, 42.
+pub const ELOIGNEMENT_POSE: &str = "discipline.eloignement_pose";
+pub const ELOIGNEMENT_LEVE: &str = "discipline.eloignement_leve";
+/// Mesure de protection de l'élève cible.
+pub const PROTECTION_POSEE: &str = "discipline.protection_posee";
+/// Transmission tracée (information préoccupante, procureur) : jamais envoyée par ScolIA.
+pub const SITUATION_TRANSMISE: &str = "discipline.situation_transmise";
+/// Situation close.
+pub const SITUATION_CLOSE: &str = "discipline.situation_close";
+
 /// Événements de l'ancienne génération S2-4 (`vs.*`), désormais consommés par la chronologie (DV-21).
 pub mod vs {
     pub const PUNITION_DONNEE: &str = "vs.punition_donnee";
@@ -307,7 +326,9 @@ mod tests {
                   RECOURS_FORME, DOSSIER_MEMBRE_CONSULTE, CONSEIL_AVIS,
                   SUIVI_OUVERT, SUIVI_ENTREE, ENGAGEMENT_SIGNE, SUIVI_CLOS, MESURE_PREVUE, MESURE_TERMINEE,
                   COMMISSION_PROPOSEE, COMMISSION_SAISIE, COMMISSION_PLANIFIEE, COMMISSION_INVITATION,
-                  COMMISSION_CAS_EXAMINE, COMMISSION_TENUE, ANCIEN_DOSSIER_REQUALIFIE] {
+                  COMMISSION_CAS_EXAMINE, COMMISSION_TENUE, ANCIEN_DOSSIER_REQUALIFIE,
+                  SITUATION_SIGNALEE, SITUATION_OUVERTE, SITUATION_ETAPE, SITUATION_FAITS_ETABLIS, ELOIGNEMENT_POSE,
+                  ELOIGNEMENT_LEVE, PROTECTION_POSEE, SITUATION_TRANSMISE, SITUATION_CLOSE] {
             assert_eq!(titre_chronologie(t), None, "{t}");
         }
         assert!(titre_chronologie(SANCTION_REFORMEE).is_some());

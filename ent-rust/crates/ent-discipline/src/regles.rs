@@ -176,6 +176,21 @@ pub enum Refus {
     CommissionIncomplete,
     CasEnAttente,
     DejaRequalifie,
+    // Lot D9 : harcèlement.
+    SignalementsTropNombreux,
+    SignalementDejaTraite,
+    SituationClose,
+    NonReferent,
+    PersonneDejaDesignee,
+    EloignementSoiMeme,
+    EloignementDejaPose,
+    AccordCibleRequis,
+    FaitsDejaEtablis,
+    FaitsNonEtablis,
+    EngagementsDus,
+    PasUnAuteur,
+    NonInformationNonMotivee,
+    ReferentRequis,
 }
 
 impl Refus {
@@ -315,6 +330,20 @@ impl Refus {
             Self::CommissionIncomplete => "la commission réunit au moins son président, un personnel et un parent",
             Self::CasEnAttente => "un cas de la séance n'est pas encore examiné",
             Self::DejaRequalifie => "ce dossier de l'ancienne commission est déjà requalifié",
+            Self::SignalementsTropNombreux => "trop de signalements envoyés en peu de temps ; la vie scolaire reste joignable",
+            Self::SignalementDejaTraite => "ce signalement est déjà traité",
+            Self::SituationClose => "la situation est close",
+            Self::NonReferent => "réservé aux référents de la situation et à la direction",
+            Self::PersonneDejaDesignee => "cet élève a déjà ce rôle dans la situation",
+            Self::EloignementSoiMeme => "un éloignement concerne deux élèves différents",
+            Self::EloignementDejaPose => "un éloignement de cette portée est déjà en cours entre ces élèves",
+            Self::AccordCibleRequis => "une mesure qui contraint l'élève cible exige son accord ou celui de sa famille",
+            Self::FaitsDejaEtablis => "les faits de cette situation sont déjà établis",
+            Self::FaitsNonEtablis => "les faits ne sont pas établis",
+            Self::EngagementsDus => "une suite disciplinaire reste à engager contre un auteur",
+            Self::PasUnAuteur => "cet élève n'est pas auteur présumé dans la situation",
+            Self::NonInformationNonMotivee => "ne pas informer la famille exige un motif de la direction",
+            Self::ReferentRequis => "une situation garde au moins un référent",
         }
     }
 }

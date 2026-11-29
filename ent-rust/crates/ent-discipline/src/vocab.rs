@@ -1092,3 +1092,159 @@ liste_fermee! {
         Representant => "representant", "Un représentant légal";
     }
 }
+
+// ── Lot D9 : harcèlement (§14, §19.9, §32 ; R-DS23, R-DS36 à R-DS39) ──────────────────────────────────────────
+
+liste_fermee! {
+    /// D'où vient un signalement (recueil R470-1, DIS-250, DIS-294).
+    SourceSignalement {
+        Eleve => "eleve", "Un élève";
+        Famille => "famille", "Une famille";
+        Personnel => "personnel", "Un personnel";
+        Temoin => "temoin", "Un témoin";
+        Messagerie => "messagerie", "Un message signalé";
+        Questionnaire => "questionnaire", "Un questionnaire";
+        Telephone3018 => "telephone_3018", "Information du 3018";
+        Autre => "autre", "Autre";
+    }
+}
+
+liste_fermee! {
+    /// Nature d'une situation (§14 ; RG-38 : menaces, intimidation, sexisme compris).
+    NatureSituation {
+        Harcelement => "harcelement", "Harcèlement";
+        Cyberharcelement => "cyberharcelement", "Cyberharcèlement";
+        ViolenceSexisteSexuelle => "violence_sexiste_sexuelle", "Violence sexiste ou sexuelle";
+        Menace => "menace", "Menace";
+        Intimidation => "intimidation", "Intimidation";
+        Sexisme => "sexisme", "Agissement sexiste";
+        Autre => "autre", "Autre atteinte";
+    }
+}
+
+impl NatureSituation {
+    /// Catégorie sensible (CD-58) : accès encore plus restreint (direction et référents désignés seulement).
+    pub fn sensible(self) -> bool {
+        matches!(self, NatureSituation::ViolenceSexisteSexuelle)
+    }
+}
+
+liste_fermee! {
+    /// Lieu ou cadre des faits signalés (R470-1 : dispositif propre à l'internat et aux voyages avec nuitées).
+    CadreSignalement {
+        Etablissement => "etablissement", "Dans l'établissement";
+        Internat => "internat", "À l'internat";
+        VoyageNuitee => "voyage_nuitee", "Pendant un voyage avec nuitée";
+        EnLigne => "en_ligne", "En ligne";
+        Trajet => "trajet", "Sur le trajet";
+        Autre => "autre", "Ailleurs";
+    }
+}
+
+liste_fermee! {
+    /// État d'un signalement reçu.
+    EtatSignalement {
+        Recu => "recu", "Reçu";
+        Rattache => "rattache", "Pris en charge";
+        NonFonde => "non_fonde", "Non fondé";
+    }
+}
+
+liste_fermee! {
+    /// État d'une situation (§25).
+    EtatSituation {
+        Signalee => "signalee", "Signalée";
+        Evaluation => "evaluation", "En évaluation";
+        PriseEnCharge => "prise_en_charge", "Prise en charge";
+        Suivi => "suivi", "En suivi";
+        Close => "close", "Close";
+    }
+}
+
+liste_fermee! {
+    /// Issue d'une situation close (DIS-258).
+    IssueSituation {
+        Resolue => "resolue", "Résolue";
+        Transmise => "transmise", "Transmise";
+        NonConfirmee => "non_confirmee", "Non confirmée";
+    }
+}
+
+liste_fermee! {
+    /// Rôle d'un élève dans une situation (CD-57 : un élève peut tenir deux rôles).
+    RoleSituation {
+        Cible => "cible", "Élève cible";
+        AuteurPresume => "auteur_presume", "Auteur présumé";
+        Temoin => "temoin", "Témoin";
+    }
+}
+
+liste_fermee! {
+    /// Étapes du protocole (pHARe préréglé, DIS-253).
+    EtapeSituation {
+        AccueilCible => "accueil_cible", "Entretien de l'élève cible";
+        Evaluation => "evaluation", "Évaluation de la situation";
+        EntretienAuteur => "entretien_auteur", "Entretien des auteurs";
+        InformationFamilleCible => "information_famille_cible", "Information de la famille de l'élève cible";
+        InformationFamilleAuteur => "information_famille_auteur", "Information des familles des auteurs";
+        MesureProtection => "mesure_protection", "Mesures de protection";
+        PointSuivi => "point_suivi", "Point de suivi";
+        Transmission => "transmission", "Transmission";
+        Cloture => "cloture", "Clôture";
+    }
+}
+
+liste_fermee! {
+    /// Portée d'un éloignement (DIS-254, R-DS39 pour la messagerie et les espaces partagés).
+    PorteeEloignement {
+        Classe => "classe", "Classe";
+        Groupe => "groupe", "Groupes";
+        Cantine => "cantine", "Cantine";
+        Sortie => "sortie", "Sorties et voyages";
+        Chambre => "chambre", "Chambre d'internat";
+        Transport => "transport", "Transport";
+        Messagerie => "messagerie", "Messagerie";
+        EspacesPartages => "espaces_partages", "Espaces partagés";
+        Tout => "tout", "Partout";
+    }
+}
+
+impl PorteeEloignement {
+    /// Portée numérique, appliquée par la messagerie (socle 16) sans explication à l'auteur (R-DS39).
+    pub fn numerique(self) -> bool {
+        matches!(self, PorteeEloignement::Messagerie | PorteeEloignement::EspacesPartages | PorteeEloignement::Tout)
+    }
+}
+
+liste_fermee! {
+    /// Mesure de protection de l'élève cible (DIS-308).
+    TypeProtection {
+        AdulteReferent => "adulte_referent", "Adulte référent";
+        LieuRefuge => "lieu_refuge", "Lieu refuge";
+        AmenagementHoraires => "amenagement_horaires", "Aménagement des horaires";
+        Autre => "autre", "Autre mesure";
+    }
+}
+
+impl TypeProtection {
+    /// La mesure contraint-elle l'élève cible (R-DS38 : on ne déplace pas la victime sans son accord) ?
+    pub fn contraint_la_cible(self) -> bool {
+        matches!(self, TypeProtection::AmenagementHoraires)
+    }
+}
+
+liste_fermee! {
+    /// Destinataire d'une transmission (DIS-256), jamais envoyée par ScolIA lui-même.
+    DestinataireTransmission {
+        InformationPreoccupante => "information_preoccupante", "Information préoccupante (CRIP)";
+        Procureur => "procureur", "Avis au procureur de la République";
+    }
+}
+
+liste_fermee! {
+    /// Lien d'une situation vers une suite disciplinaire (DIS-257).
+    LienSituation {
+        Incident => "incident", "Incident";
+        Procedure => "procedure", "Procédure disciplinaire";
+    }
+}

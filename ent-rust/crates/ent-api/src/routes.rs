@@ -895,6 +895,7 @@ pub fn router() -> Router<AppState> {
     // Socle 13, lot D5 : conseil de discipline (composition, séances, votes, PV) et recours.
     let r = r.merge(crate::discipline_d5::routes());
     let r = r.merge(crate::discipline_d8::routes());
+    let r = r.merge(crate::discipline_d9::routes());
     let r = r.merge(crate::espaces::routes());
     let r = r.merge(crate::assiduite_verification::routes());
     let r = r.merge(crate::assiduite_tableau::routes());
