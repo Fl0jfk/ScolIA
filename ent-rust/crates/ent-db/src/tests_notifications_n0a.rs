@@ -19,12 +19,12 @@ async fn labo() -> Option<(PgEnt, LaboCast, sqlx::PgPool)> {
     Some((ent, cast, pool))
 }
 
-/// Prononce une sanction « retenue » pour Léa (CPE) et rend son identifiant.
+/// Inscrit une sanction « retenue » pour Léa par le chemin interne (reprise) et rend son
+/// identifiant. Depuis le socle 13 D0, l'action publique exige une procédure décidée.
 async fn sanction_lea(ent: &PgEnt, cast: &LaboCast) -> Uuid {
     let types = ent.list_sanction_types(cast.etablissement_id).await.expect("types");
     let retenue = types.iter().find(|t| t.code == "retenue").expect("retenue");
-    ent.prononcer_sanction_for_actor(
-        Role::Cpe.as_str(),
+    ent.prononcer_sanction(
         domain_eleve::PrononcerSanction {
             etablissement_id: cast.etablissement_id,
             eleve_id: cast.eleve_lea_id,
@@ -42,10 +42,11 @@ async fn sanction_lea(ent: &PgEnt, cast: &LaboCast) -> Uuid {
     .id
 }
 
-/// (a) + (b) : le SMS de sanction est neutre et l'événement `sms.envoye` ne porte ni numéro
-/// ni texte ; (a) idem pour `mail.envoye` (ni adresse, ni objet).
+/// (a) + (b) : socle 13 D0, une sanction ne déclenche plus aucun SMS (l'information passe
+/// par la procédure) ; s'il en restait un, il serait neutre et `sms.envoye` ne porterait ni
+/// numéro ni texte ; (a) idem pour `mail.envoye` (ni adresse, ni objet).
 #[tokio::test]
-async fn n0a_sms_sanction_neutre_et_evenements_sans_coordonnees() {
+async fn n0a_sanction_sans_sms_et_evenements_sans_coordonnees() {
     let Some((ent, cast, pool)) = labo().await else {
         eprintln!("skip: ENT_DATABASE_URL");
         return;
@@ -69,7 +70,7 @@ async fn n0a_sms_sanction_neutre_et_evenements_sans_coordonnees() {
     .fetch_all(&pool)
     .await
     .expect("sms");
-    assert!(!sms.is_empty(), "la sanction doit produire au moins un SMS famille");
+    assert!(sms.is_empty(), "D0 : une sanction ne produit plus de SMS famille : {sms:?}");
     for (id, tel, corps) in &sms {
         assert!(corps.starts_with("Vie scolaire : une information concernant "), "{corps}");
         assert!(corps.ends_with("vous attend sur ScolIA."), "{corps}");

@@ -12,7 +12,8 @@ use axum::{Json, Router};
 use chrono::{NaiveDate, NaiveTime};
 use ent_db::{
     DeclarationAbsence, DeclarerAbsence, DecompteMois, DemiJourneeEleve, DonnerPunition,
-    EffacementRapport, EngagerProcedure, ModeEffacement, PgEnt, ProcedureDisciplinaire, Punition,
+    EffacementInscrit, EffacementRapport, EngagerProcedure, ModeEffacement, PgEnt,
+    ProcedureDisciplinaire, Punition, TypeARequalifier,
     PunitionType, RegleAssiduite, RelanceAppel, SignalementAssiduite, TableauJour,
     VerificationAppels,
 };
@@ -59,6 +60,12 @@ pub fn routes() -> Router<AppState> {
         .route("/vs/procedures/{id}/convoquer", post(convoquer))
         .route("/vs/procedures/{id}/decider", post(decider_procedure))
         .route("/vs/procedures/{id}/classer", post(classer_procedure))
+        // Socle 13, lot D0 : information préalable (droit de se taire), sanction prononcée par la décision,
+        // file de requalification des types, registre des effacements.
+        .route("/vs/procedures/{id}/information", get(lire_information).post(informer))
+        .route("/vs/procedures/{id}/sanction", post(prononcer_sanction_decidee))
+        .route("/vs/sanction-types/a-requalifier", get(types_a_requalifier))
+        .route("/vs/effacements", get(registre_effacements))
 }
 
 fn ent(state: &AppState) -> &PgEnt {
@@ -514,7 +521,8 @@ async fn definir_effacement(
         ("jamais", _) => ModeEffacement::Jamais,
         _ => return Err((StatusCode::BAD_REQUEST, "mode d'effacement invalide".into())),
     };
-    ent(&state)
+    // Socle 13, lot D0 (DV-02, DV-03) : les délais de R511-13 IV ne se paramètrent plus (410 après le contrôle du droit).
+    match ent(&state)
         .definir_regle_effacement(
             session.etablissement_id,
             session.user_id,
@@ -523,8 +531,15 @@ async fn definir_effacement(
             mode,
         )
         .await
-        .map(|_| StatusCode::NO_CONTENT)
-        .map_err(map_db)
+    {
+        Err(ent_db::EntDbError::Domain(domain_eleve::DomainError::Conflit)) => Err((
+            StatusCode::GONE,
+            "Les délais d'effacement sont ceux de l'article R511-13 IV du Code de l'éducation : ils ne se paramètrent pas."
+                .into(),
+        )),
+        Err(e) => Err(map_db(e)),
+        Ok(()) => Ok(StatusCode::NO_CONTENT),
+    }
 }
 
 async fn effacer_sanctions(
@@ -609,6 +624,10 @@ async fn observations(
 #[derive(Deserialize)]
 struct ConvocationBody {
     convocation_envoyee_le: NaiveDate,
+    /// `recommande` (pli recommandé) ou `main_propre` (remise contre signature), D511-31.
+    mode: String,
+    /// Date de première présentation du pli ou de la signature : le délai de 5 jours au moins court depuis elle.
+    remise_le: NaiveDate,
     conseil_le: NaiveDate,
 }
 
@@ -625,6 +644,8 @@ async fn convoquer(
             session.user_id,
             &session.role,
             b.convocation_envoyee_le,
+            &b.mode,
+            b.remise_le,
             b.conseil_le,
         )
         .await
@@ -667,6 +688,106 @@ async fn classer_procedure(
 ) -> Res<Json<ProcedureDisciplinaire>> {
     ent(&state)
         .classer_procedure(session.etablissement_id, id, session.user_id, &session.role)
+        .await
+        .map(Json)
+        .map_err(map_db)
+}
+
+// ─── Socle 13, lot D0 ────────────────────────────────────────────────────────
+
+#[derive(Deserialize)]
+struct InformationBody {
+    le: NaiveDate,
+}
+
+#[derive(serde::Serialize)]
+struct InformationDto {
+    texte: String,
+}
+
+async fn informer(
+    State(state): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<InformationBody>,
+) -> Res<Json<InformationDto>> {
+    ent(&state)
+        .informer_eleve_procedure(session.etablissement_id, id, session.user_id, &session.role, b.le)
+        .await
+        .map(|texte| Json(InformationDto { texte }))
+        .map_err(map_db)
+}
+
+async fn lire_information(
+    State(state): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+) -> Res<Json<InformationDto>> {
+    ent(&state)
+        .texte_information_procedure_for_actor(session.etablissement_id, id, session.user_id, &session.role)
+        .await
+        .map(|texte| Json(InformationDto { texte }))
+        .map_err(map_db)
+}
+
+#[derive(Deserialize)]
+struct SanctionDecideeBody {
+    eleve_id: Uuid,
+    type_id: Uuid,
+    motif_id: Option<Uuid>,
+    incident_id: Option<Uuid>,
+    note: Option<String>,
+    /// Exclusion temporaire : 1 à 8 jours ; aucune durée pour les autres sanctions.
+    duree_jours: Option<i32>,
+}
+
+async fn prononcer_sanction_decidee(
+    State(state): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<SanctionDecideeBody>,
+) -> Res<(StatusCode, Json<domain_eleve::Sanction>)> {
+    ent(&state)
+        .prononcer_sanction_decidee_for_actor(
+            session.user_id,
+            &session.role,
+            id,
+            domain_eleve::PrononcerSanction {
+                etablissement_id: session.etablissement_id,
+                eleve_id: b.eleve_id,
+                type_id: b.type_id,
+                motif_id: b.motif_id,
+                incident_id: b.incident_id,
+                // La date de la sanction est celle de la décision de la procédure.
+                jour: aujourdhui_local(),
+                duree_minutes: None,
+                note: b.note,
+                actor_user_id: session.user_id,
+            },
+            b.duree_jours,
+        )
+        .await
+        .map(|s| (StatusCode::CREATED, Json(s)))
+        .map_err(map_db)
+}
+
+async fn types_a_requalifier(
+    State(state): State<AppState>,
+    session: EntSession,
+) -> Res<Json<Vec<TypeARequalifier>>> {
+    ent(&state)
+        .types_sanction_a_requalifier_for_actor(session.etablissement_id, session.user_id, &session.role)
+        .await
+        .map(Json)
+        .map_err(map_db)
+}
+
+async fn registre_effacements(
+    State(state): State<AppState>,
+    session: EntSession,
+) -> Res<Json<Vec<EffacementInscrit>>> {
+    ent(&state)
+        .registre_effacements_for_actor(session.etablissement_id, session.user_id, &session.role)
         .await
         .map(Json)
         .map_err(map_db)

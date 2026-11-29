@@ -616,6 +616,12 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // échec du contrôle d'existence d'un avis (faible 3 de la contre-revue E1 passe 5). 482 à 494 sont versées et ne changent
     // pas (règle 25). Aucune fonction. `MIGRATION_TAG` inchangé.
     m!("495_msg_controle_echec_depuis"),
+    // Socle 13, lot D0 « correctifs urgents » (714 et 719, numéros attribués par le coordinateur à la place de 2260–2261 ;
+    // **fin de tableau**, règle 38) : catégorie obligatoire des types de sanction, délais de la procédure (information,
+    // convocation), durée en jours, purge des corps de SMS de sanction, gel des décisions « sanction » de la commission ;
+    // puis registre des effacements (ajout seul, RLS). Leurs fonctions portent leur `search_path`. `MIGRATION_TAG` inchangé.
+    m!("714_dis_d0_correctifs_urgents"),
+    m!("719_dis_d0_registre_effacements"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un

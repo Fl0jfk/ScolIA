@@ -10,7 +10,7 @@
 use crate::outbox::{Causalite, Publier};
 use crate::service::{EntDbError, PgEnt};
 use crate::vie_scolaire::{db, introuvable, invalide, types_vs};
-use chrono::{Datelike, Months, NaiveDate};
+use chrono::NaiveDate;
 use domain_eleve::DomainError;
 use ent_auth::{Action, Role};
 use ent_events::{AggregateKind, MetierEventDraft};
@@ -25,9 +25,8 @@ const MAX_TEXTE: usize = 2000;
 // Catégories de sanctions et règles d'effacement (pur)
 // ---------------------------------------------------------------------------
 
-/// Échelle des sanctions disciplinaires [H] (à vérifier : R511-13 du Code de
-/// l'éducation). `autre` : sanction propre à l'établissement, sans effacement
-/// automatique tant qu'une règle n'est pas paramétrée.
+/// Échelle des sanctions disciplinaires (R511-13 I) et catégorie de reprise `autre` (types repris sans catégorie,
+/// bloqués et à requalifier : socle 13, lot D0, migration 714).
 pub const CATEGORIES_SANCTION: [&str; 7] = [
     "avertissement",
     "blame",
@@ -38,40 +37,15 @@ pub const CATEGORIES_SANCTION: [&str; 7] = [
     "autre",
 ];
 
+/// Ancien paramétrage des règles d'effacement (S2-4). Socle 13, lot D0 (DV-02, DV-03) : **supprimé** ; les délais
+/// sont ceux de R511-13 IV, codés ([`crate::discipline_d0::echeance_effacement`]). Le type reste pour l'API, qui
+/// répond 410 à toute tentative de paramétrage.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(tag = "mode", content = "delai_mois", rename_all = "snake_case")]
 pub enum ModeEffacement {
-    /// Effacée à l'issue de l'année scolaire (1ᵉʳ septembre suivant le prononcé).
     FinAnneeScolaire,
-    /// Effacée N mois après le prononcé.
     DelaiMois(u32),
-    /// Jamais effacée automatiquement.
     Jamais,
-}
-
-/// Règle par défaut d'une catégorie [H : hypothèse de travail à vérifier].
-pub fn regle_effacement_defaut(categorie: &str) -> ModeEffacement {
-    match categorie {
-        "avertissement" | "blame" | "mesure_responsabilisation" => ModeEffacement::FinAnneeScolaire,
-        "exclusion_temporaire_classe" | "exclusion_temporaire_etablissement" => {
-            ModeEffacement::DelaiMois(12)
-        }
-        _ => ModeEffacement::Jamais,
-    }
-}
-
-/// Premier jour à partir duquel une sanction prononcée le `jour` est à effacer ;
-/// `None` si elle ne l'est jamais.
-pub fn date_effacement(jour: NaiveDate, mode: ModeEffacement) -> Option<NaiveDate> {
-    match mode {
-        ModeEffacement::Jamais => None,
-        ModeEffacement::DelaiMois(n) => jour.checked_add_months(Months::new(n)),
-        ModeEffacement::FinAnneeScolaire => {
-            // Année scolaire : 1ᵉʳ septembre → 31 août ; effacement le 1ᵉʳ septembre suivant.
-            let annee = if jour.month() >= 9 { jour.year() + 1 } else { jour.year() };
-            NaiveDate::from_ymd_opt(annee, 9, 1)
-        }
-    }
 }
 
 // ---------------------------------------------------------------------------
@@ -134,11 +108,17 @@ pub struct ProcedureDisciplinaire {
     pub decision: Option<String>,
     pub decision_le: Option<NaiveDate>,
     pub sanction_id: Option<Uuid>,
+    /// Socle 13, lot D0 : information préalable de l'élève (départ du délai de défense, R421-10-1).
+    pub informe_le: Option<NaiveDate>,
+    /// Socle 13, lot D0 : mode de convocation au conseil (`recommande`, `main_propre`, D511-31) et date de remise.
+    pub convocation_mode: Option<String>,
+    pub convocation_remise_le: Option<NaiveDate>,
 }
 
 const COLONNES_PROCEDURE: &str = "id, etablissement_id, eleve_id, incident_id, instance, statut, \
     faits, engagee_le, engagee_par_user_id, observations_recueillies_le, convocation_envoyee_le, \
-    conseil_le, delai_convocation_jours, decision, decision_le, sanction_id";
+    conseil_le, delai_convocation_jours, decision, decision_le, sanction_id, informe_le, convocation_mode, \
+    convocation_remise_le";
 
 #[derive(Debug, Clone)]
 pub struct EngagerProcedure {
@@ -148,7 +128,7 @@ pub struct EngagerProcedure {
     /// `chef_etablissement` ou `conseil_discipline`.
     pub instance: String,
     pub faits: String,
-    /// Délai minimal de convocation du conseil, en jours (défaut 8 [H]).
+    /// Délai minimal de convocation du conseil, en jours calendaires (défaut 8, au moins 5 : D511-31).
     pub delai_convocation_jours: Option<i32>,
 }
 
@@ -185,10 +165,6 @@ const SELECT_SIGNALEMENT: &str = "SELECT s.id, s.eleve_id, s.mois, s.demi_journe
         ) AS dossier
    FROM ent_signalement_assiduite s
    JOIN ent_eleve e ON e.id = s.eleve_id";
-
-fn aujourdhui() -> NaiveDate {
-    PgEnt::maintenant_local().date()
-}
 
 fn texte(v: &str, max: usize) -> Result<String, EntDbError> {
     let v = v.trim();
@@ -478,7 +454,8 @@ impl PgEnt {
     ) -> Result<(), EntDbError> {
         self.exiger_action_etab(etablissement_id, acteur, role, Action::DisciplineGerer)
             .await?;
-        if !CATEGORIES_SANCTION.contains(&categorie) {
+        // Socle 13, lot D0 : on requalifie VERS l'échelle (R511-13 I) ; `autre` n'est qu'une catégorie de reprise.
+        if !crate::discipline_d0::categorie_prononcable(categorie) {
             return Err(invalide());
         }
         let mut tx = TenantTx::begin(self.pool(), etablissement_id).await?;
@@ -498,71 +475,24 @@ impl PgEnt {
         Ok(())
     }
 
-    /// Règle d'effacement d'une catégorie (paramétrée, sinon défaut [H]).
-    pub async fn regle_effacement(
-        &self,
-        etablissement_id: Uuid,
-        categorie: &str,
-    ) -> Result<ModeEffacement, EntDbError> {
-        let row: Option<(String, Option<i32>)> = sqlx::query_as(
-            "SELECT mode, delai_mois FROM ent_regle_effacement
-              WHERE etablissement_id = $1 AND categorie = $2",
-        )
-        .bind(etablissement_id)
-        .bind(categorie)
-        .fetch_optional(&mut *TenantTx::begin(self.pool(), etablissement_id).await?)
-        .await
-        .map_err(db)?;
-        Ok(match row {
-            Some((m, _)) if m == "fin_annee_scolaire" => ModeEffacement::FinAnneeScolaire,
-            Some((m, Some(n))) if m == "delai_mois" && n > 0 => ModeEffacement::DelaiMois(n as u32),
-            Some((m, _)) if m == "jamais" => ModeEffacement::Jamais,
-            _ => regle_effacement_defaut(categorie),
-        })
-    }
-
-    /// Paramètre la règle d'effacement d'une catégorie. Action `discipline.gerer`.
+    /// Paramétrage des règles d'effacement : **supprimé** (socle 13, lot D0, DV-02, DV-03). Les délais de R511-13 IV
+    /// ne se paramètrent pas ; toute tentative est refusée (`Conflit`, 410 à l'API) après le contrôle du droit.
     pub async fn definir_regle_effacement(
         &self,
         etablissement_id: Uuid,
         acteur: Uuid,
         role: &str,
-        categorie: &str,
-        mode: ModeEffacement,
+        _categorie: &str,
+        _mode: ModeEffacement,
     ) -> Result<(), EntDbError> {
         self.exiger_action_etab(etablissement_id, acteur, role, Action::DisciplineGerer)
             .await?;
-        if !CATEGORIES_SANCTION.contains(&categorie) {
-            return Err(invalide());
-        }
-        let (m, delai) = match mode {
-            ModeEffacement::FinAnneeScolaire => ("fin_annee_scolaire", None),
-            ModeEffacement::DelaiMois(n) if (1..=120).contains(&n) => ("delai_mois", Some(n as i32)),
-            ModeEffacement::DelaiMois(_) => return Err(invalide()),
-            ModeEffacement::Jamais => ("jamais", None),
-        };
-        let mut tx = TenantTx::begin(self.pool(), etablissement_id).await?;
-        sqlx::query(
-            "INSERT INTO ent_regle_effacement (etablissement_id, categorie, mode, delai_mois, updated_at)
-             VALUES ($1,$2,$3,$4, now())
-             ON CONFLICT (etablissement_id, categorie) DO UPDATE
-                SET mode = EXCLUDED.mode, delai_mois = EXCLUDED.delai_mois, updated_at = now()",
-        )
-        .bind(etablissement_id)
-        .bind(categorie)
-        .bind(m)
-        .bind(delai)
-        .execute(&mut *tx)
-        .await
-        .map_err(db)?;
-        tx.commit().await?;
-        Ok(())
+        Err(EntDbError::Domain(DomainError::Conflit))
     }
 
-    /// Efface du dossier administratif les sanctions dont le délai est échu à la
-    /// date `au_jour`. Idempotent. L'effacement vide le texte libre (`note`) et
-    /// date l'opération ; la trace d'existence (type, jour) reste pour l'audit.
-    /// Appelable par une tâche planifiée (système) via [`Self::effacer_sanctions_echues`].
+    /// Efface du dossier administratif les sanctions échues à la date `au_jour` (R511-13 IV), **en profondeur**
+    /// (socle 13, lot D0 : [`Self::discipline_effacer_echues`]). Direction ; jamais à une date future (irréversible).
+    /// La tâche quotidienne passe par [`Self::discipline_effacement_tache`].
     pub async fn effacer_sanctions_echues_for_actor(
         &self,
         etablissement_id: Uuid,
@@ -572,8 +502,7 @@ impl PgEnt {
     ) -> Result<EffacementRapport, EntDbError> {
         self.exiger_action_etab(etablissement_id, acteur, role, Action::DisciplineGerer)
             .await?;
-        // L'effacement est irréversible (texte libre vidé) : jamais à une date future.
-        if au_jour > aujourdhui() {
+        if au_jour > self.aujourdhui_etablissement(etablissement_id).await? {
             return Err(invalide());
         }
         self.effacer_sanctions_echues(etablissement_id, au_jour, Some(acteur))
@@ -586,59 +515,13 @@ impl PgEnt {
         au_jour: NaiveDate,
         acteur: Option<Uuid>,
     ) -> Result<EffacementRapport, EntDbError> {
-        let mut tx = TenantTx::begin(self.pool(), etablissement_id).await?;
-        let candidates: Vec<(Uuid, Uuid, NaiveDate, String)> = sqlx::query_as(
-            "SELECT s.id, s.eleve_id, s.jour, t.categorie
-               FROM ent_sanction s
-               JOIN ent_sanction_type t
-                 ON t.id = s.type_id AND t.etablissement_id = s.etablissement_id
-              WHERE s.etablissement_id = $1 AND s.effacee_at IS NULL
-                AND t.categorie IS NOT NULL
-              ORDER BY s.jour, s.id",
-        )
-        .bind(etablissement_id)
-        .fetch_all(&mut *tx)
-        .await
-        .map_err(db)?;
-        let mut rapport = EffacementRapport {
-            examinees: candidates.len(),
-            effacees: Vec::new(),
-        };
-        for (id, eleve_id, jour, categorie) in candidates {
-            let mode = self.regle_effacement(etablissement_id, &categorie).await?;
-            let Some(due) = date_effacement(jour, mode) else {
-                continue;
-            };
-            if au_jour < due {
-                continue;
-            }
-            let mut tx = TenantTx::begin(self.pool(), etablissement_id).await.map_err(db)?;
-            let r = sqlx::query(
-                "UPDATE ent_sanction
-                    SET effacee_at = now(), effacee_motif = 'delai_reglementaire', note = NULL
-                  WHERE etablissement_id = $1 AND id = $2 AND effacee_at IS NULL",
-            )
-            .bind(etablissement_id)
-            .bind(id)
-            .execute(&mut *tx)
-            .await
-            .map_err(db)?;
-            if r.rows_affected() == 1 {
-                tx.publier(MetierEventDraft {
-                    etablissement_id,
-                    type_name: types_vs::SANCTION_EFFACEE.to_string(),
-                    aggregate: AggregateKind::Sanction,
-                    aggregate_id: id,
-                    eleve_id: Some(eleve_id),
-                    payload: json!({ "categorie": categorie, "echeance": due.to_string() }),
-                    actor_user_id: acteur.map(|a| a.to_string()),
-                })
-                .await?;
-                rapport.effacees.push(id);
-            }
-            tx.commit().await.map_err(db)?;
-        }
-        Ok(rapport)
+        let r = self
+            .discipline_effacer_echues(etablissement_id, au_jour, acteur)
+            .await?;
+        Ok(EffacementRapport {
+            examinees: r.examinees,
+            effacees: r.effacees,
+        })
     }
 
     // -----------------------------------------------------------------------
@@ -660,7 +543,8 @@ impl PgEnt {
         }
         let faits = texte(&cmd.faits, MAX_TEXTE)?;
         let delai = cmd.delai_convocation_jours.unwrap_or(8);
-        if !(0..=60).contains(&delai) {
+        // Socle 13, lot D0 (DV-05) : au moins 5 jours (D511-31), contrôlé aussi en base (714).
+        if !(crate::discipline_d0::DELAI_CONVOCATION_MIN_JOURS..=60).contains(&delai) {
             return Err(invalide());
         }
         let mut tx = TenantTx::begin(self.pool(), cmd.etablissement_id).await?;
@@ -750,7 +634,7 @@ impl PgEnt {
         if matches!(p.statut.as_str(), "decidee" | "close") || le < p.engagee_le {
             return Err(EntDbError::Domain(DomainError::Conflit));
         }
-        if le > aujourdhui() {
+        if le > self.aujourdhui_etablissement(etablissement_id).await? {
             return Err(invalide());
         }
         sqlx::query(
@@ -768,8 +652,11 @@ impl PgEnt {
         Ok(p)
     }
 
-    /// Convoque le conseil de discipline : la date du conseil doit respecter le
-    /// délai minimal après l'envoi de la convocation [H : 8 jours par défaut].
+    /// Convoque le conseil de discipline (D511-31, socle 13 lot D0) : convocation par **pli recommandé** ou **remise
+    /// en main propre** contre signature (`mode`), date de remise (première présentation ou signature) au plus tôt le
+    /// jour de l'envoi et jamais dans le futur ; la séance a lieu au moins `delai_convocation_jours` (5 au minimum)
+    /// jours calendaires **après la remise**, et non après l'envoi (DV-05).
+    #[allow(clippy::too_many_arguments)]
     pub async fn convoquer_conseil(
         &self,
         etablissement_id: Uuid,
@@ -777,10 +664,16 @@ impl PgEnt {
         acteur: Uuid,
         role: &str,
         convocation_envoyee_le: NaiveDate,
+        mode: &str,
+        remise_le: NaiveDate,
         conseil_le: NaiveDate,
     ) -> Result<ProcedureDisciplinaire, EntDbError> {
         self.exiger_action_etab(etablissement_id, acteur, role, Action::DisciplineGerer)
             .await?;
+        if !matches!(mode, "recommande" | "main_propre") {
+            return Err(invalide());
+        }
+        let aujourdhui = self.aujourdhui_etablissement(etablissement_id).await?;
         let mut tx = TenantTx::begin(self.pool(), etablissement_id).await.map_err(db)?;
         let p = self
             .lire_procedure_tx(&mut tx, etablissement_id, procedure_id)
@@ -788,22 +681,27 @@ impl PgEnt {
         if p.instance != "conseil_discipline" || p.statut != "engagee" {
             return Err(EntDbError::Domain(DomainError::Conflit));
         }
-        let minimum = convocation_envoyee_le + chrono::Duration::days(i64::from(p.delai_convocation_jours));
+        let minimum = remise_le + chrono::Duration::days(i64::from(p.delai_convocation_jours));
         if convocation_envoyee_le < p.engagee_le
-            || convocation_envoyee_le > aujourdhui()
+            || convocation_envoyee_le > aujourdhui
+            || remise_le < convocation_envoyee_le
+            || remise_le > aujourdhui
             || conseil_le < minimum
         {
             return Err(invalide());
         }
         sqlx::query(
             "UPDATE ent_procedure_disciplinaire
-                SET statut = 'convoquee', convocation_envoyee_le = $3, conseil_le = $4
+                SET statut = 'convoquee', convocation_envoyee_le = $3, conseil_le = $4,
+                    convocation_mode = $5, convocation_remise_le = $6
               WHERE etablissement_id = $1 AND id = $2",
         )
         .bind(etablissement_id)
         .bind(procedure_id)
         .bind(convocation_envoyee_le)
         .bind(conseil_le)
+        .bind(mode)
+        .bind(remise_le)
         .execute(&mut *tx)
         .await
         .map_err(db)?;
@@ -812,9 +710,12 @@ impl PgEnt {
         Ok(p)
     }
 
-    /// Décide la procédure. Chef d'établissement : observations obligatoires
-    /// (contradictoire) ; conseil : convoqué, et décision à partir du jour du
-    /// conseil. La sanction prononcée (optionnelle) doit concerner le même élève.
+    /// Décide la procédure. Chef d'établissement (socle 13, lot D0, DV-05) : l'élève a été **informé**
+    /// ([`Self::informer_eleve_procedure`]) et la décision tombe au plus tôt le jour qui suit les deux jours ouvrables
+    /// du délai de défense (R421-10-1) ; les observations sont facultatives (l'élève peut se taire, R511-12-1). Conseil :
+    /// convoqué, décision à partir du jour du conseil. La sanction n'est plus jointe ici : elle est prononcée ensuite
+    /// par [`Self::prononcer_sanction_decidee_for_actor`] (DV-01) ; `sanction_id` doit être `None`.
+    #[allow(clippy::too_many_arguments)]
     pub async fn decider_procedure(
         &self,
         etablissement_id: Uuid,
@@ -828,36 +729,28 @@ impl PgEnt {
         self.exiger_action_etab(etablissement_id, acteur, role, Action::DisciplineGerer)
             .await?;
         let decision = texte(decision, MAX_TEXTE)?;
+        if sanction_id.is_some() {
+            return Err(invalide());
+        }
+        let aujourdhui = self.aujourdhui_etablissement(etablissement_id).await?;
         let mut tx = TenantTx::begin(self.pool(), etablissement_id).await.map_err(db)?;
         let p = self
             .lire_procedure_tx(&mut tx, etablissement_id, procedure_id)
             .await?;
         let pret = match p.instance.as_str() {
-            "chef_etablissement" => p.statut == "engagee" && p.observations_recueillies_le.is_some(),
+            "chef_etablissement" => p.statut == "engagee" && p.informe_le.is_some(),
             _ => p.statut == "convoquee" && p.conseil_le.is_some_and(|c| decision_le >= c),
         };
         if !pret {
             return Err(EntDbError::Domain(DomainError::Conflit));
         }
-        // Une décision n'est jamais datée dans le futur ni avant le contradictoire.
-        if decision_le > aujourdhui()
+        // Une décision n'est jamais datée dans le futur, ni avant la fin du délai de défense, ni avant les observations.
+        if decision_le > aujourdhui
             || p.observations_recueillies_le.is_some_and(|o| decision_le < o)
+            || (p.instance == "chef_etablissement"
+                && p.informe_le.is_some_and(|i| decision_le < crate::discipline_d0::decision_possible_le(i)))
         {
             return Err(invalide());
-        }
-        if let Some(sid) = sanction_id {
-            let ok: Option<(i32,)> = sqlx::query_as(
-                "SELECT 1 FROM ent_sanction WHERE etablissement_id = $1 AND id = $2 AND eleve_id = $3",
-            )
-            .bind(etablissement_id)
-            .bind(sid)
-            .bind(p.eleve_id)
-            .fetch_optional(&mut *tx)
-            .await
-            .map_err(db)?;
-            if ok.is_none() {
-                return Err(invalide());
-            }
         }
         sqlx::query(
             "UPDATE ent_procedure_disciplinaire
@@ -870,7 +763,7 @@ impl PgEnt {
         .bind(&decision)
         .bind(decision_le)
         .bind(acteur)
-        .bind(sanction_id)
+        .bind(None::<Uuid>)
         .execute(&mut *tx)
         .await
         .map_err(db)?;
@@ -885,7 +778,7 @@ impl PgEnt {
             aggregate: AggregateKind::Sanction,
             aggregate_id: procedure_id,
             eleve_id: Some(p.eleve_id),
-            payload: json!({ "instance": p.instance, "sanction_id": sanction_id }),
+            payload: json!({ "instance": p.instance }),
             actor_user_id: Some(acteur.to_string()),
         })
         .await?;
@@ -1127,49 +1020,5 @@ impl PgEnt {
             statut: nouveau.to_string(),
             ..s
         })
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn d(y: i32, m: u32, j: u32) -> NaiveDate {
-        NaiveDate::from_ymd_opt(y, m, j).unwrap()
-    }
-
-    #[test]
-    fn effacement_fin_d_annee_scolaire() {
-        let m = ModeEffacement::FinAnneeScolaire;
-        // Prononcée en octobre 2026 → effacée le 1er septembre 2027.
-        assert_eq!(date_effacement(d(2026, 10, 12), m), Some(d(2027, 9, 1)));
-        // Prononcée en juin 2027 → le 1er septembre 2027.
-        assert_eq!(date_effacement(d(2027, 6, 30), m), Some(d(2027, 9, 1)));
-        // Bornes : 31 août / 1er septembre.
-        assert_eq!(date_effacement(d(2027, 8, 31), m), Some(d(2027, 9, 1)));
-        assert_eq!(date_effacement(d(2027, 9, 1), m), Some(d(2028, 9, 1)));
-    }
-
-    #[test]
-    fn effacement_delai_en_mois_et_jamais() {
-        assert_eq!(
-            date_effacement(d(2026, 1, 31), ModeEffacement::DelaiMois(1)),
-            Some(d(2026, 2, 28))
-        );
-        assert_eq!(
-            date_effacement(d(2026, 3, 15), ModeEffacement::DelaiMois(12)),
-            Some(d(2027, 3, 15))
-        );
-        assert_eq!(date_effacement(d(2026, 3, 15), ModeEffacement::Jamais), None);
-    }
-
-    #[test]
-    fn regles_par_defaut_couvrent_l_echelle() {
-        for c in CATEGORIES_SANCTION {
-            // Aucune catégorie ne panique ; l'exclusion définitive n'est jamais effacée.
-            let _ = regle_effacement_defaut(c);
-        }
-        assert_eq!(regle_effacement_defaut("exclusion_definitive"), ModeEffacement::Jamais);
-        assert_eq!(regle_effacement_defaut("blame"), ModeEffacement::FinAnneeScolaire);
     }
 }

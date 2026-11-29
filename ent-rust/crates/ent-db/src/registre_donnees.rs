@@ -594,6 +594,7 @@ pub const REGISTRE: &[ClasseTable] = &[
     // des autres classes et des devoirs jamais publiés : hors export. Le devoir d'une note publiée est déjà rendu par
     // `ent_note_archive` (son libellé) et par l'évaluation reprise (`eva_evaluation`).
     t("ent_devoir_archive", "evaluations_pedagogie", Portee::Etablissement).perso(),
+    t("ent_dis_effacement", "vie_scolaire", Portee::Etablissement).perso(),
     t("ent_dispense_vs", "assiduite", Portee::Etablissement).perso().sante().export(),
     t("ent_disponibilite", "emploi_du_temps_structure", Portee::Etablissement),
     t("ent_doc_a_signer", "dossier_eleve", Portee::Etablissement).perso().export(),

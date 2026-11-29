@@ -5361,6 +5361,8 @@ async fn explorer_sanctions_vs(
     let prof_sanction = ent
         .prononcer_sanction_for_actor(
             Role::Prof.as_str(),
+            None,
+            None,
             PrononcerSanction {
                 etablissement_id: cast.etablissement_id,
                 eleve_id: cast.eleve_lea_id,
@@ -5379,9 +5381,12 @@ async fn explorer_sanctions_vs(
     }
     r.geste("prof refusé sur prononcé sanction (attendu)");
 
-    let sanction = ent
+    // Socle 13, lot D0 (DV-01) : le CPE ne prononce plus de sanction ; la direction seule, à l'issue d'une procédure.
+    let cpe_sanction = ent
         .prononcer_sanction_for_actor(
             Role::Cpe.as_str(),
+            None,
+            None,
             PrononcerSanction {
                 etablissement_id: cast.etablissement_id,
                 eleve_id: cast.eleve_lea_id,
@@ -5389,37 +5394,64 @@ async fn explorer_sanctions_vs(
                 motif_id: None,
                 incident_id: Some(incident.id),
                 jour,
-                duree_minutes: Some(60),
-                note: Some("retenue 1h".into()),
+                duree_minutes: None,
+                note: None,
                 actor_user_id: cast.cpe.user_id,
             },
         )
+        .await;
+    if cpe_sanction.is_ok() {
+        return Err("le CPE ne doit plus prononcer de sanction (D0)".into());
+    }
+    let sans_procedure = ent
+        .prononcer_sanction_for_actor(
+            Role::Direction.as_str(),
+            None,
+            None,
+            PrononcerSanction {
+                etablissement_id: cast.etablissement_id,
+                eleve_id: cast.eleve_lea_id,
+                type_id: retenue.id,
+                motif_id: None,
+                incident_id: Some(incident.id),
+                jour,
+                duree_minutes: None,
+                note: None,
+                actor_user_id: cast.direction.user_id,
+            },
+        )
+        .await;
+    if sans_procedure.is_ok() {
+        return Err("une sanction sans procédure décidée doit être refusée (D0)".into());
+    }
+    r.geste("CPE refusé, direction sans procédure refusée (D0, attendu)");
+
+    // Sanction reprise (hors parcours : entrée historique, comme la reprise des données) pour la suite du scénario.
+    let sanction = ent
+        .prononcer_sanction(PrononcerSanction {
+            etablissement_id: cast.etablissement_id,
+            eleve_id: cast.eleve_lea_id,
+            type_id: retenue.id,
+            motif_id: None,
+            incident_id: Some(incident.id),
+            jour,
+            duree_minutes: Some(60),
+            note: Some("retenue 1h".into()),
+            actor_user_id: cast.direction.user_id,
+        })
         .await
         .map_err(|e| e.to_string())?;
     if sanction.statut != SanctionStatut::Active {
         return Err("sanction active attendue".into());
     }
-    r.geste(format!(
-        "CPE prononce retenue {} min liée à l'incident",
-        sanction.duree_minutes.unwrap_or(0)
-    ));
-
     let sms_sanction = ent
         .count_sms_kind(cast.etablissement_id, "sanction")
         .await
         .map_err(|e| e.to_string())?;
-    if sms_sanction < 1 {
-        return Err("SMS sanction attendu en outbox (parent avec téléphone)".into());
+    if sms_sanction != 0 {
+        return Err(format!("aucun SMS de sanction attendu (D0, DV-07) : {sms_sanction}"));
     }
-    if ent.sms().count_with_body_contains("retenue") < 1
-        && ent.sms().count_with_body_contains("Retenue") < 1
-        && ent.sms().count_with_body_contains("sanction") < 1
-    {
-        return Err("sms mémoire doit tracer le corps sanction".into());
-    }
-    r.geste(format!(
-        "SMS sanction dry-run → {sms_sanction} SMS outbox"
-    ));
+    r.geste("sanction enregistrée sans SMS (D0)");
 
     let d_parent = ent
         .get_dossier_for_actor(
@@ -5458,11 +5490,11 @@ async fn explorer_sanctions_vs(
 
     let cancelled = ent
         .annuler_sanction_for_actor(
-            Role::Cpe.as_str(),
+            Role::Direction.as_str(),
             AnnulerSanction {
                 etablissement_id: cast.etablissement_id,
                 sanction_id: sanction.id,
-                actor_user_id: cast.cpe.user_id,
+                actor_user_id: cast.direction.user_id,
             },
         )
         .await
@@ -5470,7 +5502,7 @@ async fn explorer_sanctions_vs(
     if cancelled.statut != SanctionStatut::Annulee {
         return Err("sanction annulée attendue".into());
     }
-    r.geste("CPE annule la sanction");
+    r.geste("la direction annule la sanction");
 
     let commission = ent
         .creer_commission_for_actor(
@@ -5528,7 +5560,7 @@ async fn explorer_sanctions_vs(
     }
     r.geste("Lily lit convocation commission sans note interne");
 
-    // Le seed audit a déjà retiré 5 points (permis Harry) : on mesure le delta.
+    // Socle 13, lot D0 (DV-10) : la commission ne prononce aucune sanction et le permis à points est gelé.
     let solde_avant = ent
         .solde_points_vs_for_actor(
             cast.etablissement_id,
@@ -5538,7 +5570,7 @@ async fn explorer_sanctions_vs(
         )
         .await
         .map_err(|e| e.to_string())?;
-    let decided = ent
+    let refus_avert = ent
         .decider_commission_dossier_for_actor(
             Role::Cpe.as_str(),
             DeciderCommissionDossier {
@@ -5550,10 +5582,26 @@ async fn explorer_sanctions_vs(
                 actor_user_id: cast.cpe.user_id,
             },
         )
+        .await;
+    if refus_avert.is_ok() {
+        return Err("la commission ne doit plus décider d'avertissement ni retirer de points (D0)".into());
+    }
+    let decided = ent
+        .decider_commission_dossier_for_actor(
+            Role::Cpe.as_str(),
+            DeciderCommissionDossier {
+                etablissement_id: cast.etablissement_id,
+                dossier_id: dossier.id,
+                decision: DecisionCommission::Autre,
+                decision_texte: "Fiche de suivi trois semaines".into(),
+                points_retires: 0,
+                actor_user_id: cast.cpe.user_id,
+            },
+        )
         .await
         .map_err(|e| e.to_string())?;
-    if decided.points_retires != 5 {
-        return Err("5 points retirés attendus".into());
+    if decided.points_retires != 0 {
+        return Err("aucun point retiré attendu".into());
     }
     let solde = ent
         .solde_points_vs_for_actor(
@@ -5564,12 +5612,10 @@ async fn explorer_sanctions_vs(
         )
         .await
         .map_err(|e| e.to_string())?;
-    if solde_avant < 5 || solde != solde_avant - 5 {
-        return Err(format!(
-            "solde points: {solde_avant} → {solde} (5 attendus en moins)"
-        ));
+    if solde != solde_avant {
+        return Err(format!("solde points gelé : {solde_avant} → {solde}"));
     }
-    let lily_solde = ent
+    if ent
         .solde_points_vs_for_actor(
             cast.etablissement_id,
             cast.parent_lea.user_id,
@@ -5577,12 +5623,12 @@ async fn explorer_sanctions_vs(
             cast.eleve_lea_id,
         )
         .await
-        .map_err(|e| e.to_string())?;
-    if lily_solde != solde {
-        return Err(format!("Lily doit voir le solde points {solde}"));
+        .is_ok()
+    {
+        return Err("Lily ne doit plus voir de solde de points (D0)".into());
     }
     r.geste(format!(
-        "commission décide avertissement · permis à points {solde_avant}→{solde}"
+        "commission : avertissement refusé, suite éducative consignée · points gelés ({solde})"
     ));
 
     let re_dec = ent
@@ -8189,6 +8235,7 @@ async fn explorer_edt_affectation_editions(
     let rendu = ent
         .rendre_edition_vs_for_actor(
             cast.etablissement_id,
+            cast.cpe.user_id,
             Role::Cpe.as_str(),
             tpl.id,
             cast.eleve_lea_id,
@@ -8204,6 +8251,7 @@ async fn explorer_edt_affectation_editions(
     let rendu_code = ent
         .rendre_edition_vs_par_code_for_actor(
             cast.etablissement_id,
+            cast.cpe.user_id,
             Role::Cpe.as_str(),
             "CONVOC",
             cast.eleve_lea_id,
@@ -9501,20 +9549,19 @@ async fn explorer_seuils_et_signaux(
                 DeciderCommissionDossier {
                     etablissement_id: cast.etablissement_id,
                     dossier_id: dossier_seuil.id,
-                    decision: DecisionCommission::Avertissement,
-                    decision_texte: "Avertissement absences répétées — suivi CPE".into(),
-                    points_retires: 2,
+                    // Socle 13, lot D0 (DV-10) : la commission consigne une suite éducative, jamais une sanction.
+                    decision: DecisionCommission::Autre,
+                    decision_texte: "Engagement d'assiduité — suivi CPE".into(),
+                    points_retires: 0,
                     actor_user_id: cast.cpe.user_id,
                 },
             )
             .await
             .map_err(|e| e.to_string())?;
-        if decide_seuil.decision != Some(DecisionCommission::Avertissement)
-            || decide_seuil.points_retires != 2
-        {
+        if decide_seuil.decision != Some(DecisionCommission::Autre) || decide_seuil.points_retires != 0 {
             return Err("décision commission seuil invalide".into());
         }
-        r.geste("CPE décide commission seuil → avertissement (−2 pts)");
+        r.geste("CPE consigne la suite éducative de la commission seuil (sans sanction)");
 
         let clos = ent
             .clore_signal_absence_for_actor(
@@ -9522,7 +9569,7 @@ async fn explorer_seuils_et_signaux(
                 sig.id,
                 cast.cpe.user_id,
                 Role::Cpe.as_str(),
-                "Commission tenue + avertissement absences".into(),
+                "Commission tenue + engagement d'assiduité".into(),
             )
             .await
             .map_err(|e| e.to_string())?;

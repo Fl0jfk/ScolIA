@@ -4618,7 +4618,7 @@ async fn list_commissions(
     Query(q): Query<CommissionsQuery>,
 ) -> Result<Json<Vec<CommissionDto>>, (StatusCode, String)> {
     session
-        .require_action(&state.ent, ent_auth::Action::SanctionsPrononcer, "rôle insuffisant pour la commission / sanctions VS")
+        .require_action(&state.ent, ent_auth::Action::DisciplineCommissionGerer, "rôle insuffisant pour la commission de vie scolaire")
         .await?;
     let jour = q.jour.unwrap_or_else(today_utc);
     let list = state
@@ -4635,7 +4635,7 @@ async fn creer_commission(
     Json(body): Json<CreerCommissionBody>,
 ) -> Result<(StatusCode, Json<CommissionDto>), (StatusCode, String)> {
     session
-        .require_action(&state.ent, ent_auth::Action::SanctionsPrononcer, "rôle insuffisant pour la commission / sanctions VS")
+        .require_action(&state.ent, ent_auth::Action::DisciplineCommissionGerer, "rôle insuffisant pour la commission de vie scolaire")
         .await?;
     let heure = parse_heure_hm(&body.heure).ok_or_else(|| {
         (
@@ -4667,7 +4667,7 @@ async fn list_dossiers_commission(
     Path(id): Path<Uuid>,
 ) -> Result<Json<Vec<CommissionDossierDto>>, (StatusCode, String)> {
     session
-        .require_action(&state.ent, ent_auth::Action::SanctionsPrononcer, "rôle insuffisant pour la commission / sanctions VS")
+        .require_action(&state.ent, ent_auth::Action::DisciplineCommissionGerer, "rôle insuffisant pour la commission de vie scolaire")
         .await?;
     let list = state
         .ent
@@ -4691,7 +4691,7 @@ async fn convoquer_commission(
     Json(body): Json<ConvoquerCommissionBody>,
 ) -> Result<(StatusCode, Json<CommissionDossierDto>), (StatusCode, String)> {
     session
-        .require_action(&state.ent, ent_auth::Action::SanctionsPrononcer, "rôle insuffisant pour la commission / sanctions VS")
+        .require_action(&state.ent, ent_auth::Action::DisciplineCommissionGerer, "rôle insuffisant pour la commission de vie scolaire")
         .await?;
     let d = state
         .ent
@@ -4730,7 +4730,7 @@ async fn decider_commission_dossier(
     Json(body): Json<DeciderCommissionBody>,
 ) -> Result<Json<CommissionDossierDto>, (StatusCode, String)> {
     session
-        .require_action(&state.ent, ent_auth::Action::SanctionsPrononcer, "rôle insuffisant pour la commission / sanctions VS")
+        .require_action(&state.ent, ent_auth::Action::DisciplineCommissionGerer, "rôle insuffisant pour la commission de vie scolaire")
         .await?;
     let decision = DecisionCommission::parse(&body.decision).ok_or_else(|| {
         (
@@ -4936,21 +4936,21 @@ async fn declarer_incident(
     session
         .require_action(&state.ent, ent_auth::Action::IncidentsDeclarer, "rôle insuffisant pour déclarer un incident")
         .await?;
-    let incident = state
-        .ent
-        .declarer_incident_for_actor(
-            &session.role,
-            DeclarerIncident {
-                etablissement_id: session.etablissement_id,
-                eleve_id: id,
-                type_id: body.type_id,
-                jour: body.jour,
-                description: body.description,
-                actor_user_id: session.user_id,
-            },
-        )
-        .await
-        .map_err(map_db)?;
+    let cmd = DeclarerIncident {
+        etablissement_id: session.etablissement_id,
+        eleve_id: id,
+        type_id: body.type_id,
+        jour: body.jour,
+        description: body.description,
+        actor_user_id: session.user_id,
+    };
+    // Socle 13, lot D0 (DV-12) : hors de ses cours, le professeur signale un fait constaté.
+    let incident = if body.fait_constate {
+        state.ent.declarer_fait_constate_for_actor(&session.role, cmd).await
+    } else {
+        state.ent.declarer_incident_for_actor(&session.role, cmd).await
+    }
+    .map_err(map_db)?;
     let mut enriched = enrich_incidents(
         &state,
         session.etablissement_id,
@@ -4997,10 +4997,13 @@ async fn prononcer_sanction(
     session
         .require_action(&state.ent, ent_auth::Action::SanctionsPrononcer, "rôle insuffisant pour la commission / sanctions VS")
         .await?;
+    let body_sans_procedure = body.procedure_id.is_none();
     let sanction = state
         .ent
         .prononcer_sanction_for_actor(
             &session.role,
+            body.procedure_id,
+            body.duree_jours,
             PrononcerSanction {
                 etablissement_id: session.etablissement_id,
                 eleve_id: id,
@@ -5014,7 +5017,14 @@ async fn prononcer_sanction(
             },
         )
         .await
-        .map_err(map_db)?;
+        .map_err(|e| match e {
+            // Socle 13, lot D0 (DV-01) : une sanction est l'issue d'une procédure décidée.
+            ent_db::EntDbError::Domain(domain_eleve::DomainError::Conflit) if body_sans_procedure => (
+                StatusCode::CONFLICT,
+                "Une sanction se prononce à l'issue d'une procédure disciplinaire décidée (procedure_id).".into(),
+            ),
+            e => map_db(e),
+        })?;
     let mut enriched = enrich_sanctions(
         &state,
         session.etablissement_id,
@@ -7721,6 +7731,7 @@ async fn rendre_edition_vs(
         .ent
         .rendre_edition_vs_for_actor(
             session.etablissement_id,
+            session.user_id,
             &session.role,
             id,
             body.eleve_id,
@@ -7741,6 +7752,7 @@ async fn rendre_edition_vs_par_code(
         .ent
         .rendre_edition_vs_par_code_for_actor(
             session.etablissement_id,
+            session.user_id,
             &session.role,
             &code,
             body.eleve_id,

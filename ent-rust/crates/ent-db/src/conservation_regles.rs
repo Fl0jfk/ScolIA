@@ -21,7 +21,6 @@ use crate::conservation::{
     self, bornes, categorie, categorie_de_nom, visa_exige, Categorie, Fiabilite, Profil, SortFinal,
     CATALOGUE, VERSION_CATALOGUE,
 };
-use crate::discipline_vs::date_effacement;
 use crate::service::{EntDbError, PgEnt};
 use crate::tenant_tx::TenantTx;
 use chrono::{DateTime, Months, NaiveDate, Utc};
@@ -850,18 +849,10 @@ impl PgEnt {
             .await
             .map_err(db)?
         };
-        let mut regles = std::collections::HashMap::new();
         let mut sortie = Vec::new();
         for (id, eleve_id, jour, categorie) in candidates {
-            let mode = match regles.get(&categorie) {
-                Some(m) => *m,
-                None => {
-                    let m = self.regle_effacement(etab, &categorie).await?;
-                    regles.insert(categorie.clone(), m);
-                    m
-                }
-            };
-            let Some(due) = date_effacement(jour, mode) else {
+            // Socle 13, lot D0 : R511-13 IV codé (aucun paramétrage).
+            let Some(due) = crate::discipline_d0::echeance_effacement(&categorie, jour) else {
                 continue;
             };
             if due > horizon {

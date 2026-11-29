@@ -409,6 +409,21 @@ async fn run_api() {
             }
         });
     }
+    // Socle 13, lot D0 (DV-03) : effacement R511-13 IV des sanctions échues, au jour métier de chaque établissement,
+    // en profondeur et par paquets, puis rejeu du registre. Idempotent (une sanction effacée ne l'est qu'une fois).
+    {
+        let ent = state.ent.clone();
+        tokio::spawn(async move {
+            loop {
+                match ent.discipline_effacement_tache().await {
+                    Ok(n) if n > 0 => tracing::info!(sanctions = n, "sanctions effacées (R511-13 IV)"),
+                    Ok(_) => {}
+                    Err(e) => tracing::warn!("effacement des sanctions : {e}"),
+                }
+                tokio::time::sleep(std::time::Duration::from_secs(3600)).await;
+            }
+        });
+    }
     // Socle 41 (I2) : rappel d'un appel de nuit non validé à l'heure limite (une seule fois par niveau :
     // surveillant, puis CPE d'astreinte). Chaque minute ; idempotent, la base garantit l'unicité.
     {

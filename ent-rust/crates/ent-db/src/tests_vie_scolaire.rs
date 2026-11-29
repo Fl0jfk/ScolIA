@@ -748,23 +748,23 @@ async fn effacement_automatique_des_sanctions() {
     let (note,): (Option<String>,) = sqlx::query_as("SELECT note FROM ent_sanction WHERE id = $1").bind(avert).fetch_one(ent.pool_verif()).await.unwrap();
     assert!(note.is_none());
     assert!(listes().await.unwrap().iter().all(|s| s.id != avert));
-    // Délai en mois (12 mois par défaut pour l'exclusion temporaire) : 12 octobre 2027.
-    let r = ent.effacer_sanctions_echues(etab, d(2027, 10, 11), None).await.unwrap();
+    // R511-13 IV (socle 13 D0) : l'exclusion temporaire s'efface au terme de la deuxième année
+    // scolaire suivante, soit à la rentrée 2029 ; le délai n'est plus paramétrable.
+    let r = ent.effacer_sanctions_echues(etab, d(2029, 8, 31), None).await.unwrap();
     assert!(r.effacees.is_empty());
-    let r = ent.effacer_sanctions_echues(etab, d(2027, 10, 12), None).await.unwrap();
+    let r = ent.effacer_sanctions_echues(etab, d(2029, 9, 1), None).await.unwrap();
     assert_eq!(r.effacees, vec![exclu]);
-    // Exclusion définitive et type sans catégorie : jamais effacés automatiquement.
+    // Exclusion définitive (fin de scolarité, lot D7) et type « autre » : jamais effacés ici.
     let r = ent.effacer_sanctions_echues(etab, d(2060, 1, 1), None).await.unwrap();
     assert!(r.effacees.is_empty());
     let restantes: Vec<Uuid> = listes().await.unwrap().iter().map(|s| s.id).collect();
     assert!(restantes.contains(&defin) && restantes.contains(&sans_cat));
-    // Règle paramétrée : l'exclusion définitive devient effaçable après 120 mois.
-    ent.definir_regle_effacement(etab, dir.0, dir.1, "exclusion_definitive", ModeEffacement::DelaiMois(120)).await.unwrap();
-    assert!(ent.definir_regle_effacement(etab, dir.0, dir.1, "exclusion_definitive", ModeEffacement::DelaiMois(121)).await.is_err());
-    assert!(ent.definir_regle_effacement(etab, dir.0, dir.1, "inconnue", ModeEffacement::Jamais).await.is_err());
-    let r = ent.effacer_sanctions_echues(etab, d(2036, 10, 12), None).await.unwrap();
-    assert_eq!(r.effacees, vec![defin]);
-    assert_eq!(compter(&ent, "SELECT count(*) FROM ent_outbox WHERE etablissement_id = $1 AND type = 'vs.sanction_effacee'", etab).await, 3);
+    // La règle d'effacement n'est plus réglable : la réglementation fait foi.
+    assert!(matches!(
+        ent.definir_regle_effacement(etab, dir.0, dir.1, "exclusion_definitive", ModeEffacement::DelaiMois(120)).await,
+        Err(EntDbError::Domain(DomainError::Conflit))
+    ));
+    assert!(compter(&ent, "SELECT count(*) FROM ent_outbox WHERE etablissement_id = $1 AND type = 'vs.sanction_effacee'", etab).await >= 2);
     // Un effacement manuel à une date future est refusé (irréversible).
     assert!(ent.effacer_sanctions_echues_for_actor(etab, dir.0, dir.1, today_utc() + Duration::days(400)).await.is_err());
     // Droits : CPE et professeur ne gèrent pas la discipline ; catégorie inconnue refusée.
@@ -804,14 +804,14 @@ async fn procedure_disciplinaire_contradictoire_et_conseil() {
     assert!(matches!(ent.engager_procedure(cast.prof.user_id, "prof", cmd("chef_etablissement")).await, Err(EntDbError::Forbidden)));
     assert!(ent.engager_procedure(dir.0, dir.1, cmd("tribunal")).await.is_err());
 
-    // Chef d'établissement : pas de décision sans observations de l'élève.
+    // Chef d'établissement : pas de décision sans information préalable de l'élève (D0).
     let p = ent.engager_procedure(dir.0, dir.1, cmd("chef_etablissement")).await.unwrap();
     assert!(matches!(
         ent.decider_procedure(etab, p.id, dir.0, dir.1, "Avertissement", d(2026, 11, 20), None).await,
         Err(EntDbError::Domain(DomainError::Conflit))
     ));
     // Le conseil ne se convoque pas pour une procédure de chef d'établissement.
-    assert!(ent.convoquer_conseil(etab, p.id, dir.0, dir.1, d(2026, 11, 20), d(2026, 12, 20)).await.is_err());
+    assert!(ent.convoquer_conseil(etab, p.id, dir.0, dir.1, d(2026, 11, 20), "recommande", d(2026, 11, 20), d(2026, 12, 20)).await.is_err());
     assert!(ent.recueillir_observations(etab, p.id, dir.0, dir.1, today_utc() + Duration::days(2)).await.is_err());
     let p = ent.recueillir_observations(etab, p.id, dir.0, dir.1, today_utc()).await.unwrap();
     assert!(p.observations_recueillies_le.is_some());
@@ -822,6 +822,12 @@ async fn procedure_disciplinaire_contradictoire_et_conseil() {
         (typ.id, s.id)
     };
     assert!(ent.decider_procedure(etab, p.id, dir.0, dir.1, "Blâme", today_utc(), Some(s_autre)).await.is_err());
+    // Information préalable puis délai de deux jours ouvrables (dates ramenées dans le passé).
+    sqlx::query("UPDATE ent_procedure_disciplinaire SET engagee_le = engagee_le - 10 WHERE id = $1")
+        .bind(p.id).execute(ent.pool_verif()).await.unwrap();
+    let texte = ent.informer_eleve_procedure(etab, p.id, dir.0, dir.1, today_utc() - Duration::days(7)).await.unwrap();
+    assert!(texte.contains(crate::MENTION_DROIT_DE_SE_TAIRE));
+    assert!(ent.informer_eleve_procedure(etab, p.id, dir.0, dir.1, today_utc()).await.is_err(), "information déjà faite");
     let p = ent.decider_procedure(etab, p.id, dir.0, dir.1, "Blâme", today_utc(), None).await.unwrap();
     assert_eq!(p.statut, "decidee");
     assert!(ent.decider_procedure(etab, p.id, dir.0, dir.1, "Encore", today_utc(), None).await.is_err(), "décision déjà prise");
@@ -830,12 +836,13 @@ async fn procedure_disciplinaire_contradictoire_et_conseil() {
     // Conseil de discipline : convocation à 8 jours minimum.
     let p = ent.engager_procedure(dir.0, dir.1, cmd("conseil_discipline")).await.unwrap();
     let envoi = today_utc();
-    assert!(ent.convoquer_conseil(etab, p.id, dir.0, dir.1, envoi, envoi + Duration::days(7)).await.is_err(), "7 jours < 8");
-    assert!(ent.convoquer_conseil(etab, p.id, dir.0, dir.1, envoi - Duration::days(30), envoi + Duration::days(8)).await.is_err(), "convocation antérieure à l'engagement");
-    let p = ent.convoquer_conseil(etab, p.id, dir.0, dir.1, envoi, envoi + Duration::days(8)).await.unwrap();
+    assert!(ent.convoquer_conseil(etab, p.id, dir.0, dir.1, envoi, "recommande", envoi, envoi + Duration::days(7)).await.is_err(), "7 jours < 8");
+    assert!(ent.convoquer_conseil(etab, p.id, dir.0, dir.1, envoi - Duration::days(30), "recommande", envoi, envoi + Duration::days(8)).await.is_err(), "convocation antérieure à l'engagement");
+    assert!(ent.convoquer_conseil(etab, p.id, dir.0, dir.1, envoi, "pigeon", envoi, envoi + Duration::days(8)).await.is_err(), "mode inconnu");
+    let p = ent.convoquer_conseil(etab, p.id, dir.0, dir.1, envoi, "main_propre", envoi, envoi + Duration::days(8)).await.unwrap();
     assert_eq!((p.statut.as_str(), p.conseil_le), ("convoquee", Some(envoi + Duration::days(8))));
     // Pas de décision avant la date du conseil (dates ramenées dans le passé en base).
-    sqlx::query("UPDATE ent_procedure_disciplinaire SET engagee_le = engagee_le - 30, convocation_envoyee_le = convocation_envoyee_le - 30, conseil_le = conseil_le - 30 WHERE id = $1")
+    sqlx::query("UPDATE ent_procedure_disciplinaire SET engagee_le = engagee_le - 30, convocation_envoyee_le = convocation_envoyee_le - 30, conseil_le = conseil_le - 30, convocation_remise_le = convocation_remise_le - 30 WHERE id = $1")
         .bind(p.id).execute(ent.pool_verif()).await.unwrap();
     let conseil = envoi + Duration::days(8) - Duration::days(30);
     assert!(matches!(
