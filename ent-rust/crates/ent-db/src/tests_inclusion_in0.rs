@@ -345,7 +345,7 @@ async fn in0_migration_gel_restrict_et_cles_composees() {
     for kind in ["pai", "gevasco"] {
         let r = sqlx::query(
             "INSERT INTO ent_eleve_dispositif (id, etablissement_id, eleve_id, kind, date_debut)
-             VALUES ($1, $2, $3, $4, CURRENT_DATE)",
+             VALUES ($1, $2, $3, $4, ent_aujourdhui())",
         )
         .bind(Uuid::new_v4())
         .bind(etab)
@@ -366,7 +366,7 @@ async fn in0_migration_gel_restrict_et_cles_composees() {
     let autre_etab = Uuid::new_v4();
     let r = sqlx::query(
         "INSERT INTO ent_amenagement (id, etablissement_id, eleve_id, code, portee, date_debut, defini_par_user_id)
-         VALUES ($1, $2, $3, 'tiers_temps', 'cours', CURRENT_DATE, $4)",
+         VALUES ($1, $2, $3, 'tiers_temps', 'cours', ent_aujourdhui(), $4)",
     )
     .bind(Uuid::new_v4())
     .bind(autre_etab)
@@ -377,7 +377,7 @@ async fn in0_migration_gel_restrict_et_cles_composees() {
     assert!(r.is_err(), "élève d'un autre établissement");
     let r = sqlx::query(
         "INSERT INTO ent_equipe_reunion (id, etablissement_id, eleve_id, dispositif_id, kind, date_reunion, cree_par_user_id)
-         VALUES ($1, $2, $3, $4, 'equipe_suivi', CURRENT_DATE, $5)",
+         VALUES ($1, $2, $3, $4, 'equipe_suivi', ent_aujourdhui(), $5)",
     )
     .bind(Uuid::new_v4())
     .bind(autre_etab)
