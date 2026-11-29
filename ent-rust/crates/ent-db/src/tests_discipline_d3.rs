@@ -129,9 +129,11 @@ fn decision(categorie: CategorieSanction, duree: Option<i16>, debut: Option<chro
 
 /// Le temps passe : le délai de défense est écoulé (la base laisse la date de décision possible avancer, jamais
 /// la notification).
-async fn delai_ecoule(ent: &PgEnt, procedure: Uuid) {
-    sqlx::query("UPDATE ent_dis_procedure SET decision_possible_le = current_date - 1 WHERE id = $1")
+async fn delai_ecoule(ent: &PgEnt, etab: Uuid, procedure: Uuid) {
+    let hier = ent.aujourdhui_etablissement(etab).await.unwrap() - Duration::days(1);
+    sqlx::query("UPDATE ent_dis_procedure SET decision_possible_le = $2 WHERE id = $1")
         .bind(procedure)
+        .bind(hier)
         .execute(ent.pool_verif())
         .await
         .unwrap();
@@ -288,7 +290,7 @@ async fn d3_parcours_complet_mineur() {
 
     // Avant la fin du délai : refus. Le délai écoulé : la sanction est contrôlée.
     assert!(refuse(ent.discipline_decider_for_actor(etab, dir.0, dir.1, p.id, decision(CategorieSanction::Avertissement, None, None)).await));
-    delai_ecoule(&ent, p.id).await;
+    delai_ecoule(&ent, etab, p.id).await;
     let demain = ent.aujourdhui_etablissement(etab).await.unwrap() + Duration::days(1);
     assert!(refuse(
         ent.discipline_decider_for_actor(etab, dir.0, dir.1, p.id, decision(CategorieSanction::ExclusionEtablissement, Some(9), Some(demain))).await
