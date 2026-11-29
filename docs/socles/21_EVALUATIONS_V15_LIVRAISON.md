@@ -79,3 +79,25 @@ les bulletins eux-mêmes restent dans l'extrait via `ent_bulletin`). Compte RLS 
   (consommateur `d6.evaluations`) **relit à l'instant** les destinataires (`calculer_destinataires`, canal `ent`) : un
   parent sous restriction n'est plus notifié, même si son lien ouvre les notes.
 * Q2 : S-131 (réglage du lot d'impression) non lu.
+
+## 6. Correctifs de la contre-revue (C1 à C8, sans migration)
+
+Contre-revue : `revues/21_V15_SECRETARIAT_BULLETINS_CONTRE_REVUE.md` (dossier partagé du projet).
+
+* **C1 (E1)** : le dossier documentaire (`actor_can_read_document`) applique la même règle que `/bulletins/*` au bulletin
+  déposé au tiroir famille : le responsable sous restriction et l'ancien élève hors délai ne le lisent pas, et il
+  n'est **pas listé** (pas même verrouillé) pour eux.
+* **C2 (E2a-b)** : élève en confidentialité renforcée absent pour le secrétariat (tiers) : retiré des archives avant
+  le journal ; guichet, duplicata et dossier de transfert → introuvable. La direction le voit.
+* **C3 (E3a)** : une interdiction posée par libellé vise les liens créés après elle et non confirmés (D25, même
+  prédicat que `ent_eleve_lien_communicant`) : ni destinataire, ni lecteur.
+* **C4 (E4)** : `eva_v15_controle_ligne`, `eva_v15_destinataire`, `eva_v15_duplicata`, `eva_v15_transfert` déclarées
+  `Reste` dans `TABLES_ELEVE`.
+* **C5 (M1-1)** : la programmation exige le **dernier** contrôle de la classe et de la période.
+* **C6 (M2)** : « ne pas solliciter » ne prive pas du bulletin (destinataire papier ou ENT).
+* **C7 (M3)** : le dossier de transfert ne porte que les bulletins de l'année scolaire du départ.
+* **C8 (M4)** : le lot exige aussi `responsables.adresses.lire`, le guichet `responsables.lire`.
+
+Restent ouverts, à décider ou à écrire avec un test de concurrence : E2c (élève protégé au contrôle et au lot), E3b
+(bloquer la publication directe sur un bloquant), M1 2-4 (verrou de l'exécution, recontrôle à l'heure, erreur codée
+sans arrêter la boucle), R-V43, F1 à F7.

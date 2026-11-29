@@ -174,6 +174,31 @@ async fn restrictions(
             None => non_rattachee = true,
         }
     }
+    // D25 (481) : une interdiction posée par libellé (sans personne) vise tout lien de l'élève créé après elle et non
+    // confirmé par la direction (`ent_msg_lien_decision`), comme la messagerie (`ent_eleve_lien_communicant`).
+    if non_rattachee {
+        let d25: Vec<(Uuid,)> = sqlx::query_as(
+            "SELECT DISTINCT l.personne_id
+               FROM ent_eleve_lien l
+               JOIN ent_eleve_interdiction i ON i.etablissement_id = l.etablissement_id AND i.eleve_id = l.eleve_id
+              WHERE l.etablissement_id = $1 AND l.eleve_id = $2 AND l.personne_id IS NOT NULL
+                AND i.personne_id IS NULL AND i.levee_le IS NULL
+                AND ('communication' = ANY (i.objet) OR i.fondement = 'ordonnance_protection')
+                AND i.du <= ent_aujourdhui_etab(i.etablissement_id, $3)
+                AND (i.au IS NULL OR i.au >= ent_aujourdhui_etab(i.etablissement_id, $3))
+                AND l.created_at >= i.created_at
+                AND NOT EXISTS (SELECT 1 FROM ent_msg_lien_decision v
+                                 WHERE v.etablissement_id = l.etablissement_id AND v.lien_id = l.id
+                                   AND v.interdiction_id = i.id AND v.decision = 'confirme')",
+        )
+        .bind(etab)
+        .bind(eleve)
+        .bind(maintenant)
+        .fetch_all(&mut *conn)
+        .await
+        .map_err(db)?;
+        visees.extend(d25.into_iter().map(|(x,)| x));
+    }
     // Une fiche absorbée par une personne visée est visée aussi.
     if !visees.is_empty() {
         let absorbees: Vec<(Uuid,)> = sqlx::query_as(
@@ -238,7 +263,12 @@ pub(crate) async fn calculer_destinataires(
             out.restreintes.insert(l.personne_id);
         }
         // « Aucune coordonnée » vise les envois numériques : une personne sans compte reste destinataire du papier.
-        let eligible = !restreinte && matches!(r.exclusion, None | Some(exclusion::AUCUNE_COORDONNEE));
+        // « Ne pas solliciter » vise les envois qui ouvrent un contact ; le bulletin est une information due (R-25, R-27).
+        let eligible = !restreinte
+            && matches!(
+                r.exclusion,
+                None | Some(exclusion::AUCUNE_COORDONNEE) | Some(exclusion::NE_PAS_SOLLICITER)
+            );
         out.personnes.push((l.personne_id, eligible));
         if !eligible {
             continue;
@@ -377,11 +407,32 @@ struct BulletinCourant {
 }
 
 impl PgEnt {
+    /// Bulletins de l'élève fermés à cette famille (responsable sous restriction, ancien élève au-delà d'un an) : sert
+    /// au dossier documentaire, qui sert le même PDF que `/bulletins/*`.
+    pub(crate) async fn v15_bulletins_fermes_a_la_famille(
+        &self,
+        etab: Uuid,
+        acteur: Uuid,
+        role: Role,
+        eleve: Uuid,
+    ) -> Result<bool, EntDbError> {
+        let mut tx = TenantTx::begin(self.pool(), etab).await?;
+        Ok(!famille_peut_lire_bulletins(&mut tx, etab, acteur, role, eleve, Utc::now()).await?)
+    }
+
     async fn v15_exiger_secretariat(&self, etab: Uuid, acteur: Uuid, role: &str) -> Result<(), EntDbError> {
         Self::exiger_staff(role)?;
         if self.a_action_etablissement(etab, acteur, role, Action::BulletinsPublier).await?
             || self.a_action_etablissement(etab, acteur, role, Action::LivretsExporter).await?
         {
+            Ok(())
+        } else {
+            Err(EntDbError::Forbidden)
+        }
+    }
+
+    async fn v15_exiger_action(&self, etab: Uuid, acteur: Uuid, role: &str, action: Action) -> Result<(), EntDbError> {
+        if self.a_action_etablissement(etab, acteur, role, action).await? {
             Ok(())
         } else {
             Err(EntDbError::Forbidden)
@@ -627,6 +678,24 @@ impl PgEnt {
         if classe != body.classe_id || periode != body.periode_id {
             return Err(refus("le contrôle ne porte pas sur cette classe et cette période"));
         }
+        // M1 : seul le DERNIER contrôle de la classe et de la période vaut (un contrôle plus récent a pu relever un
+        // bloquant).
+        let (plus_recent,): (bool,) = sqlx::query_as(
+            "SELECT EXISTS (SELECT 1 FROM eva_v15_controle
+                             WHERE etablissement_id = $1 AND classe_id = $2 AND periode_id = $3 AND id <> $4
+                               AND realise_le >= $5)",
+        )
+        .bind(etab)
+        .bind(classe)
+        .bind(periode)
+        .bind(body.controle_id)
+        .bind(realise_le)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(db)?;
+        if plus_recent {
+            return Err(conflit("un contrôle plus récent existe : programmer à partir du dernier contrôle"));
+        }
         if bloquants > 0 {
             return Err(conflit("le contrôle a des bloquants : corriger puis contrôler à nouveau"));
         }
@@ -860,6 +929,12 @@ impl PgEnt {
         maintenant: DateTime<Utc>,
     ) -> Result<GuichetEleveDto, EntDbError> {
         self.v15_exiger_secretariat(etab, acteur, role).await?;
+        // M4 : le guichet nomme les responsables et leurs restrictions.
+        self.v15_exiger_action(etab, acteur, role, Action::ResponsablesLire).await?;
+        // E7 (socle 2) : un élève en confidentialité renforcée est absent pour un tiers.
+        if self.eleve_cache_au_tiers(etab, acteur, role, eleve_id).await? {
+            return Err(introuvable());
+        }
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
         let existe: Option<(Uuid,)> = sqlx::query_as("SELECT id FROM ent_eleve WHERE etablissement_id = $1 AND id = $2")
             .bind(etab)
@@ -910,6 +985,8 @@ impl PgEnt {
         maintenant: DateTime<Utc>,
     ) -> Result<(LotImpressionDto, Vec<u8>), EntDbError> {
         self.v15_exiger_secretariat(etab, acteur, role).await?;
+        // M4 : le bordereau porte le nom et l'adresse de chaque responsable destinataire papier.
+        self.v15_exiger_action(etab, acteur, role, Action::ResponsablesAdressesLire).await?;
         let rectificatif = match body.nature.as_str() {
             "initial" => false,
             "rectificatif" => true,
@@ -1206,6 +1283,9 @@ impl PgEnt {
         .await
         .map_err(db)?;
         let (eleve, statut, contenu, version) = b.ok_or_else(introuvable)?;
+        if self.eleve_cache_au_tiers_conn(&mut tx, etab, acteur, role, eleve).await? {
+            return Err(introuvable());
+        }
         if statut != "publie" {
             return Err(conflit("seule la version publiée d'un bulletin se délivre en duplicata"));
         }
@@ -1291,9 +1371,10 @@ impl PgEnt {
         let like = |s: &Option<String>| {
             s.as_ref().map(|v| format!("{}%", v.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_")))
         };
+        let profil = self.profil_champs(etab, acteur, role).await?;
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
         type E = (Uuid, String, String, Option<NaiveDate>, Option<NaiveDate>);
-        let eleves: Vec<E> = sqlx::query_as(
+        let mut eleves: Vec<E> = sqlx::query_as(
             "SELECT e.id, e.nom, e.prenom, e.date_naissance, e.date_sortie FROM ent_eleve e
               WHERE e.etablissement_id = $1
                 AND ($2::text IS NULL OR e.nom ILIKE $2 OR e.nom_naissance ILIKE $2)
@@ -1316,6 +1397,11 @@ impl PgEnt {
         .fetch_all(&mut *tx)
         .await
         .map_err(db)?;
+        // E7 (socle 2) : un élève en confidentialité renforcée n'apparaît pas à un tiers ; le journal compte ce qui
+        // est rendu.
+        let tous: Vec<Uuid> = eleves.iter().map(|e| e.0).collect();
+        let caches = self.proteges_caches_conn(&mut tx, etab, role, &profil, &tous).await?;
+        eleves.retain(|e| !caches.contains(&e.0));
         let ids: Vec<Uuid> = eleves.iter().map(|e| e.0).collect();
         type B = (Uuid, Uuid, String, i32, Option<DateTime<Utc>>);
         let bulletins: Vec<B> = sqlx::query_as(
@@ -1520,6 +1606,9 @@ impl PgEnt {
         maintenant: DateTime<Utc>,
     ) -> Result<(TransfertDto, String, Vec<u8>), EntDbError> {
         self.v15_exiger_secretariat(etab, acteur, role).await?;
+        if self.eleve_cache_au_tiers(etab, acteur, role, eleve_id).await? {
+            return Err(introuvable());
+        }
         let etab_nom = self.eva_nom_etablissement(etab).await?;
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
         type Id = (Option<NaiveDate>, String, String, Option<String>, Option<Vec<String>>, Option<NaiveDate>, Option<String>);
@@ -1558,13 +1647,18 @@ impl PgEnt {
             .map(|p| p.join(", "))
             .unwrap_or(prenom);
         let bulletins: Vec<(Uuid, serde_json::Value)> = sqlx::query_as(
+            // CE-88, minimisation : les seuls bulletins de l'année scolaire du départ.
             "SELECT b.id, b.contenu FROM ent_bulletin b
                JOIN ent_note_periode np ON np.etablissement_id = b.etablissement_id AND np.id = b.periode_id
+               JOIN ent_annee_scolaire a ON a.etablissement_id = b.etablissement_id
+                                        AND $3 BETWEEN a.date_debut AND a.date_fin
               WHERE b.etablissement_id = $1 AND b.eleve_id = $2 AND b.statut = 'publie'
+                AND np.date_debut >= a.date_debut AND np.date_fin <= a.date_fin
               ORDER BY np.date_debut, b.id",
         )
         .bind(etab)
         .bind(eleve_id)
+        .bind(depart)
         .fetch_all(&mut *tx)
         .await
         .map_err(db)?;

@@ -282,6 +282,10 @@ pub const TABLES_ELEVE: &[TableEleve] = &[
     r("eva_resultat", &["id"], "résultat d'évaluation du socle 21 : élève immuable (déclencheur de 464), historique en ajout seul ; les résultats restent sur la fiche où ils ont été saisis, mais le moteur de moyennes les rattache à l'élève conservé (`eva_fiches_de_l_eleve`, contre-revue de V5) : la note suit l'élève ; le rapprochement des autres lectures pédagogiques est une suite du lot V3"),
     r("eva_resultat_externe", &["id"], "résultat obtenu hors de l'établissement : déclaré pour cette fiche, les résultats restent sur la fiche où ils ont été saisis (lisibles via la fusion) ; le rapprochement pédagogique vers l'élève conservé est une suite du lot V3"),
     r("eva_resultat_historique", &["id"], "historique en ajout seul des corrections de résultats : trace, reste sur la fiche d'origine"),
+    r("eva_v15_controle_ligne", &["id"], "journal V15 en ajout seul (718) : preuve de ce qui a été contrôlé avant publication pour cette fiche ; reste sur la fiche d'origine, lisible via la fusion"),
+    r("eva_v15_destinataire", &["id"], "journal V15 en ajout seul (718) : preuve de ce qui a été destiné à chaque personne à la publication pour cette fiche ; reste sur la fiche d'origine, lisible via la fusion"),
+    r("eva_v15_duplicata", &["id"], "journal V15 en ajout seul (718) : preuve de ce qui a été délivré en duplicata pour cette fiche ; reste sur la fiche d'origine, lisible via la fusion"),
+    r("eva_v15_transfert", &["id"], "journal V15 en ajout seul (718) : preuve de ce qui a été transféré pour cette fiche ; reste sur la fiche d'origine, lisible via la fusion"),
 ];
 
 /// Domaine métier d'une table, pour l'aperçu (libellé que le lecteur comprend, pas le nom

@@ -296,8 +296,26 @@ async fn du_controle_au_lot_d_impression_sans_fuite() {
     assert_eq!(n_dup, 2, "un refus ne laisse aucun duplicata");
 
     // Un responsable sous interdiction ne lit plus le bulletin, même si son lien ouvre encore les notes.
-    let lea_p = personne_du_compte(&ent, etab, hannah, cast.parent_lea.user_id).await;
+    let doc_b = ent
+        .list_documents_meta_eleve_for_actor(etab, dir, DIR, hannah)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|(d, _)| d)
+        .find(|d| d.source == "bulletin")
+        .expect("le bulletin publié est déposé au tiroir famille");
+    let lea = cast.parent_lea.user_id;
+    assert!(ent.actor_can_read_document(etab, lea, "parent", &doc_b).await.unwrap(), "lisible avant l'interdiction");
+    let lea_p = personne_du_compte(&ent, etab, hannah, lea).await;
     interdire(&ent, etab, hannah, Some(lea_p), dir).await;
+    // E1 : le même PDF n'est plus lisible par le dossier documentaire, ni même listé.
+    assert!(!ent.actor_can_read_document(etab, lea, "parent", &doc_b).await.unwrap());
+    assert!(ent
+        .list_documents_meta_eleve_for_actor(etab, lea, "parent", hannah)
+        .await
+        .unwrap()
+        .iter()
+        .all(|(d, _)| d.source != "bulletin"));
     assert!(introuvable_ou_interdit(ent.bulletins_eleve_for_actor(etab, cast.parent_lea.user_id, "parent", hannah).await));
     assert!(introuvable_ou_interdit(ent.bulletin_pdf_for_actor(etab, cast.parent_lea.user_id, "parent", b_h).await));
     assert!(introuvable_ou_interdit(ent.bulletin_detail_for_actor(etab, cast.parent_lea.user_id, "parent", b_h).await));
@@ -425,6 +443,34 @@ async fn rectificatif_archives_registre_et_transfert() {
     let (_, relu) = ent.eva_v15_fichier_for_actor(etab, adf, ADF, "transfert", t.id).await.unwrap();
     assert_eq!(relu, pdf);
     assert!(matches!(ent.eva_v15_dossier_transfert_for_actor(etab, cast.parent_lea.user_id, "parent", michael, maintenant_t()).await, Err(EntDbError::Forbidden)));
+
+    // E2 : un élève en confidentialité renforcée est absent pour le secrétariat (tiers) : archives, guichet,
+    // duplicata ; la direction le voit.
+    let (nom_s,): (String,) = sqlx::query_as("SELECT nom FROM ent_eleve WHERE id = $1").bind(susan).fetch_one(ent.pool_verif()).await.unwrap();
+    let cherche = RechercheArchivesBody { nom: Some(nom_s), ..Default::default() };
+    let trouve = |v: &Vec<EleveArchiveDto>| v.iter().any(|e| e.eleve_id == susan);
+    assert!(trouve(&ent.eva_v15_rechercher_archives_for_actor(etab, adf, ADF, &cherche, maintenant_t()).await.unwrap()));
+    ent.poser_confidentialite_a(
+        DIR,
+        crate::eleve_confidentialite::PoserConfidentialite {
+            etablissement_id: etab,
+            eleve_id: susan,
+            motif: "décision de justice".into(),
+            mesures: vec![],
+            du: Some(ent.aujourdhui_etablissement(etab).await.unwrap()),
+            au: None,
+            acteur: dir,
+        },
+        maintenant_t(),
+    )
+    .await
+    .unwrap();
+    assert!(!trouve(&ent.eva_v15_rechercher_archives_for_actor(etab, adf, ADF, &cherche, maintenant_t()).await.unwrap()));
+    assert!(trouve(&ent.eva_v15_rechercher_archives_for_actor(etab, dir, DIR, &cherche, maintenant_t()).await.unwrap()));
+    assert!(introuvable_ou_interdit(ent.eva_v15_guichet_for_actor(etab, adf, ADF, susan, maintenant_t()).await));
+    let dup_s = DuplicataBody { bulletin_id: b_s2, demandeur_qualite: "eleve".into(), demandeur_personne_id: None };
+    assert!(introuvable_ou_interdit(ent.eva_v15_duplicata_for_actor(etab, adf, ADF, &dup_s, maintenant_t()).await));
+    ent.eva_v15_guichet_for_actor(etab, dir, DIR, susan, maintenant_t()).await.unwrap();
 }
 
 #[tokio::test]
@@ -441,6 +487,23 @@ async fn programmation_relue_a_l_heure_et_bloquants() {
     let f = foyer(&ent, etab).await;
     lier(&ent, etab, m.eleves[1], sans, f).await;
     interdire(&ent, etab, m.eleves[2], None, dir).await;
+    // D25 : l'interdiction par libellé vise le lien créé APRÈS elle et non confirmé (comme la messagerie) : ce
+    // responsable, avec une adresse, n'est ni destinataire papier ni lecteur ; Michael reste « sans destinataire ».
+    let tardif = personne(&ent, etab, "Tardif", Some("3 rue des Ormes")).await;
+    lier(&ent, etab, m.eleves[2], tardif, f).await;
+    // « Ne pas solliciter » ne prive pas du bulletin : destinataire papier.
+    let reserve = personne(&ent, etab, "Réservée", Some("5 rue des Saules")).await;
+    lier(&ent, etab, m.eleves[1], reserve, f).await;
+    sqlx::query("INSERT INTO ent_personne_reserve (id, etablissement_id, personne_id, ne_pas_solliciter) VALUES ($1, $2, $3, true)")
+        .bind(Uuid::new_v4()).bind(etab).bind(reserve).execute(ent.pool_verif()).await.unwrap();
+    {
+        let mut tx = crate::tenant_tx::TenantTx::begin(ent.pool(), etab).await.unwrap();
+        let calc = crate::evaluations_v15::calculer_destinataires(&mut tx, etab, m.eleves[2], maintenant_t()).await.unwrap();
+        assert!(calc.restreintes.contains(&tardif));
+        assert!(calc.retenus.iter().all(|d| d.personne_id != Some(tardif)));
+        let calc = crate::evaluations_v15::calculer_destinataires(&mut tx, etab, m.eleves[1], maintenant_t()).await.unwrap();
+        assert!(calc.retenus.iter().any(|d| d.personne_id == Some(reserve) && d.canal == "papier"));
+    }
     let c = ent.eva_v15_controler_for_actor(etab, adf, ADF, &body, maintenant_t()).await.unwrap();
     assert!(codes(&c, m.eleves[1]).contains(&"destinataire_sans_canal".to_string()));
     assert!(codes(&c, m.eleves[2]).contains(&"restriction_non_rattachee".to_string()));
@@ -490,6 +553,15 @@ async fn programmation_relue_a_l_heure_et_bloquants() {
     assert_eq!(a.statut, "annulee");
     let r = ent.eva_v15_executer_programmations(etab, maintenant_t() + Duration::hours(1)).await.unwrap();
     assert_eq!(r.executees, 0);
+    // M1 : un contrôle plus récent (ici bloquant) rend l'ancien contrôle sans bloquant inutilisable.
+    ent.eva_v15_controler_for_actor(etab, adf, ADF, &body, maintenant_t()).await.unwrap();
+    assert!(matches!(
+        ent.eva_v15_programmer_for_actor(etab, dir, DIR, &ProgrammerPublicationBody {
+            classe_id: m.classe, periode_id: m.periode, controle_id: c_ok,
+            publier_a: maintenant_t() + Duration::minutes(30), remise_main_propre_le: None,
+        }, maintenant_t()).await,
+        Err(EntDbError::ConflitDossier(_))
+    ));
 
     // Cloisonnement : la classe d'un autre établissement est introuvable.
     let autre = crate::tests_rls_stricte::seed_supplementaire(&ent).await;
