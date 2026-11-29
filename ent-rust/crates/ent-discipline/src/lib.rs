@@ -1,7 +1,7 @@
 //! # Brique `discipline` (socle 13, D-026)
 //!
 //! Conception : `docs/socles/13_DISCIPLINE.md` (branche `ent-socle-13-conception`), lot **D1** « brique et
-//! incidents » (§27.1), puis lot **D2** « punitions et retenues » (module [`punitions`]), puis lot **D3** « procédure du chef d'établissement et sanctions » (module [`procedures`]), puis lot **D4** « exécution » (module [`execution`]), puis lot **D7** « effacement, gel, archives, droits » (module [`effacement`]), puis lot **D5** « conseil de discipline » (module [`conseil`]). Cette crate porte la partie **pure** de la brique : vocabulaire fermé (§7.1, §25), règles de
+//! incidents » (§27.1), puis lot **D2** « punitions et retenues » (module [`punitions`]), puis lot **D3** « procédure du chef d'établissement et sanctions » (module [`procedures`]), puis lot **D4** « exécution » (module [`execution`]), puis lot **D7** « effacement, gel, archives, droits » (module [`effacement`]), puis lot **D5** « conseil de discipline » (module [`conseil`]), puis lot **D8** « suivi éducatif et commission éducative » (module [`educatif`]). Cette crate porte la partie **pure** de la brique : vocabulaire fermé (§7.1, §25), règles de
 //! saisie et de traitement (R-DS1, R-DS5, R-DS6, R-DS10, R-DS20, R-DS21), contrôle de contenu, projections par
 //! lecteur (§15, §21.2) et événements déclarés dans la brique (§22). Elle n'a **aucune** dépendance de base ni de
 //! réseau : ses règles sont testées sans PostgreSQL.
@@ -12,6 +12,7 @@
 
 pub mod conseil;
 pub mod contenu;
+pub mod educatif;
 pub mod effacement;
 pub mod evenements;
 pub mod execution;
@@ -36,4 +37,6 @@ pub use vocab::{
     DecisionDemande, MotifConsultation, MotifEffacement, MotifGel, QualiteDemandeur,
     AuteurRecours, EtatSeance, FormationConseil, InstanceSeance, IssueRecours, MotifDeport, NatureRecours,
     QualiteAudition, QualiteMembre,
+    EtatCasCommission, EtatMesure, EtatSeanceCommission, MotifCommission, MotifSuivi, NatureEntreeSuivi, NatureMesure,
+    OrigineMesure, QualiteCommission, VisibiliteSuivi, MotifLectureConfidentielle, SignataireEngagement,
 };

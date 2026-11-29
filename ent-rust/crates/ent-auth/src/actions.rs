@@ -195,6 +195,10 @@ pub enum Action {
     /// Socle 13, lot D5 : enregistrer un recours contre une sanction et son issue, exporter le dossier d'appel
     /// (DIS-187 à DIS-189). Trancher une issue exige en plus le profil direction.
     DisciplineRecoursGerer,
+    /// Socle 13, lot D8 : suivis éducatifs (ouvrir, équipe, entrées, engagements, bilan) et mesures éducatives
+    /// (DIS-230 à DIS-234, DIS-237). Les membres d'un suivi y écrivent sans ce droit ; le texte « CPE » reste lu par
+    /// son auteur et les CPE (la direction sur motif tracé).
+    DisciplineSuiviGerer,
     /// Consulter le journal d'audit de l'établissement (dont les consultations sensibles).
     AuditLire,
     // ── R2 (D-017) : domaines de gestion — actions d'établissement entier ──
@@ -748,7 +752,7 @@ pub enum Portee {
 }
 
 impl Action {
-    pub const TOUTES: [Action; 304] = [
+    pub const TOUTES: [Action; 305] = [
         Action::NotesLire,
         Action::NotesSaisir,
         Action::CompetencesEvaluer,
@@ -1083,6 +1087,8 @@ impl Action {
         // Socle 13, lot D5 (conseil de discipline, recours).
         Action::DisciplineConseilGerer,
         Action::DisciplineRecoursGerer,
+        // Socle 13, lot D8 (suivi éducatif, mesures).
+        Action::DisciplineSuiviGerer,
     ];
 
     pub fn code(self) -> &'static str {
@@ -1168,6 +1174,7 @@ impl Action {
             Self::DisciplineDossierExtraire => "discipline.dossier.extraire",
             Self::DisciplineConseilGerer => "discipline.conseil.gerer",
             Self::DisciplineRecoursGerer => "discipline.recours.gerer",
+            Self::DisciplineSuiviGerer => "discipline.suivi.gerer",
             Self::AuditLire => "audit.lire",
             Self::FacturationGerer => "facturation.gerer",
             Self::FacturationLire => "facturation.lire",
@@ -1478,6 +1485,7 @@ impl Action {
             Self::DisciplineDossierExtraire => "Extraire le dossier disciplinaire d'un élève (droit d'accès) et lire le journal des accès",
             Self::DisciplineConseilGerer => "Conseil de discipline : membres, séances, convocations, votes et procès-verbal",
             Self::DisciplineRecoursGerer => "Recours contre une sanction : enregistrement, issue, dossier d'appel",
+            Self::DisciplineSuiviGerer => "Suivis éducatifs et mesures éducatives (ouvrir, équipe, entrées, bilan)",
             Self::AuditLire => "Consulter le journal d'audit et des consultations sensibles",
             Self::FacturationGerer => "Facturation : créer, émettre, encaisser",
             Self::FacturationLire => "Facturation : consulter sans émettre",
@@ -1770,7 +1778,8 @@ impl Action {
             | Self::DisciplineArchivesConsulter
             | Self::DisciplineDossierExtraire
             | Self::DisciplineConseilGerer
-            | Self::DisciplineRecoursGerer => {
+            | Self::DisciplineRecoursGerer
+            | Self::DisciplineSuiviGerer => {
                 &[Portee::Etablissement]
             }
             Self::RolesGerer
@@ -2418,6 +2427,11 @@ pub fn modele_par_defaut(role: Role) -> Vec<(Action, Portee)> {
     // Le secrétariat enregistre un recours reçu (DIS-187) ; il ne le tranche pas (profil direction exigé).
     if role == Role::Administratif {
         d.push(etab(DisciplineRecoursGerer));
+    }
+    // Lot D8 (§13.1, §21.1) : les suivis éducatifs et les mesures relèvent de la vie scolaire et de la direction ; un
+    // professeur principal ou un référent les reçoit par un rôle paramétrable (D-017) ou siège dans l'équipe du suivi.
+    if matches!(role, Role::Admin | Role::Direction | Role::Cpe) {
+        d.push(etab(DisciplineSuiviGerer));
     }
     if role.can_declarer_incident() {
         d.push(etab(IncidentsDeclarer));
@@ -4494,8 +4508,9 @@ mod f1_droits_fins {
         // `cahier.exporter`) sont ajoutés après eux.
         // Socle 13, lot D0 : deux droits de la discipline ajoutés en fin de catalogue après eux ; puis cinq du lot D1,
         // puis un du lot D2.
-        // puis trois du lot D3, puis deux du lot D4, puis trois du lot D7, puis deux du lot D5.
-        let fin = Action::TOUTES.len() - 16;
+        // puis trois du lot D3, puis deux du lot D4, puis trois du lot D7, puis deux du lot D5, puis un du lot D8.
+        let fin = Action::TOUTES.len() - 17;
+        assert_eq!(Action::TOUTES[fin + 16], Action::DisciplineSuiviGerer);
         assert_eq!(Action::TOUTES[fin + 14], Action::DisciplineConseilGerer);
         assert_eq!(Action::TOUTES[fin + 15], Action::DisciplineRecoursGerer);
         assert_eq!(Action::TOUTES[fin + 11], Action::DisciplineEffacementGerer);

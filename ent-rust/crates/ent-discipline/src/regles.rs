@@ -160,6 +160,22 @@ pub enum Refus {
     AvisDejaRendu,
     ConseilDecisionnel,
     EcartAvisNonMotive,
+    // ── Lot D8 ──
+    BilanHorsDelai,
+    EntreeTropAncienne,
+    SuiviDejaOuvert,
+    SuiviClos,
+    NonMembreSuivi,
+    ReferentNonPersonnel,
+    PasUnEngagement,
+    EngagementDejaSigne,
+    TypeMesureInactif,
+    OrigineMesureInconnue,
+    HorairesRapproches,
+    HoraireHorsSeance,
+    CommissionIncomplete,
+    CasEnAttente,
+    DejaRequalifie,
 }
 
 impl Refus {
@@ -284,6 +300,21 @@ impl Refus {
             Self::AvisDejaRendu => "le conseil a déjà rendu son avis sur cette procédure",
             Self::ConseilDecisionnel => "dans le public, le conseil décide lui-même : il ne rend pas d'avis",
             Self::EcartAvisNonMotive => "s'écarter de l'avis du conseil demande un motif écrit",
+            Self::BilanHorsDelai => "le bilan se prévoit entre demain et un an",
+            Self::EntreeTropAncienne => "une entrée se date au plus soixante jours en arrière",
+            Self::SuiviDejaOuvert => "un suivi éducatif est déjà ouvert pour cet élève",
+            Self::SuiviClos => "ce suivi est clos",
+            Self::NonMembreSuivi => "vous ne faites pas partie de l'équipe de ce suivi",
+            Self::ReferentNonPersonnel => "le référent et l'équipe sont des personnels de l'établissement",
+            Self::PasUnEngagement => "seul un engagement se signe",
+            Self::EngagementDejaSigne => "cet engagement est déjà signé à ce titre",
+            Self::TypeMesureInactif => "ce type de mesure n'est pas proposé",
+            Self::OrigineMesureInconnue => "l'origine de la mesure ne concerne pas cet élève",
+            Self::HorairesRapproches => "les familles ne se croisent pas : quinze minutes au moins entre deux cas",
+            Self::HoraireHorsSeance => "l'horaire d'un cas se place dans la demi-journée de la séance",
+            Self::CommissionIncomplete => "la commission réunit au moins son président, un personnel et un parent",
+            Self::CasEnAttente => "un cas de la séance n'est pas encore examiné",
+            Self::DejaRequalifie => "ce dossier de l'ancienne commission est déjà requalifié",
         }
     }
 }

@@ -659,6 +659,11 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // issue « avis » d'une procédure inscrite (vote ou motif), décision du chef après avis (`chef_apres_avis`,
     // séance de l'avis, écart) figée. Listes élargies `NOT VALID`. `MIGRATION_TAG` inchangé.
     m!("2268_dis_d6_prive"),
+    // Socle 13, lot D8 « suivi éducatif et commission éducative » (2270, plage 2260–2279 ; **fin de tableau**,
+    // règle 38, après 2268) : catalogue des mesures, suivis (équipe, entrées par visibilité, engagements), mesures
+    // éducatives, commission éducative (membres, séances, cas, requalification de l'ancienne commission) ; huit
+    // tables sous RLS ; listes du compteur et du journal élargies (`NOT VALID`). `MIGRATION_TAG` inchangé.
+    m!("2270_dis_d8_suivi_commission"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un

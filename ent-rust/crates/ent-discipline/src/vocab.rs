@@ -968,3 +968,127 @@ mod tests {
         assert!(RoleImplique::Victime.visible_dans_le_dossier());
     }
 }
+
+// ── Lot D8 : suivi éducatif, mesures, commission éducative (§10, §11, §13.1, §25) ──────────────────────────────
+
+liste_fermee! {
+    /// Motif d'un suivi éducatif (§13.1).
+    MotifSuivi {
+        Comportement => "comportement", "Comportement";
+        Decrochage => "decrochage", "Décrochage";
+        Relations => "relations", "Relations avec les autres";
+        Travail => "travail", "Travail scolaire";
+        Reintegration => "reintegration", "Retour après une exclusion";
+        Autre => "autre", "Autre";
+    }
+}
+
+liste_fermee! {
+    /// Nature d'une entrée de suivi (DIS-231, DIS-232).
+    NatureEntreeSuivi {
+        Entretien => "entretien", "Entretien";
+        Observation => "observation", "Observation";
+        Point => "point", "Point d'étape";
+        Engagement => "engagement", "Engagement";
+        Bilan => "bilan", "Bilan";
+    }
+}
+
+liste_fermee! {
+    /// Qui lit une entrée de suivi (§13.1) : la CPE et l'auteur, l'équipe du suivi, ou aussi la famille.
+    VisibiliteSuivi {
+        Cpe => "cpe", "Auteur et CPE";
+        Equipe => "equipe", "Équipe du suivi";
+        Famille => "famille", "Équipe et famille";
+    }
+}
+
+liste_fermee! {
+    /// Nature d'une mesure éducative (§10) : prévention, accompagnement ou réparation (jamais financière, R-DS16).
+    NatureMesure {
+        Prevention => "prevention", "Mesure de prévention";
+        Accompagnement => "accompagnement", "Mesure d'accompagnement";
+        Reparation => "reparation", "Mesure de réparation";
+    }
+}
+
+liste_fermee! {
+    /// D'où vient une mesure éducative.
+    OrigineMesure {
+        Incident => "incident", "Incident";
+        Procedure => "procedure", "Procédure disciplinaire";
+        Commission => "commission", "Commission éducative";
+        Suivi => "suivi", "Suivi éducatif";
+    }
+}
+
+liste_fermee! {
+    /// État d'une mesure éducative.
+    EtatMesure {
+        Prevue => "prevue", "Prévue";
+        EnCours => "en_cours", "En cours";
+        Realisee => "realisee", "Réalisée";
+        Abandonnee => "abandonnee", "Abandonnée";
+    }
+}
+
+liste_fermee! {
+    /// Motif de saisine de la commission éducative (§11).
+    MotifCommission {
+        Comportement => "comportement", "Comportement répété";
+        Integration => "integration", "Difficulté d'intégration";
+        Absenteisme => "absenteisme", "Absentéisme";
+        PrealableProcedure => "prealable_procedure", "Avant une éventuelle procédure";
+        SuiviMesures => "suivi_mesures", "Suivi de mesures";
+        Autre => "autre", "Autre";
+    }
+}
+
+liste_fermee! {
+    /// Qualité d'un membre de la commission éducative (règlement intérieur ; §11).
+    QualiteCommission {
+        President => "president", "Président (chef d'établissement ou son représentant)";
+        Cpe => "cpe", "Conseiller principal d'éducation";
+        Professeur => "professeur", "Professeur";
+        Parent => "parent", "Représentant des parents";
+        Autre => "autre", "Autre membre";
+    }
+}
+
+liste_fermee! {
+    /// État d'un cas de commission éducative.
+    EtatCasCommission {
+        Propose => "propose", "Proposé";
+        Saisi => "saisi", "Saisi";
+        Inscrit => "inscrit", "Inscrit à une séance";
+        Examine => "examine", "Examiné";
+        Refuse => "refuse", "Saisine refusée";
+        Retire => "retire", "Retiré";
+    }
+}
+
+liste_fermee! {
+    /// État d'une séance de commission éducative.
+    EtatSeanceCommission {
+        Planifiee => "planifiee", "Planifiée";
+        Tenue => "tenue", "Tenue";
+        Annulee => "annulee", "Annulée";
+    }
+}
+
+liste_fermee! {
+    /// Motif tracé de la direction qui lit le texte confidentiel d'une CPE dans un suivi (R-DS22).
+    MotifLectureConfidentielle {
+        ProtectionEleve => "protection_eleve", "Protection de l'élève";
+        ContinuiteSuivi => "continuite_suivi", "Continuité du suivi (CPE absente ou partie)";
+        Contentieux => "contentieux", "Contentieux ou recours";
+    }
+}
+
+liste_fermee! {
+    /// Qui signe un engagement (DIS-232).
+    SignataireEngagement {
+        Eleve => "eleve", "L'élève";
+        Representant => "representant", "Un représentant légal";
+    }
+}

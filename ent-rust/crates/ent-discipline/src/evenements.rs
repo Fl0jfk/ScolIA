@@ -200,6 +200,34 @@ pub const CONSEIL_AVIS: &str = "discipline.conseil_avis_rendu";
 /// Dossier d'appel exporté (DIS-188).
 pub const DOSSIER_APPEL_EXPORTE: &str = "discipline.dossier_appel_exporte";
 
+// ── Lot D8 : suivi éducatif, mesures, commission éducative (§10, §11, §13.1) ──
+/// Suivi éducatif ouvert (DIS-230). Charge : `suivi_id`, `motif`, `referent_id`.
+pub const SUIVI_OUVERT: &str = "discipline.suivi_ouvert";
+/// Entrée ajoutée à un suivi ; `famille: true` seulement pour une entrée rédigée pour elle (DIS-231).
+pub const SUIVI_ENTREE: &str = "discipline.suivi_entree";
+/// Engagement signé par l'élève ou un représentant (DIS-232).
+pub const ENGAGEMENT_SIGNE: &str = "discipline.engagement_signe";
+/// Suivi clos avec son bilan (DIS-233).
+pub const SUIVI_CLOS: &str = "discipline.suivi_clos";
+/// Mesure éducative prévue (§10). Charge : `mesure_id`, `origine`.
+pub const MESURE_PREVUE: &str = "discipline.mesure_prevue";
+/// Mesure éducative réalisée ou abandonnée (DIS-237).
+pub const MESURE_TERMINEE: &str = "discipline.mesure_terminee";
+/// Cas proposé à la commission éducative (CPE, professeur par la CPE).
+pub const COMMISSION_PROPOSEE: &str = "discipline.commission_proposee";
+/// Commission éducative saisie pour un élève par la direction (DIS-235) ; elle ne sanctionne pas (R-DS17).
+pub const COMMISSION_SAISIE: &str = "discipline.commission_saisie";
+/// Séance de commission planifiée.
+pub const COMMISSION_PLANIFIEE: &str = "discipline.commission_planifiee";
+/// Invitation de la famille à son horaire (convocation simple, §11).
+pub const COMMISSION_INVITATION: &str = "discipline.commission_invitation";
+/// Cas examiné : présents, propositions, mesures (DIS-236).
+pub const COMMISSION_CAS_EXAMINE: &str = "discipline.commission_cas_examine";
+/// Séance de commission tenue (DIS-236).
+pub const COMMISSION_TENUE: &str = "discipline.commission_tenue";
+/// Dossier de l'ancienne commission « vie scolaire » requalifié (DV-10), sans reprendre de sanction ni de points.
+pub const ANCIEN_DOSSIER_REQUALIFIE: &str = "discipline.ancien_dossier_requalifie";
+
 /// Événements de l'ancienne génération S2-4 (`vs.*`), désormais consommés par la chronologie (DV-21).
 pub mod vs {
     pub const PUNITION_DONNEE: &str = "vs.punition_donnee";
@@ -276,7 +304,10 @@ mod tests {
         // Lot D5 : le travail du conseil (séance, votes, PV) n'entre pas au dossier ; la décision y entre par sa
         // notification, et une réforme sur recours aussi.
         for t in [CONSEIL_SAISI, CONSEIL_PLANIFIE, CONVOCATION_EMISE, CONSEIL_VOTE, CONSEIL_DECIDE, PV_SIGNE,
-                  RECOURS_FORME, DOSSIER_MEMBRE_CONSULTE, CONSEIL_AVIS] {
+                  RECOURS_FORME, DOSSIER_MEMBRE_CONSULTE, CONSEIL_AVIS,
+                  SUIVI_OUVERT, SUIVI_ENTREE, ENGAGEMENT_SIGNE, SUIVI_CLOS, MESURE_PREVUE, MESURE_TERMINEE,
+                  COMMISSION_PROPOSEE, COMMISSION_SAISIE, COMMISSION_PLANIFIEE, COMMISSION_INVITATION,
+                  COMMISSION_CAS_EXAMINE, COMMISSION_TENUE, ANCIEN_DOSSIER_REQUALIFIE] {
             assert_eq!(titre_chronologie(t), None, "{t}");
         }
         assert!(titre_chronologie(SANCTION_REFORMEE).is_some());
