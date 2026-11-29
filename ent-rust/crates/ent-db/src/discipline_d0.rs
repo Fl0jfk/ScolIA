@@ -24,7 +24,7 @@ use crate::tenant_tx::{etablissements_systeme, ContexteSysteme, TenantTx};
 use crate::vie_scolaire::{db, introuvable, invalide, types_vs};
 use chrono::{Datelike, Duration, NaiveDate, Weekday};
 use domain_eleve::{DomainError, Incident, PrononcerSanction, Sanction, SanctionStatut};
-use ent_auth::Action;
+use ent_auth::{Action, Role};
 use ent_events::{types, AggregateKind, MetierEventDraft};
 use serde::Serialize;
 use serde_json::json;
@@ -70,6 +70,26 @@ pub const MENTION_DROIT_DE_SE_TAIRE: &str = "Vous disposez du droit de garder le
 /// Une catégorie avec laquelle une sanction peut être prononcée.
 pub fn categorie_prononcable(categorie: &str) -> bool {
     CATEGORIES_R511_13.contains(&categorie)
+}
+
+/// Contre-revue M8 : prononcer ou annuler une sanction exige le **profil** direction, en plus de l'action
+/// `sanctions.prononcer` ; un rôle libre ou une délégation qui porterait l'action ne suffit pas (R511-14).
+pub fn exiger_profil_direction(role: &str) -> Result<(), EntDbError> {
+    if Role::parse(role) == Some(Role::Direction) {
+        Ok(())
+    } else {
+        Err(EntDbError::Forbidden)
+    }
+}
+
+/// Instance compétente (R511-14) : le chef d'établissement seul prononce les sanctions 1° à 5° ; l'exclusion
+/// définitive est réservée au conseil de discipline, qui peut prononcer toute sanction de l'échelle.
+pub fn instance_competente(instance: &str, categorie: &str) -> bool {
+    match instance {
+        "conseil_discipline" => categorie_prononcable(categorie),
+        "chef_etablissement" => categorie_prononcable(categorie) && categorie != "exclusion_definitive",
+        _ => false,
+    }
 }
 
 /// Une exclusion temporaire se compte en jours (8 au plus) ; les autres sanctions n'ont pas de durée.
@@ -186,8 +206,6 @@ pub struct TypeARequalifier {
 #[derive(Debug, Clone, Serialize, sqlx::FromRow)]
 pub struct EffacementInscrit {
     pub sanction_id: Uuid,
-    pub categorie: String,
-    pub prononcee_le: NaiveDate,
     pub echeance: NaiveDate,
     pub motif: String,
     pub created_at: chrono::DateTime<chrono::Utc>,
@@ -211,6 +229,7 @@ impl PgEnt {
         duree_jours: Option<i32>,
     ) -> Result<Sanction, EntDbError> {
         let etab = cmd.etablissement_id;
+        exiger_profil_direction(role)?;
         self.exiger_action_eleve(etab, acteur, role, Action::SanctionsPrononcer, cmd.eleve_id)
             .await?;
         if cmd.duree_minutes.is_some() {
@@ -224,8 +243,8 @@ impl PgEnt {
             Some(n) => Some(n.to_string()),
         };
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
-        let proc: Option<(Uuid, String, Option<NaiveDate>, Option<Uuid>, Option<Uuid>)> = sqlx::query_as(
-            "SELECT eleve_id, statut, decision_le, sanction_id, incident_id FROM ent_procedure_disciplinaire
+        let proc: Option<(Uuid, String, Option<NaiveDate>, Option<Uuid>, Option<Uuid>, String)> = sqlx::query_as(
+            "SELECT eleve_id, statut, decision_le, sanction_id, incident_id, instance FROM ent_procedure_disciplinaire
               WHERE etablissement_id = $1 AND id = $2 FOR UPDATE",
         )
         .bind(etab)
@@ -233,7 +252,7 @@ impl PgEnt {
         .fetch_optional(&mut *tx)
         .await
         .map_err(db)?;
-        let (eleve_id, statut, decision_le, deja, incident_proc) = proc.ok_or_else(introuvable)?;
+        let (eleve_id, statut, decision_le, deja, incident_proc, instance) = proc.ok_or_else(introuvable)?;
         if eleve_id != cmd.eleve_id {
             return Err(introuvable());
         }
@@ -258,6 +277,10 @@ impl PgEnt {
             // Type à requalifier par la direction (catégorie `autre`).
             return Err(EntDbError::Domain(DomainError::Conflit));
         }
+        // Contre-revue E2 (R511-14, RG-09) : l'exclusion définitive relève du seul conseil de discipline.
+        if !instance_competente(&instance, &categorie) {
+            return Err(EntDbError::Domain(DomainError::Conflit));
+        }
         match (exige_duree_jours(&categorie), duree_jours) {
             (true, Some(j)) if (1..=8).contains(&j) => {}
             (false, None) => {}
@@ -276,7 +299,8 @@ impl PgEnt {
                 return Err(EntDbError::Domain(DomainError::ReferentielVsInconnu));
             }
         }
-        let incident_id = cmd.incident_id.or(incident_proc);
+        // Contre-revue F2 : l'incident de la procédure prime ; un autre ne se rattache que si la procédure n'en a pas.
+        let incident_id = incident_proc.or(cmd.incident_id);
         if let Some(inc) = incident_id {
             let ok: Option<(i32,)> = sqlx::query_as(
                 "SELECT 1 FROM ent_incident WHERE etablissement_id = $1 AND id = $2 AND eleve_id = $3",
@@ -388,7 +412,7 @@ impl PgEnt {
         self.exiger_action_etab(etab, acteur, role, Action::DisciplineGerer)
             .await?;
         sqlx::query_as::<_, EffacementInscrit>(
-            "SELECT sanction_id, categorie, prononcee_le, echeance, motif, created_at
+            "SELECT sanction_id, echeance, motif, created_at
                FROM ent_dis_effacement WHERE etablissement_id = $1
               ORDER BY created_at DESC, sanction_id LIMIT 1000",
         )
@@ -432,17 +456,18 @@ impl PgEnt {
                 continue;
             }
             if self
-                .effacer_sanction_en_profondeur(etab, id, &categorie, jour, due, "delai_reglementaire", acteur)
+                .effacer_sanction_en_profondeur(etab, id, &categorie, due, "delai_reglementaire", acteur)
                 .await?
             {
                 rapport.effacees.push(id);
             }
         }
-        // Rejeu du registre.
-        let a_rejouer: Vec<(Uuid, String, NaiveDate, NaiveDate)> = sqlx::query_as(
-            "SELECT r.sanction_id, r.categorie, r.prononcee_le, r.echeance
+        // Rejeu du registre (la catégorie se relit sur le type : le registre n'en garde pas, contre-revue M9).
+        let a_rejouer: Vec<(Uuid, String, NaiveDate)> = sqlx::query_as(
+            "SELECT r.sanction_id, t.categorie, r.echeance
                FROM ent_dis_effacement r
                JOIN ent_sanction s ON s.etablissement_id = r.etablissement_id AND s.id = r.sanction_id
+               JOIN ent_sanction_type t ON t.etablissement_id = s.etablissement_id AND t.id = s.type_id
               WHERE r.etablissement_id = $1 AND s.effacee_at IS NULL
               ORDER BY r.created_at LIMIT $2",
         )
@@ -451,14 +476,25 @@ impl PgEnt {
         .fetch_all(&mut *TenantTx::begin(self.pool(), etab).await.map_err(db)?)
         .await
         .map_err(db)?;
-        for (id, categorie, jour, due) in a_rejouer {
+        for (id, categorie, due) in a_rejouer {
             if self
-                .effacer_sanction_en_profondeur(etab, id, &categorie, jour, due, "rejeu", acteur)
+                .effacer_sanction_en_profondeur(etab, id, &categorie, due, "rejeu", acteur)
                 .await?
             {
                 rapport.rejouees.push(id);
             }
         }
+        // Durée de conservation du registre (contre-revue M9, D-069) : trois ans, puis purge par la tâche.
+        let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
+        sqlx::query(
+            "DELETE FROM ent_dis_effacement
+              WHERE etablissement_id = $1 AND created_at < now() - interval '3 years'",
+        )
+        .bind(etab)
+        .execute(&mut *tx)
+        .await
+        .map_err(db)?;
+        tx.commit().await.map_err(db)?;
         Ok(rapport)
     }
 
@@ -472,7 +508,6 @@ impl PgEnt {
         etab: Uuid,
         sanction_id: Uuid,
         categorie: &str,
-        prononcee_le: NaiveDate,
         echeance: NaiveDate,
         motif: &str,
         acteur: Option<Uuid>,
@@ -536,15 +571,12 @@ impl PgEnt {
             .await
             .map_err(db)?;
         sqlx::query(
-            "INSERT INTO ent_dis_effacement (id, etablissement_id, sanction_id, categorie, prononcee_le, echeance,
-                                             motif, efface_par_user_id)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (etablissement_id, sanction_id) DO NOTHING",
+            "INSERT INTO ent_dis_effacement (id, etablissement_id, sanction_id, echeance, motif, efface_par_user_id)
+             VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (etablissement_id, sanction_id) DO NOTHING",
         )
         .bind(Uuid::new_v4())
         .bind(etab)
         .bind(sanction_id)
-        .bind(categorie)
-        .bind(prononcee_le)
         .bind(echeance)
         .bind(motif)
         .bind(acteur)
@@ -600,12 +632,37 @@ impl PgEnt {
         role: &str,
         le: NaiveDate,
     ) -> Result<String, EntDbError> {
+        self.informer_procedure(etab, procedure_id, acteur, role, le, false).await
+    }
+
+    /// Contre-revue M4 (R421-10-1) : la même information remise au représentant légal d'un élève mineur. Exigée
+    /// avant la décision du chef pour un mineur ; le délai de défense court depuis la plus tardive des deux dates.
+    pub async fn informer_representants_procedure(
+        &self,
+        etab: Uuid,
+        procedure_id: Uuid,
+        acteur: Uuid,
+        role: &str,
+        le: NaiveDate,
+    ) -> Result<String, EntDbError> {
+        self.informer_procedure(etab, procedure_id, acteur, role, le, true).await
+    }
+
+    async fn informer_procedure(
+        &self,
+        etab: Uuid,
+        procedure_id: Uuid,
+        acteur: Uuid,
+        role: &str,
+        le: NaiveDate,
+        representants: bool,
+    ) -> Result<String, EntDbError> {
         self.exiger_action_etab(etab, acteur, role, Action::DisciplineGerer)
             .await?;
         let aujourdhui = self.aujourdhui_etablissement(etab).await?;
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
-        let p: Option<(String, NaiveDate, Option<NaiveDate>, String)> = sqlx::query_as(
-            "SELECT statut, engagee_le, informe_le, faits FROM ent_procedure_disciplinaire
+        let p: Option<(String, NaiveDate, Option<NaiveDate>, Option<NaiveDate>, String)> = sqlx::query_as(
+            "SELECT statut, engagee_le, informe_le, representant_informe_le, faits FROM ent_procedure_disciplinaire
               WHERE etablissement_id = $1 AND id = $2 FOR UPDATE",
         )
         .bind(etab)
@@ -613,22 +670,28 @@ impl PgEnt {
         .fetch_optional(&mut *tx)
         .await
         .map_err(db)?;
-        let (statut, engagee_le, informe_le, faits) = p.ok_or_else(introuvable)?;
-        if matches!(statut.as_str(), "decidee" | "close") || informe_le.is_some() {
+        let (statut, engagee_le, informe_le, representant_le, faits) = p.ok_or_else(introuvable)?;
+        let deja = if representants { representant_le } else { informe_le };
+        if matches!(statut.as_str(), "decidee" | "close") || deja.is_some() {
             return Err(EntDbError::Domain(DomainError::Conflit));
         }
-        if le < engagee_le || le > aujourdhui {
+        // Contre-revue M3 (C5) : une information se saisit le jour même ou le lendemain ; jamais antidatée plus
+        // loin, sinon le délai de défense se contourne.
+        if le < engagee_le || le > aujourdhui || le < aujourdhui - Duration::days(1) {
             return Err(invalide());
         }
-        sqlx::query(
-            "UPDATE ent_procedure_disciplinaire SET informe_le = $3 WHERE etablissement_id = $1 AND id = $2",
-        )
-        .bind(etab)
-        .bind(procedure_id)
-        .bind(le)
-        .execute(&mut *tx)
-        .await
-        .map_err(db)?;
+        let sql = if representants {
+            "UPDATE ent_procedure_disciplinaire SET representant_informe_le = $3 WHERE etablissement_id = $1 AND id = $2"
+        } else {
+            "UPDATE ent_procedure_disciplinaire SET informe_le = $3 WHERE etablissement_id = $1 AND id = $2"
+        };
+        sqlx::query(sql)
+            .bind(etab)
+            .bind(procedure_id)
+            .bind(le)
+            .execute(&mut *tx)
+            .await
+            .map_err(db)?;
         tx.commit().await.map_err(db)?;
         Ok(texte_information_prealable(&faits, le))
     }

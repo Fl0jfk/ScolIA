@@ -5658,7 +5658,7 @@ async fn list_alertes_cpe_ouvertes(
 ) -> Result<Json<Vec<AlerteCpeDto>>, (StatusCode, String)> {
     let list = state
         .ent
-        .list_alertes_cpe_ouvertes_for_actor(session.etablissement_id, &session.role)
+        .list_alertes_cpe_ouvertes_for_actor(session.etablissement_id, session.user_id, &session.role)
         .await
         .map_err(map_db)?;
     Ok(Json(

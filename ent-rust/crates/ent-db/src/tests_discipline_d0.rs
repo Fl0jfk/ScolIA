@@ -79,11 +79,23 @@ async fn procedure_decidee(ent: &PgEnt, cast: &LaboCast, eleve: Uuid, aujourdhui
         .execute(ent.pool_verif())
         .await
         .unwrap();
-    ent.informer_eleve_procedure(cast.etablissement_id, p.id, dir.0, dir.1, aujourdhui - Duration::days(7))
-        .await
-        .unwrap();
+    ent.informer_eleve_procedure(cast.etablissement_id, p.id, dir.0, dir.1, aujourdhui).await.unwrap();
+    ent.informer_representants_procedure(cast.etablissement_id, p.id, dir.0, dir.1, aujourdhui).await.unwrap();
+    reculer_informations(ent, p.id).await;
     ent.decider_procedure(cast.etablissement_id, p.id, dir.0, dir.1, "Blâme", aujourdhui, None).await.unwrap();
     p.id
+}
+
+/// Les informations se saisissent le jour même : on les ramène une semaine en arrière en base pour passer le délai.
+async fn reculer_informations(ent: &PgEnt, procedure: Uuid) {
+    sqlx::query(
+        "UPDATE ent_procedure_disciplinaire SET informe_le = informe_le - 7,
+                representant_informe_le = representant_informe_le - 7 WHERE id = $1",
+    )
+    .bind(procedure)
+    .execute(ent.pool_verif())
+    .await
+    .unwrap();
 }
 
 async fn compter(ent: &PgEnt, sql: &str, id: Uuid) -> i64 {
@@ -103,6 +115,7 @@ async fn d0_sanction_par_la_direction_apres_procedure_informee_et_decidee() {
     let blame = type_sanction(&ent, &cast, Some("blame")).await;
     let exclu = type_sanction(&ent, &cast, Some("exclusion_temporaire_etablissement")).await;
     let autre = type_sanction(&ent, &cast, None).await;
+    let definitive = type_sanction(&ent, &cast, Some("exclusion_definitive")).await;
 
     // Ni le professeur, ni le CPE, ni la direction sans procédure ne prononcent.
     for (u, r) in [(cast.prof.user_id, "prof"), (cast.cpe.user_id, "cpe"), (cast.administratif.user_id, "administratif")] {
@@ -137,19 +150,22 @@ async fn d0_sanction_par_la_direction_apres_procedure_informee_et_decidee() {
         .unwrap();
     assert!(ent.informer_eleve_procedure(etab, p.id, cast.cpe.user_id, "cpe", auj).await.is_err(), "CPE");
     assert!(ent.informer_eleve_procedure(etab, p.id, dir.0, dir.1, auj + Duration::days(1)).await.is_err(), "futur");
+    assert!(ent.informer_eleve_procedure(etab, p.id, dir.0, dir.1, auj - Duration::days(2)).await.is_err(), "antidatée");
     let texte = ent.informer_eleve_procedure(etab, p.id, dir.0, dir.1, auj).await.unwrap();
     assert!(texte.contains(crate::MENTION_DROIT_DE_SE_TAIRE), "droit de se taire : {texte}");
     assert!(texte.contains("Insultes"));
     assert_eq!(ent.texte_information_procedure_for_actor(etab, p.id, dir.0, dir.1).await.unwrap(), texte);
     assert!(crate::decision_possible_le(auj) > auj + Duration::days(2));
     assert!(ent.decider_procedure(etab, p.id, dir.0, dir.1, "Blâme", auj, None).await.is_err(), "délai de défense");
-    // Délai écoulé (information ramenée une semaine en arrière) : décision possible.
-    sqlx::query("UPDATE ent_procedure_disciplinaire SET informe_le = $2 WHERE id = $1")
-        .bind(p.id)
-        .bind(auj - Duration::days(7))
-        .execute(ent.pool_verif())
-        .await
-        .unwrap();
+    // Délai écoulé pour l'élève, mais le représentant légal d'un mineur n'est pas informé : refus (M4).
+    reculer_informations(&ent, p.id).await;
+    assert!(matches!(
+        ent.decider_procedure(etab, p.id, dir.0, dir.1, "Blâme", auj, None).await,
+        Err(EntDbError::Domain(DomainError::Conflit))
+    ), "représentant légal non informé");
+    ent.informer_representants_procedure(etab, p.id, dir.0, dir.1, auj).await.unwrap();
+    assert!(ent.decider_procedure(etab, p.id, dir.0, dir.1, "Blâme", auj, None).await.is_err(), "le délai court depuis la dernière information");
+    reculer_informations(&ent, p.id).await;
     ent.decider_procedure(etab, p.id, dir.0, dir.1, "Blâme", auj, None).await.unwrap();
 
     // Prononcé : bon élève, catégorie de l'échelle, durée en jours pour l'exclusion seulement.
@@ -167,6 +183,16 @@ async fn d0_sanction_par_la_direction_apres_procedure_informee_et_decidee() {
     let ailleurs = PrononcerSanction { etablissement_id: base.etablissement_id, eleve_id: base.eleve_lea_id, actor_user_id: base.direction.user_id, ..cmd(&cast, lea, blame, auj, None) };
     assert!(ent.prononcer_sanction_for_actor(dir.1, Some(p.id), None, ailleurs).await.is_err(), "autre établissement");
 
+    // E2 (R511-14) : l'exclusion définitive n'est jamais prononcée à l'issue d'une procédure du chef seul.
+    assert!(matches!(
+        ent.prononcer_sanction_for_actor(dir.1, Some(p.id), None, cmd(&cast, lea, definitive, auj, None)).await,
+        Err(EntDbError::Domain(DomainError::Conflit))
+    ), "exclusion définitive sans conseil");
+    // M8 : un autre profil que la direction est refusé même s'il portait l'action.
+    assert!(matches!(
+        ent.prononcer_sanction_decidee_for_actor(cast.admin.user_id, "admin", p.id, cmd(&cast, lea, blame, auj, None), None).await,
+        Err(EntDbError::Forbidden)
+    ));
     let s = ent
         .prononcer_sanction_for_actor(dir.1, Some(p.id), None, cmd(&cast, lea, blame, auj - Duration::days(30), Some("note interne")))
         .await
@@ -305,7 +331,15 @@ async fn d0_effacement_en_profondeur_registre_append_only_et_rejeu() {
     // Registre : lisible par la direction seule, sans texte, append-only.
     let reg = ent.registre_effacements_for_actor(etab, dir.0, dir.1).await.unwrap();
     let ligne = reg.iter().find(|l| l.sanction_id == s.id).expect("inscrite au registre");
-    assert_eq!((ligne.categorie.as_str(), ligne.prononcee_le, ligne.echeance), ("blame", jour, echeance));
+    assert_eq!(ligne.echeance, echeance);
+    // M9 : le registre ne garde ni catégorie ni date de prononcé.
+    let colonnes: Vec<String> = sqlx::query_scalar(
+        "SELECT column_name::text FROM information_schema.columns WHERE table_name = 'ent_dis_effacement'",
+    )
+    .fetch_all(ent.pool_verif())
+    .await
+    .unwrap();
+    assert!(!colonnes.iter().any(|c| c == "categorie" || c == "prononcee_le"), "{colonnes:?}");
     assert!(matches!(ent.registre_effacements_for_actor(etab, cast.cpe.user_id, "cpe").await, Err(EntDbError::Forbidden)));
     assert!(matches!(ent.registre_effacements_for_actor(etab, cast.parent_lea.user_id, "parent").await, Err(EntDbError::Forbidden)));
     for sql in [
@@ -314,6 +348,23 @@ async fn d0_effacement_en_profondeur_registre_append_only_et_rejeu() {
     ] {
         assert!(sqlx::query(sql).bind(s.id).execute(ent.pool_verif()).await.is_err(), "append-only : {sql}");
     }
+
+    assert!(sqlx::query("TRUNCATE ent_dis_effacement").execute(ent.pool_verif()).await.is_err(), "TRUNCATE refusé");
+    // Durée de conservation (M9) : une ligne de plus de trois ans est purgée par le passage suivant.
+    let vieille_ligne = Uuid::new_v4();
+    sqlx::query(
+        "INSERT INTO ent_dis_effacement (id, etablissement_id, sanction_id, echeance, motif, created_at)
+         VALUES ($1, $2, $3, $4, 'delai_reglementaire', now() - interval '3 years 1 day')",
+    )
+    .bind(Uuid::new_v4())
+    .bind(etab)
+    .bind(vieille_ligne)
+    .bind(echeance)
+    .execute(ent.pool_verif())
+    .await
+    .unwrap();
+    ent.discipline_effacer_echues(etab, echeance - Duration::days(400), None).await.unwrap();
+    assert_eq!(compter(&ent, "SELECT count(*) FROM ent_dis_effacement WHERE sanction_id = $1", vieille_ligne).await, 0);
 
     // Rejeu : une restauration fait réapparaître la sanction ; le passage suivant l'efface de nouveau.
     sqlx::query("UPDATE ent_sanction SET effacee_at = NULL, note = 'restaurée' WHERE id = $1")
@@ -452,19 +503,66 @@ async fn d0_qui_voit_quoi_famille_interdiction_alertes_editions_prof() {
         .await;
     assert!(r.is_err(), "points gelés");
     let vus = ent.list_commissions_eleve_for_actor(etab, parent, "parent", lea).await.unwrap();
-    assert!(vus.iter().any(|x| x.id == d.id && x.note_interne.is_empty()));
+    assert!(vus.iter().any(|x| x.id == d.id && x.note_interne.is_empty() && x.motifs.is_empty() && x.decision_texte.is_empty()));
 
-    // Parent sous interdiction : plus rien de la vie scolaire.
-    sqlx::query("UPDATE ent_eleve_lien SET peut_voir_vs = false WHERE etablissement_id = $1 AND eleve_id = $2 AND user_id = $3")
-        .bind(etab)
-        .bind(lea)
-        .bind(parent)
-        .execute(ent.pool_verif())
+    // Fait constaté par un professeur (M6) : la famille ne le voit pas tant que la vie scolaire ne l'a pas repris.
+    let fait = ent
+        .declarer_fait_constate_for_actor(
+            "prof",
+            domain_eleve::DeclarerIncident { etablissement_id: etab, eleve_id: lea, type_id: inc_type, jour: auj, description: None, actor_user_id: cast.prof.user_id },
+        )
         .await
         .unwrap();
+    assert!(ent.list_incidents_eleve_for_actor(etab, parent, "parent", lea).await.unwrap().iter().all(|i| i.id != fait.id));
+    let dossier = ent.get_dossier_for_actor(etab, parent, "parent", lea, auj).await.unwrap().unwrap();
+    assert!(dossier.incidents.iter().all(|i| i.id != fait.id));
+    assert!(ent.list_incidents_eleve_for_actor(etab, dir.0, dir.1, lea).await.unwrap().iter().any(|i| i.id == fait.id), "la vie scolaire le voit");
+    assert_eq!(compter(&ent, "SELECT count(*) FROM ent_outbox WHERE aggregate_id = $1", fait.id).await, 0, "aucun événement famille");
+
+    // Lien sans `peut_voir_vs` : plus rien de la vie scolaire.
+    let poser_vs = |v: bool| {
+        sqlx::query("UPDATE ent_eleve_lien SET peut_voir_vs = $4 WHERE etablissement_id = $1 AND eleve_id = $2 AND user_id = $3")
+            .bind(etab)
+            .bind(lea)
+            .bind(parent)
+            .bind(v)
+            .execute(ent.pool_verif())
+    };
+    poser_vs(false).await.unwrap();
     assert!(ent.list_sanctions_eleve_for_actor(etab, parent, "parent", lea).await.unwrap().is_empty());
     assert!(ent.list_incidents_eleve_for_actor(etab, parent, "parent", lea).await.unwrap().is_empty());
     assert!(matches!(ent.list_commissions_eleve_for_actor(etab, parent, "parent", lea).await, Err(EntDbError::Forbidden)));
+    poser_vs(true).await.unwrap();
+    assert!(!ent.list_sanctions_eleve_for_actor(etab, parent, "parent", lea).await.unwrap().is_empty(), "droit rétabli");
+
+    // E1 : parent sous **interdiction de communication** (vraie ligne, `peut_voir_vs` resté vrai) : plus rien.
+    let personne: Uuid = sqlx::query_scalar(
+        "SELECT personne_id FROM ent_eleve_lien WHERE etablissement_id = $1 AND eleve_id = $2 AND user_id = $3",
+    )
+    .bind(etab)
+    .bind(lea)
+    .bind(parent)
+    .fetch_one(ent.pool_verif())
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO ent_eleve_interdiction (id, etablissement_id, eleve_id, personne_id, objet, fondement, consigne, du, decide_par)
+         VALUES ($1, $2, $3, $4, ARRAY['communication'], 'decision_justice', 'Aucune information au père', $5, $6)",
+    )
+    .bind(Uuid::new_v4())
+    .bind(etab)
+    .bind(lea)
+    .bind(personne)
+    .bind(auj - Duration::days(1))
+    .bind(dir.0)
+    .execute(ent.pool_verif())
+    .await
+    .unwrap();
+    assert!(ent.list_sanctions_eleve_for_actor(etab, parent, "parent", lea).await.unwrap().is_empty(), "sanctions");
+    assert!(ent.list_incidents_eleve_for_actor(etab, parent, "parent", lea).await.unwrap().is_empty(), "incidents");
+    assert!(matches!(ent.list_commissions_eleve_for_actor(etab, parent, "parent", lea).await, Err(EntDbError::Forbidden)));
+    let dossier = ent.get_dossier_for_actor(etab, parent, "parent", lea, auj).await.unwrap();
+    assert!(dossier.is_none_or(|d| d.sanctions.is_empty() && d.incidents.is_empty()), "dossier");
     // L'autre parent (Tom) ne voit rien de Léa.
     assert!(ent.list_commissions_eleve_for_actor(etab, cast.parent_tom.user_id, "parent", lea).await.is_err());
 
@@ -489,12 +587,14 @@ async fn d0_qui_voit_quoi_famille_interdiction_alertes_editions_prof() {
         Err(e) => panic!("alerte : {e:?}"),
     };
     assert!(ent.list_alertes_cpe_eleve_for_actor(etab, cast.cpe.user_id, "cpe", lea).await.unwrap().iter().any(|a| a.id == alerte.id));
-    let mut refuses = vec![(parent, "parent"), (cast.compta.user_id, "compta")];
+    assert!(ent.list_alertes_cpe_ouvertes_for_actor(etab, cast.cpe.user_id, "cpe").await.unwrap().iter().any(|a| a.id == alerte.id));
+    // Secrétariat (M1, choix prudent) : plus de lecture des alertes.
+    let mut refuses = vec![(parent, "parent"), (cast.compta.user_id, "compta"), (cast.administratif.user_id, "administratif")];
     refuses.extend(cast.infirmieres.first().map(|p| (p.user_id, "infirmiere")));
     refuses.extend(cast.psys.first().map(|p| (p.user_id, "psy")));
     for (u, r) in refuses {
         assert!(ent.list_alertes_cpe_eleve_for_actor(etab, u, r, lea).await.is_err(), "{r} ne lit pas les alertes");
-        assert!(ent.list_alertes_cpe_ouvertes_for_actor(etab, r).await.is_err(), "{r} : alertes ouvertes");
+        assert!(ent.list_alertes_cpe_ouvertes_for_actor(etab, u, r).await.is_err(), "{r} : alertes ouvertes");
     }
     assert_eq!(
         compter(&ent, "SELECT count(*) FROM ent_journal_modif WHERE eleve_id = $1 AND action = 'alerte_cpe' AND visible_famille", lea).await,

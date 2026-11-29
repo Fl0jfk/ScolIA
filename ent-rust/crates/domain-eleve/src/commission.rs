@@ -162,12 +162,17 @@ pub struct DeciderCommissionDossier {
 /// Vue famille d'un dossier de commission. Socle 13, lot D0 (DV-10) : la note interne n'est jamais servie ; les
 /// anciennes décisions « sanction » (avertissement, exclusion) et les points du « permis » sont gelés et **masqués**
 /// (une commission ne prononce aucune sanction, R511-19-1).
+///
+/// Contre-revue F5 : `motifs` et `decision_texte` sont des textes libres internes (ils peuvent nommer d'autres élèves,
+/// ou décrire une sanction déguisée en décision « autre ») : ils ne sont pas servis tant que le lot D1 n'a pas de
+/// texte destiné à la famille.
 pub fn vue_dossier_famille(d: &CommissionDossier) -> CommissionDossier {
     let decision = d.decision.filter(|x| !x.est_une_sanction());
     CommissionDossier {
+        motifs: String::new(),
         note_interne: String::new(),
         decision,
-        decision_texte: if decision.is_some() { d.decision_texte.clone() } else { String::new() },
+        decision_texte: String::new(),
         points_retires: 0,
         ..d.clone()
     }

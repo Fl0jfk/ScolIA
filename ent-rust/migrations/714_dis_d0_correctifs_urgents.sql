@@ -1,12 +1,13 @@
 -- Socle 13, lot D0 « correctifs urgents » (docs/socles/13_DISCIPLINE.md §27.1 et §32.8 ; DV-01 à DV-12, DV-14).
 -- Numéro attribué par le coordinateur (714) à la place de la plage 2260–2261 prévue par la conception. Additive et
--- rejouable ; aucune migration versée n'est modifiée (règle 25) ; posée APRÈS 690 (règle 38) ; chaque fonction porte
+-- rejouable ; aucune migration versée n'est modifiée (règle 25) ; ajoutée en fin du tableau de `migrate.rs`, après 495 (règle 38) ; chaque fonction porte
 -- `SET search_path = pg_catalog, public, pg_temp` et qualifie ses relations `public.`.
 --
 -- (1) Catégorie obligatoire d'un type de sanction (R511-13 I, échelle fermée) : les types sans catégorie passent en
 --     `autre`, une catégorie bloquée (aucune nouvelle sanction, jamais effacée automatiquement) qui forme la file de
 --     requalification de la direction.
 -- (2) Procédure : `informe_le` (information de l'élève, point de départ du délai de défense, R421-10-1),
+--     `representant_informe_le` (même information remise au représentant légal d'un élève mineur, R421-10-1),
 --     `convocation_mode` et `convocation_remise_le` (D511-31 : pli recommandé ou remise en main propre), délai de
 --     convocation du conseil d'au moins 5 jours (CHECK, valeurs antérieures relevées à 5).
 -- (3) Incident : `fait_constate` (signalement d'un professeur hors de ses cours). Sanction : `duree_jours` (une exclusion temporaire se compte en jours, 8 au plus, R511-13 I) ; une procédure ne
@@ -25,6 +26,7 @@ ALTER TABLE public.ent_sanction_type ALTER COLUMN categorie SET NOT NULL;
 ALTER TABLE public.ent_procedure_disciplinaire ADD COLUMN IF NOT EXISTS informe_le DATE;
 ALTER TABLE public.ent_procedure_disciplinaire ADD COLUMN IF NOT EXISTS convocation_mode TEXT;
 ALTER TABLE public.ent_procedure_disciplinaire ADD COLUMN IF NOT EXISTS convocation_remise_le DATE;
+ALTER TABLE public.ent_procedure_disciplinaire ADD COLUMN IF NOT EXISTS representant_informe_le DATE;
 ALTER TABLE public.ent_procedure_disciplinaire DROP CONSTRAINT IF EXISTS ent_procedure_convocation_mode_chk;
 ALTER TABLE public.ent_procedure_disciplinaire ADD CONSTRAINT ent_procedure_convocation_mode_chk
     CHECK (convocation_mode IS NULL OR convocation_mode IN ('recommande', 'main_propre'));
@@ -42,6 +44,15 @@ ALTER TABLE public.ent_sanction ADD COLUMN IF NOT EXISTS duree_jours INTEGER;
 ALTER TABLE public.ent_sanction DROP CONSTRAINT IF EXISTS ent_sanction_duree_jours_chk;
 ALTER TABLE public.ent_sanction ADD CONSTRAINT ent_sanction_duree_jours_chk
     CHECK (duree_jours IS NULL OR duree_jours BETWEEN 1 AND 8);
+-- Avant l'index unique (contre-revue M7) : une sanction déjà rattachée à plusieurs procédures (possible avant D0) ne
+-- reste rattachée qu'à la plus ancienne ; les autres perdent le lien (la sanction et les procédures restent).
+UPDATE public.ent_procedure_disciplinaire p
+   SET sanction_id = NULL
+  FROM (SELECT id,
+               row_number() OVER (PARTITION BY etablissement_id, sanction_id ORDER BY created_at, id) AS rang
+          FROM public.ent_procedure_disciplinaire
+         WHERE sanction_id IS NOT NULL) d
+ WHERE p.id = d.id AND d.rang > 1;
 CREATE UNIQUE INDEX IF NOT EXISTS ent_procedure_sanction_uq
     ON public.ent_procedure_disciplinaire (etablissement_id, sanction_id) WHERE sanction_id IS NOT NULL;
 

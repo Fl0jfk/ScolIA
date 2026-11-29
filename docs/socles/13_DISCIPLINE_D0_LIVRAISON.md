@@ -20,7 +20,27 @@
 | DV-11 : éditions VS | Rendu seulement pour un élève suivi par l'acteur (`suivi.eleve`). |
 | DV-12 : incident déclaré partout par un professeur | Portée « mes classes » ; hors de ses classes, `fait_constate: true` crée un fait constaté pour la vie scolaire, sans aucune lecture. |
 
-Compteurs (règle 28) : `Action::TOUTES` **286 → 288** (deux actions ajoutées à la fin) ; routes **+5** ; migrations **+2** ; tables avec RLS **+1** ; registre des données **+1**.
+Compteurs (règle 28, inchangés par les correctifs) : `Action::TOUTES` **286 → 288** (deux actions ajoutées à la fin) ; routes **+5** ; migrations **+2** ; tables avec RLS **+1** ; registre des données **+1**.
+
+## Correctifs de la contre-revue (2026-11-29)
+
+Rapport : `docs/pilotage/revues/13_D0_DISCIPLINE_URGENTS_CONTRE_REVUE.md` (2 élevés, 9 moyens, 10 faibles). Appliqués sur la même branche, **sans nouveau numéro** (714 et 719 complétées, non versées) :
+
+| Constat | Correctif |
+|---|---|
+| **E1** parent sous interdiction de communication | Les lectures famille (sections du dossier, sanctions, incidents, chronologie, commissions) passent par `ent_eleve_lien_communicant` **et** `peut_voir_vs` ; test avec une vraie ligne `ent_eleve_interdiction`. |
+| **E2** exclusion définitive par le chef seul | `instance_competente` : l'exclusion définitive n'est prononcée qu'à l'issue d'un conseil de discipline (R511-14). |
+| M1 alertes et élèves protégés | Alertes ouvertes filtrées par `proteges_caches` ; le secrétariat ne lit plus les alertes (choix prudent). |
+| M2 requalification rétroactive | Catégorie modifiable seulement depuis `autre` ou pour un type sans sanction non effacée ; journalisée. |
+| M3 dates antidatées (partiel) | Information et remise de convocation saisies le jour même ou la veille. |
+| M4 représentant légal | `representant_informe_le` (714) ; exigé pour un élève mineur (ou majorité incalculable) avant la décision du chef ; le délai court depuis la dernière des deux informations ; `POST …/information` avec `representants: true`. |
+| M6 fait constaté | Inséré avec son drapeau dans une seule transaction, sans événement famille ; masqué aux familles tant que la vie scolaire ne l'a pas repris (reprise : lot D1). |
+| M7 index unique | 714 détache d'abord une sanction rattachée à plusieurs procédures (la plus ancienne garde le lien). |
+| M8 rôles libres | Prononcer et annuler exigent le profil direction ; un rôle libre ne peut plus porter `sanctions.prononcer`. |
+| M9 registre | 719 ne garde que l'identifiant, l'échéance, le motif et l'instant ; purge des lignes de plus de 3 ans par la tâche. |
+| F1, F2, F5 | Fait constaté refusé sur un élève caché ; l'incident de la procédure prime ; motifs et texte de décision de commission non servis à la famille. |
+
+Restent hors lot (assumés) : **M5** aucun avis in-app à la famille quand une sanction est prononcée (canal du socle 8, à brancher en D1 ; tant que ce n'est pas fait, le lot n'est pas prêt pilote) ; F3 sort d'une sanction annulée ; F8 faits « pour la famille » dans l'information préalable (D1) ; F9 effacement de la ligne de sanction, de l'export RGPD, de l'entrée « Incident » et des courriers (D7) ; F10 jours fériés et date d'engagement selon le territoire.
 
 ## Choix prudents (D-069), à confirmer
 
@@ -30,11 +50,14 @@ Compteurs (règle 28) : `Action::TOUTES` **286 → 288** (deux actions ajoutées
 4. Les observations de l'élève restent **facultatives** : le droit de se taire interdit d'en faire une condition.
 5. L'exclusion définitive et « toutes les sanctions au terme de la scolarité » relèvent du **lot D7** (sortie de l'élève) : rien n'est effacé ici pour elles.
 6. Les types sans catégorie passent en `autre` : ni prononçables ni effacés tant que la direction ne les a pas requalifiés.
-7. Les sanctions anciennes, prononcées sans procédure, sont **gardées** (reprise) ; elles s'effacent selon leur catégorie.
+7. Registre des effacements conservé **3 ans**, puis purgé.
+8. Secrétariat sans lecture des alertes CPE ; prononcé et annulation réservés au profil direction (pas d'`admin`).
+9. Élève dont la majorité ne peut pas être calculée : traité comme mineur (représentant légal à informer).
+10. Les sanctions anciennes, prononcées sans procédure, sont **gardées** (reprise) ; elles s'effacent selon leur catégorie.
 
 ## Tests (« qui voit quoi » dès le départ)
 
-`crates/ent-db/src/tests_discipline_d0.rs` : T1 sanction par la direction après information et décision ; T2 effacement en profondeur, registre en ajout seul, rejeu, isolation ; T3 parent sous interdiction, textes et annulations masqués, commission gelée (service et base), alertes refusées à la comptabilité, l'infirmerie, le psychologue et la famille, éditions refusées à la comptabilité et au professeur hors de ses classes (cas de l'ancien professeur principal), fait constaté ; T4 conseil (mode, remise, 5 jours, CHECK) ; T5 RLS stricte. Les tests qui effacent travaillent dans un établissement supplémentaire. Tests existants adaptés : `tests_vie_scolaire` (effacement et procédure), `tests_notifications_n0a` (plus de SMS de sanction), `scenarios`, ent-auth (oracles R2 et A1), domain-eleve (commission), labo `ent-lab`.
+`crates/ent-db/src/tests_discipline_d0.rs` : T1 sanction par la direction après information et décision ; T2 effacement en profondeur, registre en ajout seul, rejeu, isolation ; T3 lien sans `peut_voir_vs` puis vraie interdiction de communication, fait constaté masqué, textes et annulations masqués, commission gelée (service et base), alertes refusées à la comptabilité, l'infirmerie, le psychologue et la famille, éditions refusées à la comptabilité et au professeur hors de ses classes (cas de l'ancien professeur principal), fait constaté ; T4 conseil (mode, remise, 5 jours, CHECK) ; T5 RLS stricte. Les tests qui effacent travaillent dans un établissement supplémentaire. Tests existants adaptés : `tests_vie_scolaire` (effacement et procédure), `tests_notifications_n0a` (plus de SMS de sanction), `scenarios`, ent-auth (oracles R2 et A1), domain-eleve (commission), labo `ent-lab`.
 
 ## Hors lot (questions)
 

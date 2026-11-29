@@ -698,6 +698,9 @@ async fn classer_procedure(
 #[derive(Deserialize)]
 struct InformationBody {
     le: NaiveDate,
+    /// Contre-revue M4 : `true` pour consigner l'information du représentant légal d'un élève mineur.
+    #[serde(default)]
+    representants: bool,
 }
 
 #[derive(serde::Serialize)]
@@ -711,11 +714,15 @@ async fn informer(
     Path(id): Path<Uuid>,
     Json(b): Json<InformationBody>,
 ) -> Res<Json<InformationDto>> {
-    ent(&state)
-        .informer_eleve_procedure(session.etablissement_id, id, session.user_id, &session.role, b.le)
-        .await
-        .map(|texte| Json(InformationDto { texte }))
-        .map_err(map_db)
+    let e = ent(&state);
+    let r = if b.representants {
+        e.informer_representants_procedure(session.etablissement_id, id, session.user_id, &session.role, b.le)
+            .await
+    } else {
+        e.informer_eleve_procedure(session.etablissement_id, id, session.user_id, &session.role, b.le)
+            .await
+    };
+    r.map(|texte| Json(InformationDto { texte })).map_err(map_db)
 }
 
 async fn lire_information(

@@ -380,7 +380,7 @@ async fn r2_psy_sanctions_documents_audit_sans_role_refuses_puis_ouverts() {
                 "Référent sensible",
                 vec![
                     droit(Action::PsyLire, Portee::Etablissement),
-                    droit(Action::SanctionsPrononcer, Portee::Etablissement),
+                    droit(Action::DisciplineCommissionGerer, Portee::Etablissement),
                     droit(Action::AuditLire, Portee::Etablissement),
                     droit(Action::DocumentsGererDroits, Portee::Etablissement),
                 ],
@@ -434,9 +434,9 @@ async fn r2_psy_sanctions_documents_audit_sans_role_refuses_puis_ouverts() {
             .await;
         assert!(matches!(r, Err(EntDbError::Forbidden)), "{a:?} : {r:?}");
     }
-    // Elle peut en revanche déléguer ce qu'elle a (sanctions).
+    // Elle peut en revanche déléguer ce qu'elle a (commissions de vie scolaire).
     let ok = ent
-        .creer_role_for_actor(etab, cpe.0, cpe.1, saisie("Sanctions déléguées", vec![droit(Action::SanctionsPrononcer, Portee::Etablissement)]))
+        .creer_role_for_actor(etab, cpe.0, cpe.1, saisie("Commissions déléguées", vec![droit(Action::DisciplineCommissionGerer, Portee::Etablissement)]))
         .await
         .unwrap();
     for id in [ok.id, gestion.id, role.id] {

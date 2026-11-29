@@ -2244,7 +2244,8 @@ pub fn modele_par_defaut(role: Role) -> Vec<(Action, Portee)> {
     if matches!(role, Role::Admin | Role::Direction | Role::Cpe) {
         d.push(etab(DisciplineCommissionGerer));
     }
-    if role.can_gerer_alertes_cpe() {
+    // Contre-revue M1 (D-069, choix prudent) : le secrétariat ne lit plus les alertes CPE.
+    if matches!(role, Role::Admin | Role::Direction | Role::Cpe) {
         d.push(etab(DisciplineAlertesLire));
     }
     if role.can_declarer_incident() {

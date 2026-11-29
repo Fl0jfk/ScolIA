@@ -113,12 +113,15 @@ pub struct ProcedureDisciplinaire {
     /// Socle 13, lot D0 : mode de convocation au conseil (`recommande`, `main_propre`, D511-31) et date de remise.
     pub convocation_mode: Option<String>,
     pub convocation_remise_le: Option<NaiveDate>,
+    /// Contre-revue M4 (R421-10-1) : information du représentant légal d'un élève mineur, exigée avant la décision
+    /// du chef d'établissement ; le délai de défense court depuis la plus tardive des deux informations.
+    pub representant_informe_le: Option<NaiveDate>,
 }
 
 const COLONNES_PROCEDURE: &str = "id, etablissement_id, eleve_id, incident_id, instance, statut, \
     faits, engagee_le, engagee_par_user_id, observations_recueillies_le, convocation_envoyee_le, \
     conseil_le, delai_convocation_jours, decision, decision_le, sanction_id, informe_le, convocation_mode, \
-    convocation_remise_le";
+    convocation_remise_le, representant_informe_le";
 
 #[derive(Debug, Clone)]
 pub struct EngagerProcedure {
@@ -459,7 +462,30 @@ impl PgEnt {
             return Err(invalide());
         }
         let mut tx = TenantTx::begin(self.pool(), etablissement_id).await?;
-        let r = sqlx::query(
+        // Contre-revue M2 : la catégorie fixe l'échéance d'effacement des sanctions du type. Elle ne change
+        // que depuis `autre` (reprise), ou pour un type sans sanction non effacée : sinon une correction
+        // avancerait ou supprimerait rétroactivement des effacements.
+        let actuel: Option<(String, bool)> = sqlx::query_as(
+            "SELECT t.categorie,
+                    EXISTS (SELECT 1 FROM ent_sanction s
+                             WHERE s.etablissement_id = t.etablissement_id AND s.type_id = t.id
+                               AND s.effacee_at IS NULL)
+               FROM ent_sanction_type t
+              WHERE t.etablissement_id = $1 AND t.id = $2 FOR UPDATE",
+        )
+        .bind(etablissement_id)
+        .bind(type_id)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(db)?;
+        let (avant, sanctions_vivantes) = actuel.ok_or_else(introuvable)?;
+        if avant == categorie {
+            return Ok(());
+        }
+        if avant != crate::discipline_d0::CATEGORIE_A_REQUALIFIER && sanctions_vivantes {
+            return Err(EntDbError::Domain(DomainError::Conflit));
+        }
+        sqlx::query(
             "UPDATE ent_sanction_type SET categorie = $3 WHERE etablissement_id = $1 AND id = $2",
         )
         .bind(etablissement_id)
@@ -469,9 +495,18 @@ impl PgEnt {
         .await
         .map_err(db)?;
         tx.commit().await?;
-        if r.rows_affected() == 0 {
-            return Err(introuvable());
-        }
+        let _ = self
+            .enregistrer_journal_interne(domain_eleve::EnregistrerJournal {
+                etablissement_id,
+                eleve_id: None,
+                domaine: "vs".into(),
+                action: "sanction_type_categorise".into(),
+                libelle: format!("Type de sanction requalifié : {avant} → {categorie}"),
+                payload: json!({ "type_id": type_id, "avant": avant, "apres": categorie }),
+                visible_famille: false,
+                actor_user_id: Some(acteur),
+            })
+            .await;
         Ok(())
     }
 
@@ -682,10 +717,12 @@ impl PgEnt {
             return Err(EntDbError::Domain(DomainError::Conflit));
         }
         let minimum = remise_le + chrono::Duration::days(i64::from(p.delai_convocation_jours));
+        // Contre-revue M3 (C5) : la remise se saisit le jour même ou le lendemain, jamais plus tôt.
         if convocation_envoyee_le < p.engagee_le
             || convocation_envoyee_le > aujourdhui
             || remise_le < convocation_envoyee_le
             || remise_le > aujourdhui
+            || remise_le < aujourdhui - chrono::Duration::days(1)
             || conseil_le < minimum
         {
             return Err(invalide());
@@ -744,11 +781,18 @@ impl PgEnt {
         if !pret {
             return Err(EntDbError::Domain(DomainError::Conflit));
         }
+        // Contre-revue M4 : élève mineur (ou majorité incalculable : choix prudent), le représentant légal doit
+        // avoir été informé aussi.
+        let majeur = crate::eleve_photo::majeur_ou_emancipe_tx(&mut tx, etablissement_id, p.eleve_id, decision_le).await?;
+        if p.instance == "chef_etablissement" && !majeur && p.representant_informe_le.is_none() {
+            return Err(EntDbError::Domain(DomainError::Conflit));
+        }
+        let depart_defense = p.informe_le.max(p.representant_informe_le);
         // Une décision n'est jamais datée dans le futur, ni avant la fin du délai de défense, ni avant les observations.
         if decision_le > aujourdhui
             || p.observations_recueillies_le.is_some_and(|o| decision_le < o)
             || (p.instance == "chef_etablissement"
-                && p.informe_le.is_some_and(|i| decision_le < crate::discipline_d0::decision_possible_le(i)))
+                && depart_defense.is_some_and(|i| decision_le < crate::discipline_d0::decision_possible_le(i)))
         {
             return Err(invalide());
         }

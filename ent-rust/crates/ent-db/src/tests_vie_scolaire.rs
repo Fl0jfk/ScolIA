@@ -825,9 +825,13 @@ async fn procedure_disciplinaire_contradictoire_et_conseil() {
     // Information préalable puis délai de deux jours ouvrables (dates ramenées dans le passé).
     sqlx::query("UPDATE ent_procedure_disciplinaire SET engagee_le = engagee_le - 10 WHERE id = $1")
         .bind(p.id).execute(ent.pool_verif()).await.unwrap();
-    let texte = ent.informer_eleve_procedure(etab, p.id, dir.0, dir.1, today_utc() - Duration::days(7)).await.unwrap();
+    let auj = ent.aujourdhui_etablissement(etab).await.unwrap();
+    let texte = ent.informer_eleve_procedure(etab, p.id, dir.0, dir.1, auj).await.unwrap();
     assert!(texte.contains(crate::MENTION_DROIT_DE_SE_TAIRE));
-    assert!(ent.informer_eleve_procedure(etab, p.id, dir.0, dir.1, today_utc()).await.is_err(), "information déjà faite");
+    assert!(ent.informer_eleve_procedure(etab, p.id, dir.0, dir.1, auj).await.is_err(), "information déjà faite");
+    ent.informer_representants_procedure(etab, p.id, dir.0, dir.1, auj).await.unwrap();
+    sqlx::query("UPDATE ent_procedure_disciplinaire SET informe_le = informe_le - 7, representant_informe_le = representant_informe_le - 7 WHERE id = $1")
+        .bind(p.id).execute(ent.pool_verif()).await.unwrap();
     let p = ent.decider_procedure(etab, p.id, dir.0, dir.1, "Blâme", today_utc(), None).await.unwrap();
     assert_eq!(p.statut, "decidee");
     assert!(ent.decider_procedure(etab, p.id, dir.0, dir.1, "Encore", today_utc(), None).await.is_err(), "décision déjà prise");

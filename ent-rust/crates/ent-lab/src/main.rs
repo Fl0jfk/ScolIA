@@ -6832,7 +6832,7 @@ async fn explorer_alertes_cpe(
     r.geste("CPE pose alerte urgente visible famille");
 
     let file = ent
-        .list_alertes_cpe_ouvertes_for_actor(cast.etablissement_id, Role::Cpe.as_str())
+        .list_alertes_cpe_ouvertes_for_actor(cast.etablissement_id, cast.cpe.user_id, Role::Cpe.as_str())
         .await
         .map_err(|e| e.to_string())?;
     if file.len() < 2 {
@@ -6878,7 +6878,7 @@ async fn explorer_alertes_cpe(
     r.geste("CPE clôture alerte retards");
 
     let file_apres = ent
-        .list_alertes_cpe_ouvertes_for_actor(cast.etablissement_id, Role::Cpe.as_str())
+        .list_alertes_cpe_ouvertes_for_actor(cast.etablissement_id, cast.cpe.user_id, Role::Cpe.as_str())
         .await
         .map_err(|e| e.to_string())?;
     if file_apres.iter().any(|a| a.id == famille.id) {

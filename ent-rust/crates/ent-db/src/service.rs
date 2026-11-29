@@ -4908,10 +4908,15 @@ Ce dernier lien reste valable {} h après cette date. Une connexion réussie par
                 .sanctions
                 .list_sanctions_eleve(etablissement_id, eleve_id)
                 .await?;
-            let incidents = self
-                .sanctions
-                .list_incidents_eleve(etablissement_id, eleve_id)
-                .await?;
+            let incidents = if famille_only {
+                self.sanctions
+                    .list_incidents_eleve_famille(etablissement_id, eleve_id)
+                    .await?
+            } else {
+                self.sanctions
+                    .list_incidents_eleve(etablissement_id, eleve_id)
+                    .await?
+            };
             // Socle 13, lot D0 (DV-06, DV-14) : vue famille sans texte interne ni sanction annulée.
             let (sanctions, incidents) = if famille_only {
                 (
@@ -5088,13 +5093,21 @@ Ce dernier lien reste valable {} h après cette date. Une connexion réussie par
             let Some(l) = lien else {
                 return Ok(none);
             };
+            // Socle 13, lot D0 (contre-revue E1) : la vie scolaire ne se lit que par un lien **communicant**
+            // (`ent_eleve_lien_communicant` exclut les interdictions de communication), et avec `peut_voir_vs`.
+            let vs = l.peut_voir_vs
+                && self
+                    .foyers
+                    .lien_communicant(etablissement_id, actor_user_id, eleve_id)
+                    .await?
+                    .is_some_and(|(c, _)| c.peut_voir_vs);
             return Ok(DossierSections {
                 identite: true,
                 scolarite: true,
                 famille: true,
                 options: l.peut_voir_notes,
                 notes: l.peut_voir_notes,
-                vs: l.peut_voir_vs,
+                vs,
                 documents: true,
                 dispositifs: false,
                 repas: true,
@@ -12389,30 +12402,61 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
         role: &str,
         cmd: DeclarerIncident,
     ) -> Result<Incident, EntDbError> {
-        self.exiger_action_quelconque(
-            cmd.etablissement_id,
-            cmd.actor_user_id,
-            role,
-            Action::IncidentsDeclarer,
-        )
-        .await?;
+        let (etab, actor) = (cmd.etablissement_id, cmd.actor_user_id);
+        self.exiger_action_quelconque(etab, actor, role, Action::IncidentsDeclarer)
+            .await?;
         if !Role::parse(role).is_some_and(|r| r.is_staff()) {
             return Err(EntDbError::Forbidden);
         }
-        let (etab, actor) = (cmd.etablissement_id, cmd.actor_user_id);
-        let incident = self.declarer_incident(cmd).await?;
+        // Contre-revue F1 : jamais sur un élève protégé caché à l'acteur (même réponse que s'il n'existait pas).
+        self.exiger_eleve_visible(etab, actor, role, cmd.eleve_id).await?;
+        self.eleves
+            .get(etab, cmd.eleve_id)
+            .await?
+            .ok_or(DomainError::NotFound)?;
+        let typ = self
+            .sanctions
+            .get_incident_type(etab, cmd.type_id)
+            .await?
+            .ok_or(DomainError::ReferentielVsInconnu)?;
+        if !typ.actif {
+            return Err(DomainError::ReferentielVsInconnu.into());
+        }
+        let incident = plan_declarer_incident(cmd)?;
+        // Contre-revue M6 et F1 : le drapeau est posé à l'insertion, dans la même transaction ; aucun événement
+        // `eleve.incident_declared` (qui nourrit la chronologie de la famille) n'est publié tant que la vie scolaire
+        // n'a pas repris le fait.
         let mut tx = crate::tenant_tx::TenantTx::begin(self.pool(), etab).await?;
         sqlx::query(
-            "UPDATE ent_incident SET fait_constate = true WHERE etablissement_id = $1 AND id = $2",
+            "INSERT INTO ent_incident (id, etablissement_id, eleve_id, type_id, jour, description,
+                                       created_by_user_id, created_at, fait_constate)
+             VALUES ($1,$2,$3,$4,$5,$6,$7, now(), true)",
         )
-        .bind(etab)
         .bind(incident.id)
+        .bind(etab)
+        .bind(incident.eleve_id)
+        .bind(incident.type_id)
+        .bind(incident.jour)
+        .bind(&incident.description)
+        .bind(incident.created_by_user_id)
         .execute(&mut *tx)
         .await?;
         tx.commit().await?;
-        let _ = actor;
+        let _ = self
+            .enregistrer_journal_interne(EnregistrerJournal {
+                etablissement_id: etab,
+                eleve_id: Some(incident.eleve_id),
+                domaine: "vs".into(),
+                action: "fait_constate".into(),
+                libelle: "Fait constaté signalé à la vie scolaire".into(),
+                payload: json!({ "incident_id": incident.id }),
+                visible_famille: false,
+                actor_user_id: Some(actor),
+            })
+            .await;
         Ok(incident)
     }
+
 
     pub async fn prononcer_sanction(
         &self,
@@ -12543,10 +12587,16 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
         if !sections.vs {
             return Ok(Vec::new());
         }
-        let list = self
-            .sanctions
-            .list_incidents_eleve(etablissement_id, eleve_id)
-            .await?;
+        let staff = Role::parse(role).is_some_and(|r| r.is_staff());
+        let list = if staff {
+            self.sanctions
+                .list_incidents_eleve(etablissement_id, eleve_id)
+                .await?
+        } else {
+            self.sanctions
+                .list_incidents_eleve_famille(etablissement_id, eleve_id)
+                .await?
+        };
         // Socle 13, lot D0 (DV-06) : le texte libre de l'incident n'est jamais servi aux familles.
         Ok(if Role::parse(role).is_some_and(|r| r.is_staff()) {
             list
@@ -12693,7 +12743,7 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
         Ok(dossier)
     }
 
-    /// Commissions du jour : exige `sanctions.prononcer` sur tout l'établissement.
+    /// Commissions du jour : exige `discipline.commission.gerer` sur tout l'établissement.
     pub async fn list_commissions_pour_acteur(
         &self,
         etablissement_id: Uuid,
@@ -12730,7 +12780,7 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
             .await?)
     }
 
-    /// Dossiers d'une commission, limités aux élèves couverts par `sanctions.prononcer`.
+    /// Dossiers d'une commission, limités aux élèves couverts par `discipline.commission.gerer`.
     pub async fn list_dossiers_commission_pour_acteur(
         &self,
         etablissement_id: Uuid,
@@ -12788,11 +12838,13 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
             if parsed != Role::Parent {
                 return Err(EntDbError::Forbidden);
             }
-            // Socle 13, lot D0 (DV-10) : la vie scolaire n'est servie qu'au lien qui a `peut_voir_vs`.
+            // Socle 13, lot D0 (DV-10, contre-revue E1) : la vie scolaire n'est servie qu'au lien communicant (aucune
+            // interdiction de communication) qui a `peut_voir_vs`.
             let lien = self
-                .lien_parent_eleve(etablissement_id, actor_user_id, eleve_id)
+                .foyers
+                .lien_communicant(etablissement_id, actor_user_id, eleve_id)
                 .await?;
-            if !lien.is_some_and(|l| l.peut_voir_vs) {
+            if !lien.is_some_and(|(l, _)| l.peut_voir_vs) {
                 return Err(EntDbError::Forbidden);
             }
         }
@@ -12868,6 +12920,7 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
         role: &str,
         cmd: AnnulerSanction,
     ) -> Result<Sanction, EntDbError> {
+        crate::discipline_d0::exiger_profil_direction(role)?;
         self.exiger_action_quelconque(
             cmd.etablissement_id,
             cmd.actor_user_id,
@@ -14083,15 +14136,26 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
     pub async fn list_alertes_cpe_ouvertes_for_actor(
         &self,
         etablissement_id: Uuid,
+        actor_user_id: Uuid,
         role: &str,
     ) -> Result<Vec<AlerteCpe>, EntDbError> {
-        // Socle 13, lot D0 (DV-09) : `discipline.alertes.lire` (modèle du profil ; pas de surcharge sans acteur).
+        // Socle 13, lot D0 (DV-09) : `discipline.alertes.lire` sur l'établissement.
         if !Self::role_can_gerer_alertes_cpe(role)
-            || !Self::modele_a_etablissement(role, Action::DisciplineAlertesLire)
+            || !self
+                .a_action_etablissement(etablissement_id, actor_user_id, role, Action::DisciplineAlertesLire)
+                .await?
         {
             return Err(EntDbError::Forbidden);
         }
-        Ok(self.alertes_cpe.list_ouvertes(etablissement_id).await?)
+        let mut list = self.alertes_cpe.list_ouvertes(etablissement_id).await?;
+        // Contre-revue M1 : les élèves protégés cachés à l'acteur n'apparaissent pas.
+        let profil = self.profil_champs(etablissement_id, actor_user_id, role).await?;
+        if !profil.ouvert_partout(domain_eleve::GroupeChamps::Sensible) {
+            let ids: Vec<Uuid> = list.iter().map(|a| a.eleve_id).collect();
+            let caches = self.proteges_caches(etablissement_id, role, &profil, &ids).await?;
+            list.retain(|a| !caches.contains(&a.eleve_id));
+        }
+        Ok(list)
     }
 
     pub async fn list_alertes_cpe_eleve_for_actor(
@@ -21392,7 +21456,7 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
                     ReponseCopilote::refus("alertes_cpe", question)
                 } else {
                     let n = self
-                        .list_alertes_cpe_ouvertes_for_actor(etablissement_id, role)
+                        .list_alertes_cpe_ouvertes_for_actor(etablissement_id, actor_user_id, role)
                         .await?
                         .len();
                     ReponseCopilote::new(
