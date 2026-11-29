@@ -553,13 +553,14 @@ async fn discipline_et_signalements() {
         .await
         .expect("observations");
     assert!(actions_procedure(&proc).decider);
+    // Socle 13 D0 (DV-05) : sans information préalable de l'élève et de ses représentants, puis
+    // délai de défense de deux jours ouvrables, le serveur refuse la décision (409). L'écran ne
+    // propose pas encore l'information préalable : reprise au lot D1.
     let (texte, jour) = composer_decision("Avertissement", &aujourdhui.to_string()).unwrap();
-    let proc = admin
-        .decider_procedure(proc.id, &texte, jour)
-        .await
-        .expect("décision");
-    assert_eq!(proc.statut, "decidee");
-    assert_eq!(actions_procedure(&proc), Default::default());
+    assert!(matches!(
+        admin.decider_procedure(proc.id, &texte, jour).await,
+        Err(ApiError::Conflit(_))
+    ));
     assert!(admin
         .procedures_eleve(harry)
         .await
