@@ -1,6 +1,6 @@
 # Socle 13, lot D1 : brique discipline et incidents (livraison)
 
-**Date :** 2026-11-29. **Branche :** `claude/project-thread-pf06l8`, partie de la branche du lot D0 (`claude/project-thread-rbthxa`, tête `e2456d880`, PR 189). **Statut :** implémenté et testé en local (labo PostgreSQL 16), à relire par Florian ; **pas prêt pilote** (aucun écran Leptos, avis in-app du socle 8 non branché).
+**Date :** 2026-11-29. **Branche :** `claude/project-thread-pf06l8`, partie de la branche du lot D0 (`claude/project-thread-rbthxa`, tête `e2456d880` puis `600231a9a` fusionnée, PR 189). **Statut :** implémenté et testé en local (labo PostgreSQL 16), à relire par Florian ; **pas prêt pilote** (aucun écran Leptos, avis in-app du socle 8 non branché).
 **Conception de référence :** `docs/socles/13_DISCIPLINE.md` (branche `ent-socle-13-conception`, §27 et ligne D1 du tableau des lots).
 **Migrations :** **2262** et **2263** (plage 2260–2279 de la conception, vérifiées libres sur toutes les branches distantes le 2026-11-29), ajoutées en fin de `MIGRATIONS` (règle 38) ; `MIGRATION_TAG` inchangé.
 
@@ -66,6 +66,7 @@ Suites voisines relancées, vertes : `tests_discipline` (D0 + D1, 10), `tests_vi
 ## Limites (non faites dans ce lot)
 
 - **Aucun écran** : l'UI JavaScript n'est pas étendue (F-001) ; les écrans Leptos viendront avec le module.
+- **Écran d'information préalable** attendu (signalé par le lot D0, tête `600231a9a`) : depuis D0, la décision du chef sans information préalable est refusée (409) ; la route `POST /vs/procedures/{id}/information` existe, l'écran qui la sert reste à faire avec les écrans Leptos de la discipline.
 - Avis in-app à la famille (M5 de la contre-revue D0) et avis à la direction d'un incident grave : seul l'événement `discipline.incident_grave` est publié ; le branchement du socle 8 reste à faire.
 - La reprise par la vie scolaire d'un fait constaté de l'**ancienne** table (`ent_incident.fait_constate`, M6 de D0) n'est pas faite : les nouveaux faits constatés passent par la brique.
 - Les anciennes tables (`ent_incident`, `ent_sanction`) ne sont pas migrées vers la brique ; pas d'export RGPD des nouvelles tables (DPO).
