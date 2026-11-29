@@ -47,6 +47,10 @@ lots postérieurs et ne sont pas retouchés :
    tutelle).
 6. **Passages hérités** : ils ne sont pas réputés clôturés (aucune donnée modifiée par la migration) ; la règle
    s'applique dès leur prochaine clôture.
+7. **Délégation** : la direction ne détient plus `sante.*` ni `psy.*` ; par la règle anti-escalade des rôles, elle ne
+   peut donc plus créer, attribuer ni retirer un rôle personnalisé qui porte ces droits (une infirmière vacataire, par
+   exemple). C'est voulu : le profil « infirmerie » intégré reste attribuable, et la gestion des rôles soignants
+   délégués viendra avec les remplacements (socle 6) et les niveaux d'activation (S1).
 
 ## 4. Tests
 
