@@ -390,6 +390,244 @@ liste_fermee! {
     }
 }
 
+// ── Lot D3 : procédure du chef d'établissement et sanctions (§8.6, §8.7, §16, §25, §32) ─────────────────────────
+
+liste_fermee! {
+    /// Instance qui décide (§25 `ent_dis_procedure.instance`). Le lot D3 conduit la procédure devant le chef
+    /// d'établissement ; le conseil de discipline (saisine, séance, vote) est le lot D5.
+    InstanceProcedure {
+        Chef => "chef", "Chef d'établissement";
+        Conseil => "conseil", "Conseil de discipline";
+    }
+}
+
+liste_fermee! {
+    /// État d'une procédure disciplinaire (§25). « Prête à décider » n'est pas un état : c'est le résultat calculé de
+    /// la liste « avant de pouvoir décider » (§8.7).
+    EtatProcedure {
+        Engagee => "engagee", "Engagée";
+        InformationEmise => "information_emise", "Information préalable émise";
+        ConseilSaisi => "conseil_saisi", "Conseil de discipline saisi";
+        Decidee => "decidee", "Décidée";
+        Notifiee => "notifiee", "Décision notifiée";
+        Classee => "classee", "Classée sans sanction";
+        Abandonnee => "abandonnee", "Abandonnée";
+        Suspendue => "suspendue", "Suspendue";
+    }
+}
+
+impl EtatProcedure {
+    /// Une procédure close (notifiée, classée, abandonnée) ne bouge plus.
+    pub fn terminal(self) -> bool {
+        matches!(self, Self::Notifiee | Self::Classee | Self::Abandonnee)
+    }
+
+    /// Une procédure « en cours » (DIS-173).
+    pub fn en_cours(self) -> bool {
+        matches!(
+            self,
+            Self::Engagee | Self::InformationEmise | Self::ConseilSaisi | Self::Decidee | Self::Suspendue
+        )
+    }
+
+    /// État dit à la famille, en mots simples (§15).
+    pub fn mot_famille(self) -> &'static str {
+        match self {
+            Self::Engagee | Self::InformationEmise => "Procédure en cours : vous pouvez présenter vos observations",
+            Self::ConseilSaisi => "Conseil de discipline saisi",
+            Self::Decidee => "Décision prise, notification en cours",
+            Self::Notifiee => "Décision notifiée",
+            Self::Classee => "Aucune sanction n'a été prononcée",
+            Self::Abandonnee => "Procédure arrêtée",
+            Self::Suspendue => "Procédure suspendue",
+        }
+    }
+}
+
+liste_fermee! {
+    /// Échelle fermée des sanctions (R511-13 I, RG-01, R-DS4). Aucune catégorie libre.
+    CategorieSanction {
+        Avertissement => "avertissement", "Avertissement";
+        Blame => "blame", "Blâme";
+        Responsabilisation => "responsabilisation", "Mesure de responsabilisation";
+        ExclusionClasse => "exclusion_classe", "Exclusion temporaire de la classe";
+        ExclusionEtablissement => "exclusion_etablissement", "Exclusion temporaire de l'établissement";
+        ExclusionService => "exclusion_service", "Exclusion temporaire d'un service annexe";
+        ExclusionDefinitive => "exclusion_definitive", "Exclusion définitive de l'établissement";
+        ExclusionDefinitiveService => "exclusion_definitive_service", "Exclusion définitive d'un service annexe";
+    }
+}
+
+impl CategorieSanction {
+    /// Rang dans l'échelle (1° à 6°) : sert à la révocation d'un sursis (niveau égal ou supérieur, RG-02, lot D4).
+    pub fn rang(self) -> u8 {
+        match self {
+            Self::Avertissement => 1,
+            Self::Blame => 2,
+            Self::Responsabilisation => 3,
+            Self::ExclusionClasse => 4,
+            Self::ExclusionEtablissement | Self::ExclusionService => 5,
+            Self::ExclusionDefinitive | Self::ExclusionDefinitiveService => 6,
+        }
+    }
+
+    /// Le chef d'établissement seul prononce les sanctions 1° à 5° ; l'exclusion définitive relève du conseil
+    /// (R511-14, RG-09, R-DS9).
+    pub fn competence_du_chef(self) -> bool {
+        self.rang() <= 5
+    }
+
+    /// Exclusion temporaire : une durée de 1 à 8 jours (RG-01).
+    pub fn exclusion_temporaire(self) -> bool {
+        matches!(self, Self::ExclusionClasse | Self::ExclusionEtablissement | Self::ExclusionService)
+    }
+
+    /// Toute exclusion (temporaire ou définitive) : notifiée par remise ou recommandé (R-DS33), PPS rappelé (R-DS43).
+    pub fn exclusion(self) -> bool {
+        self.rang() >= 4
+    }
+
+    /// Le sursis est possible pour les sanctions 3° à 6°, jamais pour l'avertissement ni le blâme (RG-02).
+    pub fn sursis_admis(self) -> bool {
+        self.rang() >= 3
+    }
+
+    /// Une mesure alternative se propose pour une exclusion temporaire (RG-04).
+    pub fn alternative_admise(self) -> bool {
+        self.exclusion_temporaire()
+    }
+
+    /// Une exclusion d'un service annexe désigne ce service.
+    pub fn exige_service(self) -> bool {
+        matches!(self, Self::ExclusionService | Self::ExclusionDefinitiveService)
+    }
+}
+
+liste_fermee! {
+    /// Sursis d'une sanction (RG-02).
+    Sursis {
+        Aucun => "aucun", "Sans sursis";
+        Total => "total", "Sursis total";
+        Partiel => "partiel", "Sursis partiel";
+    }
+}
+
+liste_fermee! {
+    /// Service annexe visé par une exclusion de service (RG-01).
+    ServiceAnnexe {
+        DemiPension => "demi_pension", "Demi-pension";
+        Internat => "internat", "Internat";
+        Autre => "autre", "Autre service annexe";
+    }
+}
+
+liste_fermee! {
+    /// Qualité d'un destinataire de la procédure (§25 `ent_dis_procedure_destinataire`).
+    QualiteDestinataire {
+        Eleve => "eleve", "Élève";
+        RepresentantLegal => "representant_legal", "Représentant légal";
+        /// Parent sans exercice de l'autorité parentale : information des décisions importantes, sur demande (DIS-304).
+        ParentInformation => "parent_information", "Parent (information)";
+        PersonneAssistante => "personne_assistante", "Personne qui assiste l'élève";
+        /// Membre de la communauté éducative qui a demandé par écrit la saisine du conseil (D511-30).
+        Demandeur => "demandeur", "Auteur de la demande de saisine";
+    }
+}
+
+liste_fermee! {
+    /// Nature d'une pièce émise par la procédure (§16) ; le contenu est rendu par la brique et figé à l'émission.
+    NaturePieceProcedure {
+        InformationPrealable => "information_prealable", "Information préalable";
+        MesureConservatoire => "mesure_conservatoire", "Mesure conservatoire";
+        LeveeMesure => "levee_mesure", "Levée de la mesure conservatoire";
+        NotificationSanction => "notification_sanction", "Notification de la sanction";
+        Classement => "classement", "Fin de procédure sans sanction";
+        InformationParent => "information_parent", "Information du parent";
+        RefusSaisine => "refus_saisine", "Réponse à une demande de saisine";
+    }
+}
+
+liste_fermee! {
+    /// Mode de remise d'une pièce (§25, R-DS33).
+    ModeRemise {
+        /// Coffre de l'ENT : ne vaut notification qu'ouvert après authentification forte du titulaire (R-DS33).
+        Coffre => "coffre", "Espace documents de l'ENT";
+        RemiseMainPropre => "remise_main_propre", "Remise en main propre contre signature";
+        Recommande => "recommande", "Lettre recommandée avec accusé de réception";
+        CourrierSimple => "courrier_simple", "Courrier simple";
+        Courriel => "courriel", "Courriel";
+    }
+}
+
+liste_fermee! {
+    /// États de remise d'une pièce (R-DS35).
+    EtatRemise {
+        Emise => "emise", "Émise";
+        Presentee => "presentee", "Présentée";
+        Avisee => "avisee", "Avisée";
+        Distribuee => "distribuee", "Distribuée";
+        NonReclamee => "non_reclamee", "Non réclamée";
+        Retournee => "retournee", "Retournée";
+        /// Refus de signer la remise, constaté par un témoin nommé (DIS-301).
+        Refusee => "refusee", "Refusée";
+    }
+}
+
+liste_fermee! {
+    /// Élément de la défense (DIS-165, DIS-166, DIS-175).
+    NatureDefense {
+        Orale => "orale", "Observations orales (compte rendu)";
+        Ecrite => "ecrite", "Observations écrites";
+        ConsultationDossier => "consultation_dossier", "Consultation du dossier";
+        /// L'élève a fait usage de son droit de se taire (RG-08) : rien ne peut lui être reproché.
+        Silence => "silence", "Usage du droit de se taire";
+        RendezVousDemande => "rendez_vous_demande", "Demande de rendez-vous";
+    }
+}
+
+liste_fermee! {
+    /// Fondement d'une mesure conservatoire (RG-15). Le lot D3 porte celle du chef pendant le délai de défense ;
+    /// celle qui précède le conseil (D511-33) vient avec le lot D5.
+    FondementMesure {
+        DelaiDefense => "R421-10-1", "Pendant le délai de défense (R421-10-1)";
+        ReglementInterieur => "reglement_interieur", "Règlement intérieur (privé)";
+    }
+}
+
+liste_fermee! {
+    /// Motif d'engagement obligatoire (R421-10 a à d, RG-11), porté par chaque élève (R-DS36).
+    MotifEngagement {
+        A => "a", "Violence verbale envers un membre du personnel";
+        B => "b", "Acte grave envers un membre du personnel ou un autre élève";
+        C => "c", "Atteinte grave aux principes de la République";
+        D => "d", "Harcèlement ou cyberharcèlement envers un autre élève";
+    }
+}
+
+liste_fermee! {
+    /// Saisine du conseil de discipline imposée (R421-10, RG-12) : la décision du chef seul est refusée.
+    MotifSaisine {
+        ViolencePhysiquePersonnel => "violence_physique_personnel", "Violence physique envers un membre du personnel";
+        Arme => "arme", "Arme introduite ou portée";
+    }
+}
+
+liste_fermee! {
+    /// Réponse de la direction à une demande d'engagement (DIS-160, DIS-162).
+    ReponseDemandeProcedure {
+        Engagee => "engagee", "Procédure engagée";
+        Renoncee => "renoncee", "Renoncement motivé";
+    }
+}
+
+liste_fermee! {
+    /// Réponse à une demande écrite de saisine du conseil (D511-30, DIS-321).
+    ReponseSaisine {
+        Saisine => "saisine", "Conseil saisi";
+        RefusMotive => "refus_motive", "Refus motivé";
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

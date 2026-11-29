@@ -617,6 +617,11 @@ impl PgEnt {
                 Ok(r) => n += r.effacees.len() + r.rejouees.len(),
                 Err(e) => tracing::warn!(error = %e, "effacement des sanctions non exécuté"),
             }
+            // Socle 13, lot D3 : les sanctions de la nouvelle procédure (ent_dis_sanction) suivent la même règle.
+            match self.discipline_effacer_echues_d3(etab, jour, None).await {
+                Ok(r) => n += r.effacees.len() + r.rejouees.len(),
+                Err(e) => tracing::warn!(error = %e, "effacement des sanctions (lot D3) non exécuté"),
+            }
         }
         Ok(n)
     }

@@ -632,6 +632,13 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // punitions (interdits R-DS2), punitions par élève, gabarits et séances de retenue, affectations, exclusions de cours,
     // confiscations, contestations. Fonctions avec leur `search_path`. `MIGRATION_TAG` inchangé.
     m!("2264_dis_d2_punitions_retenues"),
+    // Socle 13, lot D3 « procédure du chef d'établissement et sanctions » (2265 et 2275, plage 2260–2279 ; **fin de
+    // tableau**, règle 38) : procédures, incidents rattachés, destinataires, pièces et exemplaires, défense, mesures
+    // conservatoires, sanctions structurées, demandes d'engagement ; puis preuves de notification (bordereau,
+    // authentification forte, refus avec témoin), notification protégée, interprète, PPS, version occultée, choix de
+    // l'élève majeur, demandes écrites de saisine. Fonctions avec leur `search_path`. `MIGRATION_TAG` inchangé.
+    m!("2265_dis_d3_procedures_sanctions"),
+    m!("2275_dis_d3_preuves_protections"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
