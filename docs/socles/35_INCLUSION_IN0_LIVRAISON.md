@@ -55,7 +55,10 @@
 - `in0_copilote_refuse_les_besoins_particuliers` : refus sans données pour la direction, le professeur et le CPE.
 - `in0_registre_et_champs_chiffres` (sans base) ; `copilote::tests::besoins_particuliers_toujours_refuses` (sans base).
 
-Tests existants réalignés : voir la section « livraison » plus bas.
+Tests existants réalignés : `scenarios::documents_pap_grant_circuit` (le secrétariat ne lit plus la nature du PAP dans
+la fiche ; la direction oui, sans libellé) ; `ent-api/tests/separation.rs` (spécifications `amenagements` et
+`accompagnement` : l'administrateur, le secrétariat, le CPE, l'infirmerie et le psychologue sortent de la lecture
+d'établissement des aménagements ; l'administrateur sort du suivi).
 
 ## Compteurs (règle 28)
 
@@ -68,3 +71,14 @@ de tableau) ; `CONTRAINTES_A_VALIDER` **+6** ; `MIGRATION_TAG` inchangé (3808) 
 Droits fins `inclusion.*` et alias, référents et invités (IN1) ; dossiers à versions, avis, signatures, reprise de `pai` et
 `gevasco` (IN2) ; pastille et mesures par séance (IN3) ; AESH liée à l'agent (IN4, DINC-06) ; participants des réunions
 (IN5, DINC-07 sur le fond).
+
+## Livraison (2026-11-29)
+
+Validation locale (Rust 1.99.0, PostgreSQL 16 local, base neuve `ent_ci_test`) :
+- `cargo test -p ent-auth` : 64 sur 64 verts.
+- `ent-db` (feature `labo`) : les 7 tests IN0, `tests_sante` complet, `copilote`, `registre`, `m5_aucune_contrainte_attendue…`
+  verts ; `scenarios::documents_pap_grant_circuit` vert après réalignement. Un passage de la suite `ent-db` à 4 fils (1 650
+  tests environ, arrêté faute de temps) a montré 14 échecs : rejoués à un fil (comme la CI), 13 sont verts (concurrence
+  entre fils, pas ce lot) et le 14e était le scénario réaligné ci-dessus. La suite complète est laissée à la CI.
+- `ent-api/tests/separation.rs` réaligné mais **non exécuté en local** (CI).
+- Clippy à zéro avertissement sur les 3 commandes de la CI ; `cargo metadata --locked` dans `ent-rust/web` : OK.
