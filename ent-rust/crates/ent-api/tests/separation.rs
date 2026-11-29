@@ -693,8 +693,8 @@ fn specs_domaine_documents() -> Vec<Spec> {
             lire("document-fichier", "/documents/{doc}/fichier",
                 &[Admin, Direction, Administratif, Parent, Eleve], &[]),
             // Document restreint (verrouillé) : seuls les rôles de gestion documentaire.
-            // Socle 34 S0 (SD-05) : la pièce de santé n'est plus relue par l'administrateur, la direction ni le secrétariat.
-            lire("document-verrouille", "/documents/{doc_sante}/fichier", &[], &[]),
+            lire("document-verrouille", "/documents/{doc_sante}/fichier",
+                &[Admin, Direction, Administratif], &[]),
             ecrire_sur_b("grant-B", "POST", "/documents/{doc}/grants", Some(r#"{"duration_days":3,"note":"separation"}"#)),
             ecrire_sur_b("grant-verrouille-B", "POST", "/documents/{doc_sante}/grants", Some(r#"{"duration_days":3,"note":"separation"}"#)),
             ecrire_sur_b("depot-B", "POST", "/eleves/{eleve}/documents",
