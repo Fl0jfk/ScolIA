@@ -1,6 +1,7 @@
 //! Routes du lot D5 du socle 13 : conseil de discipline et recours (saisine, composition de l'instance, séances,
 //! convocations, ouverture et quorum, report, auditions, votes à bulletin secret, décision du conseil, procès-verbal,
-//! copie au recteur, dossier consulté par les membres, recours et dossier d'appel).
+//! copie au recteur, dossier consulté par les membres, recours et dossier d'appel) ; lot D6 : avis du conseil
+//! consultatif du privé et décision du chef après avis.
 //!
 //! L'autorité est `ent-db` (`discipline_d5.rs`, actions `discipline.conseil.gerer` et `discipline.recours.gerer` du
 //! catalogue D-017, profil de direction pour les décisions). **Aucun contrôle de rôle codé en dur ici** : une référence
@@ -18,6 +19,7 @@ use ent_db::discipline_d5::{
     DossierMembre, FormerRecours, MembreVue, MotifReport, OuvrirSeance, PlanifierSeance, RecoursVue, ReporterSeance,
     SeanceDetail, SeanceVue, SiegeEntree, TachesConseil, TrancherRecours, VoteVue, Voter,
 };
+use ent_db::discipline_d6::{AvisConseil, AvisVue, DecisionApresAvis, DecisionApresAvisVue};
 use ent_discipline::{
     AuteurRecours, CategorieSanction, FormationConseil, InstanceSeance, IssueRecours, ModeRemise, MotifDeport,
     NatureRecours, QualiteAudition, QualiteMembre, ServiceAnnexe, Sursis,
@@ -55,6 +57,11 @@ pub fn routes() -> Router<AppState> {
         .route("/discipline/conseil/seances/{id}/copie-recteur", post(copie_recteur))
         .route("/discipline/conseil/seances/{id}/procedures/{pid}/dossier", get(dossier_membre))
         .route("/discipline/conseil/taches", get(taches))
+        // Lot D6 (privé) : avis du conseil, décision du chef après avis.
+        .route("/discipline/conseil/seances/{id}/avis", post(avis))
+        .route("/discipline/procedures/{id}/avis-conseil", get(avis_procedure))
+        .route("/discipline/procedures/{id}/decision-apres-avis", post(decider_apres_avis))
+        .route("/discipline/conseil/decisions-apres-avis", get(decisions_apres_avis))
         // Recours (DIS-200 à DIS-206)
         .route("/discipline/sanctions/{id}/recours", get(recours_sanction).post(former_recours))
         .route("/discipline/recours/{id}/issue", post(trancher))
@@ -520,6 +527,79 @@ async fn dossier_membre(
     state
         .ent
         .discipline_dossier_membre_for_actor(session.etablissement_id, session.user_id, &session.role, id, pid)
+        .await
+        .map(Json)
+        .map_err(map_db)
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Lot D6 : conseil consultatif du privé
+// ---------------------------------------------------------------------------------------------------------------
+
+#[derive(Deserialize)]
+struct AvisEntree {
+    procedure_id: Uuid,
+    vote_id: Option<Uuid>,
+    motif_sans_sanction: Option<String>,
+}
+
+async fn avis(
+    State(state): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+    Json(e): Json<AvisEntree>,
+) -> Res<(StatusCode, Json<AvisVue>)> {
+    let cmd = AvisConseil { procedure_id: e.procedure_id, vote_id: e.vote_id, motif_sans_sanction: e.motif_sans_sanction };
+    state
+        .ent
+        .discipline_conseil_avis_for_actor(session.etablissement_id, session.user_id, &session.role, id, cmd)
+        .await
+        .map(|v| (StatusCode::CREATED, Json(v)))
+        .map_err(map_db)
+}
+
+async fn avis_procedure(State(state): State<AppState>, session: EntSession, Path(id): Path<Uuid>) -> Res<Json<AvisVue>> {
+    state
+        .ent
+        .discipline_avis_procedure_for_actor(session.etablissement_id, session.user_id, &session.role, id)
+        .await
+        .map(Json)
+        .map_err(map_db)
+}
+
+#[derive(Deserialize)]
+struct DecisionApresAvisEntree {
+    sanction: Option<SanctionJson>,
+    motif_sans_sanction: Option<String>,
+    motif_ecart: Option<String>,
+    #[serde(default)]
+    remise_main_propre: bool,
+}
+
+async fn decider_apres_avis(
+    State(state): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+    Json(e): Json<DecisionApresAvisEntree>,
+) -> Res<(StatusCode, Json<DecisionApresAvisVue>)> {
+    let cmd = DecisionApresAvis {
+        sanction: e.sanction.map(decision).transpose()?,
+        motif_sans_sanction: e.motif_sans_sanction,
+        motif_ecart: e.motif_ecart,
+        remise_main_propre: e.remise_main_propre,
+    };
+    state
+        .ent
+        .discipline_decider_apres_avis_for_actor(session.etablissement_id, session.user_id, &session.role, id, cmd)
+        .await
+        .map(|v| (StatusCode::CREATED, Json(v)))
+        .map_err(map_db)
+}
+
+async fn decisions_apres_avis(State(state): State<AppState>, session: EntSession) -> Res<Json<Vec<AvisVue>>> {
+    state
+        .ent
+        .discipline_decisions_apres_avis_dues_for_actor(session.etablissement_id, session.user_id, &session.role)
         .await
         .map(Json)
         .map_err(map_db)

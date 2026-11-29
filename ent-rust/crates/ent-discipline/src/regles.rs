@@ -154,6 +154,12 @@ pub enum Refus {
     SeanceAVenir,
     SiegesDepasses,
     ProceduresEnAttente,
+    // ── Lot D6 ──
+    InstancePublique,
+    AvisManquant,
+    AvisDejaRendu,
+    ConseilDecisionnel,
+    EcartAvisNonMotive,
 }
 
 impl Refus {
@@ -269,10 +275,15 @@ impl Refus {
             Self::PvNonSigne => "le procès-verbal n'est pas encore signé par le président et le secrétaire",
             Self::RecoursTranche => "ce recours est déjà tranché",
             Self::RecoursNonAdmis => "ce recours ne vise pas cette décision",
-            Self::ConseilConsultatif => "dans le privé, le conseil rend un avis : le profil privé vient avec le lot D6",
+            Self::ConseilConsultatif => "dans le privé, le conseil rend un avis : la décision du chef d'établissement suit",
             Self::SeanceAVenir => "une séance ne s'ouvre qu'à sa date",
             Self::SiegesDepasses => "la composition dépasse le nombre de sièges de cette qualité",
             Self::ProceduresEnAttente => "une procédure inscrite à la séance n'est pas encore tranchée",
+            Self::InstancePublique => "le conseil départemental, le recteur et la copie au recteur relèvent du public",
+            Self::AvisManquant => "le conseil n'a pas encore rendu son avis sur cette procédure",
+            Self::AvisDejaRendu => "le conseil a déjà rendu son avis sur cette procédure",
+            Self::ConseilDecisionnel => "dans le public, le conseil décide lui-même : il ne rend pas d'avis",
+            Self::EcartAvisNonMotive => "s'écarter de l'avis du conseil demande un motif écrit",
         }
     }
 }

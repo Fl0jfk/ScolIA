@@ -51,12 +51,13 @@ use uuid::Uuid;
 // Erreurs
 // ---------------------------------------------------------------------------------------------------------------
 
-fn refus(r: Refus) -> EntDbError {
+pub(crate) fn refus(r: Refus) -> EntDbError {
     use Refus::*;
     match r {
         SeanceFigee | SeanceNonOuverte | ProcedureHorsSeance | ProcedureNonSaisie | CompositionIncomplete
         | ConvocationTardive | QuorumNonAtteint | PropositionNonAdoptee | PvSigne | PvNonSigne | RecoursTranche
-        | ConseilConsultatif | MembreEnDouble | SeanceAVenir | SiegesDepasses | ProceduresEnAttente => {
+        | ConseilConsultatif | MembreEnDouble | SeanceAVenir | SiegesDepasses | ProceduresEnAttente | InstancePublique
+        | AvisManquant | AvisDejaRendu | ConseilDecisionnel => {
             EntDbError::Refus(RefusMetier::Conflit, r.message())
         }
         NonMembre | AccesMembreClos => EntDbError::Refus(RefusMetier::Interdit, r.message()),
@@ -68,7 +69,7 @@ fn interdit() -> EntDbError {
     EntDbError::Forbidden
 }
 
-async fn aujourdhui(conn: &mut PgConnection, etab: Uuid) -> Result<NaiveDate, EntDbError> {
+pub(crate) async fn aujourdhui(conn: &mut PgConnection, etab: Uuid) -> Result<NaiveDate, EntDbError> {
     sqlx::query_scalar("SELECT ent_aujourdhui_etab($1)")
         .bind(etab)
         .fetch_one(conn)
@@ -76,26 +77,81 @@ async fn aujourdhui(conn: &mut PgConnection, etab: Uuid) -> Result<NaiveDate, En
         .map_err(db)
 }
 
-/// Délai de convocation et cadre du profil (préréglage public : cinq jours, EPLE).
-async fn profil_conseil(conn: &mut PgConnection, etab: Uuid) -> Result<(CadreProcedure, i64), EntDbError> {
-    let p: Option<(String, i16)> =
-        sqlx::query_as("SELECT cadre, delai_convocation_jours FROM ent_dis_profil WHERE etablissement_id = $1")
-            .bind(etab)
-            .fetch_optional(conn)
-            .await
-            .map_err(db)?;
+/// Profil de l'établissement pour le conseil (préréglage public : cinq jours calendaires, EPLE).
+#[derive(Debug, Clone)]
+pub(crate) struct ProfilConseil {
+    pub(crate) cadre: CadreProcedure,
+    pub(crate) delai: i64,
+    pub(crate) jours_mode: String,
+    pub(crate) recours_interne: bool,
+}
+
+impl ProfilConseil {
+    /// Privé (lot D6) : conseil consultatif du règlement intérieur, la décision est un acte distinct du chef.
+    pub(crate) fn prive(&self) -> bool {
+        matches!(self.cadre, CadreProcedure::PriveSousContrat | CadreProcedure::PriveHorsContrat)
+    }
+    /// Calendrier du délai de convocation : calendaire dans le public (D511-31), celui du règlement dans le privé
+    /// (jours ouvrables ou ouvrés, S-1302).
+    pub(crate) fn compte(&self) -> fn(NaiveDate) -> bool {
+        if self.prive() {
+            d3::calendrier(&self.jours_mode)
+        } else {
+            rc::tous_les_jours
+        }
+    }
+}
+
+pub(crate) async fn profil_conseil(conn: &mut PgConnection, etab: Uuid) -> Result<ProfilConseil, EntDbError> {
+    let p: Option<(String, i16, String, bool)> = sqlx::query_as(
+        "SELECT cadre, delai_convocation_jours, jours_mode, recours_interne FROM ent_dis_profil WHERE etablissement_id = $1",
+    )
+    .bind(etab)
+    .fetch_optional(conn)
+    .await
+    .map_err(db)?;
     Ok(match p {
-        Some((c, d)) => (CadreProcedure::parse(&c).unwrap_or(CadreProcedure::Eple), (d as i64).max(rc::CONVOCATION_JOURS)),
-        None => (CadreProcedure::Eple, rc::CONVOCATION_JOURS),
+        Some((c, d, j, r)) => ProfilConseil {
+            cadre: CadreProcedure::parse(&c).unwrap_or(CadreProcedure::Eple),
+            delai: (d as i64).max(rc::CONVOCATION_JOURS),
+            jours_mode: j,
+            recours_interne: r,
+        },
+        None => ProfilConseil {
+            cadre: CadreProcedure::Eple,
+            delai: rc::CONVOCATION_JOURS,
+            jours_mode: "ouvrables".into(),
+            recours_interne: false,
+        },
     })
 }
 
-/// Le conseil **décisionnaire** est celui des EPLE ; le conseil consultatif du privé vient avec le lot D6.
-fn exiger_eple(cadre: CadreProcedure) -> Result<(), EntDbError> {
-    if cadre == CadreProcedure::Eple {
-        Ok(())
+/// Un conseil existe dans le public (décisionnaire) et dans le privé (consultatif, lot D6) ; jamais au premier degré.
+fn exiger_conseil(pc: &ProfilConseil) -> Result<(), EntDbError> {
+    if pc.cadre == CadreProcedure::PremierDegre {
+        Err(refus(Refus::HorsCompetence))
     } else {
-        Err(refus(Refus::ConseilConsultatif))
+        Ok(())
+    }
+}
+
+/// Composition complète d'une séance : la grille du code dans le public (quatorze sièges), celle du règlement
+/// intérieur dans le privé (au moins un président et deux autres membres qui siègent).
+pub(crate) fn composition_complete(pc: &ProfilConseil, s: &SeanceVue, sg: &[SiegeVue]) -> bool {
+    let siegeant: Vec<&SiegeVue> = sg.iter().filter(|x| x.deport_motif.is_none()).collect();
+    if pc.prive() {
+        rc::composition_privee_complete(siegeant.len(), siegeant.iter().any(|x| x.qualite == QualiteMembre::President.code()))
+    } else {
+        !sg.is_empty() && rc::sieges_vacants(s.formation(), &pourvus(sg)).is_empty()
+    }
+}
+
+/// Quorum d'une séance : la majorité des quatorze membres (public), des membres appelés qui siègent (privé).
+pub(crate) fn quorum_seance(pc: &ProfilConseil, s: &SeanceVue, sg: &[SiegeVue]) -> u8 {
+    if pc.prive() {
+        rc::quorum_prive(sg.iter().filter(|x| x.deport_motif.is_none()).count())
+    } else {
+        rc::quorum(s.formation())
     }
 }
 
@@ -161,7 +217,7 @@ const COLONNES_SEANCE: &str = "id, numero, instance, formation, debut, lieu, del
     copie_recteur_le";
 
 impl SeanceVue {
-    fn etat(&self) -> EtatSeance {
+    pub(crate) fn etat(&self) -> EtatSeance {
         EtatSeance::parse(&self.etat).unwrap_or(EtatSeance::Annulee)
     }
     fn formation(&self) -> FormationConseil {
@@ -243,7 +299,7 @@ pub struct VoteVue {
     pub adoptee: bool,
 }
 
-const COLONNES_VOTE: &str =
+pub(crate) const COLONNES_VOTE: &str =
     "id, procedure_id, tour, categorie, duree_jours, avec_sursis, proposition, pour, contre, blancs_nuls, preponderante, adoptee";
 
 /// Détail d'une séance pour la direction et le secrétaire de séance.
@@ -251,6 +307,10 @@ const COLONNES_VOTE: &str =
 pub struct SeanceDetail {
     pub seance: SeanceVue,
     pub quorum: u8,
+    /// Privé (lot D6) : le conseil rend un avis.
+    pub consultatif: bool,
+    /// Composition complète : grille du code (public) ou du règlement intérieur (privé).
+    pub composition_complete: bool,
     pub procedures: Vec<InscriptionVue>,
     pub sieges: Vec<SiegeVue>,
     pub sieges_vacants: Vec<SiegeVacant>,
@@ -420,7 +480,7 @@ pub struct TachesConseil {
 // Lectures internes
 // ---------------------------------------------------------------------------------------------------------------
 
-async fn lire_seance(conn: &mut PgConnection, etab: Uuid, id: Uuid, verrou: bool) -> Result<SeanceVue, EntDbError> {
+pub(crate) async fn lire_seance(conn: &mut PgConnection, etab: Uuid, id: Uuid, verrou: bool) -> Result<SeanceVue, EntDbError> {
     sqlx::query_as::<_, SeanceVue>(&format!(
         "SELECT {COLONNES_SEANCE} FROM ent_dis_seance WHERE etablissement_id = $1 AND id = $2{}",
         if verrou { " FOR UPDATE" } else { "" }
@@ -475,7 +535,7 @@ fn pourvus(sieges: &[SiegeVue]) -> Vec<(QualiteMembre, u8)> {
 }
 
 /// Procédure inscrite et en attente devant cette séance.
-async fn exiger_inscrite(conn: &mut PgConnection, etab: Uuid, seance: Uuid, procedure: Uuid) -> Result<(), EntDbError> {
+pub(crate) async fn exiger_inscrite(conn: &mut PgConnection, etab: Uuid, seance: Uuid, procedure: Uuid) -> Result<(), EntDbError> {
     let attente: Option<Option<String>> = sqlx::query_scalar(
         "SELECT issue FROM ent_dis_seance_procedure WHERE etablissement_id = $1 AND seance_id = $2 AND procedure_id = $3",
     )
@@ -611,7 +671,7 @@ async fn convocations_manquantes(
     conn: &mut PgConnection,
     etab: Uuid,
     seance: &SeanceVue,
-    delai: i64,
+    pc: &ProfilConseil,
 ) -> Result<Vec<Uuid>, EntDbError> {
     let jour = jour_local(conn, etab, seance.debut).await?;
     let v: Vec<(Uuid, Option<DateTime<Utc>>)> = sqlx::query_as(
@@ -633,7 +693,7 @@ async fn convocations_manquantes(
     let mut manquantes = Vec::new();
     for (d, date) in v {
         let ok = match date {
-            Some(t) => rc::convocation_a_temps(jour_local(conn, etab, t).await?, jour, delai),
+            Some(t) => rc::convocation_a_temps(jour_local(conn, etab, t).await?, jour, pc.delai, pc.compte()),
             None => false,
         };
         if !ok {
@@ -696,6 +756,27 @@ async fn votes_de(conn: &mut PgConnection, etab: Uuid, filtre: &str, id: Uuid) -
     .map_err(db)
 }
 
+/// Libellé de l'avis rendu par le conseil consultatif du privé sur une procédure (lot D6).
+pub(crate) async fn avis_de(conn: &mut PgConnection, etab: Uuid, seance: Uuid, procedure: Uuid) -> Result<String, EntDbError> {
+    let (proposition, motif): (Option<String>, Option<String>) = sqlx::query_as(
+        "SELECT v.proposition, i.avis_motif
+           FROM ent_dis_seance_procedure i
+           LEFT JOIN ent_dis_conseil_vote v ON v.etablissement_id = i.etablissement_id AND v.id = i.avis_vote_id
+          WHERE i.etablissement_id = $1 AND i.seance_id = $2 AND i.procedure_id = $3",
+    )
+    .bind(etab)
+    .bind(seance)
+    .bind(procedure)
+    .fetch_one(conn)
+    .await
+    .map_err(db)?;
+    Ok(match (proposition, motif) {
+        (Some(p), _) => format!("{p} (avis ; la décision appartient au chef d'établissement)"),
+        (None, Some(m)) => format!("aucune sanction proposée : {m} (avis ; la décision appartient au chef d'établissement)"),
+        (None, None) => "avis rendu".to_string(),
+    })
+}
+
 /// Sanction en vigueur (non annulée) d'une procédure, verrouillée.
 async fn lire_sanction(conn: &mut PgConnection, etab: Uuid, id: Uuid) -> Result<SanctionVue, EntDbError> {
     sqlx::query_as::<_, SanctionVue>(&format!(
@@ -711,7 +792,7 @@ async fn lire_sanction(conn: &mut PgConnection, etab: Uuid, id: Uuid) -> Result<
 
 /// Insère une sanction structurée contrôlée (décision du conseil, ou réforme sur recours) ; rend son identifiant.
 #[allow(clippy::too_many_arguments)]
-async fn inserer_sanction(
+pub(crate) async fn inserer_sanction(
     tx: &mut TenantTx<'_>,
     etab: Uuid,
     p: &ProcRow,
@@ -720,6 +801,7 @@ async fn inserer_sanction(
     instance: &str,
     decision_le: NaiveDate,
     notifiee: Option<(DateTime<Utc>, NaiveDate)>,
+    avis: Option<(Uuid, bool)>,
     acteur: Uuid,
 ) -> Result<SanctionVue, EntDbError> {
     let efface = rp::echeance_effacement(cmd.categorie, decision_le);
@@ -741,9 +823,9 @@ async fn inserer_sanction(
                                        duree_jours, debut, fin, heures_responsabilisation, sursis, sursis_jours,
                                        revocable_jusqu_au, alternative_proposee, prononcee_par_instance, prononcee_par,
                                        decision_le, motivation, efface_regle, efface_prevu_le, notifiee_le,
-                                       recours_jusqu_au, etat)
+                                       recours_jusqu_au, etat, avis_seance_id, ecart_avis)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22,
-                 $23, $24)
+                 $23, $24, $25, $26)
          RETURNING {COLONNES_SANCTION}"
     ))
     .bind(id)
@@ -770,13 +852,167 @@ async fn inserer_sanction(
     .bind(notifiee.map(|(t, _)| t))
     .bind(notifiee.and_then(|(_, j)| j.checked_add_months(chrono::Months::new(2))))
     .bind(if notifiee.is_some() { "notifiee" } else { "prononcee" })
+    .bind(avis.map(|(a, _)| a))
+    .bind(avis.map(|(_, e)| e))
     .fetch_one(&mut **tx)
     .await
     .map_err(db)?;
     Ok(s)
 }
 
-fn controle(cmd: &Decision, aujourdhui: NaiveDate, conseil: bool) -> Result<(), EntDbError> {
+/// Comment une sanction est prononcée au terme d'une procédure portée devant le conseil.
+pub(crate) struct Prononce<'a> {
+    /// `conseil`, `conseil_departemental` (public) ou `chef_apres_avis` (privé, lot D6).
+    pub(crate) instance: &'a str,
+    /// Privé : séance où l'avis a été rendu, et écart entre la décision et l'avis.
+    pub(crate) avis: Option<(Uuid, NaiveDate, bool)>,
+    /// Décision du conseil (public) : la notification nomme le conseil et donne l'appel au recteur.
+    pub(crate) conseil: bool,
+    /// En plus du recommandé, une remise en main propre (en séance ou au bureau).
+    pub(crate) remise_main_propre: bool,
+}
+
+/// Prononce une sanction contrôlée et motivée (contrôle de la catégorie fait par l'appelant) : sanction, procédure
+/// décidée, journal, événement, notification par recommandé (et en main propre sur demande), alertes, et pour une
+/// exclusion définitive l'événement vers l'autorité ou la famille ; rend aussi « autorité à informer ».
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn prononcer_tx(
+    tx: &mut TenantTx<'_>,
+    etab: Uuid,
+    p: &ProcRow,
+    dec: &Decision,
+    motivation: &str,
+    o: Prononce<'_>,
+    parties: &[Uuid],
+    jour: NaiveDate,
+    acteur: Uuid,
+) -> Result<(SanctionVue, Vec<AlerteDecision>, bool), EntDbError> {
+    let apres = rp::transition(p.etat(), GesteProcedure::DeciderConseil).map_err(refus)?;
+    let incidents = incidents_de(tx, etab, p.id).await?;
+    controler_texte_famille(tx, etab, p.eleve_id, &incidents, motivation).await?;
+    let sanction = inserer_sanction(tx, etab, p, dec, motivation, o.instance, jour, None,
+                                    o.avis.map(|(seance, _, ecart)| (seance, ecart)), acteur).await?;
+    changer_etat(tx, etab, p, apres, None, acteur).await?;
+    journaliser(tx, etab, "sanction", sanction.id, "sanction_prononcee", Some(acteur), Origine::Ecran,
+                Some(if o.avis.is_some() { "apres_avis" } else { "conseil" })).await?;
+    publier(tx, etab, ev::SANCTION_PRONONCEE, sanction.id, Some(p.eleve_id),
+            json!({ "sanction_id": sanction.id, "procedure_id": p.id, "categorie": dec.categorie.code(),
+                    "instance": o.instance, "ecart_avis": o.avis.map(|(_, _, e)| e), "famille": false }), acteur).await?;
+    // Notification aussitôt (D511-42 dans le public : confirmée par recommandé le jour même) ; la pièce part dans la
+    // transaction de la décision.
+    let p2 = lire_procedure(tx, etab, p.id, true).await?;
+    let n = rp::Notification {
+        numero: &p2.numero,
+        categorie: dec.categorie,
+        service: sanction.service.as_deref().and_then(ServiceAnnexe::parse).map(|x| x.libelle()),
+        duree_jours: sanction.duree_jours,
+        debut: sanction.debut,
+        fin: sanction.fin,
+        heures: sanction.heures_responsabilisation,
+        sursis: dec.sursis,
+        sursis_jours: sanction.sursis_jours,
+        revocable_jusqu_au: sanction.revocable_jusqu_au,
+        alternative_proposee: sanction.alternative_proposee,
+        motivation,
+        decision_le: jour,
+        efface_le: sanction.efface_prevu_le,
+        cadre: p2.cadre(),
+        conseil: o.conseil,
+        apres_avis: o.avis.map(|(_, j, _)| j),
+        protegee: false,
+    };
+    let texte = rp::texte_notification(&n);
+    emettre_tx(tx, etab, &p2, NaturePieceProcedure::NotificationSanction, &texte, parties,
+               ModeRemise::Recommande, &[], &[], true, Some(sanction.id), None, acteur).await?;
+    if o.remise_main_propre {
+        emettre_tx(tx, etab, &p2, NaturePieceProcedure::NotificationSanction, &texte, parties,
+                   ModeRemise::RemiseMainPropre, &[], &[], true, Some(sanction.id), None, acteur).await?;
+    }
+    let al = d3::alertes(tx, etab, &p2, &incidents, jour).await?;
+    let autorite = if matches!(dec.categorie, CategorieSanction::ExclusionDefinitive
+                                         | CategorieSanction::ExclusionDefinitiveService) {
+        let naissance: Option<NaiveDate> = sqlx::query_scalar(
+            "SELECT date_naissance FROM ent_eleve WHERE etablissement_id = $1 AND id = $2",
+        )
+        .bind(etab)
+        .bind(p.eleve_id)
+        .fetch_one(&mut **tx)
+        .await
+        .map_err(db)?;
+        let obligation = rc::obligation_scolaire(naissance, jour);
+        // Public : l'autorité réaffecte (RG-28) ; privé : la famille est informée de l'obligation et accompagnée, la
+        // tutelle n'est pas informée d'office (F-DS7, soumis).
+        publier(tx, etab, ev::EXCLUSION_DEFINITIVE_PRONONCEE, sanction.id, Some(p.eleve_id),
+                json!({ "sanction_id": sanction.id, "obligation_scolaire": obligation, "service": sanction.service,
+                        "prive": p2.cadre() != CadreProcedure::Eple }), acteur).await?;
+        obligation && p2.cadre() == CadreProcedure::Eple
+    } else {
+        false
+    };
+    Ok((sanction, al, autorite))
+}
+
+/// Aucune sanction au terme d'une procédure portée devant le conseil (motif) : procédure classée, mesures
+/// conservatoires levées, famille informée par une pièce de classement.
+pub(crate) async fn classer_tx(
+    tx: &mut TenantTx<'_>,
+    etab: Uuid,
+    p: &ProcRow,
+    motif: &str,
+    parties: &[Uuid],
+    acteur: Uuid,
+) -> Result<(), EntDbError> {
+    let apres = rp::transition(p.etat(), GesteProcedure::ClasserConseil).map_err(refus)?;
+    changer_etat(tx, etab, p, apres, Some(motif), acteur).await?;
+    sqlx::query(
+        "UPDATE ent_dis_mesure_conservatoire SET levee_le = now(), levee_par = $3,
+                levee_motif = 'Fin de la procédure.'
+          WHERE etablissement_id = $1 AND procedure_id = $2 AND levee_le IS NULL",
+    )
+    .bind(etab)
+    .bind(p.id)
+    .bind(acteur)
+    .execute(&mut **tx)
+    .await
+    .map_err(db)?;
+    crate::discipline_d4::reconcilier_tx(tx, etab, p.eleve_id, acteur).await?;
+    let p2 = lire_procedure(tx, etab, p.id, true).await?;
+    emettre_tx(tx, etab, &p2, NaturePieceProcedure::Classement, &rp::texte_classement(&p2.numero),
+               parties, ModeRemise::Recommande, &[], &[], false, None, None, acteur).await?;
+    publier(tx, etab, ev::PROCEDURE_CLASSEE, p.id, Some(p.eleve_id),
+            json!({ "procedure_id": p.id, "famille": true, "conseil": true }), acteur).await
+}
+
+/// Destinataires d'une décision : l'élève, ses représentants légaux, le parent informé sur sa demande.
+pub(crate) async fn parties_decision(conn: &mut PgConnection, etab: Uuid, procedure: Uuid) -> Result<Vec<Uuid>, EntDbError> {
+    sqlx::query_scalar(
+        "SELECT id FROM ent_dis_procedure_destinataire
+          WHERE etablissement_id = $1 AND procedure_id = $2 AND retire_le IS NULL
+            AND qualite IN ('eleve', 'representant_legal', 'parent_information')
+          ORDER BY cree_le, id",
+    )
+    .bind(etab)
+    .bind(procedure)
+    .fetch_all(conn)
+    .await
+    .map_err(db)
+}
+
+/// Exemplaires de la décision (notification ou classement) d'une procédure.
+pub(crate) async fn exemplaires_decision(conn: &mut PgConnection, etab: Uuid, procedure: Uuid)
+    -> Result<Vec<ExemplaireVue>, EntDbError> {
+    sqlx::query_as(&format!(
+        "{SELECT_EXEMPLAIRE} WHERE x.etablissement_id = $1 AND x.procedure_id = $2
+           AND p.nature IN ('notification_sanction', 'classement') ORDER BY x.emise_le, x.id"
+    ))
+    .bind(etab)
+    .bind(procedure)
+    .fetch_all(conn)
+    .await
+    .map_err(db)
+}
+
+pub(crate) fn controle(cmd: &Decision, aujourdhui: NaiveDate, conseil: bool) -> Result<(), EntDbError> {
     let d = rp::DecisionSanction {
         categorie: cmd.categorie,
         service: cmd.service.is_some(),
@@ -822,7 +1058,7 @@ async fn annuler_tx(tx: &mut TenantTx<'_>, etab: Uuid, s: &SanctionVue, motif: &
 // ---------------------------------------------------------------------------------------------------------------
 
 impl PgEnt {
-    async fn d5_gerer(&self, etab: Uuid, acteur: Uuid, role: &str) -> Result<(), EntDbError> {
+    pub(crate) async fn d5_gerer(&self, etab: Uuid, acteur: Uuid, role: &str) -> Result<(), EntDbError> {
         self.d3_staff(role).await?;
         self.exiger_action_etab(etab, acteur, role, Action::DisciplineConseilGerer).await
     }
@@ -833,7 +1069,7 @@ impl PgEnt {
     }
 
     /// Tenue de séance : la direction qui gère le conseil, ou le secrétaire de séance désigné.
-    async fn d5_tenir(&self, etab: Uuid, acteur: Uuid, role: &str, s: &SeanceVue) -> Result<(), EntDbError> {
+    pub(crate) async fn d5_tenir(&self, etab: Uuid, acteur: Uuid, role: &str, s: &SeanceVue) -> Result<(), EntDbError> {
         if s.secretaire_user_id == Some(acteur) && Role::parse(role).is_some_and(|r| r.is_staff() || r == Role::Parent
             || r == Role::Eleve)
         {
@@ -851,8 +1087,8 @@ impl PgEnt {
         self.exiger_action_etab(etab, acteur, role, Action::DisciplineConseilGerer).await?;
         crate::discipline_d0::exiger_profil_direction(role)?;
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
-        let (cadre, _) = profil_conseil(&mut tx, etab).await?;
-        exiger_eple(cadre)?;
+        let pc = profil_conseil(&mut tx, etab).await?;
+        exiger_conseil(&pc)?;
         let p = lire_procedure(&mut tx, etab, procedure_id, true).await?;
         let apres = rp::transition(p.etat(), GesteProcedure::SaisirConseil).map_err(refus)?;
         sqlx::query("UPDATE ent_dis_procedure SET instance = 'conseil' WHERE etablissement_id = $1 AND id = $2")
@@ -1032,11 +1268,15 @@ impl PgEnt {
             return Err(refus(Refus::PersonneEnDouble));
         }
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
-        let (cadre, delai) = profil_conseil(&mut tx, etab).await?;
-        exiger_eple(cadre)?;
+        let pc = profil_conseil(&mut tx, etab).await?;
+        exiger_conseil(&pc)?;
+        // Le conseil départemental (R511-44) est une instance du public.
+        if pc.prive() && cmd.instance == InstanceSeance::ConseilDepartemental {
+            return Err(refus(Refus::InstancePublique));
+        }
         let jour = aujourdhui(&mut tx, etab).await?;
         let jour_seance = jour_local(&mut tx, etab, cmd.debut).await?;
-        rc::date_seance(jour, jour_seance, delai).map_err(refus)?;
+        rc::date_seance(jour, jour_seance, pc.delai, pc.compte()).map_err(refus)?;
         let numero = prochain_numero(&mut tx, etab, annee_scolaire(jour), "CD").await?;
         let id = Uuid::new_v4();
         sqlx::query(
@@ -1095,13 +1335,15 @@ impl PgEnt {
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
         let s = lire_seance(&mut tx, etab, seance_id, false).await?;
         self.d5_tenir(etab, acteur, role, &s).await?;
-        let (_, delai) = profil_conseil(&mut tx, etab).await?;
+        let pc = profil_conseil(&mut tx, etab).await?;
         let procedures = inscriptions(&mut tx, etab, s.id).await?;
         let sg = sieges(&mut tx, etab, s.id).await?;
-        let vacants = rc::sieges_vacants(s.formation(), &pourvus(&sg));
+        let vacants = if pc.prive() { Vec::new() } else { rc::sieges_vacants(s.formation(), &pourvus(&sg)) };
+        let complete = composition_complete(&pc, &s, &sg);
+        let quorum = quorum_seance(&pc, &s, &sg);
         let convocations = exemplaires_convocation(&mut tx, etab, s.id).await?;
         let manquantes = if s.etat() == EtatSeance::Planifiee {
-            convocations_manquantes(&mut tx, etab, &s, delai).await?
+            convocations_manquantes(&mut tx, etab, &s, &pc).await?
         } else {
             Vec::new()
         };
@@ -1109,7 +1351,9 @@ impl PgEnt {
         let votes = votes_de(&mut tx, etab, "seance_id", s.id).await?;
         tx.commit().await.map_err(db)?;
         Ok(SeanceDetail {
-            quorum: rc::quorum(s.formation()),
+            quorum,
+            consultatif: pc.prive(),
+            composition_complete: complete,
             seance: s,
             procedures,
             sieges: sg,
@@ -1189,7 +1433,8 @@ impl PgEnt {
                 .map_err(db)?;
             }
             let sg = sieges(&mut tx, etab, s.id).await?;
-            if rc::sieges_depasses(s.formation(), &pourvus(&sg)) {
+            let pc = profil_conseil(&mut tx, etab).await?;
+            if !pc.prive() && rc::sieges_depasses(s.formation(), &pourvus(&sg)) {
                 return Err(refus(Refus::SiegesDepasses));
             }
             journaliser(&mut tx, etab, "seance", s.id, "composition_arretee", Some(acteur), Origine::Ecran, None).await?;
@@ -1218,7 +1463,8 @@ impl PgEnt {
         }
         exiger_inscrite(&mut tx, etab, s.id, cmd.procedure_id).await?;
         let sg = sieges(&mut tx, etab, s.id).await?;
-        if sg.is_empty() || !rc::sieges_vacants(s.formation(), &pourvus(&sg)).is_empty() {
+        let pc = profil_conseil(&mut tx, etab).await?;
+        if !composition_complete(&pc, &s, &sg) {
             return Err(refus(Refus::CompositionIncomplete));
         }
         let p = lire_procedure(&mut tx, etab, cmd.procedure_id, true).await?;
@@ -1246,6 +1492,7 @@ impl PgEnt {
             lieu: &s.lieu,
             departemental: s.departemental(),
             mineur,
+            consultatif: pc.prive(),
         };
         // Parties : les destinataires dus de la procédure (élève, représentants légaux) et la personne qui assiste.
         let parties: Vec<Uuid> = sqlx::query_scalar(
@@ -1329,11 +1576,11 @@ impl PgEnt {
             return Err(refus(Refus::SeanceAVenir));
         }
         let sg = sieges(&mut tx, etab, s.id).await?;
-        if sg.is_empty() || !rc::sieges_vacants(s.formation(), &pourvus(&sg)).is_empty() {
+        let pc = profil_conseil(&mut tx, etab).await?;
+        if !composition_complete(&pc, &s, &sg) {
             return Err(refus(Refus::CompositionIncomplete));
         }
-        let (_, delai) = profil_conseil(&mut tx, etab).await?;
-        if !convocations_manquantes(&mut tx, etab, &s, delai).await?.is_empty() {
+        if !convocations_manquantes(&mut tx, etab, &s, &pc).await?.is_empty() {
             return Err(refus(Refus::ConvocationTardive));
         }
         let siegeant: Vec<&SiegeVue> = sg.iter().filter(|x| x.deport_motif.is_none()).collect();
@@ -1344,8 +1591,8 @@ impl PgEnt {
             return Err(refus(Refus::NonMembre));
         }
         let presents = siegeant.iter().filter(|x| cmd.presents.contains(&x.id)).count() as u8;
-        let quorum = presents >= rc::quorum(s.formation());
-        if !rc::delibere_valablement(s.formation(), presents, s.seconde_reunion) {
+        let quorum = presents >= quorum_seance(&pc, &s, &sg);
+        if !(quorum || s.seconde_reunion) {
             return Err(refus(Refus::QuorumNonAtteint));
         }
         for x in &siegeant {
@@ -1397,7 +1644,7 @@ impl PgEnt {
         if s.etat() != EtatSeance::Planifiee {
             return Err(refus(Refus::SeanceFigee));
         }
-        let (_, delai) = profil_conseil(&mut tx, etab).await?;
+        let pc = profil_conseil(&mut tx, etab).await?;
         let jour = aujourdhui(&mut tx, etab).await?;
         let premiere = jour_local(&mut tx, etab, s.debut).await?;
         let nouvelle = jour_local(&mut tx, etab, cmd.debut).await?;
@@ -1413,7 +1660,7 @@ impl PgEnt {
                 return Err(refus(Refus::NonMembre));
             }
             let presents = siegeant.iter().filter(|x| cmd.presents.contains(&x.id)).count() as u8;
-            if presents >= rc::quorum(s.formation()) {
+            if presents >= quorum_seance(&pc, &s, &sg) {
                 return Err(EntDbError::Refus(RefusMetier::Conflit, "le quorum est atteint : la séance peut s'ouvrir"));
             }
             if s.seconde_reunion {
@@ -1437,7 +1684,7 @@ impl PgEnt {
                 .await
                 .map_err(db)?;
         } else {
-            rc::date_seance(jour, nouvelle, delai).map_err(refus)?;
+            rc::date_seance(jour, nouvelle, pc.delai, pc.compte()).map_err(refus)?;
         }
         let numero = prochain_numero(&mut tx, etab, annee_scolaire(jour), "CD").await?;
         let id = Uuid::new_v4();
@@ -1672,22 +1919,14 @@ impl PgEnt {
         }
         exiger_inscrite(&mut tx, etab, s.id, cmd.procedure_id).await?;
         let p = lire_procedure(&mut tx, etab, cmd.procedure_id, true).await?;
-        exiger_eple(p.cadre())?;
+        // Privé : le conseil rend un avis, la décision est un acte distinct du chef (lot D6, DIS-211).
+        if p.cadre() != CadreProcedure::Eple {
+            return Err(refus(Refus::ConseilConsultatif));
+        }
         let jour = aujourdhui(&mut tx, etab).await?;
-        let parties: Vec<Uuid> = sqlx::query_scalar(
-            "SELECT id FROM ent_dis_procedure_destinataire
-              WHERE etablissement_id = $1 AND procedure_id = $2 AND retire_le IS NULL
-                AND qualite IN ('eleve', 'representant_legal', 'parent_information')
-              ORDER BY cree_le, id",
-        )
-        .bind(etab)
-        .bind(p.id)
-        .fetch_all(&mut *tx)
-        .await
-        .map_err(db)?;
+        let parties = parties_decision(&mut tx, etab, p.id).await?;
         let (vue, autorite) = match (cmd.vote_id, cmd.sanction.as_ref()) {
             (Some(vote_id), Some(dec)) => {
-                let apres = rp::transition(p.etat(), GesteProcedure::DeciderConseil).map_err(refus)?;
                 let v: VoteVue = sqlx::query_as(&format!(
                     "SELECT {COLONNES_VOTE} FROM ent_dis_conseil_vote
                       WHERE etablissement_id = $1 AND id = $2 AND seance_id = $3 AND procedure_id = $4"
@@ -1707,90 +1946,18 @@ impl PgEnt {
                 }
                 controle(dec, jour, true)?;
                 let motivation = rp::motivation(&dec.motivation).map_err(refus)?;
-                let incidents = incidents_de(&mut tx, etab, p.id).await?;
-                controler_texte_famille(&mut tx, etab, p.eleve_id, &incidents, &motivation).await?;
-                let sanction = inserer_sanction(&mut tx, etab, &p, dec, &motivation, &p.instance, jour, None, acteur).await?;
-                changer_etat(&mut tx, etab, &p, apres, None, acteur).await?;
+                let (sanction, al, autorite) = prononcer_tx(&mut tx, etab, &p, dec, &motivation, Prononce {
+                    instance: &p.instance, avis: None, conseil: true, remise_main_propre: cmd.remise_en_seance,
+                }, &parties, jour, acteur).await?;
                 poser_issue(&mut tx, etab, s.id, p.id, "sanction").await?;
-                journaliser(&mut tx, etab, "sanction", sanction.id, "sanction_prononcee", Some(acteur), Origine::Ecran,
-                            Some("conseil")).await?;
-                publier(&mut tx, etab, ev::SANCTION_PRONONCEE, sanction.id, Some(p.eleve_id),
-                        json!({ "sanction_id": sanction.id, "procedure_id": p.id, "categorie": dec.categorie.code(),
-                                "instance": p.instance, "famille": false }), acteur).await?;
-                // Notification aussitôt, confirmée par recommandé le jour même (D511-42) : la pièce part dans la
-                // transaction de la décision.
-                let p2 = lire_procedure(&mut tx, etab, p.id, true).await?;
-                let n = rp::Notification {
-                    numero: &p2.numero,
-                    categorie: dec.categorie,
-                    service: sanction.service.as_deref().and_then(ServiceAnnexe::parse).map(|x| x.libelle()),
-                    duree_jours: sanction.duree_jours,
-                    debut: sanction.debut,
-                    fin: sanction.fin,
-                    heures: sanction.heures_responsabilisation,
-                    sursis: dec.sursis,
-                    sursis_jours: sanction.sursis_jours,
-                    revocable_jusqu_au: sanction.revocable_jusqu_au,
-                    alternative_proposee: sanction.alternative_proposee,
-                    motivation: &motivation,
-                    decision_le: jour,
-                    efface_le: sanction.efface_prevu_le,
-                    cadre: p2.cadre(),
-                    conseil: true,
-                    protegee: false,
-                };
-                let texte = rp::texte_notification(&n);
-                emettre_tx(&mut tx, etab, &p2, NaturePieceProcedure::NotificationSanction, &texte, &parties,
-                           ModeRemise::Recommande, &[], &[], true, Some(sanction.id), None, acteur).await?;
-                if cmd.remise_en_seance {
-                    emettre_tx(&mut tx, etab, &p2, NaturePieceProcedure::NotificationSanction, &texte, &parties,
-                               ModeRemise::RemiseMainPropre, &[], &[], true, Some(sanction.id), None, acteur).await?;
-                }
-                let al = d3::alertes(&mut tx, etab, &p2, &incidents, jour).await?;
-                let autorite = if matches!(dec.categorie, CategorieSanction::ExclusionDefinitive
-                                                     | CategorieSanction::ExclusionDefinitiveService) {
-                    let naissance: Option<NaiveDate> = sqlx::query_scalar(
-                        "SELECT date_naissance FROM ent_eleve WHERE etablissement_id = $1 AND id = $2",
-                    )
-                    .bind(etab)
-                    .bind(p.eleve_id)
-                    .fetch_one(&mut *tx)
-                    .await
-                    .map_err(db)?;
-                    let obligation = rc::obligation_scolaire(naissance, jour);
-                    publier(&mut tx, etab, ev::EXCLUSION_DEFINITIVE_PRONONCEE, sanction.id, Some(p.eleve_id),
-                            json!({ "sanction_id": sanction.id, "obligation_scolaire": obligation,
-                                    "service": sanction.service }), acteur).await?;
-                    obligation
-                } else {
-                    false
-                };
                 (DecisionConseilVue { procedure_id: p.id, sanction: Some(sanction), alertes: al, exemplaires: Vec::new(),
                                       autorite_a_informer: autorite }, autorite)
             }
             (None, None) => {
                 let motif = regles::texte(cmd.motif_sans_sanction.as_deref().unwrap_or(""), bornes::MOTIF).map_err(refus)?;
                 // Le conseil saisi peut ne prononcer aucune sanction (art. R. 511-13).
-                let apres = rp::transition(p.etat(), GesteProcedure::ClasserConseil).map_err(refus)?;
-                changer_etat(&mut tx, etab, &p, apres, Some(&motif), acteur).await?;
+                classer_tx(&mut tx, etab, &p, &motif, &parties, acteur).await?;
                 poser_issue(&mut tx, etab, s.id, p.id, "sans_sanction").await?;
-                sqlx::query(
-                    "UPDATE ent_dis_mesure_conservatoire SET levee_le = now(), levee_par = $3,
-                            levee_motif = 'Fin de la procédure.'
-                      WHERE etablissement_id = $1 AND procedure_id = $2 AND levee_le IS NULL",
-                )
-                .bind(etab)
-                .bind(p.id)
-                .bind(acteur)
-                .execute(&mut *tx)
-                .await
-                .map_err(db)?;
-                crate::discipline_d4::reconcilier_tx(&mut tx, etab, p.eleve_id, acteur).await?;
-                let p2 = lire_procedure(&mut tx, etab, p.id, true).await?;
-                emettre_tx(&mut tx, etab, &p2, NaturePieceProcedure::Classement, &rp::texte_classement(&p2.numero),
-                           &parties, ModeRemise::Recommande, &[], &[], false, None, None, acteur).await?;
-                publier(&mut tx, etab, ev::PROCEDURE_CLASSEE, p.id, Some(p.eleve_id),
-                        json!({ "procedure_id": p.id, "famille": true, "conseil": true }), acteur).await?;
                 (DecisionConseilVue { procedure_id: p.id, sanction: None, alertes: Vec::new(), exemplaires: Vec::new(),
                                       autorite_a_informer: false }, false)
             }
@@ -1801,15 +1968,7 @@ impl PgEnt {
                 json!({ "seance_id": s.id, "procedure_id": p.id,
                         "sanction_id": vue.sanction.as_ref().map(|x| x.id), "autorite_a_informer": autorite }), acteur)
             .await?;
-        let exemplaires: Vec<ExemplaireVue> = sqlx::query_as(&format!(
-            "{SELECT_EXEMPLAIRE} WHERE x.etablissement_id = $1 AND x.procedure_id = $2
-               AND p.nature IN ('notification_sanction', 'classement') ORDER BY x.emise_le, x.id"
-        ))
-        .bind(etab)
-        .bind(p.id)
-        .fetch_all(&mut *tx)
-        .await
-        .map_err(db)?;
+        let exemplaires = exemplaires_decision(&mut tx, etab, p.id).await?;
         tx.commit().await.map_err(db)?;
         Ok(DecisionConseilVue { exemplaires, ..vue })
     }
@@ -1853,6 +2012,7 @@ impl PgEnt {
             .await
             .map_err(db)?;
             let decision = match (i.issue.as_deref(), cat.as_deref().and_then(CategorieSanction::parse)) {
+                (Some("avis"), _) => avis_de(&mut tx, etab, s.id, i.procedure_id).await?,
                 (Some("sanction"), Some(c)) => c.libelle().to_string(),
                 (Some("reportee"), _) => "examen reporté".to_string(),
                 (Some("retiree"), _) => "procédure retirée de la séance".to_string(),
@@ -1861,10 +2021,12 @@ impl PgEnt {
             faits.push((i.procedure_id, f, decision));
         }
         let jour = jour_local(&mut tx, etab, s.debut).await?;
+        let pc = profil_conseil(&mut tx, etab).await?;
         let pv = rc::Pv {
             date: jour,
             lieu: &s.lieu,
             departemental: s.departemental(),
+            consultatif: pc.prive(),
             seconde_reunion: s.seconde_reunion,
             presents: sg
                 .iter()
@@ -1913,7 +2075,8 @@ impl PgEnt {
         .bind(etab)
         .bind(s.id)
         .bind(&texte)
-        .bind(rc::copie_recteur_due(jour))
+        // Privé : aucune transmission au recteur (§5.4).
+        .bind(if pc.prive() { None } else { Some(rc::copie_recteur_due(jour)) })
         .execute(&mut *tx)
         .await
         .map_err(db)?;
@@ -1965,6 +2128,9 @@ impl PgEnt {
         self.d5_gerer(etab, acteur, role).await?;
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
         let s = lire_seance(&mut tx, etab, seance_id, true).await?;
+        if profil_conseil(&mut tx, etab).await?.prive() {
+            return Err(refus(Refus::InstancePublique));
+        }
         if s.pv_president_le.is_none() || s.pv_secretaire_le.is_none() {
             return Err(refus(Refus::PvNonSigne));
         }
@@ -2095,7 +2261,9 @@ impl PgEnt {
         .await
         .map_err(db)?;
         let conseil = matches!(instance.as_str(), "conseil" | "conseil_departemental");
-        rc::recours_admis(cmd.nature, conseil, cmd.auteur).map_err(refus)?;
+        let p = lire_procedure(&mut tx, etab, s.procedure_id, false).await?;
+        let pc = profil_conseil(&mut tx, etab).await?;
+        rc::recours_admis(cmd.nature, conseil, cmd.auteur, p.cadre(), pc.recours_interne).map_err(refus)?;
         let majeur = crate::eleve_photo::majeur_ou_emancipe_tx(&mut tx, etab, s.eleve_id, jour).await?;
         match (cmd.auteur, majeur) {
             (AuteurRecours::EleveMajeur, false) | (AuteurRecours::Representant, true) => {
@@ -2217,7 +2385,7 @@ impl PgEnt {
                 let instance = if par_autorite { "recteur" } else { "chef" };
                 let notifiee = Utc::now();
                 let n = inserer_sanction(&mut tx, etab, &p, dec, &motivation, instance, cmd.issue_le,
-                                         Some((notifiee, cmd.issue_le)), acteur).await?;
+                                         Some((notifiee, cmd.issue_le)), None, acteur).await?;
                 journaliser(&mut tx, etab, "sanction", n.id, "sanction_reformee", Some(acteur), Origine::Ecran,
                             Some(nature.code())).await?;
                 crate::discipline_d4::sanction_notifiee_tx(&mut tx, etab, n.id, jour, acteur).await?;
@@ -2350,7 +2518,7 @@ impl PgEnt {
         .map_err(db)?;
         let copies = sqlx::query_as(&format!(
             "SELECT {COLONNES_SEANCE} FROM ent_dis_seance WHERE etablissement_id = $1 AND etat = 'tenue'
-                AND copie_recteur_le IS NULL ORDER BY copie_recteur_due_le"
+                AND copie_recteur_due_le IS NOT NULL AND copie_recteur_le IS NULL ORDER BY copie_recteur_due_le"
         ))
         .bind(etab)
         .fetch_all(&mut *tx)

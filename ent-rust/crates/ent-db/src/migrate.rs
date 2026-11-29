@@ -655,6 +655,10 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // membres du conseil, séances, procédures inscrites, sièges et déports, auditions, votes (comptes seulement),
     // procès-verbal, recours ; listes de D3 et D7 élargies (`NOT VALID`) ; une seule sanction non annulée par procédure.
     m!("2267_dis_d5_conseil_discipline"),
+    // Socle 13, lot D6 « conseil du privé » (2268, plage 2260–2279 ; **fin de tableau**, règle 38, après 2267) :
+    // issue « avis » d'une procédure inscrite (vote ou motif), décision du chef après avis (`chef_apres_avis`,
+    // séance de l'avis, écart) figée. Listes élargies `NOT VALID`. `MIGRATION_TAG` inchangé.
+    m!("2268_dis_d6_prive"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un

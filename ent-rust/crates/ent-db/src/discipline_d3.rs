@@ -1770,7 +1770,8 @@ impl PgEnt {
                     decision_le: s.decision_le,
                     efface_le: s.efface_prevu_le,
                     cadre: p.cadre(),
-                    conseil: p.instance != "chef",
+                    conseil: p.instance != "chef" && p.cadre() == CadreProcedure::Eple,
+                    apres_avis: None,
                     protegee,
                 };
                 if !cmd.proteges.is_empty() {

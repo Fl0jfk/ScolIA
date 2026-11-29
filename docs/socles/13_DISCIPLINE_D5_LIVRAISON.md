@@ -59,7 +59,7 @@ Les résultats et les suites voisines relancées sont listés dans la PR.
 1. **Écrans Leptos** (composition, séance guidée sur tablette, votes, PV, recours) : aucun, comme D1 à D7.
 2. **Documents du socle 7** : convocations, PV et dossier d'appel rendus en texte et en données, sans PDF ni filigrane (DIS-204 demande un accès filigrané) ; la signature du PV est un horodatage, pas une signature électronique.
 3. **Avis du socle 8** : seuls les événements partent (`famille: true` sur la convocation, la décision, le recours tranché).
-4. **Privé** (conseil consultatif, recours interne, médiation) : refusé ici, lot D6.
+4. **Privé** (conseil consultatif, recours interne, médiation) : livré par le lot D6 (`13_DISCIPLINE_D6_LIVRAISON.md`).
 5. **Socle 46** : la composition se saisit localement ; elle ne lit pas les membres élus des instances.
 6. **Membres experts** et retrait des délégués mineurs au délibéré (règle des deux tiers) : non modélisés.
 7. **Contentieux** : enregistré comme un recours, sans suivi d'audience.

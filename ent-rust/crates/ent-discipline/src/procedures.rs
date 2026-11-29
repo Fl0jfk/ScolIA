@@ -552,6 +552,8 @@ pub struct Notification<'a> {
     pub cadre: CadreProcedure,
     /// Décision du conseil de discipline (lot D5) : appel au recteur dans les huit jours.
     pub conseil: bool,
+    /// Privé (lot D6, DIS-211) : décision du chef prise après l'avis du conseil de discipline rendu ce jour-là.
+    pub apres_avis: Option<NaiveDate>,
     /// Notification protégée (R-DS40) : ni dates d'exécution ni lieu d'accueil.
     pub protegee: bool,
 }
@@ -625,6 +627,21 @@ pub fn texte_notification(n: &Notification<'_>) -> String {
         s.push_str(
             "\nUne mesure de responsabilisation vous est proposée à la place de l'exclusion : elle suppose votre \
              engagement écrit. Si elle est respectée, seule la mesure est inscrite au dossier.",
+        );
+    }
+    if let Some(a) = n.apres_avis {
+        s.push_str(&format!(
+            "\nLa décision est prise par le chef d'établissement après avoir recueilli, le {}, l'avis du conseil de \
+             discipline prévu par le règlement intérieur.",
+            jj(a)
+        ));
+    }
+    if n.cadre != CadreProcedure::Eple
+        && matches!(n.categorie, CategorieSanction::ExclusionDefinitive | CategorieSanction::ExclusionDefinitiveService)
+    {
+        s.push_str(
+            "\nSi l'élève a moins de seize ans, il reste soumis à l'obligation scolaire et doit être inscrit dans un \
+             autre établissement : l'établissement vous accompagne dans cette démarche.",
         );
     }
     s.push_str(&format!("\n\nMotifs de la décision :\n{}", n.motivation));
@@ -702,11 +719,18 @@ pub fn vos_droits(nature: NaturePieceProcedure, cadre: CadreProcedure) -> &'stat
         NaturePieceProcedure::RefusSaisine => {
             "Cette réponse motivée est inscrite au bilan annuel présenté au conseil d'administration."
         }
-        NaturePieceProcedure::ConvocationConseil => {
-            "Vous pouvez consulter le dossier avant la séance, venir avec une personne de votre choix, être entendu, \
-             ou ne rien dire : votre silence ne peut pas vous être reproché. La décision vous sera notifiée le jour \
-             même."
-        }
+        NaturePieceProcedure::ConvocationConseil => match cadre {
+            CadreProcedure::Eple => {
+                "Vous pouvez consulter le dossier avant la séance, venir avec une personne de votre choix, être \
+                 entendu, ou ne rien dire : votre silence ne peut pas vous être reproché. La décision vous sera \
+                 notifiée le jour même."
+            }
+            _ => {
+                "Vous pouvez consulter le dossier avant la séance, venir avec une personne de votre choix, être \
+                 entendu, ou ne rien dire : votre silence ne peut pas vous être reproché. Le conseil donne un avis ; \
+                 le chef d'établissement décide ensuite et vous notifie sa décision."
+            }
+        },
     }
 }
 
@@ -926,6 +950,7 @@ mod tests {
             efface_le: Some(d(2029, 9, 1)),
             cadre: CadreProcedure::Eple,
             conseil: false,
+            apres_avis: None,
             protegee: false,
         };
         let t = texte_notification(&n);
@@ -937,5 +962,20 @@ mod tests {
         assert!(c.contains("conseil de discipline") && c.contains("huit jours") && !c.contains("deux mois"));
         assert_eq!(appel_conseil_jusqu_au(CadreProcedure::Eple, d(2026, 11, 30)), Some(d(2026, 12, 8)));
         assert!(texte_information_parent("P", CategorieSanction::Blame, d(2026, 11, 30)).contains("Blâme"));
+        // Privé (D6) : décision du chef après l'avis, voies du règlement intérieur, obligation scolaire rappelée.
+        let pr = texte_notification(&Notification {
+            cadre: CadreProcedure::PriveSousContrat,
+            categorie: CategorieSanction::ExclusionDefinitive,
+            duree_jours: None,
+            debut: None,
+            fin: None,
+            efface_le: None,
+            apres_avis: Some(d(2026, 11, 27)),
+            ..n.clone()
+        });
+        assert!(pr.contains("avis du conseil") && pr.contains("27/11/2026") && pr.contains("règlement intérieur"));
+        assert!(pr.contains("obligation scolaire") && !pr.contains("recteur"));
+        assert!(mentions_obligatoires(NaturePieceProcedure::NotificationSanction, &pr).is_ok());
+        assert!(vos_droits(NaturePieceProcedure::ConvocationConseil, CadreProcedure::PriveSousContrat).contains("avis"));
     }
 }

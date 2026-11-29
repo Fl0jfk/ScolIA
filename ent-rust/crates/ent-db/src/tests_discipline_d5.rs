@@ -295,10 +295,12 @@ async fn d5_conseil_de_bout_en_bout() {
     assert!(x.iter().any(|e| e.qualite == "eleve" && e.mode == "recommande"));
     assert_eq!(x.iter().filter(|e| e.qualite == "membre").count(), 14);
     assert!(x.iter().all(|e| e.destinataire_id != Uuid::nil()));
+    // La convocation des parties (celle de l'élève), pas celle des membres émise dans la même transaction.
+    let piece_eleve = x.iter().find(|e| e.qualite == "eleve").unwrap().piece_id;
     let contenu: String = sqlx::query_scalar(
-        "SELECT contenu FROM ent_dis_piece WHERE seance_id = $1 AND nature = 'convocation_conseil' ORDER BY emise_le LIMIT 1",
+        "SELECT contenu FROM ent_dis_piece WHERE id = $1 AND nature = 'convocation_conseil'",
     )
-    .bind(s1.id)
+    .bind(piece_eleve)
     .fetch_one(ent.pool_verif())
     .await
     .unwrap();

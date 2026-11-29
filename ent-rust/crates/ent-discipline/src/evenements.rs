@@ -194,6 +194,9 @@ pub const RECOURS_FORME: &str = "discipline.recours_forme";
 pub const RECOURS_TRANCHE: &str = "discipline.recours_tranche";
 /// Sanction réformée sur recours : l'ancienne est annulée, la nouvelle notifiée à la date de la décision.
 pub const SANCTION_REFORMEE: &str = "discipline.sanction_reformee";
+/// Lot D6 : avis du conseil de discipline du privé (consultatif, §27.1). Charge : `procedure_id`, `seance_id`,
+/// `avec_sanction` ; jamais le sens nominatif des voix.
+pub const CONSEIL_AVIS: &str = "discipline.conseil_avis_rendu";
 /// Dossier d'appel exporté (DIS-188).
 pub const DOSSIER_APPEL_EXPORTE: &str = "discipline.dossier_appel_exporte";
 
@@ -273,7 +276,7 @@ mod tests {
         // Lot D5 : le travail du conseil (séance, votes, PV) n'entre pas au dossier ; la décision y entre par sa
         // notification, et une réforme sur recours aussi.
         for t in [CONSEIL_SAISI, CONSEIL_PLANIFIE, CONVOCATION_EMISE, CONSEIL_VOTE, CONSEIL_DECIDE, PV_SIGNE,
-                  RECOURS_FORME, DOSSIER_MEMBRE_CONSULTE] {
+                  RECOURS_FORME, DOSSIER_MEMBRE_CONSULTE, CONSEIL_AVIS] {
             assert_eq!(titre_chronologie(t), None, "{t}");
         }
         assert!(titre_chronologie(SANCTION_REFORMEE).is_some());
