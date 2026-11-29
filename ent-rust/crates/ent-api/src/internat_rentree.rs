@@ -271,7 +271,14 @@ async fn accepter_chambre(
 ) -> Res<Json<Vec<AffectationRentreeDto>>> {
     Ok(Json(
         s.ent
-            .accepter_chambre_repartition_a(se.etablissement_id, se.user_id, &se.role, id, &b)
+            .accepter_chambre_repartition_a(
+                se.etablissement_id,
+                se.user_id,
+                &se.role,
+                id,
+                &b,
+                Utc::now(),
+            )
             .await
             .map_err(map_db)?,
     ))
@@ -297,7 +304,7 @@ async fn reconduire(
 ) -> Res<Json<AffectationRentreeDto>> {
     Ok(Json(
         s.ent
-            .reconduire_affectation_a(se.etablissement_id, se.user_id, &se.role, &b)
+            .reconduire_affectation_a(se.etablissement_id, se.user_id, &se.role, &b, Utc::now())
             .await
             .map_err(map_db)?,
     ))

@@ -304,6 +304,10 @@ pub struct TableauRentreeLigneDto {
     pub voeux: i64,
     /// Interne de l'année précédente (réinscrit).
     pub reinscrit: bool,
+    /// Logé seulement par une affectation de l'an dernier jamais close : pas encore reconduit (CIT-43, aucune
+    /// reconduction tacite). La chambre affichée est l'ancienne ; la ligne ne compte pas dans `loges`.
+    #[serde(default)]
+    pub a_reconduire: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -312,6 +316,9 @@ pub struct TableauRentreeDto {
     pub rentree: NaiveDate,
     pub internes: i64,
     pub loges: i64,
+    /// Internes logés seulement par une affectation de l'an dernier encore ouverte (voir `a_reconduire`).
+    #[serde(default)]
+    pub a_reconduire: i64,
     pub installations_reservees: i64,
     pub lignes: Vec<TableauRentreeLigneDto>,
 }

@@ -653,12 +653,30 @@ async fn repartition_voeux_separations_et_acceptation_par_chambre() {
             b.chambre_b,
             &AcceptationChambreDto {
                 annee_id: annee,
-                places,
+                places: places.clone(),
             },
+            juin,
         )
         .await
         .unwrap();
     assert_eq!(ok.len(), 2);
+    // Contre-revue M2 : après la rentrée, plus d'acceptation (elle daterait l'affectation du 1er septembre).
+    assert!(refus_de(
+        &b.ent
+            .accepter_chambre_repartition_a(
+                b.etab,
+                b.cpe,
+                CPE,
+                b.chambre_b,
+                &AcceptationChambreDto {
+                    annee_id: annee,
+                    places,
+                },
+                paris(9, 10, 10),
+            )
+            .await,
+        "rentrée de cette année est passée"
+    ));
     assert!(ok.iter().all(|a| a.debut == j(9, 1)));
     let motifs: Vec<String> = sqlx::query_scalar(
         "SELECT motif_code FROM ent_internat_affectation WHERE etablissement_id = $1 AND debut = '2026-09-01'",
@@ -692,7 +710,7 @@ async fn repartition_voeux_separations_et_acceptation_par_chambre() {
     };
     assert!(refus_de(
         &b.ent
-            .accepter_chambre_repartition_a(b.etab, b.cpe, CPE, ch_c, &ensemble)
+            .accepter_chambre_repartition_a(b.etab, b.cpe, CPE, ch_c, &ensemble, juin)
             .await,
         "séparation"
     ));
@@ -703,7 +721,7 @@ async fn repartition_voeux_separations_et_acceptation_par_chambre() {
         .unwrap();
     assert_eq!(
         b.ent
-            .accepter_chambre_repartition_a(b.etab, b.cpe, CPE, ch_c, &ensemble)
+            .accepter_chambre_repartition_a(b.etab, b.cpe, CPE, ch_c, &ensemble, juin)
             .await
             .unwrap()
             .len(),
@@ -725,7 +743,7 @@ async fn repartition_voeux_separations_et_acceptation_par_chambre() {
     };
     assert!(b
         .ent
-        .accepter_chambre_repartition_a(b.etab, b.cpe, CPE, b.chambre_a, &fille_g)
+        .accepter_chambre_repartition_a(b.etab, b.cpe, CPE, b.chambre_a, &fille_g, juin)
         .await
         .is_err());
 
@@ -737,10 +755,14 @@ async fn repartition_voeux_separations_et_acceptation_par_chambre() {
         .unwrap();
     assert_eq!(t.internes, 11);
     assert_eq!(
-        t.loges, 10,
-        "six anciens encore ouverts, quatre nouveaux acceptés ; la fille sans lit"
+        (t.loges, t.a_reconduire),
+        (4, 6),
+        "quatre nouveaux acceptés ; six anciens encore ouverts, à reconduire (M5) ; la fille sans lit"
     );
-    assert!(t.lignes.iter().any(|l| l.eleve_id == b.a[0] && l.reinscrit));
+    assert!(t
+        .lignes
+        .iter()
+        .any(|l| l.eleve_id == b.a[0] && l.reinscrit && l.a_reconduire));
     assert!(t
         .lignes
         .iter()
@@ -751,6 +773,7 @@ async fn repartition_voeux_separations_et_acceptation_par_chambre() {
 async fn reconduction_cloture_et_capacite() {
     let Some(b) = banc().await else { return };
     let (courante, annee) = annees(&b).await;
+    let aout = paris(8, 20, 10);
     // Avant la clôture : les six anciens, encore ouverts, sont à reconduire, leur lit libre (le leur).
     let r = b
         .ent
@@ -768,7 +791,7 @@ async fn reconduction_cloture_et_capacite() {
     };
     assert!(refus_de(
         &b.ent
-            .reconduire_affectation_a(b.etab, b.cpe, CPE, &sans)
+            .reconduire_affectation_a(b.etab, b.cpe, CPE, &sans, aout)
             .await,
         "confirmer"
     ));
@@ -778,7 +801,7 @@ async fn reconduction_cloture_et_capacite() {
     };
     let a0 = b
         .ent
-        .reconduire_affectation_a(b.etab, b.cpe, CPE, &avec)
+        .reconduire_affectation_a(b.etab, b.cpe, CPE, &avec, aout)
         .await
         .unwrap();
     assert_eq!((a0.chambre_id, a0.debut), (b.chambre_a, j(9, 1)));
@@ -820,6 +843,28 @@ async fn reconduction_cloture_et_capacite() {
             .await,
         "confirmer"
     ));
+    // Contre-revue E1 : ni après la rentrée suivante (elle libérerait des lits occupés), ni une année pas commencée.
+    for (annee_id, quand, motif) in [
+        (courante, paris(10, 15, 10), "l'année suivante a commencé"),
+        (annee, juin, "n'a pas commencé"),
+    ] {
+        assert!(refus_de(
+            &b.ent
+                .clore_annee_internat_a(
+                    b.etab,
+                    b.cpe,
+                    CPE,
+                    &ClotureSaisieDto {
+                        annee_id,
+                        confirmer: true,
+                    },
+                    quand,
+                )
+                .await,
+            motif
+        ));
+    }
+    assert!(b.evenements("internat.annee_close").await.is_empty());
     let c = b
         .ent
         .clore_annee_internat_a(
@@ -894,10 +939,62 @@ async fn reconduction_cloture_et_capacite() {
                 confirmer: true,
                 besoin_accessibilite: false,
             },
+            aout,
         )
         .await
         .unwrap();
     assert_eq!(a1.debut, j(9, 1));
+    // Contre-revue E2 : la séparation a[1] / a[2] (anciens voisins de la chambre A) vaut aussi pour la reconduction.
+    b.ent
+        .demander_separation_a(
+            b.etab,
+            b.cpe,
+            CPE,
+            &SeparationSaisieDto {
+                annee_id: annee,
+                eleve_a_id: b.a[1],
+                eleve_b_id: b.a[2],
+            },
+        )
+        .await
+        .unwrap();
+    let a2 = ReconductionSaisieDto {
+        annee_id: annee,
+        eleve_id: b.a[2],
+        confirmer: true,
+        besoin_accessibilite: false,
+    };
+    assert!(refus_de(
+        &b.ent
+            .reconduire_affectation_a(b.etab, b.cpe, CPE, &a2, aout)
+            .await,
+        "séparation"
+    ));
+    let n_a2: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM ent_internat_affectation WHERE etablissement_id = $1 AND eleve_id = $2 AND debut >= '2026-09-01'",
+    )
+    .bind(b.etab)
+    .bind(b.a[2])
+    .fetch_one(b.ent.pool_verif())
+    .await
+    .unwrap();
+    assert_eq!(n_a2, 0, "rien n'est écrit");
+    // Contre-revue M2 : après la rentrée, plus de reconduction (elle réécrirait l'histoire des chambres).
+    assert!(refus_de(
+        &b.ent
+            .reconduire_affectation_a(
+                b.etab,
+                b.cpe,
+                CPE,
+                &ReconductionSaisieDto {
+                    eleve_id: b.a[3],
+                    ..a2
+                },
+                paris(9, 10, 10),
+            )
+            .await,
+        "rentrée de cette année est passée"
+    ));
 
     // Capacité à la rentrée : huit lits de garçons (A : 4, B : 4), deux occupés.
     let cap = b
@@ -909,6 +1006,30 @@ async fn reconduction_cloture_et_capacite() {
     assert_eq!((g.lits_actifs, g.lits_occupes, g.lits_libres), (8, 2, 6));
     let f = cap.unites.iter().find(|u| u.unite == "filles").unwrap();
     assert_eq!(f.lits_actifs, 0);
+    // Contre-revue M1 : une affectation héritée sans lit occupe une place, comme pour la répartition.
+    let sans_lit = eleve_fixe(&b.ent, b.etab, "Sacha").await;
+    sqlx::query(
+        "INSERT INTO ent_internat_affectation (id, etablissement_id, eleve_id, chambre_id, debut, created_by_user_id) \
+         VALUES ($1, $2, $3, $4, '2026-09-01', $5)",
+    )
+    .bind(Uuid::new_v4())
+    .bind(b.etab)
+    .bind(sans_lit)
+    .bind(b.chambre_b)
+    .bind(b.cpe)
+    .execute(b.ent.pool_verif())
+    .await
+    .unwrap();
+    let g2 = b
+        .ent
+        .capacite_internat_a(b.etab, b.cpe, CPE, j(9, 1))
+        .await
+        .unwrap()
+        .unites
+        .into_iter()
+        .find(|u| u.unite == "garcons")
+        .unwrap();
+    assert_eq!((g2.lits_occupes, g2.lits_libres), (3, 5));
     // En juin, tout le monde est encore logé jusqu'au 4 juillet.
     let cap_juin = b
         .ent
@@ -934,7 +1055,7 @@ async fn reconduction_cloture_et_capacite() {
     };
     assert!(refus_de(
         &b.ent
-            .reconduire_affectation_a(b.etab, b.cpe, CPE, &rien)
+            .reconduire_affectation_a(b.etab, b.cpe, CPE, &rien, aout)
             .await,
         "aucun lit"
     ));

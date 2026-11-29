@@ -184,6 +184,39 @@ async fn loges_a_tx(
         .collect())
 }
 
+/// Une séparation demandée pour l'année lie-t-elle `eleve` à un occupant de la chambre à la rentrée (affectation qui
+/// couvre la rentrée ou s'ouvre après) ou à l'un des `autres` élèves placés avec lui ? Contrainte dure de
+/// l'acceptation et de la reconduction.
+async fn separation_dans_chambre_tx(
+    conn: &mut PgConnection,
+    etab: Uuid,
+    annee: Uuid,
+    eleve: Uuid,
+    chambre: Uuid,
+    rentree: NaiveDate,
+    autres: &[Uuid],
+) -> Result<bool, EntDbError> {
+    sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM ent_internat_separation_rentree s \
+          WHERE s.etablissement_id = $1 AND s.annee_id = $2 AND s.retire_le IS NULL \
+            AND ($3 IN (s.eleve_a_id, s.eleve_b_id)) \
+            AND (EXISTS (SELECT 1 FROM ent_internat_affectation a \
+                          WHERE a.etablissement_id = s.etablissement_id AND a.chambre_id = $4 \
+                            AND a.eleve_id IN (s.eleve_a_id, s.eleve_b_id) AND a.eleve_id <> $3 \
+                            AND (a.fin IS NULL OR a.fin >= $5)) \
+                 OR (CASE WHEN s.eleve_a_id = $3 THEN s.eleve_b_id ELSE s.eleve_a_id END) = ANY($6)))",
+    )
+    .bind(etab)
+    .bind(annee)
+    .bind(eleve)
+    .bind(chambre)
+    .bind(rentree)
+    .bind(autres)
+    .fetch_one(&mut *conn)
+    .await
+    .map_err(db)
+}
+
 impl PgEnt {
     /// Noms lisibles d'une liste d'élèves pour un personnel ; un élève protégé caché au tiers n'est pas nommé (E7).
     async fn noms_rentree(
@@ -1961,6 +1994,7 @@ impl PgEnt {
         role: &str,
         chambre: Uuid,
         s: &AcceptationChambreDto,
+        maintenant: DateTime<Utc>,
     ) -> Result<Vec<AffectationRentreeDto>, EntDbError> {
         self.exiger_gerer(etab, actor, role).await?;
         if s.places.is_empty() || s.places.len() > 8 {
@@ -1977,28 +2011,24 @@ impl PgEnt {
         }
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
         let (rentree, _) = annee_tx(&mut tx, etab, s.annee_id).await?;
+        // Contre-revue M2 : une place de rentrée ne s'accepte pas après la rentrée (affectation rétroactive).
+        if rentree < jour_local_tx(&mut tx, etab, maintenant).await? {
+            return Err(conflit(
+                "la rentrée de cette année est passée : affectez avec la date réelle d'arrivée",
+            ));
+        }
         let mut out = Vec::new();
         for p in &s.places {
             // Séparations demandées : avec les occupants à la rentrée et avec les autres places acceptées.
-            let separe: bool = sqlx::query_scalar(
-                "SELECT EXISTS (SELECT 1 FROM ent_internat_separation_rentree s \
-                  WHERE s.etablissement_id = $1 AND s.annee_id = $2 AND s.retire_le IS NULL \
-                    AND ($3 IN (s.eleve_a_id, s.eleve_b_id)) \
-                    AND (EXISTS (SELECT 1 FROM ent_internat_affectation a \
-                                  WHERE a.etablissement_id = s.etablissement_id AND a.chambre_id = $4 \
-                                    AND a.eleve_id IN (s.eleve_a_id, s.eleve_b_id) AND a.eleve_id <> $3 \
-                                    AND (a.fin IS NULL OR a.fin >= $5)) \
-                         OR (CASE WHEN s.eleve_a_id = $3 THEN s.eleve_b_id ELSE s.eleve_a_id END) = ANY($6)))",
+            let autres: Vec<Uuid> = eleves
+                .iter()
+                .copied()
+                .filter(|e| *e != p.eleve_id)
+                .collect();
+            let separe = separation_dans_chambre_tx(
+                &mut tx, etab, s.annee_id, p.eleve_id, chambre, rentree, &autres,
             )
-            .bind(etab)
-            .bind(s.annee_id)
-            .bind(p.eleve_id)
-            .bind(chambre)
-            .bind(rentree)
-            .bind(eleves.iter().copied().filter(|e| *e != p.eleve_id).collect::<Vec<_>>())
-            .fetch_one(&mut *tx)
-            .await
-            .map_err(db)?;
+            .await?;
             if separe {
                 return Err(conflit("une séparation est demandée entre deux élèves de cette chambre pour cette année"));
             }
@@ -2137,6 +2167,7 @@ impl PgEnt {
         actor: Uuid,
         role: &str,
         s: &ReconductionSaisieDto,
+        maintenant: DateTime<Utc>,
     ) -> Result<AffectationRentreeDto, EntDbError> {
         self.exiger_gerer(etab, actor, role).await?;
         if !s.confirmer {
@@ -2148,6 +2179,12 @@ impl PgEnt {
             .await?;
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
         let (rentree, _) = annee_tx(&mut tx, etab, s.annee_id).await?;
+        // Contre-revue M2 : une place de rentrée ne s'accepte pas après la rentrée (affectation rétroactive).
+        if rentree < jour_local_tx(&mut tx, etab, maintenant).await? {
+            return Err(conflit(
+                "la rentrée de cette année est passée : affectez avec la date réelle d'arrivée",
+            ));
+        }
         eleve_existe_tx(&mut tx, etab, s.eleve_id).await?;
         let (aff, chambre, lit, fin) =
             Self::affectation_precedente_tx(&mut tx, etab, s.eleve_id, rentree)
@@ -2176,6 +2213,14 @@ impl PgEnt {
                 Causalite::default(),
             )
             .await?;
+        }
+        // Contre-revue E2 : la séparation demandée vaut aussi pour le « même lit » (deux anciens voisins de chambre).
+        if separation_dans_chambre_tx(&mut tx, etab, s.annee_id, s.eleve_id, chambre, rentree, &[])
+            .await?
+        {
+            return Err(conflit(
+                "une séparation est demandée avec un élève de cette chambre pour cette année",
+            ));
         }
         let a = affecter_tx(
             &mut tx,
@@ -2207,18 +2252,26 @@ impl PgEnt {
         date: NaiveDate,
     ) -> Result<CapaciteDto, EntDbError> {
         let lignes: Vec<(String, bool, i64, i64)> = sqlx::query_as(
-            "SELECT c.public, c.accessible_pmr, count(l.id)::bigint, \
-                    count(l.id) FILTER (WHERE EXISTS (SELECT 1 FROM ent_internat_affectation x \
-                         WHERE x.etablissement_id = l.etablissement_id AND x.lit_id = l.id \
-                           AND x.debut <= $2 AND (x.fin IS NULL OR x.fin >= $2)))::bigint \
-               FROM ent_internat_chambre c \
-               JOIN ent_internat_lit l ON l.etablissement_id = c.etablissement_id AND l.chambre_id = c.id \
-               LEFT JOIN ent_internat_zone z ON z.etablissement_id = c.etablissement_id AND z.id = c.zone_id \
-              WHERE c.etablissement_id = $1 AND c.actif AND c.etat <> 'retiree' AND c.public IS NOT NULL \
-                AND NOT (c.ferme_du IS NOT NULL AND c.ferme_du <= $2 AND (c.ferme_au IS NULL OR c.ferme_au >= $2)) \
-                AND NOT (z.ferme_du IS NOT NULL AND z.ferme_du <= $2 AND (z.ferme_au IS NULL OR z.ferme_au >= $2)) \
-                AND NOT (l.neutralise_du IS NOT NULL AND l.neutralise_du <= $2 AND (l.neutralise_au IS NULL OR l.neutralise_au >= $2)) \
-              GROUP BY c.public, c.accessible_pmr",
+            // Compté comme la répartition (contre-revue M1) : par chambre, occupés = max(lits occupés, affectations
+            // couvrant la date, y compris héritées sans lit), plafonné aux lits actifs ; chambre fermée sans dates exclue.
+            "SELECT public, accessible_pmr, sum(actifs)::bigint, sum(LEAST(actifs, GREATEST(sur_lit, dans_chambre)))::bigint \
+               FROM (SELECT c.public, c.accessible_pmr, count(l.id) AS actifs, \
+                            count(l.id) FILTER (WHERE EXISTS (SELECT 1 FROM ent_internat_affectation x \
+                                 WHERE x.etablissement_id = l.etablissement_id AND x.lit_id = l.id \
+                                   AND x.debut <= $2 AND (x.fin IS NULL OR x.fin >= $2))) AS sur_lit, \
+                            (SELECT count(*) FROM ent_internat_affectation y \
+                              WHERE y.etablissement_id = c.etablissement_id AND y.chambre_id = c.id \
+                                AND y.debut <= $2 AND (y.fin IS NULL OR y.fin >= $2)) AS dans_chambre \
+                       FROM ent_internat_chambre c \
+                       JOIN ent_internat_lit l ON l.etablissement_id = c.etablissement_id AND l.chambre_id = c.id \
+                       LEFT JOIN ent_internat_zone z ON z.etablissement_id = c.etablissement_id AND z.id = c.zone_id \
+                      WHERE c.etablissement_id = $1 AND c.actif AND c.etat <> 'retiree' AND c.public IS NOT NULL \
+                        AND NOT (c.etat = 'fermee' AND c.ferme_du IS NULL) \
+                        AND NOT (c.ferme_du IS NOT NULL AND c.ferme_du <= $2 AND (c.ferme_au IS NULL OR c.ferme_au >= $2)) \
+                        AND NOT (z.ferme_du IS NOT NULL AND z.ferme_du <= $2 AND (z.ferme_au IS NULL OR z.ferme_au >= $2)) \
+                        AND NOT (l.neutralise_du IS NOT NULL AND l.neutralise_du <= $2 AND (l.neutralise_au IS NULL OR l.neutralise_au >= $2)) \
+                      GROUP BY c.etablissement_id, c.id, c.public, c.accessible_pmr) t \
+              GROUP BY public, accessible_pmr",
         )
         .bind(etab)
         .bind(date)
@@ -2325,6 +2378,23 @@ impl PgEnt {
         .map_err(db)?
         .into_iter()
         .collect();
+        // Contre-revue M5 : logé par la seule affectation de l'an dernier, jamais close (ni clôture d'année ni
+        // reconduction) : « à reconduire », pas « logé ».
+        let a_reconduire: HashSet<Uuid> = sqlx::query_scalar::<_, Uuid>(
+            "SELECT DISTINCT a.eleve_id FROM ent_internat_affectation a \
+              WHERE a.etablissement_id = $1 AND a.eleve_id = ANY($2) AND a.debut < $3 AND a.fin IS NULL \
+                AND NOT EXISTS (SELECT 1 FROM ent_internat_affectation b \
+                                 WHERE b.etablissement_id = a.etablissement_id AND b.eleve_id = a.eleve_id \
+                                   AND b.debut >= $3)",
+        )
+        .bind(etab)
+        .bind(&internes)
+        .bind(rentree)
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(db)?
+        .into_iter()
+        .collect();
         let noms = self
             .noms_rentree(etab, actor, role, &mut tx, &internes)
             .await?;
@@ -2346,6 +2416,7 @@ impl PgEnt {
                     }),
                     voeux: voeux.get(e).copied().unwrap_or(0),
                     reinscrit: anciens.contains(e),
+                    a_reconduire: a_reconduire.contains(e),
                 }
             })
             .collect();
@@ -2361,7 +2432,11 @@ impl PgEnt {
             annee_id: annee,
             rentree,
             internes: lignes.len() as i64,
-            loges: lignes.iter().filter(|l| l.chambre_code.is_some()).count() as i64,
+            loges: lignes
+                .iter()
+                .filter(|l| l.chambre_code.is_some() && !l.a_reconduire)
+                .count() as i64,
+            a_reconduire: lignes.iter().filter(|l| l.a_reconduire).count() as i64,
             installations_reservees: lignes.iter().filter(|l| l.installation.is_some()).count()
                 as i64,
             lignes,
@@ -2387,7 +2462,7 @@ impl PgEnt {
             return Err(invalide("clôture de l'année à confirmer explicitement"));
         }
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
-        let (_, fin) = annee_tx(&mut tx, etab, s.annee_id).await?;
+        let (debut_annee, fin) = annee_tx(&mut tx, etab, s.annee_id).await?;
         // Verrou consultatif : deux clôtures simultanées de la même année se sérialisent.
         sqlx::query(
             "SELECT pg_advisory_xact_lock(hashtextextended('internat_cloture:' || $1::text, 0))",
@@ -2415,8 +2490,31 @@ impl PgEnt {
                 deja_close: true,
             });
         }
+        // Bornes du geste (contre-revue E1) : une année qui n'a pas commencé ne se clôt pas ; après la rentrée suivante,
+        // clore terminerait dans le passé les affectations d'internes encore logés (et libérerait des lits occupés).
+        let aujourdhui = jour_local_tx(&mut tx, etab, maintenant).await?;
+        if aujourdhui < debut_annee {
+            return Err(conflit(
+                "cette année n'a pas commencé : elle ne se clôt pas",
+            ));
+        }
+        let suivante_commencee: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM ent_annee_scolaire \
+              WHERE etablissement_id = $1 AND date_debut > $2 AND date_debut <= $3)",
+        )
+        .bind(etab)
+        .bind(fin)
+        .bind(aujourdhui)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(db)?;
+        if suivante_commencee {
+            return Err(conflit(
+                "l'année suivante a commencé : terminez les affectations une à une à la date réelle de départ",
+            ));
+        }
         let closes: Vec<(Uuid, Uuid)> = sqlx::query_as(
-            "UPDATE ent_internat_affectation SET fin = $2 \
+            "UPDATE ent_internat_affectation SET fin = $2, modifie_le = now() \
               WHERE etablissement_id = $1 AND fin IS NULL AND debut <= $2 RETURNING id, eleve_id",
         )
         .bind(etab)

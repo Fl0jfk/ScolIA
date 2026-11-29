@@ -54,3 +54,16 @@ Choix du palier : dans l'ordre recommandé du socle (§25.2 : I0 → I1 → I2 �
 - **Moteur de créneaux du socle 19** : absent, le palier utilise le sien (Q-IT26).
 - **Étiquettes de porte (INT-264)**, **ouverture de l'année suivante dès juin dans ScolIA (INT-266, avec I11)**, explication en langage naturel (I13) : non.
 - **Écrans** (web Leptos, applis) : non (règle 27) ; l'API est prête.
+
+## 6. Correctifs de la contre-revue (2026-11-28)
+
+Contre-revue : `revues/INTERNAT_I8_RENTREE_INSTALLATION_CONTRE_REVUE.md` (dossier du projet). Correctifs C1 à C5 appliqués, sans migration :
+
+- **E1 (C1)** : la clôture d'année est refusée avant le début de l'année visée et après le début d'une année postérieure (au-delà, les affectations se terminent une à une, au départ réel) ; l'`UPDATE` pose `modifie_le`.
+- **E2 (C2)** : la reconduction « même lit » applique les séparations demandées (requête commune `separation_dans_chambre_tx`, partagée avec l'acceptation).
+- **M1 (C3)** : la capacité compte par chambre `max(lits occupés, affectations couvrant la date)`, plafonné aux lits actifs (une affectation héritée sans lit occupe une place) ; la chambre fermée sans dates est exclue, comme dans la répartition.
+- **M2 (C4)** : acceptation et reconduction reçoivent l'instant du serveur et sont refusées une fois la rentrée passée (pas d'affectation rétroactive).
+- **M5 (C5)** : le tableau de rentrée marque `a_reconduire` l'interne logé par la seule affectation de l'an dernier encore ouverte ; il ne compte pas dans `loges` (compteur `a_reconduire` ajouté).
+- Tests ajoutés : clôture tardive et d'année future, reconduction avec séparation (rien n'est écrit), acceptation et reconduction après la rentrée, capacité avec une affectation sans lit, compteurs du tableau.
+
+Restent ouverts (décision ou autre socle) : M3 (clôture anticipée et changements de chambre de fin d'année), M4 (séparations et vœux à la fusion de fiches, socle 2), et les faibles F1 à F13.
