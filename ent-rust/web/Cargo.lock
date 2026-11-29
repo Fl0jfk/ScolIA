@@ -745,6 +745,7 @@ dependencies = [
  "domain-eleve",
  "ent-auth",
  "ent-db",
+ "ent-discipline",
  "ent-obs",
  "ent-sms",
  "ent-types",
@@ -804,6 +805,7 @@ dependencies = [
  "ent-auth",
  "ent-bank",
  "ent-brain",
+ "ent-discipline",
  "ent-events",
  "ent-mail",
  "ent-object",
@@ -821,6 +823,15 @@ dependencies = [
  "tokio",
  "tracing",
  "url",
+ "uuid",
+]
+
+[[package]]
+name = "ent-discipline"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "serde",
  "uuid",
 ]
 
