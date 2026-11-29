@@ -64,7 +64,14 @@ fn libelle_amenagement(code: &str) -> String {
         .unwrap_or_else(|| code.to_string())
 }
 
-pub const KINDS_DISPOSITIF: [&str; 6] = ["pap", "pps", "ppre", "ulis", "gevasco", "autre"];
+/// Types qu'on peut **ouvrir**. Socle 35, IN0 (DINC-05) : `pai` (document médical du socle 34) et `gevasco` (document
+/// d'évaluation envoyé à la MDPH) ne sont pas des dispositifs ; ils sont gelés (aucune nouvelle ligne, migration 722),
+/// les lignes existantes restent lisibles jusqu'à la reprise d'IN2.
+pub const KINDS_DISPOSITIF: [&str; 5] = ["pap", "pps", "ppre", "ulis", "autre"];
+
+/// Au-delà de ce nombre d'élèves servis d'un coup, une lecture de liste laisse une seconde trace « lecture massive »
+/// (R-INC34, journalisation seulement : rien n'est refusé).
+pub const SEUIL_LECTURE_MASSIVE: usize = 30;
 pub const PORTEES_AMENAGEMENT: [&str; 3] = ["cours", "examen", "les_deux"];
 
 #[derive(Debug, Clone, Serialize, sqlx::FromRow)]
@@ -226,6 +233,7 @@ pub struct PlanifierReunion {
 }
 
 const T_REUNION: &str = "ent_equipe_reunion";
+const T_DISPOSITIF: &str = "ent_eleve_dispositif";
 
 fn un_an_apres(d: NaiveDate) -> NaiveDate {
     d.with_year(d.year() + 1)
@@ -307,7 +315,9 @@ impl PgEnt {
         let autorise = self
             .peut_gerer_accompagnement(etab, acteur, role, cmd.eleve_id)
             .await?
+            // IN0 (DINC-01) : l'ouverture d'un PAP par le droit santé reste à l'infirmerie (pas à l'administrateur).
             || (cmd.kind == "pap"
+                && Role::parse(role) == Some(Role::Infirmerie)
                 && self
                     .staff_eleve(etab, acteur, role, Action::SanteSaisir, cmd.eleve_id)
                     .await?);
@@ -340,6 +350,11 @@ impl PgEnt {
             }
         }
         let id = Uuid::new_v4();
+        // IN0 (MIG-2) : libellé libre scellé au repos.
+        let libelle = self
+            .infirmerie_repo()
+            .champs()
+            .sceller_opt(T_DISPOSITIF, "libelle", id, libelle.as_deref())?;
         sqlx::query(
             "INSERT INTO ent_eleve_dispositif
                 (id, etablissement_id, eleve_id, kind, libelle, document_id, date_debut,
@@ -370,7 +385,16 @@ impl PgEnt {
         .await?;
         let d = lire_dispositif(&mut tx, etab, id).await?;
         tx.commit().await.map_err(db)?;
-        Ok(vue_dispositif(d))
+        Ok(vue_dispositif(self.libelle_en_clair(d)?))
+    }
+
+    /// Rend le libellé d'un dispositif lisible (gestion seulement ; valeur héritée en clair rendue telle quelle).
+    fn libelle_en_clair(&self, mut d: Dispositif) -> Result<Dispositif, EntDbError> {
+        d.libelle = self
+            .infirmerie_repo()
+            .champs()
+            .ouvrir_opt(T_DISPOSITIF, "libelle", d.id, d.libelle.take())?;
+        Ok(d)
     }
 
     /// ACC-05 : réviser (nouvelle échéance) ou clore (aménagements liés retirés).
@@ -442,7 +466,7 @@ impl PgEnt {
         .await?;
         let d = lire_dispositif(&mut tx, etab, dispositif_id).await?;
         tx.commit().await.map_err(db)?;
-        Ok(vue_dispositif(d))
+        Ok(vue_dispositif(self.libelle_en_clair(d)?))
     }
 
     /// ACC-02 : définir un aménagement du catalogue (remplace l'aménagement actif de même code).
@@ -731,15 +755,28 @@ impl PgEnt {
         self.exiger_module_sante(etab).await?;
         self.exiger_eleve_existe(etab, eleve_id).await?;
         let gestion = self.peut_gerer_accompagnement(etab, acteur, role, eleve_id).await?;
-        if !gestion
-            && !self
+        // IN0 (DINC-01) : hors gestion, seule l'infirmerie (droit santé) lit le suivi ; un `sante.lire` porté par un
+        // autre profil (administrateur technique) n'ouvre pas les besoins particuliers.
+        let infirmerie = Role::parse(role) == Some(Role::Infirmerie)
+            && self
                 .staff_eleve(etab, acteur, role, Action::SanteLire, eleve_id)
-                .await?
-        {
+                .await?;
+        if !gestion && !infirmerie {
             return Err(EntDbError::Forbidden);
         }
+        // IN0 (DINC-09) : la trace est bloquante et écrite AVANT la lecture ; une trace qui échoue ne sert rien.
+        self.tracer_acces_sensible(
+            etab,
+            acteur,
+            role,
+            Some(eleve_id),
+            "consultation",
+            "dossier_accompagnement",
+            "Consultation du suivi d'accompagnement",
+        )
+        .await?;
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
-        let dispositifs: Vec<Dispositif> = sqlx::query_as(
+        let mut dispositifs: Vec<Dispositif> = sqlx::query_as(
             "SELECT id, eleve_id, kind, libelle, date_debut, date_fin, date_revision, statut
                FROM ent_eleve_dispositif
               WHERE etablissement_id = $1 AND eleve_id = $2 AND kind <> 'pai'
@@ -779,6 +816,17 @@ impl PgEnt {
         .await
         .map_err(db)?;
         tx.commit().await.map_err(db)?;
+        if gestion {
+            dispositifs = dispositifs
+                .into_iter()
+                .map(|d| self.libelle_en_clair(d))
+                .collect::<Result<_, _>>()?;
+        } else {
+            // IN0 (DINC-04) : le libellé libre (« PPS — … ») peut nommer un trouble ; il reste à la gestion.
+            for d in &mut dispositifs {
+                d.libelle = None;
+            }
+        }
         let champs = self.infirmerie_repo().champs();
         let mut reunions_vue = Vec::new();
         for r in reunions {
@@ -796,16 +844,6 @@ impl PgEnt {
                 statut: r.statut,
             });
         }
-        self.tracer_acces_sensible(
-            etab,
-            acteur,
-            role,
-            Some(eleve_id),
-            "consultation",
-            "dossier_accompagnement",
-            "Consultation du suivi d'accompagnement",
-        )
-        .await?;
         Ok(DossierAccompagnement {
             eleve_id,
             dispositifs: dispositifs.into_iter().map(vue_dispositif).collect(),
@@ -816,7 +854,13 @@ impl PgEnt {
     }
 
     /// Aménagements d'un élève : professeurs de l'élève (`amenagements.lire`, portée
-    /// « mes classes »), gestion, famille liée, élève lui-même. Aucun autre champ.
+    /// « mes classes »), gestion, titulaires de l'autorité parentale d'un élève mineur, élève lui-même.
+    /// Aucun autre champ.
+    ///
+    /// Socle 35, IN0 (DINC-03) : un parent n'y accède que par un lien **communicant** (actif, aucune interdiction de
+    /// communication le visant) **et** titulaire de l'autorité parentale, et seulement si l'élève est **mineur** à la date
+    /// de l'établissement (à 18 ans, l'accès des titulaires est fermé, R-INC8). DINC-09 : toute lecture par un tiers
+    /// (personnel, parent) est tracée, de façon bloquante, avant d'être servie.
     pub async fn amenagements_eleve_for_actor(
         &self,
         etab: Uuid,
@@ -828,7 +872,7 @@ impl PgEnt {
         self.exiger_eleve_existe(etab, eleve_id).await?;
         let parsed = Role::parse(role).ok_or(EntDbError::Forbidden)?;
         let autorise = match parsed {
-            Role::Parent => self.lien_parent_eleve(etab, acteur, eleve_id).await?.is_some(),
+            Role::Parent => self.parent_titulaire_eleve_mineur(etab, acteur, eleve_id).await?,
             Role::Eleve => self.eleve_id_for_compte(etab, acteur).await? == Some(eleve_id),
             _ => {
                 self.staff_eleve(etab, acteur, role, Action::AmenagementsLire, eleve_id)
@@ -838,6 +882,18 @@ impl PgEnt {
         };
         if !autorise {
             return Err(EntDbError::Forbidden);
+        }
+        if parsed != Role::Eleve {
+            self.tracer_acces_sensible(
+                etab,
+                acteur,
+                role,
+                Some(eleve_id),
+                "consultation",
+                "amenagements_eleve",
+                "Consultation des aménagements d'un élève",
+            )
+            .await?;
         }
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
         let rows: Vec<AmenagementRow> = sqlx::query_as(
@@ -873,6 +929,17 @@ impl PgEnt {
         let limite = self
             .eleves_autorises(etab, acteur, role, Action::AmenagementsLire)
             .await?;
+        // IN0 (DINC-09) : liste tracée avant d'être lue et servie (trace bloquante).
+        self.tracer_acces_sensible(
+            etab,
+            acteur,
+            role,
+            None,
+            "consultation",
+            "mes_amenagements",
+            "Consultation de la liste des élèves aménagés",
+        )
+        .await?;
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
         #[derive(sqlx::FromRow)]
         struct L {
@@ -927,7 +994,38 @@ impl PgEnt {
                 .into(),
             );
         }
+        if par_eleve.len() > SEUIL_LECTURE_MASSIVE {
+            // R-INC34 : lecture massive signalée au journal (aucun refus).
+            self.tracer_acces_sensible(
+                etab,
+                acteur,
+                role,
+                None,
+                "consultation",
+                "mes_amenagements_massive",
+                "Lecture massive de la liste des élèves aménagés",
+            )
+            .await?;
+        }
         Ok(par_eleve.into_values().collect())
+    }
+
+    /// Règle famille des besoins particuliers (IN0, DINC-03, §10 du socle 35) : lien **communicant** (actif à la date,
+    /// non suspendu, aucune interdiction de communication visant la personne), **autorité parentale**, élève **mineur**.
+    pub(crate) async fn parent_titulaire_eleve_mineur(
+        &self,
+        etab: Uuid,
+        parent_user_id: Uuid,
+        eleve_id: Uuid,
+    ) -> Result<bool, EntDbError> {
+        let Some((_, autorite)) = self.foyers.lien_communicant(etab, parent_user_id, eleve_id).await? else {
+            return Ok(false);
+        };
+        if !autorite {
+            return Ok(false);
+        }
+        let jour = self.aujourdhui_etablissement(etab).await?;
+        Ok(!self.eleve_est_majeur(etab, eleve_id, jour).await?)
     }
 
     /// Dispositifs actifs dont la révision est échue ou proche.

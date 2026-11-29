@@ -641,10 +641,12 @@ fn specs_domaine_sante() -> Vec<Spec> {
                 &[Admin, Direction, Administratif, Cpe, Infirmiere, Prof], &[Admin, Direction, Administratif, Cpe, Infirmiere]),
             lire("contraintes-enseignants", "/eleves/{eleve}/contraintes?audience=enseignants",
                 &[Admin, Direction, Administratif, Cpe, Infirmiere, Prof], &[Admin, Direction, Administratif, Cpe, Infirmiere]),
+            // Socle 35, IN0 (DINC-01, DINC-02) : plus de lecture d'établissement hors de la direction ; le suivi
+            // d'accompagnement reste à la direction (gestion) et à l'infirmerie, plus à l'administrateur technique.
             lire("amenagements", "/eleves/{eleve}/amenagements",
-                &[Admin, Direction, Administratif, Cpe, Infirmiere, Psy, Prof, Parent, Eleve, ParentAutreFoyer, ParentSansDrapeaux],
-                &[Admin, Direction, Administratif, Cpe, Infirmiere, Psy]),
-            lire("accompagnement", "/eleves/{eleve}/accompagnement", SANTE_NON_LIEE, SANTE_NON_LIEE),
+                &[Direction, Prof, Parent, Eleve, ParentAutreFoyer, ParentSansDrapeaux],
+                &[Direction]),
+            lire("accompagnement", "/eleves/{eleve}/accompagnement", &[Direction, Infirmiere], &[Direction, Infirmiere]),
             ecrire_sur_b("pai-complet-B", "PUT", "/eleves/{eleve}/pai-complet",
                 Some(r#"{"motif":"separation","mesures_accueil":"separation","date_debut":"{jour}"}"#)),
             ecrire_sur_b("signature-pai-B", "POST", "/eleves/{eleve}/pai/signatures",

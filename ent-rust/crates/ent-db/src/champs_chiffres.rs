@@ -52,6 +52,9 @@ pub const CHAMPS_CHIFFRES: &[(&str, &[&str])] = &[
     ),
     ("ent_infirmerie_passage", &["note_soins", "soins"]),
     ("ent_equipe_reunion", &["compte_rendu"]),
+    // Socle 35, lot IN0 (MIG-2) : libellé libre d'un dispositif (« PPS — … » peut nommer un trouble). Les valeurs
+    // héritées en clair restent lisibles et sont reprises par `rechiffrer_champs_sensibles`.
+    ("ent_eleve_dispositif", &["libelle"]),
     // Socle 2, lot E5 : valeurs actuelle et proposée d'une proposition (toujours scellées).
     ("ent_eleve_proposition_champ", &["actuel", "propose"]),
     // Socle 4, lot A0 bis : adresse à protéger parquée, référence de la pièce de protection.

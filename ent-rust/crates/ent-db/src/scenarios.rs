@@ -1037,7 +1037,21 @@ async fn documents_pap_grant_circuit() {
         .find(|d| d.titre.contains("PAP"))
         .expect("pap")
         .clone();
-    assert!(!admin_d.dispositifs.is_empty());
+    // Socle 35, IN0 (DINC-04) : le secrétariat ne lit plus la nature du dispositif (donnée de santé indirecte) ;
+    // la direction, oui, sans le libellé libre.
+    assert!(admin_d.dispositifs.is_empty());
+    let dir_d = ent
+        .get_dossier_for_actor(
+            cast.etablissement_id,
+            cast.direction.user_id,
+            Role::Direction.as_str(),
+            cast.eleve_lea_id,
+            jour,
+        )
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(!dir_d.dispositifs.is_empty() && dir_d.dispositifs.iter().all(|d| d.libelle.is_none()));
 
     let prof_avant = ent
         .get_dossier_for_actor(

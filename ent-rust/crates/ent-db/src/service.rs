@@ -4857,10 +4857,17 @@ Ce dernier lien reste valable {} h après cette date. Une connexion réussie par
         } else {
             Vec::new()
         };
+        // Socle 35, IN0 (DINC-04) : la fiche ne sert jamais le libellé libre d'un dispositif (« PPS — … » peut nommer
+        // un trouble) ; la nature (PAP, PPS…) n'est servie qu'au cercle de la section `dispositifs`.
         let dispositifs = if sections.dispositifs {
-            self.documents
+            let mut l = self
+                .documents
                 .list_dispositifs(etablissement_id, eleve_id)
-                .await?
+                .await?;
+            for d in &mut l {
+                d.libelle = None;
+            }
+            l
         } else {
             Vec::new()
         };
@@ -4999,7 +5006,9 @@ Ce dernier lien reste valable {} h après cette date. Une connexion réussie par
                 notes: true,
                 vs: true,
                 documents: true,
-                dispositifs: true,
+                // Socle 35, IN0 (DINC-04, matrice §8.1) : la nature du dispositif (PAP, PPS, ULIS…) est une donnée de
+                // santé indirecte ; ni l'administrateur technique ni le secrétariat ne la lisent, la direction oui.
+                dispositifs: parsed == Role::Direction,
                 repas: true,
                 bourses: true,
                 continuum: true,
@@ -5062,7 +5071,9 @@ Ce dernier lien reste valable {} h après cette date. Une connexion réussie par
                 documents: true,
                 // RP1-20 : un professeur lit les aménagements (S2-11), jamais le type de
                 // dispositif (PAP, PPS, PPRE, ULIS : donnée de santé / handicap).
-                dispositifs: parsed != Role::Prof,
+                // Socle 35, IN0 (DINC-04, matrice §8.1) : hors direction, seule l'infirmerie (avis du médecin) lit la
+                // nature du dispositif ; le CPE, le psychologue et la comptabilité non.
+                dispositifs: parsed == Role::Infirmerie,
                 repas: true,
                 bourses: false,
                 continuum: true,
@@ -10429,7 +10440,13 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
         }
         let actor = cmd.actor_user_id.clone();
         let d = plan_ajouter_dispositif(cmd)?;
-        self.documents.upsert_dispositif(&d).await?;
+        // Socle 35, IN0 (MIG-2) : le libellé libre est scellé au repos.
+        let mut scelle = d.clone();
+        scelle.libelle = self
+            .infirmerie
+            .champs()
+            .sceller_opt("ent_eleve_dispositif", "libelle", d.id, d.libelle.as_deref())?;
+        self.documents.upsert_dispositif(&scelle).await?;
         self.events
             .publish(MetierEventDraft {
                 etablissement_id: d.etablissement_id,
@@ -21205,6 +21222,11 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
                 "Je peux répondre à :",
                 json!({ "capacites": copilote::CAPACITES }),
             ),
+            // Socle 35, IN0 (R-INC19) : refus sans aucune lecture, quel que soit le rôle.
+            copilote::Intention::BesoinsParticuliers => ReponseCopilote {
+                reponse: copilote::REPONSE_BESOINS_PARTICULIERS.to_string(),
+                ..ReponseCopilote::refus("besoins_particuliers", question)
+            },
             copilote::Intention::Inconnu => ReponseCopilote::new(
                 "inconnu",
                 question,

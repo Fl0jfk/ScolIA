@@ -124,8 +124,8 @@ Aucune action nouvelle. Finances : `facturation.lire` (consulter paramètres, ta
 ## Actions ajoutées par le socle 2, lot S2-11 (2026-11-06)
 | Action | Ce qu'elle ouvre | Modèle par défaut |
 |---|---|---|
-| `accompagnement.gerer` | ouvrir, réviser et clore les dispositifs (PAP, PPS, PPRE, ULIS), définir les aménagements, affecter un AESH, tenir les réunions d'équipe | Admin, Direction (établissement) ; un établissement peut l'attribuer à un rôle « professeur principal » (portée « mes classes ») |
-| `amenagements.lire` | lire les **aménagements** d'un élève (catalogue fermé, sans diagnostic ni type de dispositif) | Prof : mes classes ; Admin, Direction, Administratif, CPE, Infirmerie, Psy : établissement |
+| `accompagnement.gerer` | ouvrir, réviser et clore les dispositifs (PAP, PPS, PPRE, ULIS), définir les aménagements, affecter un AESH, tenir les réunions d'équipe | Direction (établissement ; retiré à l'Admin par le lot IN0 du socle 35, DINC-01) ; un établissement peut l'attribuer à un rôle « professeur principal » (portée « mes classes ») |
+| `amenagements.lire` | lire les **aménagements** d'un élève (catalogue fermé, sans diagnostic ni type de dispositif) | Prof : mes classes ; Direction : établissement (IN0 du socle 35, DINC-02 : plus de liste d'établissement pour Admin, Administratif, CPE, Infirmerie, Psy) |
 | `contraintes.lire` | lire les contraintes publiées destinées aux **enseignants** (sans donnée médicale) | Prof : mes classes ; Admin, Direction, Administratif, CPE, Infirmerie : établissement |
 | `sante.urgence_lire` | lire la fiche d'urgence **minimale** (contacts, contraintes, trousse) ; le niveau complet exige `sante.lire` | Prof : mes classes ; Admin, Direction, Administratif, CPE, Infirmerie : établissement |
 
