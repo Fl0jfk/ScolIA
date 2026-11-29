@@ -188,6 +188,13 @@ pub enum Action {
     /// Socle 13, lot D7 : extraire le dossier disciplinaire d'un élève pour un droit d'accès, sans les tiers (RGPD 15 §4,
     /// DIS-265) et lire le journal des accès à ce dossier (DIS-275). Direction, DPO.
     DisciplineDossierExtraire,
+    /// Socle 13, lot D5 : conseil de discipline (membres, séances, composition et déports, convocations, présences,
+    /// auditions, votes, procès-verbal, copie au recteur ; DIS-200 à DIS-210). Décider exige en plus le profil
+    /// direction (le chef d'établissement préside).
+    DisciplineConseilGerer,
+    /// Socle 13, lot D5 : enregistrer un recours contre une sanction et son issue, exporter le dossier d'appel
+    /// (DIS-187 à DIS-189). Trancher une issue exige en plus le profil direction.
+    DisciplineRecoursGerer,
     /// Consulter le journal d'audit de l'établissement (dont les consultations sensibles).
     AuditLire,
     // ── R2 (D-017) : domaines de gestion — actions d'établissement entier ──
@@ -741,7 +748,7 @@ pub enum Portee {
 }
 
 impl Action {
-    pub const TOUTES: [Action; 302] = [
+    pub const TOUTES: [Action; 304] = [
         Action::NotesLire,
         Action::NotesSaisir,
         Action::CompetencesEvaluer,
@@ -1073,6 +1080,9 @@ impl Action {
         Action::DisciplineEffacementGerer,
         Action::DisciplineArchivesConsulter,
         Action::DisciplineDossierExtraire,
+        // Socle 13, lot D5 (conseil de discipline, recours).
+        Action::DisciplineConseilGerer,
+        Action::DisciplineRecoursGerer,
     ];
 
     pub fn code(self) -> &'static str {
@@ -1156,6 +1166,8 @@ impl Action {
             Self::DisciplineEffacementGerer => "discipline.effacement.gerer",
             Self::DisciplineArchivesConsulter => "discipline.archives.consulter",
             Self::DisciplineDossierExtraire => "discipline.dossier.extraire",
+            Self::DisciplineConseilGerer => "discipline.conseil.gerer",
+            Self::DisciplineRecoursGerer => "discipline.recours.gerer",
             Self::AuditLire => "audit.lire",
             Self::FacturationGerer => "facturation.gerer",
             Self::FacturationLire => "facturation.lire",
@@ -1464,6 +1476,8 @@ impl Action {
             Self::DisciplineEffacementGerer => "Effacement et gel du dossier disciplinaire (demandes, terme de la scolarité, attestations)",
             Self::DisciplineArchivesConsulter => "Consulter l'archive chiffrée des textes disciplinaires effacés (motif tracé)",
             Self::DisciplineDossierExtraire => "Extraire le dossier disciplinaire d'un élève (droit d'accès) et lire le journal des accès",
+            Self::DisciplineConseilGerer => "Conseil de discipline : membres, séances, convocations, votes et procès-verbal",
+            Self::DisciplineRecoursGerer => "Recours contre une sanction : enregistrement, issue, dossier d'appel",
             Self::AuditLire => "Consulter le journal d'audit et des consultations sensibles",
             Self::FacturationGerer => "Facturation : créer, émettre, encaisser",
             Self::FacturationLire => "Facturation : consulter sans émettre",
@@ -1754,7 +1768,9 @@ impl Action {
             | Self::DisciplineElevesRemettre
             | Self::DisciplineEffacementGerer
             | Self::DisciplineArchivesConsulter
-            | Self::DisciplineDossierExtraire => {
+            | Self::DisciplineDossierExtraire
+            | Self::DisciplineConseilGerer
+            | Self::DisciplineRecoursGerer => {
                 &[Portee::Etablissement]
             }
             Self::RolesGerer
@@ -2395,6 +2411,13 @@ pub fn modele_par_defaut(role: Role) -> Vec<(Action, Portee)> {
         d.push(etab(DisciplineEffacementGerer));
         d.push(etab(DisciplineArchivesConsulter));
         d.push(etab(DisciplineDossierExtraire));
+        // Lot D5 (§12, §19.6) : le conseil de discipline et les recours relèvent de la direction.
+        d.push(etab(DisciplineConseilGerer));
+        d.push(etab(DisciplineRecoursGerer));
+    }
+    // Le secrétariat enregistre un recours reçu (DIS-187) ; il ne le tranche pas (profil direction exigé).
+    if role == Role::Administratif {
+        d.push(etab(DisciplineRecoursGerer));
     }
     if role.can_declarer_incident() {
         d.push(etab(IncidentsDeclarer));
@@ -4471,8 +4494,10 @@ mod f1_droits_fins {
         // `cahier.exporter`) sont ajoutés après eux.
         // Socle 13, lot D0 : deux droits de la discipline ajoutés en fin de catalogue après eux ; puis cinq du lot D1,
         // puis un du lot D2.
-        // puis trois du lot D3, puis deux du lot D4, puis trois du lot D7.
-        let fin = Action::TOUTES.len() - 14;
+        // puis trois du lot D3, puis deux du lot D4, puis trois du lot D7, puis deux du lot D5.
+        let fin = Action::TOUTES.len() - 16;
+        assert_eq!(Action::TOUTES[fin + 14], Action::DisciplineConseilGerer);
+        assert_eq!(Action::TOUTES[fin + 15], Action::DisciplineRecoursGerer);
         assert_eq!(Action::TOUTES[fin + 11], Action::DisciplineEffacementGerer);
         assert_eq!(Action::TOUTES[fin + 13], Action::DisciplineDossierExtraire);
         assert_eq!(Action::TOUTES[fin + 5], Action::DisciplineRetenuesGerer);

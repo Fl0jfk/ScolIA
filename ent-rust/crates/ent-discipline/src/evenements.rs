@@ -158,6 +158,45 @@ pub const CONTESTATION_JOINTE: &str = "discipline.contestation_jointe";
 /// Purge à durée (observations, punitions) : événement agrégé par établissement, sans élève.
 pub const PURGE_EFFECTUEE: &str = "discipline.purge_effectuee";
 
+// ── Lot D5 : conseil de discipline (§12, §19.6, §22) ──
+/// Procédure portée devant le conseil de discipline (DIS-200). Charge : `procedure_id`.
+pub const CONSEIL_SAISI: &str = "discipline.conseil_saisi";
+/// Séance planifiée (date, lieu, président). Charge : `seance_id`, `instance`.
+pub const CONSEIL_PLANIFIE: &str = "discipline.conseil_planifie";
+/// Séance délocalisée ou portée au conseil départemental (DIS-205).
+pub const CONSEIL_DELOCALISE: &str = "discipline.conseil_delocalise";
+/// Composition arrêtée pour une séance (sièges, suppléants, déports ; DIS-201).
+pub const COMPOSITION_ARRETEE: &str = "discipline.composition_arretee";
+/// Convocations émises pour une procédure (DIS-202). Charge : `seance_id`, `procedure_id`, `piece_id`.
+pub const CONVOCATION_EMISE: &str = "discipline.convocation_emise";
+/// Séance ouverte, quorum constaté (DIS-206).
+pub const SEANCE_OUVERTE: &str = "discipline.seance_ouverte";
+/// Séance reportée (quorum non atteint, demande de la famille ; DIS-210). Charge : `seance_id`, `vers`.
+pub const SEANCE_REPORTEE: &str = "discipline.seance_reportee";
+pub const SEANCE_ANNULEE: &str = "discipline.seance_annulee";
+pub const SEANCE_TENUE: &str = "discipline.seance_tenue";
+/// Résultat d'un vote enregistré (comptes seulement, jamais nominatif ; DIS-207).
+pub const CONSEIL_VOTE: &str = "discipline.conseil_vote";
+/// Décision du conseil (sanction ou aucune sanction). Charge : `procedure_id`, `sanction_id`.
+pub const CONSEIL_DECIDE: &str = "discipline.conseil_decide";
+/// Procès-verbal signé par le président et le secrétaire de séance (DIS-208).
+pub const PV_SIGNE: &str = "discipline.pv_signe";
+/// Copie du procès-verbal adressée au recteur (D511-42, sous cinq jours).
+pub const COPIE_RECTEUR: &str = "discipline.copie_recteur";
+/// Exclusion définitive prononcée (DIS-191) : l'autorité est informée le jour même si l'élève est soumis à
+/// l'obligation scolaire. Charge : `sanction_id`, `obligation_scolaire`.
+pub const EXCLUSION_DEFINITIVE_PRONONCEE: &str = "discipline.exclusion_definitive_prononcee";
+/// Dossier d'une procédure consulté par un membre du conseil (accès temporaire, DIS-204).
+pub const DOSSIER_MEMBRE_CONSULTE: &str = "discipline.dossier_membre_consulte";
+/// Recours enregistré (DIS-187) ; le dossier est gelé tant qu'il court. Charge : `recours_id`, `nature`.
+pub const RECOURS_FORME: &str = "discipline.recours_forme";
+/// Recours tranché (DIS-189). Charge : `recours_id`, `issue`.
+pub const RECOURS_TRANCHE: &str = "discipline.recours_tranche";
+/// Sanction réformée sur recours : l'ancienne est annulée, la nouvelle notifiée à la date de la décision.
+pub const SANCTION_REFORMEE: &str = "discipline.sanction_reformee";
+/// Dossier d'appel exporté (DIS-188).
+pub const DOSSIER_APPEL_EXPORTE: &str = "discipline.dossier_appel_exporte";
+
 /// Événements de l'ancienne génération S2-4 (`vs.*`), désormais consommés par la chronologie (DV-21).
 pub mod vs {
     pub const PUNITION_DONNEE: &str = "vs.punition_donnee";
@@ -185,6 +224,7 @@ pub fn titre_chronologie(type_name: &str) -> Option<&'static str> {
         vs::PROCEDURE_ENGAGEE => "Procédure disciplinaire engagée",
         vs::PROCEDURE_DECIDEE => "Décision disciplinaire",
         vs::CONSEIL_DISCIPLINE_DECIDE => "Décision du conseil de discipline",
+        SANCTION_REFORMEE => "Décision disciplinaire réformée",
         _ => return None,
     })
 }
@@ -230,5 +270,12 @@ mod tests {
             assert_eq!(titre_chronologie(t), None, "{t}");
         }
         assert_eq!(titre_chronologie(SURSIS_REVOQUE), Some("Décision disciplinaire"));
+        // Lot D5 : le travail du conseil (séance, votes, PV) n'entre pas au dossier ; la décision y entre par sa
+        // notification, et une réforme sur recours aussi.
+        for t in [CONSEIL_SAISI, CONSEIL_PLANIFIE, CONVOCATION_EMISE, CONSEIL_VOTE, CONSEIL_DECIDE, PV_SIGNE,
+                  RECOURS_FORME, DOSSIER_MEMBRE_CONSULTE] {
+            assert_eq!(titre_chronologie(t), None, "{t}");
+        }
+        assert!(titre_chronologie(SANCTION_REFORMEE).is_some());
     }
 }

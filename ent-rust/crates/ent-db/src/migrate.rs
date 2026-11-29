@@ -651,6 +651,10 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // chiffrée des textes effacés, contestation des faits, purge à durée des observations et des punitions (gardes
     // de 2262 et 2264 recréées). Fonctions avec leur `search_path`. `MIGRATION_TAG` inchangé.
     m!("2269_dis_d7_effacement_gel_droits"),
+    // Socle 13, lot D5 « conseil de discipline » (2267, plage 2260–2279 ; **fin de tableau**, règle 38, après 2269) :
+    // membres du conseil, séances, procédures inscrites, sièges et déports, auditions, votes (comptes seulement),
+    // procès-verbal, recours ; listes de D3 et D7 élargies (`NOT VALID`) ; une seule sanction non annulée par procédure.
+    m!("2267_dis_d5_conseil_discipline"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un

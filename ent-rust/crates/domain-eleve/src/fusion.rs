@@ -146,6 +146,7 @@ pub const TABLES_ELEVE: &[TableEleve] = &[
     d("ent_dis_procedure_demande", &["id"]),
     d("ent_dis_procedure_incident", &["etablissement_id", "procedure_id", "incident_id"]),
     d("ent_dis_punition", &["id"]),
+    d("ent_dis_recours", &["id"]),
     d("ent_dis_remise_eleve", &["id"]),
     d("ent_dis_responsabilisation", &["id"]),
     d("ent_dis_sanction", &["id"]),

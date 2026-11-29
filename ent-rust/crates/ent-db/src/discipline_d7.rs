@@ -350,7 +350,10 @@ pub(crate) async fn archiver_textes_tx(
          UNION ALL SELECT 'responsabilisation', m.id, 'etat_motif', m.etat_motif
            FROM ent_dis_responsabilisation m JOIN s ON m.sanction_id = s.id WHERE m.etablissement_id = $1
          UNION ALL SELECT 'alternative', a.id, 'issue_motif', a.issue_motif
-           FROM ent_dis_alternative a JOIN s ON a.sanction_id = s.id WHERE a.etablissement_id = $1",
+           FROM ent_dis_alternative a JOIN s ON a.sanction_id = s.id WHERE a.etablissement_id = $1
+         UNION ALL SELECT 'audition', u.id, 'resume', u.resume
+           FROM ent_dis_audition u JOIN s ON u.procedure_id = s.procedure_id
+          WHERE u.etablissement_id = $1 AND u.efface_le IS NULL",
     )
     .bind(etab)
     .bind(sanction_id)

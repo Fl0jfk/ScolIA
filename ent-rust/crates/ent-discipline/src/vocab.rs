@@ -531,6 +531,10 @@ liste_fermee! {
         PersonneAssistante => "personne_assistante", "Personne qui assiste l'élève";
         /// Membre de la communauté éducative qui a demandé par écrit la saisine du conseil (D511-30).
         Demandeur => "demandeur", "Auteur de la demande de saisine";
+        /// Membre du conseil de discipline convoqué (lot D5, D511-31 : tout moyen).
+        Membre => "membre", "Membre du conseil de discipline";
+        /// Témoin convoqué devant le conseil (lot D5).
+        Temoin => "temoin", "Témoin";
     }
 }
 
@@ -544,6 +548,8 @@ liste_fermee! {
         Classement => "classement", "Fin de procédure sans sanction";
         InformationParent => "information_parent", "Information du parent";
         RefusSaisine => "refus_saisine", "Réponse à une demande de saisine";
+        /// Convocation devant le conseil de discipline (lot D5, D511-31).
+        ConvocationConseil => "convocation_conseil", "Convocation devant le conseil de discipline";
     }
 }
 
@@ -796,6 +802,109 @@ liste_fermee! {
         Requisition => "requisition", "Réquisition judiciaire";
         DroitAcces => "droit_acces", "Demande d'accès de la personne";
         ControleDpo => "controle_dpo", "Contrôle du délégué à la protection des données";
+    }
+}
+
+// ── Lot D5 : conseil de discipline (EPLE) ─────────────────────────────────────────────────────────────────────
+
+liste_fermee! {
+    /// Formation de l'établissement pour la composition du conseil (R511-20 : 3 parents et 2 élèves en collège,
+    /// 2 parents et 3 élèves en lycée).
+    FormationConseil {
+        College => "college", "Collège";
+        Lycee => "lycee", "Lycée";
+    }
+}
+
+liste_fermee! {
+    /// Siège d'un membre du conseil de discipline (R511-20).
+    QualiteMembre {
+        President => "president", "Chef d'établissement, président";
+        Adjoint => "adjoint", "Adjoint du chef d'établissement";
+        Cpe => "cpe", "Conseiller principal d'éducation";
+        Gestionnaire => "gestionnaire", "Adjoint gestionnaire";
+        PersonnelEnseignement => "personnel_enseignement", "Personnel d'enseignement et d'éducation";
+        PersonnelAtss => "personnel_atss", "Personnel administratif, technique, social ou de santé";
+        Parent => "parent", "Représentant des parents d'élèves";
+        Eleve => "eleve", "Représentant des élèves";
+    }
+}
+
+liste_fermee! {
+    /// Instance d'une séance : conseil de l'établissement (délocalisable) ou conseil départemental (R511-44).
+    InstanceSeance {
+        Conseil => "conseil", "Conseil de discipline de l'établissement";
+        ConseilDepartemental => "conseil_departemental", "Conseil de discipline départemental";
+    }
+}
+
+liste_fermee! {
+    /// État d'une séance : planifiée, ouverte (quorum constaté), tenue, reportée, annulée.
+    EtatSeance {
+        Planifiee => "planifiee", "Planifiée";
+        Ouverte => "ouverte", "Ouverte";
+        Tenue => "tenue", "Tenue";
+        Reportee => "reportee", "Reportée";
+        Annulee => "annulee", "Annulée";
+    }
+}
+
+liste_fermee! {
+    /// Motif d'un déport (D511-34, 06 R-P6, CD-25) : proposé par le serveur ou déclaré.
+    MotifDeport {
+        LienPersonnel => "lien_personnel", "Lien personnel déclaré avec l'élève ou la victime";
+        ParentEleveConcerne => "parent_eleve_concerne", "Parent de l'élève qui comparaît";
+        EleveSousProcedure => "eleve_sous_procedure", "Élève lui-même sous procédure";
+        EleveExclu => "eleve_exclu", "Élève exclu temporairement cette année";
+        Demandeur => "demandeur", "Auteur de la demande de comparution";
+        VictimeTemoin => "victime_temoin", "Victime ou témoin des faits";
+        Autre => "autre", "Autre motif";
+    }
+}
+
+liste_fermee! {
+    /// Personne entendue en séance (D511-36 à D511-40).
+    QualiteAudition {
+        Eleve => "eleve", "Élève";
+        RepresentantLegal => "representant_legal", "Représentant légal";
+        PersonneAssistante => "personne_assistante", "Personne qui assiste l'élève";
+        Professeur => "professeur", "Professeur de la classe";
+        Delegue => "delegue", "Délégué de la classe";
+        Temoin => "temoin", "Témoin";
+        Autre => "autre", "Autre personne utile";
+    }
+}
+
+liste_fermee! {
+    /// Nature d'un recours (§8.10, RG-31, RG-32 ; les recours du privé viennent avec le lot D6).
+    NatureRecours {
+        Gracieux => "gracieux", "Recours gracieux";
+        Hierarchique => "hierarchique", "Recours hiérarchique";
+        AppelRecteur => "appel_recteur", "Appel au recteur";
+        InternePrive => "interne_prive", "Recours interne du règlement";
+        MediationTutelle => "mediation_tutelle", "Médiation de la tutelle";
+        ContentieuxAdministratif => "contentieux_administratif", "Recours devant le tribunal administratif";
+        ContentieuxJudiciaire => "contentieux_judiciaire", "Recours devant le juge judiciaire";
+    }
+}
+
+liste_fermee! {
+    /// Auteur d'un recours (R511-49 : représentant légal, élève majeur ou chef d'établissement).
+    AuteurRecours {
+        EleveMajeur => "eleve_majeur", "Élève majeur";
+        Representant => "representant", "Représentant légal";
+        Chef => "chef", "Chef d'établissement";
+    }
+}
+
+liste_fermee! {
+    /// Issue d'un recours.
+    IssueRecours {
+        Confirmee => "confirmee", "Décision confirmée";
+        Reformee => "reformee", "Décision réformée";
+        Annulee => "annulee", "Décision annulée";
+        Irrecevable => "irrecevable", "Recours irrecevable";
+        Desistement => "desistement", "Désistement";
     }
 }
 

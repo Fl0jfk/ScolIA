@@ -130,7 +130,7 @@ fn decision(categorie: CategorieSanction, duree: Option<i16>, debut: Option<chro
 /// Le temps passe : le délai de défense est écoulé (la base laisse la date de décision possible avancer, jamais
 /// la notification).
 async fn delai_ecoule(ent: &PgEnt, procedure: Uuid) {
-    sqlx::query("UPDATE ent_dis_procedure SET decision_possible_le = current_date - 1 WHERE id = $1")
+    sqlx::query("UPDATE ent_dis_procedure SET decision_possible_le = ent_aujourdhui_etab(etablissement_id) - 1 WHERE id = $1")
         .bind(procedure)
         .execute(ent.pool_verif())
         .await

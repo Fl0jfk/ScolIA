@@ -113,6 +113,9 @@ pub enum GesteProcedure {
     Suspendre,
     SaisirConseil,
     AjouterDestinataire,
+    /// Lot D5 : décision du conseil de discipline (sanction) ou fin sans sanction décidée par lui.
+    DeciderConseil,
+    ClasserConseil,
 }
 
 /// État atteint par un geste, ou refus. Une procédure notifiée, classée ou abandonnée ne bouge plus.
@@ -130,6 +133,8 @@ pub fn transition(etat: EtatProcedure, geste: GesteProcedure) -> Result<EtatProc
         (Engagee | InformationEmise, G::Suspendre) => Ok(Suspendue),
         (Engagee | InformationEmise, G::SaisirConseil) => Ok(ConseilSaisi),
         (Engagee | InformationEmise | ConseilSaisi | Decidee, G::AjouterDestinataire) => Ok(etat),
+        (ConseilSaisi, G::DeciderConseil) => Ok(Decidee),
+        (ConseilSaisi, G::ClasserConseil) => Ok(Classee),
         _ => Err(Refus::TransitionInterdite),
     }
 }
@@ -156,6 +161,9 @@ pub fn mode_admis(nature: NaturePieceProcedure, mode: ModeRemise, exclusion: boo
     use NaturePieceProcedure as N;
     let ok = match nature {
         N::InformationParent | N::RefusSaisine | N::LeveeMesure => true,
+        // Convocation devant le conseil : le mode selon la qualité du destinataire est contrôlé par
+        // `conseil::mode_convocation` (parties : recommandé ou remise ; membres et témoins : tout moyen).
+        N::ConvocationConseil => true,
         N::MesureConservatoire => matches!(mode, RemiseMainPropre | Recommande),
         N::NotificationSanction if exclusion => matches!(mode, RemiseMainPropre | Recommande),
         N::InformationPrealable | N::NotificationSanction | N::Classement => {
@@ -171,7 +179,8 @@ pub fn mode_admis(nature: NaturePieceProcedure, mode: ModeRemise, exclusion: boo
 
 /// Un mode qui vaut notification par lui-même dès l'émission (pièces sans délai : information, réponse au demandeur).
 pub fn notifie_a_l_emission(nature: NaturePieceProcedure, mode: ModeRemise) -> bool {
-    matches!(nature, NaturePieceProcedure::InformationParent | NaturePieceProcedure::RefusSaisine | NaturePieceProcedure::LeveeMesure)
+    matches!(nature, NaturePieceProcedure::InformationParent | NaturePieceProcedure::RefusSaisine
+                     | NaturePieceProcedure::LeveeMesure | NaturePieceProcedure::ConvocationConseil)
         && matches!(mode, ModeRemise::CourrierSimple | ModeRemise::Courriel)
 }
 
@@ -337,8 +346,18 @@ pub struct DecisionSanction {
 
 /// Contrôle d'une sanction prononcée par le chef d'établissement seul.
 pub fn controler_sanction(d: &DecisionSanction, decision_le: NaiveDate) -> Result<(), Refus> {
+    controler(d, decision_le, false)
+}
+
+/// Contrôle d'une sanction prononcée par le conseil de discipline (lot D5) : toute l'échelle, exclusion définitive
+/// comprise (R511-14), avec les mêmes bornes que pour le chef.
+pub fn controler_sanction_conseil(d: &DecisionSanction, decision_le: NaiveDate) -> Result<(), Refus> {
+    controler(d, decision_le, true)
+}
+
+fn controler(d: &DecisionSanction, decision_le: NaiveDate, conseil: bool) -> Result<(), Refus> {
     let c = d.categorie;
-    if !c.competence_du_chef() {
+    if !conseil && !c.competence_du_chef() {
         return Err(Refus::HorsCompetence);
     }
     if c.exige_service() != d.service {
@@ -441,6 +460,21 @@ pub fn fin_exclusion(debut: NaiveDate, duree: i16, jour_de_classe: impl Fn(Naive
     plus_jours(d, (duree - 1) as u32, jour_de_classe)
 }
 
+/// Appel d'une décision du conseil de discipline au recteur, dans les huit jours de sa notification écrite (RG-31,
+/// R511-49) ; dans le privé, les voies du règlement intérieur (lot D6), sans échéance calculée.
+pub fn appel_conseil_jusqu_au(cadre: CadreProcedure, notifiee: NaiveDate) -> Option<NaiveDate> {
+    match cadre {
+        CadreProcedure::Eple => Some(notifiee + Duration::days(8)),
+        _ => None,
+    }
+}
+
+/// Dernier jour de révocabilité d'un sursis assorti à une exclusion définitive : la fin de la deuxième année scolaire
+/// qui suit la décision (RG-02).
+pub fn revocable_exclusion_definitive_max(decision_le: NaiveDate) -> NaiveDate {
+    rentree_apres(decision_le, 3) - Duration::days(1)
+}
+
 /// Recours contentieux possible jusqu'au (EPLE : deux mois après la notification, RG-32) ; dans le privé, les voies
 /// du règlement intérieur, sans échéance calculée.
 pub fn recours_jusqu_au(cadre: CadreProcedure, notifiee: NaiveDate) -> Option<NaiveDate> {
@@ -516,8 +550,22 @@ pub struct Notification<'a> {
     pub decision_le: NaiveDate,
     pub efface_le: Option<NaiveDate>,
     pub cadre: CadreProcedure,
+    /// Décision du conseil de discipline (lot D5) : appel au recteur dans les huit jours.
+    pub conseil: bool,
     /// Notification protégée (R-DS40) : ni dates d'exécution ni lieu d'accueil.
     pub protegee: bool,
+}
+
+/// Voies et délais de recours d'une décision du conseil de discipline (RG-31) ; privé : lot D6.
+pub fn voies_de_recours_conseil(cadre: CadreProcedure) -> &'static str {
+    match cadre {
+        CadreProcedure::Eple => "Voies et délais de recours : cette décision du conseil de discipline peut faire \
+            l'objet d'un appel auprès du recteur d'académie dans un délai de huit jours à compter de sa notification \
+            écrite, par le représentant légal de l'élève ou par l'élève s'il est majeur. L'appel ne suspend pas la \
+            décision, qui s'applique immédiatement. Le recteur décide dans un délai d'un mois. Ce recours préalable \
+            est obligatoire avant tout recours devant le tribunal administratif.",
+        _ => voies_de_recours(cadre),
+    }
 }
 
 /// Voies et délais de recours (RG-32 ; privé : règlement intérieur, §5.4) et voies amiables (RG-47).
@@ -535,8 +583,9 @@ pub fn voies_de_recours(cadre: CadreProcedure) -> &'static str {
 
 pub fn texte_notification(n: &Notification<'_>) -> String {
     let mut s = format!(
-        "Notification d'une sanction disciplinaire (procédure {}, décision du {}).\n\nSanction : {}",
+        "Notification d'une sanction disciplinaire (procédure {}, décision {}du {}).\n\nSanction : {}",
         n.numero,
+        if n.conseil { "du conseil de discipline " } else { "" },
         jj(n.decision_le),
         n.categorie.libelle()
     );
@@ -590,7 +639,7 @@ pub fn texte_notification(n: &Notification<'_>) -> String {
         ),
     }
     s.push_str("\n\n");
-    s.push_str(voies_de_recours(n.cadre));
+    s.push_str(if n.conseil { voies_de_recours_conseil(n.cadre) } else { voies_de_recours(n.cadre) });
     s
 }
 
@@ -653,6 +702,11 @@ pub fn vos_droits(nature: NaturePieceProcedure, cadre: CadreProcedure) -> &'stat
         NaturePieceProcedure::RefusSaisine => {
             "Cette réponse motivée est inscrite au bilan annuel présenté au conseil d'administration."
         }
+        NaturePieceProcedure::ConvocationConseil => {
+            "Vous pouvez consulter le dossier avant la séance, venir avec une personne de votre choix, être entendu, \
+             ou ne rien dire : votre silence ne peut pas vous être reproché. La décision vous sera notifiée le jour \
+             même."
+        }
     }
 }
 
@@ -663,6 +717,7 @@ pub fn mentions_obligatoires(nature: NaturePieceProcedure, texte: &str) -> Resul
             !texte.contains(MENTION_DROIT_DE_SE_TAIRE)
         }
         NaturePieceProcedure::NotificationSanction => !texte.contains("recours"),
+        NaturePieceProcedure::ConvocationConseil => !texte.contains("conseil de discipline"),
         _ => false,
     };
     if manque {
@@ -870,6 +925,7 @@ mod tests {
             decision_le: d(2026, 11, 30),
             efface_le: Some(d(2029, 9, 1)),
             cadre: CadreProcedure::Eple,
+            conseil: false,
             protegee: false,
         };
         let t = texte_notification(&n);
@@ -877,6 +933,9 @@ mod tests {
         assert!(mentions_obligatoires(NaturePieceProcedure::NotificationSanction, &t).is_ok());
         let p = texte_notification(&Notification { protegee: true, ..n });
         assert!(!p.contains("07/12/2026"), "R-DS40 : notification protégée sans dates d'exécution");
+        let c = texte_notification(&Notification { conseil: true, ..n.clone() });
+        assert!(c.contains("conseil de discipline") && c.contains("huit jours") && !c.contains("deux mois"));
+        assert_eq!(appel_conseil_jusqu_au(CadreProcedure::Eple, d(2026, 11, 30)), Some(d(2026, 12, 8)));
         assert!(texte_information_parent("P", CategorieSanction::Blame, d(2026, 11, 30)).contains("Blâme"));
     }
 }

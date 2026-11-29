@@ -144,7 +144,7 @@ async fn avertissement_notifie(ent: &PgEnt, cast: &LaboCast, eleve: Uuid, temoin
         .expect("engagement")
         .id;
     piece_remise(ent, cast, p, NaturePieceProcedure::InformationPrealable).await;
-    sqlx::query("UPDATE ent_dis_procedure SET decision_possible_le = current_date - 1 WHERE id = $1")
+    sqlx::query("UPDATE ent_dis_procedure SET decision_possible_le = ent_aujourdhui_etab(etablissement_id) - 1 WHERE id = $1")
         .bind(p)
         .execute(ent.pool_verif())
         .await
