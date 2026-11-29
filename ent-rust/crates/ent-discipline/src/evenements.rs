@@ -107,6 +107,37 @@ pub const CHOIX_PARENTS_MAJEUR: &str = "discipline.choix_parents_majeur";
 pub const PIECE_OCCULTEE: &str = "discipline.piece_occultee";
 pub const BORDEREAU_DEPOSE: &str = "discipline.bordereau_depose";
 
+// ── Lot D4 : exécution (§8.9, §10, §22) ──
+/// Effets d'une exclusion publiés ou retirés (DIS-180) : identifiants, état attendu et plages, **jamais un motif**.
+pub const EXCLUSION_EFFET: &str = "discipline.exclusion_effet";
+/// Jours d'exclusion reprogrammés (alternative refusée ou non respectée, exécution reportée).
+pub const EXECUTION_PROGRAMMEE: &str = "discipline.execution_programmee";
+pub const STRUCTURE_ENREGISTREE: &str = "discipline.structure_enregistree";
+pub const RESPONSABILISATION_PREVUE: &str = "discipline.responsabilisation_prevue";
+pub const RESPONSABILISATION_ACCORD: &str = "discipline.responsabilisation_accord";
+pub const RESPONSABILISATION_CONVENTION: &str = "discipline.responsabilisation_convention";
+pub const RESPONSABILISATION_COMMENCEE: &str = "discipline.responsabilisation_commencee";
+pub const RESPONSABILISATION_HEURES: &str = "discipline.responsabilisation_heures";
+pub const RESPONSABILISATION_REALISEE: &str = "discipline.responsabilisation_realisee";
+/// Non-exécution : retour au décideur (§8.9), jamais une sanction automatique (R-DS15).
+pub const RESPONSABILISATION_NON_REALISEE: &str = "discipline.responsabilisation_non_realisee";
+pub const ALTERNATIVE_ACCEPTEE: &str = "discipline.alternative_acceptee";
+pub const ALTERNATIVE_REFUSEE: &str = "discipline.alternative_refusee";
+pub const ALTERNATIVE_RESPECTEE: &str = "discipline.alternative_respectee";
+pub const ALTERNATIVE_NON_RESPECTEE: &str = "discipline.alternative_non_respectee";
+pub const SURSIS_REVOQUE: &str = "discipline.sursis_revoque";
+/// Fin de la durée de révocabilité (DIS-186) : rappel au décideur.
+pub const SURSIS_ECHU: &str = "discipline.sursis_echu";
+pub const SUSPENSION_ACCES: &str = "discipline.suspension_acces";
+pub const SUSPENSION_ACCES_LEVEE: &str = "discipline.suspension_acces_levee";
+pub const ACCUEIL_EXCLUSION_PLANIFIE: &str = "discipline.accueil_exclusion_planifie";
+pub const ACCUEIL_EXCLUSION_POINTE: &str = "discipline.accueil_exclusion_pointe";
+/// Élève remis à une personne autorisée (R-DS41, DIS-296), retour anticipé d'un séjour compris (DIS-297).
+pub const ELEVE_REMIS: &str = "discipline.eleve_remis";
+pub const RETOUR_ANTICIPE: &str = "discipline.retour_anticipe";
+/// Lecture de la liste du jour par l'accueil (DIS-279, DIS-323) : journal, sans contenu.
+pub const LISTE_ACCUEIL_LUE: &str = "discipline.liste_accueil_lue";
+
 /// Événements de l'ancienne génération S2-4 (`vs.*`), désormais consommés par la chronologie (DV-21).
 pub mod vs {
     pub const PUNITION_DONNEE: &str = "vs.punition_donnee";
@@ -128,6 +159,8 @@ pub fn titre_chronologie(type_name: &str) -> Option<&'static str> {
         INFORMATION_EMISE => "Procédure disciplinaire engagée",
         MESURE_CONSERVATOIRE => "Mesure conservatoire",
         SANCTION_NOTIFIEE => "Décision disciplinaire",
+        SURSIS_REVOQUE => "Décision disciplinaire",
+        ALTERNATIVE_RESPECTEE => "Mesure alternative respectée",
         PROCEDURE_CLASSEE => "Procédure disciplinaire close sans sanction",
         vs::PROCEDURE_ENGAGEE => "Procédure disciplinaire engagée",
         vs::PROCEDURE_DECIDEE => "Décision disciplinaire",
@@ -171,5 +204,11 @@ mod tests {
         for t in [PUNITION_ANNULEE, RETENUE_MANQUEE, OBJET_CONFISQUE, PUNITION_CONTESTEE, EXCLUSION_COURS] {
             assert_eq!(titre_chronologie(t), None, "{t}");
         }
+        // Lot D4 : les effets publiés, la remise, la suspension d'un parent et l'accueil n'entrent pas au dossier.
+        for t in [EXCLUSION_EFFET, ELEVE_REMIS, SUSPENSION_ACCES, ACCUEIL_EXCLUSION_POINTE, RESPONSABILISATION_HEURES,
+                  SURSIS_ECHU, LISTE_ACCUEIL_LUE] {
+            assert_eq!(titre_chronologie(t), None, "{t}");
+        }
+        assert_eq!(titre_chronologie(SURSIS_REVOQUE), Some("Décision disciplinaire"));
     }
 }

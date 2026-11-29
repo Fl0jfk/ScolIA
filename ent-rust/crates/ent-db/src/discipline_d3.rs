@@ -390,6 +390,8 @@ pub struct MesureConservatoire {
     pub fin: NaiveDate,
     pub motif: String,
     pub mode: ModeRemise,
+    /// Lot D4 (2276) : établissement (défaut), internat ou demi-pension (Q-DS31 au juriste pour « internat seul »).
+    pub portee: ent_discipline::PorteeMesure,
 }
 
 #[derive(Debug, Clone)]
@@ -901,6 +903,8 @@ async fn recalculer(tx: &mut TenantTx<'_>, etab: Uuid, procedure: Uuid, acteur: 
             let apres = rp::transition(p.etat(), GesteProcedure::Notifier).map_err(refus)?;
             changer_etat(tx, etab, &p, apres, None, acteur).await?;
             journaliser(tx, etab, "sanction", sid, "sanction_notifiee", Some(acteur), Origine::Systeme, None).await?;
+            // Lot D4 : exécution (jours d'exclusion fermes, mesure alternative proposée, états attendus).
+            crate::discipline_d4::sanction_notifiee_tx(tx, etab, sid, jour, acteur).await?;
             publier(
                 tx,
                 etab,
@@ -2329,8 +2333,8 @@ impl PgEnt {
         let id = Uuid::new_v4();
         let r = sqlx::query(
             "INSERT INTO ent_dis_mesure_conservatoire (id, etablissement_id, procedure_id, eleve_id, fondement, debut, fin,
-                                                      motif, prononcee_par)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
+                                                      motif, prononcee_par, portee)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
         )
         .bind(id)
         .bind(etab)
@@ -2341,6 +2345,7 @@ impl PgEnt {
         .bind(cmd.fin)
         .bind(&motif)
         .bind(acteur)
+        .bind(cmd.portee.code())
         .execute(&mut *tx)
         .await;
         if let Err(sqlx::Error::Database(d)) = &r {
@@ -2365,6 +2370,8 @@ impl PgEnt {
         publier(&mut tx, etab, ev::MESURE_CONSERVATOIRE, p.id, Some(p.eleve_id),
                 json!({ "procedure_id": p.id, "mesure_id": id, "debut": aujourdhui.to_string(), "fin": cmd.fin.to_string(),
                         "famille": true }), acteur).await?;
+        // Lot D4 : la mesure est publiée aux autres socles (appel, accueil, cantine, internat), sans motif.
+        crate::discipline_d4::reconcilier_tx(&mut tx, etab, p.eleve_id, acteur).await?;
         let v = mesures_de(&mut tx, etab, p.id).await?.into_iter().find(|m| m.id == id).ok_or_else(introuvable)?;
         tx.commit().await.map_err(db)?;
         Ok(v)
@@ -2412,6 +2419,7 @@ impl PgEnt {
         journaliser(&mut tx, etab, "mesure_conservatoire", mesure_id, "mesure_levee", Some(acteur), Origine::Ecran, None).await?;
         publier(&mut tx, etab, ev::MESURE_CONSERVATOIRE_LEVEE, p.id, Some(p.eleve_id),
                 json!({ "procedure_id": p.id, "mesure_id": mesure_id }), acteur).await?;
+        crate::discipline_d4::reconcilier_tx(&mut tx, etab, p.eleve_id, acteur).await?;
         let v = mesures_de(&mut tx, etab, p.id).await?.into_iter().find(|m| m.id == mesure_id).ok_or_else(introuvable)?;
         tx.commit().await.map_err(db)?;
         Ok(v)
@@ -2571,6 +2579,9 @@ impl PgEnt {
             .await
             .map_err(db)?;
         }
+        if matches!(apres, EtatProcedure::Classee | EtatProcedure::Abandonnee) {
+            crate::discipline_d4::reconcilier_tx(&mut tx, etab, p.eleve_id, acteur).await?;
+        }
         journaliser(&mut tx, etab, "procedure", p.id, action, Some(acteur), Origine::Ecran, None).await?;
         publier(&mut tx, etab, evenement, p.id, Some(p.eleve_id),
                 json!({ "procedure_id": p.id, "famille": apres == EtatProcedure::Classee && p.information_emise_le.is_some() }),
@@ -2608,6 +2619,8 @@ impl PgEnt {
         .map_err(db)?
         .ok_or(refus(Refus::TransitionInterdite))?;
         journaliser(&mut tx, etab, "sanction", s.id, "sanction_annulee", Some(acteur), Origine::Ecran, None).await?;
+        // Lot D4 : les effets cessent (jours non exécutés, mesure de responsabilisation, états attendus ; R-DS26).
+        crate::discipline_d4::sanction_annulee_tx(&mut tx, etab, s.id, s.eleve_id, acteur).await?;
         publier(&mut tx, etab, ev::SANCTION_ANNULEE, s.id, Some(s.eleve_id),
                 json!({ "sanction_id": s.id, "procedure_id": s.procedure_id }), acteur).await?;
         tx.commit().await.map_err(db)?;
@@ -3101,6 +3114,8 @@ impl PgEnt {
         .execute(&mut *tx)
         .await
         .map_err(db)?;
+        // Lot D4 : textes de l'exécution (révocation, responsabilisation, alternative) vidés aussi (R-DS25).
+        crate::discipline_d4::effacer_tx(&mut tx, etab, sanction_id).await?;
         sqlx::query(
             "INSERT INTO ent_dis_effacement (id, etablissement_id, sanction_id, echeance, motif, efface_par_user_id)
              VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (etablissement_id, sanction_id) DO NOTHING",

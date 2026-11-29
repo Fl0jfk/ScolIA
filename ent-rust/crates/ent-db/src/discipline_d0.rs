@@ -622,6 +622,11 @@ impl PgEnt {
                 Ok(r) => n += r.effacees.len() + r.rejouees.len(),
                 Err(e) => tracing::warn!(error = %e, "effacement des sanctions (lot D3) non exécuté"),
             }
+            // Socle 13, lot D4 : jours d'exclusion passés marqués exécutés, sursis échus constatés.
+            match self.discipline_execution_quotidienne(etab, jour).await {
+                Ok(r) => n += r.sursis_echus.len(),
+                Err(e) => tracing::warn!(error = %e, "suivi quotidien de l'exécution des sanctions non exécuté"),
+            }
         }
         Ok(n)
     }

@@ -628,6 +628,130 @@ liste_fermee! {
     }
 }
 
+// ── Lot D4 : exécution ─────────────────────────────────────────────────────────────────────────────────────────
+
+liste_fermee! {
+    /// État attendu d'un élève publié aux autres socles (port `etat_attendu`, §6.3 ; 12, 14, 40, 41, 20, 21) : jamais
+    /// un motif. `en_retenue` et `exclu_cours` restent portés par les retenues et l'appel (lot D2).
+    EtatAttendu {
+        ExcluEtablissement => "exclu_etablissement", "Exclu de l'établissement";
+        /// Exclusion de la classe : l'élève est présent dans l'établissement, accueilli hors de ses cours.
+        ExcluClasse => "exclu_classe", "Accueilli hors de la classe";
+        ExcluService => "exclu_service", "Exclu d'un service annexe";
+        MesureConservatoire => "mesure_conservatoire", "Accès interdit (mesure conservatoire)";
+        /// Suspension conservatoire de l'accès (R421-12-1), élève ou parent.
+        AccesSuspendu => "acces_suspendu", "Accès suspendu";
+    }
+}
+
+impl EtatAttendu {
+    /// L'élève n'entre pas dans l'établissement (vue de l'accueil, DIS-279) : jamais pour l'exclusion de la classe ni
+    /// d'un service.
+    pub fn acces_interdit(self) -> bool {
+        matches!(self, Self::ExcluEtablissement | Self::MesureConservatoire | Self::AccesSuspendu)
+    }
+
+    /// L'élève est retiré de ses cours : l'appel ne le compte pas absent (R-DS19), le cahier de textes ouvre une
+    /// continuité (socle 20).
+    pub fn hors_des_cours(self) -> bool {
+        !matches!(self, Self::ExcluService)
+    }
+}
+
+liste_fermee! {
+    /// Origine d'un état attendu.
+    SourceEtatAttendu {
+        Sanction => "sanction", "Sanction";
+        MesureConservatoire => "mesure_conservatoire", "Mesure conservatoire";
+        SuspensionAcces => "suspension_acces", "Suspension de l'accès";
+    }
+}
+
+liste_fermee! {
+    /// Nature d'une structure partenaire de responsabilisation (R511-13 II, RG-03).
+    NatureStructure {
+        EtablissementScolaire => "etablissement_scolaire", "Établissement d'enseignement scolaire";
+        Association => "association", "Association";
+        Collectivite => "collectivite", "Collectivité territoriale";
+        GroupementPublic => "groupement_public", "Groupement public";
+        AdministrationEtat => "administration_etat", "Administration de l'État";
+    }
+}
+
+liste_fermee! {
+    /// Origine d'une mesure de responsabilisation : la sanction 3°, ou la mesure alternative à une exclusion (RG-04).
+    OrigineResponsabilisation {
+        Sanction => "sanction", "Sanction";
+        Alternative => "alternative", "Mesure alternative";
+    }
+}
+
+liste_fermee! {
+    /// Suivi d'une mesure de responsabilisation (§10).
+    EtatResponsabilisation {
+        Prevue => "prevue", "Prévue";
+        EnCours => "en_cours", "En cours";
+        Realisee => "realisee", "Réalisée";
+        NonRealisee => "non_realisee", "Non réalisée";
+        Annulee => "annulee", "Annulée";
+    }
+}
+
+liste_fermee! {
+    /// Issue d'une mesure alternative à l'exclusion (R511-13 III, RG-04).
+    IssueAlternative {
+        Proposee => "proposee", "Proposée";
+        Acceptee => "acceptee", "Acceptée, engagement signé";
+        Refusee => "refusee", "Refusée";
+        Respectee => "respectee", "Respectée";
+        NonRespectee => "non_respectee", "Non respectée";
+    }
+}
+
+liste_fermee! {
+    /// Portée d'une mesure conservatoire (Q-DS31 au juriste pour « internat seul »).
+    PorteeMesure {
+        Etablissement => "etablissement", "Établissement";
+        Internat => "internat", "Internat";
+        DemiPension => "demi_pension", "Demi-pension";
+    }
+}
+
+liste_fermee! {
+    /// Qui est visé par une suspension conservatoire de l'accès (R421-12-1 : le comportement d'un parent, DIS-284).
+    QualiteSuspendu {
+        Eleve => "eleve", "Élève";
+        Parent => "parent", "Parent";
+    }
+}
+
+liste_fermee! {
+    /// Motif codé d'une suspension d'accès (aucun texte libre : aucun effet sur le dossier de l'élève).
+    MotifSuspension {
+        Menaces => "menaces", "Menaces envers un membre de la communauté éducative";
+        Violences => "violences", "Violences";
+        TroubleGrave => "trouble_grave", "Trouble grave au fonctionnement";
+    }
+}
+
+liste_fermee! {
+    /// Pourquoi un élève est remis à une personne (R-DS41, DIS-296, DIS-297).
+    MotifRemiseEleve {
+        MesureConservatoire => "mesure_conservatoire", "Mesure conservatoire";
+        Exclusion => "exclusion", "Exclusion";
+        SuspensionAcces => "suspension_acces", "Suspension de l'accès";
+        RetourAnticipe => "retour_anticipe", "Retour anticipé d'un séjour";
+    }
+}
+
+liste_fermee! {
+    /// Présence d'un élève exclu de la classe à sa séance d'accueil (DIS-181, DIS-287).
+    PresenceAccueil {
+        Present => "present", "Présent";
+        Absent => "absent", "Absent";
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
