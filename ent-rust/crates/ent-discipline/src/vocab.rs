@@ -752,6 +752,53 @@ liste_fermee! {
     }
 }
 
+liste_fermee! {
+    /// Motif d'un gel du dossier disciplinaire (DIS-225) : l'effacement est reporté tant que le gel tient (CD-48, CD-53).
+    MotifGel {
+        Recours => "recours", "Recours administratif en cours";
+        Contentieux => "contentieux", "Contentieux en cours";
+        Requisition => "requisition", "Réquisition judiciaire";
+        Autre => "autre", "Autre motif (motivé)";
+    }
+}
+
+liste_fermee! {
+    /// Qui demande l'effacement au changement d'établissement (R511-13 IV, DIS-223).
+    QualiteDemandeur {
+        EleveMajeur => "eleve_majeur", "Élève majeur";
+        Titulaire => "titulaire", "Titulaire de l'autorité parentale";
+    }
+}
+
+liste_fermee! {
+    /// Réponse à une demande d'effacement : le silence de deux mois vaut acceptation.
+    DecisionDemande {
+        Acceptee => "acceptee", "Acceptée";
+        Refusee => "refusee", "Refusée (motivée)";
+        AccepteeSilence => "acceptee_silence", "Acceptée par le silence (deux mois)";
+    }
+}
+
+liste_fermee! {
+    /// Motif d'un effacement inscrit au registre (preuve sans contenu, DIS-224).
+    MotifEffacement {
+        DelaiReglementaire => "delai_reglementaire", "Délai réglementaire échu (R511-13 IV)";
+        Rejeu => "rejeu", "Rejeu après une restauration";
+        Demande => "demande", "Demande au changement d'établissement";
+        FinScolarite => "fin_scolarite", "Terme de la scolarité dans le second degré";
+    }
+}
+
+liste_fermee! {
+    /// Motif tracé d'une consultation de l'archive des textes effacés (direction, DPO ; §25).
+    MotifConsultation {
+        Contentieux => "contentieux", "Contentieux ou recours";
+        Requisition => "requisition", "Réquisition judiciaire";
+        DroitAcces => "droit_acces", "Demande d'accès de la personne";
+        ControleDpo => "controle_dpo", "Contrôle du délégué à la protection des données";
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

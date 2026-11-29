@@ -437,6 +437,8 @@ impl PgEnt {
                FROM ent_sanction s
                JOIN ent_sanction_type t ON t.id = s.type_id AND t.etablissement_id = s.etablissement_id
               WHERE s.etablissement_id = $1 AND s.effacee_at IS NULL
+                -- Lot D7 : un gel (recours, contentieux, réquisition) reporte l'effacement jusqu'à sa levée.
+                AND NOT public.ent_dis_eleve_gele(s.etablissement_id, s.eleve_id)
               ORDER BY s.jour, s.id",
         )
         .bind(etab)
@@ -503,7 +505,7 @@ impl PgEnt {
     /// prononcée sont remplacés, le dossier de commission lié perd ses textes, le corps des SMS est purgé ; une ligne
     /// sans texte est inscrite au registre ; `vs.sanction_effacee` est publié. `false` si elle l'était déjà.
     #[allow(clippy::too_many_arguments)]
-    async fn effacer_sanction_en_profondeur(
+    pub(crate) async fn effacer_sanction_en_profondeur(
         &self,
         etab: Uuid,
         sanction_id: Uuid,
@@ -515,12 +517,15 @@ impl PgEnt {
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
         let ligne: Option<(Uuid, Option<Uuid>)> = sqlx::query_as(
             "UPDATE ent_sanction
-                SET effacee_at = now(), effacee_motif = 'delai_reglementaire', note = NULL
+                SET effacee_at = now(),
+                    effacee_motif = CASE WHEN $3 IN ('demande', 'fin_scolarite') THEN $3 ELSE 'delai_reglementaire' END,
+                    note = NULL
               WHERE etablissement_id = $1 AND id = $2 AND effacee_at IS NULL
               RETURNING eleve_id, incident_id",
         )
         .bind(etab)
         .bind(sanction_id)
+        .bind(motif)
         .fetch_optional(&mut *tx)
         .await
         .map_err(db)?;
@@ -626,6 +631,12 @@ impl PgEnt {
             match self.discipline_execution_quotidienne(etab, jour).await {
                 Ok(r) => n += r.sursis_echus.len(),
                 Err(e) => tracing::warn!(error = %e, "suivi quotidien de l'exécution des sanctions non exécuté"),
+            }
+            // Socle 13, lot D7 : silence de deux mois, demandes et termes de scolarité exécutés (sauf gel), sort
+            // final de l'archive, purges à durée des observations et des punitions.
+            match self.discipline_d7_quotidienne(etab, jour).await {
+                Ok(r) => n += r.demandes_executees + r.fins_scolarite_executees,
+                Err(e) => tracing::warn!(error = %e, "passe quotidienne de l'effacement (lot D7) non exécutée"),
             }
         }
         Ok(n)

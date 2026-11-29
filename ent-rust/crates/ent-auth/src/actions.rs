@@ -179,6 +179,15 @@ pub enum Action {
     /// Socle 13, lot D4 : liste du jour de l'accueil (élèves et parents dont l'accès est interdit, sans motif ni date
     /// de fin) et remise contrôlée d'un élève à une personne autorisée (DIS-279, DIS-296, DIS-323, R-DS41).
     DisciplineElevesRemettre,
+    /// Socle 13, lot D7 : effacement et gel du dossier disciplinaire (gel pour recours, contentieux ou réquisition ;
+    /// demandes d'effacement au changement d'établissement ; terme de la scolarité ; effacements à venir et faits,
+    /// attestation ; DIS-222 à DIS-225, DIS-228). Décider exige en plus le profil direction.
+    DisciplineEffacementGerer,
+    /// Socle 13, lot D7 : consulter l'archive chiffrée des textes effacés, sur motif codé tracé (direction, DPO ; §25).
+    DisciplineArchivesConsulter,
+    /// Socle 13, lot D7 : extraire le dossier disciplinaire d'un élève pour un droit d'accès, sans les tiers (RGPD 15 §4,
+    /// DIS-265) et lire le journal des accès à ce dossier (DIS-275). Direction, DPO.
+    DisciplineDossierExtraire,
     /// Consulter le journal d'audit de l'établissement (dont les consultations sensibles).
     AuditLire,
     // ── R2 (D-017) : domaines de gestion — actions d'établissement entier ──
@@ -732,7 +741,7 @@ pub enum Portee {
 }
 
 impl Action {
-    pub const TOUTES: [Action; 299] = [
+    pub const TOUTES: [Action; 302] = [
         Action::NotesLire,
         Action::NotesSaisir,
         Action::CompetencesEvaluer,
@@ -1060,6 +1069,10 @@ impl Action {
         // Socle 13, lot D4 (exécution).
         Action::DisciplineExecutionSuivre,
         Action::DisciplineElevesRemettre,
+        // Socle 13, lot D7 (effacement, gel, archives, droits).
+        Action::DisciplineEffacementGerer,
+        Action::DisciplineArchivesConsulter,
+        Action::DisciplineDossierExtraire,
     ];
 
     pub fn code(self) -> &'static str {
@@ -1140,6 +1153,9 @@ impl Action {
             Self::DisciplinePiecesRemettre => "discipline.pieces.remettre",
             Self::DisciplineExecutionSuivre => "discipline.execution.suivre",
             Self::DisciplineElevesRemettre => "discipline.eleves.remettre",
+            Self::DisciplineEffacementGerer => "discipline.effacement.gerer",
+            Self::DisciplineArchivesConsulter => "discipline.archives.consulter",
+            Self::DisciplineDossierExtraire => "discipline.dossier.extraire",
             Self::AuditLire => "audit.lire",
             Self::FacturationGerer => "facturation.gerer",
             Self::FacturationLire => "facturation.lire",
@@ -1445,6 +1461,9 @@ impl Action {
             Self::DisciplinePiecesRemettre => "Tenir la remise des pièces de procédure (recommandés, remises contre signature)",
             Self::DisciplineExecutionSuivre => "Suivre l'exécution des sanctions (responsabilisation, mesures alternatives, jours d'exclusion)",
             Self::DisciplineElevesRemettre => "Liste du jour de l'accueil et remise contrôlée d'un élève exclu",
+            Self::DisciplineEffacementGerer => "Effacement et gel du dossier disciplinaire (demandes, terme de la scolarité, attestations)",
+            Self::DisciplineArchivesConsulter => "Consulter l'archive chiffrée des textes disciplinaires effacés (motif tracé)",
+            Self::DisciplineDossierExtraire => "Extraire le dossier disciplinaire d'un élève (droit d'accès) et lire le journal des accès",
             Self::AuditLire => "Consulter le journal d'audit et des consultations sensibles",
             Self::FacturationGerer => "Facturation : créer, émettre, encaisser",
             Self::FacturationLire => "Facturation : consulter sans émettre",
@@ -1732,7 +1751,10 @@ impl Action {
             | Self::DisciplineMesuresConservatoires
             | Self::DisciplinePiecesRemettre
             | Self::DisciplineExecutionSuivre
-            | Self::DisciplineElevesRemettre => {
+            | Self::DisciplineElevesRemettre
+            | Self::DisciplineEffacementGerer
+            | Self::DisciplineArchivesConsulter
+            | Self::DisciplineDossierExtraire => {
                 &[Portee::Etablissement]
             }
             Self::RolesGerer
@@ -2366,6 +2388,13 @@ pub fn modele_par_defaut(role: Role) -> Vec<(Action, Portee)> {
     }
     if matches!(role, Role::Admin | Role::Direction | Role::Cpe | Role::Accueil) {
         d.push(etab(DisciplineElevesRemettre));
+    }
+    // Socle 13, lot D7 (§19.7, §21.1) : effacement, archives et droit d'accès relèvent de la direction ; le DPO les
+    // reçoit par un rôle paramétrable (D-017), il n'a pas de profil propre.
+    if matches!(role, Role::Admin | Role::Direction) {
+        d.push(etab(DisciplineEffacementGerer));
+        d.push(etab(DisciplineArchivesConsulter));
+        d.push(etab(DisciplineDossierExtraire));
     }
     if role.can_declarer_incident() {
         d.push(etab(IncidentsDeclarer));
@@ -4442,8 +4471,10 @@ mod f1_droits_fins {
         // `cahier.exporter`) sont ajoutés après eux.
         // Socle 13, lot D0 : deux droits de la discipline ajoutés en fin de catalogue après eux ; puis cinq du lot D1,
         // puis un du lot D2.
-        // puis trois du lot D3, puis deux du lot D4.
-        let fin = Action::TOUTES.len() - 11;
+        // puis trois du lot D3, puis deux du lot D4, puis trois du lot D7.
+        let fin = Action::TOUTES.len() - 14;
+        assert_eq!(Action::TOUTES[fin + 11], Action::DisciplineEffacementGerer);
+        assert_eq!(Action::TOUTES[fin + 13], Action::DisciplineDossierExtraire);
         assert_eq!(Action::TOUTES[fin + 5], Action::DisciplineRetenuesGerer);
         assert_eq!(Action::TOUTES[fin + 8], Action::DisciplinePiecesRemettre);
         assert_eq!(Action::TOUTES[fin + 10], Action::DisciplineElevesRemettre);

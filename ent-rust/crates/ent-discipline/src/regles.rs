@@ -118,6 +118,17 @@ pub enum Refus {
     DatesExecution,
     SeanceAccueilInvalide,
     PorteeNonAdmise,
+    // ── Lot D7 ──
+    ReponseEchue,
+    RevueGelInvalide,
+    GelLeve,
+    DemandeEnCours,
+    DemandeDejaDecidee,
+    DemandeurNonQualifie,
+    RienAEffacer,
+    FinScolariteDejaConstatee,
+    PasEffacee,
+    ArchiveEliminee,
 }
 
 impl Refus {
@@ -203,6 +214,16 @@ impl Refus {
             Self::DatesExecution => "dates d'exécution invalides",
             Self::SeanceAccueilInvalide => "séance d'accueil des exclus invalide, complète ou hors de la période d'exclusion",
             Self::PorteeNonAdmise => "portée d'une mesure conservatoire : l'établissement, l'internat ou la demi-pension",
+            Self::ReponseEchue => "le délai de deux mois est écoulé : le silence vaut acceptation de la demande (R511-13 IV)",
+            Self::RevueGelInvalide => "un gel commence au plus tard aujourd'hui et se revoit dans les douze mois",
+            Self::GelLeve => "ce gel est déjà levé",
+            Self::DemandeEnCours => "une demande d'effacement est déjà en cours pour cet élève",
+            Self::DemandeDejaDecidee => "cette demande d'effacement est déjà décidée",
+            Self::DemandeurNonQualifie => "seuls l'élève majeur et les titulaires de l'autorité parentale demandent l'effacement",
+            Self::RienAEffacer => "aucune sanction de cet élève n'est visée par l'effacement",
+            Self::FinScolariteDejaConstatee => "le terme de la scolarité de cet élève est déjà constaté",
+            Self::PasEffacee => "cette sanction n'est pas effacée",
+            Self::ArchiveEliminee => "ce texte archivé a atteint son sort final : il est éliminé",
         }
     }
 }

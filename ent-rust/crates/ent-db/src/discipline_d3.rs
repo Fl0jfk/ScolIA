@@ -484,6 +484,8 @@ pub struct RapportEffacementD3 {
     pub effacees: Vec<Uuid>,
     pub rejouees: Vec<Uuid>,
     pub reportees: usize,
+    /// Lot D7 : sanctions échues dont l'effacement est reporté parce qu'un gel tient (CD-48, CD-53).
+    pub gelees: usize,
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -1078,6 +1080,21 @@ async fn acces_famille(
         }
     }
     Ok(lignes)
+}
+
+/// Lot D7 (DIS-316) : la famille ou l'élève qui accède à la procédure (mêmes règles que la vue famille) ; rend l'élève
+/// et l'état de la procédure.
+pub(crate) async fn acces_famille_procedure(
+    conn: &mut PgConnection,
+    etab: Uuid,
+    acteur: Uuid,
+    role: &str,
+    procedure_id: Uuid,
+    jour: NaiveDate,
+) -> Result<(Uuid, String), EntDbError> {
+    let p = lire_procedure(conn, etab, procedure_id, false).await.map_err(|_| interdit())?;
+    acces_famille(conn, etab, acteur, role, &p, jour).await?;
+    Ok((p.eleve_id, p.etat))
 }
 
 fn titre_piece(n: &str) -> &'static str {
@@ -3031,8 +3048,8 @@ impl PgEnt {
         acteur: Option<Uuid>,
     ) -> Result<RapportEffacementD3, EntDbError> {
         let mut rapport = RapportEffacementD3::default();
-        let dues: Vec<(Uuid, NaiveDate)> = sqlx::query_as(
-            "SELECT id, efface_prevu_le FROM ent_dis_sanction
+        let dues: Vec<(Uuid, NaiveDate, bool)> = sqlx::query_as(
+            "SELECT id, efface_prevu_le, public.ent_dis_eleve_gele(etablissement_id, eleve_id) FROM ent_dis_sanction
               WHERE etablissement_id = $1 AND etat IN ('prononcee', 'notifiee', 'annulee') AND efface_prevu_le <= $2
                 AND efface_le IS NULL
               ORDER BY efface_prevu_le, id",
@@ -3042,7 +3059,12 @@ impl PgEnt {
         .fetch_all(&mut *TenantTx::begin(self.pool(), etab).await.map_err(db)?)
         .await
         .map_err(db)?;
-        for (id, due) in dues {
+        for (id, due, gele) in dues {
+            // Lot D7 : un gel (recours, contentieux, réquisition) reporte l'effacement jusqu'à sa levée.
+            if gele {
+                rapport.gelees += 1;
+                continue;
+            }
             if (rapport.effacees.len() as i64) >= crate::discipline_d0::EFFACEMENTS_PAR_PASSAGE {
                 rapport.reportees += 1;
                 continue;
@@ -3069,9 +3091,13 @@ impl PgEnt {
         Ok(rapport)
     }
 
-    async fn d3_effacer(&self, etab: Uuid, sanction_id: Uuid, echeance: NaiveDate, motif: &str, acteur: Option<Uuid>)
+    /// Efface une sanction de la brique en profondeur (une transaction) : textes **archivés chiffrés** (lot D7) puis
+    /// remplacés, registre, journal, événement. Rend `false` si elle l'était déjà.
+    pub(crate) async fn d3_effacer(&self, etab: Uuid, sanction_id: Uuid, echeance: NaiveDate, motif: &str, acteur: Option<Uuid>)
         -> Result<bool, EntDbError> {
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
+        // Lot D7 : les textes retirés sont d'abord déplacés dans l'archive chiffrée (§25), avant toute réécriture.
+        crate::discipline_d7::archiver_textes_tx(&mut tx, self.infirmerie_repo().champs(), etab, sanction_id).await?;
         let ligne: Option<(Uuid, Uuid)> = sqlx::query_as(
             "UPDATE ent_dis_sanction SET etat = 'effacee', efface_le = now(),
                     motivation = CASE WHEN motivation IS NULL THEN NULL ELSE public.ent_dis_texte_efface() END
@@ -3116,6 +3142,16 @@ impl PgEnt {
         .map_err(db)?;
         // Lot D4 : textes de l'exécution (révocation, responsabilisation, alternative) vidés aussi (R-DS25).
         crate::discipline_d4::effacer_tx(&mut tx, etab, sanction_id).await?;
+        // Lot D7 : contestations des faits jointes à la procédure (DIS-316), vidées avec elle.
+        sqlx::query(
+            "UPDATE ent_dis_contestation_faits SET texte = public.ent_dis_texte_efface(), efface_le = now()
+              WHERE etablissement_id = $1 AND procedure_id = $2 AND efface_le IS NULL",
+        )
+        .bind(etab)
+        .bind(procedure)
+        .execute(&mut *tx)
+        .await
+        .map_err(db)?;
         sqlx::query(
             "INSERT INTO ent_dis_effacement (id, etablissement_id, sanction_id, echeance, motif, efface_par_user_id)
              VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (etablissement_id, sanction_id) DO NOTHING",

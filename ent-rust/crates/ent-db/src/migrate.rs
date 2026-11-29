@@ -646,6 +646,11 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // contrôlée d'un élève et retour anticipé. Fonctions avec leur `search_path`. `MIGRATION_TAG` inchangé.
     m!("2266_dis_d4_execution"),
     m!("2276_dis_d4_jours_acces_remises"),
+    // Socle 13, lot D7 « effacement, gel, archives, droits » (2269, plage 2260–2279 ; **fin de tableau**, règle 38) :
+    // gel d'un dossier, demandes d'effacement (deux mois, silence = acceptation), terme de la scolarité, archive
+    // chiffrée des textes effacés, contestation des faits, purge à durée des observations et des punitions (gardes
+    // de 2262 et 2264 recréées). Fonctions avec leur `search_path`. `MIGRATION_TAG` inchangé.
+    m!("2269_dis_d7_effacement_gel_droits"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un

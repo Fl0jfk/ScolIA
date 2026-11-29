@@ -138,6 +138,26 @@ pub const RETOUR_ANTICIPE: &str = "discipline.retour_anticipe";
 /// Lecture de la liste du jour par l'accueil (DIS-279, DIS-323) : journal, sans contenu.
 pub const LISTE_ACCUEIL_LUE: &str = "discipline.liste_accueil_lue";
 
+// ── Lot D7 : effacement, gel, archives, droits (§19.7, §22) ──
+/// Dossier gelé (recours, contentieux, réquisition) : l'effacement est reporté. Charge : `gel_id`, `motif`.
+pub const GEL_POSE: &str = "discipline.gel_pose";
+pub const GEL_REVU: &str = "discipline.gel_revu";
+pub const GEL_LEVE: &str = "discipline.gel_leve";
+/// Demande d'effacement au changement d'établissement enregistrée ; avis de réception à la famille (`famille: true`).
+pub const DEMANDE_EFFACEMENT: &str = "discipline.demande_effacement";
+/// Demande décidée (acceptée, refusée motivée, acceptée par le silence). Charge : `demande_id`, `decision`.
+pub const DEMANDE_EFFACEMENT_DECIDEE: &str = "discipline.demande_effacement_decidee";
+/// Terme de la scolarité dans le second degré constaté : toutes les sanctions s'effacent (sauf gel).
+pub const FIN_SCOLARITE_CONSTATEE: &str = "discipline.fin_scolarite_constatee";
+/// Consultation de l'archive des textes effacés : motif codé, jamais le texte.
+pub const ARCHIVE_CONSULTEE: &str = "discipline.archive_consultee";
+/// Extraction du dossier disciplinaire pour un droit d'accès (RGPD 15), sans les tiers.
+pub const DOSSIER_EXTRAIT: &str = "discipline.dossier_extrait";
+/// Contestation des faits jointe par la famille ou l'élève majeur (DIS-316) : annexée, les faits ne changent pas.
+pub const CONTESTATION_JOINTE: &str = "discipline.contestation_jointe";
+/// Purge à durée (observations, punitions) : événement agrégé par établissement, sans élève.
+pub const PURGE_EFFECTUEE: &str = "discipline.purge_effectuee";
+
 /// Événements de l'ancienne génération S2-4 (`vs.*`), désormais consommés par la chronologie (DV-21).
 pub mod vs {
     pub const PUNITION_DONNEE: &str = "vs.punition_donnee";
