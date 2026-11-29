@@ -390,7 +390,7 @@ pub fn motivation(texte: &str) -> Result<String, Refus> {
 
 /// 1ᵉʳ septembre qui suit la fin de la `k`-ième année scolaire à compter de celle de `jour` (convention de D0 :
 /// l'année scolaire finit le 31 août, Q-DS3).
-fn rentree_apres(jour: NaiveDate, k: i32) -> NaiveDate {
+pub(crate) fn rentree_apres(jour: NaiveDate, k: i32) -> NaiveDate {
     let debut = if jour.month() >= 9 { jour.year() } else { jour.year() - 1 };
     NaiveDate::from_ymd_opt(debut + k, 9, 1).expect("1er septembre")
 }

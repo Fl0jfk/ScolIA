@@ -396,6 +396,7 @@ async fn d3_mesure_conservatoire_et_fins_sans_sanction() {
         fin,
         motif: "Protéger la victime le temps de la procédure.".into(),
         mode: ModeRemise::RemiseMainPropre,
+        portee: ent_discipline::PorteeMesure::Etablissement,
     };
     assert!(refuse(ent.discipline_prononcer_mesure_for_actor(etab, dir.0, dir.1, p.id, m(aujourdhui + Duration::days(30))).await));
     assert!(interdit(ent.discipline_prononcer_mesure_for_actor(etab, cast.cpe.user_id, "cpe", p.id, m(aujourdhui)).await));

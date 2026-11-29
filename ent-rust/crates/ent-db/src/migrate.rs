@@ -639,6 +639,13 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // l'élève majeur, demandes écrites de saisine. Fonctions avec leur `search_path`. `MIGRATION_TAG` inchangé.
     m!("2265_dis_d3_procedures_sanctions"),
     m!("2275_dis_d3_preuves_protections"),
+    // Socle 13, lot D4 « exécution » (2266 et 2276, plage 2260–2279 ; **fin de tableau**, règle 38) : structures
+    // partenaires, responsabilisation, mesures alternatives, révocations de sursis, états attendus (port vers les
+    // socles 12, 14, 20, 40, 41 ; situation d'assiduité `exclusion_temporaire`) ; puis jours d'exclusion exécutés,
+    // suspension de l'accès (R421-12-1), portée de la mesure conservatoire, accueil des exclus de la classe, remise
+    // contrôlée d'un élève et retour anticipé. Fonctions avec leur `search_path`. `MIGRATION_TAG` inchangé.
+    m!("2266_dis_d4_execution"),
+    m!("2276_dis_d4_jours_acces_remises"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
