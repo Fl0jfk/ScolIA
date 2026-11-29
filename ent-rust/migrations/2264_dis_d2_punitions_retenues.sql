@@ -19,7 +19,7 @@ ALTER TABLE public.ent_dis_journal DROP CONSTRAINT IF EXISTS ent_dis_journal_obj
 ALTER TABLE public.ent_dis_journal ADD CONSTRAINT ent_dis_journal_objet_type_chk CHECK (objet_type IN ('profil',
     'categorie', 'observation', 'incident', 'implique', 'suite', 'piece', 'rapport', 'texte_famille', 'punition',
     'procedure', 'sanction', 'punition_type', 'retenue_gabarit', 'retenue_seance', 'retenue_affectation',
-    'exclusion_cours', 'confiscation', 'contestation'));
+    'exclusion_cours', 'confiscation', 'contestation')) NOT VALID;
 
 -- ── Catalogue (DIS-102, S-1303) ──────────────────────────────────────────────────────────────────────────────
 -- Libellés de l'établissement (règlement intérieur), nature fixée par ScolIA. Les interdits (R-DS2 : « zéro »,
