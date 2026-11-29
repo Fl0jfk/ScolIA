@@ -984,6 +984,11 @@ impl PgEnt {
                          WHERE i.etablissement_id = e.etablissement_id
                            AND i.id::text = e.payload->>'implique_id'
                            AND (i.fin_le IS NOT NULL OR n.etat = 'fusionne')))
+                -- Socle 13, lot D2 : une punition annulée (erreur) n'a pas existé pour la famille.
+                AND NOT (e.aggregate = 'discipline' AND $3 AND EXISTS (
+                        SELECT 1 FROM ent_dis_punition p
+                         WHERE p.etablissement_id = e.etablissement_id AND p.id = e.aggregate_id
+                           AND p.etat = 'annulee'))
               ORDER BY e.created_at DESC
               LIMIT 2000",
         )

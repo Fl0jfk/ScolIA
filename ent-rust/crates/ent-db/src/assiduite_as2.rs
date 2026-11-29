@@ -1512,24 +1512,44 @@ impl PgEnt {
         role: &str,
         canal: &str,
     ) -> Result<LigneAppelV2, EntDbError> {
-        let canal = canal_valide(canal)?;
         let appel = self.charger_appel(etablissement_id, appel_id).await?;
         self.autoriser_acces_appel_pub(&appel, acteur, role).await?;
-        let meta = self.meta_appel(etablissement_id, appel_id).await?;
-        if meta.etat == "neutralise" {
-            return Err(EntDbError::AppelInvalide);
-        }
         let mut tx = TenantTx::begin(self.pool(), etablissement_id).await?;
+        let ev = self
+            .appel_exclusion_tx(&mut tx, etablissement_id, appel_id, eleve_id, acteur, canal)
+            .await?;
+        // Si l'appel est déjà validé, l'ancien constat « absent » est défait comme une correction.
+        tx.commit().await?;
+        self.diffuser_apres_commit(&[ev]);
+        let v = self.assembler_appel(etablissement_id, appel_id).await?;
+        v.lignes.into_iter().find(|l| l.eleve_id == eleve_id).ok_or_else(introuvable)
+    }
+
+    /// Écriture de l'exclusion sur la ligne d'appel, **dans la transaction de l'appelant** : le socle 13 (lot D2)
+    /// y écrit la punition et son suivi dans la même transaction (R-DS31). L'accès à l'appel est vérifié par
+    /// l'appelant. Renvoie l'événement `appel.exclusion_cours`, à diffuser après le commit.
+    pub(crate) async fn appel_exclusion_tx(
+        &self,
+        tx: &mut TenantTx<'_>,
+        etablissement_id: Uuid,
+        appel_id: Uuid,
+        eleve_id: Uuid,
+        acteur: Uuid,
+        canal: &str,
+    ) -> Result<ent_events::MetierEvent, EntDbError> {
+        let canal = canal_valide(canal)?;
         let verrou: Option<(String,)> = sqlx::query_as(
             "SELECT etat FROM ent_appel WHERE etablissement_id = $1 AND id = $2 FOR SHARE",
         )
         .bind(etablissement_id)
         .bind(appel_id)
-        .fetch_optional(&mut *tx)
+        .fetch_optional(&mut **tx)
         .await
         .map_err(db)?;
-        if verrou.is_none() {
-            return Err(EntDbError::AppelInvalide);
+        match verrou {
+            None => return Err(EntDbError::AppelInvalide),
+            Some((etat,)) if etat == "neutralise" => return Err(EntDbError::AppelInvalide),
+            Some(_) => {}
         }
         let w = EcritureLigne {
             etat: LigneEtat::Localise,
@@ -1539,7 +1559,7 @@ impl PgEnt {
             motif_code: Some("exclusion_cours"),
             motif_texte: None,
         };
-        let ok = PgAppelRepo::ecrire_ligne_tx(&mut tx, etablissement_id, appel_id, eleve_id, &w, Some(acteur))
+        let ok = PgAppelRepo::ecrire_ligne_tx(tx, etablissement_id, appel_id, eleve_id, &w, Some(acteur))
             .await
             .map_err(db)?;
         if !ok {
@@ -1552,7 +1572,7 @@ impl PgEnt {
         .bind(etablissement_id)
         .bind(appel_id)
         .bind(eleve_id)
-        .execute(&mut *tx)
+        .execute(&mut **tx)
         .await
         .map_err(db)?;
         let ev = tx
@@ -1566,11 +1586,7 @@ impl PgEnt {
                 actor_user_id: Some(acteur.to_string()),
             })
             .await?;
-        // Si l'appel est déjà validé, l'ancien constat « absent » est défait comme une correction.
-        tx.commit().await?;
-        self.diffuser_apres_commit(&[ev]);
-        let v = self.assembler_appel(etablissement_id, appel_id).await?;
-        v.lignes.into_iter().find(|l| l.eleve_id == eleve_id).ok_or_else(introuvable)
+        Ok(ev)
     }
 
     /// La vie scolaire confirme l'**arrivée** de l'élève exclu (`localisation.poser`).
@@ -1584,6 +1600,24 @@ impl PgEnt {
     ) -> Result<(), EntDbError> {
         self.exiger_action_etab(etablissement_id, acteur, role, Action::LocalisationPoser).await?;
         let mut tx = TenantTx::begin(self.pool(), etablissement_id).await?;
+        let ev = self
+            .appel_arrivee_tx(&mut tx, etablissement_id, appel_id, eleve_id, acteur)
+            .await?;
+        tx.commit().await?;
+        self.diffuser_apres_commit(&[ev]);
+        Ok(())
+    }
+
+    /// Confirmation de l'arrivée, dans la transaction de l'appelant. Le suivi d'exclusion de cours du socle 13 (lot
+    /// D2, `ent_dis_exclusion_cours`) est confirmé dans la même écriture : une seule vérité pour les deux socles.
+    pub(crate) async fn appel_arrivee_tx(
+        &self,
+        tx: &mut TenantTx<'_>,
+        etablissement_id: Uuid,
+        appel_id: Uuid,
+        eleve_id: Uuid,
+        acteur: Uuid,
+    ) -> Result<ent_events::MetierEvent, EntDbError> {
         let r = sqlx::query(
             "UPDATE ent_appel_ligne SET arrivee_vs_confirmee_le = now(), arrivee_vs_par = $4
               WHERE etablissement_id = $1 AND appel_id = $2 AND eleve_id = $3
@@ -1593,12 +1627,23 @@ impl PgEnt {
         .bind(appel_id)
         .bind(eleve_id)
         .bind(acteur)
-        .execute(&mut *tx)
+        .execute(&mut **tx)
         .await
         .map_err(db)?;
         if r.rows_affected() == 0 {
             return Err(introuvable());
         }
+        sqlx::query(
+            "UPDATE ent_dis_exclusion_cours SET arrivee_le = now(), arrivee_par = $4
+              WHERE etablissement_id = $1 AND appel_id = $2 AND eleve_id = $3 AND arrivee_le IS NULL",
+        )
+        .bind(etablissement_id)
+        .bind(appel_id)
+        .bind(eleve_id)
+        .bind(acteur)
+        .execute(&mut **tx)
+        .await
+        .map_err(db)?;
         let ev = tx
             .publier(MetierEventDraft {
                 etablissement_id,
@@ -1610,9 +1655,7 @@ impl PgEnt {
                 actor_user_id: Some(acteur.to_string()),
             })
             .await?;
-        tx.commit().await?;
-        self.diffuser_apres_commit(&[ev]);
-        Ok(())
+        Ok(ev)
     }
 
     // ── Incohérences (§9.7) : jamais de modification automatique ────────────────────────────

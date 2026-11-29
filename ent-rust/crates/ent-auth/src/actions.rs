@@ -160,6 +160,9 @@ pub enum Action {
     DisciplineIncidentsLire,
     /// Lire les procédures disciplinaires d'un élève sans les conduire (CPE en lecture, DV-13).
     DisciplineProceduresLire,
+    /// Socle 13, lot D2 : gérer les retenues (gabarits, séances, affectations, appel de retenue, report), suivre les
+    /// exclusions de cours, lever une punition (DIS-106, DIS-142 à DIS-149).
+    DisciplineRetenuesGerer,
     /// Consulter le journal d'audit de l'établissement (dont les consultations sensibles).
     AuditLire,
     // ── R2 (D-017) : domaines de gestion — actions d'établissement entier ──
@@ -713,7 +716,7 @@ pub enum Portee {
 }
 
 impl Action {
-    pub const TOUTES: [Action; 293] = [
+    pub const TOUTES: [Action; 294] = [
         Action::NotesLire,
         Action::NotesSaisir,
         Action::CompetencesEvaluer,
@@ -1032,6 +1035,8 @@ impl Action {
         Action::DisciplineIncidentsTraiter,
         Action::DisciplineIncidentsLire,
         Action::DisciplineProceduresLire,
+        // Socle 13, lot D2 (punitions et retenues).
+        Action::DisciplineRetenuesGerer,
     ];
 
     pub fn code(self) -> &'static str {
@@ -1106,6 +1111,7 @@ impl Action {
             Self::DisciplineIncidentsTraiter => "discipline.incidents.traiter",
             Self::DisciplineIncidentsLire => "discipline.incidents.lire",
             Self::DisciplineProceduresLire => "discipline.procedures.lire",
+            Self::DisciplineRetenuesGerer => "discipline.retenues.gerer",
             Self::AuditLire => "audit.lire",
             Self::FacturationGerer => "facturation.gerer",
             Self::FacturationLire => "facturation.lire",
@@ -1405,6 +1411,7 @@ impl Action {
             Self::DisciplineIncidentsTraiter => "Traiter les incidents (prise en charge, suites, textes pour les familles)",
             Self::DisciplineIncidentsLire => "Lire les incidents des élèves",
             Self::DisciplineProceduresLire => "Lire les procédures disciplinaires sans les conduire",
+            Self::DisciplineRetenuesGerer => "Gérer les retenues et le suivi des exclusions de cours",
             Self::AuditLire => "Consulter le journal d'audit et des consultations sensibles",
             Self::FacturationGerer => "Facturation : créer, émettre, encaisser",
             Self::FacturationLire => "Facturation : consulter sans émettre",
@@ -1684,7 +1691,10 @@ impl Action {
     pub fn portees_admises(self) -> &'static [Portee] {
         match self {
             // Socle 13, lot D1 : paramétrage, traitement et lecture des procédures, établissement entier.
-            Self::DisciplineParametrer | Self::DisciplineIncidentsTraiter | Self::DisciplineProceduresLire => {
+            Self::DisciplineParametrer
+            | Self::DisciplineIncidentsTraiter
+            | Self::DisciplineProceduresLire
+            | Self::DisciplineRetenuesGerer => {
                 &[Portee::Etablissement]
             }
             Self::RolesGerer
@@ -2295,6 +2305,11 @@ pub fn modele_par_defaut(role: Role) -> Vec<(Action, Portee)> {
         ] {
             d.push(etab(a));
         }
+    }
+    // Socle 13, lot D2 (§21.1) : les retenues sont tenues par la vie scolaire (et la direction). Un AED reçoit ce
+    // droit par un rôle paramétrable au-dessus du profil « personnel » (RP1-06).
+    if matches!(role, Role::Admin | Role::Direction | Role::Cpe) {
+        d.push(etab(DisciplineRetenuesGerer));
     }
     if role.can_declarer_incident() {
         d.push(etab(IncidentsDeclarer));
@@ -4369,8 +4384,10 @@ mod f1_droits_fins {
         // Les 16 nouveaux suivent le catalogue historique (repéré par position) ; les 2 droits du socle 42 (lot V2a,
         // `voyages.argent` et `voyages.remise`) puis les 2 du socle 20 (lot C8, `cahier.acces_inspection` et
         // `cahier.exporter`) sont ajoutés après eux.
-        // Socle 13, lot D0 : deux droits de la discipline ajoutés en fin de catalogue après eux ; puis cinq du lot D1.
-        let fin = Action::TOUTES.len() - 5;
+        // Socle 13, lot D0 : deux droits de la discipline ajoutés en fin de catalogue après eux ; puis cinq du lot D1,
+        // puis un du lot D2.
+        let fin = Action::TOUTES.len() - 6;
+        assert_eq!(Action::TOUTES[fin + 5], Action::DisciplineRetenuesGerer);
         assert_eq!(Action::TOUTES[fin], Action::DisciplineParametrer);
         assert_eq!(Action::TOUTES[fin + 4], Action::DisciplineProceduresLire);
         assert_eq!(Action::TOUTES[fin - 2], Action::DisciplineCommissionGerer);

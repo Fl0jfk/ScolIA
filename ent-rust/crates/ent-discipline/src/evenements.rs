@@ -28,6 +28,39 @@ pub const INCIDENT_FUSIONNE: &str = "discipline.incident_fusionne";
 pub const PROFIL_MODIFIE: &str = "discipline.profil_modifie";
 pub const CATEGORIE_MODIFIEE: &str = "discipline.categorie_modifiee";
 
+// ── Lot D2 : punitions, retenues, exclusions de cours, confiscations (§22) ──
+/// Punition donnée à un élève (une par élève, R-DS1). Charge : `punition_id`, `nature`, `famille` (avis dû, sauf
+/// inscription au carnet). Consommée par le socle 8 (avis `discipline.punition`), la chronologie, le socle 12 (retenue).
+pub const PUNITION_DONNEE: &str = "discipline.punition_donnee";
+/// Punition annulée (erreur) : l'avis initial est corrigé (VD-11) ; la punition sort de la chronologie.
+pub const PUNITION_ANNULEE: &str = "discipline.punition_annulee";
+/// Punition levée par la vie scolaire.
+pub const PUNITION_LEVEE: &str = "discipline.punition_levee";
+pub const PUNITION_EFFECTUEE: &str = "discipline.punition_effectuee";
+/// Retenue non faite : suite PROPOSÉE à la vie scolaire (R-DS15), jamais automatique.
+pub const RETENUE_MANQUEE: &str = "discipline.retenue_manquee";
+/// Absence excusée à une retenue : la punition revient « à planifier » (elle n'est ni faite ni manquée).
+pub const RETENUE_EXCUSEE: &str = "discipline.retenue_excusee";
+/// Retenue affectée à une séance : la famille est prévenue de la date et de l'heure (avis U1, DIS-153).
+pub const RETENUE_PLANIFIEE: &str = "discipline.retenue_planifiee";
+/// Rappel de la veille (S-1318) : un par affectation, idempotent.
+pub const RETENUE_RAPPEL: &str = "discipline.retenue_rappel";
+pub const SEANCE_RETENUE_CREEE: &str = "discipline.seance_retenue_creee";
+pub const SEANCE_RETENUE_MODIFIEE: &str = "discipline.seance_retenue_modifiee";
+/// Séance annulée ou reportée : les familles concernées sont prévenues en une fois.
+pub const SEANCE_RETENUE_ANNULEE: &str = "discipline.seance_retenue_annulee";
+pub const SEANCE_RETENUE_TENUE: &str = "discipline.seance_retenue_tenue";
+/// Élève exclu ponctuellement d'un cours (§8.5) : socle 12 (état « exclu de cours »), 14 (sûreté), 8 (avis famille).
+pub const EXCLUSION_COURS: &str = "discipline.exclusion_cours";
+pub const EXCLUSION_COURS_ARRIVEE: &str = "discipline.exclusion_cours_arrivee";
+pub const EXCLUSION_COURS_RAPPORT: &str = "discipline.exclusion_cours_rapport";
+pub const OBJET_CONFISQUE: &str = "discipline.objet_confisque";
+pub const OBJET_RENDU: &str = "discipline.objet_rendu";
+/// Contestation d'une punition par la famille (DIS-292) ; avis interne à la direction.
+pub const PUNITION_CONTESTEE: &str = "discipline.punition_contestee";
+pub const CONTESTATION_REPONDUE: &str = "discipline.contestation_repondue";
+pub const TYPE_PUNITION_MODIFIE: &str = "discipline.type_punition_modifie";
+
 /// Événements de l'ancienne génération S2-4 (`vs.*`), désormais consommés par la chronologie (DV-21).
 pub mod vs {
     pub const PUNITION_DONNEE: &str = "vs.punition_donnee";
@@ -43,7 +76,9 @@ pub fn titre_chronologie(type_name: &str) -> Option<&'static str> {
     Some(match type_name {
         OBSERVATION_FAITE => "Observation",
         ELEVE_CONCERNE => "Fait de vie scolaire",
-        vs::PUNITION_DONNEE => "Punition",
+        vs::PUNITION_DONNEE | PUNITION_DONNEE => "Punition",
+        PUNITION_EFFECTUEE => "Punition faite",
+        RETENUE_PLANIFIEE => "Retenue prévue",
         vs::PROCEDURE_ENGAGEE => "Procédure disciplinaire engagée",
         vs::PROCEDURE_DECIDEE => "Décision disciplinaire",
         vs::CONSEIL_DISCIPLINE_DECIDE => "Décision du conseil de discipline",
@@ -75,5 +110,11 @@ mod tests {
         );
         assert_eq!(titre_chronologie(SUITE_DECIDEE), None);
         assert_eq!(titre_chronologie(INCIDENT_GRAVE), None);
+        // Lot D2 : la punition entre au dossier, son annulation non (elle n'a jamais existé pour la famille) ; une
+        // retenue manquée, une confiscation ou une contestation ne s'y affichent pas.
+        assert_eq!(titre_chronologie(PUNITION_DONNEE), Some("Punition"));
+        for t in [PUNITION_ANNULEE, RETENUE_MANQUEE, OBJET_CONFISQUE, PUNITION_CONTESTEE, EXCLUSION_COURS] {
+            assert_eq!(titre_chronologie(t), None, "{t}");
+        }
     }
 }

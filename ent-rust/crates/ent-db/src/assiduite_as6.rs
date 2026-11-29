@@ -528,7 +528,9 @@ impl PgEnt {
                JOIN ent_appel a ON a.etablissement_id = l.etablissement_id AND a.id = l.appel_id
               WHERE l.etablissement_id = $1 AND a.jour = $2 AND a.etat <> 'neutralise'
                 AND l.exclusion_cours_le IS NOT NULL AND l.arrivee_vs_confirmee_le IS NULL
-                AND l.exclusion_cours_le <= $3 - make_interval(mins => $4)
+                -- Socle 13, lot D2 : délai d'alerte du profil de discipline (S-1306), à défaut le délai du socle 12.
+                AND l.exclusion_cours_le <= $3 - make_interval(mins => coalesce(
+                        (SELECT p.exclusion_cours_alerte_minutes::int FROM ent_dis_profil p WHERE p.etablissement_id = $1), $4))
               ORDER BY l.exclusion_cours_le, l.id",
         )
         .bind(etab)

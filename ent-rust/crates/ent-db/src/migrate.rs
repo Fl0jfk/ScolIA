@@ -628,6 +628,10 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // `search_path`. Numéros sous 3808 : `MIGRATION_TAG` inchangé.
     m!("2262_dis_d1_brique"),
     m!("2263_dis_d1_incidents"),
+    // Socle 13, lot D2 « punitions et retenues » (2264, plage 2260–2279 ; **fin de tableau**, règle 38) : catalogue des
+    // punitions (interdits R-DS2), punitions par élève, gabarits et séances de retenue, affectations, exclusions de cours,
+    // confiscations, contestations. Fonctions avec leur `search_path`. `MIGRATION_TAG` inchangé.
+    m!("2264_dis_d2_punitions_retenues"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un

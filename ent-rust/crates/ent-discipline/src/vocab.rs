@@ -270,6 +270,126 @@ liste_fermee! {
     }
 }
 
+// ── Lot D2 : punitions, retenues, exclusions de cours, confiscations (§8.3 à §8.5, §25, §32.3) ──────────────────
+
+liste_fermee! {
+    /// Nature d'un type de punition, fixée par ScolIA (§8.3) ; le libellé est celui du règlement intérieur. Aucune
+    /// nature « zéro », « lignes » ni « punition collective » n'existe (R-DS2). La confiscation n'est pas une
+    /// punition (§32.3 point 8) : elle a sa propre table.
+    NaturePunition {
+        InscriptionCarnet => "inscription_carnet", "Inscription au carnet";
+        Excuse => "excuse", "Excuse orale ou écrite";
+        DevoirSupplementaire => "devoir_supplementaire", "Devoir supplémentaire";
+        Retenue => "retenue", "Retenue";
+        ExclusionCours => "exclusion_cours", "Exclusion ponctuelle de cours";
+        TravailReparation => "travail_reparation", "Travail d'intérêt scolaire";
+        /// Exige une description et reste soumis au contrôle de la vie scolaire.
+        Autre => "autre", "Autre punition";
+    }
+}
+
+impl NaturePunition {
+    /// Une retenue a une séance (DIS-142) ; une exclusion de cours naît de l'appel (DIS-148), jamais d'une saisie libre.
+    pub fn se_donne_hors_appel(self) -> bool {
+        !matches!(self, Self::ExclusionCours)
+    }
+
+    /// La famille est informée par un avis (§8.3), sauf l'inscription au carnet, qui est déjà un mot écrit.
+    pub fn avis_famille(self) -> bool {
+        !matches!(self, Self::InscriptionCarnet)
+    }
+
+    /// Préréglage du catalogue (S-1303) : six types, un par nature sauf « autre ».
+    pub const PREREGLAGE: [(NaturePunition, &'static str, Option<i16>); 6] = [
+        (Self::InscriptionCarnet, "Mot dans le carnet de liaison", None),
+        (Self::Excuse, "Excuse orale ou écrite", None),
+        (Self::DevoirSupplementaire, "Devoir supplémentaire", None),
+        (Self::Retenue, "Retenue", Some(60)),
+        (Self::ExclusionCours, "Exclusion ponctuelle de cours", None),
+        (Self::TravailReparation, "Travail d'intérêt scolaire", None),
+    ];
+}
+
+liste_fermee! {
+    /// État d'une punition (§25). Effectuée, annulée et levée sont terminales.
+    EtatPunition {
+        Donnee => "donnee", "À faire";
+        Planifiee => "planifiee", "Retenue prévue";
+        Effectuee => "effectuee", "Faite";
+        NonEffectuee => "non_effectuee", "Non faite";
+        /// Erreur : la punition n'a jamais existé pour la famille (l'avis est corrigé).
+        Annulee => "annulee", "Annulée";
+        /// La vie scolaire décide qu'elle n'est plus à faire.
+        Levee => "levee", "Levée";
+    }
+}
+
+impl EtatPunition {
+    pub fn terminal(self) -> bool {
+        matches!(self, Self::Effectuee | Self::Annulee | Self::Levee)
+    }
+
+    /// Ce que lit la famille (§15) : jamais « non faite » sans la suite qu'en donne la vie scolaire, qui est
+    /// proposée et non automatique (R-DS15).
+    pub fn mot_famille(self) -> &'static str {
+        match self {
+            Self::Donnee => "À faire",
+            Self::Planifiee => "Retenue prévue",
+            Self::Effectuee => "Faite",
+            Self::NonEffectuee => "Non faite (la vie scolaire vous informera de la suite)",
+            Self::Annulee => "Annulée",
+            Self::Levee => "Levée",
+        }
+    }
+}
+
+liste_fermee! {
+    /// Appel d'une séance de retenue (DIS-144). Une absence à une retenue n'est pas une absence d'assiduité (§8.4).
+    PresenceRetenue {
+        Present => "present", "Présent";
+        Retard => "retard", "En retard";
+        Absent => "absent", "Absent";
+        /// Absence excusée : la retenue reste à faire, sur une autre séance.
+        Excuse => "excuse", "Excusé";
+    }
+}
+
+liste_fermee! {
+    /// Comment l'élève exclu de cours rejoint la vie scolaire (§8.5).
+    Accompagnement {
+        Seul => "seul", "Seul";
+        Delegue => "delegue", "Accompagné d'un délégué";
+        Adulte => "adulte", "Accompagné d'un adulte";
+    }
+}
+
+liste_fermee! {
+    /// Objet confisqué (DIS-136, L511-5). « Autre » et « objet dangereux » exigent une description.
+    ObjetConfisque {
+        Telephone => "telephone", "Téléphone";
+        Ecouteurs => "ecouteurs", "Écouteurs";
+        ObjetDangereux => "objet_dangereux", "Objet dangereux";
+        Autre => "autre", "Autre objet";
+    }
+}
+
+liste_fermee! {
+    /// À qui l'objet confisqué sera rendu (règlement intérieur).
+    RemisePrevue {
+        EleveFinJournee => "eleve_fin_journee", "À l'élève en fin de journée";
+        Famille => "famille", "À la famille";
+    }
+}
+
+liste_fermee! {
+    /// Issue d'une contestation de punition (DIS-292), toujours motivée (RG-34).
+    IssueContestation {
+        Maintenue => "maintenue", "Punition maintenue";
+        Annulee => "annulee", "Punition annulée";
+        Levee => "levee", "Punition levée";
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

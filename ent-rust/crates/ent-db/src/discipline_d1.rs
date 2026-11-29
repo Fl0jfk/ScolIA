@@ -386,7 +386,7 @@ pub(crate) async fn journaliser(
 }
 
 /// Événement de la brique, publié dans la transaction (R-DS31). Charge : identifiants et codes seulement.
-async fn publier(
+pub(crate) async fn publier(
     tx: &mut TenantTx<'_>,
     etab: Uuid,
     type_name: &str,
@@ -409,7 +409,7 @@ async fn publier(
 }
 
 /// Année scolaire (année de la rentrée) d'une date : septembre à août (convention du lot D0).
-fn annee_scolaire(jour: NaiveDate) -> i32 {
+pub(crate) fn annee_scolaire(jour: NaiveDate) -> i32 {
     if jour.month() >= 9 {
         jour.year()
     } else {
@@ -418,7 +418,7 @@ fn annee_scolaire(jour: NaiveDate) -> i32 {
 }
 
 /// Prochain numéro lisible d'une série (E3), sans trou, sous verrou de ligne.
-async fn prochain_numero(
+pub(crate) async fn prochain_numero(
     conn: &mut PgConnection,
     etab: Uuid,
     annee: i32,
@@ -491,7 +491,7 @@ async fn appliquer_geste(
 /// Élèves à ne pas citer dans un texte destiné à la famille de `pour_eleve` (ou à toutes les familles si `None`) :
 /// les élèves et adultes impliqués dans le fait (prénom ou nom seul), et tout élève de l'établissement cité en forme
 /// complète.
-async fn noms_proteges(
+pub(crate) async fn noms_proteges(
     conn: &mut PgConnection,
     etab: Uuid,
     incident_id: Option<Uuid>,
