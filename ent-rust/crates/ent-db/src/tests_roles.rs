@@ -258,8 +258,8 @@ async fn r2_infirmiere_vacataire_cantonnee_a_une_classe() {
     let c5a = classes.iter().find(|c| c.code == "5A").expect("5A").id;
     // Socle 34 S0 (SD-01) : la direction ne détient plus `sante.lire` et ne peut donc pas le déléguer (pas d'escalade) ;
     // le rôle de vacataire est posé en base (il viendra du socle 6, rôles infirmier et remplaçant, lot S1).
-    assert!(matches!(
-        ent.creer_role_for_actor(
+    assert!(ent
+        .creer_role_for_actor(
             etab,
             dir.0,
             dir.1,
@@ -268,9 +268,8 @@ async fn r2_infirmiere_vacataire_cantonnee_a_une_classe() {
                 vec![Droit { action: Action::SanteLire, portee: Portee::Designes, cibles: vec![c5a] }],
             ),
         )
-        .await,
-        Err(_)
-    ));
+        .await
+        .is_err());
     let role = role_en_base(
         &ent,
         etab,
