@@ -12202,6 +12202,16 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
         Ok((exigences, manquants))
     }
 
+    async fn exiger_parametrer_discipline(
+        &self,
+        etab: Uuid,
+        acteur: Option<&str>,
+        role: &str,
+    ) -> Result<(), EntDbError> {
+        let acteur = acteur.and_then(|a| Uuid::parse_str(a).ok()).ok_or(EntDbError::Forbidden)?;
+        self.exiger_action_etab(etab, acteur, role, Action::DisciplineParametrer).await
+    }
+
     pub fn role_can_manage_vs_referentiels(role: &str) -> bool {
         Role::parse(role)
             .map(|r| r.can_manage_vs_referentiels())
@@ -12240,9 +12250,8 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
         role: &str,
         cmd: CreerReferentielVs,
     ) -> Result<IncidentType, EntDbError> {
-        if !Self::role_can_manage_vs_referentiels(role) {
-            return Err(EntDbError::Forbidden);
-        }
+        // Socle 13, lot D1 (DV-23) : le référentiel se protège par l'action `discipline.parametrer`, pas par le rôle.
+        self.exiger_parametrer_discipline(cmd.etablissement_id, cmd.actor_user_id.as_deref(), role).await?;
         self.creer_incident_type(cmd).await
     }
 
@@ -12277,9 +12286,8 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
         role: &str,
         cmd: CreerReferentielVs,
     ) -> Result<SanctionType, EntDbError> {
-        if !Self::role_can_manage_vs_referentiels(role) {
-            return Err(EntDbError::Forbidden);
-        }
+        // Socle 13, lot D1 (DV-23) : le référentiel se protège par l'action `discipline.parametrer`, pas par le rôle.
+        self.exiger_parametrer_discipline(cmd.etablissement_id, cmd.actor_user_id.as_deref(), role).await?;
         self.creer_sanction_type(cmd).await
     }
 
@@ -12314,9 +12322,8 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
         role: &str,
         cmd: CreerReferentielVs,
     ) -> Result<SanctionMotif, EntDbError> {
-        if !Self::role_can_manage_vs_referentiels(role) {
-            return Err(EntDbError::Forbidden);
-        }
+        // Socle 13, lot D1 (DV-23) : le référentiel se protège par l'action `discipline.parametrer`, pas par le rôle.
+        self.exiger_parametrer_discipline(cmd.etablissement_id, cmd.actor_user_id.as_deref(), role).await?;
         self.creer_sanction_motif(cmd).await
     }
 
@@ -12356,21 +12363,36 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
         }
         let actor = cmd.actor_user_id;
         let incident = plan_declarer_incident(cmd)?;
-        self.sanctions.upsert_incident(&incident).await?;
-        self.events
-            .publish(MetierEventDraft {
-                etablissement_id: incident.etablissement_id,
-                type_name: types::ELEVE_INCIDENT_DECLARED.to_string(),
-                aggregate: AggregateKind::Incident,
-                aggregate_id: incident.id,
-                eleve_id: Some(incident.eleve_id),
-                payload: json!({
-                    "type_id": incident.type_id.to_string(),
-                    "jour": incident.jour.to_string(),
-                }),
-                actor_user_id: Some(actor.to_string()),
-            })
-            .await?;
+        // Socle 13, lot D1 (DV-15, DV-16) : insertion seule et événement dans la **même** transaction.
+        let mut tx = crate::tenant_tx::TenantTx::begin(self.pool(), incident.etablissement_id).await?;
+        sqlx::query(
+            "INSERT INTO ent_incident (id, etablissement_id, eleve_id, type_id, jour, description,
+                                       created_by_user_id, created_at)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, now())",
+        )
+        .bind(incident.id)
+        .bind(incident.etablissement_id)
+        .bind(incident.eleve_id)
+        .bind(incident.type_id)
+        .bind(incident.jour)
+        .bind(&incident.description)
+        .bind(incident.created_by_user_id)
+        .execute(&mut *tx)
+        .await?;
+        tx.publier(MetierEventDraft {
+            etablissement_id: incident.etablissement_id,
+            type_name: types::ELEVE_INCIDENT_DECLARED.to_string(),
+            aggregate: AggregateKind::Incident,
+            aggregate_id: incident.id,
+            eleve_id: Some(incident.eleve_id),
+            payload: json!({
+                "type_id": incident.type_id.to_string(),
+                "jour": incident.jour.to_string(),
+            }),
+            actor_user_id: Some(actor.to_string()),
+        })
+        .await?;
+        tx.commit().await?;
         Ok(incident)
     }
 
@@ -12724,22 +12746,43 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
             .ok_or(DomainError::NotFound)?;
         let actor = cmd.actor_user_id;
         let (dossier, tenue) = plan_decider_dossier(&current, &commission, &cmd)?;
-        self.sanctions.update_commission_dossier(&dossier).await?;
-        self.sanctions.update_commission_statut(&tenue).await?;
-        self.events
-            .publish(MetierEventDraft {
-                etablissement_id: dossier.etablissement_id,
-                type_name: types::VS_COMMISSION_DECISION.to_string(),
-                aggregate: AggregateKind::Commission,
-                aggregate_id: dossier.id,
-                eleve_id: Some(dossier.eleve_id),
-                payload: json!({
-                    "decision": cmd.decision.as_str(),
-                    "points_retires": dossier.points_retires,
-                }),
-                actor_user_id: Some(actor.to_string()),
-            })
+        // Socle 13, lot D1 (DV-15) : décision du dossier, statut de la commission et événement en **une** transaction
+        // (avant : deux écritures non atomiques puis un événement hors transaction).
+        let mut tx = crate::tenant_tx::TenantTx::begin(self.pool(), dossier.etablissement_id).await?;
+        sqlx::query(
+            "UPDATE ent_vs_commission_dossier SET decision = $3, decision_texte = $4, points_retires = $5,
+                    decided_at = $6, decided_by_user_id = $7
+              WHERE etablissement_id = $1 AND id = $2",
+        )
+        .bind(dossier.etablissement_id)
+        .bind(dossier.id)
+        .bind(dossier.decision.map(|x| x.as_str()))
+        .bind(&dossier.decision_texte)
+        .bind(dossier.points_retires)
+        .bind(dossier.decided_at)
+        .bind(dossier.decided_by_user_id)
+        .execute(&mut *tx)
+        .await?;
+        sqlx::query("UPDATE ent_vs_commission SET statut = $3 WHERE etablissement_id = $1 AND id = $2")
+            .bind(tenue.etablissement_id)
+            .bind(tenue.id)
+            .bind(tenue.statut.as_str())
+            .execute(&mut *tx)
             .await?;
+        tx.publier(MetierEventDraft {
+            etablissement_id: dossier.etablissement_id,
+            type_name: types::VS_COMMISSION_DECISION.to_string(),
+            aggregate: AggregateKind::Commission,
+            aggregate_id: dossier.id,
+            eleve_id: Some(dossier.eleve_id),
+            payload: json!({
+                "decision": cmd.decision.as_str(),
+                "points_retires": dossier.points_retires,
+            }),
+            actor_user_id: Some(actor.to_string()),
+        })
+        .await?;
+        tx.commit().await?;
         Ok(dossier)
     }
 
@@ -12893,25 +12936,47 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
             .ok_or(DomainError::NotFound)?;
         let actor = cmd.actor_user_id;
         let cancelled = plan_annuler_sanction(&current, cmd)?;
-        self.sanctions
-            .mark_sanction_annulee(cancelled.etablissement_id, cancelled.id, actor)
-            .await?;
+        // Socle 13, lot D1 (DV-15) : annulation, événement et journal dans la même transaction.
+        let mut tx = crate::tenant_tx::TenantTx::begin(self.pool(), cancelled.etablissement_id).await?;
+        let res = sqlx::query(
+            "UPDATE ent_sanction SET statut = 'annulee', annulee_par_user_id = $3, annulee_at = now()
+              WHERE etablissement_id = $1 AND id = $2 AND statut <> 'annulee'",
+        )
+        .bind(cancelled.etablissement_id)
+        .bind(cancelled.id)
+        .bind(actor)
+        .execute(&mut *tx)
+        .await?;
+        if res.rows_affected() == 0 {
+            return Err(DomainError::NotFound.into());
+        }
+        tx.publier(MetierEventDraft {
+            etablissement_id: cancelled.etablissement_id,
+            type_name: types::ELEVE_SANCTION_ANNULEE.to_string(),
+            aggregate: AggregateKind::Sanction,
+            aggregate_id: cancelled.id,
+            eleve_id: Some(cancelled.eleve_id),
+            payload: json!({ "statut": "annulee" }),
+            actor_user_id: Some(actor.to_string()),
+        })
+        .await?;
+        crate::discipline_d1::journaliser(
+            &mut tx,
+            cancelled.etablissement_id,
+            "sanction",
+            cancelled.id,
+            "annulee",
+            Some(actor),
+            ent_discipline::Origine::Ecran,
+            None,
+        )
+        .await?;
+        tx.commit().await?;
         let saved = self
             .sanctions
             .get_sanction(cancelled.etablissement_id, cancelled.id)
             .await?
             .ok_or(DomainError::NotFound)?;
-        self.events
-            .publish(MetierEventDraft {
-                etablissement_id: saved.etablissement_id,
-                type_name: types::ELEVE_SANCTION_ANNULEE.to_string(),
-                aggregate: AggregateKind::Sanction,
-                aggregate_id: saved.id,
-                eleve_id: Some(saved.eleve_id),
-                payload: json!({ "statut": saved.statut.as_str() }),
-                actor_user_id: Some(actor.to_string()),
-            })
-            .await?;
         Ok(saved)
     }
 
@@ -14058,13 +14123,18 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
         role: &str,
         cmd: CreerAlerteCpe,
     ) -> Result<AlerteCpe, EntDbError> {
-        if !Self::role_can_gerer_alertes_cpe(role) {
+        // Socle 13, lot D1 (DV-23) : action `discipline.alertes.lire` sur l'élève (D-017), pas le rôle.
+        if !Role::parse(role).is_some_and(|r| r.is_staff()) {
             return Err(EntDbError::Forbidden);
         }
-        self.eleves
-            .get(cmd.etablissement_id, cmd.eleve_id)
-            .await?
-            .ok_or(DomainError::NotFound)?;
+        self.exiger_action_eleve(
+            cmd.etablissement_id,
+            cmd.actor_user_id,
+            role,
+            Action::DisciplineAlertesLire,
+            cmd.eleve_id,
+        )
+        .await?;
         let planned = plan_creer_alerte_cpe(cmd)?;
         self.alertes_cpe.insert(&planned).await?;
         self.events
@@ -14109,7 +14179,7 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
         actor_user_id: Uuid,
         note: String,
     ) -> Result<AlerteCpe, EntDbError> {
-        if !Self::role_can_gerer_alertes_cpe(role) {
+        if !Role::parse(role).is_some_and(|r| r.is_staff()) {
             return Err(EntDbError::Forbidden);
         }
         let current = self
@@ -14117,6 +14187,15 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
             .get(etablissement_id, alerte_id)
             .await?
             .ok_or(DomainError::NotFound)?;
+        // DV-23 : action sur l'élève de l'alerte.
+        self.exiger_action_eleve(
+            etablissement_id,
+            actor_user_id,
+            role,
+            Action::DisciplineAlertesLire,
+            current.eleve_id,
+        )
+        .await?;
         let closed = plan_clore_alerte_cpe(current, etablissement_id, actor_user_id, note)?;
         self.alertes_cpe.update_cloture(&closed).await?;
         self.events

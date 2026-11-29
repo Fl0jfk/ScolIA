@@ -149,6 +149,17 @@ pub enum Action {
     DisciplineCommissionGerer,
     /// Socle 13, lot D0 (DV-09) : lire les alertes CPE d'un élève. Jamais comptabilité, infirmerie, psychologue.
     DisciplineAlertesLire,
+    // ── Socle 13, lot D1 : brique discipline (`13_DISCIPLINE.md` §21.1) ──
+    /// Paramétrer la discipline : profil de procédure, catégories de faits, référentiels (DIS-100, DIS-101 ; DV-23).
+    DisciplineParametrer,
+    /// Faire une observation (positive ou négative) sur un élève (DIS-120).
+    DisciplineObserver,
+    /// Traiter les incidents : file, prise en charge, personnes et rôles, suites par élève, textes famille, clôture.
+    DisciplineIncidentsTraiter,
+    /// Lire les incidents d'un élève (faits internes) ; le professeur, ses seules saisies (R-DS27).
+    DisciplineIncidentsLire,
+    /// Lire les procédures disciplinaires d'un élève sans les conduire (CPE en lecture, DV-13).
+    DisciplineProceduresLire,
     /// Consulter le journal d'audit de l'établissement (dont les consultations sensibles).
     AuditLire,
     // ── R2 (D-017) : domaines de gestion — actions d'établissement entier ──
@@ -702,7 +713,7 @@ pub enum Portee {
 }
 
 impl Action {
-    pub const TOUTES: [Action; 288] = [
+    pub const TOUTES: [Action; 293] = [
         Action::NotesLire,
         Action::NotesSaisir,
         Action::CompetencesEvaluer,
@@ -1015,6 +1026,12 @@ impl Action {
             // Socle 13, lot D0 (commission sans sanction, alertes CPE).
         Action::DisciplineCommissionGerer,
         Action::DisciplineAlertesLire,
+        // Socle 13, lot D1 (brique discipline).
+        Action::DisciplineParametrer,
+        Action::DisciplineObserver,
+        Action::DisciplineIncidentsTraiter,
+        Action::DisciplineIncidentsLire,
+        Action::DisciplineProceduresLire,
     ];
 
     pub fn code(self) -> &'static str {
@@ -1084,6 +1101,11 @@ impl Action {
             Self::IncidentsDeclarer => "incidents.declarer",
             Self::DisciplineCommissionGerer => "discipline.commission.gerer",
             Self::DisciplineAlertesLire => "discipline.alertes.lire",
+            Self::DisciplineParametrer => "discipline.parametrer",
+            Self::DisciplineObserver => "discipline.observer",
+            Self::DisciplineIncidentsTraiter => "discipline.incidents.traiter",
+            Self::DisciplineIncidentsLire => "discipline.incidents.lire",
+            Self::DisciplineProceduresLire => "discipline.procedures.lire",
             Self::AuditLire => "audit.lire",
             Self::FacturationGerer => "facturation.gerer",
             Self::FacturationLire => "facturation.lire",
@@ -1378,6 +1400,11 @@ impl Action {
             Self::IncidentsDeclarer => "Déclarer des incidents de vie scolaire",
             Self::DisciplineCommissionGerer => "Tenir les commissions de vie scolaire (sans sanction)",
             Self::DisciplineAlertesLire => "Lire les alertes CPE d'un élève",
+            Self::DisciplineParametrer => "Paramétrer la discipline (profil de procédure, catégories de faits)",
+            Self::DisciplineObserver => "Faire des observations sur les élèves",
+            Self::DisciplineIncidentsTraiter => "Traiter les incidents (prise en charge, suites, textes pour les familles)",
+            Self::DisciplineIncidentsLire => "Lire les incidents des élèves",
+            Self::DisciplineProceduresLire => "Lire les procédures disciplinaires sans les conduire",
             Self::AuditLire => "Consulter le journal d'audit et des consultations sensibles",
             Self::FacturationGerer => "Facturation : créer, émettre, encaisser",
             Self::FacturationLire => "Facturation : consulter sans émettre",
@@ -1656,6 +1683,10 @@ impl Action {
     /// n'acceptent que l'établissement entier (garde-fou 4).
     pub fn portees_admises(self) -> &'static [Portee] {
         match self {
+            // Socle 13, lot D1 : paramétrage, traitement et lecture des procédures, établissement entier.
+            Self::DisciplineParametrer | Self::DisciplineIncidentsTraiter | Self::DisciplineProceduresLire => {
+                &[Portee::Etablissement]
+            }
             Self::RolesGerer
             | Self::SecuritePolitique
             | Self::AuditLire
@@ -2122,6 +2153,9 @@ pub fn modele_par_defaut(role: Role) -> Vec<(Action, Portee)> {
         if role.can_declarer_incident() {
             d.push((IncidentsDeclarer, Portee::MesClasses));
         }
+        // Socle 13, lot D1 : observations et lecture de ses saisies sur les élèves de ses cours (R-DS20, R-DS27).
+        d.push((DisciplineObserver, Portee::MesClasses));
+        d.push((DisciplineIncidentsLire, Portee::MesClasses));
         // R2 : le professeur tient les conseils de classe (contrôle d'établissement).
         d.push(etab(ConseilsGerer));
         // A1 : désignation, moyens de joindre et remise des élèves qu'il suit (sorties, voyages).
@@ -2247,6 +2281,20 @@ pub fn modele_par_defaut(role: Role) -> Vec<(Action, Portee)> {
     // Contre-revue M1 (D-069, choix prudent) : le secrétariat ne lit plus les alertes CPE.
     if matches!(role, Role::Admin | Role::Direction | Role::Cpe) {
         d.push(etab(DisciplineAlertesLire));
+    }
+    // Socle 13, lot D1 (§21.1) : la vie scolaire et la direction observent, traitent, lisent les incidents et
+    // paramètrent ; le CPE lit les procédures sans les conduire (DV-13). Ni secrétariat, ni comptabilité, ni
+    // infirmerie, ni psychologue (§21.2).
+    if matches!(role, Role::Admin | Role::Direction | Role::Cpe) {
+        for a in [
+            DisciplineParametrer,
+            DisciplineObserver,
+            DisciplineIncidentsTraiter,
+            DisciplineIncidentsLire,
+            DisciplineProceduresLire,
+        ] {
+            d.push(etab(a));
+        }
     }
     if role.can_declarer_incident() {
         d.push(etab(IncidentsDeclarer));
@@ -4321,8 +4369,10 @@ mod f1_droits_fins {
         // Les 16 nouveaux suivent le catalogue historique (repéré par position) ; les 2 droits du socle 42 (lot V2a,
         // `voyages.argent` et `voyages.remise`) puis les 2 du socle 20 (lot C8, `cahier.acces_inspection` et
         // `cahier.exporter`) sont ajoutés après eux.
-        // Socle 13, lot D0 : deux droits de la discipline ajoutés en fin de catalogue après eux.
-        let fin = Action::TOUTES.len();
+        // Socle 13, lot D0 : deux droits de la discipline ajoutés en fin de catalogue après eux ; puis cinq du lot D1.
+        let fin = Action::TOUTES.len() - 5;
+        assert_eq!(Action::TOUTES[fin], Action::DisciplineParametrer);
+        assert_eq!(Action::TOUTES[fin + 4], Action::DisciplineProceduresLire);
         assert_eq!(Action::TOUTES[fin - 2], Action::DisciplineCommissionGerer);
         assert_eq!(Action::TOUTES[fin - 1], Action::DisciplineAlertesLire);
         let n = fin - 2;

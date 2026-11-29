@@ -727,6 +727,10 @@ pub enum AggregateKind {
     /// Espace de travail du socle 32 (lots ET0–ET1) : création, membres, éléments, versions, corbeille, partages.
     /// Charge utile : identifiants et codes seulement, jamais un nom de fichier ni de dossier (E14).
     Espace,
+    /// Brique discipline du socle 13 (lot D1) : observations, incidents, impliqués, suites, textes famille, et
+    /// désormais punitions et procédures de la génération S2-4 (DV-20 : elles ne réutilisent plus `Sanction`).
+    /// Charge utile : identifiants et codes seulement (E14).
+    Discipline,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

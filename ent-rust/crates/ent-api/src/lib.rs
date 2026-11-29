@@ -74,6 +74,7 @@ mod demandes;
 mod portail;
 mod assiduite;
 mod assiduite_familles;
+mod discipline;
 mod espaces;
 mod assiduite_tableau;
 mod assiduite_verification;

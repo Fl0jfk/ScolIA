@@ -882,6 +882,8 @@ pub fn router() -> Router<AppState> {
     let r = r.merge(crate::vie_scolaire::routes());
     let r = r.merge(crate::assiduite::routes());
     let r = r.merge(crate::assiduite_familles::routes());
+    // Socle 13, lot D1 : brique discipline (incidents à plusieurs personnes, file, retour au déclarant).
+    let r = r.merge(crate::discipline::routes());
     let r = r.merge(crate::espaces::routes());
     let r = r.merge(crate::assiduite_verification::routes());
     let r = r.merge(crate::assiduite_tableau::routes());
@@ -4811,7 +4813,7 @@ async fn creer_incident_type(
     session: EntSession,
     Json(body): Json<CreerReferentielVsBody>,
 ) -> Result<(StatusCode, Json<ReferentielVsDto>), (StatusCode, String)> {
-    session.require_manage_vs_referentiels()?;
+    // Socle 13, lot D1 (DV-23) : `ent-db` exige l'action `discipline.parametrer` (plus de contrôle par rôle ici).
     let t = state
         .ent
         .creer_incident_type_for_actor(
@@ -4848,7 +4850,7 @@ async fn creer_sanction_type(
     session: EntSession,
     Json(body): Json<CreerReferentielVsBody>,
 ) -> Result<(StatusCode, Json<ReferentielVsDto>), (StatusCode, String)> {
-    session.require_manage_vs_referentiels()?;
+    // Socle 13, lot D1 (DV-23) : `ent-db` exige l'action `discipline.parametrer` (plus de contrôle par rôle ici).
     let t = state
         .ent
         .creer_sanction_type_for_actor(
@@ -4885,7 +4887,7 @@ async fn creer_sanction_motif(
     session: EntSession,
     Json(body): Json<CreerReferentielVsBody>,
 ) -> Result<(StatusCode, Json<ReferentielVsDto>), (StatusCode, String)> {
-    session.require_manage_vs_referentiels()?;
+    // Socle 13, lot D1 (DV-23) : `ent-db` exige l'action `discipline.parametrer` (plus de contrôle par rôle ici).
     let m = state
         .ent
         .creer_sanction_motif_for_actor(

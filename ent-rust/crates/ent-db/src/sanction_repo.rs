@@ -286,33 +286,6 @@ impl PgSanctionRepo {
         Ok(rows.into_iter().map(TypeRow::into_sanction_motif).collect())
     }
 
-    pub async fn upsert_incident(&self, i: &Incident) -> Result<(), DomainError> {
-        let mut tx = TenantTx::begin(&self.pool, i.etablissement_id).await.map_err(map_sqlx)?;
-        sqlx::query(
-            r#"
-            INSERT INTO ent_incident (
-                id, etablissement_id, eleve_id, type_id, jour, description,
-                created_by_user_id, created_at
-            ) VALUES ($1,$2,$3,$4,$5,$6,$7, now())
-            ON CONFLICT (id) DO UPDATE SET
-                description = EXCLUDED.description
-            WHERE ent_incident.etablissement_id = EXCLUDED.etablissement_id
-            "#,
-        )
-        .bind(i.id)
-        .bind(i.etablissement_id)
-        .bind(i.eleve_id)
-        .bind(i.type_id)
-        .bind(i.jour)
-        .bind(&i.description)
-        .bind(i.created_by_user_id)
-        .execute(&mut *tx)
-        .await
-        .map_err(map_sqlx)?;
-        tx.commit().await.map_err(map_sqlx)?;
-        Ok(())
-    }
-
     pub async fn get_incident(
         &self,
         etablissement_id: Uuid,
@@ -377,6 +350,8 @@ impl PgSanctionRepo {
         Ok(rows.into_iter().map(IncidentRow::into_incident).collect())
     }
 
+    /// Socle 13, lot D1 (DV-16) : insertion seule ; une sanction ne s'écrase plus (annulation et effacement ont
+    /// leurs propres commandes, historisées).
     pub async fn upsert_sanction(&self, s: &Sanction) -> Result<(), DomainError> {
         let mut tx = TenantTx::begin(&self.pool, s.etablissement_id).await.map_err(map_sqlx)?;
         sqlx::query(
@@ -385,13 +360,6 @@ impl PgSanctionRepo {
                 id, etablissement_id, eleve_id, type_id, motif_id, incident_id,
                 jour, duree_minutes, note, statut, created_by_user_id, created_at
             ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11, now())
-            ON CONFLICT (id) DO UPDATE SET
-                motif_id = EXCLUDED.motif_id,
-                incident_id = EXCLUDED.incident_id,
-                duree_minutes = EXCLUDED.duree_minutes,
-                note = EXCLUDED.note,
-                statut = EXCLUDED.statut
-            WHERE ent_sanction.etablissement_id = EXCLUDED.etablissement_id
             "#,
         )
         .bind(s.id)
@@ -408,35 +376,6 @@ impl PgSanctionRepo {
         .execute(&mut *tx)
         .await
         .map_err(map_sqlx)?;
-        tx.commit().await.map_err(map_sqlx)?;
-        Ok(())
-    }
-
-    pub async fn mark_sanction_annulee(
-        &self,
-        etablissement_id: Uuid,
-        sanction_id: Uuid,
-        actor_user_id: Uuid,
-    ) -> Result<(), DomainError> {
-        let mut tx = TenantTx::begin(&self.pool, etablissement_id).await.map_err(map_sqlx)?;
-        let res = sqlx::query(
-            r#"
-            UPDATE ent_sanction
-            SET statut = 'annulee',
-                annulee_par_user_id = $3,
-                annulee_at = now()
-            WHERE etablissement_id = $1 AND id = $2 AND statut <> 'annulee'
-            "#,
-        )
-        .bind(etablissement_id)
-        .bind(sanction_id)
-        .bind(actor_user_id)
-        .execute(&mut *tx)
-        .await
-        .map_err(map_sqlx)?;
-        if res.rows_affected() == 0 {
-            return Err(DomainError::NotFound);
-        }
         tx.commit().await.map_err(map_sqlx)?;
         Ok(())
     }
@@ -541,27 +480,6 @@ impl PgSanctionRepo {
         Ok(row.and_then(CommissionRow::into_commission))
     }
 
-    pub async fn update_commission_statut(
-        &self,
-        c: &CommissionVs,
-    ) -> Result<(), DomainError> {
-        let mut tx = TenantTx::begin(&self.pool, c.etablissement_id).await.map_err(map_sqlx)?;
-        sqlx::query(
-            r#"
-            UPDATE ent_vs_commission SET statut = $3
-            WHERE etablissement_id = $1 AND id = $2
-            "#,
-        )
-        .bind(c.etablissement_id)
-        .bind(c.id)
-        .bind(c.statut.as_str())
-        .execute(&mut *tx)
-        .await
-        .map_err(map_sqlx)?;
-        tx.commit().await.map_err(map_sqlx)?;
-        Ok(())
-    }
-
     pub async fn list_commissions_jour(
         &self,
         etablissement_id: Uuid,
@@ -650,36 +568,6 @@ impl PgSanctionRepo {
         .map_err(map_sqlx)?;
         tx.commit().await.map_err(map_sqlx)?;
         Ok(row.and_then(DossierRow::into_dossier))
-    }
-
-    pub async fn update_commission_dossier(
-        &self,
-        d: &CommissionDossier,
-    ) -> Result<(), DomainError> {
-        let mut tx = TenantTx::begin(&self.pool, d.etablissement_id).await.map_err(map_sqlx)?;
-        sqlx::query(
-            r#"
-            UPDATE ent_vs_commission_dossier SET
-                decision = $3,
-                decision_texte = $4,
-                points_retires = $5,
-                decided_at = $6,
-                decided_by_user_id = $7
-            WHERE etablissement_id = $1 AND id = $2
-            "#,
-        )
-        .bind(d.etablissement_id)
-        .bind(d.id)
-        .bind(d.decision.map(|x| x.as_str()))
-        .bind(&d.decision_texte)
-        .bind(d.points_retires)
-        .bind(d.decided_at)
-        .bind(d.decided_by_user_id)
-        .execute(&mut *tx)
-        .await
-        .map_err(map_sqlx)?;
-        tx.commit().await.map_err(map_sqlx)?;
-        Ok(())
     }
 
     pub async fn list_dossiers_commission(

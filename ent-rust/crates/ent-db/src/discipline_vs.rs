@@ -319,17 +319,22 @@ impl PgEnt {
         tx.publier(MetierEventDraft {
             etablissement_id: etab,
             type_name: types_vs::PUNITION_DONNEE.to_string(),
-            // Agrégat réutilisé (pas de variante dédiée tant que l'enum est partagé).
-            aggregate: AggregateKind::Sanction,
+            // Socle 13, lot D1 (DV-20) : agrégat propre à la discipline ; la punition est connue de la famille.
+            aggregate: AggregateKind::Discipline,
             aggregate_id: id,
             eleve_id: Some(cmd.eleve_id),
             payload: json!({
                 "type_id": cmd.type_id,
                 "jour": cmd.jour.to_string(),
                 "echeance": cmd.echeance.map(|d| d.to_string()),
+                "famille": true,
             }),
             actor_user_id: Some(acteur.to_string()),
         })
+        .await?;
+        crate::discipline_d1::journaliser(
+            &mut tx, etab, "punition", id, "donnee", Some(acteur), ent_discipline::Origine::Ecran, None,
+        )
         .await?;
         let p = sqlx::query_as::<_, Punition>(&format!(
             "SELECT {COLONNES_PUNITION} FROM ent_punition WHERE etablissement_id = $1 AND id = $2"
@@ -620,12 +625,18 @@ impl PgEnt {
         tx.publier(MetierEventDraft {
             etablissement_id: etab,
             type_name: types_vs::PROCEDURE_ENGAGEE.to_string(),
-            aggregate: AggregateKind::Sanction,
+            // DV-20 : agrégat discipline ; l'engagement n'entre pas dans la chronologie de la famille avant
+            // l'information formelle (`informe_le`, vue des procédures).
+            aggregate: AggregateKind::Discipline,
             aggregate_id: id,
             eleve_id: Some(cmd.eleve_id),
-            payload: json!({ "instance": cmd.instance }),
+            payload: json!({ "instance": cmd.instance, "famille": false }),
             actor_user_id: Some(acteur.to_string()),
         })
+        .await?;
+        crate::discipline_d1::journaliser(
+            &mut tx, etab, "procedure", id, "engagee", Some(acteur), ent_discipline::Origine::Ecran, None,
+        )
         .await?;
         let p = self.lire_procedure_tx(&mut tx, etab, id).await?;
         tx.commit().await.map_err(db)?;
@@ -819,12 +830,17 @@ impl PgEnt {
         tx.publier(MetierEventDraft {
             etablissement_id,
             type_name: type_evt.to_string(),
-            aggregate: AggregateKind::Sanction,
+            aggregate: AggregateKind::Discipline,
             aggregate_id: procedure_id,
             eleve_id: Some(p.eleve_id),
-            payload: json!({ "instance": p.instance }),
+            payload: json!({ "instance": p.instance, "famille": true }),
             actor_user_id: Some(acteur.to_string()),
         })
+        .await?;
+        crate::discipline_d1::journaliser(
+            &mut tx, etablissement_id, "procedure", procedure_id, "decidee", Some(acteur),
+            ent_discipline::Origine::Ecran, None,
+        )
         .await?;
         let p = self.lire_procedure_tx(&mut tx, etablissement_id, procedure_id).await?;
         tx.commit().await.map_err(db)?;
@@ -869,8 +885,14 @@ impl PgEnt {
         role: &str,
         eleve_id: Uuid,
     ) -> Result<Vec<ProcedureDisciplinaire>, EntDbError> {
-        self.exiger_action_eleve(etablissement_id, acteur, role, Action::DisciplineGerer, eleve_id)
-            .await?;
+        // Socle 13, lot D1 (DV-13) : la CPE suit les procédures en lecture (`discipline.procedures.lire`).
+        if !self
+            .autoriser_eleve(etablissement_id, acteur, role, Action::DisciplineGerer, eleve_id)
+            .await?
+        {
+            self.exiger_action_eleve(etablissement_id, acteur, role, Action::DisciplineProceduresLire, eleve_id)
+                .await?;
+        }
         sqlx::query_as::<_, ProcedureDisciplinaire>(&format!(
             "SELECT {COLONNES_PROCEDURE} FROM ent_procedure_disciplinaire
               WHERE etablissement_id = $1 AND eleve_id = $2 ORDER BY engagee_le DESC"

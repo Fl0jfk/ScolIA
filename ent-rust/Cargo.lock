@@ -518,6 +518,7 @@ dependencies = [
  "domain-eleve",
  "ent-auth",
  "ent-db",
+ "ent-discipline",
  "ent-obs",
  "ent-oidc",
  "ent-sms",
@@ -585,6 +586,7 @@ dependencies = [
  "ent-auth",
  "ent-bank",
  "ent-brain",
+ "ent-discipline",
  "ent-events",
  "ent-mail",
  "ent-object",
@@ -604,6 +606,15 @@ dependencies = [
  "url",
  "uuid",
  "webauthn-authenticator-rs",
+]
+
+[[package]]
+name = "ent-discipline"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "serde",
+ "uuid",
 ]
 
 [[package]]
