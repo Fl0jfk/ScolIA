@@ -103,9 +103,11 @@ CREATE TABLE IF NOT EXISTS public.ent_san_mouvement (
         AND (origine = 'envoye' OR arrivee_le IS NOT NULL)
         AND (envoye_le IS NULL OR arrivee_le IS NULL OR arrivee_le >= envoye_le - interval '5 minutes')),
     CONSTRAINT ent_san_mouvement_issue_chk CHECK ((issue IS NULL) = (issue_le IS NULL)
-        AND (issue IS NULL) = (issue_saisie_le IS NULL) AND (issue IS NULL) = (issue_par IS NULL)
-        AND ((issue = 'non_arrive') = (issue IS NOT NULL AND arrivee_le IS NULL))
-        AND (issue_le IS NULL OR arrivee_le IS NULL OR issue_le >= arrivee_le)),
+        AND (issue IS NULL) = (issue_saisie_le IS NULL)
+        -- Auteur de l'issue obligatoire, sauf « jamais arrivé » posé par la péremption d'un envoi d'un jour passé.
+        AND (issue IS NOT NULL OR issue_par IS NULL) AND (issue_par IS NOT NULL OR issue IS NULL OR issue = 'non_arrive')
+        AND ((issue = 'non_arrive') = (issue IS NOT NULL AND arrivee_le IS NULL))),
+        -- L'ordre arrivée → issue se vérifie au service sur les heures EFFECTIVES (corrections comprises), pas ici.
     CONSTRAINT ent_san_mouvement_secours_chk CHECK ((secours_numero IS NULL) = (secours_appel_le IS NULL)
         AND (secours_numero IS NULL OR issue = 'secours') AND (issue IS DISTINCT FROM 'secours' OR secours_numero IS NOT NULL)
         AND (secours_arrivee_le IS NULL OR (secours_appel_le IS NOT NULL AND secours_arrivee_le >= secours_appel_le))),

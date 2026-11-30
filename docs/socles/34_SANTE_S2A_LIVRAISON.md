@@ -70,3 +70,20 @@ En N-1, l'infirmerie tient un **registre des mouvements et urgences** sans motif
 2. **S2c** (6412) : consignes v2, fiche d'urgence v2, protocoles, trousses.
 3. **MIG-7** : reprise des passages hérités (`ent_infirmerie_passage`) dans le registre et vues de compatibilité ; l'UI historique continue d'écrire l'ancienne table.
 4. Urgence en classe (SAN-308), déclaration d'accident (SAN-137), événements de l'outbox (`sante.arrivee`, `sante.issue`…), écrans Leptos et mobile.
+
+## Contre-revue indépendante (2026-11-30)
+
+Relecture indépendante ciblée sécurité et correction, sans accès au raisonnement de l'auteur. Aucun contournement d'autorisation, aucune fuite inter-établissement, aucun trou du journal d'accès. Constats et suites :
+
+| # | Constat | Suite |
+|---|---|---|
+| 1 | « Mes envois » révélait le retour en classe (et son heure) d'un mouvement **confidentiel** (R-S50). | **Corrigé** : statut « pris en charge », aucune heure. Test `s2a_contre_revue_…`. |
+| 2 | Un envoi jamais clos bloquait l'élève, y compris les **premiers secours** quand l'infirmerie est fermée. | **Corrigé** : un envoi d'un jour passé, jamais arrivé, est clos « jamais arrivé » par le système (sans auteur, à l'heure de l'envoi) avant tout nouvel envoi ou premiers secours. La contrainte d'issue admet l'auteur vide pour ce seul cas. Un mouvement **arrivé** n'est jamais clos d'office. Testé. |
+| 3 | Issue saisie entre l'arrivée corrigée et l'arrivée brute : la contrainte SQL (colonne brute) échouait. | **Corrigé** : l'ordre arrivée → issue se vérifie au service sur les heures effectives ; la clause brute est retirée de 6410 (non versée). Testé. |
+| 4 | Export d'inspection tronqué en silence à 5 000 lignes. | **Corrigé** : au-delà, refus « réduisez la période » (registre et export). |
+| 5 | La situation neutre d'un mouvement confidentiel portait un lien vers le mouvement et l'auteur. | **Corrigé** : ni `origine_ref_*` ni `cree_par` pour « autre activité ». Testé. |
+| 6 | Neutralisation CSV sans la tabulation en tête. | **Corrigé** (`\t`, `＝`). |
+| 7 | Traces « mouvements » de la vie scolaire, de la file et de « mes envois » sans élève. | **Assumé en N-1** (lecture de listes du jour, sans motif) ; à revoir avec le DPO. |
+| 8 | Registre filtré sur l'heure brute, pas corrigée. | **Assumé** : le registre range un mouvement au jour de sa saisie d'origine ; la correction reste visible sur la ligne. |
+| 9 | Commentaire : les premiers secours publiaient une situation à l'appel. | **Commentaire corrigé** : ils sont clos à la saisie, aucune situation. |
+| 10 | Tests sensibles à l'heure réelle ; pas de test « professeur hors de ses classes ». | En file (le contrôle de portée est vérifié dans le code par la contre-revue). |

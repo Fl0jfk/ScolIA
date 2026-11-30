@@ -219,10 +219,13 @@ async fn s2a_confidentiel_secours_depart_et_corrections() {
     // Mouvement confidentiel (R-S50) : situation neutre, absent de la vue de la vie scolaire.
     let c = ent.sante_arrivee_for_actor(etab, inf, INF, Arrivee { confidentiel: true, ..arrivee(lea) }).await.unwrap();
     assert!(c.confidentiel);
-    let lieu: Option<String> = sqlx::query_scalar(
-        "SELECT lieu_code FROM ent_asd_situation WHERE etablissement_id = $1 AND origine_ref_id = $2")
-        .bind(etab).bind(c.id).fetch_optional(ent.pool_verif()).await.unwrap();
+    let (lieu, ref_id, auteur): (Option<String>, Option<Uuid>, Option<Uuid>) = sqlx::query_as(
+        "SELECT s.lieu_code, s.origine_ref_id, s.cree_par FROM ent_asd_situation s
+           JOIN ent_san_mouvement m ON m.etablissement_id = s.etablissement_id AND m.situation_id = s.id
+          WHERE m.etablissement_id = $1 AND m.id = $2")
+        .bind(etab).bind(c.id).fetch_one(ent.pool_verif()).await.unwrap();
     assert_eq!(lieu.as_deref(), Some("autre_activite"), "aucun lieu publié");
+    assert_eq!((ref_id, auteur), (None, None), "ni lien vers le mouvement ni auteur sur la situation neutre");
     assert_eq!(crate::assiduite_as2::libelle_court("localisation", Some("autre_activite")), "autre activité");
     let vs = ent.sante_vie_scolaire_for_actor(etab, cpe.0, cpe.1).await.unwrap();
     assert!(!vs.presents.iter().any(|x| x.eleve_id == lea));
@@ -321,4 +324,49 @@ async fn s2a_registre_export_et_traces() {
         assert!(n >= 1, "trace {cat} absente");
     }
     assert_eq!(Role::parse(INF), Some(Role::Infirmerie));
+}
+
+/// Contre-revue S2a : billet confidentiel, envoi oublié d'un jour passé, correction d'arrivée vers le passé.
+#[tokio::test]
+async fn s2a_contre_revue_confidentiel_peremption_correction() {
+    let Some((ent, cast)) = labo().await else { return eprintln!("skip: ENT_DATABASE_URL") };
+    let etab = cast.etablissement_id;
+    let (cpe, prof) = ((cast.cpe.user_id, "cpe"), (cast.prof.user_id, "prof"));
+    let (lea, tom) = (cast.eleve_lea_id, cast.eleve_tom_id);
+    let inf = n1_avec_infirmiere(&ent, &cast).await;
+
+    // Constat 1 : l'envoyeur d'un élève reçu en confidentiel ne lit que « pris en charge », sans heure de retour.
+    let env = ent.sante_envoyer_for_actor(etab, prof.0, prof.1, Envoyer { eleve_id: lea, urgent: false }).await.unwrap();
+    let c = ent.sante_arrivee_for_actor(etab, inf, INF, Arrivee { confidentiel: true, ..arrivee(lea) }).await.unwrap();
+    assert_eq!(c.id, env.mouvement_id);
+    ent.sante_issue_for_actor(etab, inf, INF, c.id, issue("retour_classe")).await.unwrap();
+    let s = ent.sante_mes_envois_for_actor(etab, prof.0, prof.1).await.unwrap();
+    let s = s.iter().find(|x| x.mouvement_id == c.id).unwrap();
+    assert_eq!((s.statut.as_str(), s.retour_le), ("pris_en_charge", None));
+
+    // Constat 2 : un envoi d'avant-hier jamais arrivé ne bloque plus l'élève ; il est clos « jamais arrivé », sans auteur.
+    let vieux = Uuid::new_v4();
+    sqlx::query("INSERT INTO ent_san_mouvement (id, etablissement_id, eleve_id, origine, envoye_par, envoye_le)
+                 VALUES ($1, $2, $3, 'envoye', $4, now() - interval '2 days')")
+        .bind(vieux).bind(etab).bind(tom).bind(cpe.0).execute(ent.pool_verif()).await.unwrap();
+    let nouveau = ent.sante_envoyer_for_actor(etab, cpe.0, cpe.1, Envoyer { eleve_id: tom, urgent: false }).await.unwrap();
+    assert_ne!(nouveau.mouvement_id, vieux);
+    let (iss, par): (Option<String>, Option<Uuid>) =
+        sqlx::query_as("SELECT issue, issue_par FROM ent_san_mouvement WHERE id = $1")
+            .bind(vieux).fetch_one(ent.pool_verif()).await.unwrap();
+    assert_eq!((iss.as_deref(), par), (Some("non_arrive"), None));
+
+    // Constat 3 : arrivée corrigée vers le passé, puis issue entre l'heure corrigée et l'heure brute : admise.
+    let a = ent.sante_arrivee_for_actor(etab, inf, INF,
+        Arrivee { arrivee_le: Some(Utc::now() - Duration::minutes(30)), ..arrivee(lea) }).await.unwrap();
+    assert!(sqlx::query("UPDATE ent_san_mouvement SET issue = 'retour_classe', issue_le = now(), issue_saisie_le = now()
+                         WHERE id = $1")
+        .bind(a.id).execute(ent.pool_verif()).await.is_err(), "une issue d'un élève arrivé a toujours un auteur");
+    let corrigee = a.arrivee_le.unwrap() - Duration::minutes(20);
+    ent.sante_corriger_mouvement_for_actor(etab, inf, INF, a.id,
+        Correction { champ: "arrivee_le".into(), valeur: Some(corrigee), motif: "arrivée notée vingt minutes trop tard".into() })
+        .await.unwrap();
+    let fin = ent.sante_issue_for_actor(etab, inf, INF, a.id,
+        Issue { issue_le: Some(corrigee + Duration::minutes(10)), ..issue("retour_classe") }).await.unwrap();
+    assert_eq!(fin.issue.as_deref(), Some("retour_classe"));
 }

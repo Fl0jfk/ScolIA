@@ -125,7 +125,7 @@ pub mod regles {
     /// Champ CSV (séparateur « ; ») : guillemets doublés, et neutralisation des formules de tableur.
     pub fn champ_csv(v: &str) -> String {
         let v = v.replace(['\r', '\n'], " ");
-        let v = if v.starts_with(['=', '+', '-', '@']) { format!("'{v}") } else { v };
+        let v = if v.starts_with(['=', '+', '-', '@', '\t', '\u{FF1D}']) { format!("'{v}") } else { v };
         if v.contains([';', '"']) {
             format!("\"{}\"", v.replace('"', "\"\""))
         } else {
@@ -482,16 +482,36 @@ async fn heure_effective(conn: &mut PgConnection, etab: Uuid, id: Uuid, champ: &
     Ok(c.or(origine))
 }
 
+/// Contre-revue S2a (constat 2) : un envoi d'un jour passé où l'élève n'est jamais arrivé est clos « jamais arrivé »
+/// par le système (sans auteur, à l'heure de l'envoi). Sans cela, un envoi oublié bloquerait l'élève, y compris les
+/// premiers secours quand l'infirmerie est fermée. Un mouvement **arrivé** n'est jamais clos d'office.
+async fn perimer_envois(conn: &mut PgConnection, etab: Uuid) -> Result<(), EntDbError> {
+    sqlx::query(&format!(
+        "UPDATE ent_san_mouvement m SET issue = 'non_arrive', issue_le = m.envoye_le, issue_saisie_le = now()
+          WHERE m.etablissement_id = $1 AND m.origine = 'envoye' AND m.arrivee_le IS NULL AND m.issue IS NULL
+            AND m.annule_le IS NULL AND (m.envoye_le AT TIME ZONE {FUSEAU})::date < ent_aujourdhui_etab($1)"
+    ))
+    .bind(etab)
+    .execute(conn)
+    .await
+    .map_err(db)?;
+    Ok(())
+}
+
 /// Publie à l'appel la situation de l'élève (socle 12) : « à l'infirmerie », ou neutre (« autre activité ») pour un
-/// mouvement confidentiel (R-S50), ou « à la vie scolaire » pour des premiers secours. Seulement le jour même.
+/// mouvement confidentiel (R-S50). Seulement le jour même. Les premiers secours n'en publient pas : ils sont clos à la
+/// saisie. Pour un mouvement confidentiel, la situation ne porte ni lien vers le mouvement ni auteur (contre-revue S2a,
+/// constat 5) : un lecteur de l'appel ne peut pas la relier à l'infirmerie.
 async fn publier_situation(conn: &mut PgConnection, etab: Uuid, eleve_id: Uuid, mouvement_id: Uuid, lieu: &str,
                            debut: DateTime<Utc>, acteur: Uuid) -> Result<Option<(Uuid, NaiveDate)>, EntDbError> {
     let id = Uuid::new_v4();
     let jour: Option<NaiveDate> = sqlx::query_scalar(&format!(
         "INSERT INTO ent_asd_situation (id, etablissement_id, eleve_id, nature, debut_jour, debut_heure, fin_jour,
                                         fin_heure, source, origine_ref_type, origine_ref_id, lieu_code, canal, cree_par)
-         SELECT $2, $1, $3, 'localisation', l.t::date, l.t::time, l.t::date, NULL, 'socle', 'ent_san_mouvement', $4,
-                $5, 'systeme', $6
+         SELECT $2, $1, $3, 'localisation', l.t::date, l.t::time, l.t::date, NULL, 'socle',
+                CASE WHEN $5 = 'autre_activite' THEN NULL ELSE 'ent_san_mouvement' END,
+                CASE WHEN $5 = 'autre_activite' THEN NULL ELSE $4 END,
+                $5, 'systeme', CASE WHEN $5 = 'autre_activite' THEN NULL ELSE $6 END
            FROM (SELECT $7::timestamptz AT TIME ZONE {FUSEAU} AS t) l
           WHERE l.t::date = ent_aujourdhui_etab($1)
          ON CONFLICT DO NOTHING
@@ -704,6 +724,7 @@ impl PgEnt {
         if !etat.ouverte {
             return Err(refus(RefusMetier::Conflit, CONSIGNE_FERMEE));
         }
+        perimer_envois(&mut tx, etab).await?;
         let ouvert: bool = sqlx::query_scalar(
             "SELECT EXISTS (SELECT 1 FROM ent_san_mouvement WHERE etablissement_id = $1 AND eleve_id = $2
                               AND issue IS NULL AND annule_le IS NULL)",
@@ -944,6 +965,7 @@ impl PgEnt {
         if ctx == "journee" && etat_infirmerie(&mut tx, etab).await?.ouverte {
             return Err(refus(RefusMetier::Conflit, "L'infirmerie est ouverte : envoyez-y l'élève."));
         }
+        perimer_envois(&mut tx, etab).await?;
         let ouvert: bool = sqlx::query_scalar(
             "SELECT EXISTS (SELECT 1 FROM ent_san_mouvement WHERE etablissement_id = $1 AND eleve_id = $2
                               AND issue IS NULL AND annule_le IS NULL)",
@@ -1168,7 +1190,7 @@ impl PgEnt {
                 AND (COALESCE(m.arrivee_le, m.envoye_le) AT TIME ZONE {FUSEAU})::date BETWEEN $2 AND $3
               ORDER BY COALESCE(m.arrivee_le, m.envoye_le), m.id LIMIT {}",
             colonnes_mouvement(),
-            bornes::REGISTRE_MAX_LIGNES
+            bornes::REGISTRE_MAX_LIGNES + 1
         ))
         .bind(etab)
         .bind(du)
@@ -1178,6 +1200,10 @@ impl PgEnt {
         .await
         .map_err(db)?;
         tx.commit().await.map_err(db)?;
+        // Contre-revue S2a (constat 4) : jamais de registre ni d'export réglementaire tronqué sans le dire.
+        if lignes.len() as i64 > bornes::REGISTRE_MAX_LIGNES {
+            return Err(refus(RefusMetier::Invalide, "Trop de mouvements sur la période : réduisez-la."));
+        }
         Ok((du, au, lignes))
     }
 
@@ -1309,9 +1335,10 @@ impl PgEnt {
             "SELECT m.id AS mouvement_id, m.eleve_id, btrim(e.nom || ' ' || e.prenom) AS eleve_nom, m.envoye_le,
                     CASE WHEN m.arrivee_le IS NULL AND m.issue IS NULL THEN 'en_route'
                          WHEN m.issue = 'non_arrive' THEN 'non_arrive'
+                         WHEN m.confidentiel THEN 'pris_en_charge'
                          WHEN m.issue = 'retour_classe' THEN 'retour_en_classe'
                          ELSE 'pris_en_charge' END AS statut,
-                    CASE WHEN m.issue = 'retour_classe' THEN m.issue_le END AS retour_le
+                    CASE WHEN m.issue = 'retour_classe' AND NOT m.confidentiel THEN m.issue_le END AS retour_le
                FROM ent_san_mouvement m JOIN ent_eleve e ON e.etablissement_id = m.etablissement_id AND e.id = m.eleve_id
               WHERE m.etablissement_id = $1 AND m.envoye_par = $2 AND m.annule_le IS NULL
                 AND (m.envoye_le AT TIME ZONE {FUSEAU})::date = ent_aujourdhui_etab($1)
