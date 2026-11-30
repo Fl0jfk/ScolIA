@@ -1069,7 +1069,10 @@ impl PgEnt {
         let evaluation_id: Uuid = d.try_get("evaluation_id").map_err(db)?;
         let eleve_id: Uuid = d.try_get("eleve_id").map_err(db)?;
         let acces = Self::eva_v3_acces_tx(&mut tx, etab, acteur, cours_id, jour, etab_lecture, corriger).await?;
-        if !(acces.prof_du_cours || corriger) {
+        // Contre-revue M3 (défaut prudent, D-069) : répondre, geste qui clôt la demande une fois pour toutes, exige la
+        // SAISIE effective sur le cours ce jour-là (titulaire, co-enseignant, suppléant en charge), ou `notes.corriger`.
+        // La lecture élargie (intervenant, assistant, 7 jours de grâce après la fin) garde la liste, pas la réponse.
+        if !(acces.saisie || corriger) {
             return Err(EntDbError::Forbidden);
         }
         tx.commit().await.map_err(db)?;

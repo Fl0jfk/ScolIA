@@ -94,3 +94,20 @@ PostgreSQL 16, base neuve `ent_v7_test`, Rust 1.99.0.
 - Bascule de l'ancien relevé famille vers `/eva/v7/…/releve` (V12).
 - Préexistant, signalé : l'extrait RGPD de l'élève exporte toutes les demandes de révision portant sur ses résultats,
   y compris celles de l'autre parent (R-V46) ; à trancher au socle 27.
+
+## 6. Contre-revue (2026-11-28) : constats et sort
+
+Contre-revue : `revues/21_V7_FAMILLE_ELEVE_CONTRE_REVUE.md` (dossier partagé du projet). Correctifs : commit `175d38aa6`,
+puis M3 (vérification des correctifs, 2026-11-30). Tests : `ent-db/src/tests_evaluations_v7.rs`.
+
+| Constat | Sort |
+|---|---|
+| E1 — un parent sous interdiction de communication écrivait au professeur et lisait sa réponse | **Corrigé** : demande et liste exigent, pour un parent, un lien communicant (`eva_v7_acces_echange`). Test `e1_interdiction_de_communication_ferme_demande_et_liste_des_revisions` |
+| M1 — statistiques famille différentes de la grille (R-V3), élève compté deux fois | **Corrigé** : public de la grille (`eva_grille_eleves`). Test `m1_statistiques_famille_sur_le_public_de_la_grille` |
+| M2 — liste des demandes du personnel : nom d'un élève protégé | **Corrigé** : filtre `proteges_caches`. Test `m2_liste_des_revisions_du_personnel_sans_eleve_protege` |
+| M3 — un assistant, un intervenant ou un professeur parti depuis moins de 7 jours répondait | **Corrigé, défaut prudent (D-069)** : répondre exige la saisie effective sur le cours ce jour-là (titulaire, co-enseignant, suppléant en charge) ou `notes.corriger` ; la liste garde la lecture élargie. Test : fin de `revisions_demande_reponse_retrait_avis_et_garde` (assistant du cours : lit la demande, 403 à la réponse ; le professeur du cours répond). Le titulaire remplacé par un suppléant qui saisit ne répond plus : à confirmer par Florian |
+| M4 — avis « demande de révision » à des comptes qui n'ont plus le cours | **Corrigé** pour la première moitié : services ouverts ou clos dont le titulaire est encore sur le cours. Test `m4_avis_de_revision_aux_seuls_services_en_vigueur`. Avis au suppléant : décision du socle 8 (D-069 point 8) |
+| M5 — l'extrait RGPD de l'élève remet au parent les demandes de l'autre parent (R-V46) | **Décision du socle 27**, non traité ici (§ 5) ; à trancher avant l'ouverture du geste aux familles |
+| M6 — évaluation annulée affichée avec sa note | **Corrigé** : pas de valeur au relevé pour une évaluation annulée. Test `m6_evaluation_annulee_sans_valeur_au_releve`. Champ `annulee` du DTO : avec les écrans (V12) |
+| F2, F3 | Corrigés (`repondue_par` hors export ; services annulés hors des matières suivies). Tests `f2_auteur_de_la_reponse_hors_export`, `f3_service_annule_hors_projet_et_simulation` |
+| F1, F4 à F7 | Non traités (faibles ; F5 suit le socle 4) |
