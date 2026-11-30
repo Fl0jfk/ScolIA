@@ -46,7 +46,7 @@ Le contrôle **ne bloque rien** : le remède réglementaire est l'évaluation de
 3. **État civil dans le message** (R-V36 : document pour un tiers), pas le prénom d'usage.
 4. **Sans date d'arrêt fixée**, l'échéance d'une relance est la fin de la période, et la moyenne n'est jamais « à relancer » d'office.
 5. **Relance après l'arrêt** : tous les sept jours tant que la moyenne manque.
-6. **Niveaux du baccalauréat** reconnus par le code ou le libellé du niveau (`1re`, `1G`, `Première`, `Tle`, `Terminale`…) ; un code ou un libellé contenant « pro » ou « CAP » est exclu (le contrôle continu de R-29 vise le baccalauréat général et technologique).
+6. **Niveaux du baccalauréat** reconnus par le code ou le libellé du niveau (`1re`, `1G`, `Première`, `Tle`, `Terminale`…) ; un code ou un libellé qui contient le **mot** « pro » ou « CAP » est exclu (le contrôle continu de R-29 vise le baccalauréat général et technologique ; « Terminale Prométhée » n'est pas exclue, contre-revue C5).
 7. **Inaptitude totale** (EPS) traitée comme une dispense pour ce contrôle : aucune moyenne annuelle n'est attendue.
 8. **Relances et journal non exportés** au titre de la portabilité : ce sont des faits internes d'organisation ; la moyenne obtenue est exportée par `eva_moyenne_externe` (V5).
 
@@ -67,6 +67,34 @@ Le contrôle **ne bloque rien** : le remède réglementaire est l'évaluation de
 - CE-88 (dossier de transfert) : relève du lot V15 (secrétariat).
 - Isolation entre établissements par HTTP : couverte par la RLS des deux tables et par `TenantTx` ; pas de test A → B dédié.
 
-## 5. Lien avec les PR ouvertes
+## 5. Contre-revue (2026-11-28) et décisions
+
+Contre-revue : `revues/21_V16_EXTERNES_BAC_CONTRE_REVUE.md` (dossier partagé du projet). Correctifs : commit `c9fbeaee6`.
+
+| Constat | Sort |
+|---|---|
+| E1 — une dispense de quelques jours retirait la matière, ou l'élève entier, du contrôle | **Corrigé** (C1) : seule une dispense qui couvre l'année (première à dernière période), sur toutes les fiches de l'élève, retire la matière ; test `v16_controle_bac_dispense_courte_ne_retire_pas_la_matiere` |
+| E2 — une seule période notée vaut « moyenne annuelle » | **Tranché par Florian le 2026-11-30 : oui.** Le comportement est retenu tel quel (voir ci-dessous) |
+| M1 — le contrôle porte sur tous les enseignements de l'année, y compris ceux évalués par épreuve terminale | **Décision à prendre**, laissé en l'état (voir ci-dessous) |
+| M2 — la branche « cours de la classe » ignorait exclusions, cours fermés, élèves sortis | **Corrigé** (C2) : public du cours par `ent_public_cours_jour` seul (qui tient aussi la date de sortie) ; test `v16_controle_bac_cours_exclu_ou_ferme_non_compte` (élève exclu, cours fermé) ; élève sorti non testé |
+| M3 — professeur principal reconnu sans état ni dates de service | **Corrigé** (C3) : service non annulé et en vigueur au jour ; test `v16_controle_bac_pp_service_annule_ou_echu_refuse` |
+| F1, F3, F8 d | Corrigés (C4 bornes relues `FOR SHARE` dans la transaction de la relance ; C5 « pro » et « cap » comme mots ; C6 objet « Moyenne en … ») |
+| F2, F4 à F7, F9 (reste) | Non traités (faibles) |
+
+**E2, décision de Florian du 2026-11-30.** Question : « une seule période notée vaut-elle moyenne annuelle du
+baccalauréat ? » Réponse : **oui**. Le contrôle garde la règle livrée : une matière a une moyenne annuelle dès qu'une
+période de l'année en a une (moteur unique, moyennes externes comptées comprises) ; un élève noté au S1 seulement, ou
+au T1 seulement, n'est pas listé. Le test du lot qui l'entérine (moyenne externe saisie au T1 seulement) reste la
+référence. La décision est rappelée en commentaire à l'endroit du calcul (`evaluations_v16.rs`, `avec_moyenne`).
+
+**M1, décision à prendre (sans réponse à ce jour).** Le contrôle porte sur tous les enseignements suivis de l'année hors
+dispositif, accompagnement et « autre », donc aussi sur ceux évalués par épreuve terminale (philosophie, spécialités de
+terminale, français de 1ʳᵉ) ou en cours de formation (EPS), et les compte dans `sans_remplacement`. Laissé en l'état,
+parce que c'est le défaut le plus prudent sans liste réglementaire relue : le contrôle est en lecture seule et ne
+bloque rien, et un enseignement listé à tort se voit, alors qu'un enseignement retiré à tort ferait manquer un élève.
+À trancher avec la liste des enseignements à évaluation chiffrée annuelle (R-29, arrêté du 16/07/2018 modifié, art. 2,
+à relire) : liste paramétrable par niveau, ou marque `releve_r29 = false` hors de cette liste.
+
+## 6. Lien avec les PR ouvertes
 
 Indépendant des lots V3f, V4b, V6, V7, V8, V10, V11 et V14 (PR 175 à 182) : aucune de leurs tables n'est touchée. Les seuls fichiers communs sont les registres (`migrate.rs`, `lib.rs`, `registre_donnees.rs`, `tests_rls.rs`, `routes_src.rs`, `MIGRATIONS.md`), en fin de liste.

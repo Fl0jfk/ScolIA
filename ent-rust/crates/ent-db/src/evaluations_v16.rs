@@ -857,6 +857,9 @@ impl PgEnt {
         for eleve in eleves_classe_tx(tx, etab, cp).await? {
             // Moyenne annuelle présente dès qu'une période de l'année en a une (moteur unique de V1, moyennes
             // externes comptées comprises).
+            // Décision de Florian du 2026-11-30 (contre-revue V16, E2 tranché) : une seule période notée vaut moyenne
+            // annuelle pour le contrôle du baccalauréat ; un élève noté au S1 seulement n'est pas listé. Ne pas
+            // durcir sans nouvelle décision (voir docs/socles/21_EVALUATIONS_V16_LIVRAISON.md, § 5).
             let mut avec_moyenne: HashSet<Uuid> = HashSet::new();
             for (p, _) in &periodes {
                 let m = moyennes_tx(tx, etab, eleve, *p, false).await?;
