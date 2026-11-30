@@ -735,6 +735,12 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // (DINC-05). Elle s'appuie sur 016, 212 et 240 (versées, inchangées, règle 25) ; sa fonction porte son
     // `search_path`. Sous 3808 : `MIGRATION_TAG` inchangé.
     m!("722_inc_in0_correctifs"),
+    // Socle 13, lot D1 « brique et incidents » (2262 et 2263, plage 2260–2279 du socle ; **fin de tableau**, règle 38) :
+    // profil, catégories de faits, compteurs, journal (commandes et accès, ajout seul), observations ; puis incidents à
+    // plusieurs personnes, rôles, suites par élève, pièces, rapports demandés, textes famille. Fonctions avec leur
+    // `search_path`. Numéros sous 3808 : `MIGRATION_TAG` inchangé.
+    m!("2262_dis_d1_brique"),
+    m!("2263_dis_d1_incidents"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un

@@ -423,7 +423,9 @@ pub fn classer_evenement(type_name: &str) -> Option<(DomaineChrono, &'static str
         types::INFIRMERIE_PASSAGE => (Sante, "Passage à l'infirmerie"),
         types::INFIRMERIE_PAI => (Sante, "Projet d'accueil individualisé"),
         types::PSY_ENTRETIEN | types::PSY_RDV => (Psy, "Suivi psychologique"),
-        _ => return None,
+        // Socle 13, lot D1 (DV-21) : titres neutres déclarés par la brique discipline (même titre pour tous les
+        // rôles ; témoin et signalant n'ont pas d'événement rattaché à leur dossier).
+        autre => (VieScolaire, ent_discipline::evenements::titre_chronologie(autre)?),
     };
     Some(r)
 }
@@ -961,6 +963,27 @@ impl PgEnt {
                         SELECT 1 FROM ent_sanction s
                          WHERE s.etablissement_id = e.etablissement_id AND s.id = e.aggregate_id
                            AND (s.effacee_at IS NOT NULL OR ($3 AND s.statut = 'annulee'))))
+                -- Socle 13, lot D1 (DV-21) : un événement de la brique n'est montré à la famille que s'il le dit ;
+                -- une observation retirée disparaît ; un élève retiré d'un incident, ou un incident absorbé par
+                -- une fusion, ne laisse pas d'entrée (le fait reste sous l'incident qui l'a absorbé).
+                AND NOT (e.aggregate = 'discipline' AND $3
+                         AND COALESCE(e.payload->>'famille', 'false') <> 'true')
+                AND NOT (e.type IN ('vs.procedure_engagee', 'vs.procedure_decidee', 'vs.conseil_discipline_decide')
+                         AND EXISTS (
+                        SELECT 1 FROM ent_procedure_disciplinaire p
+                          JOIN ent_sanction s ON s.etablissement_id = p.etablissement_id AND s.id = p.sanction_id
+                         WHERE p.etablissement_id = e.etablissement_id AND p.id = e.aggregate_id
+                           AND s.effacee_at IS NOT NULL))
+                AND NOT (e.type = 'discipline.observation_faite' AND EXISTS (
+                        SELECT 1 FROM ent_dis_observation o
+                         WHERE o.etablissement_id = e.etablissement_id AND o.id = e.aggregate_id
+                           AND o.etat = 'retiree'))
+                AND NOT (e.type = 'discipline.eleve_concerne' AND EXISTS (
+                        SELECT 1 FROM ent_dis_implique i
+                          JOIN ent_dis_incident n ON n.etablissement_id = i.etablissement_id AND n.id = i.incident_id
+                         WHERE i.etablissement_id = e.etablissement_id
+                           AND i.id::text = e.payload->>'implique_id'
+                           AND (i.fin_le IS NOT NULL OR n.etat = 'fusionne')))
               ORDER BY e.created_at DESC
               LIMIT 2000",
         )
