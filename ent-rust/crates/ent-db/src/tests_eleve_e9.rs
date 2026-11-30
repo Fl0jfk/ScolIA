@@ -417,8 +417,13 @@ async fn e9b_protocole_signale_l_infirmerie_a_la_vie_scolaire_sans_rien_de_sante
         codes.contains(&"pai_actif") && !codes.contains(&"protocole"),
         "{codes:?}"
     );
-    // Le secrétariat (contraintes.lire) la voit aussi ; le professeur non (aucun droit de santé ni de contraintes).
-    assert!(vues_par(&ent, &cast, Role::Administratif, e.id)
+    // Socle 34 S0 (SD-17) : le secrétariat n'a plus `contraintes.lire` ; la direction (sorties, accueil) la voit ; le
+    // professeur non plus (aucun droit de santé ni de contraintes).
+    assert!(!vues_par(&ent, &cast, Role::Administratif, e.id)
+        .await
+        .unwrap_or_default()
+        .contains(&"protocole"));
+    assert!(vues_par(&ent, &cast, Role::Direction, e.id)
         .await
         .unwrap()
         .contains(&"protocole"));

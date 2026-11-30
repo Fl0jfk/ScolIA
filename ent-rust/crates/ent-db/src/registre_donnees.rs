@@ -318,6 +318,18 @@ const N_AFAIRE: Neutralisation = Neutralisation::Maj {
 
 /// Le registre. Ordre alphabétique (aligné sur le catalogue).
 pub const REGISTRE: &[ClasseTable] = &[
+    // Socle 27, palier G3b + G4, lot 4 (migration 2546) : traces d'accès séparées du journal métier. `acc_trace` est
+    // PARTITIONNÉE par mois : seule la table parent est classée, ses partitions (`acc_trace_AAAAMM`) lui sont rattachées
+    // (le test « chaque partition est couverte par son parent » vérifie RLS, FORCE, politique et déclencheur sur
+    // chacune). Neutralisation : aucune (rien à ré-émettre). `acc_purge` est le registre de plateforme des purges.
+    t("acc_alerte", "conformite", Portee::Etablissement).perso(),
+    t("acc_balayage", "conformite", Portee::Etablissement),
+    t("acc_controle", "conformite", Portee::Etablissement).perso(),
+    t("acc_differe", "conformite", Portee::Etablissement).perso(),
+    t("acc_motif", "conformite", Portee::Etablissement),
+    t("acc_nom_communique", "conformite", Portee::Etablissement).perso(),
+    t("acc_purge", "conformite", Portee::Technique),
+    t("acc_trace", "conformite", Portee::Etablissement).perso(),
     // Socle 27, G1 : règles de conservation décidées par l'établissement ; le catalogue est dans le code.
     t("cons_regle", "conformite", Portee::Etablissement).perso(),
     t("cons_regle_journal", "conformite", Portee::Etablissement).perso(),
@@ -475,6 +487,8 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_cdt_alerte_charge", "cahier_textes", Portee::Etablissement),
     t("ent_cdt_amenagement_simule", "cahier_textes", Portee::Etablissement).perso(),
     t("ent_cdt_archive", "cahier_textes", Portee::Etablissement).perso().fichiers(Fichiers::Reference).export(),
+    t("ent_cdt_choix", "cahier_textes", Portee::Etablissement).perso().export()
+        .hors_export_par_eleve("corrigé du professeur (bon choix, appariement) : sans eleve_id, jamais dans l'extrait d'un élève, il ne sort qu'à l'heure de correction (R-C31)"),
     t("ent_cdt_cloture", "cahier_textes", Portee::Etablissement).perso(),
     t("ent_cdt_coche", "cahier_textes", Portee::Etablissement).perso().export(),
     t("ent_cdt_consentement_exemple", "cahier_textes", Portee::Etablissement).perso().export(),
@@ -491,6 +505,8 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_cdt_entree", "cahier_textes", Portee::Etablissement).perso().export(),
     t("ent_cdt_entree_notion", "cahier_textes", Portee::Etablissement).perso().export(),
     t("ent_cdt_entree_version", "cahier_textes", Portee::Etablissement).perso().export(),
+    t("ent_cdt_exercice", "cahier_textes", Portee::Etablissement).perso().export(),
+    t("ent_cdt_exercice_correction", "cahier_textes", Portee::Etablissement).perso().export(),
     t("ent_cdt_export", "cahier_textes", Portee::Etablissement).perso().export(),
     t("ent_cdt_groupe", "cahier_textes", Portee::Etablissement).perso().export(),
     t("ent_cdt_groupe_membre", "cahier_textes", Portee::Etablissement).perso().export(),
@@ -507,10 +523,14 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_cdt_progression_etape", "cahier_textes", Portee::Etablissement).perso().export().exc(Exception::SansHorodatage, "ligne fille : datée par la progression"),
     t("ent_cdt_progression_partage", "cahier_textes", Portee::Etablissement).perso().export(),
     t("ent_cdt_quarantaine", "cahier_textes", Portee::Etablissement),
+    t("ent_cdt_question", "cahier_textes", Portee::Etablissement).perso().export()
+        .hors_export_par_eleve("énoncés et explications du professeur : sans eleve_id, jamais dans l'extrait d'un élève, l'explication ne sort qu'à l'heure de correction (R-C31)"),
     t("ent_cdt_reglage", "cahier_textes", Portee::Etablissement),
     t("ent_cdt_reglage_format", "cahier_textes", Portee::Etablissement),
     t("ent_cdt_relance", "cahier_textes", Portee::Etablissement).perso(),
     t("ent_cdt_remise", "cahier_textes", Portee::Etablissement).perso().export(),
+    t("ent_cdt_reponse_attendue", "cahier_textes", Portee::Etablissement).perso().export()
+        .hors_export_par_eleve("réponses acceptées du corrigé : sans eleve_id, jamais dans l'extrait d'un élève, elles ne sortent qu'à l'heure de correction (R-C31)"),
     t("ent_cdt_report", "cahier_textes", Portee::Etablissement),
     t("ent_cdt_resume_envoi", "cahier_textes", Portee::Etablissement).perso().neutralise(Neutralisation::JournalSeul("trace des résumés hebdomadaires déjà envoyés (déduplication) ; l'envoi passe par ent_outbox / ent_notification_envoi (neutralisés)")),
     t("ent_cdt_retour", "cahier_textes", Portee::Etablissement).perso().export(),
@@ -518,8 +538,12 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_cdt_retour_version", "cahier_textes", Portee::Etablissement).perso().export(),
     t("ent_cdt_signalement_copie", "cahier_textes", Portee::Etablissement).perso().export(),
     t("ent_cdt_statut", "cahier_textes", Portee::Etablissement).perso().export(),
+    t("ent_cdt_tentative", "cahier_textes", Portee::Etablissement).perso().export(),
+    t("ent_cdt_tentative_element", "cahier_textes", Portee::Etablissement).perso().export(),
+    t("ent_cdt_tentative_reponse", "cahier_textes", Portee::Etablissement).perso().export(),
     t("ent_cdt_travail", "cahier_textes", Portee::Etablissement).perso().export(),
     t("ent_cdt_travail_cible", "cahier_textes", Portee::Etablissement).perso().export(),
+    t("ent_cdt_travail_exercice", "cahier_textes", Portee::Etablissement).perso(),
     t("ent_cdt_travail_format", "cahier_textes", Portee::Etablissement),
     t("ent_cdt_travail_version", "cahier_textes", Portee::Etablissement).perso().export(),
     t("ent_cdt_variante", "cahier_textes", Portee::Etablissement).perso().export(),
@@ -594,6 +618,7 @@ pub const REGISTRE: &[ClasseTable] = &[
     // des autres classes et des devoirs jamais publiés : hors export. Le devoir d'une note publiée est déjà rendu par
     // `ent_note_archive` (son libellé) et par l'évaluation reprise (`eva_evaluation`).
     t("ent_devoir_archive", "evaluations_pedagogie", Portee::Etablissement).perso(),
+    t("ent_dis_effacement", "vie_scolaire", Portee::Etablissement).perso(),
     t("ent_dispense_vs", "assiduite", Portee::Etablissement).perso().sante().export(),
     t("ent_disponibilite", "emploi_du_temps_structure", Portee::Etablissement),
     t("ent_doc_a_signer", "dossier_eleve", Portee::Etablissement).perso().export(),
@@ -716,7 +741,8 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_entreprise_site", "stages", Portee::Etablissement),
     t("ent_equipe", "personnels", Portee::Etablissement).perso().export(),
     t("ent_equipe_membre", "personnels", Portee::Etablissement).perso().export(),
-    t("ent_equipe_reunion", "emploi_du_temps_structure", Portee::Etablissement).perso().export(),
+    // Socle 35, IN0 (DINC-07) : un compte rendu d'équipe de suivi cite souvent un diagnostic ; donnée de santé.
+    t("ent_equipe_reunion", "sante", Portee::Etablissement).perso().sante().export(),
     t("ent_equipe_type", "personnels", Portee::Etablissement).exc(Exception::EtabNullable, "types d'équipes fournis par ScolIA (etablissement_id NULL autorisé), types propres par établissement"),
     t("ent_espace", "espaces", Portee::Etablissement).perso().export(),
     t("ent_espace_ancrage", "espaces", Portee::Etablissement).perso().export(),
@@ -833,7 +859,11 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_import_lot", "dossier_eleve", Portee::Etablissement).perso().fichiers(Fichiers::Reference).export(),
     t("ent_incident", "vie_scolaire", Portee::Etablissement).perso().export(),
     t("ent_incident_type", "vie_scolaire", Portee::Etablissement),
+    t("ent_individu_declaration", "dossier_personnes", Portee::Etablissement).perso().export(),
+    t("ent_individu_lien", "dossier_personnes", Portee::Etablissement).perso().export(),
+    t("ent_individu_proposition_ecartee", "dossier_personnes", Portee::Etablissement).perso(),
     t("ent_infirmerie_passage", "sante", Portee::Etablissement).perso().sante().export(),
+    t("ent_infirmerie_passage_correction", "sante", Portee::Etablissement).perso().sante().export(),
     t("ent_info_comp_champ", "dossier_personnes", Portee::Etablissement),
     t("ent_info_comp_valeur", "dossier_personnes", Portee::Etablissement).perso().export(),
     t("ent_inscription_accord", "inscriptions", Portee::Etablissement).perso().export(),
@@ -912,6 +942,7 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_internat_cas", "vie_pratique", Portee::Etablissement).perso().export().hors_export(&["nature", "issue_note"]),
     t("ent_internat_cas_etape", "vie_pratique", Portee::Etablissement).perso().export(),
     t("ent_internat_chambre", "vie_pratique", Portee::Etablissement),
+    t("ent_internat_cloture_annee", "vie_pratique", Portee::Etablissement),
     t("ent_internat_correspondant", "vie_pratique", Portee::Etablissement).perso().export(),
     t("ent_internat_derogation", "vie_pratique", Portee::Etablissement).perso().export(),
     // M10 (règle 3) : l'export de portabilité d'une personne ne contient ni texte libre ni autre élève. Un événement de nuit
@@ -920,7 +951,13 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_internat_evenement", "vie_pratique", Portee::Etablissement).perso(),
     t("ent_internat_evenement_complement", "vie_pratique", Portee::Etablissement).perso(),
     t("ent_internat_evenement_participant", "vie_pratique", Portee::Etablissement).perso().export(),
+    t("ent_internat_exercice", "vie_pratique", Portee::Etablissement),
+    t("ent_internat_exercice_rappel", "vie_pratique", Portee::Etablissement),
     t("ent_internat_i3_fait", "vie_pratique", Portee::Etablissement).perso(),
+    t("ent_internat_installation_campagne", "vie_pratique", Portee::Etablissement),
+    t("ent_internat_installation_creneau_ferme", "vie_pratique", Portee::Etablissement),
+    t("ent_internat_installation_jour", "vie_pratique", Portee::Etablissement),
+    t("ent_internat_installation_reservation", "vie_pratique", Portee::Etablissement).perso(),
     t("ent_internat_interdiction_contact", "vie_pratique", Portee::Etablissement).perso(),
     t("ent_internat_lecture_sensible", "vie_pratique", Portee::Etablissement).perso(),
     // M10 : le fait de liaison (code, nuit) est exporté, jamais son texte libre.
@@ -942,6 +979,7 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_internat_retrait", "vie_pratique", Portee::Etablissement).perso().export(),
     t("ent_internat_rythme", "vie_pratique", Portee::Etablissement).perso().export(),
     t("ent_internat_sejour", "vie_pratique", Portee::Etablissement).perso().export(),
+    t("ent_internat_separation_rentree", "vie_pratique", Portee::Etablissement).perso(),
     t("ent_internat_sortie", "vie_pratique", Portee::Etablissement).perso().export(),
     t("ent_internat_sortie_groupe", "vie_pratique", Portee::Etablissement).perso().export(),
     t("ent_internat_sortie_groupe_accord_hors_ligne", "vie_pratique", Portee::Etablissement).perso().export(),
@@ -965,6 +1003,7 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_internat_transmission", "vie_pratique", Portee::Etablissement),
     t("ent_internat_type_appel_actif", "vie_pratique", Portee::Etablissement),
     t("ent_internat_vigilance", "vie_pratique", Portee::Etablissement).perso().export(),
+    t("ent_internat_voeu_cohabitation", "vie_pratique", Portee::Etablissement).perso(),
     t("ent_internat_zone", "vie_pratique", Portee::Etablissement),
     t("ent_jour_calendrier", "emploi_du_temps_structure", Portee::Etablissement),
     t("ent_journal_modif", "dossier_eleve", Portee::Etablissement).perso(),
@@ -1073,6 +1112,7 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_pai", "sante", Portee::Etablissement).perso().sante().export(),
     t("ent_pai_piece", "sante", Portee::Etablissement).perso().sante().fichiers(Fichiers::ObjetAvecResidu).export(),
     t("ent_pai_signature", "sante", Portee::Etablissement).perso().sante().export(),
+    t("ent_pai_version_instantane", "sante", Portee::Etablissement).perso().sante().export(),
     t("ent_param_eleve_champ", "structure_scolaire", Portee::Etablissement),
     t("ent_param_eleve_fuseau", "structure_scolaire", Portee::Etablissement),
     t("ent_param_eleve_numero", "structure_scolaire", Portee::Etablissement),
@@ -1244,6 +1284,10 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_vs_commission_dossier", "vie_scolaire", Portee::Etablissement).perso().export(),
     t("ent_vs_regle_assiduite", "assiduite", Portee::Etablissement),
     t("eva_aesh_indisponibilite_port", "evaluations_pedagogie", Portee::Etablissement).perso(),
+    // V11 (706) : suite humaine donnée à une alerte (nature, note interne, auteur) et journal des consultations des
+    // alertes : données internes du personnel, jamais montrées à la famille (profilage, §13.8).
+    t("eva_alerte_consultation", "evaluations_pedagogie", Portee::Etablissement).perso(),
+    t("eva_alerte_suite", "evaluations_pedagogie", Portee::Etablissement).perso(),
     // Suites V5 passe 4 (M2, RGPD art. 15) : n'est exportée que l'appréciation **que la famille voit**, même règle que la
     // vue `ent_note_appreciation_v` (468, M5) : validée, de type cours ou générale, et appréciations closes pour la classe de
     // l'élève (rang d'état de période ≥ 2). Validée par le professeur ne veut pas dire publiée (contre-revue, E1). Ni auteur,
@@ -1251,16 +1295,29 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("eva_appreciation", "evaluations_pedagogie", Portee::Etablissement).perso().export()
         .hors_export(&["auteur", "modifie_par", "origine_appreciation_id"])
         .export_si("x.etat = 'validee' AND x.type IN ('cours', 'generale') AND EXISTS (SELECT 1 FROM ent_periode p WHERE p.id = x.periode_id AND p.etablissement_id = x.etablissement_id AND EXISTS (SELECT 1 FROM eva_periode_eleve_jour(x.etablissement_id, x.eleve_id, p.date_fin) pe WHERE pe.periode_id = x.periode_id AND eva_etat_rang(pe.etat) >= 2))"),
+    // Socle 21, lot V6 (migration 702) : corrections de la direction après la fenêtre (motif) et remarques de relecture
+    // adressées aux auteurs : internes à l'équipe, jamais remises à la famille (comme l'historique des versions).
+    t("eva_appreciation_correction", "evaluations_pedagogie", Portee::Etablissement).perso(),
     // Journal en ajout seul : versions successives (brouillons, textes écartés) et éditeur de chacune : interne.
     t("eva_appreciation_historique", "evaluations_pedagogie", Portee::Etablissement).perso(),
+    t("eva_appreciation_mot_interdit", "evaluations_pedagogie", Portee::Etablissement),
+    t("eva_appreciation_remarque", "evaluations_pedagogie", Portee::Etablissement).perso(),
     t("eva_banque_phrase", "evaluations_pedagogie", Portee::Etablissement).perso(),
     t("eva_bareme_item", "evaluations_pedagogie", Portee::Etablissement),
     t("eva_coefficient_matiere", "evaluations_pedagogie", Portee::Etablissement),
     t("eva_coefficient_sous_matiere", "evaluations_pedagogie", Portee::Etablissement),
+    t("eva_cohabitation", "evaluations_pedagogie", Portee::Etablissement),
     t("eva_consultation", "evaluations_pedagogie", Portee::Etablissement).perso(),
+    // V10 (705) : journal des consultations de statistiques par le personnel (qui, quelle vue, quand ; aucune valeur, aucun
+    // élève) : donnée du membre du personnel, interne.
+    t("eva_consultation_pilotage", "evaluations_pedagogie", Portee::Etablissement).perso(),
     // La demande (motif, état, date de décision) est celle de la famille ; la personne qui a décidé est interne.
+    // V8 (704) : la même table porte les demandes de correction des PROFESSEURS après l'arrêt (EVA-189, proposition
+    // posée) : échange interne entre le professeur et la direction, jamais communiqué à la famille, donc hors de l'extrait.
     t("eva_correction_demande", "evaluations_pedagogie", Portee::Etablissement).perso().export()
-        .hors_export(&["decide_par"])
+        .hors_export(&["decide_par", "version_vue", "statut_propose", "valeur_proposee", "decision_motif", "matiere_avant_m",
+                       "matiere_apres_m", "generale_avant_m", "generale_apres_m", "version_ecrite", "retiree_le"])
+        .export_si("x.statut_propose IS NULL")
         .tout_exportable("demande de la famille sur une note publiée : motif, état et date de décision lui ont été communiqués"),
     // Suites V5 passe 5 (F3, D-069 : on n'exporte que ce qui est communiqué à la famille). Aucune colonne ne dit qu'une
     // dispense a été notifiée à la famille (ni lecture familiale de la table dans l'ENT) : valeur par défaut PRUDENTE =
@@ -1273,6 +1330,9 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("eva_enseignement_externe", "evaluations_pedagogie", Portee::Etablissement).perso().export()
         .hors_export(&["referent", "declare_par", "compte_moyenne_generale"])
         .export_si("EXISTS (SELECT 1 FROM eva_moyenne_externe m WHERE m.etablissement_id = x.etablissement_id AND m.enseignement_externe_id = x.id AND m.publiee_le IS NOT NULL AND m.statut = 'moyenne' AND x.compte_moyenne_generale)"),
+    // V16 (709) : journal en ajout seul des évolutions d'un enseignement externe (clôture, libellé, référent tiers, motif,
+    // auteur) : interne, comme les autres journaux ; l'enseignement lui-même est exporté sous condition ci-dessus.
+    t("eva_enseignement_externe_journal", "evaluations_pedagogie", Portee::Etablissement).perso(),
     t("eva_evaluation", "evaluations_pedagogie", Portee::Etablissement),
     t("eva_evaluation_commune", "evaluations_pedagogie", Portee::Etablissement),
     t("eva_evaluation_historique", "evaluations_pedagogie", Portee::Etablissement),
@@ -1282,6 +1342,8 @@ pub const REGISTRE: &[ClasseTable] = &[
         .export_si("EXISTS (SELECT 1 FROM eva_evaluation e WHERE e.etablissement_id = x.etablissement_id AND e.id = x.evaluation_id AND e.publiee_le IS NOT NULL AND e.etat IN ('ouverte', 'annulee'))"),
     t("eva_import_journal", "evaluations_pedagogie", Portee::Etablissement),
     t("eva_instantane", "evaluations_pedagogie", Portee::Etablissement),
+    // V8 (704) : versions des appréciations retenues par une version de l'instantané (identifiants et numéros) : interne.
+    t("eva_instantane_appreciation", "evaluations_pedagogie", Portee::Etablissement),
     // Instantané d'arrêt (dérivé : moyennes figées, statistiques de classe) pris AVANT la publication du bulletin et calculé
     // sur des notes pas toutes publiées : retiré de l'export. Le bulletin figé et les notes publiées portent ce que la
     // famille a reçu ; l'assemblage de l'extrait (G3) reprendra le bulletin.
@@ -1321,8 +1383,20 @@ pub const REGISTRE: &[ClasseTable] = &[
     // Journal en ajout seul des convocations (états successifs, dates avant/après, auteurs) : comme l'historique des
     // appréciations, interne ; la convocation en vigueur est dans `eva_rattrapage` (M4) : retiré de l'export.
     t("eva_rattrapage_historique", "evaluations_pedagogie", Portee::Etablissement).perso(),
+    // V4b (708) : inscription d'une convocation à une séance collective et constat du surveillant (« composé »,
+    // « absent ») : fait interne d'organisation ; la convocation en vigueur (date, lieu) est dans `eva_rattrapage`, exportée.
+    t("eva_rattrapage_inscription", "evaluations_pedagogie", Portee::Etablissement).perso(),
+    // V4b (708) : séance collective de rattrapage (date, horaires, lieu, surveillant, organisateur) : aucun élève.
+    t("eva_rattrapage_seance", "evaluations_pedagogie", Portee::Etablissement).perso(),
     t("eva_reglage", "evaluations_pedagogie", Portee::Etablissement),
     t("eva_reglage_historique", "evaluations_pedagogie", Portee::Etablissement),
+    // V8 (704) : relances et rappels aux professeurs (des nombres, jamais un nom d'élève) : donnée du professeur, interne.
+    t("eva_relance", "evaluations_pedagogie", Portee::Etablissement).perso(),
+    // V16 (709) : trace d'une relance de l'organisme externe (canal, message envoyé au tiers, auteur) : fait interne
+    // d'organisation du secrétariat, jamais remis à la famille ; la moyenne obtenue est dans `eva_moyenne_externe`.
+    t("eva_relance_externe", "evaluations_pedagogie", Portee::Etablissement).perso(),
+    // V8 (704) : journal des réouvertures motivées (classe, motif, durée, auteur) : décision interne de la direction.
+    t("eva_reouverture", "evaluations_pedagogie", Portee::Etablissement),
     t("eva_reprise_compte", "evaluations_pedagogie", Portee::Etablissement),
     t("eva_reprise_execution", "evaluations_pedagogie", Portee::Etablissement),
     t("eva_reprise_ligne", "evaluations_pedagogie", Portee::Etablissement),
@@ -1338,11 +1412,44 @@ pub const REGISTRE: &[ClasseTable] = &[
         .export_si("x.publiee_le IS NOT NULL AND x.compte_dans_cours_id IS NOT NULL AND x.retiree_le IS NULL"),
     // Journal en ajout seul des résultats (valeurs successives, motifs, auteurs, y compris avant publication) : interne.
     t("eva_resultat_historique", "evaluations_pedagogie", Portee::Etablissement).perso(),
+    // V3f (707) : `saisi_par` (auteur de la saisie) est interne ; `resultat_version` dit quelle version de la note le
+    // détail compose.
     t("eva_resultat_item", "evaluations_pedagogie", Portee::Etablissement).perso().export()
+        .hors_export(&["saisi_par"])
         .export_si("EXISTS (SELECT 1 FROM eva_resultat r JOIN eva_evaluation e ON e.etablissement_id = r.etablissement_id AND e.id = r.evaluation_id WHERE r.etablissement_id = x.etablissement_id AND r.id = x.resultat_id AND e.publiee_le IS NOT NULL AND e.etat IN ('ouverte', 'annulee'))"),
     // Demande de revue de la famille et réponse qui lui a été faite (`reponse` n'existe que si l'état est « repondue »).
     t("eva_revision_demande", "evaluations_pedagogie", Portee::Etablissement).perso().export()
-        .tout_exportable("message de la famille et réponse qui lui a été adressée : aucun champ interne dans la table"),
+        // V7 (703) : rôle du demandeur et instant du retrait communiqués ; l'auteur de la réponse est interne (comme
+        // `decide_par` de `eva_correction_demande`).
+        .hors_export(&["repondue_par"])
+        .tout_exportable("message de la famille et réponse qui lui a été adressée ; seul l'auteur de la réponse reste interne"),
+    // V4b (708) : sujet déposé par le professeur (objet hors base) : document pédagogique, pas une donnée de l'élève.
+    t("eva_sujet", "evaluations_pedagogie", Portee::Etablissement).perso().fichiers(Fichiers::Objet),
+    // V4b (708) : élèves destinataires d'un sujet adapté : révèle un aménagement (donnée d'accompagnement), interne.
+    t("eva_sujet_eleve", "evaluations_pedagogie", Portee::Etablissement).perso(),
+    // V4b (708) : sujet partagé avec l'AESH d'un élève : donnée d'accompagnement, interne.
+    t("eva_sujet_partage", "evaluations_pedagogie", Portee::Etablissement).perso(),
+    // Socle 21, lot V14 (migration 701) : bulletins du logiciel tiers (dépôt, rapprochement, distribution), destinataires
+    // figés, journaux en ajout seul, exports d'assiduité, bandeau « où sont les notes ». Le PDF est au magasin d'objets
+    // (`storage_key` + empreinte) ; neutralisation à la restauration : aucune (un bulletin distribué l'a bien été).
+    t("eva_tiers_bulletin", "evaluations_pedagogie", Portee::Etablissement).perso().fichiers(Fichiers::Objet),
+    t("eva_tiers_destinataire", "evaluations_pedagogie", Portee::Etablissement).perso(),
+    t("eva_tiers_export", "evaluations_pedagogie", Portee::Etablissement),
+    t("eva_tiers_journal", "evaluations_pedagogie", Portee::Etablissement).perso(),
+    t("eva_tiers_lot", "evaluations_pedagogie", Portee::Etablissement),
+    // V15 (717) : secrétariat des bulletins. Les bulletins eux-mêmes (`ent_bulletin`) portent ce que la famille a reçu et
+    // sont dans l'extrait ; ces tables sont des journaux internes de production et d'envoi (codes, nombres, empreintes).
+    t("eva_v15_archive_recherche", "evaluations_pedagogie", Portee::Etablissement).perso(),
+    t("eva_v15_controle", "evaluations_pedagogie", Portee::Etablissement),
+    t("eva_v15_controle_ligne", "evaluations_pedagogie", Portee::Etablissement).perso(),
+    t("eva_v15_destinataire", "evaluations_pedagogie", Portee::Etablissement).perso(),
+    t("eva_v15_duplicata", "evaluations_pedagogie", Portee::Etablissement).perso(),
+    t("eva_v15_lot", "evaluations_pedagogie", Portee::Etablissement).fichiers(Fichiers::Objet),
+    t("eva_v15_lot_piece", "evaluations_pedagogie", Portee::Etablissement).perso(),
+    t("eva_v15_programmation", "evaluations_pedagogie", Portee::Etablissement),
+    t("eva_v15_registre", "evaluations_pedagogie", Portee::Etablissement).fichiers(Fichiers::Objet),
+    t("eva_v15_registre_piece", "evaluations_pedagogie", Portee::Etablissement).perso(),
+    t("eva_v15_transfert", "evaluations_pedagogie", Portee::Etablissement).perso().fichiers(Fichiers::Objet),
     t("ref_asd_nature_motif", "assiduite", Portee::ReferentielGlobal),
     t("ref_asd_profil_academique", "assiduite", Portee::ReferentielGlobal),
     t("ref_asd_profil_niveau", "assiduite", Portee::ReferentielGlobal),
@@ -1361,11 +1468,22 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("rep_proposition_raison", "mise_en_service", Portee::Etablissement).exc(Exception::SansHorodatage, "ligne fille de `rep_proposition` (la date de la proposition y est portée)"),
     t("rep_refus", "mise_en_service", Portee::Etablissement),
     t("rep_synonyme", "mise_en_service", Portee::Etablissement),
+    // Socle 27, palier G9 (migration 715) : AIPD, questionnaire, revue annuelle. Aucune neutralisation à la
+    // restauration (déclarations et constats datés, rien n'est envoyé). Le compte qui rédige ou valide est une
+    // donnée personnelle (personnel de l'établissement).
+    t("rgp_aipd", "conformite", Portee::Etablissement).perso(),
+    t("rgp_aipd_critere", "conformite", Portee::Etablissement),
+    t("rgp_aipd_traitement", "conformite", Portee::Etablissement).perso(),
     // Socle 27, lot G3a (migration 2544) : guichet des demandes de droits. Catégorie de conservation
     // `rgpd.demande` (clôture + 60 mois, `conservation.rs`). Neutralisation à la restauration : AUCUNE —
     // une demande restaurée est vraie (elle a bien été reçue) et son délai légal court depuis sa réception ;
     // rien n'est à « re-envoyer » (l'accusé de réception part par la file du socle 8, qui a sa propre
     // neutralisation). La pièce d'identité n'est pas en base : seule sa référence au coffre (socle 7) l'est.
+    t("rgp_cloture", "conformite", Portee::Etablissement).perso(),
+    t("rgp_cloture_element", "conformite", Portee::Etablissement).perso(),
+    t("rgp_cloture_refus", "conformite", Portee::Etablissement).perso(),
+    t("rgp_cloture_section", "conformite", Portee::Etablissement).perso(),
+    t("rgp_defi", "conformite", Portee::Etablissement).perso(),
     t("rgp_demande", "conformite", Portee::Etablissement).perso(),
     // Compteur de numéros : aucune donnée personnelle, un entier par année.
     t("rgp_demande_compteur", "conformite", Portee::Etablissement),
@@ -1374,18 +1492,49 @@ pub const REGISTRE: &[ClasseTable] = &[
         .perso()
         .fichiers(Fichiers::Reference),
     t("rgp_demande_journal", "conformite", Portee::Etablissement).perso(),
+    // Palier G3b + G4, lot 1 (migration 2545). Le contenu d'un extrait n'est JAMAIS en base : `rgp_extrait*` ne garde
+    // que la structure, les empreintes et les décisions humaines. Neutralisation : aucune (rien à ré-émettre ; une
+    // demande restaurée est vraie, un extrait reste reconstruit à la demande).
+    t("rgp_demande_sujet", "conformite", Portee::Etablissement).perso(),
     t("rgp_destinataire_externe", "conformite", Portee::Etablissement),
     t("rgp_document", "conformite", Portee::Etablissement),
     t("rgp_ecart", "conformite", Portee::Etablissement),
+    t("rgp_extrait", "conformite", Portee::Etablissement).perso(),
+    t("rgp_extrait_fichier", "conformite", Portee::Etablissement).perso(),
+    t("rgp_extrait_masquage", "conformite", Portee::Etablissement).perso(),
+    t("rgp_extrait_section", "conformite", Portee::Etablissement).perso(),
     t("rgp_gouvernance", "conformite", Portee::Etablissement).perso(),
     t("rgp_mention", "conformite", Portee::Etablissement),
+    t("rgp_questionnaire_reponse", "conformite", Portee::Etablissement).perso(),
+    t("rgp_redirection", "conformite", Portee::Etablissement).perso(),
+    // Réglages RGPD de l'établissement : valeurs numériques, aucune donnée personnelle ; leur journal garde seulement qui a changé quoi.
+    t("rgp_reglage", "conformite", Portee::Etablissement),
+    t("rgp_reglage_journal", "conformite", Portee::Etablissement).perso(),
+    t("rgp_remise", "conformite", Portee::Etablissement).perso(),
+    t("rgp_revue_annuelle", "conformite", Portee::Etablissement).perso(),
+    t("rgp_revue_annuelle_point", "conformite", Portee::Etablissement),
     t("rgp_soustraitant", "conformite", Portee::Technique),
     t("rgp_soustraitant_annonce", "conformite", Portee::Technique),
     t("rgp_soustraitant_donnee", "conformite", Portee::Technique).exc(Exception::SansHorodatage, "table de liaison de plateforme (clé composite) : l'horodatage est porté par `rgp_soustraitant`"),
     t("rgp_soustraitant_local", "conformite", Portee::Etablissement),
     t("rgp_soustraitant_objection", "conformite", Portee::Etablissement).perso(),
+    t("rgp_telechargement", "conformite", Portee::Etablissement).perso(),
     t("rgp_traitement", "conformite", Portee::Etablissement),
     t("rgp_traitement_version", "conformite", Portee::Etablissement).perso(),
+    // Socle 27, palier G5 (migration 2547) : registre des violations. Catégorie `rgpd.violation` (clôture + 60 mois).
+    // Neutralisation à la restauration : AUCUNE — une violation restaurée est vraie (elle a bien eu lieu) et son horloge
+    // court depuis la prise de connaissance ; les alertes partent par la file du socle 8, qui a sa propre neutralisation.
+    t("rgp_violation", "conformite", Portee::Etablissement).perso(),
+    t("rgp_violation_categorie", "conformite", Portee::Etablissement),
+    // Compteur de numéros : aucune donnée personnelle, un entier par année.
+    t("rgp_violation_compteur", "conformite", Portee::Etablissement),
+    t("rgp_violation_etape", "conformite", Portee::Etablissement).perso(),
+    t("rgp_violation_mesure", "conformite", Portee::Etablissement).perso(),
+    t("rgp_violation_notification", "conformite", Portee::Etablissement).perso(),
+    t("rgp_violation_personne", "conformite", Portee::Etablissement).perso(),
+    // Violation de plateforme : déclarée par l'éditeur, sans établissement ni donnée d'un établissement (P).
+    t("rgp_violation_plateforme", "conformite", Portee::Technique),
+    t("rgp_violation_plateforme_etab", "conformite", Portee::Etablissement),
 ];
 
 /// Classement d'une table par nom.
@@ -1661,11 +1810,11 @@ mod tests {
             .collect()
     }
 
-    /// Colonnes de chaque table `eva_*` / `ent_eva_*` / `ent_note_*` de la base.
+    /// Colonnes de chaque table publique de la base : « hors extrait par élève » sert aussi hors évaluation (corrigés C10).
     async fn colonnes_des_tables(pool: &sqlx::PgPool) -> BTreeMap<String, Vec<String>> {
         let lignes: Vec<(String, String)> = sqlx::query_as(
             r"SELECT table_name::text, column_name::text FROM information_schema.columns
-              WHERE table_schema = 'public' AND (table_name LIKE 'eva\_%' OR table_name LIKE 'ent\_eva\_%' OR table_name LIKE 'ent\_note\_%')",
+              WHERE table_schema = 'public'",
         )
         .fetch_all(pool)
         .await
@@ -1990,7 +2139,7 @@ mod tests {
                    EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attnum > 0
                            AND NOT a.attisdropped AND a.attname = 'storage_key') AS skey
             FROM pg_class c
-            WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p')
+            WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p') AND NOT c.relispartition
             ORDER BY c.relname
             "#,
         )
@@ -2092,6 +2241,55 @@ mod tests {
             }
         }
         assert!(erreurs.is_empty(), "registre non conforme :\n{}", erreurs.join("\n"));
+    }
+
+    /// **Partitions** (premier usage dans ScolIA, migration 2546) : une partition est couverte par son parent. Le
+    /// catalogue ne classe que le parent ; ici chaque partition doit en plus porter, **elle-même**, la RLS stricte
+    /// (une requête qui la vise directement ne passe pas par la politique du parent), FORCE, la politique
+    /// d'établissement et le déclencheur TRUNCATE (ajout seul). Aucune garde n'est affaiblie pour les autres tables.
+    #[tokio::test]
+    async fn chaque_partition_est_couverte_par_son_parent() {
+        let Some(pool) = base().await else { return };
+        let lignes: Vec<(String, String, bool, bool, bool, bool)> = sqlx::query_as(
+            "SELECT c.relname::text, p.relname::text, c.relrowsecurity, c.relforcerowsecurity,
+                    EXISTS (SELECT 1 FROM pg_policies o WHERE o.schemaname = 'public' AND o.tablename = c.relname
+                             AND o.policyname = 'ent_rls_etablissement'
+                             AND o.qual LIKE '%ent_rls_strict()%' AND o.with_check LIKE '%ent_rls_strict()%'),
+                    EXISTS (SELECT 1 FROM pg_trigger t WHERE t.tgrelid = c.oid AND NOT t.tgisinternal
+                             AND (t.tgtype & 32) <> 0)
+               FROM pg_class c
+               JOIN pg_inherits i ON i.inhrelid = c.oid
+               JOIN pg_class p ON p.oid = i.inhparent
+              WHERE c.relnamespace = 'public'::regnamespace AND c.relispartition AND c.relkind = 'r'
+              ORDER BY 1",
+        )
+        .fetch_all(&pool)
+        .await
+        .expect("partitions");
+        assert!(!lignes.is_empty(), "au moins une partition de traces (migration 2546)");
+        let mut erreurs: Vec<String> = Vec::new();
+        for (nom, parent, rls, force, politique, truncate) in &lignes {
+            match classer(parent) {
+                None => erreurs.push(format!("{nom} : parent {parent} non classé")),
+                Some(c) if c.portee != Portee::Etablissement => {
+                    erreurs.push(format!("{nom} : parent {parent} hors portée établissement"))
+                }
+                Some(_) => {}
+            }
+            if classer(nom).is_some() {
+                erreurs.push(format!("{nom} : une partition ne se classe pas, c'est son parent qui l'est"));
+            }
+            if !rls || !force {
+                erreurs.push(format!("{nom} : RLS ou FORCE absente sur la partition elle-même"));
+            }
+            if !politique {
+                erreurs.push(format!("{nom} : politique d'établissement stricte absente sur la partition"));
+            }
+            if !truncate {
+                erreurs.push(format!("{nom} : déclencheur TRUNCATE (ajout seul) absent sur la partition"));
+            }
+        }
+        assert!(erreurs.is_empty(), "partitions non conformes :\n{}", erreurs.join("\n"));
     }
 
     /// Liste lisible des tables non conformes (dette déclarée) : exécutée pour

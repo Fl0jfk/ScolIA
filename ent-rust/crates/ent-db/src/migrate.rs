@@ -616,6 +616,125 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // échec du contrôle d'existence d'un avis (faible 3 de la contre-revue E1 passe 5). 482 à 494 sont versées et ne changent
     // pas (règle 25). Aucune fonction. `MIGRATION_TAG` inchangé.
     m!("495_msg_controle_echec_depuis"),
+    // Socle 21, lot V14 « cohabitation de l'an 1 » (701, plage d'extension 701–719 du socle 21 ; **fin de tableau**,
+    // règle 38) : dépôt et rapprochement des bulletins du logiciel tiers, distribution par les droits des liens,
+    // destinataires figés, journaux en ajout seul, exports d'assiduité, bandeau « où sont les notes » ; 6 tables
+    // avec RLS. 700 est versée et ne change pas (règle 25) ; ses fonctions portent leur `search_path` et ne lisent
+    // aucune relation. Sous 3808 : `MIGRATION_TAG` inchangé.
+    m!("701_eva_v14_cohabitation"),
+    // Socle 21, lot V6 « appréciations » (702, plage d'extension 701–719 du socle 21 ; **fin de tableau**, règle 38) :
+    // mots interdits de l'établissement (S-117), remarques de relecture adressées aux auteurs (EVA-204), journal des
+    // corrections de la direction après la fenêtre ; 3 tables avec RLS. 465 et 700 sont versées et ne changent pas
+    // (règle 25) ; ses fonctions portent leur `search_path`. Sous 3808 : `MIGRATION_TAG` inchangé.
+    m!("702_eva_v6_appreciations"),
+    // Socle 21, lot V7 « famille et élève » (703, plage d'extension 701–719 du socle 21 ; **fin de tableau**, règle 38) :
+    // demandes de révision tenues (rôle du demandeur, auteur de la réponse, retrait, une demande ouverte par résultat et
+    // par demandeur, garde d'immuabilité). 466 est versée et ne change pas (règle 25) ; sa fonction porte son
+    // `search_path`. Aucune table. Sous 3808 : `MIGRATION_TAG` inchangé.
+    m!("703_eva_v7_famille_eleve"),
+    // Socle 21, lot V8 « fin de période » (704, plage d'extension 701–719 du socle 21 ; **fin de tableau**, règle 38) :
+    // appréciations retenues par l'instantané, demandes de correction complétées (proposition, décision, effet, garde),
+    // journal des réouvertures et des relances ; 3 tables avec RLS. 463 et 466 sont versées et ne changent pas
+    // (règle 25) ; ses fonctions portent leur `search_path`. Sous 3808 : `MIGRATION_TAG` inchangé.
+    m!("704_eva_v8_fin_de_periode"),
+    // Socle 21, lot V10 « pilotage et statistiques » (705, plage d'extension 700–719 du socle 21 ; **fin de tableau**,
+    // règle 38) : marque « examen blanc » de l'évaluation commune, une évaluation par cours et par commune, journal des
+    // consultations de statistiques (R-V44, ajout seul, RLS). 462 est versée et ne change pas (règle 25). Aucune
+    // fonction. Sous 3808 : `MIGRATION_TAG` inchangé.
+    m!("705_eva_v10_pilotage"),
+    // Socle 21, lot V11 « alertes précoces », partie déterministe (706, plage d'extension 700–719 du socle 21 ; **fin de
+    // tableau**, règle 38) : suites humaines des alertes et journal de leurs consultations (ajout seul, RLS). Aucune
+    // fonction. Sous 3808 : `MIGRATION_TAG` inchangé.
+    m!("706_eva_v11_alertes"),
+    // Socle 21, lot V3f « barème détaillé, conversion des notes, duplication » (707, plage d'extension 700–719 du socle
+    // 21 ; **fin de tableau**, règle 38) : choix « détail montré à l'élève », trace de l'exercice annulé, version de la
+    // note que compose un détail, gardes en base des exercices et des points (aucune suppression physique). 462 et 464
+    // sont versées et ne changent pas (règle 25). Ses fonctions portent leur `search_path`. Sous 3808 : `MIGRATION_TAG`
+    // inchangé.
+    m!("707_eva_v3f_bareme_detaille"),
+    // Socle 21, lot V4b « séances de rattrapage, sujets adaptés, partage avec l'AESH » (708, plage d'extension 700–719 du
+    // socle 21 ; **fin de tableau**, règle 38) : séances collectives et inscriptions des convocations de V4, constat du
+    // surveillant, sujets (commun, adapté, de rattrapage) hors base, partage d'un sujet avec l'AESH ; gardes en base (aucune
+    // suppression physique). 475 est versée et ne change pas (règle 25). Ses fonctions portent leur `search_path`. Sous
+    // 3808 : `MIGRATION_TAG` inchangé.
+    m!("708_eva_v4b_seances_sujets_accompagnement"),
+    // Socle 21, lot V16 « enseignements externes et contrôle du baccalauréat » (709, plage d'extension 700–719 du
+    // socle 21 ; **fin de tableau**, règle 38) : relances des organismes externes (trace d'un geste, ajout seul), journal
+    // des évolutions d'un enseignement externe, élèves d'une classe pour une période. 466 et 477 sont versées et ne
+    // changent pas (règle 25). Ses fonctions portent leur `search_path`. Sous 3808 : `MIGRATION_TAG` inchangé.
+    m!("709_eva_v16_externes_bac"),
+    // Socle 41, palier I5 « Sécurité de nuit » (710, plage 710–719 confiée par le coordinateur ; **fin de tableau**, règle 38) :
+    // exercices d'évacuation et de confinement en ajout seul, rappels émis. Référence `ent_internat_appel` (2824) et
+    // `ent_batiment`, d'où sa place après le socle 41. Aucune fonction nouvelle. `MIGRATION_TAG` inchangé (sous 3808).
+    m!("710_internat_i5_securite"),
+    // Socle 27, palier G9 (715, numéro attribué par le coordinateur ; **fin de tableau**, règle 38) : questionnaire
+    // pré-rempli, AIPD assistée (versions, critères, fiches liées), revue annuelle. 2540 à 2544 sont versées et ne
+    // changent pas (règle 25) ; ses fonctions portent leur `search_path` et qualifient leurs relations `public.`.
+    // `MIGRATION_TAG` inchangé.
+    m!("715_rgpd_g9_aipd_questionnaire"),
+    // Socle 41, palier I8 « Rentrée et installation » (711–712, numéros confiés par le coordinateur ; **fin de tableau**,
+    // règle 38) : campagne d'installation et réservations (711), vœux de cohabitation, séparations demandées, clôture
+    // d'année (712). Référencent `ent_annee_scolaire (etablissement_id, id)` (3040) et `ent_eleve`. Aucune fonction
+    // nouvelle. `MIGRATION_TAG` inchangé (sous 3808).
+    m!("711_internat_i8_installation"),
+    m!("712_internat_i8_rentree"),
+    // Socle 21, lot V15 « secrétariat des bulletins » (717-718, plage d'extension 701–719 du socle 21 ; **fin de tableau**,
+    // règle 38) : contrôle avant publication, publication programmée, destinataires figés à la publication, lots
+    // d'impression, duplicata, recherche journalisée dans les archives, registre annuel, dossier de transfert (11 tables
+    // avec RLS), puis leurs gardes (ajout seul, transitions de la programmation). Aucune migration versée ne change
+    // (règle 25) ; les fonctions de 718 portent leur `search_path`. Sous 3808 : `MIGRATION_TAG` inchangé.
+    m!("717_eva_v15_secretariat"),
+    m!("718_eva_v15_gardes"),
+    // Socle 27, palier G3b + G4, lot 1 (2545) : extrait assemblé (sections, empreintes, relecture du DPO), sujets d'une
+    // demande (fratrie, RGP-302) et réglages RGPD de l'établissement. **Après** 2544, en fin de tableau (règle 38) ;
+    // fonctions avec `search_path` et relations qualifiées. `MIGRATION_TAG` inchangé (sous 3808).
+    m!("2545_rgpd_g3b_extrait"),
+    // Socle 27, palier G3b + G4, lot 4 (2546) : traces d'accès séparées du journal métier (`acc_trace`, première table
+    // partitionnée de ScolIA : par mois, RLS posée sur chaque partition), contrôles internes, alertes, registre des
+    // purges, réglages S-541/S-542/S-543/S-554, reprise par copie des consultations de `ent_journal_modif`. En fin de
+    // tableau (règle 38) ; fonctions avec `search_path` et relations qualifiées. `MIGRATION_TAG` inchangé (sous 3808).
+    m!("2546_rgpd_g4_traces_acces"),
+    // Socle 27, palier G5 (2547, plage 2540–2559) : registre des violations de données (violation, catégories,
+    // mesures, notifications CNIL, personnes concernées, chronologie en ajout seul, violation de plateforme et sa
+    // propagation). Règle 38 : en fin de tableau ; chacune de ses fonctions porte
+    // `SET search_path = pg_catalog, public, pg_temp` et qualifie ses relations `public.`. Sous 3808 :
+    // `MIGRATION_TAG` inchangé.
+    m!("2547_rgpd_g5_violations"),
+    // Transverse « la deuxième personne fondée sur la personne physique », lot 1 (279, dernière de la plage 260–279 du
+    // socle 4 ; **fin de tableau**, règle 38) : liens d'individu entre fiches, déclarations en deux temps, propositions
+    // écartées, fonctions `ent_individu_*` et `ent_meme_individu` (docs/socles/TRANSVERSE_INDIVIDU.md). Aucune migration
+    // versée modifiée ; ses fonctions portent leur `search_path`. `MIGRATION_TAG` inchangé.
+    m!("279_personne_individu"),
+    // Même transverse, lot 2 (659, dernière de la plage 640–659 du socle 42 ; **après 279**, fin de tableau) : la règle 3,
+    // la seconde validation et le contournement des voyages jugent l'individu, plus le compte. 640 à 658 sont versées et
+    // ne changent pas (règle 25) ; ses fonctions portent leur `search_path`. `MIGRATION_TAG` inchangé.
+    m!("659_sortie_regle3_individu"),
+    // Même transverse, lot 3 (2421, plage d'extension 2420–2429 du socle 20 ; **après 279**, fin de tableau) : la réouverture
+    // du cahier et l'accès d'inspection jugent l'individu. 2407 est versée et ne change pas (règle 25) ; sa fonction recréée
+    // porte son `search_path`. `MIGRATION_TAG` inchangé.
+    m!("2421_cdt_individu"),
+    // Même transverse, lot 3 (2316, plage du socle 15 ; **après 279**, fin de tableau) : R-AP10 juge l'individu (projection
+    // `ent_absence_rh`, valideur du circuit, décisions). 2300 et 2302 sont versées et ne changent pas (règle 25).
+    m!("2316_absp_individu"),
+    // Socle 13, lot D0 « correctifs urgents » (714 et 719, numéros attribués par le coordinateur à la place de 2260–2261 ;
+    // **fin de tableau**, règle 38) : catégorie obligatoire des types de sanction, délais de la procédure (information,
+    // convocation), durée en jours, purge des corps de SMS de sanction, gel des décisions « sanction » de la commission ;
+    // puis registre des effacements (ajout seul, RLS). Leurs fonctions portent leur `search_path`. `MIGRATION_TAG` inchangé.
+    m!("714_dis_d0_correctifs_urgents"),
+    m!("719_dis_d0_registre_effacements"),
+    // Socle 20, lot C10 (713, numéro attribué par le coordinateur : la plage 2400–2419 est pleine ; **fin de tableau**,
+    // règle 38) : exercices à correction automatique, versions figées, tentatives, journal des corrections du corrigé.
+    // Ses fonctions portent leur `search_path`. Sous 3808 : `MIGRATION_TAG` inchangé.
+    m!("713_cdt_c10_exercices"),
+    // Socle 34 santé, lot S0 (720, plage d'extension 720–721) : accès des familles à la santé (autorité parentale,
+    // interdiction, majorité), passage clôturé une seule fois et corrections tracées, versions figées du PAI. Règle 38 :
+    // en fin de tableau ; ses fonctions portent leur `search_path`. Sous 3808 : `MIGRATION_TAG` inchangé.
+    m!("720_sante_s0_correctifs"),
+    // Socle 35 (inclusion), lot IN0 « correctifs urgents » (722, plage 722–723 attribuée par le coordinateur ; **fin de
+    // tableau**, règle 38) : clés composées et RESTRICT sur les tables 212 (DINC-08), gel des types `pai` et `gevasco`
+    // (DINC-05). Elle s'appuie sur 016, 212 et 240 (versées, inchangées, règle 25) ; sa fonction porte son
+    // `search_path`. Sous 3808 : `MIGRATION_TAG` inchangé.
+    m!("722_inc_in0_correctifs"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
@@ -658,11 +777,18 @@ pub async fn apply_socle_migrations(pool: &PgPool) -> Result<(), MigrateError> {
 }
 
 /// Contraintes dont la validation est attendue (posées NOT VALID par une migration, validées après reprise).
-pub const CONTRAINTES_A_VALIDER: [&str; 3] = [
+pub const CONTRAINTES_A_VALIDER: [&str; 9] = [
     "ent_eleve_confidentialite_regles_chk",
     "ent_eleve_statut_chk",
     // 478 : posée NOT VALID, validée dans la même migration après dépublication des lignes publiées hors « moyenne ».
     "eva_moyenne_externe_publication_statut_chk",
+    // 722 (socle 35, IN0) : clés composées des tables d'accompagnement, validées si aucune ligne ne les contredit.
+    "ent_aesh_affectation_dispositif_etab_fkey",
+    "ent_aesh_affectation_eleve_etab_fkey",
+    "ent_amenagement_dispositif_etab_fkey",
+    "ent_amenagement_eleve_etab_fkey",
+    "ent_equipe_reunion_dispositif_etab_fkey",
+    "ent_equipe_reunion_eleve_etab_fkey",
 ];
 
 /// Noms des contraintes de `CONTRAINTES_A_VALIDER` qui sont encore NOT VALID ; chacune est **journalisée en

@@ -41,6 +41,7 @@ const TYPES_ALERTES: &[&str] = &[
     types::INTERNAT_ETUDE_NON_POINTEE,
     types::INTERNAT_ALERTE,
     types::INTERNAT_RETOUR_DEMANDE,
+    types::INTERNAT_EXERCICE_A_FAIRE,
 ];
 
 /// Un événement plus ancien que cette limite n'est plus signalé : au premier passage du consommateur, l'historique encore
@@ -85,6 +86,11 @@ fn avis_pour(type_name: &str) -> Option<(&'static str, &'static str, &'static st
             "internat_retour_demande",
             "Retour demandé : refus d'un parent",
             "Un parent a refusé une sortie de groupe après le départ de l'élève : le retour est demandé, ouvrez la sortie.",
+        )),
+        t if t == types::INTERNAT_EXERCICE_A_FAIRE => Some((
+            "internat_exercice_a_faire",
+            "Exercice de nuit à prévoir",
+            "Un exercice d'évacuation de nuit reste à faire dans un bâtiment de l'internat : ouvrez les exercices de sécurité.",
         )),
         _ => None,
     }
@@ -170,7 +176,10 @@ async fn traiter_alertes(tx: &mut PgConnection, evt: &EvenementDistribue) -> Res
     // elles, ne sont jamais regroupées : un avis par événement.
     // Une demande de retour (refus d'un parent après le départ) n'est jamais regroupée non plus : chacune est un mineur
     // dehors contre l'avis d'un parent.
-    let regroupe = e.type_name != types::INTERNAT_ALERTE && e.type_name != types::INTERNAT_RETOUR_DEMANDE;
+    // Un rappel d'exercice (I5) ne concerne aucun élève : un avis par bâtiment et par motif, jamais regroupé.
+    let regroupe = e.type_name != types::INTERNAT_ALERTE
+        && e.type_name != types::INTERNAT_RETOUR_DEMANDE
+        && e.type_name != types::INTERNAT_EXERCICE_A_FAIRE;
     let minute = e.created_at.timestamp().div_euclid(60);
     let debut_minute = DateTime::<Utc>::from_timestamp(minute * 60, 0).unwrap_or(e.created_at);
     let mut corps_avis = corps_base.clone();

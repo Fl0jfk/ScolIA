@@ -57,6 +57,12 @@ pub enum DecisionCommission {
 }
 
 impl DecisionCommission {
+    /// Socle 13, lot D0 (DV-10) : décisions héritées du « permis à points » qui valaient sanction. Gelées : aucune
+    /// nouvelle écriture, masquées aux familles.
+    pub fn est_une_sanction(self) -> bool {
+        matches!(self, Self::Avertissement | Self::ExclusionTemporaire)
+    }
+
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Avertissement => "avertissement",
@@ -153,9 +159,21 @@ pub struct DeciderCommissionDossier {
 }
 
 /// Vue famille : note interne vidée.
+/// Vue famille d'un dossier de commission. Socle 13, lot D0 (DV-10) : la note interne n'est jamais servie ; les
+/// anciennes décisions « sanction » (avertissement, exclusion) et les points du « permis » sont gelés et **masqués**
+/// (une commission ne prononce aucune sanction, R511-19-1).
+///
+/// Contre-revue F5 : `motifs` et `decision_texte` sont des textes libres internes (ils peuvent nommer d'autres élèves,
+/// ou décrire une sanction déguisée en décision « autre ») : ils ne sont pas servis tant que le lot D1 n'a pas de
+/// texte destiné à la famille.
 pub fn vue_dossier_famille(d: &CommissionDossier) -> CommissionDossier {
+    let decision = d.decision.filter(|x| !x.est_une_sanction());
     CommissionDossier {
+        motifs: String::new(),
         note_interne: String::new(),
+        decision,
+        decision_texte: String::new(),
+        points_retires: 0,
         ..d.clone()
     }
 }
@@ -252,6 +270,10 @@ pub fn plan_decider_dossier(
     if cmd.points_retires < 0 || cmd.points_retires > POINTS_VS_DEPART {
         return Err(DomainError::CommissionVsInvalide);
     }
+    // Socle 13, lot D0 (DV-10, R511-19-1) : la commission ne sanctionne pas et le retrait de points est gelé.
+    if cmd.decision.est_une_sanction() || cmd.points_retires != 0 {
+        return Err(DomainError::CommissionVsInvalide);
+    }
     let texte = cmd.decision_texte.trim().to_string();
     if texte.len() > 4000 {
         return Err(DomainError::CommissionVsInvalide);
@@ -303,22 +325,53 @@ mod tests {
         .unwrap();
         let v = vue_dossier_famille(&d);
         assert!(v.note_interne.is_empty());
+        // Socle 13, lot D0 : ni avertissement, ni exclusion, ni retrait de points.
+        for (decision, points) in [
+            (DecisionCommission::Avertissement, 0),
+            (DecisionCommission::ExclusionTemporaire, 0),
+            (DecisionCommission::Maintien, 5),
+        ] {
+            let e = plan_decider_dossier(
+                &d,
+                &c,
+                &DeciderCommissionDossier {
+                    etablissement_id: c.etablissement_id,
+                    dossier_id: d.id,
+                    decision,
+                    decision_texte: "x".into(),
+                    points_retires: points,
+                    actor_user_id: Uuid::new_v4(),
+                },
+            )
+            .unwrap_err();
+            assert_eq!(e, DomainError::CommissionVsInvalide);
+        }
         let (decided, tenue) = plan_decider_dossier(
             &d,
             &c,
             &DeciderCommissionDossier {
                 etablissement_id: c.etablissement_id,
                 dossier_id: d.id,
-                decision: DecisionCommission::Avertissement,
-                decision_texte: "Avertissement écrit".into(),
-                points_retires: 5,
+                decision: DecisionCommission::Autre,
+                decision_texte: "Fiche de suivi pendant trois semaines".into(),
+                points_retires: 0,
                 actor_user_id: Uuid::new_v4(),
             },
         )
         .unwrap();
         assert_eq!(tenue.statut, CommissionStatut::Tenue);
-        assert_eq!(decided.points_retires, 5);
+        assert_eq!(decided.points_retires, 0);
         assert_eq!(solde_points_vs(5), 15);
+        // Une ancienne décision « avertissement » est masquée à la famille, points compris.
+        let ancienne = CommissionDossier {
+            decision: Some(DecisionCommission::Avertissement),
+            decision_texte: "Avertissement écrit".into(),
+            points_retires: 5,
+            ..decided.clone()
+        };
+        let v = vue_dossier_famille(&ancienne);
+        assert_eq!((v.decision, v.decision_texte.as_str(), v.points_retires), (None, "", 0));
+        assert_eq!(vue_dossier_famille(&decided).decision, Some(DecisionCommission::Autre));
         let err = plan_decider_dossier(
             &decided,
             &tenue,

@@ -139,10 +139,16 @@ pub enum Action {
     DocumentsLireSante,
     /// Traiter les demandes d'accès (grants) aux documents d'un élève.
     DocumentsGererDroits,
-    /// Prononcer ou annuler une sanction, tenir les commissions de vie scolaire.
+    /// Prononcer ou annuler une sanction disciplinaire (R511-13), à l'issue d'une procédure décidée.
+    /// Socle 13, lot D0 (DV-01) : direction seule, retirée du CPE et du secrétariat.
     SanctionsPrononcer,
     /// Déclarer un incident de vie scolaire concernant un élève.
     IncidentsDeclarer,
+    /// Socle 13, lot D0 : tenir les commissions de vie scolaire (planifier, convoquer, consigner une suite
+    /// éducative). La commission ne prononce aucune sanction (R511-19-1, DV-10).
+    DisciplineCommissionGerer,
+    /// Socle 13, lot D0 (DV-09) : lire les alertes CPE d'un élève. Jamais comptabilité, infirmerie, psychologue.
+    DisciplineAlertesLire,
     /// Consulter le journal d'audit de l'établissement (dont les consultations sensibles).
     AuditLire,
     // ── R2 (D-017) : domaines de gestion — actions d'établissement entier ──
@@ -180,6 +186,9 @@ pub enum Action {
     InternatLiaisonJour,
     /// Socle 41, lot I4 : déclarer et compléter un événement de nuit, ouvrir une préoccupation.
     InternatEvenementDeclarer,
+    /// Socle 41, palier I5 : sécurité de nuit (présents de nuit en un geste, liste imprimée, exercices d'évacuation et de
+    /// confinement, rappels ; INT-196 à INT-199).
+    InternatSecurite,
     /// Gérer les sorties (règles, autorisations, demandes exceptionnelles).
     SortiesGerer,
     /// Contrôler les sorties au portail (scan de badge).
@@ -199,6 +208,11 @@ pub enum Action {
     /// Créer et modifier les personnes (responsables, contacts), leurs liens
     /// à l'élève et les contacts d'urgence (DOS-03, DOS-05, DOS-08).
     PersonnesGerer,
+    /// Transverse « individu » (migration 279) : relier deux fiches du même humain (deux comptes, agent et fiche
+    /// parent sans compte), consulter les liens et les propositions, écarter une proposition. Ne fait que restreindre.
+    PersonnesIndividuRelier,
+    /// Lever un lien d'individu (retire des refus) : direction seule, jamais l'individu concerné.
+    PersonnesIndividuLever,
     /// Désigner les payeurs et leurs parts (DOS-07).
     PayeursDefinir,
     /// Suspendre ou rétablir le lien d'un responsable (décision de justice, DOS-06).
@@ -595,6 +609,24 @@ pub enum Action {
     /// Socle 27, lot G3a : arbitrages réservés à la direction — refus motivé, demande manifestement excessive
     /// (R-RG17), prolongation de deux mois, communication du nom d'un agent. Établissement seulement.
     DroitsArbitrer,
+    /// Socle 27, lot G4 : consulter les traces d'accès **d'un sujet ou d'un agent**, dans le cadre d'une demande ouverte
+    /// ou d'un contrôle ouvert (la lecture est elle-même tracée), les alertes d'accès et les réglages de contrôle.
+    /// Direction ; le DPO l'obtient par un rôle D-017 (jamais par défaut). Établissement seulement.
+    AccesConsulterTraces,
+    /// ★ Socle 27, lot G4 : ouvrir un contrôle interne sur un agent (motif, durée bornée). Passkey récente exigée par
+    /// le code (défi lié au contrôle). Direction ; établissement seulement.
+    AccesControleOuvrir,
+    /// Socle 27, palier G5 : déclarer un incident ou une violation de données, en trente secondes, sans être accusé
+    /// (RGP-240, CL27-45). Tous les personnels. Établissement seulement.
+    ViolationsDeclarer,
+    /// Socle 27, palier G5 : lire le registre des violations, qualifier, consigner l'avis du DPO, les mesures, la
+    /// notification à la CNIL, clore. Direction ; le DPO et le référent sécurité par un rôle D-017. Établissement seulement.
+    ViolationsGerer,
+    /// ★ Socle 27, palier G5 : décider le niveau de risque d'une violation (après avis du DPO tracé), justifier sa
+    /// non-notification et confirmer l'information des personnes (RGP-245, RGP-252, RGP-253). Direction ; établissement
+    /// seulement. Elle seule range une violation en « incident de sécurité » (RGP-259). À ne donner que par rôle
+    /// nominatif ; le moteur de rôles ne l'interdit pas encore à l'auto-attribution (contre-revue G5, M5).
+    ViolationsDecider,
     // ── Socle 12, lot AS1 : appel et assiduité (`12_ASSIDUITE.md` §15.1) ──
     /// Faire l'appel des séances et activités dont on est l'intervenant (socle 12).
     AppelFaire,
@@ -696,7 +728,7 @@ pub enum Portee {
 }
 
 impl Action {
-    pub const TOUTES: [Action; 286] = [
+    pub const TOUTES: [Action; 296] = [
         Action::NotesLire,
         Action::NotesSaisir,
         Action::CompetencesEvaluer,
@@ -769,6 +801,9 @@ impl Action {
         Action::CahierLire,
         Action::CahierEcrire,
         Action::CahierViser,
+        // Transverse « individu » (2026-11-27) : hors des 53 historiques et hors de la fin du tableau (positions testées).
+        Action::PersonnesIndividuRelier,
+        Action::PersonnesIndividuLever,
         Action::ExportsOfficiels,
         Action::EdtAnnulerMasse,
         Action::DelegationsGerer,
@@ -888,6 +923,11 @@ impl Action {
         Action::DroitsTraiter,
         Action::DroitsRemettre,
         Action::DroitsArbitrer,
+        Action::AccesConsulterTraces,
+        Action::AccesControleOuvrir,
+        Action::ViolationsDeclarer,
+        Action::ViolationsGerer,
+        Action::ViolationsDecider,
         Action::AppelFaire,
         Action::AppelFaireTout,
         Action::AppelCorriger,
@@ -983,6 +1023,7 @@ impl Action {
         Action::InternatLiaisonLire,
         Action::InternatLiaisonJour,
         Action::InternatEvenementDeclarer,
+        Action::InternatSecurite,
         Action::FacturationGuichet,
         Action::FacturationEmettre,
         Action::FacturationAvoirs,
@@ -1006,6 +1047,9 @@ impl Action {
         Action::CahierAccesInspection,
         Action::CahierExporter,
         Action::CahierCloturer,
+            // Socle 13, lot D0 (commission sans sanction, alertes CPE).
+        Action::DisciplineCommissionGerer,
+        Action::DisciplineAlertesLire,
     ];
 
     pub fn code(self) -> &'static str {
@@ -1073,6 +1117,8 @@ impl Action {
             Self::DocumentsGererDroits => "documents.gerer_droits",
             Self::SanctionsPrononcer => "sanctions.prononcer",
             Self::IncidentsDeclarer => "incidents.declarer",
+            Self::DisciplineCommissionGerer => "discipline.commission.gerer",
+            Self::DisciplineAlertesLire => "discipline.alertes.lire",
             Self::AuditLire => "audit.lire",
             Self::FacturationGerer => "facturation.gerer",
             Self::FacturationLire => "facturation.lire",
@@ -1090,6 +1136,7 @@ impl Action {
             Self::InternatLiaisonLire => "internat.liaison.lire",
             Self::InternatLiaisonJour => "internat.liaison.jour",
             Self::InternatEvenementDeclarer => "internat.evenement.declarer",
+            Self::InternatSecurite => "internat.securite",
             Self::SortiesGerer => "sorties.gerer",
             Self::SortiesControler => "sorties.controler",
             Self::ElevesGerer => "eleves.gerer",
@@ -1099,6 +1146,8 @@ impl Action {
             Self::ReferentielLire => "referentiel.lire",
             Self::ReferentielGerer => "referentiel.gerer",
             Self::PersonnesGerer => "personnes.gerer",
+            Self::PersonnesIndividuRelier => "personnes.individu.relier",
+            Self::PersonnesIndividuLever => "personnes.individu.lever",
             Self::PayeursDefinir => "payeurs.definir",
             Self::LiensSuspendre => "liens.suspendre",
             Self::PersonnesFusionner => "personnes.fusionner",
@@ -1267,6 +1316,11 @@ impl Action {
             Self::DroitsTraiter => "droits.traiter",
             Self::DroitsRemettre => "droits.remettre",
             Self::DroitsArbitrer => "droits.arbitrer",
+            Self::AccesConsulterTraces => "acces.consulter_traces",
+            Self::AccesControleOuvrir => "acces.controle_ouvrir",
+            Self::ViolationsDeclarer => "violations.declarer",
+            Self::ViolationsGerer => "violations.gerer",
+            Self::ViolationsDecider => "violations.decider",
             Self::AppelFaire => "appel.faire",
             Self::AppelFaireTout => "appel.faire_tout",
             Self::AppelCorriger => "appel.corriger",
@@ -1363,8 +1417,10 @@ impl Action {
             Self::DocumentsLire => "Lire les documents de l'élève (hors tiroir santé)",
             Self::DocumentsLireSante => "Lire les documents du tiroir santé de l'élève",
             Self::DocumentsGererDroits => "Traiter les demandes d'accès aux documents",
-            Self::SanctionsPrononcer => "Prononcer et annuler des sanctions, tenir les commissions",
+            Self::SanctionsPrononcer => "Prononcer et annuler des sanctions disciplinaires (après une procédure décidée)",
             Self::IncidentsDeclarer => "Déclarer des incidents de vie scolaire",
+            Self::DisciplineCommissionGerer => "Tenir les commissions de vie scolaire (sans sanction)",
+            Self::DisciplineAlertesLire => "Lire les alertes CPE d'un élève",
             Self::AuditLire => "Consulter le journal d'audit et des consultations sensibles",
             Self::FacturationGerer => "Facturation : créer, émettre, encaisser",
             Self::FacturationLire => "Facturation : consulter sans émettre",
@@ -1382,6 +1438,7 @@ impl Action {
             Self::InternatLiaisonLire => "Lire la liaison et les événements de nuit de l'internat",
             Self::InternatLiaisonJour => "Lire, le matin, les faits de liaison marqués pour le jour",
             Self::InternatEvenementDeclarer => "Déclarer un événement de nuit ou ouvrir une préoccupation",
+            Self::InternatSecurite => "Produire les présents de nuit, tracer les exercices d'évacuation de l'internat",
             Self::SortiesGerer => "Gérer les sorties (règles, autorisations, demandes)",
             Self::SortiesControler => "Contrôler les sorties au portail",
             Self::ElevesGerer => "Gérer les élèves, foyers, liens et comptes",
@@ -1391,6 +1448,8 @@ impl Action {
             Self::ReferentielLire => "Consulter le référentiel scolaire",
             Self::ReferentielGerer => "Gérer le référentiel scolaire (années, classes, périodes…)",
             Self::PersonnesGerer => "Gérer les responsables, contacts et liens d'un élève",
+            Self::PersonnesIndividuRelier => "Relier deux fiches d'un même individu (deux comptes, agent et parent), propositions",
+            Self::PersonnesIndividuLever => "Lever un lien d'individu (jamais le sien)",
             Self::PayeursDefinir => "Désigner les payeurs et leurs parts",
             Self::LiensSuspendre => "Suspendre ou rétablir le lien d'un responsable",
             Self::PersonnesFusionner => "Fusionner ou défusionner des personnes en doublon",
@@ -1561,6 +1620,11 @@ impl Action {
             Self::DroitsTraiter => "Qualifier, instruire et clore une demande de droit",
             Self::DroitsRemettre => "Remettre l'extrait d'une demande de droit",
             Self::DroitsArbitrer => "Prolonger, refuser ou arbitrer une demande de droit (direction)",
+            Self::AccesConsulterTraces => "Consulter les traces d'accès d'un sujet ou d'un agent, et les alertes d'accès",
+            Self::AccesControleOuvrir => "Ouvrir un contrôle interne sur un agent (passkey récente)",
+            Self::ViolationsDeclarer => "Déclarer un incident ou une violation de données",
+            Self::ViolationsGerer => "Qualifier, notifier et clore une violation de données ; lire le registre",
+            Self::ViolationsDecider => "Décider le risque d'une violation et l'information des personnes (direction)",
             Self::AppelFaire => "Faire l'appel des séances et activités dont on est l'intervenant (socle 12)",
             Self::AppelFaireTout => "Faire ou reprendre l'appel de n'importe quelle séance de l'établissement",
             Self::AppelCorriger => "Corriger un appel validé, à tout moment, avec motif obligatoire",
@@ -1730,7 +1794,8 @@ impl Action {
             | Self::InternatLiaisonEcrire
             | Self::InternatLiaisonLire
             | Self::InternatLiaisonJour
-            | Self::InternatEvenementDeclarer => {
+            | Self::InternatEvenementDeclarer
+            | Self::InternatSecurite => {
                 &[Portee::Etablissement, Portee::Designes]
             }
             // E1 : lectures d'identité par groupe, 4 portées (comme `_` ci-dessous) ;
@@ -1760,6 +1825,8 @@ impl Action {
             // S2-1 : actions sur les personnes (non rattachées à une classe) :
             // établissement entier seulement.
             Self::PersonnesGerer
+            | Self::PersonnesIndividuRelier
+            | Self::PersonnesIndividuLever
             | Self::PayeursDefinir
             | Self::LiensSuspendre
             | Self::PersonnesFusionner
@@ -1885,6 +1952,11 @@ impl Action {
             | Self::DroitsRecevoir
             | Self::DroitsTraiter
             | Self::DroitsRemettre
+            | Self::AccesConsulterTraces
+            | Self::AccesControleOuvrir
+            | Self::ViolationsDeclarer
+            | Self::ViolationsGerer
+            | Self::ViolationsDecider
             | Self::DroitsArbitrer => &[Portee::Etablissement],
             // Socle 39 : stages ; « mes élèves suivis » = ses classes (le référent viendra avec la mission 6).
             Self::StagesLire | Self::StagesPreparer => {
@@ -2104,10 +2176,10 @@ pub fn modele_par_defaut(role: Role) -> Vec<(Action, Portee)> {
         ] {
             d.push((a, Portee::MesClasses));
         }
-        // R2 : un professeur déclare un incident sur n'importe quel élève
-        // (comportement historique ; à resserrer vers « mes classes » plus tard).
+        // Socle 13, lot D0 (DV-12) : le professeur déclare un incident sur les élèves de ses cours. Hors de ses
+        // cours, il signale un fait constaté à la vie scolaire (`fait_constate`, contrôlé par le service).
         if role.can_declarer_incident() {
-            d.push(etab(IncidentsDeclarer));
+            d.push((IncidentsDeclarer, Portee::MesClasses));
         }
         // R2 : le professeur tient les conseils de classe (contrôle d'établissement).
         d.push(etab(ConseilsGerer));
@@ -2180,30 +2252,20 @@ pub fn modele_par_defaut(role: Role) -> Vec<(Action, Portee)> {
     }
     // S2-11 : accompagnement (direction), aménagements et contraintes publiées
     // (personnel de suivi), fiche d'urgence minimale (encadrement des sorties).
-    if matches!(role, Role::Admin | Role::Direction) {
+    // Socle 35, lot IN0 (DINC-01, DINC-02) : l'administrateur technique ne gère plus l'accompagnement
+    // et ne lit plus aucun compte rendu ; la direction reste seule gestionnaire jusqu'aux référents
+    // d'IN1. Les aménagements ne se lisent plus à l'échelle de l'établissement que par la direction :
+    // le secrétariat, le CPE, l'infirmerie et le psychologue ne listent plus « tous les élèves
+    // aménagés » (donnée de santé indirecte) ; le professeur garde « mes classes » (plus haut).
+    if role == Role::Direction {
         d.push(etab(AccompagnementGerer));
-    }
-    if matches!(
-        role,
-        Role::Admin
-            | Role::Direction
-            | Role::Administratif
-            | Role::Cpe
-            | Role::Infirmerie
-            | Role::Psy
-    ) {
         d.push(etab(AmenagementsLire));
     }
-    if matches!(
-        role,
-        Role::Admin | Role::Direction | Role::Administratif | Role::Cpe | Role::Infirmerie
-    ) {
+    // Socle 34 S0 (SD-17) : le code d'une contrainte révèle une donnée de santé (CJUE C-184/20) et la fiche d'urgence
+    // liste les trousses : ni l'administrateur technique ni le secrétariat n'en ont besoin. Restent la direction
+    // (responsable des sorties et de l'accueil), la vie scolaire (sorties, appel) et l'infirmerie (D-069).
+    if matches!(role, Role::Direction | Role::Cpe | Role::Infirmerie) {
         d.push(etab(ContraintesLire));
-    }
-    if matches!(
-        role,
-        Role::Admin | Role::Direction | Role::Administratif | Role::Cpe | Role::Infirmerie
-    ) {
         d.push(etab(SanteUrgenceLire));
     }
     // ── R2 : domaines sensibles (miroir exact des `can_*` historiques) ──
@@ -2225,6 +2287,15 @@ pub fn modele_par_defaut(role: Role) -> Vec<(Action, Portee)> {
     }
     if role.can_saisir_sanctions() {
         d.push(etab(SanctionsPrononcer));
+    }
+    // Socle 13, lot D0 : la commission reste tenue par la vie scolaire et la direction ; les alertes CPE ne sont
+    // lues que par ceux qui les gèrent (DV-09 : ni comptabilité, ni infirmerie, ni psychologue).
+    if matches!(role, Role::Admin | Role::Direction | Role::Cpe) {
+        d.push(etab(DisciplineCommissionGerer));
+    }
+    // Contre-revue M1 (D-069, choix prudent) : le secrétariat ne lit plus les alertes CPE.
+    if matches!(role, Role::Admin | Role::Direction | Role::Cpe) {
+        d.push(etab(DisciplineAlertesLire));
     }
     if role.can_declarer_incident() {
         d.push(etab(IncidentsDeclarer));
@@ -2278,6 +2349,14 @@ pub fn modele_par_defaut(role: Role) -> Vec<(Action, Portee)> {
     }
     if role == Role::Compta {
         d.push(etab(PayeursDefinir));
+    }
+    // Transverse « individu » (279) : relier deux fiches du même humain (direction, secrétariat) ; lever un lien
+    // retire des refus : direction seule.
+    if matches!(role, Role::Direction | Role::Administratif) {
+        d.push(etab(PersonnesIndividuRelier));
+    }
+    if role == Role::Direction {
+        d.push(etab(PersonnesIndividuLever));
     }
     if matches!(role, Role::Admin | Role::Direction) {
         d.push(etab(LiensSuspendre));
@@ -2728,6 +2807,18 @@ fn socle_27_rgpd(role: Role, d: &mut Vec<(Action, Portee)>) {
         d.push(etab(DroitsTraiter));
         d.push(etab(DroitsRemettre));
         d.push(etab(DroitsArbitrer));
+        // Lot G4 : traces d'accès et contrôles internes ; le DPO les reçoit par un rôle D-017, jamais par défaut.
+        d.push(etab(AccesConsulterTraces));
+        d.push(etab(AccesControleOuvrir));
+        // Palier G5, violations (§12.1) : la direction gère le registre et décide le risque ; le DPO et le référent
+        // sécurité reçoivent `violations.gerer` par un rôle D-017, jamais par défaut.
+        d.push(etab(ViolationsGerer));
+        d.push(etab(ViolationsDecider));
+    }
+    // Palier G5 : tout personnel déclare un incident (RGP-240) ; ni les familles ni les élèves (ils le signalent à
+    // l'établissement, qui déclare).
+    if role.is_staff() {
+        d.push(etab(ViolationsDeclarer));
     }
     // Secrétariat (scolarité) : enregistre une demande et l'instruit. La REMISE de l'extrait reste
     // réservée (« secrétariat habilité », §12.1) : elle s'attribue nommément, jamais par défaut ;
@@ -2795,6 +2886,7 @@ fn socle_41_internat(role: Role, d: &mut Vec<(Action, Portee)>) {
             InternatLiaisonLire,
             InternatLiaisonJour,
             InternatEvenementDeclarer,
+            InternatSecurite,
         ] {
             d.push((a, Portee::Etablissement));
         }
@@ -3082,6 +3174,16 @@ mod tests {
         assert!(a(Role::Direction, DroitsTraiter));
         assert!(a(Role::Direction, DroitsRemettre));
         assert!(a(Role::Direction, DroitsArbitrer));
+        // Lot G4 : traces d'accès et contrôle interne, à la direction seule (le DPO par rôle D-017).
+        for r in [
+            Role::Admin, Role::Administratif, Role::Cpe, Role::Compta, Role::Prof, Role::Infirmerie,
+            Role::Psy, Role::Accueil, Role::Personnel, Role::Parent, Role::Eleve,
+        ] {
+            assert!(!a(r, AccesConsulterTraces), "{r:?} ne doit pas lire les traces par défaut");
+            assert!(!a(r, AccesControleOuvrir), "{r:?} ne doit pas ouvrir de contrôle par défaut");
+        }
+        assert!(a(Role::Direction, AccesConsulterTraces));
+        assert!(a(Role::Direction, AccesControleOuvrir));
         assert!(a(Role::Administratif, DroitsRecevoir));
         assert!(a(Role::Administratif, DroitsTraiter));
         assert!(
@@ -3098,6 +3200,20 @@ mod tests {
         assert!(a(Role::Direction, ConformiteValider));
         assert!(a(Role::Direction, SoustraitantsGerer));
         assert!(!a(Role::Direction, ConservationReglesValider), "la validation est celle du DPO");
+        // Palier G5 : tout personnel déclare ; seule la direction gère et décide (le DPO par un rôle D-017).
+        for r in [
+            Role::Admin, Role::Direction, Role::Administratif, Role::Cpe, Role::Compta, Role::Prof, Role::Infirmerie,
+            Role::Psy, Role::Accueil, Role::Personnel,
+        ] {
+            assert!(a(r, ViolationsDeclarer), "{r:?} déclare un incident");
+            assert_eq!(a(r, ViolationsGerer), r == Role::Direction, "{r:?} : gérer le registre");
+            assert_eq!(a(r, ViolationsDecider), r == Role::Direction, "{r:?} : décider le risque");
+        }
+        for r in [Role::Parent, Role::Eleve] {
+            for x in [ViolationsDeclarer, ViolationsGerer, ViolationsDecider] {
+                assert!(!a(r, x), "{r:?} ne doit pas avoir {x:?}");
+            }
+        }
     }
 
     #[test]
@@ -3208,8 +3324,14 @@ mod tests {
                 // Les familles et élèves n'ont jamais de droit paramétrable.
                 let attendu = r.is_staff() && ancienne(r);
                 assert_eq!(!droits.is_empty(), attendu, "{r:?} {action:?}");
+                // Socle 13, lot D0 (DV-12) : l'incident du professeur est limité à ses cours.
+                let portee_attendue = if r == Role::Prof && action == IncidentsDeclarer {
+                    Portee::MesClasses
+                } else {
+                    Portee::Etablissement
+                };
                 assert!(
-                    droits.iter().all(|(_, p)| *p == Portee::Etablissement),
+                    droits.iter().all(|(_, p)| *p == portee_attendue),
                     "{r:?} {action:?} : portée inattendue"
                 );
             }
@@ -3696,6 +3818,10 @@ mod tests {
 mod oracle_a1 {
     use super::*;
 
+    // Socle 13, lot D0 (DV-01, DV-12) : `sanctions.prononcer` retirée de l'administratif et du CPE, incident du
+    // professeur limité à ses cours.
+    // Socle 34 S0 (SD-01, SD-05) : santé, psy et pièces de santé retirées à l'administrateur, à la direction et au
+    // secrétariat (secret médical, secret du psychologue).
     const HISTORIQUE: [(&str, &[&str]); 10] = [
         ("admin", &[
             "absences.declarer@etablissement",
@@ -3716,7 +3842,6 @@ mod oracle_a1 {
             "documents.deposer@etablissement",
             "documents.gerer_droits@etablissement",
             "documents.lire@etablissement",
-            "documents.lire_sante@etablissement",
             "dossier.lire@etablissement",
             "edt.gerer@etablissement",
             "eleves.gerer@etablissement",
@@ -3736,8 +3861,6 @@ mod oracle_a1 {
             "payeurs.definir@etablissement",
             "personnes.fusionner@etablissement",
             "personnes.gerer@etablissement",
-            "psy.lire@etablissement",
-            "psy.saisir@etablissement",
             "punitions.donner@etablissement",
             "referentiel.gerer@etablissement",
             "referentiel.lire@etablissement",
@@ -3745,8 +3868,6 @@ mod oracle_a1 {
             "repas.scanner@etablissement",
             "roles.gerer@etablissement",
             "sanctions.prononcer@etablissement",
-            "sante.lire@etablissement",
-            "sante.saisir@etablissement",
             "securite.politique@etablissement",
             "sorties.controler@etablissement",
             "sorties.gerer@etablissement",
@@ -3771,7 +3892,6 @@ mod oracle_a1 {
             "documents.deposer@etablissement",
             "documents.gerer_droits@etablissement",
             "documents.lire@etablissement",
-            "documents.lire_sante@etablissement",
             "dossier.lire@etablissement",
             "edt.gerer@etablissement",
             "eleves.gerer@etablissement",
@@ -3791,8 +3911,6 @@ mod oracle_a1 {
             "payeurs.definir@etablissement",
             "personnes.fusionner@etablissement",
             "personnes.gerer@etablissement",
-            "psy.lire@etablissement",
-            "psy.saisir@etablissement",
             "punitions.donner@etablissement",
             "referentiel.gerer@etablissement",
             "referentiel.lire@etablissement",
@@ -3800,8 +3918,6 @@ mod oracle_a1 {
             "repas.scanner@etablissement",
             "roles.gerer@etablissement",
             "sanctions.prononcer@etablissement",
-            "sante.lire@etablissement",
-            "sante.saisir@etablissement",
             "securite.politique@etablissement",
             "sorties.controler@etablissement",
             "sorties.gerer@etablissement",
@@ -3823,7 +3939,6 @@ mod oracle_a1 {
             "documents.deposer@etablissement",
             "documents.gerer_droits@etablissement",
             "documents.lire@etablissement",
-            "documents.lire_sante@etablissement",
             "dossier.lire@etablissement",
             "edt.gerer@etablissement",
             "eleves.gerer@etablissement",
@@ -3842,7 +3957,6 @@ mod oracle_a1 {
             "referentiel.lire@etablissement",
             "repas.gerer@etablissement",
             "repas.scanner@etablissement",
-            "sanctions.prononcer@etablissement",
             "sorties.controler@etablissement",
             "sorties.gerer@etablissement",
             "suivi.eleve@etablissement",
@@ -3867,7 +3981,6 @@ mod oracle_a1 {
             "punitions.donner@etablissement",
             "referentiel.lire@etablissement",
             "repas.scanner@etablissement",
-            "sanctions.prononcer@etablissement",
             "sorties.controler@etablissement",
             "sorties.gerer@etablissement",
             "suivi.eleve@etablissement",
@@ -3891,7 +4004,7 @@ mod oracle_a1 {
             "competences.evaluer@mes_classes",
             "conseils.gerer@etablissement",
             "dossier.lire@mes_classes",
-            "incidents.declarer@etablissement",
+            "incidents.declarer@mes_classes",
             "journal.lire@mes_classes",
             "messagerie.eleve@mes_classes",
             "notes.lire@mes_classes",
@@ -4293,7 +4406,11 @@ mod f1_droits_fins {
         // Les 16 nouveaux suivent le catalogue historique (repéré par position) ; les 2 droits du socle 42 (lot V2a,
         // `voyages.argent` et `voyages.remise`) puis les 2 du socle 20 (lot C8, `cahier.acces_inspection` et
         // `cahier.exporter`) sont ajoutés après eux.
-        let n = Action::TOUTES.len();
+        // Socle 13, lot D0 : deux droits de la discipline ajoutés en fin de catalogue après eux.
+        let fin = Action::TOUTES.len();
+        assert_eq!(Action::TOUTES[fin - 2], Action::DisciplineCommissionGerer);
+        assert_eq!(Action::TOUTES[fin - 1], Action::DisciplineAlertesLire);
+        let n = fin - 2;
         assert_eq!(Action::TOUTES[n - 21], Action::FacturationGuichet);
         assert_eq!(Action::TOUTES[n - 6], Action::FacturationPublier);
         assert_eq!(Action::TOUTES[n - 5], Action::VoyagesArgent);

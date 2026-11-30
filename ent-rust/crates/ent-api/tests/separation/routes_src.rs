@@ -20,7 +20,7 @@ const METHODES: [(&str, &str); 5] = [
 /// Toutes les sources qui déclarent des routes (routeurs fusionnés par
 /// `routes.rs` : cahier, communication_s28, dossier, edt_s2, évaluations, finances, inscriptions, santé, référentiel, référentiel S2-2, rôles,
 /// vie scolaire, personnels, services d'enseignement). Une nouvelle source de routes doit être ajoutée ici (le test d'inventaire compare avec les fichiers de `src/`).
-pub const SOURCES: [&str; 77] = [
+pub const SOURCES: [&str; 93] = [
     include_str!("../../src/routes.rs"),
     include_str!("../../src/cahier.rs"),
     include_str!("../../src/cahier_c3.rs"),
@@ -30,6 +30,7 @@ pub const SOURCES: [&str; 77] = [
     include_str!("../../src/cahier_c7.rs"),
     include_str!("../../src/cahier_c8.rs"),
     include_str!("../../src/cahier_c9.rs"),
+    include_str!("../../src/cahier_c10.rs"),
     include_str!("../../src/dossier.rs"),
     include_str!("../../src/finances.rs"),
     include_str!("../../src/finances_comptes.rs"),
@@ -50,7 +51,17 @@ pub const SOURCES: [&str; 77] = [
     include_str!("../../src/evaluations.rs"),
     include_str!("../../src/evaluations_v3.rs"),
     include_str!("../../src/evaluations_v4.rs"),
+    include_str!("../../src/evaluations_v4b.rs"),
     include_str!("../../src/evaluations_v5.rs"),
+    include_str!("../../src/evaluations_v14.rs"),
+    include_str!("../../src/evaluations_v6.rs"),
+    include_str!("../../src/evaluations_v7.rs"),
+    include_str!("../../src/evaluations_v8.rs"),
+    include_str!("../../src/evaluations_v10.rs"),
+    include_str!("../../src/evaluations_v11.rs"),
+    include_str!("../../src/evaluations_v3f.rs"),
+    include_str!("../../src/evaluations_v16.rs"),
+    include_str!("../../src/evaluations_v15.rs"),
     include_str!("../../src/communication_s28.rs"),
     include_str!("../../src/sante.rs"),
     include_str!("../../src/eleve_propositions.rs"),
@@ -84,6 +95,8 @@ pub const SOURCES: [&str; 77] = [
     include_str!("../../src/internat_nuit.rs"),
     include_str!("../../src/internat_sorties.rs"),
     include_str!("../../src/internat_vie.rs"),
+    include_str!("../../src/internat_securite.rs"),
+    include_str!("../../src/internat_rentree.rs"),
     include_str!("../../src/voyages_achats.rs"),
     include_str!("../../src/voyages_v0d.rs"),
     include_str!("../../src/voyages_v1.rs"),
@@ -98,10 +111,13 @@ pub const SOURCES: [&str; 77] = [
     include_str!("../../src/formulaires_s18.rs"),
     include_str!("../../src/mobile_labo.rs"),
     include_str!("../../src/rgpd_droits.rs"),
+    include_str!("../../src/rgpd_extrait.rs"),
+    include_str!("../../src/acces_traces.rs"),
+    include_str!("../../src/rgpd_violations.rs"),
 ];
 
 /// Fichiers de `src/` contenant `.route(` : doit être couvert par `SOURCES`.
-pub const NOMS_SOURCES: [&str; 77] = [
+pub const NOMS_SOURCES: [&str; 93] = [
     "routes.rs",
     "cahier.rs",
     "cahier_c3.rs",
@@ -111,6 +127,7 @@ pub const NOMS_SOURCES: [&str; 77] = [
     "cahier_c7.rs",
     "cahier_c8.rs",
     "cahier_c9.rs",
+    "cahier_c10.rs",
     "dossier.rs",
     "finances.rs",
     "finances_comptes.rs",
@@ -131,7 +148,17 @@ pub const NOMS_SOURCES: [&str; 77] = [
     "evaluations.rs",
     "evaluations_v3.rs",
     "evaluations_v4.rs",
+    "evaluations_v4b.rs",
     "evaluations_v5.rs",
+    "evaluations_v14.rs",
+    "evaluations_v6.rs",
+    "evaluations_v7.rs",
+    "evaluations_v8.rs",
+    "evaluations_v10.rs",
+    "evaluations_v11.rs",
+    "evaluations_v3f.rs",
+    "evaluations_v16.rs",
+    "evaluations_v15.rs",
     "communication_s28.rs",
     "sante.rs",
     "eleve_propositions.rs",
@@ -165,6 +192,8 @@ pub const NOMS_SOURCES: [&str; 77] = [
     "internat_nuit.rs",
     "internat_sorties.rs",
     "internat_vie.rs",
+    "internat_securite.rs",
+    "internat_rentree.rs",
     "voyages_achats.rs",
     "voyages_v0d.rs",
     "voyages_v1.rs",
@@ -179,6 +208,9 @@ pub const NOMS_SOURCES: [&str; 77] = [
     "formulaires_s18.rs",
     "mobile_labo.rs",
     "rgpd_droits.rs",
+    "rgpd_extrait.rs",
+    "acces_traces.rs",
+    "rgpd_violations.rs",
 ];
 
 pub fn routes() -> Vec<RouteDecl> {

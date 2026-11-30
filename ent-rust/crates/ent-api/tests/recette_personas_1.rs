@@ -75,10 +75,13 @@ struct Rep {
 
 impl Rep {
     fn est_refus(&self) -> bool {
+        // « motif requis » (socle 27, G4) : l'accès hors périmètre n'est servi qu'avec un motif ; aucune donnée
+        // n'est rendue, c'est donc un refus au sens de la séparation.
         matches!(
             self.statut,
             StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN | StatusCode::NOT_FOUND
         )
+            || (self.statut == StatusCode::CONFLICT && self.texte.contains("\"motif_requis\""))
     }
 }
 
@@ -788,12 +791,13 @@ fn rp1_c20_professeur_ne_voit_ni_motif_medical_ni_type_de_dispositif() {
     lance(async {
         let s = scene!(Scene::nouvelle());
         let harry = s.eleve("Harry");
-        // Les données doivent exister, sinon le test ne prouve rien.
+        // Les données doivent exister, sinon le test ne prouve rien. Depuis le socle 34 S0 (SD-04), le
+        // commentaire d'une dispense n'est lu que de l'infirmerie.
         let d = s
             .req(
                 "GET",
                 &format!("/eleves/{harry}/dispenses-vs"),
-                Some("Direction"),
+                Some("Infirmerie 1"),
                 None,
             )
             .await;
@@ -802,6 +806,11 @@ fn rp1_c20_professeur_ne_voit_ni_motif_medical_ni_type_de_dispositif() {
             "dispense « asthme » non semée : {}",
             d.texte
         );
+        // La section « dispositifs » n'est servie que module santé actif (socle 34 S0, SD-21).
+        let m = s
+            .req("PUT", "/sante/module", Some("Direction"), Some(&json!({"actif": true})))
+            .await;
+        assert_eq!(m.statut, StatusCode::OK, "activation du module santé : {}", m.texte);
         let dos = s
             .req(
                 "GET",

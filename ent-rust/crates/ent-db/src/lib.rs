@@ -10,6 +10,7 @@
 #![allow(clippy::type_complexity, clippy::too_many_arguments)]
 
 mod absence_repo;
+mod individu;
 mod assiduite;
 mod assiduite_as1;
 mod assiduite_as2;
@@ -29,6 +30,7 @@ mod assiduite_tableau;
 pub mod sante_acc;
 pub mod accompagnement;
 mod discipline_vs;
+mod discipline_d0;
 mod vie_scolaire;
 pub mod portail;
 pub mod portail_modes;
@@ -45,9 +47,19 @@ pub mod evaluations_v1;
 pub mod evaluations_v3;
 pub mod evaluations_v3_eval;
 pub mod evaluations_v3_import;
+pub mod evaluations_v3f;
 pub mod evaluations_v4;
+pub mod evaluations_v14;
+pub mod evaluations_v4b;
 pub mod evaluations_v5;
+pub mod evaluations_v6;
+pub mod evaluations_v7;
+pub mod evaluations_v8;
+pub mod evaluations_v10;
+pub mod evaluations_v11;
+pub mod evaluations_v16;
 mod evaluations_bulletin;
+pub mod evaluations_v15;
 mod enseignements;
 pub mod cours;
 /// Socle N1 (demandes et flux de travail), lot N1-0 : cœur et garde-fous.
@@ -104,6 +116,26 @@ mod tests_evaluations_v3c;
 mod tests_evaluations_v4;
 #[cfg(all(test, feature = "labo"))]
 mod tests_evaluations_v5;
+#[cfg(all(test, feature = "labo"))]
+mod tests_evaluations_v14;
+#[cfg(all(test, feature = "labo"))]
+mod tests_evaluations_v6;
+#[cfg(all(test, feature = "labo"))]
+mod tests_evaluations_v7;
+#[cfg(all(test, feature = "labo"))]
+mod tests_evaluations_v8;
+#[cfg(all(test, feature = "labo"))]
+mod tests_evaluations_v10;
+#[cfg(all(test, feature = "labo"))]
+mod tests_evaluations_v11;
+#[cfg(all(test, feature = "labo"))]
+mod tests_evaluations_v3f;
+#[cfg(all(test, feature = "labo"))]
+mod tests_evaluations_v4b;
+#[cfg(all(test, feature = "labo"))]
+mod tests_evaluations_v16;
+#[cfg(all(test, feature = "labo"))]
+mod tests_evaluations_v15;
 #[cfg(all(test, feature = "labo"))]
 mod tests_documents_d0;
 pub mod campagnes;
@@ -181,6 +213,7 @@ pub use msg_m5::{
 };
 mod note_repo;
 pub mod cahier;
+pub mod cahier_c10;
 pub mod cahier_c2;
 mod cahier_c2_travaux;
 pub mod cahier_c3;
@@ -212,7 +245,23 @@ mod tests_rgpd_g2;
 #[cfg(all(test, feature = "labo"))]
 mod tests_rgpd_g3a;
 #[cfg(all(test, feature = "labo"))]
+mod tests_rgpd_g5;
+#[cfg(all(test, feature = "labo"))]
 mod tests_rgpd_g3a_correctifs;
+#[cfg(all(test, feature = "labo"))]
+mod tests_rgpd_g9;
+#[cfg(all(test, feature = "labo"))]
+mod tests_rgpd_g3b;
+#[cfg(all(test, feature = "labo"))]
+mod tests_rgpd_g3b2;
+#[cfg(all(test, feature = "labo"))]
+mod tests_rgpd_g3b3;
+#[cfg(all(test, feature = "labo"))]
+mod tests_rgpd_g3b4;
+#[cfg(all(test, feature = "labo"))]
+mod tests_acces_g4;
+#[cfg(all(test, feature = "labo"))]
+mod tests_acces_g4b;
 #[cfg(all(test, feature = "labo"))]
 mod tests_communication;
 #[cfg(all(test, feature = "labo"))]
@@ -269,7 +318,9 @@ mod internat_cas;
 mod internat_hebergement;
 mod internat_nuit;
 mod internat_reactions;
+mod internat_rentree;
 mod internat_repo;
+mod internat_securite;
 mod internat_sorties;
 mod dispense_vs_repo;
 mod journal_repo;
@@ -382,6 +433,15 @@ mod pra;
 pub mod conservation;
 pub mod conservation_regles;
 pub mod droits_demandes;
+pub mod conformite_aipd;
+pub mod droits_extrait;
+pub mod droits_extrait_masquage;
+pub mod droits_remise;
+pub mod acces_controle;
+pub mod acces_traces;
+pub mod violations;
+pub mod violations_information;
+pub mod violations_plateforme;
 pub mod gouvernance_rgpd;
 pub mod registre_rgpd;
 pub mod reprise_rgpd;
@@ -423,8 +483,13 @@ pub use assiduite::{
     bornes_mois, deriver_demi_journees, heure_paris, seance_couverte, Contribution, DemiJournee,
     Periode, RegleAssiduite,
 };
+pub use discipline_d0::{
+    categorie_prononcable, decision_possible_le, echeance_effacement, plus_jours_ouvrables,
+    texte_information_prealable, EffacementInscrit, RapportEffacement, TypeARequalifier,
+    MENTION_DROIT_DE_SE_TAIRE,
+};
 pub use discipline_vs::{
-    date_effacement, regle_effacement_defaut, DonnerPunition, EffacementRapport, EngagerProcedure,
+    DonnerPunition, EffacementRapport, EngagerProcedure,
     ModeEffacement, ProcedureDisciplinaire, Punition, PunitionType, SignalementAssiduite,
     CATEGORIES_SANCTION,
 };
@@ -569,6 +634,10 @@ pub use edt_remplacement::{
 pub use delegation::{
     droits_du_catalogue, Delegation, DelegationSaisie, DroitDelegue, DELEGATION_DUREE_MAX_JOURS,
 };
+pub use individu::{
+    DeclarationRecue, LienIndividu, MonIndividu, MonLienIndividu, PropositionIndividu, MOTIFS_ECARTEE, MOTIFS_LEVEE,
+    MOTIFS_LIEN,
+};
 pub use dossier_personnes::{
     AjoutResponsable, LienEnAttente, LienResultat,
     ActionFiche, ContactSaisie, ContactUrgence, EntreeChronologie, FicheEleve, FusionPersonne,
@@ -627,6 +696,14 @@ mod tests_absences_personnels_pieces;
 #[cfg(all(test, feature = "labo"))]
 mod tests_absences_personnels_parametres;
 #[cfg(all(test, feature = "labo"))]
+mod tests_individu;
+#[cfg(all(test, feature = "labo"))]
+mod tests_individu_voyages;
+#[cfg(all(test, feature = "labo"))]
+mod tests_individu_socles;
+#[cfg(all(test, feature = "labo"))]
+mod tests_individu_avis;
+#[cfg(all(test, feature = "labo"))]
 mod tests_edt_t0;
 #[cfg(all(test, feature = "labo"))]
 mod tests_edt_t1_t2;
@@ -678,6 +755,8 @@ mod tests_revue_finale;
 mod tests_stages_st0;
 #[cfg(all(test, feature = "labo"))]
 mod tests_stages_st1a;
+#[cfg(all(test, feature = "labo"))]
+mod tests_discipline_d0;
 #[cfg(all(test, feature = "labo"))]
 mod tests_notifications_n0a;
 #[cfg(all(test, feature = "labo"))]
@@ -787,6 +866,10 @@ mod tests_finances_f3;
 #[cfg(all(test, feature = "labo"))]
 mod tests_sante;
 #[cfg(all(test, feature = "labo"))]
+mod tests_sante_s0;
+#[cfg(all(test, feature = "labo"))]
+mod tests_inclusion_in0;
+#[cfg(all(test, feature = "labo"))]
 mod tests_eleve_socle;
 #[cfg(all(test, feature = "labo"))]
 mod tests_eleve_identite;
@@ -824,6 +907,10 @@ mod tests_internat_i2;
 mod tests_internat_i3;
 #[cfg(all(test, feature = "labo"))]
 mod tests_internat_i4;
+#[cfg(all(test, feature = "labo"))]
+mod tests_internat_i5;
+#[cfg(all(test, feature = "labo"))]
+mod tests_internat_i8;
 #[cfg(all(test, feature = "labo"))]
 mod tests_internat_i4_correctifs;
 #[cfg(all(test, feature = "labo"))]

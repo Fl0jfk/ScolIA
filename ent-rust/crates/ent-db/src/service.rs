@@ -143,7 +143,7 @@ use domain_eleve::{
     plan_upsert_dossier_psy, plan_upsert_fiche_sante,
     render_courrier_orientation_pdf, render_resume_fiche_sante_pdf, semaine_ab_au_jour,
     vue_dossier_famille, vue_entretien_psy_famille, vue_fiche_sante_famille, vue_pai_famille,
-    vue_passage_infirmerie_famille, vue_rdv_famille, AttacherOrdonnancePai,
+    vue_rdv_famille, AttacherOrdonnancePai,
     GenererCourrierOrientationPsy, GenererResumeFicheSante, Pai, PaiPiece, PaiPieceMeta,
     SignerPaiFamille, UpsertPai,
     appliquer_regle_niveau_parent, appliquer_regle_regime_parent, normalize_sortie_regime,
@@ -2253,7 +2253,7 @@ impl PgEnt {
     }
 
     /// Coffre des secrets au repos : absent seulement hors labo/test sans clé valide.
-    fn secrets(&self) -> Result<&SecretBox, EntDbError> {
+    pub(crate) fn secrets(&self) -> Result<&SecretBox, EntDbError> {
         self.secrets
             .as_ref()
             .ok_or(EntDbError::Secrets(SecretBoxError::KeyMissing))
@@ -4857,10 +4857,22 @@ Ce dernier lien reste valable {} h après cette date. Une connexion réussie par
         } else {
             Vec::new()
         };
-        let dispositifs = if sections.dispositifs {
-            self.documents
+        // Socle 34 S0 (SD-03, SD-21) et socle 35 IN0 (DINC-04), intersection des deux lots : la nature du dispositif
+        // (PAP, PPS, PAI, ULIS) est une donnée de santé ou de handicap, servie à la direction (accompagnement) et à
+        // l'infirmerie seulement, jamais quand le module santé est inactif (verrou « pas de santé sans HDS ») ; la fiche
+        // ne sert jamais le libellé libre (« PPS — … » peut nommer un trouble).
+        let dispositifs_permis = sections.dispositifs
+            && matches!(Role::parse(role), Some(Role::Direction | Role::Infirmerie))
+            && self.module_sante_actif(etablissement_id).await?;
+        let dispositifs = if dispositifs_permis {
+            let mut l = self
+                .documents
                 .list_dispositifs(etablissement_id, eleve_id)
-                .await?
+                .await?;
+            for d in &mut l {
+                d.libelle = None;
+            }
+            l
         } else {
             Vec::new()
         };
@@ -4904,13 +4916,31 @@ Ce dernier lien reste valable {} h après cette date. Une connexion réussie par
             let famille_only = Role::parse(role)
                 .map(|r| matches!(r, Role::Parent | Role::Eleve))
                 .unwrap_or(false);
-            (
+            let sanctions = self
+                .sanctions
+                .list_sanctions_eleve(etablissement_id, eleve_id)
+                .await?;
+            let incidents = if famille_only {
                 self.sanctions
-                    .list_sanctions_eleve(etablissement_id, eleve_id)
-                    .await?,
+                    .list_incidents_eleve_famille(etablissement_id, eleve_id)
+                    .await?
+            } else {
                 self.sanctions
                     .list_incidents_eleve(etablissement_id, eleve_id)
-                    .await?,
+                    .await?
+            };
+            // Socle 13, lot D0 (DV-06, DV-14) : vue famille sans texte interne ni sanction annulée.
+            let (sanctions, incidents) = if famille_only {
+                (
+                    crate::discipline_d0::vue_famille_sanctions(sanctions),
+                    crate::discipline_d0::vue_famille_incidents(incidents),
+                )
+            } else {
+                (sanctions, incidents)
+            };
+            (
+                sanctions,
+                incidents,
                 self.carnet
                     .list_for_eleve(etablissement_id, eleve_id, famille_only)
                     .await?,
@@ -4999,7 +5029,9 @@ Ce dernier lien reste valable {} h après cette date. Une connexion réussie par
                 notes: true,
                 vs: true,
                 documents: true,
-                dispositifs: true,
+                // Socle 35, IN0 (DINC-04, matrice §8.1) : la nature du dispositif (PAP, PPS, ULIS…) est une donnée de
+                // santé indirecte ; ni l'administrateur technique ni le secrétariat ne la lisent, la direction oui.
+                dispositifs: parsed == Role::Direction,
                 repas: true,
                 bourses: true,
                 continuum: true,
@@ -5062,7 +5094,9 @@ Ce dernier lien reste valable {} h après cette date. Une connexion réussie par
                 documents: true,
                 // RP1-20 : un professeur lit les aménagements (S2-11), jamais le type de
                 // dispositif (PAP, PPS, PPRE, ULIS : donnée de santé / handicap).
-                dispositifs: parsed != Role::Prof,
+                // Socle 35, IN0 (DINC-04, matrice §8.1) : hors direction, seule l'infirmerie (avis du médecin) lit la
+                // nature du dispositif ; le CPE, le psychologue et la comptabilité non.
+                dispositifs: parsed == Role::Infirmerie,
                 repas: true,
                 bourses: false,
                 continuum: true,
@@ -5075,13 +5109,21 @@ Ce dernier lien reste valable {} h après cette date. Une connexion réussie par
             let Some(l) = lien else {
                 return Ok(none);
             };
+            // Socle 13, lot D0 (contre-revue E1) : la vie scolaire ne se lit que par un lien **communicant**
+            // (`ent_eleve_lien_communicant` exclut les interdictions de communication), et avec `peut_voir_vs`.
+            let vs = l.peut_voir_vs
+                && self
+                    .foyers
+                    .lien_communicant(etablissement_id, actor_user_id, eleve_id)
+                    .await?
+                    .is_some_and(|(c, _)| c.peut_voir_vs);
             return Ok(DossierSections {
                 identite: true,
                 scolarite: true,
                 famille: true,
                 options: l.peut_voir_notes,
                 notes: l.peut_voir_notes,
-                vs: l.peut_voir_vs,
+                vs,
                 documents: true,
                 dispositifs: false,
                 repas: true,
@@ -5503,6 +5545,15 @@ Ce dernier lien reste valable {} h après cette date. Une connexion réussie par
             )
             .await?;
         if !allowed {
+            // Constat PM-01 (socle 11, parité MB2) : l'absence d'un enfant d'une autre famille, ou d'un camarade, est
+            // hors de la portée de la personne : même réponse qu'un identifiant inexistant (pas d'oracle d'existence).
+            // Le refus reste un 403 quand l'élève est le sien (lien sans droit de justifier, élève mineur).
+            if self
+                .absence_hors_portee_famille(etablissement_id, actor_user_id, role, current.eleve_id)
+                .await?
+            {
+                return Err(DomainError::NotFound.into());
+            }
             return Err(EntDbError::Forbidden);
         }
         self.justifier_absence(JustifierAbsence {
@@ -5571,6 +5622,30 @@ Ce dernier lien reste valable {} h après cette date. Une connexion réussie par
     /// Justifier une absence (socle 1, B3) : vie scolaire (`can_trancher_justificatif`),
     /// responsable lié avec le droit de justifier, ou l'élève **majeur** lui-même.
     /// Un professeur constate l'absence (appel) mais ne la justifie pas.
+    /// Constat PM-01 : une famille (parent ou élève) vise-t-elle un élève qui n'est pas le sien ? Le personnel n'est
+    /// jamais « hors portée » ici (son refus reste un 403).
+    async fn absence_hors_portee_famille(
+        &self,
+        etablissement_id: Uuid,
+        actor_user_id: Uuid,
+        role: &str,
+        eleve_id: Uuid,
+    ) -> Result<bool, EntDbError> {
+        Ok(match Role::parse(role) {
+            Some(Role::Parent) => self
+                .lien_parent_eleve(etablissement_id, actor_user_id, eleve_id)
+                .await?
+                .is_none(),
+            Some(Role::Eleve) => {
+                self.eleve_comptes
+                    .eleve_id_for_user(etablissement_id, actor_user_id)
+                    .await?
+                    != Some(eleve_id)
+            }
+            _ => false,
+        })
+    }
+
     pub async fn actor_can_justifier_absence(
         &self,
         etablissement_id: Uuid,
@@ -10296,6 +10371,17 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
             let accessible = self
                 .actor_can_read_document(etablissement_id, actor_user_id, role, &doc)
                 .await?;
+            // V15 : pour un responsable sous restriction (ou un ancien élève hors délai), le bulletin n'est pas
+            // listé verrouillé : son existence même n'est pas révélée.
+            if !accessible
+                && matches!(parsed, Role::Parent | Role::Eleve)
+                && Self::document_de_notes(&doc)
+                && self
+                    .v15_bulletins_fermes_a_la_famille(etablissement_id, actor_user_id, parsed, doc.eleve_id)
+                    .await?
+            {
+                continue;
+            }
             // D-014 : le document famille d'un autre foyer n'apparaît même pas.
             if !accessible
                 && parsed == Role::Parent
@@ -10429,7 +10515,13 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
         }
         let actor = cmd.actor_user_id.clone();
         let d = plan_ajouter_dispositif(cmd)?;
-        self.documents.upsert_dispositif(&d).await?;
+        // Socle 35, IN0 (MIG-2) : le libellé libre est scellé au repos.
+        let mut scelle = d.clone();
+        scelle.libelle = self
+            .infirmerie
+            .champs()
+            .sceller_opt("ent_eleve_dispositif", "libelle", d.id, d.libelle.as_deref())?;
+        self.documents.upsert_dispositif(&scelle).await?;
         self.events
             .publish(MetierEventDraft {
                 etablissement_id: d.etablissement_id,
@@ -10526,6 +10618,31 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
             if Self::document_de_notes(doc) && !lien.peut_voir_notes {
                 return Ok(false);
             }
+            // V14 (R-V43, contre-revue E1) : le bulletin du logiciel tiers n'est jamais remis au responsable visé par
+            // une interdiction de communication (lien communicant, la règle qui choisit ses destinataires). Limité aux
+            // documents V14 : les bulletins ScolIA (V0) relèvent de leur propre lot.
+            let bulletin_tiers = doc
+                .code
+                .as_deref()
+                .is_some_and(|c| c.starts_with(crate::evaluations_v14::PREFIXE_CODE_DOCUMENT));
+            if bulletin_tiers
+                && self
+                    .foyers
+                    .lien_communicant(etablissement_id, actor_user_id, doc.eleve_id)
+                    .await?
+                    .is_none()
+            {
+                return Ok(false);
+            }
+            // V15 : un responsable sous restriction (interdiction, ordonnance, gel) ne lit plus les bulletins, ni par
+            // `/bulletins/*` ni par le dossier documentaire (même PDF au tiroir famille).
+            if Self::document_de_notes(doc)
+                && self
+                    .v15_bulletins_fermes_a_la_famille(etablissement_id, actor_user_id, parsed, doc.eleve_id)
+                    .await?
+            {
+                return Ok(false);
+            }
             // D-014 (RP1-11) : seulement les documents de son propre foyer.
             return Ok(self
                 .foyers
@@ -10546,7 +10663,14 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
                 .eleve_comptes
                 .eleve_id_for_user(etablissement_id, actor_user_id)
                 .await?;
-            return Ok(linked == Some(doc.eleve_id));
+            if linked != Some(doc.eleve_id) {
+                return Ok(false);
+            }
+            // V15 (Q-EV22) : un ancien élève lit ses bulletins un an après son départ, pas au-delà.
+            return Ok(!(Self::document_de_notes(doc)
+                && self
+                    .v15_bulletins_fermes_a_la_famille(etablissement_id, actor_user_id, parsed, doc.eleve_id)
+                    .await?));
         }
         // Sinon : grant actif obligatoire (prof / CPE / etc. — circuit PAP).
         let actifs = self
@@ -12368,6 +12492,70 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
         self.declarer_incident(cmd).await
     }
 
+    /// Socle 13, lot D0 (DV-12, R-DS20) : un professeur signale un **fait constaté** sur un élève hors de ses cours.
+    /// Il lui faut `incidents.declarer` sur au moins une portée ; l'incident est marqué `fait_constate` pour la vie
+    /// scolaire, qui le reprend. Le professeur n'obtient aucune lecture de la vie scolaire de cet élève.
+    pub async fn declarer_fait_constate_for_actor(
+        &self,
+        role: &str,
+        cmd: DeclarerIncident,
+    ) -> Result<Incident, EntDbError> {
+        let (etab, actor) = (cmd.etablissement_id, cmd.actor_user_id);
+        self.exiger_action_quelconque(etab, actor, role, Action::IncidentsDeclarer)
+            .await?;
+        if !Role::parse(role).is_some_and(|r| r.is_staff()) {
+            return Err(EntDbError::Forbidden);
+        }
+        // Contre-revue F1 : jamais sur un élève protégé caché à l'acteur (même réponse que s'il n'existait pas).
+        self.exiger_eleve_visible(etab, actor, role, cmd.eleve_id).await?;
+        self.eleves
+            .get(etab, cmd.eleve_id)
+            .await?
+            .ok_or(DomainError::NotFound)?;
+        let typ = self
+            .sanctions
+            .get_incident_type(etab, cmd.type_id)
+            .await?
+            .ok_or(DomainError::ReferentielVsInconnu)?;
+        if !typ.actif {
+            return Err(DomainError::ReferentielVsInconnu.into());
+        }
+        let incident = plan_declarer_incident(cmd)?;
+        // Contre-revue M6 et F1 : le drapeau est posé à l'insertion, dans la même transaction ; aucun événement
+        // `eleve.incident_declared` (qui nourrit la chronologie de la famille) n'est publié tant que la vie scolaire
+        // n'a pas repris le fait.
+        let mut tx = crate::tenant_tx::TenantTx::begin(self.pool(), etab).await?;
+        sqlx::query(
+            "INSERT INTO ent_incident (id, etablissement_id, eleve_id, type_id, jour, description,
+                                       created_by_user_id, created_at, fait_constate)
+             VALUES ($1,$2,$3,$4,$5,$6,$7, now(), true)",
+        )
+        .bind(incident.id)
+        .bind(etab)
+        .bind(incident.eleve_id)
+        .bind(incident.type_id)
+        .bind(incident.jour)
+        .bind(&incident.description)
+        .bind(incident.created_by_user_id)
+        .execute(&mut *tx)
+        .await?;
+        tx.commit().await?;
+        let _ = self
+            .enregistrer_journal_interne(EnregistrerJournal {
+                etablissement_id: etab,
+                eleve_id: Some(incident.eleve_id),
+                domaine: "vs".into(),
+                action: "fait_constate".into(),
+                libelle: "Fait constaté signalé à la vie scolaire".into(),
+                payload: json!({ "incident_id": incident.id }),
+                visible_famille: false,
+                actor_user_id: Some(actor),
+            })
+            .await;
+        Ok(incident)
+    }
+
+
     pub async fn prononcer_sanction(
         &self,
         cmd: PrononcerSanction,
@@ -12405,7 +12593,6 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
             }
         }
         let actor = cmd.actor_user_id;
-        let type_libelle = typ.libelle.clone();
         let sanction = plan_prononcer_sanction(cmd)?;
         self.sanctions.upsert_sanction(&sanction).await?;
         self.events
@@ -12424,39 +12611,19 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
             })
             .await?;
 
-        // SMS auto collège → famille (dry-run lab / live si ENT_SMS_LIVE).
-        let eleve = self
-            .eleves
-            .get(sanction.etablissement_id, sanction.eleve_id)
-            .await?;
-        let (prenom, nom) = eleve
-            .as_ref()
-            .map(|e| (e.prenom.as_str(), e.nom.as_str()))
-            .unwrap_or(("l'élève", ""));
-        // Socle 8 N0a (E4) : enveloppe neutre — ni type de sanction, ni nom, ni date sur un
-        // canal non maîtrisé ; la famille consulte dans l'ENT après authentification.
-        let _ = (&nom, &type_libelle);
-        let sms_body = format!(
-            "Vie scolaire : une information concernant {prenom} vous attend sur ScolIA."
-        );
-        let _ = self
-            .notify_parents_sms(
-                sanction.etablissement_id,
-                sanction.eleve_id,
-                "sanction",
-                &sms_body,
-                "sanction",
-                sanction.id,
-                Some(actor),
-            )
-            .await;
-
+        // Socle 13, lot D0 (DV-07) : plus aucun SMS de sanction (le type, le nom et le prénom partaient en clair vers
+        // tous les liens). L'information de la famille passe par l'ENT (chronologie, filtrée par `peut_voir_vs`) ;
+        // l'avis neutre viendra par le socle 8.
         Ok(sanction)
     }
 
+    /// Prononcé d'une sanction par l'ancienne route (`POST /eleves/{id}/sanctions`). Socle 13, lot D0 (DV-01) :
+    /// direction seule et **une procédure décidée** obligatoire (`procedure_id`) ; sans elle, refus (`Conflit`).
     pub async fn prononcer_sanction_for_actor(
         &self,
         role: &str,
+        procedure_id: Option<Uuid>,
+        duree_jours: Option<i32>,
         cmd: PrononcerSanction,
     ) -> Result<Sanction, EntDbError> {
         if !self
@@ -12471,7 +12638,12 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
         {
             return Err(EntDbError::Forbidden);
         }
-        self.prononcer_sanction(cmd).await
+        let Some(procedure_id) = procedure_id else {
+            return Err(DomainError::Conflit.into());
+        };
+        let acteur = cmd.actor_user_id;
+        self.prononcer_sanction_decidee_for_actor(acteur, role, procedure_id, cmd, duree_jours)
+            .await
     }
 
     /// Liste les sanctions d’un élève si l’acteur a la section VS du dossier.
@@ -12488,10 +12660,16 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
         if !sections.vs {
             return Ok(Vec::new());
         }
-        Ok(self
+        let list = self
             .sanctions
             .list_sanctions_eleve(etablissement_id, eleve_id)
-            .await?)
+            .await?;
+        // Socle 13, lot D0 (DV-06, DV-14) : famille et élève ne lisent ni la note interne ni une sanction annulée.
+        Ok(if Role::parse(role).is_some_and(|r| r.is_staff()) {
+            list
+        } else {
+            crate::discipline_d0::vue_famille_sanctions(list)
+        })
     }
 
     pub async fn list_incidents_eleve_for_actor(
@@ -12507,10 +12685,22 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
         if !sections.vs {
             return Ok(Vec::new());
         }
-        Ok(self
-            .sanctions
-            .list_incidents_eleve(etablissement_id, eleve_id)
-            .await?)
+        let staff = Role::parse(role).is_some_and(|r| r.is_staff());
+        let list = if staff {
+            self.sanctions
+                .list_incidents_eleve(etablissement_id, eleve_id)
+                .await?
+        } else {
+            self.sanctions
+                .list_incidents_eleve_famille(etablissement_id, eleve_id)
+                .await?
+        };
+        // Socle 13, lot D0 (DV-06) : le texte libre de l'incident n'est jamais servi aux familles.
+        Ok(if Role::parse(role).is_some_and(|r| r.is_staff()) {
+            list
+        } else {
+            crate::discipline_d0::vue_famille_incidents(list)
+        })
     }
 
     pub async fn creer_commission_for_actor(
@@ -12523,7 +12713,7 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
                 cmd.etablissement_id,
                 cmd.actor_user_id,
                 role,
-                Action::SanctionsPrononcer,
+                Action::DisciplineCommissionGerer,
             )
             .await?
         {
@@ -12560,7 +12750,7 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
                 cmd.etablissement_id,
                 cmd.actor_user_id,
                 role,
-                Action::SanctionsPrononcer,
+                Action::DisciplineCommissionGerer,
                 cmd.eleve_id,
             )
             .await?
@@ -12605,7 +12795,7 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
             cmd.etablissement_id,
             cmd.actor_user_id,
             role,
-            Action::SanctionsPrononcer,
+            Action::DisciplineCommissionGerer,
         )
         .await?;
         let current = self
@@ -12618,7 +12808,7 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
                 cmd.etablissement_id,
                 cmd.actor_user_id,
                 role,
-                Action::SanctionsPrononcer,
+                Action::DisciplineCommissionGerer,
                 current.eleve_id,
             )
             .await?
@@ -12651,7 +12841,7 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
         Ok(dossier)
     }
 
-    /// Commissions du jour : exige `sanctions.prononcer` sur tout l'établissement.
+    /// Commissions du jour : exige `discipline.commission.gerer` sur tout l'établissement.
     pub async fn list_commissions_pour_acteur(
         &self,
         etablissement_id: Uuid,
@@ -12660,7 +12850,7 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
         jour: NaiveDate,
     ) -> Result<Vec<CommissionVs>, EntDbError> {
         if !self
-            .a_action_etablissement(etablissement_id, actor_user_id, role, Action::SanctionsPrononcer)
+            .a_action_etablissement(etablissement_id, actor_user_id, role, Action::DisciplineCommissionGerer)
             .await?
         {
             return Err(EntDbError::Forbidden);
@@ -12679,7 +12869,7 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
         role: &str,
         jour: NaiveDate,
     ) -> Result<Vec<CommissionVs>, EntDbError> {
-        if !Self::modele_a_etablissement(role, Action::SanctionsPrononcer) {
+        if !Self::modele_a_etablissement(role, Action::DisciplineCommissionGerer) {
             return Err(EntDbError::Forbidden);
         }
         Ok(self
@@ -12688,7 +12878,7 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
             .await?)
     }
 
-    /// Dossiers d'une commission, limités aux élèves couverts par `sanctions.prononcer`.
+    /// Dossiers d'une commission, limités aux élèves couverts par `discipline.commission.gerer`.
     pub async fn list_dossiers_commission_pour_acteur(
         &self,
         etablissement_id: Uuid,
@@ -12700,11 +12890,11 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
             etablissement_id,
             actor_user_id,
             role,
-            Action::SanctionsPrononcer,
+            Action::DisciplineCommissionGerer,
         )
         .await?;
         let autorises = self
-            .eleves_autorises(etablissement_id, actor_user_id, role, Action::SanctionsPrononcer)
+            .eleves_autorises(etablissement_id, actor_user_id, role, Action::DisciplineCommissionGerer)
             .await?;
         let mut list = self
             .sanctions
@@ -12722,7 +12912,7 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
         role: &str,
         commission_id: Uuid,
     ) -> Result<Vec<CommissionDossier>, EntDbError> {
-        if !Self::modele_a_etablissement(role, Action::SanctionsPrononcer) {
+        if !Self::modele_a_etablissement(role, Action::DisciplineCommissionGerer) {
             return Err(EntDbError::Forbidden);
         }
         Ok(self
@@ -12740,16 +12930,19 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
     ) -> Result<Vec<CommissionDossier>, EntDbError> {
         let parsed = Role::parse(role).ok_or(EntDbError::Forbidden)?;
         let staff = self
-            .staff_eleve(etablissement_id, actor_user_id, role, Action::SanctionsPrononcer, eleve_id)
+            .staff_eleve(etablissement_id, actor_user_id, role, Action::DisciplineCommissionGerer, eleve_id)
             .await?;
         if !staff {
             if parsed != Role::Parent {
                 return Err(EntDbError::Forbidden);
             }
+            // Socle 13, lot D0 (DV-10, contre-revue E1) : la vie scolaire n'est servie qu'au lien communicant (aucune
+            // interdiction de communication) qui a `peut_voir_vs`.
             let lien = self
-                .lien_parent_eleve(etablissement_id, actor_user_id, eleve_id)
+                .foyers
+                .lien_communicant(etablissement_id, actor_user_id, eleve_id)
                 .await?;
-            if lien.is_none() {
+            if !lien.is_some_and(|(l, _)| l.peut_voir_vs) {
                 return Err(EntDbError::Forbidden);
             }
         }
@@ -12776,18 +12969,12 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
     ) -> Result<i32, EntDbError> {
         let parsed = Role::parse(role).ok_or(EntDbError::Forbidden)?;
         let staff = self
-            .staff_eleve(etablissement_id, actor_user_id, role, Action::SanctionsPrononcer, eleve_id)
+            .staff_eleve(etablissement_id, actor_user_id, role, Action::DisciplineCommissionGerer, eleve_id)
             .await?;
+        // Socle 13, lot D0 (DV-10) : les points du « permis » sont gelés et masqués aux familles.
+        let _ = parsed;
         if !staff {
-            if parsed != Role::Parent {
-                return Err(EntDbError::Forbidden);
-            }
-            let lien = self
-                .lien_parent_eleve(etablissement_id, actor_user_id, eleve_id)
-                .await?;
-            if !lien.map(|l| l.peut_voir_vs).unwrap_or(false) {
-                return Err(EntDbError::Forbidden);
-            }
+            return Err(EntDbError::Forbidden);
         }
         let sum = self
             .sanctions
@@ -12831,6 +13018,7 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
         role: &str,
         cmd: AnnulerSanction,
     ) -> Result<Sanction, EntDbError> {
+        crate::discipline_d0::exiger_profil_direction(role)?;
         self.exiger_action_quelconque(
             cmd.etablissement_id,
             cmd.actor_user_id,
@@ -13871,6 +14059,11 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
         {
             entrees.retain(|e| e.domaine != "consultation");
         }
+        // Socle 34 S0 (contre-revue M3) : les consultations de santé et du psychologue ne se lisent que du cercle concerné.
+        if parsed.is_staff() {
+            let lecteur = self.lecteur_traces_sante(etablissement_id, user_id, role).await?;
+            entrees.retain(|e| !crate::sante_acc::trace_sante_cachee(&e.domaine, &e.action, lecteur));
+        }
         // E7 : les faits de confidentialité, de photo et de coordonnées (`eleve_*`) ne se lisent
         // qu'avec G6 (mesure posée ou levée, dates, auteur : autant de données sensibles).
         if parsed.is_staff()
@@ -13915,6 +14108,9 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
                     && e.eleve_id.is_none_or(|i| !caches.contains(&i) && !proteges.contains(&i))
             });
         }
+        // Socle 34 S0 (contre-revue M3) : les consultations de santé et du psychologue ne se lisent que du cercle concerné.
+        let lecteur = self.lecteur_traces_sante(etablissement_id, actor_user_id, role).await?;
+        entrees.retain(|e| !crate::sante_acc::trace_sante_cachee(&e.domaine, &e.action, lecteur));
         Ok(entrees)
     }
 
@@ -14003,7 +14199,8 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
                     "alerte_id": planned.id,
                     "severite": planned.severite.as_str(),
                 }),
-                visible_famille: planned.visible_famille,
+                // Socle 13, lot D0 (DV-09) : une alerte CPE n'est jamais servie aux familles, journal compris.
+                visible_famille: false,
                 actor_user_id: Some(planned.created_by_user_id),
             })
             .await;
@@ -14045,12 +14242,26 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
     pub async fn list_alertes_cpe_ouvertes_for_actor(
         &self,
         etablissement_id: Uuid,
+        actor_user_id: Uuid,
         role: &str,
     ) -> Result<Vec<AlerteCpe>, EntDbError> {
-        if !Self::role_can_gerer_alertes_cpe(role) {
+        // Socle 13, lot D0 (DV-09) : `discipline.alertes.lire` sur l'établissement.
+        if !Self::role_can_gerer_alertes_cpe(role)
+            || !self
+                .a_action_etablissement(etablissement_id, actor_user_id, role, Action::DisciplineAlertesLire)
+                .await?
+        {
             return Err(EntDbError::Forbidden);
         }
-        Ok(self.alertes_cpe.list_ouvertes(etablissement_id).await?)
+        let mut list = self.alertes_cpe.list_ouvertes(etablissement_id).await?;
+        // Contre-revue M1 : les élèves protégés cachés à l'acteur n'apparaissent pas.
+        let profil = self.profil_champs(etablissement_id, actor_user_id, role).await?;
+        if !profil.ouvert_partout(domain_eleve::GroupeChamps::Sensible) {
+            let ids: Vec<Uuid> = list.iter().map(|a| a.eleve_id).collect();
+            let caches = self.proteges_caches(etablissement_id, role, &profil, &ids).await?;
+            list.retain(|a| !caches.contains(&a.eleve_id));
+        }
+        Ok(list)
     }
 
     pub async fn list_alertes_cpe_eleve_for_actor(
@@ -14060,24 +14271,17 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
         role: &str,
         eleve_id: Uuid,
     ) -> Result<Vec<AlerteCpe>, EntDbError> {
-        self.exiger_perimetre_prof(etablissement_id, user_id, role, eleve_id).await?;
-        let parsed = Role::parse(role).ok_or(EntDbError::Forbidden)?;
-        let staff = Self::role_can_gerer_alertes_cpe(role) || parsed.can_read_all_eleves();
-        let parent = matches!(parsed, Role::Parent);
-        if !staff && !parent {
-            return Err(EntDbError::Forbidden);
-        }
-        if parent
-            && self
-                .lien_parent_eleve(etablissement_id, user_id, eleve_id)
-                .await?
-                .is_none()
+        // Socle 13, lot D0 (DV-09) : action `discipline.alertes.lire` sur l'élève (jamais comptabilité, infirmerie,
+        // psychologue) ; la vue famille est fermée (le détail et la note de clôture partaient aux parents).
+        if !self
+            .staff_eleve(etablissement_id, user_id, role, Action::DisciplineAlertesLire, eleve_id)
+            .await?
         {
             return Err(EntDbError::Forbidden);
         }
         Ok(self
             .alertes_cpe
-            .list_eleve(etablissement_id, eleve_id, parent)
+            .list_eleve(etablissement_id, eleve_id, false)
             .await?)
     }
 
@@ -15997,13 +16201,18 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
     pub async fn rendre_edition_vs_for_actor(
         &self,
         etablissement_id: Uuid,
+        acteur: Uuid,
         role: &str,
         template_id: Uuid,
         eleve_id: Uuid,
         date: NaiveDate,
     ) -> Result<String, EntDbError> {
-        let parsed = Role::parse(role).ok_or(EntDbError::Forbidden)?;
-        if !parsed.is_staff() {
+        // Socle 13, lot D0 (DV-11) : une édition de vie scolaire est rendue pour un élève suivi par l'acteur
+        // (`suivi.eleve` sur l'élève : ni comptabilité, ni professeur hors de ses classes).
+        if !self
+            .staff_eleve(etablissement_id, acteur, role, Action::SuiviEleve, eleve_id)
+            .await?
+        {
             return Err(EntDbError::Forbidden);
         }
         let tpl = self
@@ -16018,13 +16227,18 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
     pub async fn rendre_edition_vs_par_code_for_actor(
         &self,
         etablissement_id: Uuid,
+        acteur: Uuid,
         role: &str,
         code: &str,
         eleve_id: Uuid,
         date: NaiveDate,
     ) -> Result<String, EntDbError> {
-        let parsed = Role::parse(role).ok_or(EntDbError::Forbidden)?;
-        if !parsed.is_staff() {
+        // Socle 13, lot D0 (DV-11) : une édition de vie scolaire est rendue pour un élève suivi par l'acteur
+        // (`suivi.eleve` sur l'élève : ni comptabilité, ni professeur hors de ses classes).
+        if !self
+            .staff_eleve(etablissement_id, acteur, role, Action::SuiviEleve, eleve_id)
+            .await?
+        {
             return Err(EntDbError::Forbidden);
         }
         let code = code.trim().to_ascii_uppercase();
@@ -16402,21 +16616,19 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
                 return Err(EntDbError::Forbidden);
             }
         }
+        // Socle 34 S0 (contre-revue M2) : le commentaire et le motif « médical » d'une dispense sont des données de
+        // santé ; un responsable qui n'a pas accès à la santé de l'élève (sans autorité, visé par une interdiction,
+        // parent d'un majeur) voit la dispense comme le personnel non soignant.
+        let masquer_famille =
+            parent && !self.famille_sante_autorisee(etablissement_id, user_id, eleve_id).await?;
         Ok(self
             .dispenses_vs
             .list_eleve(etablissement_id, eleve_id, actives_seulement)
             .await?)
         .map(|mut l: Vec<DispenseVs>| {
-            // RP1-20 : le professeur et le reste du personnel non soignant voient la
-            // dispense (dates, motif général) mais pas le commentaire libre, qui porte
-            // le motif médical.
-            if parsed.is_staff() && !matches!(parsed, Role::Admin | Role::Direction | Role::Cpe | Role::Infirmerie | Role::Psy) {
-                for d in &mut l {
-                    d.commentaire.clear();
-                    if d.motif == domain_eleve::DispenseVsMotif::Medical {
-                        d.motif = domain_eleve::DispenseVsMotif::Autre;
-                    }
-                }
+            crate::sante_acc::masquer_dispenses_vs(parsed, &mut l);
+            if masquer_famille {
+                crate::sante_acc::masquer_dispenses_vs(Role::Prof, &mut l);
             }
             l
         })
@@ -16429,16 +16641,16 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
         role: &str,
         jour: NaiveDate,
     ) -> Result<Vec<DispenseVs>, EntDbError> {
+        let parsed = Role::parse(role).ok_or(EntDbError::Forbidden)?;
         if Self::role_can_gerer_dispenses_vs(role) {
-            return Ok(self
+            let mut l = self
                 .dispenses_vs
                 .list_actives_au_jour(etablissement_id, jour)
-                .await?);
+                .await?;
+            crate::sante_acc::masquer_dispenses_vs(parsed, &mut l);
+            return Ok(l);
         }
-        if !Role::parse(role)
-            .map(|r| r.can_faire_appel() || r.can_lire_vs_absences())
-            .unwrap_or(false)
-        {
+        if !(parsed.can_faire_appel() || parsed.can_lire_vs_absences()) {
             return Err(EntDbError::Forbidden);
         }
         // Revue finale socle 1 : hors gestionnaires des dispenses, la liste (motif
@@ -16447,13 +16659,16 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
             .dispenses_vs
             .list_actives_au_jour(etablissement_id, jour)
             .await?;
-        match self
+        let mut l: Vec<DispenseVs> = match self
             .eleves_autorises(etablissement_id, actor_user_id, role, Action::SuiviEleve)
             .await?
         {
-            None => Ok(toutes),
-            Some(ids) => Ok(toutes.into_iter().filter(|d| ids.contains(&d.eleve_id)).collect()),
-        }
+            None => toutes,
+            Some(ids) => toutes.into_iter().filter(|d| ids.contains(&d.eleve_id)).collect(),
+        };
+        // Socle 34 S0 (SD-04) : la liste du jour suit la même minimisation que la liste par élève.
+        crate::sante_acc::masquer_dispenses_vs(parsed, &mut l);
+        Ok(l)
     }
 
     /// Helper appel / EDT : dispense active couvrant la matière ce jour.
@@ -16505,7 +16720,10 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
             .await?
             .ok_or(DomainError::NotFound)?;
         let actor = cmd.actor_user_id;
-        let passage = plan_creer_passage_infirmerie(cmd)?;
+        let mut passage = plan_creer_passage_infirmerie(cmd)?;
+        // Socle 34 S0 (SD-08) : aucun passage n'est servi à la famille tant que le cabinet (S5) n'existe pas ; la
+        // famille est informée par l'avis neutre (SAN-03), jamais par la lecture du registre.
+        passage.visible_famille = false;
         self.infirmerie.insert(&passage).await?;
         self.events
             .publish(MetierEventDraft {
@@ -16552,10 +16770,7 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
             if staff_saisie {
                 // ok
             } else if is_parent {
-                let lien = self
-                    .lien_parent_eleve(etablissement_id, actor_user_id, eid)
-                    .await?;
-                if lien.is_none() {
+                if !self.famille_sante_autorisee(etablissement_id, actor_user_id, eid).await? {
                     return Err(EntDbError::Forbidden);
                 }
             } else if is_eleve {
@@ -16595,11 +16810,9 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
             }
         }
         if is_parent || is_eleve {
-            list = list
-                .into_iter()
-                .filter(|p| p.visible_famille)
-                .map(|p| vue_passage_infirmerie_famille(&p))
-                .collect();
+            // Socle 34 S0 (SD-08) : aucun passage servi à la famille ni à l'élève tant que le cabinet (S5) n'existe
+            // pas (`visible_famille` forcé à faux, y compris pour les lignes héritées qui le portaient).
+            list.clear();
         }
         Ok(list)
     }
@@ -16625,10 +16838,7 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
             return Err(EntDbError::Forbidden);
         }
         if parent
-            && self
-                .lien_parent_eleve(cmd.etablissement_id, cmd.actor_user_id, cmd.eleve_id)
-                .await?
-                .is_none()
+            && !self.famille_sante_autorisee(cmd.etablissement_id, cmd.actor_user_id, cmd.eleve_id).await?
             {
                 return Err(EntDbError::Forbidden);
             }
@@ -16690,10 +16900,7 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
             return Ok(self.infirmerie.get_fiche(etablissement_id, eleve_id).await?);
         }
         if parsed == Role::Parent {
-            let lien = self
-                .lien_parent_eleve(etablissement_id, actor_user_id, eleve_id)
-                .await?;
-            if lien.is_none() {
+            if !self.famille_sante_autorisee(etablissement_id, actor_user_id, eleve_id).await? {
                 return Err(EntDbError::Forbidden);
             }
             return Ok(self
@@ -16745,10 +16952,7 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
             return Ok(self.infirmerie.get_pai(etablissement_id, eleve_id).await?);
         }
         if parsed == Role::Parent {
-            let lien = self
-                .lien_parent_eleve(etablissement_id, actor_user_id, eleve_id)
-                .await?;
-            if lien.is_none() {
+            if !self.famille_sante_autorisee(etablissement_id, actor_user_id, eleve_id).await? {
                 return Err(EntDbError::Forbidden);
             }
             return Ok(self
@@ -16816,10 +17020,7 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
             return Err(EntDbError::Forbidden);
         }
         if parent
-            && self
-                .lien_parent_eleve(cmd.etablissement_id, cmd.actor_user_id, cmd.eleve_id)
-                .await?
-                .is_none()
+            && !self.famille_sante_autorisee(cmd.etablissement_id, cmd.actor_user_id, cmd.eleve_id).await?
         {
             return Err(EntDbError::Forbidden);
         }
@@ -16951,6 +17152,9 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
         role: &str,
         eleve_id: Uuid,
     ) -> Result<Vec<u8>, EntDbError> {
+        // Socle 34 S0 (SD-03, SD-11) : verrou du module dans le service (la route n'était gardée que par son chemin)
+        // et consultation tracée, fermée en cas d'échec de la trace.
+        self.exiger_module_sante(etablissement_id).await?;
         let parsed = Role::parse(role).ok_or(EntDbError::Forbidden)?;
         let staff = self
             .staff_eleve(etablissement_id, actor_user_id, role, Action::SanteLire, eleve_id)
@@ -16965,10 +17169,7 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
                     return Err(EntDbError::Forbidden);
                 }
             } else if parsed == Role::Parent {
-                let lien = self
-                    .lien_parent_eleve(etablissement_id, actor_user_id, eleve_id)
-                    .await?;
-                if lien.is_none() {
+                if !self.famille_sante_autorisee(etablissement_id, actor_user_id, eleve_id).await? {
                     return Err(EntDbError::Forbidden);
                 }
             } else {
@@ -17008,6 +17209,16 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
                 actor_user_id: Some(actor_user_id.to_string()),
             })
             .await?;
+        self.tracer_acces_sensible(
+            etablissement_id,
+            actor_user_id,
+            role,
+            Some(eleve_id),
+            "consultation",
+            "fiche_sante_pdf",
+            "Téléchargement du résumé de la fiche santé",
+        )
+        .await?;
         Ok(bytes)
     }
 
@@ -21205,6 +21416,11 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
                 "Je peux répondre à :",
                 json!({ "capacites": copilote::CAPACITES }),
             ),
+            // Socle 35, IN0 (R-INC19) : refus sans aucune lecture, quel que soit le rôle.
+            copilote::Intention::BesoinsParticuliers => ReponseCopilote {
+                reponse: copilote::REPONSE_BESOINS_PARTICULIERS.to_string(),
+                ..ReponseCopilote::refus("besoins_particuliers", question)
+            },
             copilote::Intention::Inconnu => ReponseCopilote::new(
                 "inconnu",
                 question,
@@ -21348,7 +21564,7 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
                     ReponseCopilote::refus("alertes_cpe", question)
                 } else {
                     let n = self
-                        .list_alertes_cpe_ouvertes_for_actor(etablissement_id, role)
+                        .list_alertes_cpe_ouvertes_for_actor(etablissement_id, actor_user_id, role)
                         .await?
                         .len();
                     ReponseCopilote::new(
@@ -21560,3 +21776,4 @@ mod tests_reglage_pool {
         assert!(ReglagePool::depuis(env(&[("ENT_DB_ACQUIRE_TIMEOUT_SECS", "0")])).is_err());
     }
 }
+

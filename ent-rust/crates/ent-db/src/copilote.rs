@@ -32,6 +32,9 @@ pub enum Intention {
     SansCompte,
     /// Alertes CPE ouvertes.
     AlertesCpe,
+    /// Besoins éducatifs particuliers (PAP, PPS, aménagements, AESH…) : toujours refusé, sans lecture
+    /// (socle 35, IN0 et R-INC19 : aucune IA sur une donnée qui révèle un handicap ou un trouble).
+    BesoinsParticuliers,
     /// Liste des questions supportées.
     Capacites,
     /// Question non reconnue → aide.
@@ -95,6 +98,12 @@ pub fn analyser(question: &str) -> Intention {
     let classe = extraire_classe(&q);
     let jours = extraire_jours(&q);
 
+    // Socle 35, IN0 (garde IA, R-INC19) : testé en premier, une question sur les besoins particuliers n'est jamais
+    // rattachée à une autre intention (« combien d'élèves ont un PAP en 4B » n'est pas un effectif).
+    if parle_besoins_particuliers(&q) {
+        return Intention::BesoinsParticuliers;
+    }
+
     // « aide » / capacités : question sur le copilote lui-même.
     if contient_un(&q, &["aide", "au secours", "que peux", "que sais", "capacite", "capacites"]) {
         return Intention::Capacites;
@@ -129,6 +138,25 @@ pub fn analyser(question: &str) -> Intention {
     }
 
     Intention::Inconnu
+}
+
+/// Réponse du copilote à une question sur les besoins particuliers : renvoi vers l'écran, aucune donnée.
+pub const REPONSE_BESOINS_PARTICULIERS: &str =
+    "Je n'ai pas accès aux besoins particuliers des élèves. Les aménagements de vos élèves sont dans l'écran « Aménagements ».";
+
+/// Une question (normalisée) porte-t-elle sur les besoins particuliers ? Les sigles sont cherchés comme mots entiers
+/// (« pap » ne doit pas attraper « papier »), les expressions comme sous-chaînes.
+pub fn parle_besoins_particuliers(q_normalisee: &str) -> bool {
+    const SIGLES: &[&str] = &["pap", "pps", "ppre", "ulis", "aesh", "mdph", "cdaph", "gevasco", "pial", "upe2a", "segpa"];
+    const EXPRESSIONS: &[&str] = &[
+        "amenage", "tiers temps", "tiers-temps", "tiers de temps", "handicap", "besoin particulier",
+        "besoins particuliers", "besoin educatif", "besoins educatifs", "inclusion", "accompagnant", "dyslex",
+        "dyspra", "dyscalc", "trouble", "autis", "tdah", "hyperactiv",
+    ];
+    q_normalisee
+        .split(|c: char| !c.is_alphanumeric())
+        .any(|tok| SIGLES.contains(&tok))
+        || contient_un(q_normalisee, EXPRESSIONS)
 }
 
 fn contient_un(q: &str, motifs: &[&str]) -> bool {
@@ -279,6 +307,28 @@ mod tests {
         assert_eq!(analyser("alertes CPE ouvertes"), Intention::AlertesCpe);
         assert_eq!(analyser("Que peux-tu faire ?"), Intention::Capacites);
         assert_eq!(analyser("bonjour"), Intention::Inconnu);
+    }
+
+    /// Socle 35, IN0 : « IA sans 35 ». Une question sur les besoins particuliers n'est jamais une autre intention.
+    #[test]
+    fn besoins_particuliers_toujours_refuses() {
+        for q in [
+            "Combien d'élèves ont un PAP en 4B ?",
+            "Quels élèves ont un tiers-temps ?",
+            "liste des PPS",
+            "Combien d'élèves aménagés dans la 5A ?",
+            "Qui a une AESH ?",
+            "élèves en situation de handicap",
+            "Quels élèves sont dyslexiques ?",
+            "absences des élèves ULIS",
+        ] {
+            assert_eq!(analyser(q), Intention::BesoinsParticuliers, "{q}");
+        }
+        // Les sigles ne sont reconnus que comme mots entiers.
+        assert_eq!(
+            analyser("Combien d'élèves en 4B, papiers compris ?"),
+            Intention::Effectif { classe: Some("4B".into()) }
+        );
     }
 
     #[test]

@@ -399,7 +399,8 @@ async fn parcours_pai_contraintes_amenagements_et_permissions() {
     assert!(direction.definir_amenagement(harry, &hors).await.is_err());
     let _ = Uuid::nil();
 
-    // 6. Passage : la famille informée par une notification sans détail ; la vue famille masque la note.
+    // 6. Passage : la famille informée par une notification sans détail. Depuis le socle 34 S0 (SD-08),
+    //    aucun passage n'est servi à la famille tant que le cabinet de santé (S5) n'existe pas.
     let passage = infirmiere
         .creer_passage_sante(
             &composer_passage(&SaisiePassage {
@@ -417,10 +418,7 @@ async fn parcours_pai_contraintes_amenagements_et_permissions() {
         .expect("passage");
     assert_eq!(passage.famille_information, "informee");
     let famille = lily.passages_eleve(harry).await.expect("passages famille");
-    assert!(famille.iter().any(|p| p.id == passage.id));
-    assert!(famille
-        .iter()
-        .all(|p| p.note_soins.is_empty() && p.soins.is_empty()));
+    assert!(famille.is_empty(), "aucun passage servi à la famille");
     assert!(matches!(
         lily.passages_du_jour(ent_db::jour_paris()).await,
         Err(ApiError::Interdit(_))

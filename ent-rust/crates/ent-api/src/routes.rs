@@ -875,6 +875,7 @@ pub fn router() -> Router<AppState> {
     let r = r.merge(crate::cahier_c7::routes());
     let r = r.merge(crate::cahier_c8::routes());
     let r = r.merge(crate::cahier_c9::routes());
+    let r = r.merge(crate::cahier_c10::routes());
     let r = r.merge(crate::roles::routes());
     // Dossier élève et personnes (socle 2, S2-1 : `dossier.rs`).
     let r = r.merge(crate::dossier::routes());
@@ -901,7 +902,23 @@ pub fn router() -> Router<AppState> {
     let r = r.merge(crate::evaluations::routes());
     let r = r.merge(crate::evaluations_v3::routes());
     let r = r.merge(crate::evaluations_v4::routes());
+    // Socle 21, lot V4b : séances de rattrapage, sujets adaptés, partage avec l'AESH, conflits (`evaluations_v4b.rs`).
+    let r = r.merge(crate::evaluations_v4b::routes());
     let r = r.merge(crate::evaluations_v5::routes());
+    let r = r.merge(crate::evaluations_v14::routes());
+    let r = r.merge(crate::evaluations_v6::routes());
+    let r = r.merge(crate::evaluations_v7::routes());
+    let r = r.merge(crate::evaluations_v8::routes());
+    // Socle 21, lot V10 : pilotage et statistiques (`evaluations_v10.rs`).
+    let r = r.merge(crate::evaluations_v10::routes());
+    // Socle 21, lot V11 : alertes précoces déterministes (`evaluations_v11.rs`).
+    let r = r.merge(crate::evaluations_v11::routes());
+    // Socle 21, lot V3f : barème détaillé, conversion des notes, duplication (`evaluations_v3f.rs`).
+    let r = r.merge(crate::evaluations_v3f::routes());
+    // Socle 21, lot V16 : enseignements externes (relances, journal) et contrôle du baccalauréat (`evaluations_v16.rs`).
+    let r = r.merge(crate::evaluations_v16::routes());
+    // Socle 21, lot V15 : secrétariat des bulletins (`evaluations_v15.rs`).
+    let r = r.merge(crate::evaluations_v15::routes());
     // Socle 2, lot E5 : propositions et paramétrage des champs (`eleve_propositions.rs`).
     let r = r.merge(crate::eleve_propositions::routes());
     // Socle 2, lot E6 : doublons et fusion de fiches (`eleve_fusion.rs`).
@@ -918,6 +935,12 @@ pub fn router() -> Router<AppState> {
     let r = r.merge(crate::formulaires_s18::routes());
     // Socle 27, lot G3a : guichet des demandes de droits (`rgpd_droits.rs`).
     let r = r.merge(crate::rgpd_droits::routes());
+    // Socle 27, lot G3b : extrait d'accès (`rgpd_extrait.rs`).
+    let r = r.merge(crate::rgpd_extrait::routes());
+    // Socle 27, lot G4-1 : traces d'accès, page « Consultations du dossier » (`acces_traces.rs`).
+    let r = r.merge(crate::acces_traces::routes());
+    // Socle 27, palier G5 : registre des violations de données (`rgpd_violations.rs`).
+    let r = r.merge(crate::rgpd_violations::routes());
     // Agenda : événements, séries, audience, vue calculée (socle 19, lot AG1 : `agenda.rs`).
     let r = r.merge(crate::agenda::routes());
     // Finances reliées (socle 2, S2-9 : `finances.rs`).
@@ -3178,17 +3201,39 @@ async fn create_eleve(
     Ok((StatusCode::CREATED, Json(EleveDto::from(&eleve))))
 }
 
+/// Paramètres facultatifs de l'ouverture d'une fiche : le motif d'une consultation hors périmètre (RGP-191, S-542).
+#[derive(Debug, Deserialize)]
+struct FicheQuery {
+    motif: Option<String>,
+}
+
 async fn get_eleve(
     State(state): State<AppState>,
     session: EntSession,
     Path(id): Path<Uuid>,
+    axum::extract::Query(q): axum::extract::Query<FicheQuery>,
 ) -> Result<Json<EleveDto>, (StatusCode, String)> {
-    let vue = state
+    let lu = state
         .ent
-        .get_eleve_vue_for_actor(session.etablissement_id, session.user_id, &session.role, id)
-        .await
-        .map_err(map_db)?
-        .ok_or_else(|| (StatusCode::NOT_FOUND, "élève introuvable".into()))?;
+        .get_eleve_vue_motive_for_actor(
+            session.etablissement_id,
+            session.user_id,
+            &session.role,
+            id,
+            q.motif.as_deref(),
+            true,
+            chrono::Utc::now(),
+        )
+        .await;
+    let vue = match lu {
+        // RGP-191 : fiche hors périmètre sans motif → 409 « motif_requis » + liste S-542 (l'écran la propose).
+        Err(ent_db::EntDbError::ConflitDossier(m)) if m == ent_db::acces_traces::MOTIF_REQUIS => {
+            return Err(crate::acces_traces::motif_requis(&state, &session).await)
+        }
+        Err(e) => return Err(map_db(e)),
+        Ok(v) => v,
+    }
+    .ok_or_else(|| (StatusCode::NOT_FOUND, "élève introuvable".into()))?;
     Ok(Json(EleveDto::depuis_vue(&vue)))
 }
 
@@ -4618,7 +4663,7 @@ async fn list_commissions(
     Query(q): Query<CommissionsQuery>,
 ) -> Result<Json<Vec<CommissionDto>>, (StatusCode, String)> {
     session
-        .require_action(&state.ent, ent_auth::Action::SanctionsPrononcer, "rôle insuffisant pour la commission / sanctions VS")
+        .require_action(&state.ent, ent_auth::Action::DisciplineCommissionGerer, "rôle insuffisant pour la commission de vie scolaire")
         .await?;
     let jour = q.jour.unwrap_or_else(today_utc);
     let list = state
@@ -4635,7 +4680,7 @@ async fn creer_commission(
     Json(body): Json<CreerCommissionBody>,
 ) -> Result<(StatusCode, Json<CommissionDto>), (StatusCode, String)> {
     session
-        .require_action(&state.ent, ent_auth::Action::SanctionsPrononcer, "rôle insuffisant pour la commission / sanctions VS")
+        .require_action(&state.ent, ent_auth::Action::DisciplineCommissionGerer, "rôle insuffisant pour la commission de vie scolaire")
         .await?;
     let heure = parse_heure_hm(&body.heure).ok_or_else(|| {
         (
@@ -4667,7 +4712,7 @@ async fn list_dossiers_commission(
     Path(id): Path<Uuid>,
 ) -> Result<Json<Vec<CommissionDossierDto>>, (StatusCode, String)> {
     session
-        .require_action(&state.ent, ent_auth::Action::SanctionsPrononcer, "rôle insuffisant pour la commission / sanctions VS")
+        .require_action(&state.ent, ent_auth::Action::DisciplineCommissionGerer, "rôle insuffisant pour la commission de vie scolaire")
         .await?;
     let list = state
         .ent
@@ -4691,7 +4736,7 @@ async fn convoquer_commission(
     Json(body): Json<ConvoquerCommissionBody>,
 ) -> Result<(StatusCode, Json<CommissionDossierDto>), (StatusCode, String)> {
     session
-        .require_action(&state.ent, ent_auth::Action::SanctionsPrononcer, "rôle insuffisant pour la commission / sanctions VS")
+        .require_action(&state.ent, ent_auth::Action::DisciplineCommissionGerer, "rôle insuffisant pour la commission de vie scolaire")
         .await?;
     let d = state
         .ent
@@ -4730,7 +4775,7 @@ async fn decider_commission_dossier(
     Json(body): Json<DeciderCommissionBody>,
 ) -> Result<Json<CommissionDossierDto>, (StatusCode, String)> {
     session
-        .require_action(&state.ent, ent_auth::Action::SanctionsPrononcer, "rôle insuffisant pour la commission / sanctions VS")
+        .require_action(&state.ent, ent_auth::Action::DisciplineCommissionGerer, "rôle insuffisant pour la commission de vie scolaire")
         .await?;
     let decision = DecisionCommission::parse(&body.decision).ok_or_else(|| {
         (
@@ -4936,21 +4981,21 @@ async fn declarer_incident(
     session
         .require_action(&state.ent, ent_auth::Action::IncidentsDeclarer, "rôle insuffisant pour déclarer un incident")
         .await?;
-    let incident = state
-        .ent
-        .declarer_incident_for_actor(
-            &session.role,
-            DeclarerIncident {
-                etablissement_id: session.etablissement_id,
-                eleve_id: id,
-                type_id: body.type_id,
-                jour: body.jour,
-                description: body.description,
-                actor_user_id: session.user_id,
-            },
-        )
-        .await
-        .map_err(map_db)?;
+    let cmd = DeclarerIncident {
+        etablissement_id: session.etablissement_id,
+        eleve_id: id,
+        type_id: body.type_id,
+        jour: body.jour,
+        description: body.description,
+        actor_user_id: session.user_id,
+    };
+    // Socle 13, lot D0 (DV-12) : hors de ses cours, le professeur signale un fait constaté.
+    let incident = if body.fait_constate {
+        state.ent.declarer_fait_constate_for_actor(&session.role, cmd).await
+    } else {
+        state.ent.declarer_incident_for_actor(&session.role, cmd).await
+    }
+    .map_err(map_db)?;
     let mut enriched = enrich_incidents(
         &state,
         session.etablissement_id,
@@ -4997,10 +5042,13 @@ async fn prononcer_sanction(
     session
         .require_action(&state.ent, ent_auth::Action::SanctionsPrononcer, "rôle insuffisant pour la commission / sanctions VS")
         .await?;
+    let body_sans_procedure = body.procedure_id.is_none();
     let sanction = state
         .ent
         .prononcer_sanction_for_actor(
             &session.role,
+            body.procedure_id,
+            body.duree_jours,
             PrononcerSanction {
                 etablissement_id: session.etablissement_id,
                 eleve_id: id,
@@ -5014,7 +5062,14 @@ async fn prononcer_sanction(
             },
         )
         .await
-        .map_err(map_db)?;
+        .map_err(|e| match e {
+            // Socle 13, lot D0 (DV-01) : une sanction est l'issue d'une procédure décidée.
+            ent_db::EntDbError::Domain(domain_eleve::DomainError::Conflit) if body_sans_procedure => (
+                StatusCode::CONFLICT,
+                "Une sanction se prononce à l'issue d'une procédure disciplinaire décidée (procedure_id).".into(),
+            ),
+            e => map_db(e),
+        })?;
     let mut enriched = enrich_sanctions(
         &state,
         session.etablissement_id,
@@ -5648,7 +5703,7 @@ async fn list_alertes_cpe_ouvertes(
 ) -> Result<Json<Vec<AlerteCpeDto>>, (StatusCode, String)> {
     let list = state
         .ent
-        .list_alertes_cpe_ouvertes_for_actor(session.etablissement_id, &session.role)
+        .list_alertes_cpe_ouvertes_for_actor(session.etablissement_id, session.user_id, &session.role)
         .await
         .map_err(map_db)?;
     Ok(Json(
@@ -7721,6 +7776,7 @@ async fn rendre_edition_vs(
         .ent
         .rendre_edition_vs_for_actor(
             session.etablissement_id,
+            session.user_id,
             &session.role,
             id,
             body.eleve_id,
@@ -7741,6 +7797,7 @@ async fn rendre_edition_vs_par_code(
         .ent
         .rendre_edition_vs_par_code_for_actor(
             session.etablissement_id,
+            session.user_id,
             &session.role,
             &code,
             body.eleve_id,

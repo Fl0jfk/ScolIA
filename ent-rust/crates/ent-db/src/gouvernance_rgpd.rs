@@ -891,6 +891,8 @@ impl PgEnt {
                 ),
             ));
         }
+        // Questionnaire et analyse d'impact (G9) : avertissements seulement.
+        p.extend(self.points_aipd_tx(&mut tx, etab).await?);
         let pret = !p.iter().any(|x| x.gravite == Gravite::Bloquant);
         let texte = if pret {
             "Prêt pour les données réelles : les points bloquants sont traités. Les avertissements restent à suivre ; ce constat décrit l'état du paramétrage, il ne vaut pas attestation de conformité.".to_string()

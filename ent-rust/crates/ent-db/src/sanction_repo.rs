@@ -340,17 +340,36 @@ impl PgSanctionRepo {
         etablissement_id: Uuid,
         eleve_id: Uuid,
     ) -> Result<Vec<Incident>, DomainError> {
+        self.list_incidents_eleve_selon(etablissement_id, eleve_id, false).await
+    }
+
+    /// Vue famille (socle 13, lot D0, contre-revue M6) : sans les faits constatés que la vie scolaire n'a pas repris.
+    pub async fn list_incidents_eleve_famille(
+        &self,
+        etablissement_id: Uuid,
+        eleve_id: Uuid,
+    ) -> Result<Vec<Incident>, DomainError> {
+        self.list_incidents_eleve_selon(etablissement_id, eleve_id, true).await
+    }
+
+    async fn list_incidents_eleve_selon(
+        &self,
+        etablissement_id: Uuid,
+        eleve_id: Uuid,
+        famille: bool,
+    ) -> Result<Vec<Incident>, DomainError> {
         let mut tx = TenantTx::begin(&self.pool, etablissement_id).await.map_err(map_sqlx)?;
         let rows = sqlx::query_as::<_, IncidentRow>(
             r#"
             SELECT id, etablissement_id, eleve_id, type_id, jour, description, created_by_user_id
             FROM ent_incident
-            WHERE etablissement_id = $1 AND eleve_id = $2
+            WHERE etablissement_id = $1 AND eleve_id = $2 AND (NOT $3 OR NOT fait_constate)
             ORDER BY jour DESC, created_at DESC
             "#,
         )
         .bind(etablissement_id)
         .bind(eleve_id)
+        .bind(famille)
         .fetch_all(&mut *tx)
         .await
         .map_err(map_sqlx)?;
