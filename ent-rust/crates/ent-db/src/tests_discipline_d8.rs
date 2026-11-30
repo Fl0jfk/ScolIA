@@ -158,6 +158,13 @@ async fn d8_suivi_educatif() {
     let l_dir = ent.discipline_suivi_for_actor(etab, dir.0, dir.1, s, Some(MotifLectureConfidentielle::ContinuiteSuivi)).await.unwrap();
     assert_eq!(l_dir.entrees_non_lues, 0);
     assert_eq!(compter(&ent, "SELECT count(*) FROM ent_dis_journal WHERE objet_id = $1 AND action = 'lecture_confidentielle'", s).await, 1);
+    // Contre-revue D8 (M3) : l'administrateur, même s'il gère les suivis, ne lit pas le texte « CPE » (pas même sur
+    // motif) : seule la direction le peut.
+    let admin = (cast.admin.user_id, "admin");
+    assert!(interdit(ent.discipline_suivi_for_actor(etab, admin.0, admin.1, s,
+        Some(MotifLectureConfidentielle::ContinuiteSuivi)).await));
+    let l_admin = ent.discipline_suivi_for_actor(etab, admin.0, admin.1, s, None).await.unwrap();
+    assert_eq!(l_admin.entrees_non_lues, 1, "le texte CPE reste fermé à l'administrateur");
 
     // Pastille : un professeur qui suit l'élève voit « en cours » et le référent, jamais le contenu.
     if ent.autoriser_eleve(etab, prof_b, "prof", Action::DisciplineObserver, lea).await.unwrap() {

@@ -61,3 +61,17 @@ Une situation de harcèlement se lit par ses **référents désignés** et par q
 5. Changement de classe pour protection (DIS-288), recueil par l'adulte de nuit (DIS-294 : le cadre « internat » existe, l'avis du matin non).
 6. Fusion d'élèves : les éloignements (`eleve_a_id`, `eleve_b_id`) ne suivent pas une fusion.
 7. Conservation (trois ans après la clôture, §21.3) : purge à écrire avec le registre.
+
+## Contre-revue (2026-11-30)
+
+Contre-revue indépendante de D8, D9, D10 et D13 : `/mnt/project-files/revues/13_D8_D13_DISCIPLINE_CONTRE_REVUE.md`.
+
+| Constat | Gravité | Sort |
+|---|---|---|
+| M1 — un compte qui gère les situations sans le profil direction (l'administrateur par défaut) pouvait ouvrir une situation **non sensible** depuis un signalement de violence sexiste ou sexuelle en saisissant une autre nature, puis lire le récit ; il pouvait aussi le classer « non fondé » | moyen | **corrigé** : la nature du signalement commande ; un signalement sensible exige le profil direction (ouverture et non fondé) et fait la situation sensible ; test dans `d9_situation_sensible_et_non_information` |
+| M2 — la suite due contre un auteur (R-DS36) se soldait par un incident où il n'était que témoin ou victime | moyen | **corrigé** : l'incident lié doit le compter comme auteur présumé, rôle en cours ; test dans `d9_harcelement_de_bout_en_bout` |
+| F1 — débit des signalements (cinq par 24 h) compté sans verrou : deux envois simultanés peuvent passer à six | faible | noté |
+| F2 — `ent_dis_signalement.situation_id` sans clé étrangère (référence circulaire) | faible | noté (écrit par le service seul, sous le même établissement) |
+| F3 — `eleve_a_id < eleve_b_id` et fusion d'élèves (déjà au « hors du lot » n° 6) | faible | noté |
+| F4 — un lien de suite peut s'ajouter à une situation close | faible | noté (ajout seul, journalisé) |
+| F8 — l'information de la famille de la cible part par l'outbox avec `famille: true` : le consommateur du socle 8 devra viser les seuls représentants **communicants** (interdiction de communication) | faible | noté pour le branchement du socle 8 |

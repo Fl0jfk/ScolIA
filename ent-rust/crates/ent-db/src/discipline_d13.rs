@@ -523,9 +523,16 @@ impl PgEnt {
                 }
             };
             let efface = rp::echeance_effacement(categorie, j);
+            // Contre-revue D13 (E1) : une sanction dont l'échéance d'effacement est passée est effacée en droit
+            // (R511-13 IV) ; elle n'est pas reprise vivante dans le dossier, elle est signalée et non reprise.
+            if effacee.is_none() && annulee.is_none() && statut != "annulee" && efface.is_some_and(|e| e <= jour) {
+                noter(&mut tx, etab, acteur, "ent_sanction", ancien, StatutReprise::Ignoree,
+                      Some(RaisonReprise::DejaEffacable), None).await?;
+                nouvelles += 1;
+                continue;
+            }
             let raison = match effacee {
                 Some(e) if rr::effacee_trop_tot(categorie, j, e.date_naive()) => Some(RaisonReprise::EffaceeAvantEcheance),
-                None if annulee.is_none() && efface.is_some_and(|e| e <= jour) => Some(RaisonReprise::DejaEffacable),
                 _ => None,
             };
             // L'exclusion définitive et une décision du conseil relèvent du conseil ; le reste, du chef.
@@ -572,10 +579,30 @@ impl PgEnt {
         .await
         .map_err(db)?;
         for (ancien, statut, sanction) in procedures {
+            // La procédure suit le sort de sa sanction : une sanction non reprise (déjà effaçable) emporte sa
+            // procédure, avec la même raison (contre-revue D13, E1).
+            let sort_sanction: Option<(String, Option<String>)> = match sanction {
+                Some(a) => sqlx::query_as(
+                    "SELECT statut, raison FROM ent_dis_reprise_correspondance
+                      WHERE etablissement_id = $1 AND ancienne_table = 'ent_sanction' AND ancien_id = $2",
+                )
+                .bind(etab)
+                .bind(a)
+                .fetch_optional(&mut *tx)
+                .await
+                .map_err(db)?,
+                None => None,
+            };
             match nouvel_id(&mut tx, etab, "ent_sanction", sanction).await? {
                 Some(s) => {
                     noter(&mut tx, etab, acteur, "ent_procedure_disciplinaire", ancien, StatutReprise::Reprise, None,
                           Some(("sanction", s))).await?;
+                }
+                None if sort_sanction.as_ref().is_some_and(|(st, r)| {
+                    st == "ignoree" && r.as_deref() == Some(RaisonReprise::DejaEffacable.code())
+                }) => {
+                    noter(&mut tx, etab, acteur, "ent_procedure_disciplinaire", ancien, StatutReprise::Ignoree,
+                          Some(RaisonReprise::DejaEffacable), None).await?;
                 }
                 None => {
                     let raison = if sanction.is_some() {

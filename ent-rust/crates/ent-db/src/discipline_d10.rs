@@ -397,16 +397,44 @@ fn case(cle: String, libelle: String, n: i64, eleves: i64) -> Case {
     Case { cle, libelle, n }
 }
 
+/// Secret secondaire (contre-revue D10, M4) : une case masquée seule dans sa série se retrouverait par différence
+/// (avec le total, ou avec une autre série de même total) ; on masque alors aussi la plus petite case affichée non
+/// nulle de la série, ou le total quand la série n'en a pas d'autre.
+fn completer_secret(cases: &mut [Case], total: Option<&mut Option<i64>>) {
+    if cases.iter().filter(|c| c.n.is_none()).count() != 1 {
+        return;
+    }
+    let plus_petite = cases.iter_mut().filter(|c| c.n.is_some_and(|n| n > 0)).min_by_key(|c| c.n.unwrap_or(i64::MAX));
+    match plus_petite {
+        Some(c) => c.n = None,
+        None => {
+            if let Some(t) = total {
+                *t = None;
+            }
+        }
+    }
+}
+
 async fn cases(conn: &mut PgConnection, sql: &str, etab: Uuid, du: NaiveDate, au: NaiveDate,
                libelle: fn(&str) -> String) -> Result<Vec<Case>, EntDbError> {
     let rows: Vec<(String, i64, i64)> =
         sqlx::query_as(sql).bind(etab).bind(du).bind(au).fetch_all(conn).await.map_err(db)?;
-    Ok(rows.into_iter().map(|(k, n, e)| { let l = libelle(&k); case(k, l, n, e) }).collect())
+    let mut v: Vec<Case> = rows.into_iter().map(|(k, n, e)| { let l = libelle(&k); case(k, l, n, e) }).collect();
+    completer_secret(&mut v, None);
+    Ok(v)
 }
 
 async fn compte(conn: &mut PgConnection, sql: &str, etab: Uuid, du: NaiveDate, au: NaiveDate)
     -> Result<i64, EntDbError> {
     sqlx::query_scalar(sql).bind(etab).bind(du).bind(au).fetch_one(conn).await.map_err(db)
+}
+
+/// Un compte et son nombre d'élèves distincts, sous secret statistique (§21.4 ; contre-revue D10, M4) : un total
+/// d'un seul élève est masqué comme une case.
+async fn compte_secret(conn: &mut PgConnection, sql: &str, etab: Uuid, du: NaiveDate, au: NaiveDate)
+    -> Result<Option<i64>, EntDbError> {
+    let (n, e): (i64, i64) = sqlx::query_as(sql).bind(etab).bind(du).bind(au).fetch_one(conn).await.map_err(db)?;
+    Ok(rv::secret(n).and(rv::secret(e)).map(|_| n))
 }
 
 fn sans_libelle(k: &str) -> String {
@@ -920,7 +948,7 @@ impl PgEnt {
             "SELECT count(*) FROM ent_dis_exclusion_cours x
                JOIN ent_dis_punition p ON p.etablissement_id = x.etablissement_id AND p.id = x.punition_id
               WHERE x.etablissement_id = $1 AND x.eleve_id = $2 AND p.etat NOT IN ('annulee', 'levee')
-                AND ent_aujourdhui_etab($1, x.exclu_le) BETWEEN $3 AND $4",
+                AND p.purge_le IS NULL AND ent_aujourdhui_etab($1, x.exclu_le) BETWEEN $3 AND $4",
         )
         .bind(etab).bind(eleve_id).bind(du).bind(au)
         .fetch_one(&mut *tx).await.map_err(db)?;
@@ -930,7 +958,7 @@ impl PgEnt {
                FROM ent_dis_retenue_affectation a
                JOIN ent_dis_punition p ON p.etablissement_id = a.etablissement_id AND p.id = a.punition_id
               WHERE a.etablissement_id = $1 AND p.eleve_id = $2 AND p.etat NOT IN ('annulee', 'levee')
-                AND a.pointe_le IS NOT NULL AND ent_aujourdhui_etab($1, a.pointe_le) BETWEEN $3 AND $4",
+                AND p.purge_le IS NULL AND a.pointe_le IS NOT NULL AND ent_aujourdhui_etab($1, a.pointe_le) BETWEEN $3 AND $4",
         )
         .bind(etab).bind(eleve_id).bind(du).bind(au)
         .fetch_one(&mut *tx).await.map_err(db)?;
@@ -1086,13 +1114,16 @@ impl PgEnt {
         let annee = annee.unwrap_or_else(|| annee_scolaire(jour));
         let (du, au) = bornes_annee(annee)?;
         const DECISION: &str = "coalesce(decision_le, ent_aujourdhui_etab($1, prononcee_le)) BETWEEN $2 AND $3";
-        let sanctions = compte(&mut tx, &format!(
-            "SELECT count(*) FROM ent_dis_sanction WHERE etablissement_id = $1 AND etat <> 'annulee' AND {DECISION}"),
+        let mut sanctions = compte_secret(&mut tx, &format!(
+            "SELECT count(*), count(DISTINCT eleve_id) FROM ent_dis_sanction
+              WHERE etablissement_id = $1 AND etat <> 'annulee' AND {DECISION}"),
             etab, du, au).await?;
-        let sanctions_par_categorie = cases(&mut tx, &format!(
+        let mut sanctions_par_categorie = cases(&mut tx, &format!(
             "SELECT categorie, count(*), count(DISTINCT eleve_id) FROM ent_dis_sanction
               WHERE etablissement_id = $1 AND etat <> 'annulee' AND {DECISION} GROUP BY categorie ORDER BY categorie"),
             etab, du, au, libelle_categorie).await?;
+        // Une catégorie masquée seule se lirait par différence avec le total.
+        completer_secret(&mut sanctions_par_categorie, Some(&mut sanctions));
         let conseils_tenus = compte(&mut tx,
             "SELECT count(*) FROM ent_dis_seance WHERE etablissement_id = $1 AND etat = 'tenue'
                 AND ent_aujourdhui_etab($1, debut) BETWEEN $2 AND $3", etab, du, au).await?;
@@ -1104,29 +1135,30 @@ impl PgEnt {
         )
         .bind(etab).bind(du).bind(au)
         .fetch_one(&mut *tx).await.map_err(db)?;
-        let punitions = compte(&mut tx,
-            "SELECT count(*) FROM ent_dis_punition WHERE etablissement_id = $1 AND etat NOT IN ('annulee', 'levee')
+        let punitions = compte_secret(&mut tx,
+            "SELECT count(*), count(DISTINCT eleve_id) FROM ent_dis_punition
+              WHERE etablissement_id = $1 AND etat NOT IN ('annulee', 'levee')
                 AND ent_aujourdhui_etab($1, donnee_le) BETWEEN $2 AND $3", etab, du, au).await?;
-        let exclusions_cours = compte(&mut tx,
-            "SELECT count(*) FROM ent_dis_exclusion_cours WHERE etablissement_id = $1
+        let exclusions_cours = compte_secret(&mut tx,
+            "SELECT count(*), count(DISTINCT eleve_id) FROM ent_dis_exclusion_cours WHERE etablissement_id = $1
                 AND ent_aujourdhui_etab($1, exclu_le) BETWEEN $2 AND $3", etab, du, au).await?;
-        let mesures_conservatoires = compte(&mut tx,
-            "SELECT count(*) FROM ent_dis_mesure_conservatoire WHERE etablissement_id = $1
+        let mesures_conservatoires = compte_secret(&mut tx,
+            "SELECT count(*), count(DISTINCT eleve_id) FROM ent_dis_mesure_conservatoire WHERE etablissement_id = $1
                 AND ent_aujourdhui_etab($1, cree_le) BETWEEN $2 AND $3", etab, du, au).await?;
         journaliser(&mut tx, etab, "pilotage", etab, "bilan_ca", Some(acteur), Origine::Ecran, None).await?;
         tx.commit().await.map_err(db)?;
         Ok(BilanCa {
             annee, du, au,
-            sanctions: rv::secret(sanctions),
+            sanctions,
             sanctions_par_categorie,
             conseils_tenus: rv::secret(conseils_tenus),
             demandes_saisine: rv::secret(demandes),
             saisines_accordees: rv::secret(accordees),
             saisines_refusees: rv::secret(refusees),
             saisines_en_attente: rv::secret(attente),
-            punitions: rv::secret(punitions),
-            exclusions_cours: rv::secret(exclusions_cours),
-            mesures_conservatoires: rv::secret(mesures_conservatoires),
+            punitions,
+            exclusions_cours,
+            mesures_conservatoires,
         })
     }
 
@@ -1199,13 +1231,15 @@ impl PgEnt {
                LEFT JOIN ent_dis_situation_personne p ON p.etablissement_id = s.etablissement_id
                     AND p.situation_id = s.id AND p.role = 'cible'
               WHERE s.etablissement_id = $1 AND ent_aujourdhui_etab($1, s.cree_le) BETWEEN $2 AND $3";
-        let situations_par_nature = cases(&mut tx, &format!(
+        let mut situations_par_nature = cases(&mut tx, &format!(
             "SELECT s.nature, count(DISTINCT s.id), count(DISTINCT p.eleve_id) {SIT} GROUP BY 1 ORDER BY 1"),
             etab, du, au, libelle_situation).await?;
         let situations_par_issue = cases(&mut tx, &format!(
             "SELECT s.issue, count(DISTINCT s.id), count(DISTINCT p.eleve_id) {SIT} AND s.issue IS NOT NULL
               GROUP BY 1 ORDER BY 1"),
             etab, du, au, libelle_situation).await?;
+        let mut situations = rv::secret(situations);
+        completer_secret(&mut situations_par_nature, Some(&mut situations));
         let transmissions = compte(&mut tx,
             "SELECT count(*) FROM ent_dis_situation_transmission WHERE etablissement_id = $1
                 AND transmise_le BETWEEN $2 AND $3", etab, du, au).await?;
@@ -1215,7 +1249,7 @@ impl PgEnt {
             annee,
             signalements: rv::secret(signalements),
             signalements_non_fondes: rv::secret(non_fondes),
-            situations: rv::secret(situations),
+            situations,
             situations_par_nature,
             situations_par_issue,
             situations_en_cours: rv::secret(en_cours),
@@ -1332,4 +1366,36 @@ async fn rappels(conn: &mut PgConnection, etab: Uuid, jour: NaiveDate)
     .fetch_all(conn)
     .await
     .map_err(db)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn c(n: Option<i64>) -> Case {
+        Case { cle: String::new(), libelle: String::new(), n }
+    }
+
+    /// Contre-revue D10 (M4) : une case masquée seule ne se retrouve pas par différence.
+    #[test]
+    fn secret_secondaire() {
+        // Une case masquée seule : la plus petite affichée l'est aussi.
+        let mut v = vec![c(None), c(Some(7)), c(Some(12))];
+        let mut total = Some(22);
+        completer_secret(&mut v, Some(&mut total));
+        assert_eq!(v.iter().map(|x| x.n).collect::<Vec<_>>(), vec![None, None, Some(12)]);
+        assert_eq!(total, Some(22));
+        // Seule case de la série, masquée : le total tombe.
+        let mut v = vec![c(None)];
+        let mut total = Some(6);
+        completer_secret(&mut v, Some(&mut total));
+        assert_eq!(total, None);
+        // Deux cases masquées, ou aucune : rien ne change.
+        let mut v = vec![c(None), c(None), c(Some(9))];
+        completer_secret(&mut v, None);
+        assert_eq!(v[2].n, Some(9));
+        let mut v = vec![c(Some(5)), c(Some(9))];
+        completer_secret(&mut v, None);
+        assert_eq!(v[0].n, Some(5));
+    }
 }
