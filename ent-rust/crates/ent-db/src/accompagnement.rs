@@ -1024,8 +1024,17 @@ impl PgEnt {
         if !autorite {
             return Ok(false);
         }
-        let jour = self.aujourdhui_etablissement(etab).await?;
-        Ok(!self.eleve_est_majeur(etab, eleve_id, jour).await?)
+        // Contre-revue IN0 (M2) : majorité **et émancipation** (l'émancipation met fin à l'autorité parentale, C. civ.
+        // art. 413-6), tutelle comprise : même source de vérité que l'internat et la santé (socle 34 S0).
+        let majeur: bool = sqlx::query_scalar(
+            "SELECT ent_internat_eleve_majeur($1, $2, ent_aujourdhui_etab($1))",
+        )
+        .bind(etab)
+        .bind(eleve_id)
+        .fetch_one(&mut *TenantTx::begin(self.pool(), etab).await.map_err(db)?)
+        .await
+        .map_err(db)?;
+        Ok(!majeur)
     }
 
     /// Dispositifs actifs dont la révision est échue ou proche.

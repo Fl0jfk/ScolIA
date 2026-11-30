@@ -436,3 +436,35 @@ fn in0_registre_et_champs_chiffres() {
     assert!(!crate::accompagnement::KINDS_DISPOSITIF.contains(&"gevasco"));
     assert!(!crate::accompagnement::KINDS_DISPOSITIF.contains(&"pai"));
 }
+
+/// Contre-revue IN0 (M2) : un élève **émancipé** n'est plus sous l'autorité de ses parents (C. civ. art. 413-6) ; ses
+/// parents ne lisent plus ses aménagements, comme pour un majeur. Levée de la mesure : l'accès revient.
+#[tokio::test]
+async fn in0_contre_revue_emancipation_ferme_l_acces_des_parents() {
+    let Some((ent, cast)) = labo().await else { return eprintln!("skip: ENT_DATABASE_URL") };
+    let etab = cast.etablissement_id;
+    let lea = cast.eleve_lea_id;
+    preparer(&ent, &cast).await;
+    let p = cast.parent_lea.user_id;
+    assert!(ent.amenagements_eleve_for_actor(etab, p, "parent", lea).await.is_ok(), "titulaire d'un mineur");
+    let capacite = Uuid::new_v4();
+    sqlx::query(
+        "INSERT INTO ent_eleve_capacite (id, etablissement_id, eleve_id, nature, du, piece_document_id)
+         VALUES ($1, $2, $3, 'emancipation', ent_aujourdhui_etab($2) - 1, $4)",
+    )
+    .bind(capacite)
+    .bind(etab)
+    .bind(lea)
+    .bind(Uuid::new_v4())
+    .execute(ent.pool_verif())
+    .await
+    .unwrap();
+    assert!(interdit(&ent.amenagements_eleve_for_actor(etab, p, "parent", lea).await), "parents d'un émancipé");
+    sqlx::query("UPDATE ent_eleve_capacite SET levee_le = now(), levee_par = $2 WHERE id = $1")
+        .bind(capacite)
+        .bind(cast.direction.user_id)
+        .execute(ent.pool_verif())
+        .await
+        .unwrap();
+    assert!(ent.amenagements_eleve_for_actor(etab, p, "parent", lea).await.is_ok(), "mesure levée : l'accès revient");
+}

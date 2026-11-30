@@ -82,3 +82,21 @@ Validation locale (Rust 1.99.0, PostgreSQL 16 local, base neuve `ent_ci_test`) :
   entre fils, pas ce lot) et le 14e était le scénario réaligné ci-dessus. La suite complète est laissée à la CI.
 - `ent-api/tests/separation.rs` réaligné mais **non exécuté en local** (CI).
 - Clippy à zéro avertissement sur les 3 commandes de la CI ; `cargo metadata --locked` dans `ent-rust/web` : OK.
+
+## Contre-revue (2026-11-30)
+
+Rapport : `revues/35_IN0_INCLUSION_URGENTS_CONTRE_REVUE.md` (tête relue `53dedd48e`). Verdict : versable après
+correctifs ; aucun élevé, deux moyens corrigés sur la branche, six faibles notés. Migration 722 inchangée.
+
+| Constat | Sort |
+|---|---|
+| **M1** `eva_v4_amenagements_evaluation_for_actor` ouvrait les aménagements de toute l'évaluation à `notes.corriger`, que l'administrateur détient : chemin de côté de DINC-01/02 | corrigé : `notes.corriger` n'ouvre la vue entière qu'avec `amenagements.lire` d'établissement (direction) ; professeur du cours et AESH inchangés |
+| **M2** minorité jugée par la seule date de naissance : les parents d'un élève **émancipé** lisaient ses aménagements | corrigé : `ent_internat_eleve_majeur` (majorité, émancipation, tutelle, précision de la date), même règle que l'internat et la santé (socle 34 S0) |
+| F1 interdiction de communication seule (S0 : toute interdiction) ; F2 traces `amenagements_eleve` / `dossier_accompagnement` / `mes_amenagements` lisibles d'`audit.lire` ; F3 pas d'`exiger_eleve_visible` (préexistant) ; F4 date de naissance inconnue = mineur ; F5 trace sur liste vide ; F6 libellé scellé dans les exports génériques (supposé) | notés, IN1 et suivants |
+
+Tests ajoutés : `tests_inclusion_in0::in0_contre_revue_emancipation_ferme_l_acces_des_parents` ;
+`tests_evaluations_v4::v4_ce35_37_amenagements_visibles_du_professeur_et_de_l_aesh_sans_donnee_de_sante` complété
+(administrateur refusé, direction servie).
+
+Intégration avec la PR 190 (S0) : conflit attendu sur la section `dispositifs` de `get_dossier_for_actor` et sur
+`modele_par_defaut` ; garder l'intersection (Direction et Infirmerie, module santé actif, libellé jamais servi).
