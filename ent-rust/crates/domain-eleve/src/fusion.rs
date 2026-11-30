@@ -286,6 +286,8 @@ pub const TABLES_ELEVE: &[TableEleve] = &[
     r("eva_resultat_historique", &["id"], "historique en ajout seul des corrections de résultats : trace, reste sur la fiche d'origine"),
     r("eva_tiers_bulletin", &["id"], "bulletin du logiciel tiers (socle 21 V14) : rapproché d'une fiche puis distribué, figé par sa garde (migration 701) ; la ligne reste sur la fiche où elle a été rapprochée ; le document du coffre, lui, suit l'élève conservé (`ent_eleve_document` déplacé) ; la liste V14 lit les fiches absorbées par `eva_fiches_de_l_eleve`, et un bulletin encore « rapproché » d'une fiche absorbée n'est pas distribué (à rapprocher de nouveau vers la fiche conservée)"),
     r("eva_tiers_journal", &["id"], "journal en ajout seul des bulletins du logiciel tiers : trace, reste sur la fiche d'origine"),
+    r("eva_sujet_eleve", &["sujet_id", "eleve_id"], "destinataire d'un sujet adapté (socle 21 V4b), en ajout seul : lié à l'évaluation de la fiche, dont les résultats restent sur la fiche où ils ont été saisis (lisibles via la fusion)"),
+    r("eva_sujet_partage", &["id"], "partage d'un sujet avec l'AESH d'un élève (socle 21 V4b) : seul le retrait modifie la ligne (déclencheur de 708) ; l'accès suit l'accompagnement de la fiche, à repartager pour l'élève conservé"),
 ];
 
 /// Domaine métier d'une table, pour l'aperçu (libellé que le lecteur comprend, pas le nom

@@ -1340,6 +1340,11 @@ pub const REGISTRE: &[ClasseTable] = &[
     // Journal en ajout seul des convocations (états successifs, dates avant/après, auteurs) : comme l'historique des
     // appréciations, interne ; la convocation en vigueur est dans `eva_rattrapage` (M4) : retiré de l'export.
     t("eva_rattrapage_historique", "evaluations_pedagogie", Portee::Etablissement).perso(),
+    // V4b (708) : inscription d'une convocation à une séance collective et constat du surveillant (« composé »,
+    // « absent ») : fait interne d'organisation ; la convocation en vigueur (date, lieu) est dans `eva_rattrapage`, exportée.
+    t("eva_rattrapage_inscription", "evaluations_pedagogie", Portee::Etablissement).perso(),
+    // V4b (708) : séance collective de rattrapage (date, horaires, lieu, surveillant, organisateur) : aucun élève.
+    t("eva_rattrapage_seance", "evaluations_pedagogie", Portee::Etablissement).perso(),
     t("eva_reglage", "evaluations_pedagogie", Portee::Etablissement),
     t("eva_reglage_historique", "evaluations_pedagogie", Portee::Etablissement),
     // V8 (704) : relances et rappels aux professeurs (des nombres, jamais un nom d'élève) : donnée du professeur, interne.
@@ -1380,6 +1385,12 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("eva_tiers_export", "evaluations_pedagogie", Portee::Etablissement),
     t("eva_tiers_journal", "evaluations_pedagogie", Portee::Etablissement).perso(),
     t("eva_tiers_lot", "evaluations_pedagogie", Portee::Etablissement),
+    // V4b (708) : sujet déposé par le professeur (objet hors base) : document pédagogique, pas une donnée de l'élève.
+    t("eva_sujet", "evaluations_pedagogie", Portee::Etablissement).perso().fichiers(Fichiers::Objet),
+    // V4b (708) : élèves destinataires d'un sujet adapté : révèle un aménagement (donnée d'accompagnement), interne.
+    t("eva_sujet_eleve", "evaluations_pedagogie", Portee::Etablissement).perso(),
+    // V4b (708) : sujet partagé avec l'AESH d'un élève : donnée d'accompagnement, interne.
+    t("eva_sujet_partage", "evaluations_pedagogie", Portee::Etablissement).perso(),
     t("ref_asd_nature_motif", "assiduite", Portee::ReferentielGlobal),
     t("ref_asd_profil_academique", "assiduite", Portee::ReferentielGlobal),
     t("ref_asd_profil_niveau", "assiduite", Portee::ReferentielGlobal),

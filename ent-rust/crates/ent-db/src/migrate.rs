@@ -652,6 +652,12 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // sont versées et ne changent pas (règle 25). Ses fonctions portent leur `search_path`. Sous 3808 : `MIGRATION_TAG`
     // inchangé.
     m!("707_eva_v3f_bareme_detaille"),
+    // Socle 21, lot V4b « séances de rattrapage, sujets adaptés, partage avec l'AESH » (708, plage d'extension 700–719 du
+    // socle 21 ; **fin de tableau**, règle 38) : séances collectives et inscriptions des convocations de V4, constat du
+    // surveillant, sujets (commun, adapté, de rattrapage) hors base, partage d'un sujet avec l'AESH ; gardes en base (aucune
+    // suppression physique). 475 est versée et ne change pas (règle 25). Ses fonctions portent leur `search_path`. Sous
+    // 3808 : `MIGRATION_TAG` inchangé.
+    m!("708_eva_v4b_seances_sujets_accompagnement"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un

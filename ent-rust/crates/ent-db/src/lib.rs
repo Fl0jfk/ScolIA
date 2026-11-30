@@ -48,6 +48,7 @@ pub mod evaluations_v3_import;
 pub mod evaluations_v3f;
 pub mod evaluations_v4;
 pub mod evaluations_v14;
+pub mod evaluations_v4b;
 pub mod evaluations_v5;
 pub mod evaluations_v6;
 pub mod evaluations_v7;
@@ -125,6 +126,8 @@ mod tests_evaluations_v10;
 mod tests_evaluations_v11;
 #[cfg(all(test, feature = "labo"))]
 mod tests_evaluations_v3f;
+#[cfg(all(test, feature = "labo"))]
+mod tests_evaluations_v4b;
 #[cfg(all(test, feature = "labo"))]
 mod tests_documents_d0;
 pub mod campagnes;
