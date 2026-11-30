@@ -122,6 +122,7 @@ mod eleve_protection;
 mod eleve_synthese;
 mod sante;
 mod sante_s1;
+mod sante_s2;
 pub mod tenant;
 mod ui;
 

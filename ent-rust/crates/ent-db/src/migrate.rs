@@ -789,13 +789,19 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // configuration, cercle de soins, journal des accès santé, accès rouverts par l'élève majeur. Règle 38 : en fin de
     // tableau ; fonctions à `search_path` fixé. `MIGRATION_TAG` inchangé.
     m!("721_sante_s1_niveaux_cercle"),
+    // Socle 34 santé, lot S2a (6410, plage « 3000 + 100 × socle » du socle 34, réserve 6410–6489 : 720–721 épuisées ;
+    // numéros contigus 6410–6412 pris au-dessus du plus haut numéro utilisé, à la demande du coordinateur) : fermetures
+    // de l'infirmerie, registre des mouvements (sans motif ni soin), corrections en ajout seul, mesures de premiers
+    // secours, catégories du journal des accès. Règle 38 : en fin de tableau ; fonctions à `search_path` fixé.
+    // **`MIGRATION_TAG` passe à 6410** (plus haut numéro du répertoire).
+    m!("6410_sante_s2a_mouvements"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
 /// appelant (orchestrateur, PRA, support) sache quel schéma tourne réellement.
 /// Le test `migration_tag_suit_la_derniere_migration` échoue si on ajoute un
 /// fichier sans mettre à jour cette constante.
-pub const MIGRATION_TAG: &str = "3808_ntf_gels_liens_a_prevenir";
+pub const MIGRATION_TAG: &str = "6410_sante_s2a_mouvements";
 
 /// Clé advisory dédiée au chantier ENT (évite les courses CREATE TABLE en tests parallèles).
 const ENT_MIGRATE_LOCK: i64 = 0x454E_545F_4D49_4752; // "ENT_MIGR"

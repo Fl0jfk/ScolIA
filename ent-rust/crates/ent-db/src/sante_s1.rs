@@ -15,7 +15,7 @@
 //!   et le révoque.
 
 use chrono::{DateTime, Duration, NaiveDate, Utc};
-use ent_auth::{modele_par_defaut, Action, Portee, Role};
+use ent_auth::{modele_par_defaut, Action, Role};
 use serde::Serialize;
 use sqlx::PgConnection;
 use uuid::Uuid;
@@ -40,18 +40,20 @@ pub const MOTIFS_URGENCE: [&str; 6] = ["malaise", "blessure", "crise", "evacuati
 /// Fonctions du cercle de soins.
 pub const FONCTIONS_CERCLE: [&str; 4] = ["infirmier", "medecin", "remplacant", "referent_pai"];
 /// Catégories du journal des accès (aussi en base).
-pub const CATEGORIES_ACCES: [&str; 12] = ["fiche", "fiche_pdf", "pai", "pai_piece", "pai_organisation", "pai_a_reviser",
-    "passages", "fiche_urgence", "fiche_urgence_complete", "journal", "configuration", "dossier_dpo"];
+pub const CATEGORIES_ACCES: [&str; 15] = ["fiche", "fiche_pdf", "pai", "pai_piece", "pai_organisation", "pai_a_reviser",
+    "passages", "fiche_urgence", "fiche_urgence_complete", "journal", "configuration", "dossier_dpo",
+    // Lot S2a (6410) : registre des mouvements, son export, « qui est à l'infirmerie ».
+    "registre", "registre_export", "mouvements"];
 
-fn refus(nature: RefusMetier, m: &'static str) -> EntDbError {
+pub(crate) fn refus(nature: RefusMetier, m: &'static str) -> EntDbError {
     EntDbError::Refus(nature, m)
 }
 
-fn introuvable() -> EntDbError {
+pub(crate) fn introuvable() -> EntDbError {
     EntDbError::Domain(domain_eleve::DomainError::NotFound)
 }
 
-fn texte_ligne(t: &str, min: usize, max: usize) -> bool {
+pub(crate) fn texte_ligne(t: &str, min: usize, max: usize) -> bool {
     let n = t.trim().chars().count();
     (min..=max).contains(&n) && !t.contains(['\r', '\n'])
 }
@@ -288,7 +290,7 @@ async fn cercle(conn: &mut PgConnection, etab: Uuid, jour: NaiveDate) -> Result<
 }
 
 /// Le compte est-il un soignant actif du cercle (infirmier ou remplaçante) ?
-async fn infirmier_du_cercle(conn: &mut PgConnection, etab: Uuid, user: Uuid) -> Result<bool, EntDbError> {
+pub(crate) async fn infirmier_du_cercle(conn: &mut PgConnection, etab: Uuid, user: Uuid) -> Result<bool, EntDbError> {
     sqlx::query_scalar(
         "SELECT EXISTS (SELECT 1 FROM ent_san_cercle_membre c
                          WHERE c.etablissement_id = $1 AND c.user_id = $2 AND c.retire_le IS NULL
@@ -303,7 +305,7 @@ async fn infirmier_du_cercle(conn: &mut PgConnection, etab: Uuid, user: Uuid) ->
 }
 
 impl PgEnt {
-    async fn s1_exiger(&self, conn: &mut PgConnection, etab: Uuid, acteur: Uuid, role: &str, action: Action)
+    pub(crate) async fn s1_exiger(&self, conn: &mut PgConnection, etab: Uuid, acteur: Uuid, role: &str, action: Action)
         -> Result<(), EntDbError> {
         if self.a_action_etablissement_conn(conn, etab, acteur, role, action).await? {
             Ok(())
@@ -1038,11 +1040,11 @@ pub fn matrice_sante() -> Vec<DroitParRole> {
         .map(|r| {
             let mut droits: Vec<&'static str> = modele_par_defaut(*r)
                 .into_iter()
-                .filter(|(a, p)| {
+                // Toutes portées (lot S2a : le professeur envoie les élèves de ses classes).
+                .filter(|(a, _)| {
                     let c = a.code();
-                    *p == Portee::Etablissement
-                        && (c.starts_with("sante.") || c.starts_with("psy.") || c == "contraintes.lire"
-                            || c == "documents.lire_sante")
+                    c.starts_with("sante.") || c.starts_with("psy.") || c == "contraintes.lire"
+                        || c == "documents.lire_sante"
                 })
                 .map(|(a, _)| a.code())
                 .collect();
@@ -1100,14 +1102,15 @@ mod tests {
         assert!(!de("direction").contains(&"sante.journal.lire"));
         assert!(de("infirmerie").contains(&"sante.journal.lire"));
         assert!(m.iter().all(|x| !x.droits.contains(&"sante.module.attester")));
-        assert_eq!(CATEGORIES_ACCES.len(), 12);
+        assert_eq!(CATEGORIES_ACCES.len(), 15);
     }
 
     /// R-S32 : un seul service santé. Aucun module hors de ceux du service n'écrit dans une table de santé ; un
     /// nouveau chemin (route Leptos, mobile, IA, labo) passe par les mêmes commandes. Les tests sont exclus.
     #[test]
     fn un_seul_service_ecrit_la_sante() {
-        const PERMIS: [&str; 3] = ["ent-db/src/infirmerie_repo.rs", "ent-db/src/sante_acc.rs", "ent-db/src/sante_s1.rs"];
+        const PERMIS: [&str; 4] = ["ent-db/src/infirmerie_repo.rs", "ent-db/src/sante_acc.rs", "ent-db/src/sante_s1.rs",
+                                  "ent-db/src/sante_s2.rs"];
         const TABLES: [&str; 6] = ["ent_san_", "ent_pai", "ent_fiche_sante", "ent_infirmerie_passage", "ent_sante_",
                                    "ent_contrainte_publiee"];
         let racine = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
