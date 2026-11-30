@@ -26,8 +26,8 @@ migration. Complète les trois points laissés hors périmètre au §4 de `27_G5
   avis du DPO, décision), notification CNIL (initiale et complémentaires, ou non-notification motivée),
   information des personnes (ou exception motivée), mesures, clôture et retour d'expérience, chronologie. Une
   rubrique non renseignée le dit, et la fiche reprend « ce qui manque pour clore ».
-* **Registre** : un tableau paginé (référence, connue le, nature, risque, état, CNIL), le filtre appliqué écrit en
-  clair en tête (« état « à qualifier » », « à notifier »…).
+* **Registre** : un tableau paginé (référence, intitulé avec la nature pour un incident de sécurité, connue le,
+  risque, CNIL, personnes, état), le filtre appliqué écrit en clair en tête (« état « à qualifier » », « à notifier »…).
 * Droits : `violations.gerer` (comme la fiche à l'écran). Professeur : 403 ; violation d'un autre établissement :
   404 (cloisonnement RLS, test).
 * Instants rendus dans le **fuseau de l'établissement** (une seule requête SQL pour toute la fiche).
@@ -77,7 +77,8 @@ ent-api plateforme-violation clore P-2027-002 --confirmer P-2027-002
 
 1. PDF **rendus à la demande, jamais stockés** ; en-tête textuel (« {établissement} — registre des violations de
    données ») en attendant le gabarit du socle 7 ; mention « Document interne … Ne pas diffuser » en pied.
-2. Les PDF ne nomment **ni le déclarant ni aucune personne concernée** (minimisation) : nombres seulement.
+2. Les PDF ne portent **ni le compte du déclarant ni la liste des personnes concernées** (minimisation) : nombres
+   seulement. Les textes libres (description, mesures, avis, motifs) sont repris tels que saisis, comme à l'écran.
 3. La console est une **commande d'opérateur sans route HTTP** : pas de surface d'attaque web pour l'éditeur tant
    que la console plateforme web n'existe pas.
 4. Propagation confirmée par le slug de l'établissement, notification CNIL par sa référence, clôture par la

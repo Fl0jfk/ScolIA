@@ -88,7 +88,7 @@ struct EcranSignaler: View {
                 }
             }
         } message: {
-            Text("« \(String(intitule.prefix(200))) » sera enregistré au registre de l'établissement et la direction sera alertée tout de suite.")
+            Text("« \(Signalement.net(intitule)) » sera enregistré au registre de l'établissement et la direction sera alertée tout de suite.")
         }
         .navigationTitle("Signaler un incident")
     }
