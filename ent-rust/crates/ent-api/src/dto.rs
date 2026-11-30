@@ -3660,6 +3660,9 @@ pub struct DeclarerIncidentBody {
     pub type_id: Uuid,
     pub jour: NaiveDate,
     pub description: Option<String>,
+    /// Socle 13, lot D0 (DV-12) : un professeur signale un fait constaté sur un élève hors de ses cours.
+    #[serde(default)]
+    pub fait_constate: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -3697,6 +3700,12 @@ pub struct PrononcerSanctionBody {
     pub jour: NaiveDate,
     pub duree_minutes: Option<i32>,
     pub note: Option<String>,
+    /// Socle 13, lot D0 (DV-01) : procédure décidée dont la sanction est l'issue (obligatoire).
+    #[serde(default)]
+    pub procedure_id: Option<Uuid>,
+    /// Exclusion temporaire : durée en jours (1 à 8).
+    #[serde(default)]
+    pub duree_jours: Option<i32>,
 }
 
 #[derive(Debug, Serialize)]

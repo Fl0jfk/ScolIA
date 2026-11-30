@@ -256,11 +256,10 @@ impl Role {
     }
 
     /// Prononcer / annuler une sanction (VS).
+    /// Socle 13, lot D0 (DV-01) : le chef d'établissement seul (ou son adjoint) prononce une sanction
+    /// (R511-14) ; ni le CPE ni le secrétariat.
     pub fn can_saisir_sanctions(self) -> bool {
-        matches!(
-            self,
-            Self::Admin | Self::Direction | Self::Administratif | Self::Cpe
-        )
+        matches!(self, Self::Admin | Self::Direction)
     }
 
     /// Déclarer un incident (prof peut signaler ; sanction = CPE+).
@@ -366,7 +365,9 @@ mod tests {
         assert!(Role::Direction.can_manage_continuum());
         assert!(!Role::Prof.can_manage_continuum());
         assert!(!Role::Parent.can_manage_continuum());
-        assert!(Role::Cpe.can_saisir_sanctions());
+        assert!(!Role::Cpe.can_saisir_sanctions());
+        assert!(!Role::Administratif.can_saisir_sanctions());
+        assert!(Role::Direction.can_saisir_sanctions());
         assert!(!Role::Prof.can_saisir_sanctions());
         assert!(Role::Prof.can_declarer_incident());
         assert!(Role::Cpe.can_gerer_sorties());

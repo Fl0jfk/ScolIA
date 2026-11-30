@@ -139,10 +139,16 @@ pub enum Action {
     DocumentsLireSante,
     /// Traiter les demandes d'accès (grants) aux documents d'un élève.
     DocumentsGererDroits,
-    /// Prononcer ou annuler une sanction, tenir les commissions de vie scolaire.
+    /// Prononcer ou annuler une sanction disciplinaire (R511-13), à l'issue d'une procédure décidée.
+    /// Socle 13, lot D0 (DV-01) : direction seule, retirée du CPE et du secrétariat.
     SanctionsPrononcer,
     /// Déclarer un incident de vie scolaire concernant un élève.
     IncidentsDeclarer,
+    /// Socle 13, lot D0 : tenir les commissions de vie scolaire (planifier, convoquer, consigner une suite
+    /// éducative). La commission ne prononce aucune sanction (R511-19-1, DV-10).
+    DisciplineCommissionGerer,
+    /// Socle 13, lot D0 (DV-09) : lire les alertes CPE d'un élève. Jamais comptabilité, infirmerie, psychologue.
+    DisciplineAlertesLire,
     /// Consulter le journal d'audit de l'établissement (dont les consultations sensibles).
     AuditLire,
     // ── R2 (D-017) : domaines de gestion — actions d'établissement entier ──
@@ -722,7 +728,7 @@ pub enum Portee {
 }
 
 impl Action {
-    pub const TOUTES: [Action; 294] = [
+    pub const TOUTES: [Action; 296] = [
         Action::NotesLire,
         Action::NotesSaisir,
         Action::CompetencesEvaluer,
@@ -1041,6 +1047,9 @@ impl Action {
         Action::CahierAccesInspection,
         Action::CahierExporter,
         Action::CahierCloturer,
+            // Socle 13, lot D0 (commission sans sanction, alertes CPE).
+        Action::DisciplineCommissionGerer,
+        Action::DisciplineAlertesLire,
     ];
 
     pub fn code(self) -> &'static str {
@@ -1108,6 +1117,8 @@ impl Action {
             Self::DocumentsGererDroits => "documents.gerer_droits",
             Self::SanctionsPrononcer => "sanctions.prononcer",
             Self::IncidentsDeclarer => "incidents.declarer",
+            Self::DisciplineCommissionGerer => "discipline.commission.gerer",
+            Self::DisciplineAlertesLire => "discipline.alertes.lire",
             Self::AuditLire => "audit.lire",
             Self::FacturationGerer => "facturation.gerer",
             Self::FacturationLire => "facturation.lire",
@@ -1406,8 +1417,10 @@ impl Action {
             Self::DocumentsLire => "Lire les documents de l'élève (hors tiroir santé)",
             Self::DocumentsLireSante => "Lire les documents du tiroir santé de l'élève",
             Self::DocumentsGererDroits => "Traiter les demandes d'accès aux documents",
-            Self::SanctionsPrononcer => "Prononcer et annuler des sanctions, tenir les commissions",
+            Self::SanctionsPrononcer => "Prononcer et annuler des sanctions disciplinaires (après une procédure décidée)",
             Self::IncidentsDeclarer => "Déclarer des incidents de vie scolaire",
+            Self::DisciplineCommissionGerer => "Tenir les commissions de vie scolaire (sans sanction)",
+            Self::DisciplineAlertesLire => "Lire les alertes CPE d'un élève",
             Self::AuditLire => "Consulter le journal d'audit et des consultations sensibles",
             Self::FacturationGerer => "Facturation : créer, émettre, encaisser",
             Self::FacturationLire => "Facturation : consulter sans émettre",
@@ -2163,10 +2176,10 @@ pub fn modele_par_defaut(role: Role) -> Vec<(Action, Portee)> {
         ] {
             d.push((a, Portee::MesClasses));
         }
-        // R2 : un professeur déclare un incident sur n'importe quel élève
-        // (comportement historique ; à resserrer vers « mes classes » plus tard).
+        // Socle 13, lot D0 (DV-12) : le professeur déclare un incident sur les élèves de ses cours. Hors de ses
+        // cours, il signale un fait constaté à la vie scolaire (`fait_constate`, contrôlé par le service).
         if role.can_declarer_incident() {
-            d.push(etab(IncidentsDeclarer));
+            d.push((IncidentsDeclarer, Portee::MesClasses));
         }
         // R2 : le professeur tient les conseils de classe (contrôle d'établissement).
         d.push(etab(ConseilsGerer));
@@ -2284,6 +2297,15 @@ pub fn modele_par_defaut(role: Role) -> Vec<(Action, Portee)> {
     }
     if role.can_saisir_sanctions() {
         d.push(etab(SanctionsPrononcer));
+    }
+    // Socle 13, lot D0 : la commission reste tenue par la vie scolaire et la direction ; les alertes CPE ne sont
+    // lues que par ceux qui les gèrent (DV-09 : ni comptabilité, ni infirmerie, ni psychologue).
+    if matches!(role, Role::Admin | Role::Direction | Role::Cpe) {
+        d.push(etab(DisciplineCommissionGerer));
+    }
+    // Contre-revue M1 (D-069, choix prudent) : le secrétariat ne lit plus les alertes CPE.
+    if matches!(role, Role::Admin | Role::Direction | Role::Cpe) {
+        d.push(etab(DisciplineAlertesLire));
     }
     if role.can_declarer_incident() {
         d.push(etab(IncidentsDeclarer));
@@ -3312,8 +3334,14 @@ mod tests {
                 // Les familles et élèves n'ont jamais de droit paramétrable.
                 let attendu = r.is_staff() && ancienne(r);
                 assert_eq!(!droits.is_empty(), attendu, "{r:?} {action:?}");
+                // Socle 13, lot D0 (DV-12) : l'incident du professeur est limité à ses cours.
+                let portee_attendue = if r == Role::Prof && action == IncidentsDeclarer {
+                    Portee::MesClasses
+                } else {
+                    Portee::Etablissement
+                };
                 assert!(
-                    droits.iter().all(|(_, p)| *p == Portee::Etablissement),
+                    droits.iter().all(|(_, p)| *p == portee_attendue),
                     "{r:?} {action:?} : portée inattendue"
                 );
             }
@@ -3800,6 +3828,8 @@ mod tests {
 mod oracle_a1 {
     use super::*;
 
+    // Socle 13, lot D0 (DV-01, DV-12) : `sanctions.prononcer` retirée de l'administratif et du CPE, incident du
+    // professeur limité à ses cours.
     const HISTORIQUE: [(&str, &[&str]); 10] = [
         ("admin", &[
             "absences.declarer@etablissement",
@@ -3946,7 +3976,6 @@ mod oracle_a1 {
             "referentiel.lire@etablissement",
             "repas.gerer@etablissement",
             "repas.scanner@etablissement",
-            "sanctions.prononcer@etablissement",
             "sorties.controler@etablissement",
             "sorties.gerer@etablissement",
             "suivi.eleve@etablissement",
@@ -3971,7 +4000,6 @@ mod oracle_a1 {
             "punitions.donner@etablissement",
             "referentiel.lire@etablissement",
             "repas.scanner@etablissement",
-            "sanctions.prononcer@etablissement",
             "sorties.controler@etablissement",
             "sorties.gerer@etablissement",
             "suivi.eleve@etablissement",
@@ -3995,7 +4023,7 @@ mod oracle_a1 {
             "competences.evaluer@mes_classes",
             "conseils.gerer@etablissement",
             "dossier.lire@mes_classes",
-            "incidents.declarer@etablissement",
+            "incidents.declarer@mes_classes",
             "journal.lire@mes_classes",
             "messagerie.eleve@mes_classes",
             "notes.lire@mes_classes",
@@ -4397,7 +4425,11 @@ mod f1_droits_fins {
         // Les 16 nouveaux suivent le catalogue historique (repéré par position) ; les 2 droits du socle 42 (lot V2a,
         // `voyages.argent` et `voyages.remise`) puis les 2 du socle 20 (lot C8, `cahier.acces_inspection` et
         // `cahier.exporter`) sont ajoutés après eux.
-        let n = Action::TOUTES.len();
+        // Socle 13, lot D0 : deux droits de la discipline ajoutés en fin de catalogue après eux.
+        let fin = Action::TOUTES.len();
+        assert_eq!(Action::TOUTES[fin - 2], Action::DisciplineCommissionGerer);
+        assert_eq!(Action::TOUTES[fin - 1], Action::DisciplineAlertesLire);
+        let n = fin - 2;
         assert_eq!(Action::TOUTES[n - 21], Action::FacturationGuichet);
         assert_eq!(Action::TOUTES[n - 6], Action::FacturationPublier);
         assert_eq!(Action::TOUTES[n - 5], Action::VoyagesArgent);

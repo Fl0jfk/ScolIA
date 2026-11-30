@@ -716,6 +716,12 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // Même transverse, lot 3 (2316, plage du socle 15 ; **après 279**, fin de tableau) : R-AP10 juge l'individu (projection
     // `ent_absence_rh`, valideur du circuit, décisions). 2300 et 2302 sont versées et ne changent pas (règle 25).
     m!("2316_absp_individu"),
+    // Socle 13, lot D0 « correctifs urgents » (714 et 719, numéros attribués par le coordinateur à la place de 2260–2261 ;
+    // **fin de tableau**, règle 38) : catégorie obligatoire des types de sanction, délais de la procédure (information,
+    // convocation), durée en jours, purge des corps de SMS de sanction, gel des décisions « sanction » de la commission ;
+    // puis registre des effacements (ajout seul, RLS). Leurs fonctions portent leur `search_path`. `MIGRATION_TAG` inchangé.
+    m!("714_dis_d0_correctifs_urgents"),
+    m!("719_dis_d0_registre_effacements"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un

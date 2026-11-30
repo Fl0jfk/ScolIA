@@ -734,6 +734,8 @@ async fn sanctions_incident_cpe_authz() {
     assert!(ent
         .prononcer_sanction_for_actor(
             Role::Prof.as_str(),
+            None,
+            None,
             domain_eleve::PrononcerSanction {
                 etablissement_id: cast.etablissement_id,
                 eleve_id: cast.eleve_lea_id,
@@ -748,9 +750,29 @@ async fn sanctions_incident_cpe_authz() {
         )
         .await
         .is_err());
-    let san = ent
+    // Socle 13 D0 : le CPE ne prononce plus ; la sanction est inscrite par le chemin interne
+    // (reprise), la vue famille doit toujours la montrer.
+    assert!(ent
         .prononcer_sanction_for_actor(
             Role::Cpe.as_str(),
+            None,
+            None,
+            domain_eleve::PrononcerSanction {
+                etablissement_id: cast.etablissement_id,
+                eleve_id: cast.eleve_lea_id,
+                type_id: retenue.id,
+                motif_id: None,
+                incident_id: Some(incident.id),
+                jour,
+                duree_minutes: Some(30),
+                note: None,
+                actor_user_id: cast.cpe.user_id,
+            },
+        )
+        .await
+        .is_err());
+    let san = ent
+        .prononcer_sanction(
             domain_eleve::PrononcerSanction {
                 etablissement_id: cast.etablissement_id,
                 eleve_id: cast.eleve_lea_id,

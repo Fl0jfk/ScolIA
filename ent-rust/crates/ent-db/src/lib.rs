@@ -30,6 +30,7 @@ mod assiduite_tableau;
 pub mod sante_acc;
 pub mod accompagnement;
 mod discipline_vs;
+mod discipline_d0;
 mod vie_scolaire;
 pub mod portail;
 pub mod portail_modes;
@@ -481,8 +482,13 @@ pub use assiduite::{
     bornes_mois, deriver_demi_journees, heure_paris, seance_couverte, Contribution, DemiJournee,
     Periode, RegleAssiduite,
 };
+pub use discipline_d0::{
+    categorie_prononcable, decision_possible_le, echeance_effacement, plus_jours_ouvrables,
+    texte_information_prealable, EffacementInscrit, RapportEffacement, TypeARequalifier,
+    MENTION_DROIT_DE_SE_TAIRE,
+};
 pub use discipline_vs::{
-    date_effacement, regle_effacement_defaut, DonnerPunition, EffacementRapport, EngagerProcedure,
+    DonnerPunition, EffacementRapport, EngagerProcedure,
     ModeEffacement, ProcedureDisciplinaire, Punition, PunitionType, SignalementAssiduite,
     CATEGORIES_SANCTION,
 };
@@ -748,6 +754,8 @@ mod tests_revue_finale;
 mod tests_stages_st0;
 #[cfg(all(test, feature = "labo"))]
 mod tests_stages_st1a;
+#[cfg(all(test, feature = "labo"))]
+mod tests_discipline_d0;
 #[cfg(all(test, feature = "labo"))]
 mod tests_notifications_n0a;
 #[cfg(all(test, feature = "labo"))]

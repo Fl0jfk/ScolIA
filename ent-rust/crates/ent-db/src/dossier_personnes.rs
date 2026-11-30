@@ -953,13 +953,20 @@ impl PgEnt {
         let limite = limite.clamp(1, 500);
         let mut out: Vec<EntreeChronologie> = Vec::new();
         let evenements: Vec<(DateTime<Utc>, String)> = sqlx::query_as(
-            "SELECT created_at, type FROM ent_metier_event
-              WHERE etablissement_id = $1 AND eleve_id = $2
-              ORDER BY created_at DESC
+            // Socle 13, lot D0 (DV-04, DV-14) : une sanction effacée disparaît de la chronologie ; une sanction
+            // annulée n'est pas montrée aux familles.
+            "SELECT e.created_at, e.type FROM ent_metier_event e
+              WHERE e.etablissement_id = $1 AND e.eleve_id = $2
+                AND NOT (e.aggregate = 'sanction' AND EXISTS (
+                        SELECT 1 FROM ent_sanction s
+                         WHERE s.etablissement_id = e.etablissement_id AND s.id = e.aggregate_id
+                           AND (s.effacee_at IS NOT NULL OR ($3 AND s.statut = 'annulee'))))
+              ORDER BY e.created_at DESC
               LIMIT 2000",
         )
         .bind(etab)
         .bind(eleve_id)
+        .bind(matches!(parsed, Role::Parent | Role::Eleve))
         .fetch_all(&mut *TenantTx::begin(self.pool(), etab).await.map_err(db)?)
         .await
         .map_err(db)?;

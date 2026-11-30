@@ -2044,9 +2044,11 @@ fn specs_domaine_annuaire_et_vie_scolaire_famille() -> Vec<Spec> {
             // Un parent doit avoir le drapeau « vie scolaire » (Narcissa, Molly : non).
             // RP1-07 : la comptabilité ne lit plus le journal de vie scolaire (ni liée, ni non liée).
             lire("journal", "/eleves/{eleve}/journal", &[Admin, Direction, Administratif, Cpe, Prof, Infirmiere, Psy, Parent, Eleve], &[Admin, Direction, Administratif, Cpe, Infirmiere, Psy]),
+            // Socle 13 D0 (DV-10) : solde de points gelé, réservé à `discipline.commission.gerer`
+            // (admin, direction, CPE) ; ni secrétariat ni famille.
             Spec { b: Attendu::RefuseOuIndistinct, ..lire("points-vs", "/eleves/{eleve}/points-vs",
-                &[Admin, Direction, Administratif, Cpe, Parent],
-                &[Admin, Direction, Administratif, Cpe]) },
+                &[Admin, Direction, Cpe],
+                &[Admin, Direction, Cpe]) },
     ]
 }
 
