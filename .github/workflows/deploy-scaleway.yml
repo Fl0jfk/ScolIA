@@ -65,7 +65,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Vérifier les secrets requis
         env:
@@ -88,7 +88,7 @@ jobs:
           fi
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
 
       # Scaleway attend un login sur registry/namespace (ex. rg.fr-par.scw.cloud/scolia).
       # DNS runners GitHub parfois flaky vers rg.*.scw.cloud → retries.
@@ -125,7 +125,7 @@ jobs:
       # Build local puis push classique : contourne le bug BuildKit
       # « invalid content range » au push chunké vers rg.*.scw.cloud.
       - name: Build image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: ./Dockerfile

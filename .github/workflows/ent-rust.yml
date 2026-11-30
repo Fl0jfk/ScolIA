@@ -35,7 +35,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
@@ -56,7 +56,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
@@ -93,7 +93,7 @@ jobs:
       run:
         working-directory: ent-rust
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
@@ -134,7 +134,7 @@ jobs:
       run:
         working-directory: ent-rust
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
@@ -174,7 +174,7 @@ jobs:
         run: |
           cargo test --locked --workspace --features ent-api/labo,ent-lab/labo --doc
           cargo test --locked -p ent-api -p ent-db --doc
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: archives-nextest
           path: |
@@ -182,7 +182,7 @@ jobs:
             ${{ runner.temp }}/sans-labo.tar.zst
           retention-days: 1
           compression-level: 0     # déjà compressé en zstd
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: inventaire
           path: ${{ runner.temp }}/inventaire
@@ -212,14 +212,14 @@ jobs:
       ENT_DATABASE_URL: postgres://ent_ci@127.0.0.1:5432/ent_ci_test
       ENT_ENV: test   # gate_open fail-closed (1b5b1b47) : POST /auth/register des tests L2 exige un env non productif
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-nextest@0.9.150
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: archives-nextest
           path: ${{ runner.temp }}/archives
@@ -230,7 +230,7 @@ jobs:
           cargo nextest run --archive-file "$RUNNER_TEMP/archives/labo.tar.zst" --workspace-remap . \
             --partition count:${{ matrix.tranche }}/20 --test-threads 1 --no-fail-fast --color never \
             2>&1 | tee "$RUNNER_TEMP/execution-labo-${{ matrix.tranche }}.log"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: execution-labo-${{ matrix.tranche }}
@@ -269,14 +269,14 @@ jobs:
       ENT_ENV: test
       ENT_RLS_MODE: strict
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-nextest@0.9.150
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: archives-nextest
           path: ${{ runner.temp }}/archives
@@ -288,7 +288,7 @@ jobs:
             -E 'test(/^tests_(eleve_[a-z]+|dossier_personnes|rls_stricte)::/)' \
             --partition count:${{ matrix.tranche }}/12 --test-threads 1 --no-fail-fast --color never \
             2>&1 | tee "$RUNNER_TEMP/execution-rls-stricte-${{ matrix.tranche }}.log"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: execution-rls-stricte-${{ matrix.tranche }}
@@ -314,14 +314,14 @@ jobs:
       ENT_DATABASE_URL: postgres://ent_ci@127.0.0.1:5432/ent_ci_test
       ENT_ENV: test
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-nextest@0.9.150
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: archives-nextest
           path: ${{ runner.temp }}/archives
@@ -332,7 +332,7 @@ jobs:
           cargo nextest run --archive-file "$RUNNER_TEMP/archives/sans-labo.tar.zst" --workspace-remap . \
             --test-threads 1 --no-fail-fast --color never \
             2>&1 | tee "$RUNNER_TEMP/execution-sans-labo.log"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: execution-sans-labo
@@ -347,7 +347,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: "{inventaire,execution-*}"
           path: ${{ runner.temp }}/resultats
@@ -448,7 +448,7 @@ jobs:
       frontend: ${{ steps.calcul.outputs.frontend }}
       mobile: ${{ steps.calcul.outputs.mobile }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - id: calcul
@@ -488,7 +488,7 @@ jobs:
       run:
         working-directory: ent-rust/web
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
@@ -528,7 +528,7 @@ jobs:
       run:
         working-directory: ent-rust/web
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
@@ -569,7 +569,7 @@ jobs:
       run:
         working-directory: ent-rust/web
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
@@ -599,7 +599,7 @@ jobs:
       run:
         working-directory: ent-rust/web
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
@@ -619,13 +619,13 @@ jobs:
           echo "$(wc -l < "$RUNNER_TEMP/inventaire-frontend/liste.txt") tests listés"
       - name: Tests de documentation (cargo test --doc, non couverts par nextest)
         run: cargo test --locked -p ent-web-server -p ent-web-session --features ent-web-server/labo,ent-api/labo --doc
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: archive-frontend
           path: ${{ runner.temp }}/frontend.tar.zst
           retention-days: 1
           compression-level: 0
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: inventaire-frontend
           path: ${{ runner.temp }}/inventaire-frontend
@@ -660,14 +660,14 @@ jobs:
       run:
         working-directory: ent-rust/web
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-nextest@0.9.150
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: archive-frontend
           path: ${{ runner.temp }}/archives
@@ -677,7 +677,7 @@ jobs:
           cargo nextest run --archive-file "$RUNNER_TEMP/archives/frontend.tar.zst" --workspace-remap . \
             --partition count:${{ matrix.tranche }}/6 --test-threads 1 --no-fail-fast --color never \
             2>&1 | tee "$RUNNER_TEMP/execution-frontend-${{ matrix.tranche }}.log"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: execution-frontend-${{ matrix.tranche }}
@@ -692,7 +692,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         if: always() && needs.frontend-archive.result == 'success'
         with:
           pattern: "{inventaire-frontend,execution-frontend-*}"
@@ -762,10 +762,10 @@ jobs:
       # Maven Central limite le débit (429) : plus de tentatives, attente initiale de 2 s (exponentielle).
       GRADLE_RESEAU: -Dorg.gradle.internal.repository.max.retries=6 -Dorg.gradle.internal.repository.initial.backoff=2000
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Wrapper Gradle authentique (somme de contrôle officielle)
-        uses: gradle/actions/wrapper-validation@v4
-      - uses: actions/setup-java@v4
+        uses: gradle/actions/wrapper-validation@v6
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
@@ -773,7 +773,7 @@ jobs:
       # une modification d'un *.gradle.kts réutilise le cache précédent au lieu de tout retélécharger
       # depuis Maven Central (429 Too Many Requests au run ENT 748). Écriture autorisée hors branche
       # par défaut (main = production Next.js, jamais construite ici), sinon le cache ne serait jamais écrit.
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
         with:
           cache-read-only: false
       - name: SDK Android (API 36)
@@ -806,7 +806,7 @@ jobs:
               with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf8") as o:
                   o.write(ligne + "\n\n")
           PY
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: rapports-android
@@ -828,7 +828,7 @@ jobs:
         shell: bash
         working-directory: ent-rust/apps/ios
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: swift test (ScolIACore ; ScolIAUI est réservé à iOS)
         run: |
           swift --version
