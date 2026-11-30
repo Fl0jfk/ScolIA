@@ -65,3 +65,18 @@ Aucune donnée de santé n'est copiée : les aménagements sont relus de V4 à c
 * Notifications (socle 8) : rappel de la veille, conflit d'accompagnement, constat au professeur. Le rappel n'est pas encore branché sur les passages quotidiens ; il est lisible par route.
 * Réception des copies numérisées (socle 20).
 * Lien du lieu aux salles (socle 38) et contrôle de capacité.
+
+## 7. Contre-revue (2026-11-28) : constats et sort
+
+Contre-revue : `revues/21_V4B_RATTRAPAGE_AESH_CONTRE_REVUE.md` (dossier partagé du projet). Correctifs : commit `f96a2adbe`.
+Tests : `ent-db/src/tests_evaluations_v4b.rs`.
+
+| Constat | Sort |
+|---|---|
+| E1 — conflits d'accompagnement : le professeur d'un cours recevait l'élève et l'évaluation (même non annoncée) de l'autre cours | **Corrigé** (S1) : pour un professeur, le côté qu'il ne lit pas est rendu sans identifiants (évaluation, cours, élève à nil). Test `v4b_ce84_deux_evaluations_simultanees_d_eleves_accompagnes_par_le_meme_aesh` (qui entérinait la fuite, corrigé). Champs `Option` dans le DTO : **décision** (changement de contrat), non fait |
+| M1 — l'AESH et la liste des destinataires ne relisaient pas le module santé | **Corrigé** (S2, S2 bis). Test `v4b_s2_module_sante_ferme_apres_partage_plus_de_sujet_aesh_ni_destinataires` |
+| M2 — convocation inscrite à une séance, déplacée par V4 : constat faux | **Corrigé** (S3) : constat refusé si la convocation n'est plus en cours ou plus au jour de la séance. Test `v4b_s3_constat_refuse_si_la_convocation_a_ete_deplacee_depuis_l_inscription`. Correctif complet (V4 refuse de déplacer une convocation inscrite) : **décision**, non fait |
+| M3 — surveillant : tout compte du personnel, même fermé ; aménagements lisibles sans limite | **Corrigé** (S4) : accès ouvert exigé. Test `v4b_s4_surveillant_a_acces_ferme_refuse`. Bornage des aménagements du surveillant à la fenêtre du constat : **décision**, non fait |
+| M4 — partage AESH : la direction ne le retirait pas ; il revivait après une interruption | Point 1 **corrigé** (S5). Test `v4b_s5_la_direction_retire_un_partage_aesh`. Point 2 (affectation qui couvre à la fois la date de l'évaluation et le jour) : **décision** (une affectation renouvelée en deux lignes perdrait l'accès), non fait |
+| F3 | Corrigé (S6, livraison) |
+| Autres faibles | Non traités |
