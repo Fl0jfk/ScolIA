@@ -492,7 +492,9 @@ async fn s0_dispenses_et_dispositifs_masques_hors_cercle_de_soins() {
         let ent = &ent;
         async move { ent.get_dossier_for_actor(etab, u, r, lea, jour).await.ok().flatten().map(|d| d.dispositifs) }
     };
-    assert!(dossier(d, rd).await.unwrap().iter().any(|x| x.libelle.as_deref() == Some(S0_DISPOSITIF)));
+    // Socle 35 IN0 (DINC-04) : la nature est servie, jamais le libellé libre.
+    let vus = dossier(d, rd).await.unwrap();
+    assert!(!vus.is_empty() && vus.iter().all(|x| x.libelle.is_none()), "direction : nature sans libellé libre");
     assert!(!dossier(i, ri).await.unwrap_or_default().is_empty(), "l'infirmerie lit les dispositifs");
     for (u, r) in [
         (cast.admin.user_id, "admin"),

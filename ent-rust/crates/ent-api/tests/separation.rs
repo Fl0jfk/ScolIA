@@ -291,8 +291,8 @@ const SANTE_NON_LIEE: &[Acteur] = &[Infirmiere];
 /// PAI complet : la direction lit la vue d'organisation (sans motif ni note) pour signer sa partie.
 const PAI_ORG_LIEE: &[Acteur] = &[Direction, Infirmiere, Parent, Eleve, ParentAutreFoyer, ParentSansDrapeaux];
 const PAI_ORG_NON_LIEE: &[Acteur] = &[Direction, Infirmiere];
-/// Dossier d'accompagnement : gestion (`accompagnement.gerer` : administrateur, direction) ou santé.
-const ACCOMPAGNEMENT: &[Acteur] = &[Admin, Direction, Infirmiere];
+/// Dossier d'accompagnement : gestion (direction) ou santé ; plus l'administrateur technique (socle 35, IN0, DINC-02).
+const ACCOMPAGNEMENT: &[Acteur] = &[Direction, Infirmiere];
 const PSY_LIEE: &[Acteur] = &[Psy, Parent, ParentAutreFoyer, ParentSansDrapeaux];
 const PSY_NON_LIEE: &[Acteur] = &[Psy];
 /// Foyers (coordonnées, IBAN) : gestion administrative, comptabilité, CPE.
@@ -649,9 +649,11 @@ fn specs_domaine_sante() -> Vec<Spec> {
                 &[Direction, Cpe, Infirmiere, Prof], &[Direction, Cpe, Infirmiere]),
             lire("contraintes-enseignants", "/eleves/{eleve}/contraintes?audience=enseignants",
                 &[Direction, Cpe, Infirmiere, Prof], &[Direction, Cpe, Infirmiere]),
+            // Socle 35, IN0 (DINC-01, DINC-02) : plus de lecture d'établissement hors de la direction ; le suivi
+            // d'accompagnement reste à la direction (gestion) et à l'infirmerie, plus à l'administrateur technique.
             lire("amenagements", "/eleves/{eleve}/amenagements",
-                &[Admin, Direction, Administratif, Cpe, Infirmiere, Psy, Prof, Parent, Eleve, ParentAutreFoyer, ParentSansDrapeaux],
-                &[Admin, Direction, Administratif, Cpe, Infirmiere, Psy]),
+                &[Direction, Prof, Parent, Eleve, ParentAutreFoyer, ParentSansDrapeaux],
+                &[Direction]),
             lire("accompagnement", "/eleves/{eleve}/accompagnement", ACCOMPAGNEMENT, ACCOMPAGNEMENT),
             ecrire_sur_b("pai-complet-B", "PUT", "/eleves/{eleve}/pai-complet",
                 Some(r#"{"motif":"separation","mesures_accueil":"separation","date_debut":"{jour}"}"#)),

@@ -741,7 +741,8 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_entreprise_site", "stages", Portee::Etablissement),
     t("ent_equipe", "personnels", Portee::Etablissement).perso().export(),
     t("ent_equipe_membre", "personnels", Portee::Etablissement).perso().export(),
-    t("ent_equipe_reunion", "emploi_du_temps_structure", Portee::Etablissement).perso().export(),
+    // Socle 35, IN0 (DINC-07) : un compte rendu d'équipe de suivi cite souvent un diagnostic ; donnée de santé.
+    t("ent_equipe_reunion", "sante", Portee::Etablissement).perso().sante().export(),
     t("ent_equipe_type", "personnels", Portee::Etablissement).exc(Exception::EtabNullable, "types d'équipes fournis par ScolIA (etablissement_id NULL autorisé), types propres par établissement"),
     t("ent_espace", "espaces", Portee::Etablissement).perso().export(),
     t("ent_espace_ancrage", "espaces", Portee::Etablissement).perso().export(),

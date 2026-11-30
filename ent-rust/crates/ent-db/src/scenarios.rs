@@ -1060,6 +1060,20 @@ async fn documents_pap_grant_circuit() {
         .expect("pap")
         .clone();
     // Socle 34 S0 (SD-21) : le type et le libellé d'un dispositif (PAP, PPS…) ne sont plus servis au secrétariat.
+    // Socle 35, IN0 (DINC-04) : le secrétariat ne lit plus la nature du dispositif (donnée de santé indirecte) ;
+    // la direction, oui, sans le libellé libre.
+    let dir_d = ent
+        .get_dossier_for_actor(
+            cast.etablissement_id,
+            cast.direction.user_id,
+            Role::Direction.as_str(),
+            cast.eleve_lea_id,
+            jour,
+        )
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(!dir_d.dispositifs.is_empty() && dir_d.dispositifs.iter().all(|d| d.libelle.is_none()));
     assert!(admin_d.dispositifs.is_empty());
 
     let prof_avant = ent

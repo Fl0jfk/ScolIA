@@ -2252,18 +2252,13 @@ pub fn modele_par_defaut(role: Role) -> Vec<(Action, Portee)> {
     }
     // S2-11 : accompagnement (direction), aménagements et contraintes publiées
     // (personnel de suivi), fiche d'urgence minimale (encadrement des sorties).
-    if matches!(role, Role::Admin | Role::Direction) {
+    // Socle 35, lot IN0 (DINC-01, DINC-02) : l'administrateur technique ne gère plus l'accompagnement
+    // et ne lit plus aucun compte rendu ; la direction reste seule gestionnaire jusqu'aux référents
+    // d'IN1. Les aménagements ne se lisent plus à l'échelle de l'établissement que par la direction :
+    // le secrétariat, le CPE, l'infirmerie et le psychologue ne listent plus « tous les élèves
+    // aménagés » (donnée de santé indirecte) ; le professeur garde « mes classes » (plus haut).
+    if role == Role::Direction {
         d.push(etab(AccompagnementGerer));
-    }
-    if matches!(
-        role,
-        Role::Admin
-            | Role::Direction
-            | Role::Administratif
-            | Role::Cpe
-            | Role::Infirmerie
-            | Role::Psy
-    ) {
         d.push(etab(AmenagementsLire));
     }
     // Socle 34 S0 (SD-17) : le code d'une contrainte révèle une donnée de santé (CJUE C-184/20) et la fiche d'urgence

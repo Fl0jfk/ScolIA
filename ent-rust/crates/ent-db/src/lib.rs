@@ -868,6 +868,8 @@ mod tests_sante;
 #[cfg(all(test, feature = "labo"))]
 mod tests_sante_s0;
 #[cfg(all(test, feature = "labo"))]
+mod tests_inclusion_in0;
+#[cfg(all(test, feature = "labo"))]
 mod tests_eleve_socle;
 #[cfg(all(test, feature = "labo"))]
 mod tests_eleve_identite;

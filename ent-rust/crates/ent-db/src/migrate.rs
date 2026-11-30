@@ -730,6 +730,11 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // interdiction, majorité), passage clôturé une seule fois et corrections tracées, versions figées du PAI. Règle 38 :
     // en fin de tableau ; ses fonctions portent leur `search_path`. Sous 3808 : `MIGRATION_TAG` inchangé.
     m!("720_sante_s0_correctifs"),
+    // Socle 35 (inclusion), lot IN0 « correctifs urgents » (722, plage 722–723 attribuée par le coordinateur ; **fin de
+    // tableau**, règle 38) : clés composées et RESTRICT sur les tables 212 (DINC-08), gel des types `pai` et `gevasco`
+    // (DINC-05). Elle s'appuie sur 016, 212 et 240 (versées, inchangées, règle 25) ; sa fonction porte son
+    // `search_path`. Sous 3808 : `MIGRATION_TAG` inchangé.
+    m!("722_inc_in0_correctifs"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
@@ -772,11 +777,18 @@ pub async fn apply_socle_migrations(pool: &PgPool) -> Result<(), MigrateError> {
 }
 
 /// Contraintes dont la validation est attendue (posées NOT VALID par une migration, validées après reprise).
-pub const CONTRAINTES_A_VALIDER: [&str; 3] = [
+pub const CONTRAINTES_A_VALIDER: [&str; 9] = [
     "ent_eleve_confidentialite_regles_chk",
     "ent_eleve_statut_chk",
     // 478 : posée NOT VALID, validée dans la même migration après dépublication des lignes publiées hors « moyenne ».
     "eva_moyenne_externe_publication_statut_chk",
+    // 722 (socle 35, IN0) : clés composées des tables d'accompagnement, validées si aucune ligne ne les contredit.
+    "ent_aesh_affectation_dispositif_etab_fkey",
+    "ent_aesh_affectation_eleve_etab_fkey",
+    "ent_amenagement_dispositif_etab_fkey",
+    "ent_amenagement_eleve_etab_fkey",
+    "ent_equipe_reunion_dispositif_etab_fkey",
+    "ent_equipe_reunion_eleve_etab_fkey",
 ];
 
 /// Noms des contraintes de `CONTRAINTES_A_VALIDER` qui sont encore NOT VALID ; chacune est **journalisée en
