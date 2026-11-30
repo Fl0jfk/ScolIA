@@ -4744,8 +4744,12 @@ mod f1_droits_fins {
         // Les 16 nouveaux suivent le catalogue historique (repéré par position) ; les 2 droits du socle 42 (lot V2a,
         // `voyages.argent` et `voyages.remise`) puis les 2 du socle 20 (lot C8, `cahier.acces_inspection` et
         // `cahier.exporter`) sont ajoutés après eux.
-        // Socle 34, lot S1 : six droits en fin de catalogue ; avant eux, les droits du socle 13 (D0 puis D1 à D10).
-        let n = Action::TOUTES.len() - 6;
+        // Socle 34, lot S1 : six droits ; avant eux, les droits du socle 13 (D0 puis D1 à D10).
+        // Socle 34, lot S2a : cinq droits en fin de catalogue, après ceux de S1.
+        let n = Action::TOUTES.len() - 5;
+        assert_eq!(Action::TOUTES[n], Action::SanteEnvoyer);
+        assert_eq!(Action::TOUTES[n + 4], Action::SanteMouvementsLire);
+        let n = n - 6;
         assert_eq!(Action::TOUTES[n + 5], Action::SanteUrgenceOuvrir);
         // Socle 13, lot D0 : deux droits de la discipline ajoutés en fin de catalogue après eux ; puis cinq du lot D1,
         // puis un du lot D2.
