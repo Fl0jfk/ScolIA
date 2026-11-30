@@ -1061,7 +1061,8 @@ async fn documents_pap_grant_circuit() {
         .clone();
     // Socle 34 S0 (SD-21) : le type et le libellé d'un dispositif (PAP, PPS…) ne sont plus servis au secrétariat.
     // Socle 35, IN0 (DINC-04) : le secrétariat ne lit plus la nature du dispositif (donnée de santé indirecte) ;
-    // la direction, oui, sans le libellé libre.
+    // la direction, oui, sans le libellé libre, et seulement module santé actif (S0, SD-03).
+    ent.activer_module_sante_test(cast.etablissement_id).await;
     let dir_d = ent
         .get_dossier_for_actor(
             cast.etablissement_id,
