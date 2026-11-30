@@ -49,12 +49,17 @@ const MOTIVATION: &str =
     "Les faits sont établis et reconnus ; ils ont mis en danger un camarade et appellent une réponse proportionnée.";
 
 async fn incident(ent: &PgEnt, cast: &LaboCast, eleve: Uuid) -> Uuid {
+    incident_le(ent, cast, eleve, Utc::now() - Duration::minutes(5)).await
+}
+
+/// Incident survenu à l'instant donné (faits anciens poursuivis plus tard).
+async fn incident_le(ent: &PgEnt, cast: &LaboCast, eleve: Uuid, survenu_le: chrono::DateTime<Utc>) -> Uuid {
     ent.discipline_declarer_incident_for_actor(
         cast.cpe.user_id,
         "cpe",
         DeclarerIncidentD1 {
             etablissement_id: cast.etablissement_id,
-            survenu_le: Utc::now() - Duration::hours(2),
+            survenu_le,
             precision: Precision::Heure,
             lieu_type: LieuType::Cour,
             lieu_texte: None,
@@ -120,6 +125,10 @@ async fn piece_remise(ent: &PgEnt, cast: &LaboCast, procedure: Uuid, nature: Nat
 /// Procédure engagée sur un incident, information préalable remise, délai de défense écoulé : prête à décider.
 async fn procedure_prete(ent: &PgEnt, cast: &LaboCast, eleve: Uuid) -> Uuid {
     let inc = incident(ent, cast, eleve).await;
+    procedure_prete_sur(ent, cast, eleve, inc).await
+}
+
+async fn procedure_prete_sur(ent: &PgEnt, cast: &LaboCast, eleve: Uuid, inc: Uuid) -> Uuid {
     let p = ent
         .discipline_engager_procedure_for_actor(
             cast.direction.user_id,
@@ -175,6 +184,13 @@ async fn compte(ent: &PgEnt, etab: Uuid, role: &str) -> Uuid {
     .id
 }
 
+async fn titres_famille(ent: &PgEnt, etab: Uuid, parent: Uuid, eleve: Uuid) -> Vec<String> {
+    ent.chronologie_eleve_for_actor(etab, parent, "parent", eleve, 500)
+        .await
+        .map(|v| v.into_iter().map(|e| e.titre).collect())
+        .unwrap_or_default()
+}
+
 async fn personne_du_parent(ent: &PgEnt, etab: Uuid, parent: Uuid, eleve: Uuid) -> Uuid {
     sqlx::query_scalar("SELECT personne_id FROM ent_eleve_lien WHERE etablissement_id = $1 AND user_id = $2 AND eleve_id = $3")
         .bind(etab)
@@ -198,7 +214,7 @@ async fn d4_exclusion_effets_executes_et_retires() {
     let dir = (cast.direction.user_id, "direction");
     let cpe = (cast.cpe.user_id, "cpe");
     let demain = ent.aujourdhui_etablissement(etab).await.unwrap() + Duration::days(1);
-    let (_, s) = sanction_notifiee(&ent, &cast, lea, decision(CategorieSanction::ExclusionEtablissement, Some(3), Some(demain))).await;
+    let (p, s) = sanction_notifiee(&ent, &cast, lea, decision(CategorieSanction::ExclusionEtablissement, Some(3), Some(demain))).await;
 
     // Trois jours de classe programmés, un état attendu « exclu de l'établissement » sans motif.
     let v = ent.discipline_execution_for_actor(etab, cpe.0, cpe.1, s).await.expect("suivi de la vie scolaire");
@@ -248,6 +264,10 @@ async fn d4_exclusion_effets_executes_et_retires() {
         0
     );
     assert!(ent.discipline_etats_attendus_for_actor(etab, cpe.0, cpe.1, premier).await.unwrap().iter().all(|e| e.eleve_id != lea));
+    // Contre-revue D3 (M4) : la notification de la sanction annulée n'est plus servie à la famille (R-DS26).
+    let fam = ent.discipline_procedure_famille_for_actor(etab, cast.parent_lea.user_id, "parent", p).await.unwrap();
+    assert!(fam.sanction.is_none());
+    assert!(fam.pieces.iter().all(|x| x.nature != "notification_sanction"), "{:?}", fam.pieces);
 }
 
 // ─── T2. Sursis : rien ne s'exécute, puis révocation par une autre procédure ────────────────────────────────
@@ -281,6 +301,12 @@ async fn d4_sursis_puis_revocation() {
     };
     // La même procédure ne révoque pas son propre sursis.
     assert!(refuse(ent.discipline_revoquer_sursis_for_actor(etab, dir.0, dir.1, s, revoquer(p1, CategorieSanction::ExclusionEtablissement)).await));
+    // Contre-revue D4 (M1) : des faits antérieurs à la sanction (poursuivis plus tard) ne révoquent pas son sursis.
+    let ancien = incident_le(&ent, &cast, lea, Utc::now() - Duration::days(3)).await;
+    let p_ancien = procedure_prete_sur(&ent, &cast, lea, ancien).await;
+    assert!(refuse(
+        ent.discipline_revoquer_sursis_for_actor(etab, dir.0, dir.1, s, revoquer(p_ancien, CategorieSanction::ExclusionEtablissement)).await
+    ), "faits antérieurs à la décision révoquée");
     let p2 = procedure_prete(&ent, &cast, lea).await;
     assert!(refuse(ent.discipline_revoquer_sursis_for_actor(etab, dir.0, dir.1, s, revoquer(p2, CategorieSanction::Avertissement)).await),
             "niveau inférieur");
@@ -436,6 +462,14 @@ async fn d4_alternative_respectee_ou_non() {
     let apres = v.alternative.as_ref().unwrap().efface_prevu_le.unwrap();
     assert!(apres <= avant, "effacement avancé : {apres} / {avant}");
     assert!(v.jours.is_empty() && v.etats_attendus.is_empty());
+    // Contre-revue D4 : l'issue de l'alternative entre au dossier de la famille, et en sort avec la sanction
+    // (annulée ici ; effacée, même filtre).
+    let titres = || titres_famille(&ent, etab, cast.parent_lea.user_id, cast.eleve_lea_id);
+    assert!(titres().await.iter().any(|t| t == "Mesure alternative respectée"));
+    ent.discipline_annuler_sanction_d3_for_actor(etab, dir.0, dir.1, s, "Décision retirée après un recours gracieux de la famille.")
+        .await
+        .expect("annulation");
+    assert!(!titres().await.iter().any(|t| t == "Mesure alternative respectée"), "sanction annulée : plus d'entrée");
 
     // Tom : alternative non respectée, décidée par la direction et motivée, l'exclusion s'exécute.
     let (_, s2) = sanction_notifiee(&ent, &cast, cast.eleve_tom_id, d).await;

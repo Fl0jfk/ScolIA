@@ -995,7 +995,10 @@ impl PgEnt {
                         SELECT 1 FROM ent_dis_sanction s
                          WHERE s.etablissement_id = e.etablissement_id
                            AND (s.procedure_id = e.aggregate_id OR s.id = e.aggregate_id
-                                OR s.procedure_id::text = e.payload->>'procedure_id')
+                                OR s.procedure_id::text = e.payload->>'procedure_id'
+                                -- Contre-revue D4 : événements de l'exécution (alternative, révocation) portant
+                                -- la sanction dans leur charge.
+                                OR s.id::text = e.payload->>'sanction_id')
                            AND (s.etat = 'effacee' OR ($3 AND s.etat = 'annulee'))))
               ORDER BY e.created_at DESC
               LIMIT 2000",

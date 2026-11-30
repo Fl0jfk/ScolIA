@@ -629,3 +629,139 @@ async fn d3_gardes_et_rls_stricte() {
         .await;
     assert!(r.is_err(), "un exemplaire ne se supprime pas");
 }
+
+// ─── T6. Contre-revue D3 : interdiction de communication, notification protégée, effacement complet ─────────
+
+/// Émet une pièce remise en main propre à tous ses destinataires et la distribue.
+async fn emettre_et_remettre(ent: &PgEnt, cast: &LaboCast, procedure: Uuid, p: EmettrePiece) -> crate::discipline_d3::PieceEmise {
+    let etab = cast.etablissement_id;
+    let emise = ent
+        .discipline_emettre_piece_for_actor(etab, cast.direction.user_id, "direction", procedure, p)
+        .await
+        .expect("pièce");
+    for x in &emise.exemplaires {
+        ent.discipline_enregistrer_remise_for_actor(etab, cast.administratif.user_id, "administratif", x.id, remise(EtatRemise::Distribuee))
+            .await
+            .expect("remise");
+    }
+    emise
+}
+
+async fn interdire_communication(ent: &PgEnt, cast: &LaboCast, eleve: Uuid, parent: Uuid) -> Uuid {
+    let personne: Uuid = sqlx::query_scalar(
+        "SELECT personne_id FROM ent_eleve_lien WHERE etablissement_id = $1 AND eleve_id = $2 AND user_id = $3",
+    )
+    .bind(cast.etablissement_id)
+    .bind(eleve)
+    .bind(parent)
+    .fetch_one(ent.pool_verif())
+    .await
+    .unwrap();
+    let id = Uuid::new_v4();
+    sqlx::query(
+        "INSERT INTO ent_eleve_interdiction (id, etablissement_id, eleve_id, personne_id, objet, fondement, consigne, du, decide_par)
+         VALUES ($1, $2, $3, $4, ARRAY['communication'], 'decision_justice', 'Ne rien communiquer',
+                 ent_aujourdhui_etab($2) - 1, $5)",
+    )
+    .bind(id)
+    .bind(cast.etablissement_id)
+    .bind(eleve)
+    .bind(personne)
+    .bind(cast.direction.user_id)
+    .execute(ent.pool_verif())
+    .await
+    .unwrap();
+    id
+}
+
+#[tokio::test]
+async fn d3_contre_revue_interdiction_protection_effacement() {
+    let Some(ent) = labo().await else {
+        return eprintln!("skip: ENT_DATABASE_URL");
+    };
+    let cast = crate::tests_rls_stricte::seed_supplementaire(&ent).await;
+    let etab = cast.etablissement_id;
+    let lea = cast.eleve_lea_id;
+    let parent = cast.parent_lea.user_id;
+    let dir = (cast.direction.user_id, "direction");
+    let aujourdhui = ent.aujourdhui_etablissement(etab).await.unwrap();
+
+    // E1. Procédure engagée, information remise : le parent la lit. Une interdiction de communication (juge) est
+    // enregistrée : il ne lit plus rien, ne dépose plus rien, et une nouvelle procédure ne le compte pas parmi les
+    // destinataires.
+    let p = ent.discipline_engager_procedure_for_actor(dir.0, dir.1, engager(&cast, lea, vec![], None)).await.unwrap();
+    let rep = p.destinataires.iter().find(|d| d.qualite == "representant_legal" && d.user_id == Some(parent)).expect("représentant").id;
+    let mesure = ent
+        .discipline_prononcer_mesure_for_actor(
+            etab,
+            dir.0,
+            dir.1,
+            p.id,
+            MesureConservatoire {
+                fondement: FondementMesure::DelaiDefense,
+                fin: aujourdhui,
+                motif: "Protéger la victime le temps de la procédure.".into(),
+                mode: ModeRemise::RemiseMainPropre,
+                portee: ent_discipline::PorteeMesure::Etablissement,
+            },
+        )
+        .await
+        .expect("mesure");
+    emettre_et_remettre(&ent, &cast, p.id, piece(NaturePieceProcedure::InformationPrealable, ModeRemise::RemiseMainPropre)).await;
+    assert!(ent.discipline_procedure_famille_for_actor(etab, parent, "parent", p.id).await.is_ok());
+    let interdiction = interdire_communication(&ent, &cast, lea, parent).await;
+    assert!(interdit(ent.discipline_procedure_famille_for_actor(etab, parent, "parent", p.id).await));
+    assert!(ent.discipline_procedures_famille_d3_for_actor(etab, parent, "parent", lea).await.unwrap().is_empty());
+    assert!(interdit(
+        ent.discipline_deposer_observations_for_actor(etab, parent, "parent", p.id, NatureDefense::Ecrite, "Nos observations.").await
+    ));
+    let q = ent.discipline_engager_procedure_for_actor(dir.0, dir.1, engager(&cast, lea, vec![], None)).await.unwrap();
+    assert!(q.destinataires.iter().all(|d| d.user_id != Some(parent)), "jamais une personne interdite : {:?}", q.destinataires);
+    sqlx::query("UPDATE ent_eleve_interdiction SET levee_le = now(), levee_par = $2 WHERE id = $1")
+        .bind(interdiction)
+        .bind(cast.direction.user_id)
+        .execute(ent.pool_verif())
+        .await
+        .unwrap();
+    assert!(ent.discipline_procedure_famille_for_actor(etab, parent, "parent", p.id).await.is_ok(), "interdiction levée");
+
+    // E2. Notification protégée (R-DS40) : le parent visé lit la sanction sans ses dates d'exécution.
+    delai_ecoule(&ent, etab, p.id).await;
+    let demain = aujourdhui + Duration::days(1);
+    ent.discipline_decider_for_actor(etab, dir.0, dir.1, p.id, decision(CategorieSanction::ExclusionEtablissement, Some(2), Some(demain)))
+        .await
+        .expect("décision");
+    emettre_et_remettre(
+        &ent,
+        &cast,
+        p.id,
+        EmettrePiece {
+            nature: NaturePieceProcedure::NotificationSanction,
+            mode: ModeRemise::RemiseMainPropre,
+            modes: vec![],
+            proteges: vec![rep],
+        },
+    )
+    .await;
+    let fam = ent.discipline_procedure_famille_for_actor(etab, parent, "parent", p.id).await.unwrap();
+    let s = fam.sanction.as_ref().expect("sanction notifiée");
+    assert_eq!(s.duree_jours, Some(2));
+    assert!(s.debut.is_none() && s.fin.is_none(), "notification protégée : sans dates d'exécution ({s:?})");
+
+    // M2, M3. Effacement : le motif de la mesure conservatoire est vidé ; la vie scolaire ne relit plus la procédure.
+    assert!(ent.discipline_procedure_for_actor(etab, cast.cpe.user_id, "cpe", p.id).await.is_ok());
+    let echeance: chrono::NaiveDate = sqlx::query_scalar("SELECT efface_prevu_le FROM ent_dis_sanction WHERE procedure_id = $1")
+        .bind(p.id)
+        .fetch_one(ent.pool_verif())
+        .await
+        .unwrap();
+    ent.discipline_effacer_echues_d3(etab, echeance + Duration::days(1), None).await.expect("effacement");
+    let motif: String = sqlx::query_scalar("SELECT motif FROM ent_dis_mesure_conservatoire WHERE id = $1")
+        .bind(mesure.id)
+        .fetch_one(ent.pool_verif())
+        .await
+        .unwrap();
+    assert!(!motif.contains("victime"), "motif de la mesure vidé : {motif}");
+    assert!(interdit(ent.discipline_procedure_for_actor(etab, cast.cpe.user_id, "cpe", p.id).await));
+    assert!(ent.discipline_procedure_for_actor(etab, dir.0, dir.1, p.id).await.is_ok(), "la direction garde la preuve");
+}

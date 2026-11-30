@@ -293,3 +293,41 @@ CREATE TRIGGER ent_dis_remise_eleve_garde_trg BEFORE UPDATE OR DELETE ON public.
 
 SELECT ent_rls_poser(ARRAY['ent_dis_sanction_jour', 'ent_dis_suspension_acces', 'ent_dis_accueil_exclusion',
                            'ent_dis_remise_eleve']);
+
+-- ── Contre-revue D3 (M2) : effacement R511-13 IV du motif d'une mesure conservatoire ────────────────────────────
+-- La garde de 2265 figeait le motif et refusait toute écriture après la levée : l'effacement en profondeur (R-DS25)
+-- ne pouvait pas vider le motif de la mesure ni celui de sa levée. Recréée à l'identique, plus cette seule réécriture
+-- (vers le texte d'effacement, toutes les autres colonnes inchangées).
+CREATE OR REPLACE FUNCTION public.ent_dis_mesure_conservatoire_garde() RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = pg_catalog, public, pg_temp
+AS $$
+BEGIN
+    IF TG_OP = 'DELETE' THEN
+        RAISE EXCEPTION 'ent_dis_mesure_conservatoire : une mesure se lève, elle ne se supprime pas' USING ERRCODE = '23514';
+    END IF;
+    IF NEW.eleve_id <> OLD.eleve_id THEN
+        IF public.ent_dis_seul_eleve_change(to_jsonb(OLD), to_jsonb(NEW)) THEN
+            NEW.modifie_le := now();
+            RETURN NEW;
+        END IF;
+        RAISE EXCEPTION 'ent_dis_mesure_conservatoire : l''élève ne change que par une fusion' USING ERRCODE = '23514';
+    END IF;
+    IF NEW.motif = public.ent_dis_texte_efface() AND OLD.motif <> NEW.motif
+       AND NEW.levee_motif IS NOT DISTINCT FROM
+           (CASE WHEN OLD.levee_motif IS NULL THEN NULL ELSE public.ent_dis_texte_efface() END)
+       AND public.ent_dis_seul_eleve_change(to_jsonb(OLD) - 'motif' - 'levee_motif',
+                                            to_jsonb(NEW) - 'motif' - 'levee_motif') THEN
+        NEW.modifie_le := now();
+        RETURN NEW;
+    END IF;
+    IF OLD.levee_le IS NOT NULL OR NEW.id <> OLD.id OR NEW.etablissement_id <> OLD.etablissement_id
+       OR NEW.procedure_id <> OLD.procedure_id OR NEW.fondement <> OLD.fondement OR NEW.debut <> OLD.debut
+       OR NEW.fin <> OLD.fin OR NEW.motif <> OLD.motif OR NEW.prononcee_par <> OLD.prononcee_par
+       OR NEW.prononcee_le <> OLD.prononcee_le THEN
+        RAISE EXCEPTION 'ent_dis_mesure_conservatoire : seule la levée est permise' USING ERRCODE = '23514';
+    END IF;
+    NEW.modifie_le := now();
+    RETURN NEW;
+END;
+$$;

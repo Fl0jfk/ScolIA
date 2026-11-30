@@ -60,3 +60,21 @@ Les résultats et les suites voisines relancées sont listés dans la PR.
 5. **Version occultée** dans une table à part, la pièce d'incident restant en ajout seul.
 6. **Accueil** : peut enregistrer une remise en main propre (`discipline.pieces.remettre`), sans lire les faits ; à retirer du modèle par défaut si Florian préfère réserver ce geste au secrétariat.
 7. Hors lot : conseil de discipline (D5), effets sur la journée et révocation du sursis (D4), PDF et coffre du socle 7, avis du socle 8, écrans Leptos ; les anciennes tables (`ent_procedure_disciplinaire`, `ent_sanction`) restent en place jusqu'au lot de reprise.
+
+## Contre-revue (2026-11-30)
+
+Rapport : `revues/13_D3_D4_DISCIPLINE_CONTRE_REVUE.md`. Les correctifs sont poussés sur la branche de D4 (PR 195),
+même ceux qui touchent au code de D3.
+
+| # | Constat | Sort |
+|---|---|---|
+| E1 | Un parent sous interdiction de communication était destinataire des pièces, lisait la procédure et y déposait des observations (`ent_eleve_lien_actif`) | corrigé : destinataires, vue famille et information du parent sans exercice lisent `ent_eleve_lien_communicant` ; test T6 |
+| E2 | Notification protégée (R-DS40) : la vue famille servait les dates d'exécution au titulaire protégé | corrigé : sans `debut` ni `fin` pour un destinataire d'un exemplaire protégé ; test T6 |
+| M2 | Effacement : motif de la mesure conservatoire, motif de sa levée et `etat_motif` de la procédure non vidés | corrigé : garde de la mesure recréée en fin de 2276 (seule réécriture vers le texte d'effacement) ; test T6 |
+| M3 | La vie scolaire relisait une procédure dont la sanction est effacée | corrigé : direction seule (R-DS25) ; test T6 |
+| M4 | La notification d'une sanction annulée restait servie à la famille | corrigé (R-DS26) ; test T1 de D4 |
+| F1 à F11 | voir le rapport | notés |
+
+**Choix prudent appliqué (D-069), à confirmer par Florian :** une personne sous interdiction de communication n'est
+jamais destinataire d'une pièce, même titulaire de l'autorité parentale. La notification effective ne l'attend donc
+pas. Si le juge n'a interdit que certaines informations, la direction ajoute la pièce hors ScolIA.

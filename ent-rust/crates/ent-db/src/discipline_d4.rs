@@ -1525,8 +1525,10 @@ impl PgEnt {
         if matches!(p_etat.as_str(), "abandonnee" | "classee" | "suspendue") || possible.is_none_or(|d| d > jour) {
             return Err(refus(Refus::DecisionImpossible));
         }
+        // Contre-revue D4 (M1) : jour de l'établissement (son fuseau), jamais un fuseau écrit en dur.
         let faits_le: Option<NaiveDate> = sqlx::query_scalar(
-            "SELECT max((i.survenu_le AT TIME ZONE 'Europe/Paris')::date)
+            "SELECT max((i.survenu_le AT TIME ZONE coalesce((SELECT fuseau FROM public.ent_etablissement_parametre
+                                                              WHERE etablissement_id = $1), 'Europe/Paris'))::date)
                FROM ent_dis_procedure_incident pi
                JOIN ent_dis_incident i ON i.etablissement_id = pi.etablissement_id AND i.id = pi.incident_id
               WHERE pi.etablissement_id = $1 AND pi.procedure_id = $2 AND pi.active",
@@ -1537,6 +1539,15 @@ impl PgEnt {
         .await
         .map_err(db)?;
         let faits_le = faits_le.ok_or(refus(Refus::DecisionImpossible))?;
+        // Contre-revue D4 (M1) : le sursis ne se révoque que pour des faits commis **pendant** la durée de
+        // révocabilité (R511-13-1), qui court de la décision : des faits antérieurs à la sanction révoquée, même
+        // poursuivis plus tard, ne la révoquent pas.
+        if faits_le < s.decision_le {
+            return Err(EntDbError::Refus(
+                RefusMetier::Conflit,
+                "les faits de la nouvelle procédure sont antérieurs à la sanction dont le sursis serait révoqué",
+            ));
+        }
         // Nouvelle sanction (facultative) : de cette procédure, non annulée ; elle fixe le plancher du niveau.
         let mut niveau = cmd.niveau_nouveaux_faits;
         let mut jours_nouvelle = 0i16;

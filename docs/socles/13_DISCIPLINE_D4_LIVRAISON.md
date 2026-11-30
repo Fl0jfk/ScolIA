@@ -57,3 +57,14 @@ Clés étrangères composites, `CHECK` de longueur, aucune colonne JSON, un déc
 3. **Date des faits** d'une révocation : la plus tardive des incidents rattachés à la nouvelle procédure (heure de Paris).
 4. **Responsabilisation d'une alternative** : les heures prévues sont obligatoires (aucune heure décidée ne les borne, sinon la limite de vingt).
 5. **Remise sans personne** : admise pour un élève majeur ou émancipé seulement.
+
+## Contre-revue (2026-11-30)
+
+Rapport : `revues/13_D3_D4_DISCIPLINE_CONTRE_REVUE.md`.
+
+| # | Constat | Sort |
+|---|---|---|
+| M1 | La révocation du sursis était admise pour des faits **antérieurs** à la sanction révoquée ; date des faits en `Europe/Paris` écrit en dur | corrigé : refus si les faits datent d'avant la décision révoquée (au jour de l'établissement, dans son fuseau) ; test T2 |
+| M5 | Chronologie : « Mesure alternative respectée » restait après l'annulation ou l'effacement de la sanction (l'événement porte `sanction_id`, pas `procedure_id`) | corrigé : le filtre de la chronologie reconnaît `payload.sanction_id` ; test T4 |
+| M6 | Une révocation programme des jours d'exclusion **sans notification** à la famille (début possible le jour même) | **soumis à Florian** : il faut une pièce `notification_revocation` et sa notification effective (lot suivant). Défaut proposé en attendant : jours programmés seulement après la remise de la notification, ou au moins début au lendemain et remise en main propre tracée |
+| — | Migration 2276 : complément additif en fin de fichier (garde de la mesure conservatoire, M2 de D3) | sa somme de contrôle change : une base de labo qui l'a versée doit être recréée (2276 n'est versée ni en pilote ni en production) |
