@@ -127,3 +127,18 @@ PostgreSQL 16 local, base neuve `ent_test_g9`, `ENT_ENV=test`, `ENT_EXIGER_BASE=
 ## 6. Livraison
 
 Tête et CI : renseignées dans la PR brouillon vers `ENT`.
+
+## 7. Contre-revue (`revues/27_G9_AIPD_RAPPORT_CONTRE_REVUE.md`, dossier du projet)
+
+Verdict de la revue : versable après un correctif (un élevé, cinq moyens). Correctifs dans `2855e048b`, sauf M3
+(commit suivant, 715 non versée modifiée).
+
+| Réf. | Sort | Preuve |
+|---|---|---|
+| **E1** santé déclarée puis module activé : AIPD « validée et à jour » | **corrigé** : fiches concernées dans l'empreinte, motif `module_active` | `g9_sante_declaree_puis_module_active_rouvre_l_aipd` |
+| M1 recalcul du brouillon efface les mesures locales | **corrigé** : `None` garde les mesures | `g9_*` (« mesures locales gardées (M1) ») |
+| M2 brouillon recalculé non lié aux nouvelles fiches | **corrigé** : liaison à chaque rédaction | idem (« vidéosurveillance → comptes et sécurité, M2 ») |
+| M3 garde de base : « à revoir » → « validée », rédacteur réécrit | **corrigé** : `rgp_aipd_garde` refuse `a_revoir → validee` et fige `redige_par_compte_id` hors brouillon | `715_*.sql` ; assertions sur `pool_verif` dans le test de cycle de l'AIPD |
+| M4 rapport d'une année passée avec l'état d'aujourd'hui | **corrigé** : état courant daté (`etat_au`) | assertion « M4 » du test du rapport |
+| M5 profil « connu » quand il n'est qu'une valeur par défaut | **corrigé** : connu seulement si la gouvernance G1 est posée | assertion « M5 » |
+| F1, F10 | corrigés (questionnaire complet exigé à la validation ; droits et cloisonnement) | `g9_droits_complets_et_inter_etablissements`, `g9_rapport_compte_les_demandes` |

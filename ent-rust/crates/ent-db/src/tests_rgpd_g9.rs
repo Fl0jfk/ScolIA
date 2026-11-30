@@ -297,6 +297,21 @@ async fn g9_aipd_redaction_validation_revision() {
     );
     let e = ent.etat_aipd(etab, dir, DIR).await.unwrap();
     assert_eq!(e.en_vigueur.as_ref().unwrap().etat, "a_revoir");
+    // Contre-revue M3 : la base ne laisse pas une version « à revoir » redevenir « validée » sans nouvelle
+    // validation, ni le rédacteur d'une version non brouillon se réécrire.
+    let err = sqlx::query("UPDATE rgp_aipd SET etat = 'validee' WHERE id = $1")
+        .bind(v.id)
+        .execute(ent.pool_verif())
+        .await
+        .unwrap_err();
+    assert!(err.to_string().contains("figée"), "{err}");
+    let err = sqlx::query("UPDATE rgp_aipd SET redige_par_compte_id = $2 WHERE id = $1")
+        .bind(v.id)
+        .bind(cast.prof.user_id)
+        .execute(ent.pool_verif())
+        .await
+        .unwrap_err();
+    assert!(err.to_string().contains("figée"), "{err}");
     // Nouvelle rédaction puis validation : la version 1 est remplacée.
     let e = ent.rediger_aipd(etab, dir, DIR, None).await.unwrap();
     assert_eq!(e.brouillon.as_ref().unwrap().version, 2);

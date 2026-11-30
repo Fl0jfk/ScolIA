@@ -90,8 +90,9 @@ CREATE TABLE IF NOT EXISTS rgp_aipd_traitement (
         REFERENCES rgp_traitement (etablissement_id, id)
 );
 
--- Une AIPD qui n'est plus un brouillon est figée : seuls l'état (validée → à revoir → remplacée), le motif de
--- revue et `modifie_le` bougent ; ses critères et ses fiches liées ne changent plus. Aucune version ne se supprime.
+-- Une AIPD qui n'est plus un brouillon est figée : seuls l'état (validée → à revoir → remplacée, jamais en arrière),
+-- le motif de revue et `modifie_le` bougent ; ses critères, son rédacteur et ses fiches liées ne changent plus. Aucune
+-- version ne se supprime.
 CREATE OR REPLACE FUNCTION rgp_aipd_garde() RETURNS trigger
 LANGUAGE plpgsql
 SET search_path = pg_catalog, public, pg_temp AS $$
@@ -107,9 +108,13 @@ BEGIN
     IF OLD.etat <> 'brouillon' AND (
            NEW.empreinte_criteres IS DISTINCT FROM OLD.empreinte_criteres
         OR NEW.mesures_locales IS DISTINCT FROM OLD.mesures_locales
+        OR NEW.redige_par_compte_id IS DISTINCT FROM OLD.redige_par_compte_id
         OR NEW.valide_le IS DISTINCT FROM OLD.valide_le
         OR NEW.valide_par_compte_id IS DISTINCT FROM OLD.valide_par_compte_id
         OR NEW.etat = 'brouillon'
+        -- Contre-revue G9, M3 : une version « à revoir » ne redevient jamais « validée » sans nouvelle validation
+        -- (qui crée une nouvelle version) ; l'ordre est validée → à revoir → remplacée.
+        OR (OLD.etat = 'a_revoir' AND NEW.etat = 'validee')
         OR (OLD.etat = 'remplacee' AND NEW.etat <> 'remplacee')) THEN
         RAISE EXCEPTION 'rgp_aipd : une version validée est figée' USING ERRCODE = '42501';
     END IF;
