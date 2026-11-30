@@ -726,6 +726,10 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // règle 38) : exercices à correction automatique, versions figées, tentatives, journal des corrections du corrigé.
     // Ses fonctions portent leur `search_path`. Sous 3808 : `MIGRATION_TAG` inchangé.
     m!("713_cdt_c10_exercices"),
+    // Socle 34 santé, lot S0 (720, plage d'extension 720–721) : accès des familles à la santé (autorité parentale,
+    // interdiction, majorité), passage clôturé une seule fois et corrections tracées, versions figées du PAI. Règle 38 :
+    // en fin de tableau ; ses fonctions portent leur `search_path`. Sous 3808 : `MIGRATION_TAG` inchangé.
+    m!("720_sante_s0_correctifs"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un

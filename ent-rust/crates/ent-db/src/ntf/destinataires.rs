@@ -48,6 +48,8 @@ pub struct LigneLien {
     pub suspendu: bool,
     pub hors_dates: bool,
     pub interdit: bool,
+    /// Socle 34 S0 (contre-revue M1) : la personne reçoit-elle un avis de santé (`DroitRequis::Sante`) ?
+    pub sante_ok: bool,
     pub ne_pas_solliciter: bool,
     /// Le compte est membre « parent » de l'établissement (sans objet pour une personne sans compte).
     pub membre_parent: bool,
@@ -78,6 +80,7 @@ pub fn classer(l: &LigneLien, droit: DroitRequis) -> Option<&'static str> {
         DroitRequis::Lien => true,
         DroitRequis::VieScolaire => l.peut_voir_vs,
         DroitRequis::Notes => l.peut_voir_notes,
+        DroitRequis::Sante => l.sante_ok,
     };
     if !droit_ok {
         return Some(DROIT_INSUFFISANT);
@@ -135,6 +138,17 @@ pub async fn personnes_de_l_eleve(
                                 OR i.personne_id IN (SELECT s.id FROM ent_personne s
                                                       WHERE s.etablissement_id = l.etablissement_id
                                                         AND s.fusionnee_dans = l.personne_id))) AS interdit,
+                -- Socle 34 S0 (contre-revue M1) : règle de santé des familles, même définition que
+                -- `ent_san_famille_autorisee` (migration 720), lue ici par personne (avec ou sans compte).
+                (l.autorite_parentale
+                 AND NOT ent_internat_eleve_majeur(l.etablissement_id, l.eleve_id,
+                                                   ent_aujourdhui_etab(l.etablissement_id, $3))
+                 AND NOT EXISTS (SELECT 1 FROM ent_eleve_interdiction i2
+                                  WHERE i2.etablissement_id = l.etablissement_id AND i2.eleve_id = l.eleve_id
+                                    AND i2.levee_le IS NULL
+                                    AND (i2.au IS NULL OR i2.au >= ent_aujourdhui_etab(l.etablissement_id, $3))
+                                    AND i2.personne_id IN (SELECT ent_internat_personne_chaine(l.etablissement_id,
+                                                                                               l.personne_id)))) AS sante_ok,
                 EXISTS (SELECT 1 FROM ent_personne_reserve r
                          WHERE r.etablissement_id = l.etablissement_id AND r.personne_id = l.personne_id
                            AND r.ne_pas_solliciter) AS ne_pas_solliciter,
@@ -325,6 +339,7 @@ mod tests {
             suspendu: false,
             hors_dates: false,
             interdit: false,
+            sante_ok: true,
             ne_pas_solliciter: false,
             membre_parent: true,
             email: Some("Parent@Example.invalid".into()),
@@ -339,7 +354,13 @@ mod tests {
         let mut l = ligne();
         l.peut_voir_vs = false;
         assert_eq!(classer(&l, DroitRequis::VieScolaire), Some("droit_insuffisant"));
-        assert_eq!(classer(&l, DroitRequis::Lien), None, "avis d'infirmerie : le lien suffit");
+        assert_eq!(classer(&l, DroitRequis::Lien), None, "le lien suffit");
+        assert_eq!(classer(&l, DroitRequis::Sante), None, "avis de santé : sans `peut_voir_vs`");
+        // Socle 34 S0 (contre-revue M1) : sans autorité, interdit ou parent d'un majeur → pas d'avis de santé.
+        let mut sans = l.clone();
+        sans.sante_ok = false;
+        assert_eq!(classer(&sans, DroitRequis::Sante), Some("droit_insuffisant"));
+        assert_eq!(classer(&sans, DroitRequis::Lien), None);
         l.interdit = true;
         assert_eq!(classer(&l, DroitRequis::Lien), Some("interdiction"));
         l.suspendu = true;

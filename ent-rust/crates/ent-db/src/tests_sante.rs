@@ -249,7 +249,8 @@ async fn textes_cliniques_chiffres_en_base() {
         .await
         .unwrap();
     let chiffre = brut(&ent, "SELECT motif FROM ent_pai WHERE id = $1", pai.id).await;
-    sqlx::query("UPDATE ent_pai SET motif = $2 WHERE id = $1")
+    // Socle 34 S0 (720) : réécrire un contenu sans nouvelle version est refusé ; la copie passe par une version.
+    sqlx::query("UPDATE ent_pai SET motif = $2, version = version + 1 WHERE id = $1")
         .bind(autre.id)
         .bind(&chiffre)
         .execute(ent.pool_verif())
@@ -412,7 +413,8 @@ async fn minimisation_aucune_donnee_de_sante_dans_evenements_notifications_journ
     // La notification de famille existe et ne dit rien du motif ni des soins.
     let notifs = ent.mes_notifications(etab, parent.0, 50).await.unwrap();
     let n = notifs.iter().find(|n| n.kind == "infirmerie_passage").expect("notification famille");
-    assert!(n.corps.contains("infirmerie") && !n.corps.to_lowercase().contains("accident"));
+    // Socle 34 S0 (SD-07) : enveloppe neutre, ni « infirmerie » ni « santé ».
+    assert!(!n.corps.contains("infirmerie") && !n.titre.contains("infirmerie") && !n.corps.to_lowercase().contains("accident"));
     assert!(!n.titre.to_lowercase().contains("accident"));
 
     // Listes non santé : le dossier de l'élève (direction) ne contient aucune sentinelle.
@@ -588,12 +590,11 @@ async fn passages_famille_informee_sans_detail_et_renvoi_controle() {
     let autre = ent.mes_notifications(etab, cast.parent_tom.user_id, 100).await.unwrap();
     assert!(autre.iter().all(|n| n.kind != "infirmerie_passage"));
 
-    // Vue famille : seulement les passages visibles, sans note ni soins.
+    // Socle 34 S0 (SD-08) : la vue famille ne sert plus aucun passage (même demandé « visible ») tant que le cabinet
+    // (S5) n'existe pas ; l'avis neutre ci-dessus suffit à informer.
     let fam = ent.passages_sante_for_actor(etab, parent.0, parent.1, Some(lea), None).await.unwrap();
-    // Le jeu de labo porte déjà des passages : on vérifie les nôtres et la règle générale.
-    assert!(fam.iter().any(|p| p.id == acc.id), "passage visible absent de la vue famille");
-    assert!(fam.iter().all(|p| p.id != banal.id && p.visible_famille), "passage non visible exposé");
-    assert!(fam.iter().all(|p| p.note_soins.is_empty() && p.soins.is_empty() && p.recupere_par_nom.is_none()));
+    assert!(fam.is_empty(), "aucun passage servi à la famille");
+    let _ = (&acc, &banal);
     // La famille ne lit pas le tableau du jour ; le professeur non plus.
     assert!(ent.passages_sante_for_actor(etab, parent.0, parent.1, None, None).await.is_err());
     assert!(matches!(

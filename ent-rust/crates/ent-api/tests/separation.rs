@@ -284,10 +284,17 @@ const STAFF_HORS_PROF: &[Acteur] = &[Admin, Direction, Administratif, Cpe, Compt
 const STAFF: &[Acteur] = &Acteur::STAFF;
 const TOUS: &[Acteur] = &Acteur::TOUS;
 const FAMILLE: &[Acteur] = &Acteur::FAMILLE;
-const SANTE_LIEE: &[Acteur] = &[Admin, Direction, Infirmiere, Parent, Eleve, ParentAutreFoyer, ParentSansDrapeaux];
-const SANTE_NON_LIEE: &[Acteur] = &[Admin, Direction, Infirmiere];
-const PSY_LIEE: &[Acteur] = &[Admin, Direction, Psy, Parent, ParentAutreFoyer, ParentSansDrapeaux];
-const PSY_NON_LIEE: &[Acteur] = &[Admin, Direction, Psy];
+// Socle 34 S0 (SD-01) : la santé à l'infirmerie seule (et aux titulaires avec autorité d'un élève mineur), le dossier du
+// psychologue au psychologue seul ; ni la direction ni l'administrateur.
+const SANTE_LIEE: &[Acteur] = &[Infirmiere, Parent, Eleve, ParentAutreFoyer, ParentSansDrapeaux];
+const SANTE_NON_LIEE: &[Acteur] = &[Infirmiere];
+/// PAI complet : la direction lit la vue d'organisation (sans motif ni note) pour signer sa partie.
+const PAI_ORG_LIEE: &[Acteur] = &[Direction, Infirmiere, Parent, Eleve, ParentAutreFoyer, ParentSansDrapeaux];
+const PAI_ORG_NON_LIEE: &[Acteur] = &[Direction, Infirmiere];
+/// Dossier d'accompagnement : gestion (`accompagnement.gerer` : administrateur, direction) ou santé.
+const ACCOMPAGNEMENT: &[Acteur] = &[Admin, Direction, Infirmiere];
+const PSY_LIEE: &[Acteur] = &[Psy, Parent, ParentAutreFoyer, ParentSansDrapeaux];
+const PSY_NON_LIEE: &[Acteur] = &[Psy];
 /// Foyers (coordonnées, IBAN) : gestion administrative, comptabilité, CPE.
 const FOYERS: &[Acteur] = &[Admin, Direction, Administratif, Compta, Cpe];
 
@@ -635,16 +642,17 @@ fn specs_domaine_sante() -> Vec<Spec> {
             lire("infirmerie", "/infirmerie/passages?eleve_id={eleve}", SANTE_LIEE, SANTE_NON_LIEE),
             ecrire_sur_b("fiche-sante-B", "PUT", "/eleves/{eleve}/fiche-sante", Some(r#"{"allergies":"separation"}"#)),
             // Lot S2-11 : PAI complet, passages, fiche d'urgence, contraintes, accompagnement.
-            lire("pai-complet", "/eleves/{eleve}/pai-complet", SANTE_LIEE, SANTE_NON_LIEE),
+            lire("pai-complet", "/eleves/{eleve}/pai-complet", PAI_ORG_LIEE, PAI_ORG_NON_LIEE),
             lire("passages-sante", "/sante/passages?eleve_id={eleve}", SANTE_LIEE, SANTE_NON_LIEE),
+            // Socle 34 S0 (SD-17) : ni l'administrateur ni le secrétariat.
             lire("fiche-urgence", "/eleves/{eleve}/fiche-urgence",
-                &[Admin, Direction, Administratif, Cpe, Infirmiere, Prof], &[Admin, Direction, Administratif, Cpe, Infirmiere]),
+                &[Direction, Cpe, Infirmiere, Prof], &[Direction, Cpe, Infirmiere]),
             lire("contraintes-enseignants", "/eleves/{eleve}/contraintes?audience=enseignants",
-                &[Admin, Direction, Administratif, Cpe, Infirmiere, Prof], &[Admin, Direction, Administratif, Cpe, Infirmiere]),
+                &[Direction, Cpe, Infirmiere, Prof], &[Direction, Cpe, Infirmiere]),
             lire("amenagements", "/eleves/{eleve}/amenagements",
                 &[Admin, Direction, Administratif, Cpe, Infirmiere, Psy, Prof, Parent, Eleve, ParentAutreFoyer, ParentSansDrapeaux],
                 &[Admin, Direction, Administratif, Cpe, Infirmiere, Psy]),
-            lire("accompagnement", "/eleves/{eleve}/accompagnement", SANTE_NON_LIEE, SANTE_NON_LIEE),
+            lire("accompagnement", "/eleves/{eleve}/accompagnement", ACCOMPAGNEMENT, ACCOMPAGNEMENT),
             ecrire_sur_b("pai-complet-B", "PUT", "/eleves/{eleve}/pai-complet",
                 Some(r#"{"motif":"separation","mesures_accueil":"separation","date_debut":"{jour}"}"#)),
             ecrire_sur_b("signature-pai-B", "POST", "/eleves/{eleve}/pai/signatures",

@@ -586,8 +586,12 @@ impl PgEnt {
         .bind(limite.clamp(1, 500))
         .fetch_all(&mut *tx)
         .await?;
+        drop(tx);
+        // Socle 34 S0 (contre-revue M3) : les consultations de santé et du psychologue ne se lisent que du cercle concerné.
+        let lecteur = self.lecteur_traces_sante(etab, acteur, role).await?;
         Ok(lignes
             .into_iter()
+            .filter(|(_, _, _, action, _, _)| !crate::sante_acc::trace_sante_cachee("consultation", action, lecteur))
             .map(|(id, eleve_id, acteur, action, libelle, quand)| ConsultationVue {
                 id,
                 eleve_id,

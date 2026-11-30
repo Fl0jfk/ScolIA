@@ -2266,16 +2266,11 @@ pub fn modele_par_defaut(role: Role) -> Vec<(Action, Portee)> {
     ) {
         d.push(etab(AmenagementsLire));
     }
-    if matches!(
-        role,
-        Role::Admin | Role::Direction | Role::Administratif | Role::Cpe | Role::Infirmerie
-    ) {
+    // Socle 34 S0 (SD-17) : le code d'une contrainte révèle une donnée de santé (CJUE C-184/20) et la fiche d'urgence
+    // liste les trousses : ni l'administrateur technique ni le secrétariat n'en ont besoin. Restent la direction
+    // (responsable des sorties et de l'accueil), la vie scolaire (sorties, appel) et l'infirmerie (D-069).
+    if matches!(role, Role::Direction | Role::Cpe | Role::Infirmerie) {
         d.push(etab(ContraintesLire));
-    }
-    if matches!(
-        role,
-        Role::Admin | Role::Direction | Role::Administratif | Role::Cpe | Role::Infirmerie
-    ) {
         d.push(etab(SanteUrgenceLire));
     }
     // ── R2 : domaines sensibles (miroir exact des `can_*` historiques) ──
@@ -3830,6 +3825,8 @@ mod oracle_a1 {
 
     // Socle 13, lot D0 (DV-01, DV-12) : `sanctions.prononcer` retirée de l'administratif et du CPE, incident du
     // professeur limité à ses cours.
+    // Socle 34 S0 (SD-01, SD-05) : santé, psy et pièces de santé retirées à l'administrateur, à la direction et au
+    // secrétariat (secret médical, secret du psychologue).
     const HISTORIQUE: [(&str, &[&str]); 10] = [
         ("admin", &[
             "absences.declarer@etablissement",
@@ -3850,7 +3847,6 @@ mod oracle_a1 {
             "documents.deposer@etablissement",
             "documents.gerer_droits@etablissement",
             "documents.lire@etablissement",
-            "documents.lire_sante@etablissement",
             "dossier.lire@etablissement",
             "edt.gerer@etablissement",
             "eleves.gerer@etablissement",
@@ -3870,8 +3866,6 @@ mod oracle_a1 {
             "payeurs.definir@etablissement",
             "personnes.fusionner@etablissement",
             "personnes.gerer@etablissement",
-            "psy.lire@etablissement",
-            "psy.saisir@etablissement",
             "punitions.donner@etablissement",
             "referentiel.gerer@etablissement",
             "referentiel.lire@etablissement",
@@ -3879,8 +3873,6 @@ mod oracle_a1 {
             "repas.scanner@etablissement",
             "roles.gerer@etablissement",
             "sanctions.prononcer@etablissement",
-            "sante.lire@etablissement",
-            "sante.saisir@etablissement",
             "securite.politique@etablissement",
             "sorties.controler@etablissement",
             "sorties.gerer@etablissement",
@@ -3905,7 +3897,6 @@ mod oracle_a1 {
             "documents.deposer@etablissement",
             "documents.gerer_droits@etablissement",
             "documents.lire@etablissement",
-            "documents.lire_sante@etablissement",
             "dossier.lire@etablissement",
             "edt.gerer@etablissement",
             "eleves.gerer@etablissement",
@@ -3925,8 +3916,6 @@ mod oracle_a1 {
             "payeurs.definir@etablissement",
             "personnes.fusionner@etablissement",
             "personnes.gerer@etablissement",
-            "psy.lire@etablissement",
-            "psy.saisir@etablissement",
             "punitions.donner@etablissement",
             "referentiel.gerer@etablissement",
             "referentiel.lire@etablissement",
@@ -3934,8 +3923,6 @@ mod oracle_a1 {
             "repas.scanner@etablissement",
             "roles.gerer@etablissement",
             "sanctions.prononcer@etablissement",
-            "sante.lire@etablissement",
-            "sante.saisir@etablissement",
             "securite.politique@etablissement",
             "sorties.controler@etablissement",
             "sorties.gerer@etablissement",
@@ -3957,7 +3944,6 @@ mod oracle_a1 {
             "documents.deposer@etablissement",
             "documents.gerer_droits@etablissement",
             "documents.lire@etablissement",
-            "documents.lire_sante@etablissement",
             "dossier.lire@etablissement",
             "edt.gerer@etablissement",
             "eleves.gerer@etablissement",

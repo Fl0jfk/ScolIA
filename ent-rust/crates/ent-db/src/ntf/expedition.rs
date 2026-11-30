@@ -109,7 +109,7 @@ fn motif_remise(code: &str) -> &str {
 
 fn droit_ancien(d: DroitRequis) -> &'static str {
     match d {
-        DroitRequis::Lien => "lien",
+        DroitRequis::Lien | DroitRequis::Sante => "lien",
         DroitRequis::VieScolaire => "peut_voir_vs",
         DroitRequis::Notes => "peut_voir_notes",
     }

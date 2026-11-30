@@ -1059,7 +1059,8 @@ async fn documents_pap_grant_circuit() {
         .find(|d| d.titre.contains("PAP"))
         .expect("pap")
         .clone();
-    assert!(!admin_d.dispositifs.is_empty());
+    // Socle 34 S0 (SD-21) : le type et le libellé d'un dispositif (PAP, PPS…) ne sont plus servis au secrétariat.
+    assert!(admin_d.dispositifs.is_empty());
 
     let prof_avant = ent
         .get_dossier_for_actor(

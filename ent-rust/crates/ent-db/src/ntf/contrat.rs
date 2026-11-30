@@ -182,13 +182,17 @@ pub enum DroitRequis {
     Lien,
     VieScolaire,
     Notes,
+    /// Socle 34 S0 (contre-revue M1) : avis de santé. Même règle que la lecture (migration 720,
+    /// `ent_san_famille_autorisee`) : lien **avec autorité parentale**, personne non visée par une interdiction en cours
+    /// (tout objet, chaîne de fusions comprise), élève mineur non émancipé. Indépendant de `peut_voir_vs` (SD-06).
+    Sante,
 }
 
 impl DroitRequis {
     /// Colonne de `ent_eleve_lien` ; `None` pour le seul lien actif.
     pub fn colonne(self) -> Option<&'static str> {
         match self {
-            DroitRequis::Lien => None,
+            DroitRequis::Lien | DroitRequis::Sante => None,
             DroitRequis::VieScolaire => Some("peut_voir_vs"),
             DroitRequis::Notes => Some("peut_voir_notes"),
         }
