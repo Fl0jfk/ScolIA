@@ -511,3 +511,99 @@ async fn s0_dispenses_et_dispositifs_masques_hors_cercle_de_soins() {
     assert!(ent.resume_fiche_sante_pdf_for_actor(etab, i, ri, lea).await.is_err(), "module inactif : pas de résumé PDF");
     ent.activer_module_sante_test(etab).await;
 }
+
+/// Contre-revue du lot S0 : M1 (avis de santé servi par la brique de notifications), M2 (dispense d'un élève lue d'un
+/// responsable sans accès à la santé), M3 (traces de consultation de santé dans les journaux d'audit).
+#[tokio::test]
+async fn s0_contre_revue_avis_brique_dispenses_et_traces_sante() {
+    use crate::tests_notifications_n1::{avis_de, basculer, evenement, publier};
+    let Some((ent, cast)) = labo().await else { return eprintln!("skip: ENT_DATABASE_URL") };
+    let (etab, lea) = (cast.etablissement_id, cast.eleve_lea_id);
+    let (i, ri) = inf(&cast);
+    let titulaire = cast.parent_lea.user_id;
+    let sans = parent_en_plus(&ent, etab, lea, false, false).await;
+
+    // M1 : la brique applique la règle de santé des familles (720) ; le parent sans autorité est exclu, le titulaire
+    // est retenu.
+    basculer(&ent, etab, crate::ntf::catalogue::PASSAGE_INFIRMERIE.code).await;
+    let evt = publier(
+        &ent,
+        evenement(
+            etab,
+            "infirmerie.famille_informee",
+            ent_events::AggregateKind::Eleve,
+            lea,
+            serde_json::json!({ "jour": today_utc().to_string() }),
+        ),
+    )
+    .await;
+    distribuer(&ent, etab).await;
+    let a = avis_de(&ent, etab, evt.id).await;
+    assert!(!a.is_empty(), "avis créé par la brique");
+    let dest = |compte: Uuid| {
+        let ent = &ent;
+        let avis = a[0].id;
+        async move {
+            sqlx::query_as::<_, (bool, Option<String>)>(
+                "SELECT retenu, exclusion_code FROM ent_ntf_destinataire
+                  WHERE etablissement_id = $1 AND avis_id = $2 AND compte_id = $3",
+            )
+            .bind(etab)
+            .bind(avis)
+            .bind(compte)
+            .fetch_one(ent.pool_verif())
+            .await
+            .unwrap()
+        }
+    };
+    assert_eq!(dest(sans).await, (false, Some("droit_insuffisant".into())), "brique : parent sans autorité");
+    assert!(dest(titulaire).await.0, "brique : le titulaire est retenu");
+
+    // M2 : le titulaire lit sa dispense entière ; le parent sans autorité ne lit ni le commentaire ni le motif médical.
+    let jour = today_utc();
+    ent.poser_dispense_vs_for_actor(
+        ri,
+        PoserDispenseVs {
+            etablissement_id: etab,
+            eleve_id: lea,
+            motif: "medical".into(),
+            debut: jour,
+            fin: jour + Duration::days(10),
+            commentaire: S0_DISPENSE.into(),
+            actor_user_id: i,
+        },
+    )
+    .await
+    .unwrap();
+    let l = ent.list_dispenses_vs_eleve_for_actor(etab, titulaire, "parent", lea, true).await.unwrap();
+    assert!(l.iter().any(|d| d.commentaire == S0_DISPENSE), "le titulaire lit sa dispense");
+    let l = ent.list_dispenses_vs_eleve_for_actor(etab, sans, "parent", lea, true).await.unwrap();
+    assert!(!l.is_empty(), "la dispense reste listée");
+    for d in &l {
+        assert!(d.commentaire.is_empty(), "parent sans autorité : commentaire de dispense");
+        assert_ne!(d.motif, domain_eleve::DispenseVsMotif::Medical, "parent sans autorité : motif médical");
+    }
+
+    // M3 : la consultation du PAI par l'infirmière est tracée, mais la trace ne se lit pas hors du cercle de soins
+    // (elle révélerait que l'élève a un PAI) : ni journal de l'élève, ni journal par domaine, ni journal de consultation.
+    ent.enregistrer_pai_for_actor(ri, pai(&cast, lea), None).await.unwrap();
+    ent.get_pai_for_actor(etab, i, ri, lea).await.unwrap();
+    let n: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM ent_journal_modif
+          WHERE etablissement_id = $1 AND eleve_id = $2 AND domaine = 'consultation' AND action = 'pai'",
+    )
+    .bind(etab)
+    .bind(lea)
+    .fetch_one(ent.pool_verif())
+    .await
+    .unwrap();
+    assert!(n >= 1, "la consultation est tracée");
+    let (d, rd) = (cast.direction.user_id, "direction");
+    let j = ent.list_journal_eleve_for_actor(etab, d, rd, lea, 200).await.unwrap();
+    assert!(j.iter().all(|e| !(e.domaine == "consultation" && e.action == "pai")), "journal de l'élève : {j:?}");
+    let j = ent.list_journal_domaine_for_actor(etab, d, rd, "consultation", 500).await.unwrap();
+    assert!(j.iter().all(|e| e.action != "pai" && e.action != "pai_organisation"), "journal par domaine");
+    let c = ent.consultations_pour_acteur(rd, etab, d, lea, 500).await.unwrap();
+    assert!(c.iter().all(|x| x.action != "pai"), "journal de consultation : {c:?}");
+    retirer_parent(&ent, etab, sans).await;
+}

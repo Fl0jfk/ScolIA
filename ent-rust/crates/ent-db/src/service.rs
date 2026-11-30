@@ -13877,6 +13877,11 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
         {
             entrees.retain(|e| e.domaine != "consultation");
         }
+        // Socle 34 S0 (contre-revue M3) : les consultations de santé et du psychologue ne se lisent que du cercle concerné.
+        if parsed.is_staff() {
+            let lecteur = self.lecteur_traces_sante(etablissement_id, user_id, role).await?;
+            entrees.retain(|e| !crate::sante_acc::trace_sante_cachee(&e.domaine, &e.action, lecteur));
+        }
         // E7 : les faits de confidentialité, de photo et de coordonnées (`eleve_*`) ne se lisent
         // qu'avec G6 (mesure posée ou levée, dates, auteur : autant de données sensibles).
         if parsed.is_staff()
@@ -13921,6 +13926,9 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
                     && e.eleve_id.is_none_or(|i| !caches.contains(&i) && !proteges.contains(&i))
             });
         }
+        // Socle 34 S0 (contre-revue M3) : les consultations de santé et du psychologue ne se lisent que du cercle concerné.
+        let lecteur = self.lecteur_traces_sante(etablissement_id, actor_user_id, role).await?;
+        entrees.retain(|e| !crate::sante_acc::trace_sante_cachee(&e.domaine, &e.action, lecteur));
         Ok(entrees)
     }
 
@@ -16408,12 +16416,20 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
                 return Err(EntDbError::Forbidden);
             }
         }
+        // Socle 34 S0 (contre-revue M2) : le commentaire et le motif « médical » d'une dispense sont des données de
+        // santé ; un responsable qui n'a pas accès à la santé de l'élève (sans autorité, visé par une interdiction,
+        // parent d'un majeur) voit la dispense comme le personnel non soignant.
+        let masquer_famille =
+            parent && !self.famille_sante_autorisee(etablissement_id, user_id, eleve_id).await?;
         Ok(self
             .dispenses_vs
             .list_eleve(etablissement_id, eleve_id, actives_seulement)
             .await?)
         .map(|mut l: Vec<DispenseVs>| {
             crate::sante_acc::masquer_dispenses_vs(parsed, &mut l);
+            if masquer_famille {
+                crate::sante_acc::masquer_dispenses_vs(Role::Prof, &mut l);
+            }
             l
         })
     }

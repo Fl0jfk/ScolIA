@@ -490,6 +490,21 @@ impl PgEnt {
         Ok(ok)
     }
 
+    /// Socle 34 S0 (contre-revue M3, SD-11) : le lecteur d'un journal voit-il les traces de consultation de santé
+    /// (`sante.lire`) et du psychologue (`psy.lire`) ? Hors de ces cercles, une ligne « Consultation du PAI » d'un
+    /// élève révèle à elle seule qu'il a un PAI (34_SANTE.md §30.10 : `audit.lire` sans entrées santé).
+    pub(crate) async fn lecteur_traces_sante(
+        &self,
+        etab: Uuid,
+        acteur: Uuid,
+        role: &str,
+    ) -> Result<(bool, bool), EntDbError> {
+        Ok((
+            self.a_action_quelconque(etab, acteur, role, Action::SanteLire).await?,
+            self.a_action_quelconque(etab, acteur, role, Action::PsyLire).await?,
+        ))
+    }
+
     /// Socle 34 S0 (SD-01) : la direction qui gère l'accompagnement de l'élève (`accompagnement.gerer`) lit la vue
     /// d'organisation du PAI et signe sa partie ; ni motif, ni note interne, ni pièce.
     async fn vue_organisation_pai(
@@ -2011,6 +2026,28 @@ async fn informer_famille_tx(
         acteur,
     )
     .await
+}
+
+/// Traces de consultation (domaine `consultation`) qui portent sur la santé de l'élève.
+const TRACES_SANTE: &[&str] = &[
+    "pai",
+    "pai_piece",
+    "lien_pai_piece",
+    "pai_organisation",
+    "pai_a_reviser",
+    "fiche_sante",
+    "fiche_sante_pdf",
+    "passages_infirmerie",
+];
+/// Traces de consultation qui portent sur le dossier du psychologue.
+const TRACES_PSY: &[&str] = &["dossier_psy", "entretiens_psy"];
+
+/// Socle 34 S0 (contre-revue M3) : la trace est-elle cachée au lecteur (`lecteur` : résultat de
+/// [`PgEnt::lecteur_traces_sante`]) ?
+pub(crate) fn trace_sante_cachee(domaine: &str, action: &str, lecteur: (bool, bool)) -> bool {
+    let (sante, psy) = lecteur;
+    domaine == "consultation"
+        && ((!sante && TRACES_SANTE.contains(&action)) || (!psy && TRACES_PSY.contains(&action)))
 }
 
 /// Socle 34 S0 (SD-04, RP1-20) : hors infirmerie, le personnel voit la dispense (élève, dates, matière) mais ni le

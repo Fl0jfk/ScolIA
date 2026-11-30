@@ -88,3 +88,21 @@ Tests existants réalignés : `actions.rs` (matrice historique : 11 droits retir
 ## 6. Livraison
 
 Vérifications locales et état de la CI : voir la PR.
+
+## 7. Contre-revue (2026-11-30)
+
+Rapport : `revues/34_S0_SANTE_URGENTS_CONTRE_REVUE.md` (tête relue `ba4ed56db`). Verdict : versable après correctifs ;
+aucun élevé, trois moyens corrigés sur la branche, huit faibles notés. Migration 720 **non modifiée**.
+
+| Constat | Sort |
+|---|---|
+| **M1** l'avis d'infirmerie servi par la brique de notifications (socle 8, `via_brique`) ne suivait que le lien actif et l'interdiction de communication : parent sans autorité, visé par une autre interdiction ou parent d'un émancipé informé | corrigé : `DroitRequis::Sante` porté par `PASSAGE_INFIRMERIE`, `sante_ok` calculé par personne (même définition que `ent_san_famille_autorisee`), relu à la remise ; toujours indépendant de `peut_voir_vs` (SD-06) |
+| **M2** dispense : un parent sans accès à la santé lisait le commentaire et le motif « médical » | corrigé : dispense masquée comme pour le personnel non soignant ; le titulaire autorisé la lit entière |
+| **M3** traces de consultation santé (`pai`, `pai_piece`, `fiche_sante`, `fiche_sante_pdf`, `pai_organisation`, `passages_infirmerie`…) et psy (`dossier_psy`, `entretiens_psy`) lues par tout `audit.lire` (admin, direction, secrétariat) : révèlent un PAI ou un suivi | corrigé (§30.10, SD-11) : journal de l'élève, journal par domaine et journal de consultation ne les servent qu'avec `sante.lire` (santé) ou `psy.lire` (psy) ; les traces restent écrites |
+| F1 valeur « avant » d'une correction lue hors verrou ; F2 signature du chef sans `exiger_eleve_visible` ; F3 déclencheur des versions muet sur `trousse_*` / `actif` / `date_revision` et sur un numéro réécrit ; F4 course de création du PAI (version intermédiaire illisible) ; F5 élève majeur non averti « à la place » par l'ancien chemin ; F6 interdiction future coupe déjà l'accès (prudent, D-069) ; F7 rôles personnalisés antérieurs à S0 portant `sante.*` ; F8 720 à consigner dans `MIGRATIONS.md` à l'intégration (évite un conflit avec S1) | notés, lots suivants |
+
+Choix par défaut (D-069) ajouté : 8. **Journal d'audit** : le détenteur d'`audit.lire` sans `sante.lire` ne voit plus
+les consultations de santé ; l'audit des accès du cercle de soins par le DPO viendra avec S1 (journal propre au socle).
+
+Test ajouté : `tests_sante_s0::s0_contre_revue_avis_brique_dispenses_et_traces_sante` ; unitaire
+`ntf::destinataires::tests::classement_par_gravite_et_droit_du_lien` complété.

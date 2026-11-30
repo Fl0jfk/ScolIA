@@ -82,8 +82,9 @@ pub const RETARD_CONSTATE: NatureAvisDecl = NatureAvisDecl {
     brique_u3_autorisee: false,
 };
 
-/// Passage à l'infirmerie : la famille doit savoir, sans détail médical (SAN-03). Le droit exigé est le seul
-/// lien actif (socle 8 N0b, E6).
+/// Passage à l'infirmerie : la famille doit savoir, sans détail médical (SAN-03). Le droit exigé ne dépend pas de
+/// `peut_voir_vs` (socle 8 N0b, E6) ; depuis le socle 34 S0 (contre-revue M1), c'est la règle de santé des familles
+/// (autorité parentale, interdiction, majorité : `DroitRequis::Sante`), la même que l'ancien chemin et la lecture.
 pub const PASSAGE_INFIRMERIE: NatureAvisDecl = NatureAvisDecl {
     code: "sante.passage_infirmerie",
     version: 1,
@@ -91,7 +92,7 @@ pub const PASSAGE_INFIRMERIE: NatureAvisDecl = NatureAvisDecl {
     categorie: Categorie::Sante,
     sujet: TypeSujet::Eleve,
     eleve_destinataire: EleveDest::SiMajeur,
-    droit_requis: DroitRequis::Lien,
+    droit_requis: DroitRequis::Sante,
     urgence: Urgence::U1,
     sensibilite: Sensibilite::C1,
     plancher: Plancher::UnExterne,
