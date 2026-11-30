@@ -27,7 +27,7 @@ La migration est additive et rejouable. Elle est en fin de `MIGRATIONS` (règle 
   - évaluation déjà dans une autre commune.
 
   Elle peut ensuite rattacher ou détacher des évaluations. La liste montre tout à la direction, et au professeur les communes où il a un groupe (marqué `mon_cours`).
-- **Comparaison entre groupes** (EVA-156, EVA-214, R-V44). La direction voit chaque groupe et l'ensemble. L'ensemble est la réunion des séries, pas une moyenne de moyennes. Un professeur concerné voit ses groupes, et des autres seulement le nombre de groupes, l'effectif et la moyenne **anonyme**, celle-ci masquée sous le seuil d'effectif de l'établissement (jamais sous le plancher du moteur). Les groupes sont rangés par libellé de cours, jamais par valeur.
+- **Comparaison entre groupes** (EVA-156, EVA-214, R-V44). La direction voit chaque groupe et l'ensemble. L'ensemble est la réunion des séries, pas une moyenne de moyennes. Un professeur concerné voit ses groupes, et des autres seulement le nombre de groupes et, à partir de **deux** autres groupes et au-dessus du seuil d'effectif de l'établissement (jamais sous le plancher du moteur), la moyenne **anonyme** arrondie au dixième avec son effectif ; seules les évaluations **publiées** des autres groupes y entrent (contre-revue E1). Les groupes sont rangés par libellé de cours, jamais par valeur.
 - **Écarts à l'examen blanc** (EVA-216, direction). Pour chaque élève noté à l'examen, on compare sa note à sa moyenne de contrôle continu : la moyenne du cours sur **sa** période à la date de l'examen, examen exclu, calculée par le moteur. Seuls les élèves qui ont les deux entrent dans le calcul. Le résultat donne, par groupe et pour l'ensemble, les deux moyennes et leur écart.
 - **Statistiques de période** (EVA-213). La série est celle des **moyennes de cours des élèves** (`moyenne_cours` du moteur unique). Seuls comptent les résultats dont la période, résolue par élève (R-V29), est la période demandée.
   - La direction choisit l'axe : matière, classe, niveau ou professeur (identifiant du compte, le nom est résolu par l'écran).
@@ -78,6 +78,24 @@ La migration est additive et rejouable. Elle est en fin de `MIGRATIONS` (règle 
 - Les écrans Leptos (tableaux de la direction, comparaison, charge). Ce lot ne livre que l'API.
 - Le lien avec le socle 38 (organisation des examens : salles, convocations), qui n'est pas codé.
 - Le tableau de fin de période de l'établissement (EVA-212). Il se compose de l'état de saisie de V8 classe par classe et sera fait avec les écrans, une fois V8 versé.
+
+## Contre-revue (2026-11-28) : constats et sort
+
+Contre-revue : `revues/21_V10_PILOTAGE_CONTRE_REVUE.md` (dossier partagé du projet). Correctifs : commit `c4e554dec`, puis
+E1.2 (vérification des correctifs, 2026-11-30). Tests : `ent-db/src/tests_evaluations_v10.rs`.
+
+| Constat | Sort |
+|---|---|
+| E1.1 — un seul autre groupe : la « moyenne anonyme » est celle d'un collègue nommé | **Corrigé** (C1) : moyenne des autres à partir de deux autres groupes. Test `v10_c1_moyenne_des_autres_seulement_a_partir_de_deux_groupes` |
+| E1.2 — différence entre deux lectures (effectif exact, moyenne au millième) : une note se déduit | **Corrigé, défaut prudent (D-069)** : l'effectif des autres n'est rendu qu'avec la moyenne (`effectif: Option`), et la moyenne est arrondie au dixième de point. Tests `moyenne_des_autres_arrondie_au_dixieme` (unitaire) et les tests C1, C2 (effectif `None` sous le seuil). Recalcul seulement une fois tout publié : non retenu |
+| E1.3 — évaluations non publiées des autres groupes comptées | **Corrigé** (C2). Test `v10_c2_autres_groupes_seulement_publies` |
+| M1.1 — sous-matières ignorées (moyenne ≠ grille) | **Non traité** : correctif non court (coefficients de sous-matières et `moyenne_matiere` par cours, avec un test d'égalité grille = statistiques) ; à faire avant que l'harmonisation serve à une décision |
+| M1.2 — élèves non concernés comptés | **Corrigé** (C5). Tests `v10_c5_statistiques_ignorent_les_eleves_non_concernes`, `v10_c5_ecarts_ignorent_les_eleves_non_concernes` |
+| M1.3 — fiches fusionnées non regroupées | **Non traité** (rattacher chaque fiche à sa fiche conservée avant de regrouper) |
+| M2 — attribution « par professeur » au titulaire d'origine | **Corrigé en partie** (C4 : services prévus ou annulés ignorés). Test `v10_c4_service_annule_ne_compte_pas`. Lecture des intervenants (natures retenues) : **décision**, non fait |
+| M3 — rattacher ou détacher écrasait `modifie_par`, sans trace des évaluations déplacées | **Corrigé** (C3). Test `v10_c3_rattachement_garde_modifie_par_et_nomme_les_evaluations` |
+| F4 | Corrigé (C6). Test `v10_c6_non_publiees_bornees_a_l_annee_du_jour` |
+| Autres faibles | Non traités |
 
 ## Lien avec les PR ouvertes
 

@@ -76,6 +76,12 @@ fn moyenne_m(valeurs: &[Rat], regles: &ReglesMoteur) -> Option<i64> {
     regles.affichage.en_milliemes(s.moyenne).ok()
 }
 
+/// Moyenne anonyme des autres groupes arrondie au dixième de point (en millièmes, demi vers le haut), contre-revue
+/// V10 E1.2.
+fn arrondi_dixieme(m: i64) -> i64 {
+    (m + 50).div_euclid(100) * 100
+}
+
 /// Le seuil d'effectif sous lequel une moyenne anonyme n'est pas montrée (R-V12, R-V44).
 fn seuil_anonymat(regles: &ReglesMoteur) -> usize {
     regles.seuil_effectif_stats.max(SEUIL_STATS_PLANCHER)
@@ -904,12 +910,13 @@ impl PgEnt {
         } else {
             // C1 (R-V44, E1.1) : un seul autre groupe n'est pas anonyme (la liste des communes le nomme) ; la moyenne
             // des autres n'est montrée qu'à partir de deux autres groupes, et au-dessus du seuil d'effectif.
-            let moyenne = if nb_autres >= 2 && autres.len() >= seuil_anonymat(&regles) {
-                moyenne_m(&autres, &regles)
-            } else {
-                None
-            };
-            (None, Some(AutresGroupesDto { groupes: nb_autres, effectif: autres.len() as i64, moyenne_m: moyenne }))
+            // E1.2 (défaut prudent, D-069) : contre la différence entre deux lectures (une note saisie ou corrigée chez
+            // un collègue se déduirait de n₂·M₂ − n₁·M₁), l'effectif n'est rendu qu'avec la moyenne, et la moyenne est
+            // arrondie au dixième de point.
+            let montre = nb_autres >= 2 && autres.len() >= seuil_anonymat(&regles);
+            let moyenne = if montre { moyenne_m(&autres, &regles).map(arrondi_dixieme) } else { None };
+            let effectif = moyenne.map(|_| autres.len() as i64);
+            (None, Some(AutresGroupesDto { groupes: nb_autres, effectif, moyenne_m: moyenne }))
         };
         if evs.is_empty() {
             avertissements.push("Aucune évaluation n'est encore rattachée à cette évaluation commune.".to_string());
@@ -1585,6 +1592,15 @@ mod tests {
         assert_eq!(liste_evaluations(&[a, a]).unwrap(), vec![a]);
         let trop: Vec<Uuid> = (0..=MAX_EVALUATIONS_PAR_COMMUNE).map(|_| Uuid::new_v4()).collect();
         assert!(liste_evaluations(&trop).is_err());
+    }
+
+    #[test]
+    fn moyenne_des_autres_arrondie_au_dixieme() {
+        assert_eq!(arrondi_dixieme(11_000), 11_000);
+        assert_eq!(arrondi_dixieme(11_049), 11_000);
+        assert_eq!(arrondi_dixieme(11_050), 11_100);
+        assert_eq!(arrondi_dixieme(9_420), 9_400);
+        assert_eq!(arrondi_dixieme(0), 0);
     }
 
     #[test]

@@ -152,7 +152,7 @@ async fn v10_evaluation_commune_regles_de_rattachement_et_comparaison_r_v44() {
     assert_eq!(vue_p.groupes[0].stats.unwrap().moyenne_m, 12_000);
     let autres = vue_p.autres_groupes.unwrap();
     // C2 : l'évaluation du collègue n'est pas publiée, elle n'entre pas dans « autres ».
-    assert_eq!((autres.groupes, autres.effectif, autres.moyenne_m), (0, 0, None));
+    assert_eq!((autres.groupes, autres.effectif, autres.moyenne_m), (0, None, None));
     // Les deux lectures sont journalisées.
     assert_eq!(consultations(&ent, &w, w.direction, "commune").await, 1);
     assert_eq!(consultations(&ent, &w, w.prof, "commune").await, 1);
@@ -503,7 +503,7 @@ async fn creer_commune(ent: &PgEnt, w: &W, evaluations: Vec<Uuid>) -> Uuid {
     .id
 }
 
-async fn autres_du_prof(ent: &PgEnt, w: &W, commune: Uuid) -> (i64, i64, Option<i64>) {
+async fn autres_du_prof(ent: &PgEnt, w: &W, commune: Uuid) -> (i64, Option<i64>, Option<i64>) {
     let a = ent
         .eva_v10_comparer_commune_for_actor(w.etab, w.prof, PROF, jour(), commune)
         .await
@@ -524,12 +524,12 @@ async fn v10_c1_moyenne_des_autres_seulement_a_partir_de_deux_groupes() {
     publier(&ent, &w, ex_d).await;
     let commune = creer_commune(&ent, &w, vec![ex_a, ex_d, ex_f]).await;
     // Deux autres groupes, 8 notes (seuil 5) : la moyenne anonyme est montrée.
-    assert_eq!(autres_du_prof(&ent, &w, commune).await, (2, 8, Some(11_000)));
+    assert_eq!(autres_du_prof(&ent, &w, commune).await, (2, Some(8), Some(11_000)));
     // Un seul autre groupe, 5 notes, au seuil : ce serait la moyenne nommée du groupe d'un collègue.
     ent.eva_v10_detacher_for_actor(w.etab, w.direction, DIR, commune, &EvaluationsBody { evaluations: vec![ex_f] })
         .await
         .unwrap();
-    assert_eq!(autres_du_prof(&ent, &w, commune).await, (1, 5, None));
+    assert_eq!(autres_du_prof(&ent, &w, commune).await, (1, None, None));
     // La direction, elle, voit toujours chaque groupe.
     let vue = ent.eva_v10_comparer_commune_for_actor(w.etab, w.direction, DIR, jour(), commune).await.unwrap();
     assert_eq!(vue.groupes.len(), 2);
@@ -547,12 +547,12 @@ async fn v10_c2_autres_groupes_seulement_publies() {
     let (ex_a, ex_d, ex_f) = trois_groupes(&ent, &cast, &w).await;
     let commune = creer_commune(&ent, &w, vec![ex_a, ex_d, ex_f]).await;
     // Maths D non publiée : seul le groupe de français (publié) compte, un seul groupe, pas de moyenne.
-    assert_eq!(autres_du_prof(&ent, &w, commune).await, (1, 3, None));
+    assert_eq!(autres_du_prof(&ent, &w, commune).await, (1, None, None));
     let vue = ent.eva_v10_comparer_commune_for_actor(w.etab, w.direction, DIR, jour(), commune).await.unwrap();
     assert_eq!(vue.groupes.len(), 3);
     assert_eq!(vue.ensemble.unwrap().effectif, 11);
     publier(&ent, &w, ex_d).await;
-    assert_eq!(autres_du_prof(&ent, &w, commune).await, (2, 8, Some(11_000)));
+    assert_eq!(autres_du_prof(&ent, &w, commune).await, (2, Some(8), Some(11_000)));
 }
 
 async fn modifie_par(ent: &PgEnt, w: &W, ids: &[Uuid]) -> Vec<Option<Uuid>> {

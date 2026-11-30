@@ -99,8 +99,10 @@ pub struct GroupeCommuneDto {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AutresGroupesDto {
     pub groupes: i64,
-    pub effectif: i64,
-    /// `None` sous le seuil d'effectif (un groupe trop petit se reconnaîtrait).
+    /// Rendu avec la moyenne seulement (contre-revue V10 E1.2 : un effectif exact sous le seuil aide à déduire une note
+    /// par différence entre deux lectures).
+    pub effectif: Option<i64>,
+    /// `None` sous le seuil d'effectif ou avec moins de deux autres groupes ; arrondie au dixième de point.
     pub moyenne_m: Option<i64>,
 }
 
