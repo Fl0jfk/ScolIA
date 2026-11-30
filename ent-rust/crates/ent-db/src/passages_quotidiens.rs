@@ -173,6 +173,29 @@ impl PgEnt {
         Ok(total)
     }
 
+    /// Lot V15 (EVA-247) : mises en ligne programmées des bulletins, pour TOUS les établissements à l'instant fourni.
+    /// Même boucle que les publications automatiques des évaluations (toutes les 5 minutes). Idempotent.
+    pub async fn eva_v15_publications_programmees_tous(
+        &self,
+        maintenant: DateTime<Utc>,
+    ) -> Result<ent_types::evaluations_v15::RapportProgrammationsDto, EntDbError> {
+        let etabs = etablissements_systeme(self.pool(), ContexteSysteme::JobPlanifie("publications_bulletins"))
+            .await
+            .map_err(EntDbError::from)?;
+        let mut total = ent_types::evaluations_v15::RapportProgrammationsDto::default();
+        for etab in etabs {
+            match self.eva_v15_executer_programmations(etab, maintenant).await {
+                Ok(b) => {
+                    total.executees += b.executees;
+                    total.echouees += b.echouees;
+                    total.bulletins_publies += b.bulletins_publies;
+                }
+                Err(e) => tracing::warn!(%etab, erreur = classe_erreur(&e), "mises en ligne programmées des bulletins en échec"),
+            }
+        }
+        Ok(total)
+    }
+
     /// Passages quotidiens d'**un** établissement (les étapes sont indépendantes : une étape en échec est comptée et
     /// journalisée, les suivantes s'exécutent).
     pub async fn passages_quotidiens_etablissement(&self, etab: Uuid, jour: Option<NaiveDate>) -> BilanPassagesQuotidiens {

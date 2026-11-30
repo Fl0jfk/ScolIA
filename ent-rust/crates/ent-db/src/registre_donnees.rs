@@ -1406,6 +1406,19 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("eva_sujet_eleve", "evaluations_pedagogie", Portee::Etablissement).perso(),
     // V4b (708) : sujet partagé avec l'AESH d'un élève : donnée d'accompagnement, interne.
     t("eva_sujet_partage", "evaluations_pedagogie", Portee::Etablissement).perso(),
+    // V15 (717) : secrétariat des bulletins. Les bulletins eux-mêmes (`ent_bulletin`) portent ce que la famille a reçu et
+    // sont dans l'extrait ; ces tables sont des journaux internes de production et d'envoi (codes, nombres, empreintes).
+    t("eva_v15_archive_recherche", "evaluations_pedagogie", Portee::Etablissement).perso(),
+    t("eva_v15_controle", "evaluations_pedagogie", Portee::Etablissement),
+    t("eva_v15_controle_ligne", "evaluations_pedagogie", Portee::Etablissement).perso(),
+    t("eva_v15_destinataire", "evaluations_pedagogie", Portee::Etablissement).perso(),
+    t("eva_v15_duplicata", "evaluations_pedagogie", Portee::Etablissement).perso(),
+    t("eva_v15_lot", "evaluations_pedagogie", Portee::Etablissement).fichiers(Fichiers::Objet),
+    t("eva_v15_lot_piece", "evaluations_pedagogie", Portee::Etablissement).perso(),
+    t("eva_v15_programmation", "evaluations_pedagogie", Portee::Etablissement),
+    t("eva_v15_registre", "evaluations_pedagogie", Portee::Etablissement).fichiers(Fichiers::Objet),
+    t("eva_v15_registre_piece", "evaluations_pedagogie", Portee::Etablissement).perso(),
+    t("eva_v15_transfert", "evaluations_pedagogie", Portee::Etablissement).perso().fichiers(Fichiers::Objet),
     t("ref_asd_nature_motif", "assiduite", Portee::ReferentielGlobal),
     t("ref_asd_profil_academique", "assiduite", Portee::ReferentielGlobal),
     t("ref_asd_profil_niveau", "assiduite", Portee::ReferentielGlobal),

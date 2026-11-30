@@ -290,6 +290,10 @@ pub const TABLES_ELEVE: &[TableEleve] = &[
     r("eva_tiers_journal", &["id"], "journal en ajout seul des bulletins du logiciel tiers : trace, reste sur la fiche d'origine"),
     r("eva_sujet_eleve", &["sujet_id", "eleve_id"], "destinataire d'un sujet adapté (socle 21 V4b), en ajout seul : lié à l'évaluation de la fiche, dont les résultats restent sur la fiche où ils ont été saisis (lisibles via la fusion)"),
     r("eva_sujet_partage", &["id"], "partage d'un sujet avec l'AESH d'un élève (socle 21 V4b) : seul le retrait modifie la ligne (déclencheur de 708) ; l'accès suit l'accompagnement de la fiche, à repartager pour l'élève conservé"),
+    r("eva_v15_controle_ligne", &["id"], "journal V15 en ajout seul (718) : preuve de ce qui a été contrôlé avant publication pour cette fiche ; reste sur la fiche d'origine, lisible via la fusion"),
+    r("eva_v15_destinataire", &["id"], "journal V15 en ajout seul (718) : preuve de ce qui a été destiné à chaque personne à la publication pour cette fiche ; reste sur la fiche d'origine, lisible via la fusion"),
+    r("eva_v15_duplicata", &["id"], "journal V15 en ajout seul (718) : preuve de ce qui a été délivré en duplicata pour cette fiche ; reste sur la fiche d'origine, lisible via la fusion"),
+    r("eva_v15_transfert", &["id"], "journal V15 en ajout seul (718) : preuve de ce qui a été transféré pour cette fiche ; reste sur la fiche d'origine, lisible via la fusion"),
 ];
 
 /// Domaine métier d'une table, pour l'aperçu (libellé que le lecteur comprend, pas le nom

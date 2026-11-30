@@ -678,6 +678,13 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // nouvelle. `MIGRATION_TAG` inchangé (sous 3808).
     m!("711_internat_i8_installation"),
     m!("712_internat_i8_rentree"),
+    // Socle 21, lot V15 « secrétariat des bulletins » (717-718, plage d'extension 701–719 du socle 21 ; **fin de tableau**,
+    // règle 38) : contrôle avant publication, publication programmée, destinataires figés à la publication, lots
+    // d'impression, duplicata, recherche journalisée dans les archives, registre annuel, dossier de transfert (11 tables
+    // avec RLS), puis leurs gardes (ajout seul, transitions de la programmation). Aucune migration versée ne change
+    // (règle 25) ; les fonctions de 718 portent leur `search_path`. Sous 3808 : `MIGRATION_TAG` inchangé.
+    m!("717_eva_v15_secretariat"),
+    m!("718_eva_v15_gardes"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un

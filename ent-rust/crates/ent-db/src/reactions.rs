@@ -605,7 +605,22 @@ async fn notifier_evaluations(tx: &mut PgConnection, evt: &EvenementDistribue) -
             let Some((prenom, periode)) = row else {
                 return Ok(());
             };
+            // V15 : l'avis relit les destinataires du bulletin à l'instant (mêmes règles que la publication : une
+            // ordonnance de protection, une interdiction de communication, une fiche absorbée visée, un gel : jamais
+            // d'avis). Seuls les comptes ENT retenus sont avisés.
+            let retenus: std::collections::HashSet<Uuid> =
+                crate::evaluations_v15::calculer_destinataires(tx, etab, eleve_id, chrono::Utc::now())
+                    .await
+                    .map_err(|e| e.to_string())?
+                    .retenus
+                    .into_iter()
+                    .filter(|d| d.canal == "ent")
+                    .filter_map(|d| d.user_id)
+                    .collect();
             for user in destinataires_notes(tx, etab, eleve_id).await? {
+                if !retenus.contains(&user) {
+                    continue;
+                }
                 inserer_notification(
                     tx,
                     etab,

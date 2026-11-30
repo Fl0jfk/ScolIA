@@ -541,6 +541,12 @@ async fn run_api() {
                     Ok(_) => {}
                     Err(e) => tracing::warn!("publications automatiques des évaluations : {e}"),
                 }
+                // Lot V15 (EVA-247) : mises en ligne programmées des bulletins, même cadence.
+                match ent.eva_v15_publications_programmees_tous(chrono::Utc::now()).await {
+                    Ok(b) if b.executees + b.echouees > 0 => tracing::info!(?b, "mises en ligne programmées des bulletins"),
+                    Ok(_) => {}
+                    Err(e) => tracing::warn!("mises en ligne programmées des bulletins : {e}"),
+                }
                 tokio::time::sleep(std::time::Duration::from_secs(300)).await;
             }
         })

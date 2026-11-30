@@ -10296,6 +10296,17 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
             let accessible = self
                 .actor_can_read_document(etablissement_id, actor_user_id, role, &doc)
                 .await?;
+            // V15 : pour un responsable sous restriction (ou un ancien élève hors délai), le bulletin n'est pas
+            // listé verrouillé : son existence même n'est pas révélée.
+            if !accessible
+                && matches!(parsed, Role::Parent | Role::Eleve)
+                && Self::document_de_notes(&doc)
+                && self
+                    .v15_bulletins_fermes_a_la_famille(etablissement_id, actor_user_id, parsed, doc.eleve_id)
+                    .await?
+            {
+                continue;
+            }
             // D-014 : le document famille d'un autre foyer n'apparaît même pas.
             if !accessible
                 && parsed == Role::Parent
@@ -10542,6 +10553,15 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
             {
                 return Ok(false);
             }
+            // V15 : un responsable sous restriction (interdiction, ordonnance, gel) ne lit plus les bulletins, ni par
+            // `/bulletins/*` ni par le dossier documentaire (même PDF au tiroir famille).
+            if Self::document_de_notes(doc)
+                && self
+                    .v15_bulletins_fermes_a_la_famille(etablissement_id, actor_user_id, parsed, doc.eleve_id)
+                    .await?
+            {
+                return Ok(false);
+            }
             // D-014 (RP1-11) : seulement les documents de son propre foyer.
             return Ok(self
                 .foyers
@@ -10562,7 +10582,14 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
                 .eleve_comptes
                 .eleve_id_for_user(etablissement_id, actor_user_id)
                 .await?;
-            return Ok(linked == Some(doc.eleve_id));
+            if linked != Some(doc.eleve_id) {
+                return Ok(false);
+            }
+            // V15 (Q-EV22) : un ancien élève lit ses bulletins un an après son départ, pas au-delà.
+            return Ok(!(Self::document_de_notes(doc)
+                && self
+                    .v15_bulletins_fermes_a_la_famille(etablissement_id, actor_user_id, parsed, doc.eleve_id)
+                    .await?));
         }
         // Sinon : grant actif obligatoire (prof / CPE / etc. — circuit PAP).
         let actifs = self

@@ -45,6 +45,12 @@ Sources : audit en lecture seule du 2026-11-02 et prototype Leptos (`docs/LEPTOS
 - Duplication de plusieurs évaluations sans résultats (EVA-125). 9 points d'entrée (API seule).
 - **Non fait** : écrans Leptos, QCM (EVA-265, socle 20), avis « note modifiée » côté famille (V7).
 
+## Socle 21 — lot V15 « secrétariat des bulletins » (2026-11-28, branche `claude/project-thread-ejwtcg`, base `origin/ENT` 06333a59)
+Implémenté et testé en local ; non validé par Florian ; non prêt pilote. Détail : `docs/socles/21_EVALUATIONS_V15_LIVRAISON.md`.
+- Destinataires d'un bulletin calculés et **figés à la publication** (R-V47) ; responsable sous restriction (interdiction de communication, ordonnance de protection, gel) : ni destinataire, ni avis, ni lecture.
+- Contrôle avant publication, publication programmée (boucle de 5 minutes), lot d'impression et renvoi de la v2, duplicata, guichet, archives journalisées, registre annuel, dossier de transfert ; 11 routes `/eva/v15/*` réservées au secrétariat.
+- Migrations 717 et 718 (11 tables avec RLS, journaux en ajout seul). Non fait : écrans, PDF/A, relevés en lot (EVA-250), PV de conseils au registre.
+
 ## Socle 24 « Finances » — lot F3 « catalogue qualifié, grilles votées, simulateur » (2026-11-22, branche `ent-socle-24-code-suite`, base `origin/ENT` 02659006)
 **Niveau : implémenté + testé en local (PostgreSQL 16, feature `labo`) ; CI : voir le message au pilote ; non validé par Florian, pas prêt pilote.** Détail, écarts et questions : `docs/socles/24_FACTURATION_F3_LIVRAISON.md`. Migration **523** (+7 tables avec RLS, `MIGRATION_TAG` inchangé), `Action::TOUTES` inchangé (269).
 - **Articles qualifiés** (nature légale, TVA, unité, mode) depuis 20 modèles ou par validation des articles existants (MIG-6 : jamais modifiés d'office, proposition par règle) ; nature figée dès qu'une ligne existe ; qualification exigée à l'émission par réglage (faux par défaut pour l'existant).
