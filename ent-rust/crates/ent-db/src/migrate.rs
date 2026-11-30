@@ -642,6 +642,10 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // consultations de statistiques (R-V44, ajout seul, RLS). 462 est versée et ne change pas (règle 25). Aucune
     // fonction. Sous 3808 : `MIGRATION_TAG` inchangé.
     m!("705_eva_v10_pilotage"),
+    // Socle 21, lot V11 « alertes précoces », partie déterministe (706, plage d'extension 700–719 du socle 21 ; **fin de
+    // tableau**, règle 38) : suites humaines des alertes et journal de leurs consultations (ajout seul, RLS). Aucune
+    // fonction. Sous 3808 : `MIGRATION_TAG` inchangé.
+    m!("706_eva_v11_alertes"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
