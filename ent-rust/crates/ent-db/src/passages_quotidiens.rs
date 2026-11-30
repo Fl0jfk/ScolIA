@@ -99,6 +99,8 @@ pub struct BilanPassagesQuotidiens {
     /// Fin de période (socle 21, V8) : réouvertures échues refermées, arrêts finalisés (publication et instantané),
     /// appréciations closes la veille du conseil, rappels J-7 / J-2 aux professeurs.
     pub fin_de_periode: usize,
+    /// Avis « trousse à renouveler » émis (socle 34, lot S2c : périmée ou à J-30, une fois par date de péremption).
+    pub trousses_a_renouveler: usize,
     /// Étapes en échec (journalisées ; l'étape suivante et l'établissement suivant sont traités).
     pub erreurs: usize,
 }
@@ -112,6 +114,7 @@ impl BilanPassagesQuotidiens {
         self.periodes_arretees += autre.periodes_arretees;
         self.publications_automatiques += autre.publications_automatiques;
         self.fin_de_periode += autre.fin_de_periode;
+        self.trousses_a_renouveler += autre.trousses_a_renouveler;
         self.erreurs += autre.erreurs;
     }
 }
@@ -267,6 +270,24 @@ impl PgEnt {
                 Err(e) => {
                     b.erreurs += 1;
                     tracing::warn!(%etab, erreur = classe_erreur(&e), "passage quotidien : publications automatiques des évaluations en échec");
+                }
+            },
+            Err(e) => {
+                b.erreurs += 1;
+                tracing::warn!(%etab, erreur = classe_erreur(&e), "passage quotidien : jour de l'établissement illisible");
+            }
+        }
+        // Socle 34, lot S2c (SAN-215) : trousses d'élève périmées ou à J-30 (rien si le niveau N-1 n'est pas actif).
+        let jour_trousses = match jour {
+            Some(j) => Ok(j),
+            None => self.aujourdhui_etablissement(etab).await,
+        };
+        match jour_trousses {
+            Ok(j) => match self.sante_trousses_peremptions_au(etab, j).await {
+                Ok(n) => b.trousses_a_renouveler += n,
+                Err(e) => {
+                    b.erreurs += 1;
+                    tracing::warn!(%etab, erreur = classe_erreur(&e), "passage quotidien : trousses à renouveler en échec");
                 }
             },
             Err(e) => {

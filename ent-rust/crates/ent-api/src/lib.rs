@@ -124,6 +124,7 @@ mod sante;
 mod sante_s1;
 mod sante_s2;
 mod sante_s2b;
+mod sante_s2c;
 pub mod tenant;
 mod ui;
 

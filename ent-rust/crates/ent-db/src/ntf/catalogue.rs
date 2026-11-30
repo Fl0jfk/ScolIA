@@ -154,6 +154,41 @@ pub const RAPPELER_INFIRMERIE: NatureAvisDecl = NatureAvisDecl {
     brique_u3_autorisee: true,
 };
 
+/// Socle 34, lot S2c (SAN-215) : trousse d'élève périmée ou à J-30. Information (U0), neutre : ni contenu ni cause ;
+/// un avis par date de péremption. L'élève majeur la reçoit lui-même. Dans l'application seulement (contre-revue S2c,
+/// constat 12) : l'existence d'une trousse ne part ni par courriel ni en aperçu de notification.
+pub const TROUSSE_A_RENOUVELER: NatureAvisDecl = NatureAvisDecl {
+    code: "sante.trousse_a_renouveler",
+    version: 1,
+    brique: "sante",
+    categorie: Categorie::Sante,
+    sujet: TypeSujet::Eleve,
+    eleve_destinataire: EleveDest::SiMajeur,
+    droit_requis: DroitRequis::Sante,
+    urgence: Urgence::U0,
+    sensibilite: Sensibilite::C1,
+    plancher: Plancher::InApp,
+    canaux_defaut: &[Canal::InApp],
+    escalade: None,
+    delai_confirmation_min: None,
+    regroupement: Regroupement::Aucun,
+    gabarit: Gabarit {
+        id: "sante.trousse_a_renouveler",
+        titre: "Trousse de {prenom} à renouveler",
+        corps: "La trousse de {prenom} déposée à l'établissement arrive à échéance le {jour}. Merci de la renouveler \
+                auprès de l'infirmerie.",
+        sms: "ScolIA : une information concernant {prenom} vous attend.",
+        variables: &[PRENOM, JOUR],
+    },
+    annulee_par: &[],
+    correction_si_remis: false,
+    conservation_preuve: true,
+    confidentiel_famille: false,
+    texte_libre: TexteLibre::Interdit,
+    actions_emission: &[],
+    brique_u3_autorisee: false,
+};
+
 /// Le justificatif d'absence est accepté : information (U0), la première à passer au résumé (budget de bruit).
 pub const ABSENCE_JUSTIFIEE: NatureAvisDecl = NatureAvisDecl {
     code: "vie_scolaire.absence_justifiee",
@@ -605,6 +640,7 @@ pub const NATURES: &[&NatureAvisDecl] = &[
     &PASSAGE_INFIRMERIE,
     // Socle 34, lot S2b.
     &RAPPELER_INFIRMERIE,
+    &TROUSSE_A_RENOUVELER,
     &ABSENCE_JUSTIFIEE,
     // Socle 12, lot AS5 (§14.5).
     &ABSENCE_DEMENTI,

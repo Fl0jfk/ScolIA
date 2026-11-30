@@ -230,7 +230,7 @@ async fn etat(conn: &mut PgConnection, etab: Uuid, mouvement_id: Uuid, eleve_id:
 
 /// Personnes visées par une interdiction de remise, de visite ou de contact (nom seulement), et interdiction sans
 /// personne identifiée. Même lecture que la liste de remise de l'internat.
-async fn interdictions(conn: &mut PgConnection, etab: Uuid, eleve_id: Uuid, jour: NaiveDate)
+pub(crate) async fn interdictions(conn: &mut PgConnection, etab: Uuid, eleve_id: Uuid, jour: NaiveDate)
     -> Result<(Vec<PersonneInterdite>, bool), EntDbError> {
     let noms: Vec<PersonneInterdite> = sqlx::query_as(
         "SELECT DISTINCT p.id AS personne_id, btrim(COALESCE(p.prenom || ' ', '') || p.nom) AS nom
@@ -338,7 +338,7 @@ impl PgEnt {
 
     /// Joignables dans l'ordre (titulaires de l'autorité parentale, puis contacts d'urgence validés), **sans aucune
     /// personne interdite**, avec « peut récupérer » lu par la règle unique du socle 4.
-    async fn s2b_joignables(&self, etab: Uuid, eleve_id: Uuid, jour: NaiveDate, interdites: &[PersonneInterdite])
+    pub(crate) async fn s2b_joignables(&self, etab: Uuid, eleve_id: Uuid, jour: NaiveDate, interdites: &[PersonneInterdite])
         -> Result<Vec<Joignable>, EntDbError> {
         let responsables = self.responsables_bruts(etab, eleve_id).await?;
         let contacts = self.contacts_bruts(etab, eleve_id).await?;
