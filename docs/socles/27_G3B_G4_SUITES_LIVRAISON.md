@@ -48,6 +48,19 @@ Moyens et faibles de cette revue :
 - *Message 409* de la reconstruction rendu neutre (« extrait périmé »).
 - *Clé de secrets* : l'assemblage exige désormais `ENT_SECRETS_KEY` hors labo (empreinte à clé M2), comme la remise.
 
+## Contre-revue des suites (`revues/27_G3B_G4_SUITES_CONTRE_REVUE.md`, dossier du projet)
+
+Verdict de la revue : versable après correctifs ciblés, aucun élevé dans le diff, un élevé voisin hors diff (H1).
+
+| Réf. | Sort | Où |
+|---|---|---|
+| **H1** (hors diff, lot 2) le fichier remis au parent séparé dit « information protégée » ; libellé non déterministe d'une ligne doublement marquée | **corrigé, défaut prudent D-069 à relire avec la DPO** : `adresse_protegee` rend le même texte que l'autre parent, « [masqué : autre personne] » | `libelle_masque` ; test `masque_applique_remplace_la_valeur_et_respecte_la_levee` |
+| M-1 (a) `nb_lignes` non recalculé dans la vue du secrétariat | **corrigé** | `cacher_protections` ; test `une_protection_est_absente_de_la_vue_du_secretariat` |
+| M-1 (b) nombres de lignes stockés de la vue de l'extrait, `masquages_a_decider` | **décision** (classé « à valider » par la revue) : non modifié | `droits_extrait.rs` (`charger_extrait`) |
+| M-1 (c) compteur « réservés à la direction » distinctif, cellules retirées qui situent la protection | **décision** : compter toutes les raisons réservées, ou remplacer la cellule par une valeur neutre ; non tranché | `Reserve`, `cacher_protections` |
+| M-2 masquage manuel par rang recopié par rang | **corrigé, défaut prudent D-069** : recopié « à décider » (relecture forcée) quand il n'a ni identifiant de ligne ; sans rang (toute la table), la décision est gardée | `persister_marquages` ; test `g3c_suites_m2_masquage_manuel_par_rang_relu_au_reassemblage` |
+| M-3 un établissement en échec arrête le balayage des suivants | **corrigé** : journalisé, la boucle continue | `acces_alertes_evaluer_tous_a` ; pas de test (aucun moyen d'injecter l'échec d'un seul établissement sans base truquée) |
+
 ## Non traité ici, à décider par une personne
 
 - **Libellés génériques de la lecture de contrôle** (lot 5) : à relire avec la DPO, aucun changement de code sans elle.

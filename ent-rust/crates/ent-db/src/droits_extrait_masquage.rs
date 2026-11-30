@@ -62,7 +62,10 @@ pub fn levee_reservee_direction(raison: &str) -> bool {
 pub fn libelle_masque(raison: &str) -> &'static str {
     match raison {
         "autre_parent" | "parent_donnees_propres" => "[masqué : autre personne]",
-        "adresse_protegee" => "[masqué : information protégée]",
+        // Contre-revue des suites, H1 (défaut prudent D-069, libellé à relire avec la DPO) : le fichier remis au parent
+        // séparé ne dit pas qu'une protection existe ; même texte que l'autre parent, ce qui rend aussi le libellé d'une
+        // ligne portant les deux marquages indépendant de leur ordre.
+        "adresse_protegee" => "[masqué : autre personne]",
         "autre_eleve" => "[masqué : autre élève]",
         "redacteur" => "[masqué : rédacteur]",
         "signalement" => "[masqué : procédure en cours]",
@@ -524,6 +527,9 @@ pub fn cacher_protections(contenu: &ContenuExtrait, marques: &[MarquageVue]) -> 
         let n: usize = s.tables.iter().map(|t| t.lignes.len()).sum();
         s.lignes = n;
     }
+    // Contre-revue des suites, M-1 (a) : le total suit les sections recalculées (sinon l'écart trahit les lignes
+    // retirées).
+    c.nb_lignes = c.sections.iter().map(|s| s.lignes).sum();
     let (visibles, caches) = r.filtrer(marques.to_vec());
     c.elements_reserves_direction = caches;
     c.marquages = visibles;
@@ -881,13 +887,19 @@ pub(crate) async fn persister_marquages(
     }
     // M1 : un masquage ajouté **à la main** (RGP-151) survit au réassemblage : il est recopié, avec sa décision,
     // sur la nouvelle version. Sinon l'élément retiré par l'agent reviendrait dans l'extrait suivant.
+    // Contre-revue des suites, M-2 (défaut prudent D-069) : un masquage désigné par son **rang** seul (ligne sans
+    // identifiant) peut viser une autre ligne après une insertion : il est recopié « à décider », ce qui force la
+    // relecture avant la remise, au lieu de masquer la mauvaise ligne et de rendre la bonne en clair.
     sqlx::query(
         "INSERT INTO rgp_extrait_masquage
              (id, etablissement_id, extrait_id, fournisseur_code, table_nom, ligne_id, rang, colonne, raison,
               propose_par, decision, motif, decide_par_compte_id, decide_le)
          SELECT gen_random_uuid(), mm.etablissement_id, $3, mm.fournisseur_code, mm.table_nom, mm.ligne_id,
-                mm.rang, mm.colonne, mm.raison, mm.propose_par, mm.decision, mm.motif,
-                mm.decide_par_compte_id, mm.decide_le
+                mm.rang, mm.colonne, mm.raison, mm.propose_par,
+                CASE WHEN mm.ligne_id IS NULL AND mm.rang IS NOT NULL THEN 'a_decider' ELSE mm.decision END,
+                CASE WHEN mm.ligne_id IS NULL AND mm.rang IS NOT NULL THEN NULL ELSE mm.motif END,
+                CASE WHEN mm.ligne_id IS NULL AND mm.rang IS NOT NULL THEN NULL ELSE mm.decide_par_compte_id END,
+                CASE WHEN mm.ligne_id IS NULL AND mm.rang IS NOT NULL THEN NULL ELSE mm.decide_le END
            FROM public.rgp_extrait_masquage mm
           WHERE mm.etablissement_id = $2 AND mm.propose_par = 'agent'
             AND mm.extrait_id = (SELECT e.id FROM public.rgp_extrait e
@@ -1490,7 +1502,12 @@ mod tests {
         };
         let m = appliquer_masques(&c, &[vue("a_decider")]);
         let v = &m.sections[0].tables[0].lignes[0].valeurs;
-        assert_eq!(v[0].1, "[masqué : information protégée]");
+        // H1 : rien, dans le fichier remis, ne dit qu'une protection existe.
+        assert_eq!(v[0].1, "[masqué : autre personne]");
+        assert_eq!(
+            libelle_masque("adresse_protegee"),
+            libelle_masque("autre_parent")
+        );
         assert_eq!(v[1].1, "Lea");
         let m = appliquer_masques(&c, &[vue("leve")]);
         assert_eq!(m.sections[0].tables[0].lignes[0].valeurs[0].1, "Lyon");
@@ -1672,6 +1689,15 @@ mod tests {
             .map(|(i, m)| vue_de(m, i as u128 + 1))
             .collect();
         let vu = cacher_protections(&c, &marques);
+        // M-1 (a) : le total suit les lignes réellement servies.
+        assert_eq!(
+            vu.nb_lignes,
+            vu.sections.iter().map(|s| s.lignes).sum::<usize>()
+        );
+        assert_eq!(
+            vu.nb_lignes, 2,
+            "trois lignes, celle de la mère protégée retirée"
+        );
         let t = format!("{:?}", vu.sections[0].tables);
         assert!(
             !t.contains("Lyon") && !t.contains("ville") && !t.contains("Dupont"),

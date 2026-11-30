@@ -1476,3 +1476,72 @@ async fn g3c_m2_remises_concurrentes_une_seule_passe() {
     .unwrap();
     assert_eq!(lignes.len(), faite.remise.fichiers.len());
 }
+
+/// Contre-revue des suites, M-2 : un masquage manuel désigné par son **rang** seul est recopié « à décider » au
+/// réassemblage (une insertion a pu décaler les rangs) : la remise reste bloquée tant qu'il n'est pas relu ; un masquage
+/// de toute la table (sans rang) garde sa décision.
+#[tokio::test]
+async fn g3c_suites_m2_masquage_manuel_par_rang_relu_au_reassemblage() {
+    let Some((ent, cast)) = labo().await else {
+        return;
+    };
+    let (etab, dir) = (cast.etablissement_id, cast.direction.user_id);
+    parents_separes(&ent, &cast, false).await;
+    let d = demande(
+        &ent,
+        &cast,
+        "titulaire_autorite",
+        Some(cast.parent_lea.user_id),
+    )
+    .await;
+    let e = ent
+        .droits_extrait_assembler(etab, dir, DIR, d.id, None)
+        .await
+        .unwrap();
+    let c = ent
+        .droits_extrait_lire(etab, dir, DIR, d.id, e[0].id)
+        .await
+        .unwrap();
+    let (f, t) = c
+        .sections
+        .iter()
+        .flat_map(|s| {
+            s.tables
+                .iter()
+                .filter(|t| !t.lignes.is_empty())
+                .map(move |t| (s.fournisseur.clone(), t.nom.clone()))
+        })
+        .next()
+        .expect("une table avec au moins une ligne");
+    ent.droits_masquage_ajouter(
+        etab,
+        dir,
+        DIR,
+        d.id,
+        e[0].id,
+        &f,
+        &t,
+        None,
+        Some(0),
+        None,
+        "ligne désignée par son rang",
+    )
+    .await
+    .unwrap();
+    let e2 = ent
+        .droits_extrait_assembler(etab, dir, DIR, d.id, None)
+        .await
+        .unwrap();
+    let marques = ent
+        .droits_masquages(etab, dir, DIR, d.id, e2[0].id)
+        .await
+        .unwrap();
+    let recopie = marques
+        .iter()
+        .find(|m| m.raison == "manuel" && m.table == t && m.rang == Some(0))
+        .expect("le masquage par rang est recopié");
+    assert_eq!(
+        recopie.decision, "a_decider",
+        "relecture forcée : le rang peut désigner une autre ligne"
+    );
+}
