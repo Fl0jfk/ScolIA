@@ -1264,6 +1264,9 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("eva_coefficient_sous_matiere", "evaluations_pedagogie", Portee::Etablissement),
     t("eva_cohabitation", "evaluations_pedagogie", Portee::Etablissement),
     t("eva_consultation", "evaluations_pedagogie", Portee::Etablissement).perso(),
+    // V10 (705) : journal des consultations de statistiques par le personnel (qui, quelle vue, quand ; aucune valeur, aucun
+    // élève) : donnée du membre du personnel, interne.
+    t("eva_consultation_pilotage", "evaluations_pedagogie", Portee::Etablissement).perso(),
     // La demande (motif, état, date de décision) est celle de la famille ; la personne qui a décidé est interne.
     // V8 (704) : la même table porte les demandes de correction des PROFESSEURS après l'arrêt (EVA-189, proposition
     // posée) : échange interne entre le professeur et la direction, jamais communiqué à la famille, donc hors de l'extrait.
