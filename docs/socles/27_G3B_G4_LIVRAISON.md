@@ -349,6 +349,20 @@ RLS : **+2 tables** (`acc_differe`, `acc_nom_communique`), soit 6 tables `acc_*`
 - Sans labo (workspace, nextest) : 1 848 tests, seuls échecs les trois tests de reprise qui comptent des lignes globales (verts seuls).
 - Contre-revue `review-sonnet` : **non exécutée** (consigne).
 
+### Contre-revue des lots 3 à 5 (`revues/27_G3B_G4_LOTS_3_5_CONTRE_REVUE.md`, dossier du projet)
+
+Verdict de la revue : non versable en l'état (deux élevés). Sort de chaque constat élevé et moyen :
+
+| Réf. | Sort | Où |
+|---|---|---|
+| **E1** demandeur sans compte : les autres parents à compte sortaient des « autres » | **corrigé** (`65e183a25`) : `NOT COALESCE(l.user_id = $3, false)` et idem pour la personne | `droits_extrait_masquage.rs` (`faits_eleve`) ; test `g3c_e1_demandeur_sans_compte_autre_parent_protege_avec_compte` |
+| **E2** l'agent contrôlé (droits de direction) clôt son contrôle, classe ses alertes, diffère ses traces | **corrigé** : clôture, suite d'alerte, report et lecture des traces d'un contrôle rendent 404 neutre quand l'acteur est l'agent visé ; listes des contrôles et des alertes sans les lignes qui le visent | `acces_controle.rs` ; test `g4b_e2_l_agent_controle_n_agit_pas_sur_son_propre_controle` |
+| M1 remise d'une demande close ou refusée | **corrigé** : défi et remise exigent une demande ouverte et une identité établie (`exiger_remettable`, demande verrouillée) | `droits_remise.rs` ; test `g3c_m1_pas_de_remise_d_une_demande_refusee` |
+| M2 objets scellés orphelins | **corrigé** : extrait verrouillé (`FOR UPDATE`) avant `deja_remis` ; les objets déposés sont supprimés si la remise échoue ensuite | `droits_remise.rs` ; test `g3c_m2_remises_concurrentes_une_seule_passe` |
+| M3 pièces d'identité de toutes les familles proposées au guichet | **non appliqué, à trancher** : le correctif proposé (pièces du demandeur seulement) suppose qu'une pièce scannée au guichet porte la demande ou la personne ; aucun chemin de production ne le garantit aujourd'hui (une pièce d'un demandeur sans fiche ni compte disparaîtrait de la liste et bloquerait la vérification). À traiter avec le dépôt de pièce du guichet | `droits_demandes.rs` (`droits_pieces_identite_a_choisir`) |
+| M4 purge par partition exécutable par `PUBLIC`, plancher fourni par l'appelant | **décision** (classée hors correctifs sûrs par la revue) : `REVOKE … FROM PUBLIC` et plancher sur `LEAST(p_maintenant, now())` changent les rôles de déploiement et les tests qui injectent un instant futur. Défaut tenu en attendant : seuls le service et la tâche appellent ces fonctions | `2546_rgpd_g4_traces_acces.sql` |
+| M5 trace « protégée » montrée à tout titulaire qui a lui-même une protection | **décision** (modèle de la protection figée à l'écriture) ; défaut prudent proposé : ne jamais montrer une trace protégée à un parent | `acces_traces.rs` (`lire_lignes`) |
+
 ### Restent en file (revue indépendante à faire après la PR)
 
 M2, M4, M5, M6, F1 à F8 (voir plus haut). Faibles du lot 5 : balayage d'alertes horaire sans reprise si le serveur est arrêté plus de 26 h ;
@@ -378,4 +392,5 @@ Liste tenue à jour à chaque lot ; chaque lot compte au moins un commit de code
 - Lot 4 : `49a7cfdb0`.
 - Lot 5 : `6cc37b942`.
 - Correctif d'inventaire et de harnais (validation finale) : `0a9ae4e23`.
+- Contre-revue des lots 3 à 5 : correctif E1 `65e183a25` ; E2, M1, M2 dans le commit qui suit.
 - Fusion de `origin/ENT` (016636d98) après l'ouverture de la PR, conflit unique dans `migrate.rs` : `f5efe9ca1` (658 et 495 d'ENT placées avant 2545/2546, qui restent en fin de tableau). Garde/RLS/migrations, inventaires et tests HTTP `ent-api`, clippy ×3 rejoués : verts.
