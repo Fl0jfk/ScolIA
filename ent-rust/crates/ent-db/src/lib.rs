@@ -50,6 +50,7 @@ pub mod evaluations_v14;
 pub mod evaluations_v5;
 pub mod evaluations_v6;
 pub mod evaluations_v7;
+pub mod evaluations_v8;
 mod evaluations_bulletin;
 mod enseignements;
 pub mod cours;
@@ -113,6 +114,8 @@ mod tests_evaluations_v14;
 mod tests_evaluations_v6;
 #[cfg(all(test, feature = "labo"))]
 mod tests_evaluations_v7;
+#[cfg(all(test, feature = "labo"))]
+mod tests_evaluations_v8;
 #[cfg(all(test, feature = "labo"))]
 mod tests_documents_d0;
 pub mod campagnes;
