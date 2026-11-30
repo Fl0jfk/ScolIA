@@ -67,8 +67,9 @@ ent-api plateforme-violation clore P-2027-002 --confirmer P-2027-002
 * **Confirmation** avant l'envoi (« Prévenir la direction ? ») ; envoi avec `Idempotency-Key` (`ClesIntention`) :
   une nouvelle tentative après une coupure ne crée pas deux violations.
 * Reçu (référence et message), puis « Mes signalements » avec l'avancement seul (reçue, en cours, traitée).
-* Coupure : l'issue est incertaine ; la clé est gardée (en mémoire) et l'écran invite à renvoyer sans modifier le
-  texte, ce qui rejoue sans doublon (« en cas d'urgence, appelez la direction »).
+* Coupure (pas de réseau, délai dépassé, réponse perdue) : l'issue est incertaine ; la clé est gardée (en mémoire)
+  et l'écran invite à renvoyer sans modifier le texte, ce qui rejoue sans doublon (« en cas d'urgence, appelez la
+  direction »).
 * Contrat MB2 : `POST` et `GET /rgpd/violations/declarations` ajoutés à la liste blanche, fixtures dorées
   générées par le parcours de `tests_contrat_mobile.rs` et décodées par les deux cœurs.
 
@@ -127,6 +128,16 @@ Rien de critique. Corrigé :
 
 Test labo : la console lit la fiche `ent_etablissement` (slug, nom) ; la liste des propagations la joint à gauche
 pour ne rien perdre si une fiche manque.
+
+### 6 bis. Contre-revue `revues/27_G5_COMPLEMENT_CONTRE_REVUE.md` (dossier du projet)
+
+Verdict de la revue : versable après trois correctifs moyens, aucun élevé.
+
+| Réf. | Sort | Preuve |
+|---|---|---|
+| M1 « rien n'est parti » après une coupure, doublon au registre si l'on réécrit | **corrigé** : message prudent commun (`Signalement.MESSAGE_COUPURE`, `Signalement.messageCoupure`) qui invite à renvoyer sans modifier le texte ; doc §2.3. Reste une **décision** : garder la clé sur disque, ou relire les déclarations avant de renvoyer (appli tuée entre deux essais) | `SignalementTest.message_de_coupure_prudent`, `SignalementTests.testMessageDeCoupurePrudent` |
+| M2 écritures de la console sans trace durable de l'opérateur | **partiel** : une ligne `tracing` structurée par écriture réussie (`ecriture_console` : commande, référence, établissement, utilisateur système) ; la table d'historique des actes de l'éditeur reste une **décision** (migration) | `console_violations.rs` (`tracer_ecriture`) |
+| M3 barrière aperçu puis confirmation de `propager` sans test | **corrigé** : décision extraite en fonction pure (`decision_propagation`) et testée | `console_violations::tests::propager_n_envoie_qu_avec_le_bon_slug` |
 
 ## 7. Conflits attendus à la fusion
 

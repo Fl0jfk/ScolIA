@@ -81,7 +81,7 @@ struct EcranSignaler: View {
                     } catch ErreurApi.appliTropAncienne(let m) {
                         modele.miseAJourRequise = m
                     } catch ErreurApi.horsLigne {
-                        erreur = "La connexion a échoué : le signalement n'est peut-être pas parti. Renvoyez-le sans modifier le texte et sans fermer l’appli (il ne sera alors pas enregistré deux fois) ; en cas d'urgence, appelez la direction."
+                        erreur = Signalement.messageCoupure
                     } catch {
                         erreur = error.localizedDescription
                     }

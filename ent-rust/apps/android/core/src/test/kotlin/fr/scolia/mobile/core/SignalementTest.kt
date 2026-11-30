@@ -74,4 +74,12 @@ class SignalementTest {
         assertEquals("V-2027-003", d.reference)
         assertEquals("cle-1", s.recues.single().entetes["Idempotency-Key"])
     }
+
+    /** Contre-revue M1 : après une coupure, l'appli n'affirme pas que rien n'est parti ; elle invite à renvoyer tel quel. */
+    @Test
+    fun message_de_coupure_prudent() {
+        assertFalse(Signalement.MESSAGE_COUPURE.contains("rien n'est parti"))
+        assertTrue(Signalement.MESSAGE_COUPURE.contains("peut-être"))
+        assertTrue(Signalement.MESSAGE_COUPURE.contains("sans modifier le texte"))
+    }
 }
