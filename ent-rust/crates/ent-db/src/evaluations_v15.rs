@@ -214,6 +214,15 @@ async fn restrictions(
     Ok((visees, non_rattachee))
 }
 
+/// Nom montré au secrétariat (tiers) à la place d'un élève en confidentialité renforcée (contre-revue E2 c).
+pub(crate) const ELEVE_PROTEGE_NON_NOMME: &str = "Élève à confidentialité renforcée : voir la direction";
+
+/// Refus de publication (directe ou programmée) quand un élève de la classe a une restriction en vigueur qui ne vise
+/// aucune personne identifiée (contre-revue E3 b). Le publieur programmé reconnaît ce texte pour clore en
+/// `controle_bloquant`.
+pub(crate) const BLOQUE_RESTRICTION_NON_RATTACHEE: &str =
+    "une restriction en vigueur ne vise aucune personne identifiée (bloquant du contrôle) : la direction doit la rattacher avant la publication ; rien n'a été publié";
+
 /// Codes d'exclusion qui ferment aussi la LECTURE d'un bulletin par le responsable (pas seulement l'envoi).
 fn ferme_la_lecture(code: &str) -> bool {
     matches!(
@@ -592,6 +601,10 @@ impl PgEnt {
             .map_err(db)?;
         }
         tx.commit().await.map_err(db)?;
+        // Contre-revue E2 (c), défaut prudent (D-069) : pour un tiers (secrétariat sans le groupe « sensible »), un élève
+        // en confidentialité renforcée est compté, jamais nommé ; son bulletin relève de la direction.
+        let profil = self.profil_champs(etab, acteur, role).await?;
+        let caches = self.proteges_caches(etab, role, &profil, &ids).await?;
         let noms: HashMap<Uuid, (String, String)> =
             effectif.iter().map(|(e, n, p)| (*e, (n.clone(), p.clone()))).collect();
         Ok(ControleBulletinsDto {
@@ -605,6 +618,17 @@ impl PgEnt {
             lignes: lignes
                 .into_iter()
                 .map(|(e, g, c, d)| {
+                    if caches.contains(&e) {
+                        return LigneControleDto {
+                            eleve_id: Uuid::nil(),
+                            eleve_nom: ELEVE_PROTEGE_NON_NOMME.into(),
+                            eleve_prenom: String::new(),
+                            gravite: g.into(),
+                            code: c.into(),
+                            libelle: libelle_code(c).into(),
+                            detail: None,
+                        };
+                    }
                     let (nom, prenom) = noms.get(&e).cloned().unwrap_or_default();
                     LigneControleDto {
                         eleve_id: e,
@@ -907,13 +931,69 @@ impl PgEnt {
                 continue;
             }
             let role = role_ok.unwrap_or_default();
-            let r = self
+            // Contre-revue M1 (3) : la programmation est VERROUILLÉE (`FOR UPDATE SKIP LOCKED`) pendant toute la
+            // publication, puis close dans la même transaction. Une annulation concurrente attend et trouve la
+            // programmation exécutée (409) ; une programmation déjà annulée, ou prise par un autre publieur, est sautée.
+            let mut verrou = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
+            let encore: Option<(Uuid,)> = sqlx::query_as(
+                "SELECT id FROM eva_v15_programmation
+                  WHERE etablissement_id = $1 AND id = $2 AND statut = 'programmee'
+                  FOR UPDATE SKIP LOCKED",
+            )
+            .bind(etab)
+            .bind(id)
+            .fetch_optional(&mut *verrou)
+            .await
+            .map_err(db)?;
+            if encore.is_none() {
+                continue;
+            }
+            let publication = self
                 .publier_bulletins_for_actor(etab, auteur, &role, &PublierBulletinsBody { classe_id, periode_id })
-                .await?;
-            let nb = r.bulletins.len() as u32;
-            self.v15_clore_programmation(etab, id, None, nb, maintenant).await?;
-            rapport.executees += 1;
-            rapport.bulletins_publies += nb;
+                .await;
+            // Contre-revue M1 (2, 4) : un bloquant relu à l'heure clôt en `controle_bloquant` ; toute autre erreur de
+            // publication clôt en `publication_impossible`, sans arrêter les programmations suivantes.
+            let (echec, nb) = match publication {
+                Ok(r) => (None, r.bulletins.len() as u32),
+                Err(EntDbError::ConflitDossier(m)) if m == BLOQUE_RESTRICTION_NON_RATTACHEE => {
+                    (Some("controle_bloquant"), 0)
+                }
+                Err(EntDbError::ConflitDossier(m)) if m.starts_with("période rouverte") => (Some("periode_rouverte"), 0),
+                Err(e) => {
+                    tracing::warn!(programmation = %id, erreur = %e, "publication programmée impossible");
+                    (Some("publication_impossible"), 0)
+                }
+            };
+            let clos = match echec {
+                Some(code) => sqlx::query(
+                    "UPDATE eva_v15_programmation SET statut = 'echouee', echec_code = $3
+                      WHERE etablissement_id = $1 AND id = $2 AND statut = 'programmee'",
+                )
+                .bind(etab)
+                .bind(id)
+                .bind(code),
+                None => sqlx::query(
+                    "UPDATE eva_v15_programmation SET statut = 'executee', executee_le = $3, nb_publies = $4
+                      WHERE etablissement_id = $1 AND id = $2 AND statut = 'programmee'",
+                )
+                .bind(etab)
+                .bind(id)
+                .bind(maintenant)
+                .bind(nb as i32),
+            }
+            .execute(&mut *verrou)
+            .await
+            .map_err(db)?;
+            verrou.commit().await.map_err(db)?;
+            if clos.rows_affected() != 1 {
+                continue;
+            }
+            if echec.is_some() {
+                rapport.echouees += 1;
+            } else {
+                rapport.executees += 1;
+                rapport.bulletins_publies += nb;
+            }
         }
         Ok(rapport)
     }
@@ -1001,7 +1081,11 @@ impl PgEnt {
             .map(|e| e.0)
             .collect();
         let etab_nom = self.eva_nom_etablissement(etab).await?;
+        let profil = self.profil_champs(etab, acteur, role).await?;
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
+        // Contre-revue E2 (c), défaut prudent (D-069) : le lot d'un tiers ne porte ni le nom ni les responsables d'un
+        // élève en confidentialité renforcée ; il est compté (`nb_eleves_proteges`), son envoi relève de la direction.
+        let caches = self.proteges_caches_conn(&mut tx, etab, role, &profil, &ids).await?;
         let publies = self
             .v15_bulletins_courants(&mut tx, etab, body.periode_id, &ids, &["publie"])
             .await?;
@@ -1011,8 +1095,13 @@ impl PgEnt {
         let mut ecartes = 0u32;
         let mut publies_tries: Vec<&BulletinCourant> = publies.values().collect();
         publies_tries.sort_by_key(|b| (b.eleve_id, b.version));
+        let mut nb_eleves_proteges = 0u32;
         for b in publies_tries {
             if rectificatif && b.version < 2 {
+                continue;
+            }
+            if caches.contains(&b.eleve_id) {
+                nb_eleves_proteges += 1;
                 continue;
             }
             let personnes: Vec<(Uuid,)> = if rectificatif {
@@ -1254,6 +1343,7 @@ impl PgEnt {
                 nb_bulletins,
                 nb_pages,
                 nb_ecartes: ecartes,
+                nb_eleves_proteges,
                 enveloppes,
             },
             pdf,

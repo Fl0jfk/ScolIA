@@ -575,6 +575,18 @@ impl PgEnt {
         if statut_periode_tx(&mut tx, etab, body.periode_id).await? != NotePeriodeStatut::Fermee {
             return Err(conflit("période rouverte : régénérer après fermeture avant de publier"));
         }
+        // V15, contre-revue E3 (b), défaut prudent (D-069) : la publication directe ne contourne pas le bloquant
+        // « restriction non rattachée » du contrôle (EVA-246) : une restriction en vigueur qui ne vise aucune personne
+        // identifiée bloque la publication de la classe entière, comme la programmation, tant que la direction ne l'a
+        // pas rattachée. Relu dans la transaction de publication.
+        let mut eleves_a_publier: Vec<Uuid> = a_publier.iter().map(|a| a.1).collect();
+        eleves_a_publier.dedup();
+        for eleve in &eleves_a_publier {
+            let calc = crate::evaluations_v15::calculer_destinataires(&mut tx, etab, *eleve, Utc::now()).await?;
+            if calc.restriction_non_rattachee {
+                return Err(conflit(crate::evaluations_v15::BLOQUE_RESTRICTION_NON_RATTACHEE));
+            }
+        }
         let mut vus = std::collections::HashSet::new();
         for (id, eleve, version, key) in a_publier {
             if !vus.insert(eleve) {
