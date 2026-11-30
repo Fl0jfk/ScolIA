@@ -52,6 +52,12 @@ DTO et trois fonctions pures testées : `arrondir_au_pas` (demi vers le haut), `
 4. **Un détail ne garde pas d'historique propre** : l'historique est celui de la note (`eva_resultat_historique`). Les points actuels se remplacent, sans suppression.
 5. **Duplication** : publication explicite, non annoncée, public entier (une restriction de public ne suit pas), sous-matière seulement si le cours cible enseigne la même matière, exercices non annulés, choix « détail montré » repris. Une évaluation annulée ou de positionnement ne se duplique pas.
 6. **Réussite par exercice** : pas de seuil d'effectif (vue du seul personnel, comme les statistiques de la grille).
+7. **Pas de conversion d'une évaluation publiée** (contre-revue M2) : tant que la famille ne voit pas « note modifiée »
+   (CE-39, lot V7), la conversion est refusée dès l'aperçu pour une évaluation publiée ; on corrige alors note par note.
+   Conséquence : après l'arrêt des notes (qui publie tout, R-V9), plus de conversion. À relâcher quand V7 sera versé.
+8. **Public en partie arrêté** (contre-revue M1) : la conversion est refusée dès l'aperçu, pour le professeur comme pour
+   la direction, tant que toutes les classes du public ne sont pas arrêtées (le propriétaire n'écrit plus les lignes
+   arrêtées, la direction pas les lignes ouvertes). Une conversion partagée entre les deux reste à décider.
 
 ## Ce qui n'est pas fait
 
@@ -66,6 +72,21 @@ DTO et trois fonctions pures testées : `arrondir_au_pas` (demi vers le haut), `
 - `ent-types` : 3 tests (arrondi, règle de trois, tranches).
 - `ent-db` (`tests_evaluations_v3f.rs`, feature `labo`) : 6 scénarios — note = somme et réussite sans classement, gardes en base, détail périmé puis remis à jour ; droits (propriétaire, direction en lecture, autre professeur, famille, autre établissement) ; famille (non publiée, non montrée, lien sans notes, détail périmé) ; CE-39 (aperçu, motif, empreinte périmée, historique de la note et du barème, aperçu non rejouable, autre professeur) ; CE-83 (somme des restants, règle de trois, note inchangée non réécrite, détail qui suit, exercice annulé figé en base, refus du changement de barème direct) ; duplication (exercices copiés sans résultats, tout ou rien, autre professeur, évaluation annulée).
 - `ent-api` : `separation` (inventaire des routes : +1 source, 77 → 78 ; nouveau test 403 sur les 8 routes du personnel et la lecture famille).
+
+## Contre-revue (2026-11-28) : constats et sort
+
+Contre-revue : `revues/21_V3F_BAREME_DETAILLE_CONTRE_REVUE.md` (dossier partagé du projet). Correctifs : commit
+`b3c129709`, puis M1 et M2 (vérification des correctifs, 2026-11-30). Tests : `ent-db/src/tests_evaluations_v3f.rs`,
+`ent-types/src/evaluations_v3f.rs`.
+
+| Constat | Sort |
+|---|---|
+| E1 — le barème se changeait par la modification ordinaire sous un barème détaillé | **Corrigé** (C1) : refus dès qu'un exercice non annulé existe ; la saisie du détail exige somme des maximums = barème. Test `v3f_e1_bareme_detaille_le_bareme_ne_change_pas_par_la_voie_ordinaire` |
+| M1 — public mixte : conversion impossible pour tous, erreur à l'application | **Défaut prudent (D-069)** : refus lisible dès l'aperçu (décision 8). Test `v3f_m1_public_en_partie_arrete_refus_lisible_a_l_apercu` |
+| M2 — notes publiées réécrites en masse sans signal à la famille | **Défaut prudent (D-069)** : conversion d'une évaluation publiée refusée (décision 7). Test `v3f_m2_une_evaluation_publiee_ne_se_convertit_pas` |
+| M3 — bonus plafonnés sans le dire | **Corrigé** (C3). Test unitaire `proportion_hors_bareme_non_plafonnee` |
+| F1, F2, F3, F4 | Corrigés (C2 un seul arrondi, C4 moyenne arrondie, C5 lecture famille de l'élève seul, C6 erreurs). Tests `proportion_un_seul_arrondi_au_pas`, `moyenne_arrondie_et_non_tronquee`, `v3f_un_eleve_ne_lit_pas_le_detail_d_un_autre_eleve` |
+| F5, F7 et autres faibles | Non traités |
 
 ## Compteurs (règle 28)
 

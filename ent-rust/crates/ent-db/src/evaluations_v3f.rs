@@ -259,6 +259,21 @@ async fn nb_arretes(tx: &mut TenantTx<'_>, etab: Uuid, ev: &EvalV3f) -> Result<i
     .map_err(db)
 }
 
+/// Élèves du public dont la période est encore ouverte (contre-revue M1 : public mixte).
+async fn nb_ouverts(tx: &mut TenantTx<'_>, etab: Uuid, ev: &EvalV3f) -> Result<i64, EntDbError> {
+    sqlx::query_scalar(
+        "SELECT count(*) FROM ent_public_cours_jour($1, $2, $3) pu
+           CROSS JOIN LATERAL eva_periode_eleve_jour($1, pu.eleve_id, $2) pe
+          WHERE pe.etat = 'ouverte'",
+    )
+    .bind(etab)
+    .bind(ev.date_eval)
+    .bind(ev.cours_id)
+    .fetch_one(&mut **tx)
+    .await
+    .map_err(db)
+}
+
 /// Propriétaire de l'évaluation (CE-44 : un suppléant ne règle que les siennes).
 fn proprietaire(acces: &AccesCours, ev: &EvalV3f, acteur: Uuid) -> bool {
     acces.saisie && (ev.cree_par == Some(acteur) || !acces.suppleant)
@@ -881,7 +896,25 @@ impl PgEnt {
                 "une évaluation annulée ou sans note ne se convertit pas",
             ));
         }
+        // Contre-revue M2 (défaut prudent, D-069) : tant que la famille ne voit pas « note modifiée » (CE-39, V7 non
+        // versé), une évaluation publiée ne se convertit pas en masse : ses notes changeraient sans signal.
+        if ev.publiee {
+            return Err(conflit(
+                "évaluation publiée : la conversion réécrirait des notes déjà lues par les familles sans les prévenir ; corrigez note par note",
+            ));
+        }
         let arretes = nb_arretes(tx, etab, ev).await?;
+        // Contre-revue M1 (défaut prudent, D-069) : un public en partie arrêté ne se convertit pour personne (le
+        // propriétaire n'écrit plus les lignes arrêtées, la direction pas les lignes ouvertes) ; refus lisible dès
+        // l'aperçu plutôt qu'une erreur à l'application.
+        if arretes > 0
+            && (proprietaire(acces, ev, acteur) || acces.corriger)
+            && nb_ouverts(tx, etab, ev).await? > 0
+        {
+            return Err(conflit(
+                "public en partie arrêté : conversion impossible avant l'arrêt de toutes les classes de l'évaluation",
+            ));
+        }
         if !proprietaire(acces, ev, acteur) && !(acces.corriger && arretes > 0) {
             return Err(EntDbError::Forbidden);
         }
