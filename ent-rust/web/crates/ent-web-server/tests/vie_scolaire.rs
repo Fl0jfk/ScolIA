@@ -479,10 +479,10 @@ async fn permissions_famille_eleve_et_personnel() {
         eleve.retards_eleve(draco).await,
         Err(ApiError::Interdit(_)) | Err(ApiError::Introuvable(_))
     ));
-    // Pas la justification d'une absence d'un autre élève.
+    // Pas la justification d'une absence d'un autre élève : réponse d'une absence inexistante (MB2, PM-01).
     assert!(matches!(
         eleve.justifier_absence(a_draco.id, "Maladie".into()).await,
-        Err(ApiError::Interdit(_))
+        Err(ApiError::Introuvable(_))
     ));
     // ÉCART DOCUMENTÉ : `actor_can_declare_absence` accepte le compte élève pour SA propre
     // fiche (déclarer / justifier lui-même). L'écran « Absences » reste en lecture seule
