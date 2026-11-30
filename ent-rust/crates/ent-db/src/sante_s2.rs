@@ -77,7 +77,7 @@ const REFUS_N0: &str = "Module santé en N-0 : aucun mouvement de santé n'est e
     neutre « sortie autorisée ».";
 
 /// Fuseau de l'établissement (`$1`), Europe/Paris par défaut.
-const FUSEAU: &str = "COALESCE((SELECT p.fuseau FROM ent_etablissement_parametre p WHERE p.etablissement_id = $1), \
+pub(crate) const FUSEAU: &str = "COALESCE((SELECT p.fuseau FROM ent_etablissement_parametre p WHERE p.etablissement_id = $1), \
     'Europe/Paris')";
 
 /// Règles pures (testées sans base).
@@ -321,12 +321,12 @@ fn colonnes_mouvement() -> String {
     )
 }
 
-async fn maintenant(conn: &mut PgConnection) -> Result<DateTime<Utc>, EntDbError> {
+pub(crate) async fn maintenant(conn: &mut PgConnection) -> Result<DateTime<Utc>, EntDbError> {
     sqlx::query_scalar("SELECT now()").fetch_one(conn).await.map_err(db)
 }
 
 /// N-1 actif (attestation favorable en vigueur) : sinon refus avec la consigne du statut neutre (R-S35).
-async fn exiger_n1(conn: &mut PgConnection, etab: Uuid) -> Result<(), EntDbError> {
+pub(crate) async fn exiger_n1(conn: &mut PgConnection, etab: Uuid) -> Result<(), EntDbError> {
     let actif: bool = sqlx::query_scalar(
         "SELECT EXISTS (SELECT 1 FROM ent_san_niveau n
                           JOIN ent_san_attestation a ON a.etablissement_id = n.etablissement_id AND a.id = n.attestation_id
@@ -421,7 +421,7 @@ async fn etat_infirmerie(conn: &mut PgConnection, etab: Uuid) -> Result<EtatInfi
     })
 }
 
-async fn mouvement(conn: &mut PgConnection, etab: Uuid, id: Uuid) -> Result<MouvementVue, EntDbError> {
+pub(crate) async fn mouvement(conn: &mut PgConnection, etab: Uuid, id: Uuid) -> Result<MouvementVue, EntDbError> {
     sqlx::query_as(&format!(
         "SELECT {} FROM ent_san_mouvement m JOIN ent_eleve e ON e.etablissement_id = m.etablissement_id AND e.id = m.eleve_id
           WHERE m.etablissement_id = $1 AND m.id = $2",
@@ -437,21 +437,21 @@ async fn mouvement(conn: &mut PgConnection, etab: Uuid, id: Uuid) -> Result<Mouv
 
 /// État brut d'un mouvement, verrouillé pour une écriture.
 #[derive(sqlx::FromRow)]
-struct Brut {
-    eleve_id: Uuid,
-    origine: String,
-    envoye_le: Option<DateTime<Utc>>,
-    arrivee_le: Option<DateTime<Utc>>,
-    issue: Option<String>,
-    issue_le: Option<DateTime<Utc>>,
-    secours_appel_le: Option<DateTime<Utc>>,
-    secours_arrivee_le: Option<DateTime<Utc>>,
-    situation_id: Option<Uuid>,
-    valide_le: Option<DateTime<Utc>>,
-    annule_le: Option<DateTime<Utc>>,
+pub(crate) struct Brut {
+    pub(crate) eleve_id: Uuid,
+    pub(crate) origine: String,
+    pub(crate) envoye_le: Option<DateTime<Utc>>,
+    pub(crate) arrivee_le: Option<DateTime<Utc>>,
+    pub(crate) issue: Option<String>,
+    pub(crate) issue_le: Option<DateTime<Utc>>,
+    pub(crate) secours_appel_le: Option<DateTime<Utc>>,
+    pub(crate) secours_arrivee_le: Option<DateTime<Utc>>,
+    pub(crate) situation_id: Option<Uuid>,
+    pub(crate) valide_le: Option<DateTime<Utc>>,
+    pub(crate) annule_le: Option<DateTime<Utc>>,
 }
 
-async fn brut(conn: &mut PgConnection, etab: Uuid, id: Uuid) -> Result<Brut, EntDbError> {
+pub(crate) async fn brut(conn: &mut PgConnection, etab: Uuid, id: Uuid) -> Result<Brut, EntDbError> {
     sqlx::query_as(
         "SELECT eleve_id, origine, envoye_le, arrivee_le, issue, issue_le, secours_appel_le, secours_arrivee_le,
                 situation_id, valide_le, annule_le
@@ -466,7 +466,7 @@ async fn brut(conn: &mut PgConnection, etab: Uuid, id: Uuid) -> Result<Brut, Ent
 }
 
 /// Heure effective (corrections appliquées) d'un champ d'heure.
-async fn heure_effective(conn: &mut PgConnection, etab: Uuid, id: Uuid, champ: &str, origine: Option<DateTime<Utc>>)
+pub(crate) async fn heure_effective(conn: &mut PgConnection, etab: Uuid, id: Uuid, champ: &str, origine: Option<DateTime<Utc>>)
     -> Result<Option<DateTime<Utc>>, EntDbError> {
     let c: Option<DateTime<Utc>> = sqlx::query_scalar(
         "SELECT valeur FROM ent_san_mouvement_correction
@@ -539,7 +539,7 @@ async fn publier_situation(conn: &mut PgConnection, etab: Uuid, eleve_id: Uuid, 
 }
 
 /// Termine (ou annule) la situation publiée à l'appel. Retourne le jour à rafraîchir.
-async fn terminer_situation(conn: &mut PgConnection, etab: Uuid, situation_id: Uuid, fin: Option<DateTime<Utc>>)
+pub(crate) async fn terminer_situation(conn: &mut PgConnection, etab: Uuid, situation_id: Uuid, fin: Option<DateTime<Utc>>)
     -> Result<Option<NaiveDate>, EntDbError> {
     let sql = match fin {
         Some(_) => format!(
@@ -590,7 +590,7 @@ fn numero(n: Option<&str>) -> Result<&'static str, EntDbError> {
 impl PgEnt {
     /// Infirmier ou remplaçante du cercle portant `sante.registre.saisir` (référent PAI exclu : en mode sans
     /// infirmière, il n'existe pas de mouvement d'infirmerie, R-S43).
-    async fn s2_soignant(&self, conn: &mut PgConnection, etab: Uuid, acteur: Uuid, role: &str) -> Result<(), EntDbError> {
+    pub(crate) async fn s2_soignant(&self, conn: &mut PgConnection, etab: Uuid, acteur: Uuid, role: &str) -> Result<(), EntDbError> {
         self.s1_exiger(conn, etab, acteur, role, Action::SanteRegistreSaisir).await?;
         if infirmier_du_cercle(conn, etab, acteur).await? {
             Ok(())
@@ -609,7 +609,7 @@ impl PgEnt {
             .any(|d| actions.iter().any(|a| crate::droits_ctx::accorde(d.action, *a))))
     }
 
-    async fn s2_rafraichir(&self, etab: Uuid, eleve_id: Uuid, jour: Option<NaiveDate>) -> Result<(), EntDbError> {
+    pub(crate) async fn s2_rafraichir(&self, etab: Uuid, eleve_id: Uuid, jour: Option<NaiveDate>) -> Result<(), EntDbError> {
         match jour {
             Some(j) => self.rafraichir_appels_ouverts_eleve(etab, eleve_id, j).await,
             None => Ok(()),

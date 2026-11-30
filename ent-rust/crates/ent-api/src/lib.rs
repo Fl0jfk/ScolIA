@@ -123,6 +123,7 @@ mod eleve_synthese;
 mod sante;
 mod sante_s1;
 mod sante_s2;
+mod sante_s2b;
 pub mod tenant;
 mod ui;
 

@@ -1261,6 +1261,8 @@ pub const REGISTRE: &[ClasseTable] = &[
     // accès rouverts par l'élève majeur.
     t("ent_san_acces", "sante", Portee::Etablissement).perso().sante(),
     t("ent_san_acces_majeur", "sante", Portee::Etablissement).perso().sante(),
+    // Socle 34, lot S2b (6411) : appels à la famille (ajout seul).
+    t("ent_san_appel_famille", "sante", Portee::Etablissement).perso().sante().export(),
     t("ent_san_attestation", "sante", Portee::Etablissement).perso(),
     t("ent_san_cercle_membre", "sante", Portee::Etablissement).perso(),
     // Socle 34, lot S2a (6410) : fermetures de l'infirmerie, registre des mouvements (sans motif ni soin),
@@ -1271,6 +1273,9 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_san_mouvement_mesure", "sante", Portee::Etablissement).perso().sante().export(),
     t("ent_san_niveau", "sante", Portee::Etablissement),
     t("ent_san_niveau_journal", "sante", Portee::Etablissement).perso(),
+    // Socle 34, lot S2b (6411) : présentations refusées et remises contrôlées (ajout seul).
+    t("ent_san_presentation_refusee", "sante", Portee::Etablissement).perso().sante().export(),
+    t("ent_san_remise", "sante", Portee::Etablissement).perso().sante().export(),
     t("ent_sante_protocole", "sante", Portee::Etablissement),
     t("ent_seance_contenu", "evaluations_pedagogie", Portee::Etablissement).perso().export(),
     t("ent_semaine", "evaluations_pedagogie", Portee::Etablissement),
