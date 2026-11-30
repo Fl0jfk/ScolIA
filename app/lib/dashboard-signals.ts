@@ -21,7 +21,7 @@ import { isTripTravelDatePast } from "@/app/lib/travels-trip-helpers";
 import { moduleHref } from "@/app/lib/pillar-module-routes";
 import { canEnterTravelsDetail } from "@/app/lib/accueil-access";
 import { pickExactCurrentWeekSheet } from "@/app/lib/dashboard-week-sheet-active";
-import { parseTimeToMinutes } from "@/app/lib/dashboard-week-sheet-time";
+import { compareStartTimes, parseTimeToMinutes } from "@/app/lib/dashboard-week-sheet-time";
 import type { WeekSheetData, WeekSheetEvent } from "@/app/lib/dashboard-week-sheet-types";
 import { WEEK_DAYS, type WeekDayKey } from "@/app/lib/dashboard-week-sheet-types";
 import { canAccessHseModule, canCreateHseDemand, getHseRoleFlags, type HseRecordLike } from "@/app/lib/demandes-hse-access";
@@ -450,7 +450,7 @@ function buildTodayNewsFromWeekSheet(
 
   const dayEvents = exact.events
     .filter((ev) => ev.day === dayKey)
-    .sort((a, b) => (a.startTime || "").localeCompare(b.startTime || ""));
+    .sort((a, b) => compareStartTimes(a.startTime, b.startTime));
 
   return {
     hasCurrentWeek: true,

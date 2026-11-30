@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { calendarDateKeyParis } from "@/app/lib/domain-planning-dates";
-import { parseTimeToMinutes } from "@/app/lib/dashboard-week-sheet-time";
+import { compareStartTimes, parseTimeToMinutes } from "@/app/lib/dashboard-week-sheet-time";
 import {
   WEEK_DAYS,
   type WeekDayKey,
@@ -49,9 +49,7 @@ function eventTime(ev: WeekSheetEvent): string | null {
 }
 
 function sortEvents(events: WeekSheetEvent[]): WeekSheetEvent[] {
-  return [...events].sort(
-    (a, b) => (parseTimeToMinutes(a.startTime) ?? 9999) - (parseTimeToMinutes(b.startTime) ?? 9999),
-  );
+  return [...events].sort((a, b) => compareStartTimes(a.startTime, b.startTime));
 }
 
 function useIsMobile(): boolean {
