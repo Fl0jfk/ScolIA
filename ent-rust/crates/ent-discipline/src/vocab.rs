@@ -1248,3 +1248,67 @@ liste_fermee! {
         Procedure => "procedure", "Procédure disciplinaire";
     }
 }
+
+// ── Lot D10 : vigilance et pilotage (§13.2, §19.8, §21.4 ; DIS-107, DIS-238 à DIS-241, DIS-259, DIS-264, DIS-286) ──
+
+liste_fermee! {
+    /// Indicateur compté par une règle de vigilance (§13.2). Aucune règle ne lit les notes ni les moyennes (§32 n° 7).
+    IndicateurVigilance {
+        Punitions => "punitions", "Punitions";
+        ExclusionsCours => "exclusions_cours", "Exclusions de cours";
+        ObservationsNegatives => "observations_negatives", "Observations négatives";
+        RetenuesManquees => "retenues_manquees", "Retenues manquées";
+        Incidents => "incidents", "Incidents (auteur présumé)";
+    }
+}
+
+liste_fermee! {
+    /// Réglage d'ensemble des règles de vigilance, à trois positions (S-1310 à S-1313, comme 21 S-118).
+    SensibiliteVigilance {
+        Basse => "basse", "Basse";
+        Normale => "normale", "Normale";
+        Haute => "haute", "Haute";
+    }
+}
+
+liste_fermee! {
+    /// État d'une alerte de vigilance (DIS-238) : jamais visible de la famille ni de l'élève (R-DS14).
+    EtatAlerteVigilance {
+        Ouverte => "ouverte", "Ouverte";
+        PriseEnCharge => "prise_en_charge", "Prise en charge";
+        Close => "close", "Close";
+    }
+}
+
+liste_fermee! {
+    /// Suite donnée à une alerte quand on la clôt : une liste fermée, aucun texte libre sur l'élève.
+    ClotureAlerte {
+        EntretienEleve => "entretien_eleve", "Entretien avec l'élève";
+        ContactFamille => "contact_famille", "Contact avec la famille";
+        SuiviEducatif => "suivi_educatif", "Suivi éducatif ouvert ou en cours";
+        MesureEducative => "mesure_educative", "Mesure éducative";
+        DejaConnu => "deja_connu", "Situation déjà connue et suivie";
+        SansSuite => "sans_suite", "Sans suite";
+    }
+}
+
+liste_fermee! {
+    /// Destinataire d'un signalement externe tracé (DIS-286, RG-17) : ScolIA n'envoie rien, il garde la trace.
+    DestinataireExterne {
+        FaitsEtablissement => "faits_etablissement", "Faits établissement (autorité académique)";
+        Procureur => "procureur", "Procureur de la République";
+        InformationPreoccupante => "information_preoccupante", "Information préoccupante (CRIP)";
+        Police => "police", "Police ou gendarmerie";
+        EquipeMobileSecurite => "equipe_mobile_securite", "Équipe mobile de sécurité";
+        RetraitContenu => "retrait_contenu", "Demande de retrait d'un contenu en ligne";
+    }
+}
+
+liste_fermee! {
+    /// Objet d'un signalement externe : un incident, une situation de harcèlement, ou aucun (fait hors dossier).
+    ObjetSignalementExterne {
+        Incident => "incident", "Incident";
+        Situation => "situation", "Situation de harcèlement";
+        Aucun => "aucun", "Sans objet dans ScolIA";
+    }
+}

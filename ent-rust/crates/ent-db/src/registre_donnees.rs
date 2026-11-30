@@ -599,6 +599,8 @@ pub const REGISTRE: &[ClasseTable] = &[
     // (la seule implication de l'élève, jamais les faits internes d'un incident qui en cite d'autres) attend l'avis du
     // DPO (§30.4) : hors export d'ici là.
     t("ent_dis_accueil_exclusion", "vie_scolaire", Portee::Etablissement).perso(),
+    t("ent_dis_alerte", "vie_scolaire", Portee::Etablissement).perso(),
+    t("ent_dis_alerte_fait", "vie_scolaire", Portee::Etablissement).perso(),
     t("ent_dis_alternative", "vie_scolaire", Portee::Etablissement).perso(),
     t("ent_dis_archive_texte", "vie_scolaire", Portee::Etablissement).perso(),
     t("ent_dis_audition", "vie_scolaire", Portee::Etablissement).perso(),
@@ -617,6 +619,7 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_dis_demande_effacement", "vie_scolaire", Portee::Etablissement).perso(),
     t("ent_dis_demande_saisine", "vie_scolaire", Portee::Etablissement).perso(),
     t("ent_dis_effacement", "vie_scolaire", Portee::Etablissement).perso(),
+    t("ent_dis_eleve_suivi_adulte", "vie_scolaire", Portee::Etablissement).perso(),
     t("ent_dis_eloignement", "vie_scolaire", Portee::Etablissement).perso(),
     t("ent_dis_etat_attendu", "vie_scolaire", Portee::Etablissement).perso(),
     t("ent_dis_exclusion_cours", "vie_scolaire", Portee::Etablissement).perso(),
@@ -657,6 +660,7 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_dis_seance_procedure", "vie_scolaire", Portee::Etablissement).perso(),
     t("ent_dis_seance_siege", "vie_scolaire", Portee::Etablissement).perso(),
     t("ent_dis_signalement", "vie_scolaire", Portee::Etablissement).perso(),
+    t("ent_dis_signalement_externe", "vie_scolaire", Portee::Etablissement).perso(),
     t("ent_dis_situation", "vie_scolaire", Portee::Etablissement).perso(),
     t("ent_dis_situation_etape", "vie_scolaire", Portee::Etablissement).perso(),
     t("ent_dis_situation_lien", "vie_scolaire", Portee::Etablissement).perso(),
@@ -672,6 +676,7 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_dis_sursis_revocation", "vie_scolaire", Portee::Etablissement).perso(),
     t("ent_dis_suspension_acces", "vie_scolaire", Portee::Etablissement).perso(),
     t("ent_dis_texte_famille", "vie_scolaire", Portee::Etablissement).perso(),
+    t("ent_dis_vigilance_regle", "vie_scolaire", Portee::Etablissement),
     t("ent_dispense_vs", "assiduite", Portee::Etablissement).perso().sante().export(),
     t("ent_disponibilite", "emploi_du_temps_structure", Portee::Etablissement),
     t("ent_doc_a_signer", "dossier_eleve", Portee::Etablissement).perso().export(),

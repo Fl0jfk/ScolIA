@@ -246,6 +246,12 @@ pub const PROTECTION_POSEE: &str = "discipline.protection_posee";
 pub const SITUATION_TRANSMISE: &str = "discipline.situation_transmise";
 /// Situation close.
 pub const SITUATION_CLOSE: &str = "discipline.situation_close";
+/// Lot D10 : alerte de vigilance constatée (avis interne au référent, jamais à la famille ; R-DS14).
+pub const VIGILANCE_ALERTE: &str = "discipline.vigilance_alerte";
+/// Alerte de vigilance close.
+pub const VIGILANCE_ALERTE_CLOSE: &str = "discipline.vigilance_alerte_close";
+/// Signalement externe tracé (Faits établissement, procureur…) : ScolIA n'envoie rien.
+pub const SIGNALEMENT_EXTERNE: &str = "discipline.signalement_externe";
 
 /// Événements de l'ancienne génération S2-4 (`vs.*`), désormais consommés par la chronologie (DV-21).
 pub mod vs {
@@ -328,7 +334,8 @@ mod tests {
                   COMMISSION_PROPOSEE, COMMISSION_SAISIE, COMMISSION_PLANIFIEE, COMMISSION_INVITATION,
                   COMMISSION_CAS_EXAMINE, COMMISSION_TENUE, ANCIEN_DOSSIER_REQUALIFIE,
                   SITUATION_SIGNALEE, SITUATION_OUVERTE, SITUATION_ETAPE, SITUATION_FAITS_ETABLIS, ELOIGNEMENT_POSE,
-                  ELOIGNEMENT_LEVE, PROTECTION_POSEE, SITUATION_TRANSMISE, SITUATION_CLOSE] {
+                  ELOIGNEMENT_LEVE, PROTECTION_POSEE, SITUATION_TRANSMISE, SITUATION_CLOSE, VIGILANCE_ALERTE,
+                  VIGILANCE_ALERTE_CLOSE, SIGNALEMENT_EXTERNE] {
             assert_eq!(titre_chronologie(t), None, "{t}");
         }
         assert!(titre_chronologie(SANCTION_REFORMEE).is_some());

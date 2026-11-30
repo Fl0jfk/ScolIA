@@ -21,6 +21,7 @@ pub mod projections;
 pub mod procedures;
 pub mod punitions;
 pub mod regles;
+pub mod vigilance;
 pub mod vocab;
 
 pub use contenu::{controler, exiger_texte_famille, Alerte, NomProtege};
@@ -42,4 +43,6 @@ pub use vocab::{
     OrigineMesure, QualiteCommission, VisibiliteSuivi, MotifLectureConfidentielle, SignataireEngagement,
     CadreSignalement, DestinataireTransmission, EtapeSituation, EtatSignalement, EtatSituation, IssueSituation,
     LienSituation, NatureSituation, PorteeEloignement, RoleSituation, SourceSignalement, TypeProtection,
+    ClotureAlerte, DestinataireExterne, EtatAlerteVigilance, IndicateurVigilance, ObjetSignalementExterne,
+    SensibiliteVigilance,
 };

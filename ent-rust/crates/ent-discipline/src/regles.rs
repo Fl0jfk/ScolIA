@@ -191,6 +191,11 @@ pub enum Refus {
     PasUnAuteur,
     NonInformationNonMotivee,
     ReferentRequis,
+    // Lot D10
+    VigilanceHorsBornes,
+    AlerteClose,
+    SuiviEleveTropLong,
+    SuiviEleveDejaEnCours,
 }
 
 impl Refus {
@@ -344,6 +349,10 @@ impl Refus {
             Self::PasUnAuteur => "cet élève n'est pas auteur présumé dans la situation",
             Self::NonInformationNonMotivee => "ne pas informer la famille exige un motif de la direction",
             Self::ReferentRequis => "une situation garde au moins un référent",
+            Self::VigilanceHorsBornes => "une règle de vigilance compte de 2 à 20 faits sur 7 à 120 jours",
+            Self::AlerteClose => "cette alerte est close",
+            Self::SuiviEleveTropLong => "on suit un élève 90 jours au plus",
+            Self::SuiviEleveDejaEnCours => "vous suivez déjà cet élève",
         }
     }
 }
