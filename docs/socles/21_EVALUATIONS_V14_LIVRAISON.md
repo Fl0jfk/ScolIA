@@ -81,7 +81,41 @@ magasin (`Fichiers::Objet`). Compte RLS de `tests_rls.rs` : + 6.
 - Tests unitaires : INE lu dans le nom du fichier, CSV échappé.
 - `ent-api/tests/separation.rs` : les 13 routes `/eva/v14/*` refusent la famille et l'élève là où il le faut.
 
-## 6. Livraison
+## 6. Contre-revue (2026-11-28) : constats et sort
+
+Contre-revue : `revues/21_V14_COHABITATION_CONTRE_REVUE.md` (dossier partagé du projet). Correctifs : commit `0dd319ced`.
+Tests : `ent-db/src/tests_evaluations_v14.rs`.
+
+| Constat | Sort |
+|---|---|
+| E1 — la lecture (liste, PDF, coffre) ne relisait pas l'interdiction de communication | **Corrigé** (C1, C2) : un parent lit le bulletin du logiciel tiers sous `lien_communicant` avec « voir les notes » (`v14_peut_lire`) ; le coffre applique la même règle aux documents `BULLETIN_TIERS_*` (`service.rs`, `actor_can_read_document`). Test `interdiction_suspension_et_fin_de_lien_ferment_la_lecture`. Les bulletins ScolIA (V0) gardaient le même trou au coffre : fermé par la PR 188 (V15, C1 de sa contre-revue) |
+| E2 — un seul exemplaire par élève, alors que la conception prévoit un exemplaire par destinataire | **Décision à prendre** ; défaut prudent ci-dessous (édition sans adresse) |
+| M1 — élève majeur : aucune règle | **Décision à prendre** ; comportement inchangé (ci-dessous) |
+| M2 — « retrait » de l'autorité parentale indiscernable de « sans exercice » | **Décision à prendre** ; limite écrite ci-dessous |
+| M3 — un INE suffisait même quand l'identité annoncée le contredit | **Corrigé** (C4) : le fichier reste « à rapprocher ». Test `ine_contredit_par_l_identite_reste_a_rapprocher` |
+| M4 — fusion de fiches | **Corrigé en partie** (C5) : pas de distribution sur une fiche absorbée, liste par `eva_fiches_de_l_eleve`, raison corrigée dans `fusion.rs`. Test `fusion_fiche_absorbee_non_distribuee_et_liste_suit_la_fusion`. Point 3 (remplacement d'une version entre fiches fusionnées) : **décision**, non fait |
+| M5 — tests manquants | **En partie** : interdiction, lien suspendu, lien clos, INE contredit, fusion ajoutés. Restent : élève majeur (suit M1), homonymes, élève non scolarisé pendant la période, export avec absences et retards réels |
+| F7, F8 | Corrigés (C9 : famille et élève refusés avant le décodage du dépôt ; test HTTP `separation.rs`) |
+| F1 à F6 (reste) | Non traités (faibles ; F6 demande une décision) |
+
+**E2, défaut prudent (D-069), à confirmer par Florian.** Tant que le fichier n'est pas rattaché à un responsable
+destinataire, le secrétariat dépose l'édition **sans bloc d'adresse** du logiciel tiers (une édition « avec adresse »
+rendrait l'adresse d'un parent, même protégée, lisible de l'autre parent). Consigne à reporter dans l'écran de dépôt.
+Le contrôle avant distribution compte déjà les remplacements (`RapportDistributionDto`) : un second exemplaire du même
+bulletin déposé après le premier se voit comme un remplacement, à vérifier avant de distribuer. L'alternative conforme
+à la conception (un exemplaire par destinataire, colonne `destinataire_personne_id` dans 701 tant qu'elle n'est pas
+versée) reste à décider avant le premier bulletin du pilote.
+
+**M1, élève majeur.** Le lot ne lit pas la majorité : les parents d'un élève majeur restent lecteurs et destinataires
+tant que « voir les notes » est coché sur leur lien, ce qui suit le socle 4 (Q-A7, maintien jusqu'à la réponse de
+l'élève). Le cahier de textes coupe au contraire l'accès des responsables à la majorité : l'alignement est à décider.
+
+**M2, retrait de l'autorité parentale.** Le lien ne porte qu'un booléen `autorite_parentale` : un parent à qui le juge a
+retiré l'autorité reçoit le bulletin si son lien garde « voir les notes ». La protection repose sur la saisie (décocher
+« voir les notes », ou poser une interdiction de communication, désormais relue à la lecture). Lister au contrôle les
+liens `NOT autorite_parentale AND peut_voir_notes` change le DTO du rapport : à décider.
+
+## 7. Livraison
 
 Voir la PR brouillon vers `ENT` (contre-revue à faire avant versement, migration 701 à inscrire dans
 `migrations_versees.txt` au versement).
