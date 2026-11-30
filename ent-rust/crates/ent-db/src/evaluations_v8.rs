@@ -230,7 +230,9 @@ async fn eleves_classe_tx(tx: &mut TenantTx<'_>, etab: Uuid, cp: &ClassePeriode)
         .map_err(db)
 }
 
-/// Évaluations ouvertes de la période qui concernent au moins un élève de la classe, avec leurs cases vides.
+/// Évaluations ouvertes de la période qui concernent au moins un élève de la classe, avec leurs cases vides, et si leur
+/// public compte des élèves d'une autre classe encore ouverte (contre-revue V8, E1 : la publication est par évaluation,
+/// l'arrêt par classe ; une évaluation partagée n'est publiée qu'à l'arrêt de la dernière classe de son public).
 async fn evaluations_classe_tx(
     tx: &mut TenantTx<'_>,
     etab: Uuid,
@@ -239,7 +241,10 @@ async fn evaluations_classe_tx(
     let lignes = sqlx::query(
         "SELECT e.id, e.cours_id, e.titre, e.date_eval, (e.publiee_le IS NULL) AS a_publier,
                 (e.retiree_le IS NOT NULL) AS retiree, e.en_cours_de_correction,
-                count(*) AS concernes, count(*) FILTER (WHERE r.id IS NULL) AS cases_vides
+                count(*) AS concernes, count(*) FILTER (WHERE r.id IS NULL) AS cases_vides,
+                EXISTS (SELECT 1 FROM eva_grille_eleves(e.etablissement_id, e.id) g2
+                         WHERE g2.classe_id IS NOT NULL AND g2.classe_id <> $3
+                           AND COALESCE(g2.etat, 'ouverte') = 'ouverte') AS attend_autres_classes
            FROM eva_evaluation e
           CROSS JOIN LATERAL eva_grille_eleves(e.etablissement_id, e.id) g
            LEFT JOIN eva_resultat r ON r.etablissement_id = e.etablissement_id AND r.evaluation_id = e.id
@@ -270,6 +275,7 @@ async fn evaluations_classe_tx(
                 en_cours_de_correction: l.try_get("en_cours_de_correction")?,
                 concernes: l.try_get("concernes")?,
                 cases_vides: l.try_get("cases_vides")?,
+                attend_autres_classes: l.try_get("attend_autres_classes")?,
             })
         })
         .collect::<Result<_, sqlx::Error>>()
@@ -480,7 +486,10 @@ async fn finaliser_arret_tx(
 ) -> Result<(i64, i32, String), EntDbError> {
     let evaluations = evaluations_classe_tx(tx, etab, cp).await?;
     let mut publiees = 0i64;
-    for e in evaluations.iter().filter(|e| e.a_publier) {
+    // Contre-revue V8, E1 (défaut prudent, D-069) : une évaluation dont le public compte une autre classe encore
+    // ouverte n'est pas publiée par cet arrêt : ses familles la verraient avant la date d'arrêt de leur classe (R-V7).
+    // Elle le sera à l'arrêt de la dernière classe de son public. L'instantané de cette classe la compte déjà.
+    for e in evaluations.iter().filter(|e| e.a_publier && !e.attend_autres_classes) {
         let auteur: Option<Uuid> = sqlx::query_scalar(
             "SELECT cree_par FROM eva_evaluation WHERE etablissement_id = $1 AND id = $2 AND publiee_le IS NULL FOR UPDATE",
         )
@@ -1119,6 +1128,12 @@ impl PgEnt {
                 "{en_correction} évaluation(s) « en cours de correction » seront publiées à l'arrêt, telles quelles."
             ));
         }
+        let partagees = evaluations.iter().filter(|e| e.a_publier && e.attend_autres_classes).count();
+        if partagees > 0 {
+            avertissements.push(format!(
+                "{partagees} évaluation(s) partagée(s) avec une classe encore ouverte ne seront publiées qu'à l'arrêt de la dernière classe de leur public ; elles comptent déjà dans les moyennes de cette classe."
+            ));
+        }
         if rang(&cp.etat) > 0 {
             avertissements.push("Cette classe est déjà arrêtée.".to_string());
         }
@@ -1128,7 +1143,7 @@ impl PgEnt {
             etat: cp.etat.clone(),
             date_arret: cp.date_arret,
             eleves: eleves.len() as i64,
-            a_publier: evaluations.iter().filter(|e| e.a_publier).count() as i64,
+            a_publier: evaluations.iter().filter(|e| e.a_publier && !e.attend_autres_classes).count() as i64,
             cases_vides: evaluations.iter().map(|e| e.cases_vides).sum(),
             evaluations,
             avertissements,
@@ -1276,6 +1291,14 @@ impl PgEnt {
             let cp = classe_periode_tx(&mut tx, etab, periode, c, true).await?;
             if rang(&cp.etat) <= rang(vers) {
                 return Err(conflit("une des classes n'est pas plus avancée que l'état demandé : rien n'a été rouvert"));
+            }
+            // Contre-revue V8, M3 (défaut prudent, D-069) : l'échéance ramène la classe à « notes arrêtées », jamais à
+            // « conseil tenu » ou « close » ; rouvrir depuis ces états rendrait la période corrigeable sans bulletin
+            // rectificatif (§9.3). Refusé tant que le socle 23 (bulletin v2) n'existe pas.
+            if rang(&cp.etat) >= rang("conseil_tenu") {
+                return Err(conflit(
+                    "une classe dont le conseil est tenu ou la période close ne se rouvre pas (bulletin rectificatif à venir, socle 23) : rien n'a été rouvert",
+                ));
             }
             refermer_reouverture_tx(&mut tx, etab, &cp, "geste").await?;
             changer_etat_tx(&mut tx, etab, &cp, vers, "geste", Some(acteur), &motif).await?;

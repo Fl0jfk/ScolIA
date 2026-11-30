@@ -77,8 +77,10 @@ La migration est additive et rejouable. Elle a été insérée en fin de `MIGRAT
    - Le pilotage de la saisie est ouvert au personnel de direction et au professeur principal de la classe.
    - Une demande de correction est faite par le professeur du cours.
 2. À l'arrêt, **toutes** les évaluations non publiées sont publiées, y compris celles qui ont été retirées ou qui sont en cours de correction. Ce choix suit la lettre de R-V9 et évite un trou dans le bulletin.
+   **Sauf une évaluation partagée avec une autre classe encore ouverte** (contre-revue E1, défaut prudent) : la publication est par évaluation, l'arrêt par classe ; publier à l'arrêt de la 4ᵉ A montrerait aux familles de la 4ᵉ D des notes avant leur date d'arrêt (R-V7). Une telle évaluation n'est publiée qu'à l'arrêt de la **dernière** classe de son public (geste, arrêt automatique ou fin de réouverture, par l'étape 2 du passage). L'aperçu le dit (avertissement, champ `attend_autres_classes`) et ne la compte pas dans « à publier ». Écart assumé : l'instantané et le bulletin de la 4ᵉ A comptent déjà cette évaluation, que le relevé de ses familles ne montre qu'à l'arrêt de la 4ᵉ D. Une publication par (évaluation, classe) demanderait une migration et la relecture des lecteurs famille : à décider.
 3. Une demande de correction ne porte que sur un **résultat existant** : on ne crée pas de case à partir d'une demande.
-4. La réouverture dure **30 jours au plus**, ce qui empêche une classe de rester ouverte indéfiniment.
+4. La réouverture dure **30 jours au plus**, ce qui empêche une classe de rester ouverte indéfiniment (par `/eva/v8` seulement : voir M4 ci-dessous).
+   Elle est **refusée depuis « conseil tenu » et « close »** (contre-revue M3, défaut prudent) : l'échéance ramène la classe à « notes arrêtées », jamais à l'état d'avant, et la période close redeviendrait corrigeable sans bulletin rectificatif (§9.3). À rouvrir quand le socle 23 (bulletin v2) existera.
 5. Les seuils signalés dans l'effet d'une correction sont 8, 10, 12, 14 et 16 (/20). Ils ne sont pas paramétrables dans ce lot.
 6. La clôture automatique des appréciations suit le réglage `arret_auto` de la période : pas de réglage distinct.
 7. La 3ᵉ est détectée par le code ou le libellé du niveau (motif `3e`/`3ème`/`troisième`). La moyenne annuelle d'un enseignement est présente dès qu'une période en a une. Le contrôle exclut les options facultatives, les dispositifs et l'accompagnement.
@@ -88,15 +90,33 @@ La migration est additive et rejouable. Elle a été insérée en fin de `MIGRAT
 
 ## Tests
 
-- 6 scénarios en base (`ent-db/src/tests_evaluations_v8.rs`) :
+- 8 scénarios en base (`ent-db/src/tests_evaluations_v8.rs`) :
   - arrêt, publication, instantané, correction directe et réouverture ;
   - demandes de correction, effet et décision ;
   - pilotage, relances, rappels, rattrapage et clôture automatique ;
   - contrôle de 3ᵉ bloquant la clôture ;
   - corrections sous verrou de la classe (deux corrections simultanées ; correction refusée après une clôture concurrente) ;
-  - passage quotidien qui revérifie sous verrou (classe rouverte entre la lecture et le verrou).
+  - passage quotidien qui revérifie sous verrou (classe rouverte entre la lecture et le verrou) ;
+  - évaluation partagée entre deux classes publiée à l'arrêt de la dernière (`e1_evaluation_partagee_publiee_a_l_arret_de_la_derniere_classe`) ;
+  - pas de réouverture depuis « conseil tenu » (`m3_pas_de_reouverture_depuis_le_conseil_tenu`).
 - 5 tests unitaires : message de relance, seuils franchis, écarts entre versions, stabilité de l'empreinte et fenêtre de correction.
 - Séparation : les 22 points sont refusés (403) aux parents (dont un autre foyer et un parent sans droits) et aux élèves.
+
+## Contre-revue (2026-11-28) : constats et sort
+
+Contre-revue : `revues/21_V8_FIN_PERIODE_CONTRE_REVUE.md` (dossier partagé du projet). Correctifs : commit `70268f7bf`,
+puis E1 et M3 (vérification des correctifs, 2026-11-30).
+
+| Constat | Sort |
+|---|---|
+| E1 — l'arrêt d'une classe publiait l'évaluation entière, familles des autres classes comprises | **Corrigé, défaut prudent (D-069)** : décision 2 ; test `e1_evaluation_partagee_publiee_a_l_arret_de_la_derniere_classe` |
+| M1 — corrections décidées sur un état non verrouillé, ordre des verrous qui interbloque | **Corrigé** : `FOR UPDATE` de la classe avant l'écriture, fenêtre décidée sur cet état. Test `correction_decidee_sous_verrou_de_la_classe` |
+| M2 — passage quotidien : listes lues avant les verrous, tout l'établissement en une transaction | **Corrigé en partie** : chaque classe revérifiée sous son verrou et traitée dans un point de sauvegarde (un échec compté sans annuler les autres). Test `passage_reverifie_sous_verrou`. Reste : une seule transaction, verrous tenus jusqu'à la fin (une transaction par classe : à acter) |
+| M3 — réouverture depuis « conseil tenu » ou « close » sans retour à cet état | **Corrigé, défaut prudent (D-069)** : refusée (décision 4). Test `m3_pas_de_reouverture_depuis_le_conseil_tenu` |
+| M4 — l'ancienne route de statut rouvre toutes les classes sans durée ni journal V8 | **Décision à prendre** (refuser le recul dans `changer_statut_periode_for_actor`, ou y créer la ligne `eva_reouverture` avec une échéance) ; non traité : la route est celle de l'écran actuel |
+| M5 — instantané reversionné par les seules routes V8, et pas dans la classe de l'élève qui a changé de classe | Point 1 : livraison corrigée (§ instantanés, l'indicateur « à jour » signale) ; reversion depuis la saisie : à acter. Point 2 (classe « propriétaire ») : **décision**, non traité |
+| M6 — appréciations figées lues dans une table qu'aucun code n'écrit | **Documenté** (§ instantanés) ; lié à la bascule des lecteurs de V6 (décision) |
+| Autres faibles | Non traités (F7 : assertion d'ajout seul, correctif sûr n° 3, non vérifié ici) |
 
 ## Ce qui reste (non fait)
 

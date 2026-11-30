@@ -654,3 +654,73 @@ async fn passage_reverifie_sous_verrou() {
 fn relance_a_tous() -> RelancerBody {
     RelancerBody { professeurs: vec![], message: None }
 }
+
+async fn publiee(ent: &PgEnt, ev: Uuid) -> bool {
+    sqlx::query_scalar("SELECT publiee_le IS NOT NULL FROM eva_evaluation WHERE id = $1")
+        .bind(ev)
+        .fetch_one(ent.pool_verif())
+        .await
+        .unwrap()
+}
+
+/// Contre-revue V8, E1 : une évaluation dont le public réunit deux classes (élève de D inclus dans le cours de A) n'est
+/// pas publiée par l'arrêt de A, D étant encore ouverte ; l'aperçu le dit ; l'arrêt de D, dernière classe, la publie.
+#[tokio::test]
+async fn e1_evaluation_partagee_publiee_a_l_arret_de_la_derniere_classe() {
+    let Some((ent, cast)) = labo().await else { return };
+    let w = monde_v1(&ent, &cast).await;
+    let inclus = w.eleves_d[0];
+    sqlx::query(
+        "INSERT INTO ent_cours_membre (id, etablissement_id, cours_id, eleve_id, nature, motif_code, du)
+         VALUES ($1, $2, $3, $4, 'inclusion', 'ulis', '2031-09-01')",
+    )
+    .bind(Uuid::new_v4())
+    .bind(w.etab)
+    .bind(w.cours_maths)
+    .bind(inclus)
+    .execute(ent.pool_verif())
+    .await
+    .unwrap();
+    let partagee = creer(&ent, &w, w.prof, w.cours_maths, "Contrôle partagé", d(2031, 10, 10)).await;
+    saisir(&ent, &w, jour(), partagee, w.eleves_a[0], "12").await;
+    saisir(&ent, &w, jour(), partagee, inclus, "9").await;
+    // (Une évaluation propre à une classe reste publiée par l'arrêt de sa classe : premier scénario du fichier.)
+
+    let ap = ent.eva_v8_apercu_arret_for_actor(w.etab, w.direction, DIR, jour(), w.t1, w.classe_a).await.unwrap();
+    let ligne = ap.evaluations.iter().find(|e| e.evaluation_id == partagee).unwrap();
+    assert!(ligne.a_publier && ligne.attend_autres_classes, "{ap:?}");
+    assert!(ap.avertissements.iter().any(|a| a.contains("partagée")), "{ap:?}");
+
+    let g = arreter(&ent, &w, jour()).await;
+    assert!(!publiee(&ent, partagee).await, "les familles de D ne voient pas la note avant l'arrêt de D : {g:?}");
+    let g = ent
+        .eva_v8_arreter_for_actor(w.etab, w.direction, DIR, a_midi(jour()), w.t1, &ArreterBody { classes: vec![w.classe_d] })
+        .await
+        .unwrap();
+    assert!(publiee(&ent, partagee).await, "dernière classe arrêtée : publication (R-V9) : {g:?}");
+    assert_eq!(g[0].publiees, 1, "{g:?}");
+}
+
+/// Contre-revue V8, M3 : une classe au « conseil tenu » ne se rouvre pas par V8 (l'échéance ne saurait y revenir) ;
+/// depuis « appréciations closes », oui.
+#[tokio::test]
+async fn m3_pas_de_reouverture_depuis_le_conseil_tenu() {
+    let Some((ent, cast)) = labo().await else { return };
+    let w = monde_v1(&ent, &cast).await;
+    for classe in [w.classe_a, w.classe_d] {
+        for cible in ["notes_arretees", "appreciations_closes"] {
+            ent.eva_v1_changer_etat_periode_for_actor(w.etab, w.direction, DIR, w.t1, classe, cible, None, None).await.unwrap();
+        }
+    }
+    ent.eva_v1_changer_etat_periode_for_actor(w.etab, w.direction, DIR, w.t1, w.classe_a, "conseil_tenu", None, None).await.unwrap();
+    let corps = |classe: Uuid| RouvrirBody {
+        classes: vec![classe],
+        motif: "copies retrouvées au CDI".into(),
+        jusqu_au: jour() + chrono::Duration::days(3),
+        vers: None,
+    };
+    est_conflit(ent.eva_v8_rouvrir_for_actor(w.etab, w.direction, DIR, jour(), w.t1, &corps(w.classe_a)).await);
+    assert_eq!(etat_classe(&ent, &w, w.t1).await, "conseil_tenu");
+    let ro = ent.eva_v8_rouvrir_for_actor(w.etab, w.direction, DIR, jour(), w.t1, &corps(w.classe_d)).await.unwrap();
+    assert_eq!(ro[0].etat_avant, "appreciations_closes");
+}
