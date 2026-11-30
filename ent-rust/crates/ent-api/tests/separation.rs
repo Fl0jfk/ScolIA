@@ -2071,27 +2071,15 @@ fn specs_domaine_annuaire_et_vie_scolaire_famille() -> Vec<Spec> {
             // Un parent doit avoir le drapeau « vie scolaire » (Narcissa, Molly : non).
             // RP1-07 : la comptabilité ne lit plus le journal de vie scolaire (ni liée, ni non liée).
             lire("journal", "/eleves/{eleve}/journal", &[Admin, Direction, Administratif, Cpe, Prof, Infirmiere, Psy, Parent, Eleve], &[Admin, Direction, Administratif, Cpe, Infirmiere, Psy]),
-            // Socle 13 D0 (DV-10) : solde de points gelé, réservé à `discipline.commission.gerer`
-            // (admin, direction, CPE) ; ni secrétariat ni famille.
-            Spec { b: Attendu::RefuseOuIndistinct, ..lire("points-vs", "/eleves/{eleve}/points-vs",
-                &[Admin, Direction, Cpe],
-                &[Admin, Direction, Cpe]) },
+            // Socle 13 D14 : `/eleves/{eleve}/points-vs` (solde gelé de D0) est retiré avec l'ancienne génération.
     ]
 }
 
 #[test]
 fn domaine_annuaire_et_vie_scolaire_famille() {
-    jouer("annuaire / absent / journal / points VS", &specs_domaine_annuaire_et_vie_scolaire_famille());
+    jouer("annuaire / absent / journal", &specs_domaine_annuaire_et_vie_scolaire_famille());
 }
 
-
-#[test]
-fn l2_points_vs_exige_le_drapeau_vie_scolaire() {
-    let Some(_) = monde() else { return };
-    // Narcissa (Draco) et Molly (Ginny) n'ont pas peut_voir_vs : refus attendu.
-    let e = essai_famille_refusee("/eleves/{eleve}/points-vs", Cible::Liee, &[ParentAutreFoyer, ParentSansDrapeaux]);
-    assert!(e.is_empty(), "{}", e.join("\n"));
-}
 
 // ───────────────────────── Identité élève par niveau ─────────────────────────
 
