@@ -499,6 +499,42 @@ async fn revisions_demande_reponse_retrait_avis_et_garde() {
         .execute(ent.pool_verif())
         .await;
     assert!(e.is_err(), "une réponse porte son auteur et sa date");
+
+    // Contre-revue M3 : l'autre professeur, désormais ASSISTANT du cours (lecture sans saisie), lit la demande encore
+    // ouverte de l'autre parent (d3) mais n'y répond pas ; le professeur du cours, lui, répond.
+    let agent: Option<Uuid> = sqlx::query_scalar(
+        "SELECT ag.id FROM ent_agent ag JOIN ent_personne pe ON pe.id = ag.personne_id AND pe.etablissement_id = ag.etablissement_id
+          WHERE ag.etablissement_id = $1 AND pe.user_id = $2 AND ag.fusionne_dans_agent_id IS NULL LIMIT 1",
+    )
+    .bind(w.etab)
+    .bind(autre_prof)
+    .fetch_optional(ent.pool_verif())
+    .await
+    .unwrap();
+    if let Some(agent) = agent {
+        sqlx::query(
+            "INSERT INTO ent_service_intervenant (id, etablissement_id, service_id, agent_id, nature, du, saisie, origine)
+             SELECT $1, $2, s.id, $3, 'assistant', '2031-09-01', false, 'saisie'
+               FROM ent_service_enseignement s WHERE s.etablissement_id = $2 AND s.cours_id = $4",
+        )
+        .bind(Uuid::new_v4())
+        .bind(w.etab)
+        .bind(agent)
+        .bind(w.cours_maths)
+        .execute(ent.pool_verif())
+        .await
+        .unwrap();
+        assert!(
+            ent.eva_v7_revisions_personnel_for_actor(w.etab, autre_prof, PROF, jour(), true)
+                .await
+                .unwrap()
+                .iter()
+                .any(|x| x.id == d3.id),
+            "l'assistant lit la liste"
+        );
+        est_interdit(ent.eva_v7_repondre_revision_for_actor(w.etab, autre_prof, PROF, jour(), d3.id, &rep).await);
+        ent.eva_v7_repondre_revision_for_actor(w.etab, w.prof, PROF, jour(), d3.id, &rep).await.unwrap();
+    }
 }
 
 /// EVA-162 à EVA-164, EVA-270 : à venir (annoncées non publiées, rattrapages, dispenses sans motif), projet d'évaluation,
