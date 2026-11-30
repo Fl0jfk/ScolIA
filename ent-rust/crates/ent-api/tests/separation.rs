@@ -484,8 +484,8 @@ fn specs_domaine_eleve_dossier() -> Vec<Spec> {
                 "/eleves/{eleve}/modalites/00000000-0000-0000-0000-000000000001/terminer", Some(r#"{"au":"{jour}"}"#)),
             lire("carnet", "/eleves/{eleve}/carnet",
                 &[Admin, Direction, Administratif, Cpe, Prof, Parent, Eleve], GESTION_HORS_PROF),
-            Spec { non_liee_vide: FAMILLE, ..lire("incidents", "/eleves/{eleve}/incidents", TOUS, STAFF) },
-            Spec { non_liee_vide: FAMILLE, ..lire("sanctions", "/eleves/{eleve}/sanctions", TOUS, STAFF) },
+            // Socle 13 D14 : `/eleves/{eleve}/incidents` et `/sanctions` (ancienne génération) sont retirés ; la
+            // discipline D1 à D13 a ses propres bancs de séparation.
             // Socle 4 (lot A0) : ajout d'un responsable (commande unique), lien vers une personne
             // existante, liens en attente de confirmation. Jamais d'écriture sur l'élève d'un autre
             // établissement ; la liste « mes liens en attente » ne contient que ceux de l'appelant.

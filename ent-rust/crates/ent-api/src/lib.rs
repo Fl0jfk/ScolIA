@@ -3710,18 +3710,16 @@ mod tests {
 
         // journal : parent sans peut_voir_vs refusé ; avec, servi. Le solde de points
         // (`/points-vs`, socle 13 D0) est retiré par D14 avec l'ancienne génération.
-        for chemin in ["journal"] {
-            assert_eq!(
-                statut(get_bearer(
-                    &format!("/eleves/{}/{chemin}", cast.eleve_tom_id),
-                    &cast.parent_tom.token
-                ))
-                .await
-                .status(),
-                StatusCode::FORBIDDEN,
-                "{chemin}"
-            );
-        }
+        assert_eq!(
+            statut(get_bearer(
+                &format!("/eleves/{}/journal", cast.eleve_tom_id),
+                &cast.parent_tom.token
+            ))
+            .await
+            .status(),
+            StatusCode::FORBIDDEN,
+            "journal sans peut_voir_vs"
+        );
         assert_eq!(
             statut(get_bearer(
                 &format!("/eleves/{}/journal", cast.eleve_lea_id),
