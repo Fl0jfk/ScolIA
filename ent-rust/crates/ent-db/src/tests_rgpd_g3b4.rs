@@ -501,3 +501,155 @@ async fn g4b_le_balayage_des_alertes_note_sa_reprise() {
     ent.acces_alertes_evaluer_a(etab, t0).await.unwrap();
     assert_eq!(jusqu(&ent).await, t1);
 }
+
+// ─────────────────── Contre-revue des suites (27_G3B_G4_SUITES_CONTRE_REVUE) : correctifs sûrs ───────────────────
+
+/// M-1 (a) : le total de lignes servi au secrétariat suit le contenu filtré ; l'écart avec la direction ne se lit pas
+/// dans `nb_lignes`.
+#[tokio::test]
+async fn g3b4_cr_total_de_lignes_du_secretariat_suit_le_contenu() {
+    let Some((ent, cast)) = labo().await else {
+        return;
+    };
+    let (etab, dir, adm) = (
+        cast.etablissement_id,
+        cast.direction.user_id,
+        cast.administratif.user_id,
+    );
+    parents_separes(&ent, &cast, true).await;
+    let d = demande(
+        &ent,
+        &cast,
+        "titulaire_autorite",
+        Some(cast.parent_lea.user_id),
+    )
+    .await;
+    let e = ent
+        .droits_extrait_assembler(etab, dir, DIR, d.id, None)
+        .await
+        .unwrap();
+    let lignes = |c: &ContenuExtrait| {
+        c.sections
+            .iter()
+            .flat_map(|s| s.tables.iter())
+            .map(|t| t.lignes.len())
+            .sum::<usize>()
+    };
+    let brut = ent
+        .droits_extrait_lire(etab, dir, DIR, d.id, e[0].id)
+        .await
+        .unwrap();
+    let vu = ent
+        .droits_extrait_lire(etab, adm, ADF, d.id, e[0].id)
+        .await
+        .unwrap();
+    assert!(
+        lignes(&vu) < lignes(&brut),
+        "le jeu retire bien une ligne protégée au secrétariat"
+    );
+    assert_eq!(vu.nb_lignes, lignes(&vu), "le total suit le contenu filtré");
+    assert_eq!(
+        vu.nb_lignes,
+        vu.sections.iter().map(|s| s.lignes).sum::<usize>()
+    );
+}
+
+/// F-2 : l'avis du DPO sur un extrait qui ne lui est pas soumis reçoit la même réponse qu'un extrait inconnu (404).
+#[tokio::test]
+async fn g3b4_cr_avis_du_dpo_sur_un_extrait_non_soumis_introuvable() {
+    let Some((ent, cast)) = labo().await else {
+        return;
+    };
+    let (etab, dir) = (cast.etablissement_id, cast.direction.user_id);
+    let d = demande(
+        &ent,
+        &cast,
+        "titulaire_autorite",
+        Some(cast.parent_lea.user_id),
+    )
+    .await;
+    let dpo = donner_role_dpo(&ent, &cast).await;
+    let e = ent
+        .droits_extrait_assembler(etab, dir, DIR, d.id, None)
+        .await
+        .unwrap();
+    let err = ent
+        .droits_extrait_avis_dpo(
+            etab,
+            dpo,
+            "personnel",
+            d.id,
+            e[0].id,
+            "favorable",
+            "rien à signaler",
+        )
+        .await
+        .unwrap_err();
+    assert!(est_introuvable(&err), "F-2 : {err:?}");
+}
+
+/// F-3 : l'arbitrage d'une section incomplète change ce que le DPO a relu ; son avis est retiré, la soumission reste.
+#[tokio::test]
+async fn g3b4_cr_arbitrage_d_incompletude_efface_l_avis_du_dpo() {
+    let Some((ent, cast)) = labo().await else {
+        return;
+    };
+    let (etab, dir) = (cast.etablissement_id, cast.direction.user_id);
+    let d = demande(
+        &ent,
+        &cast,
+        "titulaire_autorite",
+        Some(cast.parent_lea.user_id),
+    )
+    .await;
+    let dpo = donner_role_dpo(&ent, &cast).await;
+    let e = ent
+        .droits_extrait_assembler_interne(
+            etab,
+            dir,
+            DIR,
+            d.id,
+            None,
+            &["administratif"],
+            Utc::now(),
+        )
+        .await
+        .unwrap();
+    let x = e[0].id;
+    assert!(e[0]
+        .sections
+        .iter()
+        .any(|s| s.fournisseur == "administratif" && s.statut == "echec"));
+    ent.droits_extrait_soumettre_dpo(etab, dir, DIR, d.id, x)
+        .await
+        .unwrap();
+    let v = ent
+        .droits_extrait_avis_dpo(
+            etab,
+            dpo,
+            "personnel",
+            d.id,
+            x,
+            "favorable",
+            "rien à signaler",
+        )
+        .await
+        .unwrap();
+    assert_eq!(v.avis_dpo_code.as_deref(), Some("favorable"));
+    let v = ent
+        .droits_extrait_arbitrer_incomplet(
+            etab,
+            dir,
+            DIR,
+            d.id,
+            x,
+            &[("administratif", "section illisible, signalée au demandeur")],
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        v.avis_dpo_code, None,
+        "l'avis portait sur une autre relecture"
+    );
+    assert!(v.soumis_dpo, "la soumission reste");
+}
