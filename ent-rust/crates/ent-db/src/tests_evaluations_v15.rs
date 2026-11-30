@@ -471,6 +471,20 @@ async fn rectificatif_archives_registre_et_transfert() {
     let dup_s = DuplicataBody { bulletin_id: b_s2, demandeur_qualite: "eleve".into(), demandeur_personne_id: None };
     assert!(introuvable_ou_interdit(ent.eva_v15_duplicata_for_actor(etab, adf, ADF, &dup_s, maintenant_t()).await));
     ent.eva_v15_guichet_for_actor(etab, dir, DIR, susan, maintenant_t()).await.unwrap();
+    // E2 (c) : au contrôle, le secrétariat compte l'élève protégé sans le nommer ; la direction le voit.
+    let ctl = ControlerBulletinsBody { classe_id: m.classe, periode_id: m.periode };
+    let c_dir = ent.eva_v15_controler_for_actor(etab, dir, DIR, &ctl, maintenant_t()).await.unwrap();
+    let n_susan = c_dir.lignes.iter().filter(|l| l.eleve_id == susan).count();
+    assert!(n_susan > 0, "{c_dir:?}");
+    let c_adf = ent.eva_v15_controler_for_actor(etab, adf, ADF, &ctl, maintenant_t()).await.unwrap();
+    assert!(c_adf.lignes.iter().all(|l| l.eleve_id != susan), "{c_adf:?}");
+    assert_eq!(c_adf.lignes.iter().filter(|l| l.eleve_id == Uuid::nil()).count(), n_susan);
+    // E2 (c) : le lot du secrétariat n'imprime pas l'envoi d'un élève protégé, il le compte ; celui de la direction, si.
+    let rect = ProduireLotBody { classe_id: m.classe, periode_id: m.periode, nature: "rectificatif".into() };
+    let (lot_adf, _) = ent.eva_v15_produire_lot_for_actor(etab, adf, ADF, &rect, maintenant_t()).await.unwrap();
+    assert_eq!((lot_adf.nb_envois, lot_adf.nb_eleves_proteges), (0, 1), "{lot_adf:?}");
+    let (lot_dir, _) = ent.eva_v15_produire_lot_for_actor(etab, dir, DIR, &rect, maintenant_t()).await.unwrap();
+    assert_eq!((lot_dir.nb_envois, lot_dir.nb_eleves_proteges), (1, 0), "{lot_dir:?}");
 }
 
 #[tokio::test]
@@ -562,6 +576,31 @@ async fn programmation_relue_a_l_heure_et_bloquants() {
         }, maintenant_t()).await,
         Err(EntDbError::ConflitDossier(_))
     ));
+
+    // E3 (b) : la publication directe ne contourne pas le bloquant « restriction non rattachée » (Michael) : refus,
+    // rien n'est publié.
+    assert!(matches!(
+        ent.publier_bulletins_for_actor(etab, dir, DIR, &PublierBulletinsBody { classe_id: m.classe, periode_id: m.periode }).await,
+        Err(EntDbError::ConflitDossier(_))
+    ));
+    // M1 (2) : à l'heure, le même bloquant relu clôt la programmation en `controle_bloquant`, sans rien publier.
+    let c_ok2 = Uuid::new_v4();
+    sqlx::query("INSERT INTO eva_v15_controle (id, etablissement_id, classe_id, periode_id, nb_eleves, nb_bloquants, nb_avertissements, realise_par, realise_le)
+                 VALUES ($1, $2, $3, $4, 3, 0, 0, $5, $6)")
+        .bind(c_ok2).bind(etab).bind(m.classe).bind(m.periode).bind(adf).bind(maintenant_t() + Duration::minutes(1))
+        .execute(ent.pool_verif()).await.unwrap();
+    let p3 = ent.eva_v15_programmer_for_actor(etab, dir, DIR, &ProgrammerPublicationBody {
+        classe_id: m.classe, periode_id: m.periode, controle_id: c_ok2,
+        publier_a: maintenant_t() + Duration::minutes(30), remise_main_propre_le: None,
+    }, maintenant_t() + Duration::minutes(2)).await.unwrap();
+    let r = ent.eva_v15_executer_programmations(etab, maintenant_t() + Duration::hours(1)).await.unwrap();
+    assert_eq!((r.executees, r.echouees, r.bulletins_publies), (0, 1, 0), "{r:?}");
+    let p3 = ent.eva_v15_programmations_for_actor(etab, adf, ADF, m.classe, m.periode).await.unwrap()
+        .into_iter().find(|x| x.id == p3.id).unwrap();
+    assert_eq!((p3.statut.as_str(), p3.echec_code.as_deref()), ("echouee", Some("controle_bloquant")));
+    let (publies,): (i64,) = sqlx::query_as("SELECT count(*) FROM ent_bulletin WHERE etablissement_id = $1 AND periode_id = $2 AND statut = 'publie'")
+        .bind(etab).bind(m.periode).fetch_one(ent.pool_verif()).await.unwrap();
+    assert_eq!(publies, 0);
 
     // Cloisonnement : la classe d'un autre établissement est introuvable.
     let autre = crate::tests_rls_stricte::seed_supplementaire(&ent).await;

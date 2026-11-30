@@ -126,6 +126,10 @@ pub struct LotImpressionDto {
     pub nb_pages: u32,
     /// Destinataires papier figés à la publication qui ne le sont plus à l'impression : un nombre, jamais un nom.
     pub nb_ecartes: u32,
+    /// Élèves en confidentialité renforcée non imprimés pour un tiers (secrétariat) : un nombre, jamais un nom ; leur
+    /// envoi relève de la direction (contre-revue E2 c).
+    #[serde(default)]
+    pub nb_eleves_proteges: u32,
     pub enveloppes: Vec<EnveloppeDto>,
 }
 

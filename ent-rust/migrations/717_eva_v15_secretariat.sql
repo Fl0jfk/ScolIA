@@ -69,7 +69,7 @@ CREATE TABLE IF NOT EXISTS eva_v15_programmation (
     annulee_le TIMESTAMPTZ,
     annulation_motif TEXT CHECK (annulation_motif IS NULL OR length(btrim(annulation_motif)) BETWEEN 3 AND 300),
     echec_code TEXT CHECK (echec_code IS NULL OR echec_code IN
-        ('droit_retire', 'periode_rouverte', 'controle_perime', 'controle_bloquant')),
+        ('droit_retire', 'periode_rouverte', 'controle_perime', 'controle_bloquant', 'publication_impossible')),
     CONSTRAINT eva_v15_programmation_etab_id_uq UNIQUE (etablissement_id, id),
     CONSTRAINT eva_v15_programmation_controle_fk FOREIGN KEY (etablissement_id, controle_id)
         REFERENCES eva_v15_controle (etablissement_id, id),

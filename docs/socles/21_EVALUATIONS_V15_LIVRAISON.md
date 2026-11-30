@@ -98,6 +98,21 @@ Contre-revue : `revues/21_V15_SECRETARIAT_BULLETINS_CONTRE_REVUE.md` (dossier pa
 * **C7 (M3)** : le dossier de transfert ne porte que les bulletins de l'année scolaire du départ.
 * **C8 (M4)** : le lot exige aussi `responsables.adresses.lire`, le guichet `responsables.lire`.
 
-Restent ouverts, à décider ou à écrire avec un test de concurrence : E2c (élève protégé au contrôle et au lot), E3b
-(bloquer la publication directe sur un bloquant), M1 2-4 (verrou de l'exécution, recontrôle à l'heure, erreur codée
-sans arrêter la boucle), R-V43, F1 à F7.
+### 6.1 Vérification des correctifs (2026-11-30) : élevés et moyens restants
+
+* **E2c (défaut prudent, D-069)** : pour un tiers (secrétariat sans le groupe « sensible »), un élève en confidentialité
+  renforcée est **compté sans être nommé** au contrôle (ligne sans identifiant, « Élève à confidentialité renforcée :
+  voir la direction ») et **n'est pas imprimé** dans son lot (`nb_eleves_proteges`) ; son envoi papier relève de la
+  direction, qui le voit et l'imprime. Test : fin de `rectificatif_archives_registre_et_transfert`.
+* **E3b (défaut prudent, D-069)** : la publication directe (`publier_bulletins_for_actor`) est **refusée pour toute la
+  classe** tant qu'un élève a une restriction en vigueur qui ne vise aucune personne identifiée (bloquant
+  `restriction_non_rattachee` du contrôle), comme la programmation. Relu dans la transaction de publication. Les autres
+  bloquants (« sans canal », « aucun destinataire ») ne bloquent toujours que la programmation : à décider.
+  Test : fin de `programmation_relue_a_l_heure_et_bloquants`.
+* **M1 (2) et (4)** : à l'heure, ce bloquant relu clôt la programmation en `controle_bloquant` ; toute autre erreur de
+  publication clôt en `publication_impossible` (code ajouté au `CHECK` de 717, non versée) **sans arrêter** les
+  programmations suivantes. **M1 (3)** : la programmation est verrouillée (`FOR UPDATE SKIP LOCKED`) pendant la
+  publication et close dans la même transaction (nombre de lignes lu) ; une annulation concurrente attend puis répond
+  « déjà exécutée ». Test de (2) : `programmation_relue_a_l_heure_et_bloquants` ; (3) sans test de concurrence.
+
+Restent ouverts : R-V43 (parent sans exercice de l'autorité sans « voir les notes » : décision de Florian), F1 à F7.
