@@ -3778,3 +3778,33 @@ fn evaluations_v4b_famille_et_eleve_recoivent_403_sur_toutes_les_routes() {
         }
     });
 }
+
+/// V16 : les 7 points d'entrée `/eva/v16/*` (moyennes externes attendues, relance préparée, relances tracées, évolution
+/// et journal d'un enseignement externe, contrôle du baccalauréat) répondent **403** à la famille et à l'élève, quel que
+/// soit le corps, avant toute lecture ni écriture : une relance (message à un tiers, état civil) n'est jamais servie à
+/// une famille ni à un élève.
+#[test]
+fn evaluations_v16_famille_et_eleve_recoivent_403_sur_toutes_les_routes() {
+    let Some(m) = monde() else { return };
+    let id = Uuid::new_v4();
+    let periode = Uuid::new_v4();
+    let routes: Vec<(&str, String, Option<Value>)> = vec![
+        ("GET", format!("/eva/v16/externes-attendus?periode_id={periode}&classe_id={id}"), None),
+        ("GET", format!("/eva/v16/enseignements-externes/{id}/relance-preparee?periode_id={periode}"), None),
+        ("GET", format!("/eva/v16/enseignements-externes/{id}/relances"), None),
+        ("POST", format!("/eva/v16/enseignements-externes/{id}/relances"),
+         Some(json!({"periode_id": periode, "canal": "courriel", "message": "essai de la famille"}))),
+        ("POST", format!("/eva/v16/enseignements-externes/{id}/modifier"), Some(json!({"motif": "essai de la famille"}))),
+        ("GET", format!("/eva/v16/enseignements-externes/{id}/journal"), None),
+        ("GET", format!("/eva/v16/controle-bac?periode_id={periode}&classe_id={id}"), None),
+    ];
+    assert_eq!(routes.len(), 7, "toutes les routes /eva/v16 de evaluations_v16.rs (GET et POST d'un même chemin comptés)");
+    rt().block_on(async {
+        for a in [Parent, Eleve, ParentAutreFoyer, ParentSansDrapeaux] {
+            for (methode, chemin, corps) in &routes {
+                let r = m.appel(methode, chemin, Some(m.jeton(a)), corps.as_ref()).await;
+                assert_eq!(r.statut.as_u16(), 403, "{a:?} {methode} {chemin} : {}", r.texte);
+            }
+        }
+    });
+}

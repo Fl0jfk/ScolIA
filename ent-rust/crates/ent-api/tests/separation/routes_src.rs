@@ -20,7 +20,7 @@ const METHODES: [(&str, &str); 5] = [
 /// Toutes les sources qui déclarent des routes (routeurs fusionnés par
 /// `routes.rs` : cahier, communication_s28, dossier, edt_s2, évaluations, finances, inscriptions, santé, référentiel, référentiel S2-2, rôles,
 /// vie scolaire, personnels, services d'enseignement). Une nouvelle source de routes doit être ajoutée ici (le test d'inventaire compare avec les fichiers de `src/`).
-pub const SOURCES: [&str; 85] = [
+pub const SOURCES: [&str; 86] = [
     include_str!("../../src/routes.rs"),
     include_str!("../../src/cahier.rs"),
     include_str!("../../src/cahier_c3.rs"),
@@ -59,6 +59,7 @@ pub const SOURCES: [&str; 85] = [
     include_str!("../../src/evaluations_v10.rs"),
     include_str!("../../src/evaluations_v11.rs"),
     include_str!("../../src/evaluations_v3f.rs"),
+    include_str!("../../src/evaluations_v16.rs"),
     include_str!("../../src/communication_s28.rs"),
     include_str!("../../src/sante.rs"),
     include_str!("../../src/eleve_propositions.rs"),
@@ -109,7 +110,7 @@ pub const SOURCES: [&str; 85] = [
 ];
 
 /// Fichiers de `src/` contenant `.route(` : doit être couvert par `SOURCES`.
-pub const NOMS_SOURCES: [&str; 85] = [
+pub const NOMS_SOURCES: [&str; 86] = [
     "routes.rs",
     "cahier.rs",
     "cahier_c3.rs",
@@ -148,6 +149,7 @@ pub const NOMS_SOURCES: [&str; 85] = [
     "evaluations_v10.rs",
     "evaluations_v11.rs",
     "evaluations_v3f.rs",
+    "evaluations_v16.rs",
     "communication_s28.rs",
     "sante.rs",
     "eleve_propositions.rs",

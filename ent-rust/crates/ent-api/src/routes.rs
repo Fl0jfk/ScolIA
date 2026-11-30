@@ -914,6 +914,8 @@ pub fn router() -> Router<AppState> {
     let r = r.merge(crate::evaluations_v11::routes());
     // Socle 21, lot V3f : barème détaillé, conversion des notes, duplication (`evaluations_v3f.rs`).
     let r = r.merge(crate::evaluations_v3f::routes());
+    // Socle 21, lot V16 : enseignements externes (relances, journal) et contrôle du baccalauréat (`evaluations_v16.rs`).
+    let r = r.merge(crate::evaluations_v16::routes());
     // Socle 2, lot E5 : propositions et paramétrage des champs (`eleve_propositions.rs`).
     let r = r.merge(crate::eleve_propositions::routes());
     // Socle 2, lot E6 : doublons et fusion de fiches (`eleve_fusion.rs`).

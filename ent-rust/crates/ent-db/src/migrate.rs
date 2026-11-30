@@ -658,6 +658,11 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // suppression physique). 475 est versée et ne change pas (règle 25). Ses fonctions portent leur `search_path`. Sous
     // 3808 : `MIGRATION_TAG` inchangé.
     m!("708_eva_v4b_seances_sujets_accompagnement"),
+    // Socle 21, lot V16 « enseignements externes et contrôle du baccalauréat » (709, plage d'extension 700–719 du
+    // socle 21 ; **fin de tableau**, règle 38) : relances des organismes externes (trace d'un geste, ajout seul), journal
+    // des évolutions d'un enseignement externe, élèves d'une classe pour une période. 466 et 477 sont versées et ne
+    // changent pas (règle 25). Ses fonctions portent leur `search_path`. Sous 3808 : `MIGRATION_TAG` inchangé.
+    m!("709_eva_v16_externes_bac"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
