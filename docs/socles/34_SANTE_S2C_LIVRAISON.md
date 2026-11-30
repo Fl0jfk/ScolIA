@@ -42,7 +42,7 @@ Aucune nouvelle action : le **cercle de soins** (S1) pour écrire ; pour lire, l
 - **Consigne tirée d'un certificat** : refusée jusqu'au lot S4 (inaptitudes).
 - **Fiche d'urgence** : un encadrant ne lit que l'audience qu'il a (un professeur ne lit pas les consignes de nuit) ; la fiche de sortie complète par participant arrive avec S7-min.
 - **Élève à fiche protégée** : retiré des listes nominatives et de l'export (compté seulement) ; ses consignes passent directement par l'infirmerie.
-- **Fusion d'élèves** : consignes et trousses restent sur la fiche d'origine (la santé ne suit pas une fusion, SD-16) ; le cercle republie. Une alerte « consignes à republier » à la fusion reste à faire.
+- **Fusion d'élèves** : consignes et trousses restent sur la fiche d'origine (la santé ne suit pas une fusion, SD-16) ; elles **se lisent depuis la fiche conservée** (consignes de l'élève, fiche d'urgence, port de la discipline) et l'infirmerie est **alertée** (`GET /sante/fusions-a-reprendre`) jusqu'à ce qu'elle les republie sur la fiche conservée et les retire de l'ancienne. Les listes du jour et l'export restent par fiche (choix gardé pour la cantine).
 - **Une consigne future bloque la publication d'une consigne courante du même code** : retirer l'une pour publier l'autre.
 - **Garde « aucun nom d'élève »** des protocoles : « prénom nom » ou « nom prénom » exacts (casse ignorée) ; un prénom seul ou une forme abrégée n'est pas détecté.
 - **Reprise MIG-7** : les contraintes héritées (`ent_contrainte_publiee`) et l'ancien registre des protocoles (`ent_sante_protocole`) restent servis par l'UI historique ; leur reprise dans les tables v2 viendra avec MIG-7.
@@ -64,7 +64,7 @@ Aucune nouvelle action : le **cercle de soins** (S1) pour écrire ; pour lire, l
 | 11 | Membre du cercle ayant quitté l'établissement. | **Corrigé** : appartenance exigée. |
 | 12 | Avis de trousse par courriel et aperçu de notification. | **Corrigé** : dans l'application seulement. |
 | 13 | Consigne échue bloquant la republication. | **Corrigé** (retrait à la republication) ; consigne future : documenté. |
-| 14 | Fusion : consignes restées sur la fiche absorbée. | **Assumé** (SD-16), alerte à faire. |
+| 14 | Fusion : consignes restées sur la fiche absorbée. | **Corrigé (correctif du 2026-11-30)** : lecture depuis la fiche conservée et alerte de l'infirmerie. Testé. |
 | 15 | `no-store` sur les seules réponses export et fiche. | **Corrigé** : toutes les routes du lot. |
 
 ## Tests
