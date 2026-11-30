@@ -43,6 +43,10 @@ pub struct EvaluationArretDto {
     /// Élèves de la classe concernés par l'évaluation et sans résultat.
     pub cases_vides: i64,
     pub concernes: i64,
+    /// Son public compte des élèves d'une autre classe encore ouverte : l'arrêt de cette classe ne la publie pas, elle le
+    /// sera à l'arrêt de la dernière classe de son public (contre-revue V8, E1).
+    #[serde(default)]
+    pub attend_autres_classes: bool,
 }
 
 /// Ce que l'arrêt d'une classe ferait, avant le geste (EVA-180 : « aperçu : publications automatiques, cases vides »).
