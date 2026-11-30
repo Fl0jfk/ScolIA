@@ -242,6 +242,8 @@ mod tests_rgpd_g2;
 #[cfg(all(test, feature = "labo"))]
 mod tests_rgpd_g3a;
 #[cfg(all(test, feature = "labo"))]
+mod tests_rgpd_g5;
+#[cfg(all(test, feature = "labo"))]
 mod tests_rgpd_g3a_correctifs;
 #[cfg(all(test, feature = "labo"))]
 mod tests_rgpd_g9;
@@ -434,6 +436,9 @@ pub mod droits_extrait_masquage;
 pub mod droits_remise;
 pub mod acces_controle;
 pub mod acces_traces;
+pub mod violations;
+pub mod violations_information;
+pub mod violations_plateforme;
 pub mod gouvernance_rgpd;
 pub mod registre_rgpd;
 pub mod reprise_rgpd;

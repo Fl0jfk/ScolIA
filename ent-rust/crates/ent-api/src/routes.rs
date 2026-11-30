@@ -938,6 +938,8 @@ pub fn router() -> Router<AppState> {
     let r = r.merge(crate::rgpd_extrait::routes());
     // Socle 27, lot G4-1 : traces d'accès, page « Consultations du dossier » (`acces_traces.rs`).
     let r = r.merge(crate::acces_traces::routes());
+    // Socle 27, palier G5 : registre des violations de données (`rgpd_violations.rs`).
+    let r = r.merge(crate::rgpd_violations::routes());
     // Agenda : événements, séries, audience, vue calculée (socle 19, lot AG1 : `agenda.rs`).
     let r = r.merge(crate::agenda::routes());
     // Finances reliées (socle 2, S2-9 : `finances.rs`).

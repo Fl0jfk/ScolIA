@@ -337,6 +337,8 @@ pub fn categorie_de_table(t: &ClasseTable) -> &'static str {
         "conformite" if n.starts_with("rgp_demande") || n.starts_with("rgp_extrait") => {
             "rgpd.demande"
         }
+        // Palier G5 : le registre des violations a sa catégorie (art. 33.5) ; la violation de plateforme la suit.
+        "conformite" if n.starts_with("rgp_violation") => "rgpd.violation",
         "conformite" => "rgpd.gouvernance",
         "documents" => "doc.document",
         "espaces" => "esp.espace",

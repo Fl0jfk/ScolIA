@@ -694,6 +694,12 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // purges, réglages S-541/S-542/S-543/S-554, reprise par copie des consultations de `ent_journal_modif`. En fin de
     // tableau (règle 38) ; fonctions avec `search_path` et relations qualifiées. `MIGRATION_TAG` inchangé (sous 3808).
     m!("2546_rgpd_g4_traces_acces"),
+    // Socle 27, palier G5 (2547, plage 2540–2559) : registre des violations de données (violation, catégories,
+    // mesures, notifications CNIL, personnes concernées, chronologie en ajout seul, violation de plateforme et sa
+    // propagation). Règle 38 : en fin de tableau ; chacune de ses fonctions porte
+    // `SET search_path = pg_catalog, public, pg_temp` et qualifie ses relations `public.`. Sous 3808 :
+    // `MIGRATION_TAG` inchangé.
+    m!("2547_rgpd_g5_violations"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
