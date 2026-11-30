@@ -1673,11 +1673,11 @@ mod tests {
             .collect()
     }
 
-    /// Colonnes de chaque table `eva_*` / `ent_eva_*` / `ent_note_*` de la base.
+    /// Colonnes de chaque table publique de la base : « hors extrait par élève » sert aussi hors évaluation (corrigés C10).
     async fn colonnes_des_tables(pool: &sqlx::PgPool) -> BTreeMap<String, Vec<String>> {
         let lignes: Vec<(String, String)> = sqlx::query_as(
             r"SELECT table_name::text, column_name::text FROM information_schema.columns
-              WHERE table_schema = 'public' AND (table_name LIKE 'eva\_%' OR table_name LIKE 'ent\_eva\_%' OR table_name LIKE 'ent\_note\_%')",
+              WHERE table_schema = 'public'",
         )
         .fetch_all(pool)
         .await
