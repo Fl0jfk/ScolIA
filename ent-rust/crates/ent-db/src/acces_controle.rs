@@ -1287,7 +1287,16 @@ impl PgEnt {
                 .await?;
         let mut n = 0;
         for e in etabs {
-            n += self.acces_alertes_evaluer_a(e, maintenant).await?;
+            // Contre-revue des suites, M-3 : un établissement en échec n'empêche pas d'évaluer les suivants (sa fenêtre
+            // reprend au prochain passage, `acc_balayage`).
+            match self.acces_alertes_evaluer_a(e, maintenant).await {
+                Ok(k) => n += k,
+                Err(err) => tracing::warn!(
+                    error = %err,
+                    etablissement = %e,
+                    "balayage des alertes d'accès non exécuté pour un établissement"
+                ),
+            }
         }
         Ok(n)
     }
