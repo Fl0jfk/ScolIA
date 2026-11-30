@@ -119,6 +119,41 @@ pub const PASSAGE_INFIRMERIE: NatureAvisDecl = NatureAvisDecl {
     brique_u3_autorisee: true,
 };
 
+/// Socle 34, lot S2b (SAN-141) : « merci de rappeler l'infirmerie ». U3 (on attend la famille pour un enfant à
+/// l'infirmerie), enveloppe neutre : ni « infirmerie », ni « santé », ni motif (écran verrouillé, prestataire). Même
+/// règle de destinataires que les avis de santé (`DroitRequis::Sante` : autorité parentale, aucune interdiction, élève
+/// mineur ; un majeur n'est concerné que par les accès qu'il a rouverts). Jamais à l'élève.
+pub const RAPPELER_INFIRMERIE: NatureAvisDecl = NatureAvisDecl {
+    code: "sante.rappeler_infirmerie",
+    version: 1,
+    brique: "sante",
+    categorie: Categorie::Sante,
+    sujet: TypeSujet::Eleve,
+    eleve_destinataire: EleveDest::Jamais,
+    droit_requis: DroitRequis::Sante,
+    urgence: Urgence::U3,
+    sensibilite: Sensibilite::C1,
+    plancher: Plancher::Tous,
+    canaux_defaut: &[Canal::InApp, Canal::Push],
+    escalade: None,
+    delai_confirmation_min: Some(0),
+    regroupement: Regroupement::Aucun,
+    gabarit: Gabarit {
+        id: "sante.rappeler_infirmerie",
+        titre: "Merci de rappeler l'établissement",
+        corps: "L'établissement cherche à vous joindre au sujet de {prenom}. Merci de le rappeler dès que possible.",
+        sms: "ScolIA : merci de rappeler l'établissement au sujet de {prenom}.",
+        variables: &[PRENOM],
+    },
+    annulee_par: &[],
+    correction_si_remis: false,
+    conservation_preuve: true,
+    confidentiel_famille: false,
+    texte_libre: TexteLibre::Interdit,
+    actions_emission: &[],
+    brique_u3_autorisee: true,
+};
+
 /// Le justificatif d'absence est accepté : information (U0), la première à passer au résumé (budget de bruit).
 pub const ABSENCE_JUSTIFIEE: NatureAvisDecl = NatureAvisDecl {
     code: "vie_scolaire.absence_justifiee",
@@ -568,6 +603,8 @@ pub const NATURES: &[&NatureAvisDecl] = &[
     &ABSENCE_CONSTATEE,
     &RETARD_CONSTATE,
     &PASSAGE_INFIRMERIE,
+    // Socle 34, lot S2b.
+    &RAPPELER_INFIRMERIE,
     &ABSENCE_JUSTIFIEE,
     // Socle 12, lot AS5 (§14.5).
     &ABSENCE_DEMENTI,
