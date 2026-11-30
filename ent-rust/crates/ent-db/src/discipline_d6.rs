@@ -176,7 +176,12 @@ impl PgEnt {
                 }
                 (Some(v), None)
             }
-            (None, Some(m)) => (None, Some(regles::texte(m, bornes::MOTIF).map_err(refus)?)),
+            (None, Some(m)) => {
+                let m = regles::texte(m, bornes::MOTIF).map_err(refus)?;
+                // Contre-revue M1 : pas d'avis « sans sanction » contre une proposition adoptée au vote.
+                crate::discipline_d5::exiger_aucune_adoptee(&mut tx, etab, s.id, p.id).await?;
+                (None, Some(m))
+            }
             _ => return Err(refus(Refus::PropositionNonAdoptee)),
         };
         sqlx::query(

@@ -615,3 +615,121 @@ async fn d7_purges_a_duree() {
     let r = ent.discipline_d7_quotidienne(etab, plus_tard).await.unwrap();
     assert_eq!((r.observations_purgees, r.punitions_purgees), (0, 0));
 }
+
+// ─── T6 (contre-revue E1, M2). Sanction réformée sur recours : l'annulée et la nouvelle s'effacent ──────────
+
+#[tokio::test]
+async fn d7_sanction_reformee_et_annulee_s_effacent() {
+    use crate::discipline_d5::{FormerRecours, TrancherRecours};
+    use ent_discipline::{AuteurRecours, IssueRecours, NatureRecours};
+    let Some(ent) = labo().await else {
+        return eprintln!("skip: ENT_DATABASE_URL");
+    };
+    let cast = crate::tests_rls_stricte::seed_supplementaire(&ent).await;
+    let etab = cast.etablissement_id;
+    let lea = cast.eleve_lea_id;
+    let dir = (cast.direction.user_id, "direction");
+    let jour = ent.aujourdhui_etablissement(etab).await.unwrap();
+    let (p, s, due) = avertissement_notifie(&ent, &cast, lea, None).await;
+
+    // Recours gracieux : le chef réforme sa décision. L'ancienne est annulée, la nouvelle la remplace (même procédure).
+    let rec = ent
+        .discipline_former_recours_for_actor(etab, dir.0, dir.1, FormerRecours {
+            sanction_id: s, nature: NatureRecours::Gracieux, auteur: AuteurRecours::Representant, forme_le: jour,
+        })
+        .await
+        .expect("recours");
+    let fin = ent
+        .discipline_trancher_recours_for_actor(etab, dir.0, dir.1, rec.id, TrancherRecours {
+            issue: IssueRecours::Reformee,
+            issue_le: jour,
+            motif: "Réexamen à la demande de la famille : la motivation est reprise.".into(),
+            reforme: Some(avertissement()),
+        })
+        .await
+        .expect("réforme");
+    let s2 = fin.sanction_nouvelle_id.expect("nouvelle sanction");
+    assert_eq!(etat_sanction(&ent, s).await, "annulee");
+    let due2: NaiveDate = sqlx::query_scalar("SELECT efface_prevu_le FROM ent_dis_sanction WHERE id = $1")
+        .bind(s2)
+        .fetch_one(ent.pool_verif())
+        .await
+        .unwrap();
+
+    // À l'échéance, les deux s'effacent : l'annulée ne bloque ni la passe ni l'unicité de la sanction en vigueur.
+    let r = ent.discipline_effacer_echues_d3(etab, due.max(due2), None).await.expect("passe d'effacement");
+    assert!(r.effacees.contains(&s) && r.effacees.contains(&s2), "{r:?}");
+    assert_eq!(etat_sanction(&ent, s).await, "effacee");
+    assert_eq!(etat_sanction(&ent, s2).await, "effacee");
+    // Le motif d'annulation (texte libre) est archivé, scellé, puis vidé comme la motivation.
+    let motif: String = sqlx::query_scalar("SELECT annulee_motif FROM ent_dis_sanction WHERE id = $1")
+        .bind(s)
+        .fetch_one(ent.pool_verif())
+        .await
+        .unwrap();
+    assert_eq!(motif, "Contenu effacé (R511-13 IV).");
+    assert_eq!(
+        compter(&ent, "SELECT count(*) FROM ent_dis_archive_texte WHERE sanction_id = $1 AND colonne = 'annulee_motif'", s).await,
+        1
+    );
+    let faits: String = sqlx::query_scalar("SELECT faits_reproches FROM ent_dis_procedure WHERE id = $1")
+        .bind(p)
+        .fetch_one(ent.pool_verif())
+        .await
+        .unwrap();
+    assert_eq!(faits, "Contenu effacé (R511-13 IV).");
+    // Une sanction effacée ne se « fait plus état » : plus de dossier d'appel (seule l'archive, sur motif tracé).
+    assert!(refuse(ent.discipline_dossier_appel_for_actor(etab, dir.0, dir.1, s2).await));
+    assert!(refuse(ent.discipline_dossier_appel_for_actor(etab, dir.0, dir.1, s).await));
+}
+
+// ─── T7 (contre-revue M3). Interdiction de communication : ni demande, ni contestation, ni suivi ─────────────
+
+#[tokio::test]
+async fn d7_parent_sous_interdiction_de_communication() {
+    let Some(ent) = labo().await else {
+        return eprintln!("skip: ENT_DATABASE_URL");
+    };
+    let cast = crate::tests_rls_stricte::seed_supplementaire(&ent).await;
+    let etab = cast.etablissement_id;
+    let lea = cast.eleve_lea_id;
+    let parent = (cast.parent_lea.user_id, "parent");
+    let (p, _, _) = avertissement_notifie(&ent, &cast, lea, None).await;
+    let demande = DemanderEffacement {
+        eleve_id: Some(lea),
+        qualite: None,
+        demandee_le: None,
+        nouvel_etablissement: Some("Lycée Victor-Hugo".into()),
+    };
+    // Avant l'interdiction : le titulaire dépose et suit sa demande, et conteste les faits.
+    ent.discipline_demander_effacement_for_actor(etab, parent.0, parent.1, demande.clone()).await.expect("demande");
+    assert_eq!(ent.discipline_mes_demandes_effacement_for_actor(etab, parent.0, parent.1).await.unwrap().len(), 1);
+    ent.discipline_contester_faits_for_actor(etab, parent.0, parent.1, p, CONTESTATION).await.expect("contestation");
+
+    // Interdiction de communication posée contre ce parent (socle 4).
+    let personne: Uuid = sqlx::query_scalar("SELECT personne_id FROM ent_eleve_lien WHERE etablissement_id = $1 AND eleve_id = $2 AND user_id = $3")
+        .bind(etab)
+        .bind(lea)
+        .bind(parent.0)
+        .fetch_one(ent.pool_verif())
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO ent_eleve_interdiction (id, etablissement_id, eleve_id, personne_id, objet, fondement, consigne, du, decide_par)
+         VALUES ($1, $2, $3, $4, ARRAY['communication'], 'decision_etablissement', 'Aucune information', '2026-01-01', $5)",
+    )
+    .bind(Uuid::new_v4())
+    .bind(etab)
+    .bind(lea)
+    .bind(personne)
+    .bind(cast.direction.user_id)
+    .execute(ent.pool_verif())
+    .await
+    .unwrap();
+
+    // Plus rien : ni nouvelle demande (pas d'oracle « rien à effacer »), ni suivi, ni contestation, ni lecture.
+    assert!(interdit(ent.discipline_demander_effacement_for_actor(etab, parent.0, parent.1, demande).await));
+    assert!(ent.discipline_mes_demandes_effacement_for_actor(etab, parent.0, parent.1).await.unwrap().is_empty());
+    assert!(interdit(ent.discipline_contester_faits_for_actor(etab, parent.0, parent.1, p, CONTESTATION).await));
+    assert!(interdit(ent.discipline_contestations_faits_for_actor(etab, parent.0, parent.1, p).await));
+}

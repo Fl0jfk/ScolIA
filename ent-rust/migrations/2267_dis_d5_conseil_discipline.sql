@@ -37,8 +37,11 @@ ALTER TABLE public.ent_dis_procedure ADD CONSTRAINT ent_dis_procedure_instance_c
 -- Une sanction réformée sur recours est annulée et remplacée par la décision de l'autorité de recours, sur la même
 -- procédure : une seule sanction NON annulée par procédure (au lieu d'une seule sanction).
 ALTER TABLE public.ent_dis_sanction DROP CONSTRAINT IF EXISTS ent_dis_sanction_procedure_uq;
-CREATE UNIQUE INDEX IF NOT EXISTS ent_dis_sanction_procedure_active_uq ON public.ent_dis_sanction
-    (etablissement_id, procedure_id) WHERE etat <> 'annulee';
+-- Contre-revue E1 : « en vigueur » = jamais annulée (`annulee_le IS NULL`), et non `etat <> 'annulee'` : une sanction
+-- annulée puis effacée (état `effacee`) ne doit pas entrer en conflit avec la sanction réformée qui l'a remplacée.
+DROP INDEX IF EXISTS public.ent_dis_sanction_procedure_active_uq;
+CREATE UNIQUE INDEX IF NOT EXISTS ent_dis_sanction_procedure_vigueur_uq ON public.ent_dis_sanction
+    (etablissement_id, procedure_id) WHERE annulee_le IS NULL;
 ALTER TABLE public.ent_dis_sanction DROP CONSTRAINT IF EXISTS ent_dis_sanction_prononcee_par_instance_check;
 ALTER TABLE public.ent_dis_sanction ADD CONSTRAINT ent_dis_sanction_prononcee_par_instance_check
     CHECK (prononcee_par_instance IN ('chef', 'conseil', 'conseil_departemental', 'recteur', 'hors_scolia')) NOT VALID;

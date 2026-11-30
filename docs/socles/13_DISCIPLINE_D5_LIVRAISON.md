@@ -74,3 +74,16 @@ Les résultats et les suites voisines relancées sont listés dans la PR.
 6. **Réforme** : nouvelle sanction prononcée par le recteur (appel, recours hiérarchique, contentieux) ou par le chef (gracieux), datée et notifiée à la date de la décision sur recours, recours ouvert deux mois.
 7. **Obligation scolaire** supposée quand la date de naissance est inconnue (l'autorité est informée).
 8. **Recours tardif** : enregistré et signalé, jamais refusé (l'autorité le déclare irrecevable).
+
+## Contre-revue (2026-11-30)
+
+Rapport : `revues/13_D5_D6_D7_DISCIPLINE_CONTRE_REVUE.md`. Constats du périmètre D5 et leur sort :
+
+| Constat | Sort |
+|---|---|
+| **E1** (avec D7) Unicité « une sanction non annulée par procédure » posée sur `etat <> 'annulee'` : une sanction réformée puis effacée (état `effacee`) entrait en conflit avec la nouvelle, et la passe d'effacement échouait. | **Corrigé** : index `ent_dis_sanction_procedure_vigueur_uq` sur `annulee_le IS NULL` (2267), transition `annulee → effacee` admise (2269). Test D7 `d7_sanction_reformee_et_annulee_s_effacent`. |
+| **M1** « Aucune sanction » enregistrée par la direction alors qu'une proposition avait été **adoptée** au vote : la décision du conseil était renversée. | **Corrigé** (`exiger_aucune_adoptee`). Assertion ajoutée au test T1. |
+| **M2** Le dossier d'appel d'une sanction **effacée** sortait encore procédure, PV, votes et recours. | **Corrigé** : refusé (l'archive chiffrée, sur motif tracé, reste la seule voie). Test D7 T6. |
+| **M4** Le secrétaire de séance (souvent un parent ou un élève élu) lisait la séance (auditions, votes, PV de toutes les procédures) sans limite de temps. | **Corrigé** : accès tant que la séance est ouverte, puis jusqu'à sa signature du PV. Assertions ajoutées au test T1. |
+| **M5** Le procès-verbal (`pv_texte`) n'est ni archivé ni retiré à l'effacement (choix prudent 5) ; RG-06 range le « compte rendu » parmi les pièces retirées et archivées. Il reste lisible par la direction dans la vue de séance, sans motif. | **Décision de Florian** : garder le PV aux archives du conseil (RG-26) ou le retirer de la vue courante quand une sanction de la séance est effacée. Défaut actuel inchangé ; le dossier d'appel ne le sert plus (M2). |
+| F2 Les convocations des parties ne bloquent l'ouverture que pour les destinataires inscrits ; une procédure sans destinataire « élève » s'ouvrirait sans convocation (supposé). | Noté. |

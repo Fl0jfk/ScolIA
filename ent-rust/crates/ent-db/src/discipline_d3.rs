@@ -3134,7 +3134,8 @@ impl PgEnt {
         crate::discipline_d7::archiver_textes_tx(&mut tx, self.infirmerie_repo().champs(), etab, sanction_id).await?;
         let ligne: Option<(Uuid, Uuid)> = sqlx::query_as(
             "UPDATE ent_dis_sanction SET etat = 'effacee', efface_le = now(),
-                    motivation = CASE WHEN motivation IS NULL THEN NULL ELSE public.ent_dis_texte_efface() END
+                    motivation = CASE WHEN motivation IS NULL THEN NULL ELSE public.ent_dis_texte_efface() END,
+                    annulee_motif = CASE WHEN annulee_motif IS NULL THEN NULL ELSE public.ent_dis_texte_efface() END
               WHERE etablissement_id = $1 AND id = $2 AND efface_le IS NULL
               RETURNING eleve_id, procedure_id",
         )

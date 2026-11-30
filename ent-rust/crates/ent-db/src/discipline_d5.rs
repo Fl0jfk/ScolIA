@@ -1030,6 +1030,32 @@ pub(crate) fn controle(cmd: &Decision, aujourdhui: NaiveDate, conseil: bool) -> 
     }
 }
 
+/// Refus : une sanction effacée ne s'exporte plus (R511-13 IV).
+fn sanction_effacee() -> EntDbError {
+    EntDbError::Refus(RefusMetier::Conflit, "cette sanction est effacée (R511-13 IV) : il n'en est plus fait état")
+}
+
+/// Aucune proposition n'a été adoptée au vote pour cette procédure dans cette séance (sinon le conseil a statué : ni
+/// « aucune sanction » ni avis « sans sanction »).
+pub(crate) async fn exiger_aucune_adoptee(conn: &mut PgConnection, etab: Uuid, seance: Uuid, procedure: Uuid)
+    -> Result<(), EntDbError> {
+    let adoptee: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM ent_dis_conseil_vote WHERE etablissement_id = $1 AND seance_id = $2
+                          AND procedure_id = $3 AND adoptee)",
+    )
+    .bind(etab)
+    .bind(seance)
+    .bind(procedure)
+    .fetch_one(conn)
+    .await
+    .map_err(db)?;
+    if adoptee {
+        Err(EntDbError::Refus(RefusMetier::Conflit, "une proposition de sanction a été adoptée au vote : le conseil a statué"))
+    } else {
+        Ok(())
+    }
+}
+
 /// Annule une sanction (recours) : ses effets cessent (D4), elle n'est plus servie à la famille.
 async fn annuler_tx(tx: &mut TenantTx<'_>, etab: Uuid, s: &SanctionVue, motif: &str, acteur: Uuid) -> Result<(), EntDbError> {
     let n = sqlx::query(
@@ -1070,8 +1096,12 @@ impl PgEnt {
 
     /// Tenue de séance : la direction qui gère le conseil, ou le secrétaire de séance désigné.
     pub(crate) async fn d5_tenir(&self, etab: Uuid, acteur: Uuid, role: &str, s: &SeanceVue) -> Result<(), EntDbError> {
-        if s.secretaire_user_id == Some(acteur) && Role::parse(role).is_some_and(|r| r.is_staff() || r == Role::Parent
-            || r == Role::Eleve)
+        // Contre-revue M4 : le secrétaire (souvent un membre élu, parent ou élève) tient la séance ouverte et relit le
+        // PV qu'il doit signer ; une fois sa signature posée, il n'a plus accès (secret des délibérations, RG-25).
+        let en_cours = s.etat() == EtatSeance::Ouverte
+            || (s.etat() == EtatSeance::Tenue && s.pv_secretaire_le.is_none());
+        if en_cours && s.secretaire_user_id == Some(acteur) && Role::parse(role).is_some_and(|r| r.is_staff()
+            || r == Role::Parent || r == Role::Eleve)
         {
             return Ok(());
         }
@@ -1955,6 +1985,9 @@ impl PgEnt {
             }
             (None, None) => {
                 let motif = regles::texte(cmd.motif_sans_sanction.as_deref().unwrap_or(""), bornes::MOTIF).map_err(refus)?;
+                // Contre-revue M1 : une proposition adoptée au vote est la décision du conseil ; « aucune sanction »
+                // n'est possible que si aucune ne l'a été.
+                exiger_aucune_adoptee(&mut tx, etab, s.id, p.id).await?;
                 // Le conseil saisi peut ne prononcer aucune sanction (art. R. 511-13).
                 classer_tx(&mut tx, etab, &p, &motif, &parties, acteur).await?;
                 poser_issue(&mut tx, etab, s.id, p.id, "sans_sanction").await?;
@@ -2469,6 +2502,11 @@ impl PgEnt {
             let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
             let s = lire_sanction(&mut tx, etab, sanction_id).await?;
             tx.commit().await.map_err(db)?;
+            // Contre-revue M2 : une sanction effacée (R511-13 IV) n'est plus exportée ; ses textes sont à l'archive,
+            // ouverte sur motif tracé (lot D7). Le procès-verbal et les votes ne ressortent pas par ce chemin.
+            if s.etat == "effacee" {
+                return Err(sanction_effacee());
+            }
             let pid = s.procedure_id;
             (s, pid)
         };

@@ -64,3 +64,15 @@ Clés étrangères composites, `CHECK` de longueur et de cohérence (refus motiv
 5. **Revue d'un gel** : six mois par défaut, douze au plus ; un gel non revu ne se lève pas tout seul.
 6. **Sort final** de toutes les archives à dix ans (durée du PV et du dossier de procédure, RG-46), en attendant les durées du DPO pour le reste.
 7. **Consultation de l'archive** : la direction par défaut ; le DPO par un rôle paramétrable.
+
+## Contre-revue (2026-11-30)
+
+Rapport : `revues/13_D5_D6_D7_DISCIPLINE_CONTRE_REVUE.md`. Constats du périmètre D7 et leur sort :
+
+| Constat | Sort |
+|---|---|
+| **E1** Une sanction **annulée** (D3, ou sur recours en D5) ne pouvait pas s'effacer : la contrainte d'état de 2265 et la garde de 2266 refusaient `annulee → effacee`, la passe quotidienne échouait sur elle et plus rien ne s'effaçait dans l'établissement ; la demande et le terme de la scolarité échouaient de même. | **Corrigé** (2269 : contrainte d'état et garde recréées avec la seule transition `annulee → effacee` ; `d3_effacer` vide et archive aussi le motif d'annulation ; 2267 : unicité « en vigueur » sur `annulee_le IS NULL`). Test `d7_sanction_reformee_et_annulee_s_effacent`. |
+| **M3** Un titulaire sous **interdiction de communication** déposait une demande (avec l'oracle « rien à effacer »), suivait ses demandes et contestait les faits. | **Corrigé** : `ent_eleve_lien_communicant` pour la demande, le suivi et la contestation. Test `d7_parent_sous_interdiction_de_communication`. |
+| F1 Gel lu puis effacement dans une autre transaction (fenêtre courte). | Noté, non corrigé. |
+| F6 L'extraction livre les observations internes en texte libre (un tiers peut y être nommé). | Noté : relecture humaine de l'extrait avant remise (à confirmer par le DPO). |
+| F9 La saisie par la direction accepte « titulaire » pour un élève majeur. | Noté. |

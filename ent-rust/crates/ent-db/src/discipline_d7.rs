@@ -83,6 +83,30 @@ async fn exiger_eleve(conn: &mut PgConnection, etab: Uuid, eleve: Uuid) -> Resul
     }
 }
 
+/// Contre-revue M3 : un parent sous interdiction de communication (socle 4) n'accède à rien de la discipline de
+/// l'enfant, même s'il reste destinataire d'une procédure engagée avant l'interdiction.
+async fn exiger_communicant(conn: &mut PgConnection, etab: Uuid, acteur: Uuid, role: &str, eleve: Uuid)
+    -> Result<(), EntDbError> {
+    if Role::parse(role) != Some(Role::Parent) {
+        return Ok(());
+    }
+    let ok: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM ent_eleve_lien_communicant WHERE etablissement_id = $1 AND eleve_id = $2
+                          AND user_id = $3)",
+    )
+    .bind(etab)
+    .bind(eleve)
+    .bind(acteur)
+    .fetch_one(conn)
+    .await
+    .map_err(db)?;
+    if ok {
+        Ok(())
+    } else {
+        Err(interdit())
+    }
+}
+
 async fn eleve_gele(conn: &mut PgConnection, etab: Uuid, eleve: Uuid) -> Result<bool, EntDbError> {
     sqlx::query_scalar("SELECT public.ent_dis_eleve_gele($1, $2)")
         .bind(etab)
@@ -331,8 +355,10 @@ pub(crate) async fn archiver_textes_tx(
         .await
         .map_err(db)?;
     let textes: Vec<(String, Uuid, String, Option<String>)> = sqlx::query_as(
-        "WITH s AS (SELECT id, procedure_id, motivation FROM ent_dis_sanction WHERE etablissement_id = $1 AND id = $2)
+        "WITH s AS (SELECT id, procedure_id, motivation, annulee_motif FROM ent_dis_sanction
+                     WHERE etablissement_id = $1 AND id = $2)
          SELECT 'sanction', s.id, 'motivation', s.motivation FROM s
+         UNION ALL SELECT 'sanction', s.id, 'annulee_motif', s.annulee_motif FROM s
          UNION ALL SELECT 'procedure', p.id, 'faits_reproches', p.faits_reproches
            FROM ent_dis_procedure p JOIN s ON p.id = s.procedure_id WHERE p.etablissement_id = $1 AND p.efface_le IS NULL
          UNION ALL SELECT 'piece', x.id, 'contenu', x.contenu
@@ -551,7 +577,9 @@ impl PgEnt {
             Some(Role::Parent) => {
                 let eleve = cmd.eleve_id.ok_or_else(interdit)?;
                 let titulaire: bool = sqlx::query_scalar(
-                    "SELECT EXISTS (SELECT 1 FROM ent_eleve_lien_actif WHERE etablissement_id = $1 AND eleve_id = $2
+                    // Contre-revue M3 : un titulaire sous interdiction de communication ne dépose rien (et n'apprend
+                    // pas, par « rien à effacer », si l'enfant a des sanctions).
+                    "SELECT EXISTS (SELECT 1 FROM ent_eleve_lien_communicant WHERE etablissement_id = $1 AND eleve_id = $2
                                       AND user_id = $3 AND autorite_parentale)",
                 )
                 .bind(etab)
@@ -709,13 +737,20 @@ impl PgEnt {
         if !matches!(Role::parse(role), Some(Role::Parent | Role::Eleve)) {
             return Err(interdit());
         }
+        let parent = Role::parse(role) == Some(Role::Parent);
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
+        // Contre-revue M3 : un parent ne suit plus la demande d'un enfant dont il ne reçoit plus les informations.
         sqlx::query_as(&format!(
             "SELECT {COLONNES_DEMANDE} FROM ent_dis_demande_effacement d
-              WHERE etablissement_id = $1 AND demandeur_user_id = $2 ORDER BY demandee_le DESC, id"
+              WHERE etablissement_id = $1 AND demandeur_user_id = $2
+                AND (NOT $3 OR EXISTS (SELECT 1 FROM ent_eleve_lien_communicant l
+                                        WHERE l.etablissement_id = d.etablissement_id AND l.eleve_id = d.eleve_id
+                                          AND l.user_id = $2))
+              ORDER BY demandee_le DESC, id"
         ))
         .bind(etab)
         .bind(acteur)
+        .bind(parent)
         .fetch_all(&mut *tx)
         .await
         .map_err(db)
@@ -1184,6 +1219,7 @@ impl PgEnt {
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
         let (eleve, _etat) =
             crate::discipline_d3::acces_famille_procedure(&mut tx, etab, acteur, role, procedure_id, jour).await?;
+        exiger_communicant(&mut tx, etab, acteur, role, eleve).await?;
         let effacee: bool = sqlx::query_scalar(
             "SELECT EXISTS (SELECT 1 FROM ent_dis_sanction WHERE etablissement_id = $1 AND procedure_id = $2
                               AND etat = 'effacee')",
@@ -1225,7 +1261,9 @@ impl PgEnt {
         let jour = self.aujourdhui_etablissement(etab).await?;
         if matches!(Role::parse(role), Some(Role::Parent | Role::Eleve)) {
             let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
-            crate::discipline_d3::acces_famille_procedure(&mut tx, etab, acteur, role, procedure_id, jour).await?;
+            let (eleve, _) =
+                crate::discipline_d3::acces_famille_procedure(&mut tx, etab, acteur, role, procedure_id, jour).await?;
+            exiger_communicant(&mut tx, etab, acteur, role, eleve).await?;
         } else {
             self.d7_exiger(etab, acteur, role, Action::DisciplineProceduresEngager).await?;
         }

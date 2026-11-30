@@ -51,3 +51,13 @@ Dans un établissement privé (sous contrat ou hors contrat), le conseil de disc
 1. **Non-réinscription** comme suite disciplinaire (DIS-280, soumis).
 2. **Information de la tutelle** (F-DS7) : seul l'événement part.
 3. Écrans Leptos, PDF du socle 7, avis du socle 8 : comme D1 à D7.
+
+## Contre-revue (2026-11-30)
+
+Rapport : `revues/13_D5_D6_D7_DISCIPLINE_CONTRE_REVUE.md`. Constats du périmètre D6 et leur sort :
+
+| Constat | Sort |
+|---|---|
+| **M1** Avis « sans sanction » rendu alors qu'une proposition avait été adoptée au vote. | **Corrigé** (même contrôle que D5). Assertion ajoutée au test T1. |
+| F3 L'écart avec l'avis ignore le service et les jours de sursis partiel (le vote ne les porte pas). | Noté. |
+| F4 Le délai de convocation du privé est compté en jours du profil (ouvrés ou ouvrables) ; la conception corrigée (RG-20) dit calendaires, le règlement intérieur fixant le sien. Plus protecteur, donc sans risque. | Noté, à confirmer par Florian. |

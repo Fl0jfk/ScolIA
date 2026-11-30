@@ -434,5 +434,87 @@ BEGIN
 END;
 $$;
 
+-- ── Effacement d'une sanction ANNULÉE (contre-revue E1) ──────────────────────────────────────────────────────
+-- La passe quotidienne (D0/D3), la demande et le terme de la scolarité effacent aussi les sanctions annulées (dont
+-- celles réformées sur recours, lot D5). La contrainte d'état de 2265 et la garde de 2266 l'interdisaient : la passe
+-- échouait sur la première sanction annulée échue et plus rien ne s'effaçait dans l'établissement. Une sanction
+-- annulée passe donc à `effacee` en gardant la trace de son annulation (date, auteur) ; sa motivation et son motif
+-- d'annulation sont remplacés (après archivage chiffré). La contrainte nouvelle est impliquée par l'ancienne.
+ALTER TABLE public.ent_dis_sanction DROP CONSTRAINT IF EXISTS ent_dis_sanction_etat_chk;
+ALTER TABLE public.ent_dis_sanction ADD CONSTRAINT ent_dis_sanction_etat_chk CHECK (
+    (etat <> 'annulee' OR annulee_le IS NOT NULL)
+    AND (annulee_le IS NULL OR etat IN ('annulee', 'effacee'))
+    AND (annulee_le IS NULL) = (annulee_motif IS NULL)
+    AND (etat = 'effacee') = (efface_le IS NOT NULL));
+
+-- Garde de 2266 recréée à l'identique, avec la seule transition « annulée → effacée » en plus.
+CREATE OR REPLACE FUNCTION public.ent_dis_sanction_garde() RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = pg_catalog, public, pg_temp
+AS $$
+BEGIN
+    IF TG_OP = 'DELETE' THEN
+        RAISE EXCEPTION 'ent_dis_sanction : une sanction s''annule ou s''efface, elle ne se supprime pas' USING ERRCODE = '23514';
+    END IF;
+    IF NEW.eleve_id <> OLD.eleve_id THEN
+        IF public.ent_dis_seul_eleve_change(to_jsonb(OLD), to_jsonb(NEW)) THEN
+            NEW.modifie_le := now();
+            RETURN NEW;
+        END IF;
+        RAISE EXCEPTION 'ent_dis_sanction : l''élève ne change que par une fusion' USING ERRCODE = '23514';
+    END IF;
+    -- Lot D7 : effacement R511-13 IV d'une sanction annulée, une fois : état, date et textes seulement.
+    IF OLD.etat = 'annulee' AND NEW.etat = 'effacee' THEN
+        IF NEW.efface_le IS NOT NULL
+           AND NEW.motivation IS NOT DISTINCT FROM
+               (CASE WHEN OLD.motivation IS NULL THEN NULL ELSE public.ent_dis_texte_efface() END)
+           AND NEW.annulee_motif IS NOT DISTINCT FROM
+               (CASE WHEN OLD.annulee_motif IS NULL THEN NULL ELSE public.ent_dis_texte_efface() END)
+           AND public.ent_dis_seul_eleve_change(
+                   to_jsonb(OLD) - 'etat' - 'efface_le' - 'motivation' - 'annulee_motif',
+                   to_jsonb(NEW) - 'etat' - 'efface_le' - 'motivation' - 'annulee_motif') THEN
+            NEW.modifie_le := now();
+            RETURN NEW;
+        END IF;
+        RAISE EXCEPTION 'ent_dis_sanction : l''effacement d''une sanction annulée ne remplace que ses textes' USING ERRCODE = '23514';
+    END IF;
+    IF OLD.etat IN ('annulee', 'effacee') THEN
+        RAISE EXCEPTION 'ent_dis_sanction : sanction annulée ou effacée' USING ERRCODE = '23514';
+    END IF;
+    IF (NEW.id, NEW.etablissement_id, NEW.numero, NEW.procedure_id, NEW.categorie, NEW.service, NEW.duree_jours,
+        NEW.debut, NEW.fin, NEW.heures_responsabilisation, NEW.sursis, NEW.sursis_jours, NEW.revocable_jusqu_au,
+        NEW.alternative_proposee, NEW.prononcee_par_instance, NEW.prononcee_par, NEW.prononcee_le, NEW.decision_le,
+        NEW.efface_regle, NEW.cree_le)
+       IS DISTINCT FROM
+       (OLD.id, OLD.etablissement_id, OLD.numero, OLD.procedure_id, OLD.categorie, OLD.service, OLD.duree_jours,
+        OLD.debut, OLD.fin, OLD.heures_responsabilisation, OLD.sursis, OLD.sursis_jours, OLD.revocable_jusqu_au,
+        OLD.alternative_proposee, OLD.prononcee_par_instance, OLD.prononcee_par, OLD.prononcee_le, OLD.decision_le,
+        OLD.efface_regle, OLD.cree_le) THEN
+        RAISE EXCEPTION 'ent_dis_sanction : décision figée (une erreur s''annule et se redécide)' USING ERRCODE = '23514';
+    END IF;
+    IF NEW.efface_prevu_le IS DISTINCT FROM OLD.efface_prevu_le THEN
+        IF NOT (NEW.efface_prevu_le IS NOT NULL AND OLD.efface_prevu_le IS NOT NULL
+                AND NEW.efface_prevu_le < OLD.efface_prevu_le
+                AND EXISTS (SELECT 1 FROM public.ent_dis_alternative a
+                             WHERE a.etablissement_id = NEW.etablissement_id AND a.sanction_id = NEW.id
+                               AND a.issue = 'respectee' AND a.efface_prevu_le = NEW.efface_prevu_le)) THEN
+            RAISE EXCEPTION 'ent_dis_sanction : date d''effacement figée (sauf mesure alternative respectée)' USING ERRCODE = '23514';
+        END IF;
+    END IF;
+    IF NEW.motivation IS DISTINCT FROM OLD.motivation
+       AND NOT (NEW.etat = 'effacee' AND NEW.motivation = public.ent_dis_texte_efface()) THEN
+        RAISE EXCEPTION 'ent_dis_sanction : la motivation est figée' USING ERRCODE = '23514';
+    END IF;
+    IF OLD.notifiee_le IS NOT NULL AND NEW.notifiee_le IS DISTINCT FROM OLD.notifiee_le THEN
+        RAISE EXCEPTION 'ent_dis_sanction : date de notification figée' USING ERRCODE = '23514';
+    END IF;
+    IF OLD.etat = 'notifiee' AND NEW.etat = 'prononcee' THEN
+        RAISE EXCEPTION 'ent_dis_sanction : retour en arrière interdit' USING ERRCODE = '23514';
+    END IF;
+    NEW.modifie_le := now();
+    RETURN NEW;
+END;
+$$;
+
 SELECT ent_rls_poser(ARRAY['ent_dis_gel', 'ent_dis_demande_effacement', 'ent_dis_fin_scolarite', 'ent_dis_archive_texte',
                            'ent_dis_contestation_faits']);

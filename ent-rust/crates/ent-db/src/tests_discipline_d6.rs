@@ -259,6 +259,9 @@ async fn d6_conseil_consultatif_de_bout_en_bout() {
     let avis = |vote_id, motif: Option<&str>| AvisConseil { procedure_id: p, vote_id, motif_sans_sanction: motif.map(Into::into) };
     assert!(interdit(ent.discipline_conseil_avis_for_actor(etab, cast.parent_tom.user_id, "parent", s, avis(Some(v.id), None)).await));
     assert!(refuse(ent.discipline_conseil_avis_for_actor(etab, dir.0, dir.1, s, avis(Some(v.id), Some("et un motif"))).await));
+    // Contre-revue M1 : pas d'avis « sans sanction » contre une proposition adoptée au vote.
+    assert!(refuse(ent.discipline_conseil_avis_for_actor(etab, dir.0, dir.1, s,
+        avis(None, Some("Le conseil ne propose aucune sanction."))).await), "avis sans sanction contre le vote");
     let a = ent.discipline_conseil_avis_for_actor(etab, cast.cpe.user_id, "cpe", s, avis(Some(v.id), None)).await.expect("avis");
     assert!(a.decision_attendue);
     assert_eq!(a.vote.as_ref().map(|x| x.id), Some(v.id));

@@ -402,6 +402,11 @@ async fn d5_conseil_de_bout_en_bout() {
     assert_eq!(v2.tour, 2);
     assert!(refuse(ent.discipline_voter_for_actor(etab, dir.0, dir.1, s2.id,
         vote(CategorieSanction::Blame, 3, 0, 0, None)).await), "une proposition est déjà adoptée");
+    // Contre-revue M1 : « aucune sanction » est refusée quand une proposition a été adoptée (le conseil a décidé).
+    assert!(refuse(ent.discipline_conseil_decider_for_actor(etab, dir.0, dir.1, s2.id, DecisionConseil {
+        procedure_id: p, vote_id: None, sanction: None,
+        motif_sans_sanction: Some("Le président estime qu'aucune sanction ne s'impose.".into()), remise_en_seance: false,
+    }).await), "aucune sanction contre une proposition adoptée");
 
     // Décision : elle suit la proposition adoptée ; notifiée par recommandé le jour même, et remise en séance.
     let dc = |vote_id, sanction| DecisionConseil {
@@ -460,7 +465,10 @@ async fn d5_conseil_de_bout_en_bout() {
     assert!(refuse(ent.discipline_signer_pv_for_actor(etab, dir.0, dir.1, s2.id).await), "déjà signé");
     let t = ent.discipline_taches_conseil_for_actor(etab, dir.0, dir.1).await.unwrap();
     assert!(t.copies_recteur_dues.iter().any(|x| x.id == s2.id));
+    // Contre-revue M4 : le secrétaire de séance lit la séance pour signer le PV, puis n'y a plus accès.
+    assert!(ent.discipline_seance_for_actor(etab, cast.prof.user_id, "prof", s2.id).await.is_ok());
     ent.discipline_signer_pv_for_actor(etab, cast.prof.user_id, "prof", s2.id).await.expect("secrétaire");
+    assert!(interdit(ent.discipline_seance_for_actor(etab, cast.prof.user_id, "prof", s2.id).await), "secrétaire après signature");
     ent.discipline_copie_recteur_for_actor(etab, dir.0, dir.1, s2.id).await.expect("copie");
     assert!(refuse(ent.discipline_copie_recteur_for_actor(etab, dir.0, dir.1, s2.id).await));
     assert_eq!(compter(&ent, "SELECT count(*) FROM ent_metier_event WHERE aggregate_id = $1 AND type = 'discipline.pv_signe'", s2.id).await, 1);
