@@ -187,7 +187,7 @@ pub const TRAITEMENTS_BASE: &[TraitementBase] = &[
         libelle: "Organisation : emploi du temps, agenda, demandes et pilotage",
         finalite: "Planifier les cours, les rendez-vous et les salles, traiter les demandes internes et piloter l'établissement.",
         personnes: &["personnels", "élèves", "responsables légaux"],
-        domaines: &["emploi_du_temps_structure", "portails", "demandes", "etablissement", "referentiel", "plateforme", "autre"],
+        domaines: &["emploi_du_temps_structure", "portails", "demandes", "etablissement", "referentiel", "plateforme"],
         lecture: &[AgendaLireStructure, EdtGerer, DemandesLireToutes],
         module: None,
     },
@@ -359,6 +359,19 @@ fn destinataires_internes(
     }
     for n in roles_etab {
         out.insert(format!("rôle de l'établissement : {n}"));
+    }
+    out
+}
+
+/// Destinataires internes (rôles de base) qui lisent **l'un** des domaines donnés : sert l'extrait d'une demande de droit
+/// (§9.4 point 3). Sans les rôles propres de l'établissement (le registre généré de l'établissement les donne).
+pub(crate) fn destinataires_internes_de(domaines: &[&str]) -> BTreeSet<String> {
+    let mut out = BTreeSet::new();
+    for b in TRAITEMENTS_BASE
+        .iter()
+        .filter(|b| b.domaines.iter().any(|d| domaines.contains(d)))
+    {
+        out.extend(destinataires_internes(b, &BTreeSet::new()));
     }
     out
 }

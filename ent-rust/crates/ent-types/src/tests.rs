@@ -117,7 +117,7 @@ fn vie_scolaire() {
     aller_retour::<SignalAbsenceDto>(
         r#"{"id":"6f1c3c80-0000-4000-8000-000000000001","eleve_id":"6f1c3c80-0000-4000-8000-000000000002",
             "eleve_label":"Harry Potter","annee_scolaire":"2026-2027","seuil":10,"compteur":10,"statut":"ouvert",
-            "note_vs":null,"traite_par_user_id":null,"fil_alerte_id":null,"commission_dossier_id":null}"#,
+            "note_vs":null,"traite_par_user_id":null,"fil_alerte_id":null}"#,
     );
     aller_retour::<RetardDto>(
         r#"{"id":"6f1c3c80-0000-4000-8000-000000000001","eleve_id":"6f1c3c80-0000-4000-8000-000000000002",

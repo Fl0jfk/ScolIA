@@ -134,10 +134,11 @@ fn message_pour(evt: &EvenementDistribue, prenom: &str) -> Option<Message> {
             Some(Message {
                 kind: "infirmerie_passage",
                 regroupable: false,
-                titre: format!("Passage de {prenom} à l'infirmerie"),
+                // Socle 34 S0 (SD-07) : enveloppe neutre (prestataire e-mail / SMS, écran verrouillé).
+                titre: format!("Information concernant {prenom}"),
                 corps: format!(
-                    "{prenom} s'est présenté(e) à l'infirmerie le {jour}. \
-                     Pour en savoir plus, contactez l'infirmerie ou la vie scolaire."
+                    "L'établissement souhaite vous transmettre une information concernant {prenom} ({jour}). \
+                     Contactez la vie scolaire."
                 ),
             })
         }
@@ -184,6 +185,9 @@ async fn notifier(tx: &mut PgConnection, evt: &EvenementDistribue) -> Result<(),
           ON m.user_id = l.user_id AND m.etablissement_id = l.etablissement_id
         WHERE l.etablissement_id = $1 AND l.eleve_id = $2
           AND (l.peut_voir_vs OR $3) AND m.role = 'parent'
+          -- Socle 34 S0 (SD-08) : un avis de santé ne va qu'aux titulaires avec autorité, non visés par une
+          -- interdiction, d'un élève mineur (même règle que la lecture, migration 720).
+          AND (NOT $3 OR ent_san_famille_autorisee(l.etablissement_id, l.user_id, l.eleve_id))
         "#,
     )
     .bind(etab)
@@ -457,7 +461,17 @@ pub const CONSOMMATEUR_EVALUATIONS: &str = "d6.evaluations";
 
 pub struct ConsommateurEvaluations;
 
-const TYPES_EVALUATIONS: &[&str] = &["evaluation.publiee", "evaluations.publiee", types::NOTE_BULLETIN_PUBLIE];
+const TYPES_EVALUATIONS: &[&str] = &[
+    "evaluation.publiee",
+    "evaluations.publiee",
+    types::NOTE_BULLETIN_PUBLIE,
+    crate::evaluations_v14::evenements::BULLETIN_TIERS_DISTRIBUE,
+    crate::evaluations_v7::types_v7::REVISION_DEMANDEE,
+    crate::evaluations_v7::types_v7::REVISION_REPONDUE,
+    crate::evaluations_v8::types_v8::RELANCE,
+    crate::evaluations_v8::types_v8::RAPPEL_SAISIE,
+    crate::evaluations_v8::types_v8::CORRECTION_DECIDEE,
+];
 
 /// Destinataires d'un élève relus au traitement : responsables au lien ACTIF avec
 /// `peut_voir_notes` (compte parent membre) et le compte de l'élève lui-même.
@@ -520,6 +534,37 @@ async fn inserer_notification(
     Ok(())
 }
 
+/// Avis à un membre du personnel, rattaché à aucun élève (V8 : relances, rappels, décisions de correction).
+async fn inserer_notification_personnel(
+    tx: &mut PgConnection,
+    etab: Uuid,
+    user: Uuid,
+    kind: &str,
+    titre: &str,
+    corps: &str,
+    source: Uuid,
+) -> Result<(), String> {
+    sqlx::query(
+        r#"
+        INSERT INTO ent_notification (
+            id, etablissement_id, destinataire_user_id, eleve_id, kind, titre, corps, source_event_id
+        ) VALUES ($1,$2,$3,NULL,$4,$5,$6,$7)
+        ON CONFLICT (source_event_id, destinataire_user_id, kind) DO NOTHING
+        "#,
+    )
+    .bind(Uuid::new_v4())
+    .bind(etab)
+    .bind(user)
+    .bind(kind)
+    .bind(titre)
+    .bind(corps)
+    .bind(source)
+    .execute(&mut *tx)
+    .await
+    .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 /// Aucune note ni appréciation recopiée : la famille consulte le portail (droits relus).
 async fn notifier_evaluations(tx: &mut PgConnection, evt: &EvenementDistribue) -> Result<(), String> {
     let etab = evt.etablissement_id();
@@ -556,7 +601,22 @@ async fn notifier_evaluations(tx: &mut PgConnection, evt: &EvenementDistribue) -
             let Some((prenom, periode)) = row else {
                 return Ok(());
             };
+            // V15 : l'avis relit les destinataires du bulletin à l'instant (mêmes règles que la publication : une
+            // ordonnance de protection, une interdiction de communication, une fiche absorbée visée, un gel : jamais
+            // d'avis). Seuls les comptes ENT retenus sont avisés.
+            let retenus: std::collections::HashSet<Uuid> =
+                crate::evaluations_v15::calculer_destinataires(tx, etab, eleve_id, chrono::Utc::now())
+                    .await
+                    .map_err(|e| e.to_string())?
+                    .retenus
+                    .into_iter()
+                    .filter(|d| d.canal == "ent")
+                    .filter_map(|d| d.user_id)
+                    .collect();
             for user in destinataires_notes(tx, etab, eleve_id).await? {
+                if !retenus.contains(&user) {
+                    continue;
+                }
                 inserer_notification(
                     tx,
                     etab,
@@ -565,6 +625,64 @@ async fn notifier_evaluations(tx: &mut PgConnection, evt: &EvenementDistribue) -
                     "bulletin_publie",
                     &format!("Bulletin de {prenom} disponible"),
                     &format!("Le bulletin « {periode} » de {prenom} est disponible dans l'espace évaluations."),
+                    e.id,
+                )
+                .await?;
+            }
+        }
+        // V14 : bulletin du logiciel tiers distribué. Avis aux destinataires FIGÉS à la distribution qui le restent au
+        // traitement (lien encore sollicitable avec « voir les notes », ou compte de l'élève) ; bulletin encore distribué.
+        crate::evaluations_v14::evenements::BULLETIN_TIERS_DISTRIBUE => {
+            let Some(eleve_id) = e.eleve_id else {
+                return Ok(());
+            };
+            let Some(bulletin_id) = e
+                .payload
+                .get("bulletin_id")
+                .and_then(|v| v.as_str())
+                .and_then(|s| Uuid::parse_str(s).ok())
+            else {
+                return Ok(());
+            };
+            let row: Option<(String, String)> = sqlx::query_as(
+                r#"
+                SELECT el.prenom, p.libelle
+                  FROM eva_tiers_bulletin b
+                  JOIN ent_eleve el ON el.id = b.eleve_id AND el.etablissement_id = b.etablissement_id
+                  JOIN ent_periode p ON p.id = b.periode_id AND p.etablissement_id = b.etablissement_id
+                 WHERE b.etablissement_id = $1 AND b.id = $2 AND b.eleve_id = $3 AND b.statut = 'distribue'
+                "#,
+            )
+            .bind(etab)
+            .bind(bulletin_id)
+            .bind(eleve_id)
+            .fetch_optional(&mut *tx)
+            .await
+            .map_err(|e| e.to_string())?;
+            let Some((prenom, periode)) = row else {
+                return Ok(());
+            };
+            let figes: Vec<(Uuid,)> = sqlx::query_as(
+                "SELECT user_id FROM eva_tiers_destinataire WHERE etablissement_id = $1 AND bulletin_id = $2",
+            )
+            .bind(etab)
+            .bind(bulletin_id)
+            .fetch_all(&mut *tx)
+            .await
+            .map_err(|e| e.to_string())?;
+            let actuels = destinataires_notes(tx, etab, eleve_id).await?;
+            for (user,) in figes {
+                if !actuels.contains(&user) {
+                    continue;
+                }
+                inserer_notification(
+                    tx,
+                    etab,
+                    user,
+                    eleve_id,
+                    "bulletin_publie",
+                    &format!("Bulletin de {prenom} disponible"),
+                    &format!("Le bulletin « {periode} » de {prenom} est disponible dans ses documents."),
                     e.id,
                 )
                 .await?;
@@ -632,6 +750,160 @@ async fn notifier_evaluations(tx: &mut PgConnection, evt: &EvenementDistribue) -
                 )
                 .await?;
             }
+        }
+        // V7 (EVA-166) : demande de révision → les professeurs du cours ; réponse → le seul demandeur, s'il a encore le
+        // droit de lire les notes de l'élève (lien relu au traitement). Ni note, ni message, ni réponse dans l'avis.
+        crate::evaluations_v7::types_v7::REVISION_DEMANDEE | crate::evaluations_v7::types_v7::REVISION_REPONDUE => {
+            let Some(revision_id) = e
+                .payload
+                .get("revision_id")
+                .and_then(|v| v.as_str())
+                .and_then(|s| Uuid::parse_str(s).ok())
+            else {
+                return Ok(());
+            };
+            let row: Option<(Uuid, Uuid, String, String, Uuid, String, chrono::NaiveDate)> = sqlx::query_as(
+                r#"
+                SELECT r.eleve_id, ev.cours_id, ev.titre, COALESCE(m.libelle, 'Autre enseignement'), d.demandeur, d.etat,
+                       ev.date_eval
+                  FROM eva_revision_demande d
+                  JOIN eva_resultat r ON r.id = d.resultat_id AND r.etablissement_id = d.etablissement_id
+                  JOIN eva_evaluation ev ON ev.id = r.evaluation_id AND ev.etablissement_id = r.etablissement_id
+                  JOIN ent_cours co ON co.id = ev.cours_id AND co.etablissement_id = ev.etablissement_id
+                  LEFT JOIN ent_matiere m ON m.id = co.matiere_id AND m.etablissement_id = co.etablissement_id
+                 WHERE d.etablissement_id = $1 AND d.id = $2
+                "#,
+            )
+            .bind(etab)
+            .bind(revision_id)
+            .fetch_optional(&mut *tx)
+            .await
+            .map_err(|e| e.to_string())?;
+            let Some((eleve_id, cours_id, titre, matiere, demandeur, etat, date_eval)) = row else {
+                return Ok(());
+            };
+            if e.type_name == crate::evaluations_v7::types_v7::REVISION_DEMANDEE {
+                if etat != "ouverte" {
+                    return Ok(());
+                }
+                // M4 : seuls les services en vigueur (ouverts ou clos) dont le titulaire est ENCORE sur le cours au jour de
+                // l'établissement (jamais avant la date de l'évaluation : une évaluation datée plus tard garde le
+                // titulaire de son jour) ; un professeur réaffecté ou parti n'est plus prévenu, un service vacant non
+                // plus. Le suppléant reste non prévenu (D-069 point 8 ; l'étendre est une décision du socle 8).
+                let profs: Vec<(Uuid,)> = sqlx::query_as(
+                    "SELECT DISTINCT s.prof_user_id FROM ent_service_enseignement s
+                      WHERE s.etablissement_id = $1 AND s.cours_id = $2 AND s.etat IN ('ouvert', 'clos')
+                        AND ent_prof_sur_cours($1, $2, s.prof_user_id, GREATEST(ent_jour_etablissement($1), $3), false)",
+                )
+                .bind(etab)
+                .bind(cours_id)
+                .bind(date_eval)
+                .fetch_all(&mut *tx)
+                .await
+                .map_err(|e| e.to_string())?;
+                for (prof,) in profs {
+                    inserer_notification(
+                        tx,
+                        etab,
+                        prof,
+                        eleve_id,
+                        "revision_demandee",
+                        &format!("Demande de révision en {matiere}"),
+                        &format!("Une demande de révision vous est adressée sur « {titre} » ({matiere}). Elle est à lire dans l'espace évaluations."),
+                        e.id,
+                    )
+                    .await?;
+                }
+            } else {
+                if etat != "repondue" || !destinataires_notes(tx, etab, eleve_id).await?.contains(&demandeur) {
+                    return Ok(());
+                }
+                inserer_notification(
+                    tx,
+                    etab,
+                    demandeur,
+                    eleve_id,
+                    "revision_repondue",
+                    "Réponse à votre demande de révision",
+                    &format!("Une réponse a été donnée à votre demande sur « {titre} » ({matiere}). Elle est à lire dans l'espace évaluations."),
+                    e.id,
+                )
+                .await?;
+            }
+        }
+        // V8 (EVA-179, EVA-239) : relance ou rappel J-7 / J-2 → le professeur visé, relu au traitement. Des nombres,
+        // jamais un nom d'élève ; l'avis n'est rattaché à aucun élève.
+        crate::evaluations_v8::types_v8::RELANCE | crate::evaluations_v8::types_v8::RAPPEL_SAISIE => {
+            let Some(relance_id) = e.payload.get("relance_id").and_then(|v| v.as_str()).and_then(|s| Uuid::parse_str(s).ok())
+            else {
+                return Ok(());
+            };
+            let row: Option<(Uuid, String, Option<String>, String)> = sqlx::query_as(
+                "SELECT r.prof_user_id, r.nature, r.message, c.libelle
+                   FROM eva_relance r JOIN ent_classe c ON c.id = r.classe_id AND c.etablissement_id = r.etablissement_id
+                  WHERE r.etablissement_id = $1 AND r.id = $2",
+            )
+            .bind(etab)
+            .bind(relance_id)
+            .fetch_optional(&mut *tx)
+            .await
+            .map_err(|e| e.to_string())?;
+            let Some((prof, nature, message, classe)) = row else {
+                return Ok(());
+            };
+            let titre = if nature == "manuelle" {
+                format!("Relance de la direction : classe {classe}")
+            } else {
+                format!("Arrêt des notes bientôt : classe {classe}")
+            };
+            inserer_notification_personnel(
+                tx,
+                etab,
+                prof,
+                if nature == "manuelle" { "evaluations_relance" } else { "evaluations_rappel_saisie" },
+                &titre,
+                message.as_deref().unwrap_or("Des évaluations restent à compléter pour cette classe."),
+                e.id,
+            )
+            .await?;
+        }
+        // V8 (EVA-190) : décision sur une demande de correction → son demandeur.
+        crate::evaluations_v8::types_v8::CORRECTION_DECIDEE => {
+            let Some(demande_id) = e.payload.get("demande_id").and_then(|v| v.as_str()).and_then(|s| Uuid::parse_str(s).ok())
+            else {
+                return Ok(());
+            };
+            let row: Option<(Uuid, String, String)> = sqlx::query_as(
+                "SELECT d.demandeur, d.etat, ev.titre
+                   FROM eva_correction_demande d
+                   JOIN eva_resultat r ON r.id = d.resultat_id AND r.etablissement_id = d.etablissement_id
+                   JOIN eva_evaluation ev ON ev.id = r.evaluation_id AND ev.etablissement_id = r.etablissement_id
+                  WHERE d.etablissement_id = $1 AND d.id = $2",
+            )
+            .bind(etab)
+            .bind(demande_id)
+            .fetch_optional(&mut *tx)
+            .await
+            .map_err(|e| e.to_string())?;
+            let Some((demandeur, etat, titre)) = row else {
+                return Ok(());
+            };
+            if !["acceptee", "refusee"].contains(&etat.as_str()) {
+                return Ok(());
+            }
+            inserer_notification_personnel(
+                tx,
+                etab,
+                demandeur,
+                "evaluations_correction_decidee",
+                "Décision sur votre demande de correction",
+                &format!(
+                    "Votre demande de correction sur « {titre} » a été {}. Le détail est dans l'espace évaluations.",
+                    if etat == "acceptee" { "acceptée" } else { "refusée" }
+                ),
+                e.id,
+            )
+            .await?;
         }
         _ => {}
     }

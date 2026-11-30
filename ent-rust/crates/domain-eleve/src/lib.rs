@@ -41,13 +41,10 @@ mod pdf_commun;
 mod periode;
 mod repas;
 mod retard;
-mod sanction;
-mod commission;
 mod sortie;
 mod internat;
 mod dispense_vs;
 mod journal;
-mod alerte_cpe;
 mod doc_signer;
 mod conseil_classe;
 mod info_comp;
@@ -73,7 +70,6 @@ mod stage;
 mod stage_param;
 mod edt_contrainte;
 mod absence_rh;
-mod edition_vs;
 mod lsun_export;
 mod protection;
 mod indicateur;
@@ -89,7 +85,7 @@ pub use absence::{
     plan_prendre_en_charge_signal, plan_refuser_justificatif, sujet_alerte_seuil, today_utc,
     Absence, AbsenceRepository, AbsenceStatut, CloreSignalAbsence, DecisionAbsence, DeclareAbsence,
     InMemoryAbsenceRepo, JustifierAbsence, PlannedAbsence, PrendreEnChargeSignal, SignalAbsence,
-    SignalAbsenceStatut, plan_lier_signal_commission, SEUIL_ABSENCES_DEFAUT,
+    SignalAbsenceStatut, SEUIL_ABSENCES_DEFAUT,
 };
 pub use document::{
     grant_est_actif, plan_ajouter_dispositif, plan_decider_grant, plan_demander_grant,
@@ -183,9 +179,6 @@ pub use edt::{
     EdtDemande, EdtException, EdtExceptionKind, EdtImportLigne, EdtImportParseError,
     EdtImportReport, EdtPronoteLigne, EdtSemaineAb, EdtSlot, EdtSolveReport, PoserEdtException,
 };
-pub use edition_vs::{
-    plan_creer_edition_vs, rendre_edition_vs, CreerEditionVs, EditionVsTemplate, RendreEditionVs,
-};
 pub use lsun_export::{
     domaine_depuis_matiere, plan_exporter_lsun, render_lsun_csv, ExporterLsun, LigneLsun,
 };
@@ -221,10 +214,6 @@ pub use dispense_vs::{
     DispenseVsStatut, PoserDispenseVs,
 };
 pub use journal::{plan_enregistrer_journal, EnregistrerJournal, JournalEntree};
-pub use alerte_cpe::{
-    plan_clore_alerte_cpe, plan_creer_alerte_cpe, AlerteCpe, AlerteCpeSeverite, AlerteCpeStatut,
-    CreerAlerteCpe,
-};
 pub use doc_signer::{
     plan_annuler_doc_a_signer, plan_publier_doc_a_signer, plan_signer_doc_a_signer, DocASigner,
     DocSignerStatut, PublierDocASigner, SignerDocASigner,
@@ -382,18 +371,6 @@ pub use notes::{
 pub use bulletin_pdf::{
     assert_periode_bulletin, plan_bulletin_eleve, render_bulletin_pdf, rendre_pdf_lignes, BulletinEleve,
     LigneBulletinMatiere,
-};
-pub use sanction::{
-    plan_annuler_sanction, plan_creer_incident_type, plan_creer_sanction_motif,
-    plan_creer_sanction_type, plan_declarer_incident, plan_prononcer_sanction, AnnulerSanction,
-    CreerReferentielVs, DeclarerIncident, Incident, IncidentType, PrononcerSanction, Sanction,
-    SanctionMotif, SanctionStatut, SanctionType,
-};
-pub use commission::{
-    plan_convoquer_commission, plan_creer_commission, plan_decider_dossier, solde_points_vs,
-    vue_dossier_famille as vue_commission_dossier_famille, CommissionDossier, CommissionStatut,
-    CommissionVs, ConvoquerCommission, CreerCommissionVs, DeciderCommissionDossier,
-    DecisionCommission, POINTS_VS_DEPART,
 };
 
 use ent_events::{
@@ -732,14 +709,6 @@ pub enum DomainError {
     NiveauSansSuite,
     #[error("campagne de réinscription fermée")]
     CampagneFermee,
-    #[error("durée de sanction invalide")]
-    SanctionDureeInvalide,
-    #[error("sanction déjà annulée")]
-    SanctionDejaAnnulee,
-    #[error("commission VS invalide")]
-    CommissionVsInvalide,
-    #[error("dossier de commission déjà décidé")]
-    CommissionDejaDecidee,
     #[error("demande de sortie exceptionnelle invalide")]
     SortieDemandeInvalide,
     #[error("demande de sortie déjà tranchée")]
@@ -796,10 +765,6 @@ pub enum DomainError {
     DispenseVsDejaClose,
     #[error("entrée journal invalide")]
     JournalInvalide,
-    #[error("alerte CPE invalide")]
-    AlerteCpeInvalide,
-    #[error("alerte CPE déjà close")]
-    AlerteCpeDejaClose,
     #[error("document à signer invalide")]
     DocASignerInvalide,
     #[error("document déjà signé")]
@@ -842,8 +807,6 @@ pub enum DomainError {
     EdtAffectationInvalide,
     #[error("conflit EDT (prof / salle / classe)")]
     EdtConflit,
-    #[error("édition VS invalide")]
-    EditionVsInvalide,
     #[error("{}", .0.message())]
     Stage(crate::stage::StageErreur),
     #[error("contrainte EDT invalide")]

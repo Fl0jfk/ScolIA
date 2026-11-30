@@ -75,10 +75,13 @@ struct Rep {
 
 impl Rep {
     fn est_refus(&self) -> bool {
+        // « motif requis » (socle 27, G4) : l'accès hors périmètre n'est servi qu'avec un motif ; aucune donnée
+        // n'est rendue, c'est donc un refus au sens de la séparation.
         matches!(
             self.statut,
             StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN | StatusCode::NOT_FOUND
         )
+            || (self.statut == StatusCode::CONFLICT && self.texte.contains("\"motif_requis\""))
     }
 }
 
@@ -788,12 +791,13 @@ fn rp1_c20_professeur_ne_voit_ni_motif_medical_ni_type_de_dispositif() {
     lance(async {
         let s = scene!(Scene::nouvelle());
         let harry = s.eleve("Harry");
-        // Les données doivent exister, sinon le test ne prouve rien.
+        // Les données doivent exister, sinon le test ne prouve rien. Depuis le socle 34 S0 (SD-04), le
+        // commentaire d'une dispense n'est lu que de l'infirmerie.
         let d = s
             .req(
                 "GET",
                 &format!("/eleves/{harry}/dispenses-vs"),
-                Some("Direction"),
+                Some("Infirmerie 1"),
                 None,
             )
             .await;
@@ -802,6 +806,11 @@ fn rp1_c20_professeur_ne_voit_ni_motif_medical_ni_type_de_dispositif() {
             "dispense « asthme » non semée : {}",
             d.texte
         );
+        // La section « dispositifs » n'est servie que module santé actif (socle 34 S0, SD-21).
+        let m = s
+            .req("PUT", "/sante/module", Some("Direction"), Some(&json!({"actif": true})))
+            .await;
+        assert_eq!(m.statut, StatusCode::OK, "activation du module santé : {}", m.texte);
         let dos = s
             .req(
                 "GET",
@@ -1223,18 +1232,20 @@ fn rp1_c11_bis_documents_famille_cloisonnes_par_foyer() {
 }
 
 // RP1-30 : les types de punition existent dès le premier jour (amorçage automatique).
+// Socle 13, D14 : catalogue de la discipline (`/discipline/punitions/types`, six types préréglés), l'ancien
+// `/vs/punition-types` étant retiré avec ses tables.
 #[test]
 fn rp1_c30_types_de_punition_amorces_pour_la_vie_scolaire() {
     lance(async {
         let s = scene!(Scene::nouvelle());
-        let t = s.req("GET", "/vs/punition-types", Some("CPE"), None).await;
+        let t = s.req("GET", "/discipline/punitions/types", Some("CPE"), None).await;
         assert!(t.statut.is_success(), "types : {} {}", t.statut, t.texte);
         assert!(
             t.json.as_array().is_some_and(|a| a.len() >= 4),
             "aucun type de punition pour la CPE le premier jour : {}",
             t.texte
         );
-        let encore = s.req("GET", "/vs/punition-types", Some("CPE"), None).await;
+        let encore = s.req("GET", "/discipline/punitions/types", Some("CPE"), None).await;
         assert_eq!(t.json, encore.json, "l'amorçage doit être idempotent");
     });
 }

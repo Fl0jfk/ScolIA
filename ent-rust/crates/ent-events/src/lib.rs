@@ -175,6 +175,9 @@ pub mod types {
     // Lot C9 : progressions.
     pub const CAHIER_PROGRESSION_PLANIFIEE: &str = "cahier.progression_planifiee";
     pub const CAHIER_COURS_COPIE: &str = "cahier.cours_copie";
+    // Lot C10 : exercices à correction automatique.
+    pub const CAHIER_TENTATIVE_TERMINEE: &str = "cahier.tentative_terminee";
+    pub const CAHIER_EXERCICE_CORRIGE: &str = "cahier.exercice_corrige";
     pub const NOTE_PERIODE_CREATED: &str = "note.periode_created";
     pub const NOTE_PERIODE_STATUT: &str = "note.periode_statut";
     pub const NOTE_BULLETIN_PUBLIE: &str = "note.bulletin_publie";
@@ -398,6 +401,23 @@ pub mod types {
     /// Suites d'I4 (F-g, D-069) : un parent a refusé après le départ de l'élève ; le retour est demandé. Charge : dates et
     /// cause ; jamais de nom, de motif libre ni d'identité du parent.
     pub const INTERNAT_RETOUR_DEMANDE: &str = "internat.retour_demande";
+    // Socle 41, palier I5 : sécurité de nuit. Compteurs, identifiants, codes et dates seulement ; jamais de nom ni de texte.
+    /// Liste des présents de nuit produite (à l'écran, en PDF ou pour le PPMS) : compteurs seulement (R-IT27).
+    pub const INTERNAT_PRESENTS_PRODUITS: &str = "internat.presents_produits";
+    /// Exercice d'évacuation ou de confinement enregistré (ou corrigé) : bâtiment, type, nuit ou jour, effectifs.
+    pub const INTERNAT_EXERCICE_ENREGISTRE: &str = "internat.exercice_enregistre";
+    /// Exercice de nuit à faire (mois de la rentrée, deux de nuit par an) : bâtiment, motif, échéance. Avis aux
+    /// responsables de l'internat (consommateur `i4.internat_alertes`).
+    pub const INTERNAT_EXERCICE_A_FAIRE: &str = "internat.exercice_a_faire";
+    // Socle 41, palier I8 : rentrée et installation. Identifiants, codes, dates et compteurs ; jamais de nom.
+    /// Campagne d'installation configurée (année, nombre de jours et de créneaux, capacité, fenêtre).
+    pub const INTERNAT_INSTALLATION_CONFIGUREE: &str = "internat.installation_configuree";
+    /// Créneau d'installation réservé (ou déplacé) pour un élève : campagne, jour, heure ; par la famille ou l'internat.
+    pub const INTERNAT_INSTALLATION_RESERVEE: &str = "internat.installation_reservee";
+    /// Réservation d'installation annulée.
+    pub const INTERNAT_INSTALLATION_ANNULEE: &str = "internat.installation_annulee";
+    /// Année de l'internat close : date de fin posée, compteurs.
+    pub const INTERNAT_ANNEE_CLOSE: &str = "internat.annee_close";
     pub const DISPENSE_VS: &str = "vs.dispense";
     pub const DISPENSE_VS_CLOTURE: &str = "vs.dispense_cloture";
     pub const JOURNAL_ENTREE: &str = "journal.entree";
@@ -727,6 +747,10 @@ pub enum AggregateKind {
     /// Espace de travail du socle 32 (lots ET0–ET1) : création, membres, éléments, versions, corbeille, partages.
     /// Charge utile : identifiants et codes seulement, jamais un nom de fichier ni de dossier (E14).
     Espace,
+    /// Brique discipline du socle 13 (lot D1) : observations, incidents, impliqués, suites, textes famille, et
+    /// désormais punitions et procédures de la génération S2-4 (DV-20 : elles ne réutilisent plus `Sanction`).
+    /// Charge utile : identifiants et codes seulement (E14).
+    Discipline,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

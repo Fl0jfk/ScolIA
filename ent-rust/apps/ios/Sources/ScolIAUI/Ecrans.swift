@@ -111,6 +111,7 @@ struct EcranModule: View {
         case .saisieNotes: EcranSaisieNotes(modele: modele)
         case .edt: EcranEdt(modele: modele, me: me, espace: espace)
         case .messagerie: EcranMessagerie(modele: modele)
+        case .signaler: EcranSignaler(modele: modele)
         case .profil: EcranProfil(modele: modele, me: me)
         }
     }
@@ -594,6 +595,8 @@ struct EcranProfil: View {
                     if let e = modele.erreur { MessageErreur(texte: e) }
                 }
             }
+            // Transverse individu (MesAutresComptes.swift) : demandes reçues, déclarer un autre compte.
+            Section { NavigationLink("Mes autres comptes") { EcranMesAutresComptes(modele: modele, monEmail: me.email) } }
             Section("Appareils connectés") {
                 Chargeur(modele: modele, cle: "sessions#\(rechargement)", charger: { direct(try await modele.client!.sessions()) }) { sessions, _ in
                     ForEach(sessions) { s in

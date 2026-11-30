@@ -981,6 +981,11 @@ impl PgEnt {
             if !d.action.portees_admises().contains(&d.portee) {
                 return Err(DomainError::ValeurInvalide.into());
             }
+            // Socle 13, lot D0 (contre-revue M8, R511-14) : prononcer une sanction reste au profil direction ;
+            // aucun rôle libre ne porte cette action.
+            if d.action == Action::SanctionsPrononcer {
+                return Err(DomainError::ValeurInvalide.into());
+            }
             let mut cibles = d.cibles.clone();
             cibles.sort();
             cibles.dedup();

@@ -284,10 +284,17 @@ const STAFF_HORS_PROF: &[Acteur] = &[Admin, Direction, Administratif, Cpe, Compt
 const STAFF: &[Acteur] = &Acteur::STAFF;
 const TOUS: &[Acteur] = &Acteur::TOUS;
 const FAMILLE: &[Acteur] = &Acteur::FAMILLE;
-const SANTE_LIEE: &[Acteur] = &[Admin, Direction, Infirmiere, Parent, Eleve, ParentAutreFoyer, ParentSansDrapeaux];
-const SANTE_NON_LIEE: &[Acteur] = &[Admin, Direction, Infirmiere];
-const PSY_LIEE: &[Acteur] = &[Admin, Direction, Psy, Parent, ParentAutreFoyer, ParentSansDrapeaux];
-const PSY_NON_LIEE: &[Acteur] = &[Admin, Direction, Psy];
+// Socle 34 S0 (SD-01) : la santé à l'infirmerie seule (et aux titulaires avec autorité d'un élève mineur), le dossier du
+// psychologue au psychologue seul ; ni la direction ni l'administrateur.
+const SANTE_LIEE: &[Acteur] = &[Infirmiere, Parent, Eleve, ParentAutreFoyer, ParentSansDrapeaux];
+const SANTE_NON_LIEE: &[Acteur] = &[Infirmiere];
+/// PAI complet : la direction lit la vue d'organisation (sans motif ni note) pour signer sa partie.
+const PAI_ORG_LIEE: &[Acteur] = &[Direction, Infirmiere, Parent, Eleve, ParentAutreFoyer, ParentSansDrapeaux];
+const PAI_ORG_NON_LIEE: &[Acteur] = &[Direction, Infirmiere];
+/// Dossier d'accompagnement : gestion (direction) ou santé ; plus l'administrateur technique (socle 35, IN0, DINC-02).
+const ACCOMPAGNEMENT: &[Acteur] = &[Direction, Infirmiere];
+const PSY_LIEE: &[Acteur] = &[Psy, Parent, ParentAutreFoyer, ParentSansDrapeaux];
+const PSY_NON_LIEE: &[Acteur] = &[Psy];
 /// Foyers (coordonnées, IBAN) : gestion administrative, comptabilité, CPE.
 const FOYERS: &[Acteur] = &[Admin, Direction, Administratif, Compta, Cpe];
 
@@ -477,8 +484,8 @@ fn specs_domaine_eleve_dossier() -> Vec<Spec> {
                 "/eleves/{eleve}/modalites/00000000-0000-0000-0000-000000000001/terminer", Some(r#"{"au":"{jour}"}"#)),
             lire("carnet", "/eleves/{eleve}/carnet",
                 &[Admin, Direction, Administratif, Cpe, Prof, Parent, Eleve], GESTION_HORS_PROF),
-            Spec { non_liee_vide: FAMILLE, ..lire("incidents", "/eleves/{eleve}/incidents", TOUS, STAFF) },
-            Spec { non_liee_vide: FAMILLE, ..lire("sanctions", "/eleves/{eleve}/sanctions", TOUS, STAFF) },
+            // Socle 13 D14 : `/eleves/{eleve}/incidents` et `/sanctions` (ancienne génération) sont retirés ; la
+            // discipline D1 à D13 a ses propres bancs de séparation.
             // Socle 4 (lot A0) : ajout d'un responsable (commande unique), lien vers une personne
             // existante, liens en attente de confirmation. Jamais d'écriture sur l'élève d'un autre
             // établissement ; la liste « mes liens en attente » ne contient que ceux de l'appelant.
@@ -635,16 +642,19 @@ fn specs_domaine_sante() -> Vec<Spec> {
             lire("infirmerie", "/infirmerie/passages?eleve_id={eleve}", SANTE_LIEE, SANTE_NON_LIEE),
             ecrire_sur_b("fiche-sante-B", "PUT", "/eleves/{eleve}/fiche-sante", Some(r#"{"allergies":"separation"}"#)),
             // Lot S2-11 : PAI complet, passages, fiche d'urgence, contraintes, accompagnement.
-            lire("pai-complet", "/eleves/{eleve}/pai-complet", SANTE_LIEE, SANTE_NON_LIEE),
+            lire("pai-complet", "/eleves/{eleve}/pai-complet", PAI_ORG_LIEE, PAI_ORG_NON_LIEE),
             lire("passages-sante", "/sante/passages?eleve_id={eleve}", SANTE_LIEE, SANTE_NON_LIEE),
+            // Socle 34 S0 (SD-17) : ni l'administrateur ni le secrétariat.
             lire("fiche-urgence", "/eleves/{eleve}/fiche-urgence",
-                &[Admin, Direction, Administratif, Cpe, Infirmiere, Prof], &[Admin, Direction, Administratif, Cpe, Infirmiere]),
+                &[Direction, Cpe, Infirmiere, Prof], &[Direction, Cpe, Infirmiere]),
             lire("contraintes-enseignants", "/eleves/{eleve}/contraintes?audience=enseignants",
-                &[Admin, Direction, Administratif, Cpe, Infirmiere, Prof], &[Admin, Direction, Administratif, Cpe, Infirmiere]),
+                &[Direction, Cpe, Infirmiere, Prof], &[Direction, Cpe, Infirmiere]),
+            // Socle 35, IN0 (DINC-01, DINC-02) : plus de lecture d'établissement hors de la direction ; le suivi
+            // d'accompagnement reste à la direction (gestion) et à l'infirmerie, plus à l'administrateur technique.
             lire("amenagements", "/eleves/{eleve}/amenagements",
-                &[Admin, Direction, Administratif, Cpe, Infirmiere, Psy, Prof, Parent, Eleve, ParentAutreFoyer, ParentSansDrapeaux],
-                &[Admin, Direction, Administratif, Cpe, Infirmiere, Psy]),
-            lire("accompagnement", "/eleves/{eleve}/accompagnement", SANTE_NON_LIEE, SANTE_NON_LIEE),
+                &[Direction, Prof, Parent, Eleve, ParentAutreFoyer, ParentSansDrapeaux],
+                &[Direction]),
+            lire("accompagnement", "/eleves/{eleve}/accompagnement", ACCOMPAGNEMENT, ACCOMPAGNEMENT),
             ecrire_sur_b("pai-complet-B", "PUT", "/eleves/{eleve}/pai-complet",
                 Some(r#"{"motif":"separation","mesures_accueil":"separation","date_debut":"{jour}"}"#)),
             ecrire_sur_b("signature-pai-B", "POST", "/eleves/{eleve}/pai/signatures",
@@ -1078,6 +1088,21 @@ fn specs_domaine_cours() -> Vec<Spec> {
         refuse_sur_b("cahier-c9-planifier-B", "POST", "/cahier/c9/progressions/{cours}/planifier", Some(r#"{"cours_id":"{cours}","apercu":true}"#)),
         refuse_sur_b("cahier-c9-reconduire-B", "POST", "/cahier/c9/progressions/{cours}/reconduire", Some("{}")),
         refuse_sur_b("cahier-c9-copier-cours-B", "POST", "/cahier/c9/cours/copier", Some(r#"{"source_cours_id":"{cours}","cible_cours_id":"{cours}","apercu":true}"#)),
+        // Socle 20, lot C10 : exercices. Le jeton de A n'obtient jamais un exercice, un travail, une tentative ni un élève de B.
+        refuse_sur_b("cahier-c10-exercice-lire-B", "GET", "/cahier/c10/exercices/{cours}", None),
+        refuse_sur_b("cahier-c10-exercice-modifier-B", "PUT", "/cahier/c10/exercices/{cours}", Some(r#"{"titre":"x","questions":[{"type":"courte","enonce":"q","reponses":[{"valeur":"a"}]}]}"#)),
+        refuse_sur_b("cahier-c10-exercice-archiver-B", "POST", "/cahier/c10/exercices/{cours}/archiver", Some("{}")),
+        refuse_sur_b("cahier-c10-exercice-copier-B", "POST", "/cahier/c10/exercices/{cours}/copier", Some("{}")),
+        refuse_sur_b("cahier-c10-exercice-corriger-B", "POST", "/cahier/c10/exercices/{cours}/corriger", Some(r#"{"motif":"corrigé faux","questions":[{"question_id":"{cours}"}]}"#)),
+        refuse_sur_b("cahier-c10-joints-B", "GET", "/cahier/c10/travaux/{cours}/exercices", None),
+        refuse_sur_b("cahier-c10-joindre-B", "PUT", "/cahier/c10/travaux/{cours}/exercices", Some(r#"{"exercice_ids":[]}"#)),
+        refuse_sur_b("cahier-c10-statistiques-B", "GET", "/cahier/c10/travaux/{cours}/exercices/{cours}/statistiques", None),
+        refuse_sur_b("cahier-c10-tentatives-eleve-B", "GET", "/cahier/c10/travaux/{cours}/exercices/{cours}/eleves/{eleve}", None),
+        refuse_sur_b("cahier-c10-passation-B", "GET", "/cahier/c10/travaux/{cours}/passation", None),
+        refuse_sur_b("cahier-c10-commencer-B", "POST", "/cahier/c10/travaux/{cours}/exercices/{cours}/tentatives", Some(r#"{"appareil":"{cours}"}"#)),
+        refuse_sur_b("cahier-c10-tentative-B", "GET", "/cahier/c10/tentatives/{cours}", None),
+        refuse_sur_b("cahier-c10-repondre-B", "PUT", "/cahier/c10/tentatives/{cours}/reponses/{cours}", Some(r#"{"appareil":"{cours}","elements":[]}"#)),
+        refuse_sur_b("cahier-c10-terminer-B", "POST", "/cahier/c10/tentatives/{cours}/terminer", Some(r#"{"appareil":"{cours}"}"#)),
         ecrire_sur_b("cahier-c3-coche-B", "PUT", "/cahier/c3/travaux/{cours}/fait", Some(r#"{"fait":true}"#)),
         ecrire_sur_b("cahier-c3-abonnement-B", "POST", "/cahier/c3/abonnements", Some(r#"{"eleve_id":"{eleve}"}"#)),
         ecrire_sur_b("cahier-c3-abonnement-revocation-B", "DELETE", "/cahier/c3/abonnements/{cours}", None),
@@ -1183,6 +1208,8 @@ fn routes_sans_identifiant_bornees_a_l_etablissement_de_la_session() {
         borne_a("cahier-c8-archives-B", "GET", "/cahier/c8/archives", None, interdits),
         borne_a("cahier-c9-progressions-B", "GET", "/cahier/c9/progressions", None, interdits),
         borne_a("cahier-c9-progression-creer-B", "POST", "/cahier/c9/progressions", Some(r#"{"titre":"x","etapes":[{"titre":"e","duree_seances":1}]}"#), interdits),
+        borne_a("cahier-c10-banque-B", "GET", "/cahier/c10/exercices", None, interdits),
+        borne_a("cahier-c10-exercice-creer-B", "POST", "/cahier/c10/exercices", Some(r#"{"titre":"x","questions":[{"type":"courte","enonce":"q","reponses":[{"valeur":"a"}]}]}"#), interdits),
         borne_a("cahier-c7-affichage-regler-B", "PUT", "/cahier/c7/affichage", Some(r#"{"taille_police":"grande","interligne":"large","lecture_audio":false,"animations_reduites":false}"#), interdits),
     ];
     jouer("cahier : routes sans identifiant, session de A", &specs);
@@ -2044,25 +2071,15 @@ fn specs_domaine_annuaire_et_vie_scolaire_famille() -> Vec<Spec> {
             // Un parent doit avoir le drapeau « vie scolaire » (Narcissa, Molly : non).
             // RP1-07 : la comptabilité ne lit plus le journal de vie scolaire (ni liée, ni non liée).
             lire("journal", "/eleves/{eleve}/journal", &[Admin, Direction, Administratif, Cpe, Prof, Infirmiere, Psy, Parent, Eleve], &[Admin, Direction, Administratif, Cpe, Infirmiere, Psy]),
-            Spec { b: Attendu::RefuseOuIndistinct, ..lire("points-vs", "/eleves/{eleve}/points-vs",
-                &[Admin, Direction, Administratif, Cpe, Parent],
-                &[Admin, Direction, Administratif, Cpe]) },
+            // Socle 13 D14 : `/eleves/{eleve}/points-vs` (solde gelé de D0) est retiré avec l'ancienne génération.
     ]
 }
 
 #[test]
 fn domaine_annuaire_et_vie_scolaire_famille() {
-    jouer("annuaire / absent / journal / points VS", &specs_domaine_annuaire_et_vie_scolaire_famille());
+    jouer("annuaire / absent / journal", &specs_domaine_annuaire_et_vie_scolaire_famille());
 }
 
-
-#[test]
-fn l2_points_vs_exige_le_drapeau_vie_scolaire() {
-    let Some(_) = monde() else { return };
-    // Narcissa (Draco) et Molly (Ginny) n'ont pas peut_voir_vs : refus attendu.
-    let e = essai_famille_refusee("/eleves/{eleve}/points-vs", Cible::Liee, &[ParentAutreFoyer, ParentSansDrapeaux]);
-    assert!(e.is_empty(), "{}", e.join("\n"));
-}
 
 // ───────────────────────── Identité élève par niveau ─────────────────────────
 
@@ -3195,6 +3212,190 @@ fn evaluations_v5_famille_et_eleve_recoivent_403_sur_les_routes_et_sans_acces_a_
     });
 }
 
+/// V14 : les 12 routes `/eva/v14/*` du personnel (dépôt, rapprochement, distribution, retrait, aperçu, bandeau, export
+/// d'assiduité) répondent **403** à la famille et à l'élève, quel que soit le corps, avant toute lecture ni écriture. Les
+/// lectures ouvertes à la famille ne disent rien d'un élève ou d'un bulletin qu'elle ne peut pas lire : liste vide, 404.
+#[test]
+fn evaluations_v14_famille_et_eleve_recoivent_403_sur_les_routes_du_personnel() {
+    let Some(m) = monde() else { return };
+    let id = Uuid::new_v4();
+    let eleve = Uuid::new_v4();
+    let routes: Vec<(&str, String, Option<Value>)> = vec![
+        ("GET", format!("/eva/v14/lots?periode_id={id}"), None),
+        ("POST", "/eva/v14/lots".into(), Some(json!({"periode_id": id}))),
+        ("GET", format!("/eva/v14/lots/{id}"), None),
+        ("POST", format!("/eva/v14/lots/{id}/fichiers"), Some(json!({"nom_fichier": "b.pdf", "contenu_base64": "JVBERi0xLjQK"}))),
+        ("GET", format!("/eva/v14/lots/{id}/controle"), None),
+        ("POST", format!("/eva/v14/lots/{id}/distribuer"), None),
+        ("POST", format!("/eva/v14/bulletins/{id}/rapprocher"), Some(json!({"eleve_id": eleve}))),
+        ("POST", format!("/eva/v14/bulletins/{id}/ecarter"), Some(json!({"motif": "essai de la famille"}))),
+        ("POST", format!("/eva/v14/bulletins/{id}/retirer"), Some(json!({"motif": "essai de la famille"}))),
+        ("GET", format!("/eva/v14/bulletins/{id}/apercu"), None),
+        ("PUT", "/eva/v14/cohabitation".into(), Some(json!({"actif": true, "logiciel_libelle": "X", "url": null, "message": "essai"}))),
+        ("GET", format!("/eva/v14/assiduite?periode_id={id}&classe_id={id}"), None),
+    ];
+    assert_eq!(routes.len(), 12, "toutes les routes du personnel de evaluations_v14.rs sont couvertes");
+    rt().block_on(async {
+        for a in [Parent, Eleve, ParentAutreFoyer, ParentSansDrapeaux] {
+            for (methode, chemin, corps) in &routes {
+                let r = m.appel(methode, chemin, Some(m.jeton(a)), corps.as_ref()).await;
+                assert_eq!(r.statut.as_u16(), 403, "{a:?} {methode} {chemin} : {}", r.texte);
+            }
+            let r = m.appel("GET", &format!("/eva/v14/eleves/{eleve}/bulletins"), Some(m.jeton(a)), None).await;
+            assert_eq!((r.statut.as_u16(), r.texte.as_str()), (200, "[]"), "{a:?} : liste vide, aucun oracle");
+            let r = m.appel("GET", &format!("/eva/v14/bulletins/{id}/pdf"), Some(m.jeton(a)), None).await;
+            assert_eq!(r.statut.as_u16(), 404, "{a:?} : bulletin inconnu");
+            // Contre-revue F8 : la famille est refusée avant le décodage du corps (un base64 invalide ne donne pas 400).
+            let invalide = json!({"nom_fichier": "b.pdf", "contenu_base64": "pas du base64 !"});
+            let r = m.appel("POST", &format!("/eva/v14/lots/{id}/fichiers"), Some(m.jeton(a)), Some(&invalide)).await;
+            assert_eq!(r.statut.as_u16(), 403, "{a:?} : refus avant décodage : {}", r.texte);
+        }
+    });
+}
+
+/// V6 : les 14 routes `/eva/v6/*` (saisie, jeter, historique, remarques, série, relecture, banque de phrases, mots
+/// interdits) sont réservées au personnel : la famille et l'élève reçoivent **403**, quel que soit le corps, avant toute
+/// lecture ni écriture (ils lisent les appréciations publiées par les lectures existantes).
+#[test]
+fn evaluations_v6_famille_et_eleve_recoivent_403_sur_toutes_les_routes() {
+    let Some(m) = monde() else { return };
+    let id = Uuid::new_v4();
+    let eleve = Uuid::new_v4();
+    let routes: Vec<(&str, String, Option<Value>)> = vec![
+        ("POST", "/eva/v6/appreciations".into(), Some(json!({"periode_id": id, "eleve_id": eleve, "type": "cours", "cours_id": id, "texte": "essai de la famille", "valider": true}))),
+        ("POST", format!("/eva/v6/appreciations/{id}/jeter"), Some(json!({"version_attendue": 1}))),
+        ("GET", format!("/eva/v6/appreciations/{id}/historique"), None),
+        ("POST", format!("/eva/v6/appreciations/{id}/remarques"), Some(json!({"texte": "essai de la famille", "version": 1}))),
+        ("GET", format!("/eva/v6/cours/{id}/serie?periode_id={id}"), None),
+        ("GET", format!("/eva/v6/eleves/{eleve}/appreciations?periode_id={id}"), None),
+        ("GET", "/eva/v6/remarques".into(), None),
+        ("POST", format!("/eva/v6/remarques/{id}/traiter"), None),
+        ("GET", "/eva/v6/banque".into(), None),
+        ("POST", "/eva/v6/banque".into(), Some(json!({"texte": "essai de la famille"}))),
+        ("POST", format!("/eva/v6/banque/{id}/retirer"), None),
+        ("GET", "/eva/v6/mots-interdits".into(), None),
+        ("POST", "/eva/v6/mots-interdits".into(), Some(json!({"mot": "essai"}))),
+        ("POST", format!("/eva/v6/mots-interdits/{id}/retirer"), None),
+    ];
+    assert_eq!(routes.len(), 14, "toutes les routes de evaluations_v6.rs sont couvertes (GET et POST de /banque comptés)");
+    rt().block_on(async {
+        for a in [Parent, Eleve, ParentAutreFoyer, ParentSansDrapeaux] {
+            for (methode, chemin, corps) in &routes {
+                let r = m.appel(methode, chemin, Some(m.jeton(a)), corps.as_ref()).await;
+                assert_eq!(r.statut.as_u16(), 403, "{a:?} {methode} {chemin} : {}", r.texte);
+            }
+        }
+    });
+}
+
+/// V7 : les lectures de l'élève (`releve`, `a-venir`, `projet`, `revisions`) et la demande de révision sont réservées à la
+/// famille liée avec « voir les notes » et à l'élève lui-même : le personnel reçoit 403 (il lit par les grilles), un parent
+/// d'un autre foyer ou sans le drapeau « notes » aussi, avant toute lecture. La simulation est à l'élève seul ; la liste
+/// et la réponse aux demandes, au personnel seul. Le glossaire est lisible de tous.
+#[test]
+fn evaluations_v7_famille_eleve_et_personnel_chacun_a_sa_place() {
+    let Some(m) = monde() else { return };
+    let o = &m.a.objets;
+    let id = Uuid::new_v4();
+    let harry = o.eleve;
+    let lectures = |e: Uuid| -> Vec<(&'static str, String, Option<Value>)> {
+        vec![
+            ("GET", format!("/eva/v7/eleves/{e}/releve?periode_id={id}"), None),
+            ("GET", format!("/eva/v7/eleves/{e}/a-venir"), None),
+            ("GET", format!("/eva/v7/eleves/{e}/projet?periode_id={id}"), None),
+            ("GET", format!("/eva/v7/eleves/{e}/revisions"), None),
+            ("POST", format!("/eva/v7/eleves/{e}/simulation"), Some(json!({"periode_id": id, "matiere_id": id, "valeur_m": 12000}))),
+            ("POST", "/eva/v7/revisions".into(), Some(json!({"eleve_id": e, "evaluation_id": id, "message": "Un exercice semble oublié."}))),
+        ]
+    };
+    rt().block_on(async {
+        // Personnel : jamais par ces routes.
+        for a in Acteur::STAFF {
+            for (methode, chemin, corps) in lectures(harry) {
+                let r = m.appel(methode, &chemin, Some(m.jeton(a)), corps.as_ref()).await;
+                assert_eq!(r.statut.as_u16(), 403, "{a:?} {methode} {chemin} : {}", r.texte);
+            }
+        }
+        // Famille sans lien utile sur Harry : 403 avant toute lecture.
+        for a in [ParentAutreFoyer, ParentSansDrapeaux] {
+            for (methode, chemin, corps) in lectures(harry) {
+                let r = m.appel(methode, &chemin, Some(m.jeton(a)), corps.as_ref()).await;
+                assert_eq!(r.statut.as_u16(), 403, "{a:?} {methode} {chemin} : {}", r.texte);
+            }
+        }
+        // Le parent de Harry ne simule pas (l'élève seulement, S-130).
+        let r = m
+            .appel("POST", &format!("/eva/v7/eleves/{harry}/simulation"), Some(m.jeton(Parent)),
+                   Some(&json!({"periode_id": id, "matiere_id": id, "valeur_m": 12000})))
+            .await;
+        assert_eq!(r.statut.as_u16(), 403, "{}", r.texte);
+        // Le parent de Harry lit à venir et ses demandes (listes, éventuellement vides).
+        for chemin in [format!("/eva/v7/eleves/{harry}/a-venir"), format!("/eva/v7/eleves/{harry}/revisions")] {
+            let r = m.appel("GET", &chemin, Some(m.jeton(Parent)), None).await;
+            assert!(r.est_succes(), "{chemin} : {} {}", r.statut, r.texte);
+        }
+        // Une période inconnue : introuvable, sans rien dire de plus.
+        let r = m.appel("GET", &format!("/eva/v7/eleves/{harry}/releve?periode_id={id}"), Some(m.jeton(Parent)), None).await;
+        assert_eq!(r.statut.as_u16(), 404, "{}", r.texte);
+        // Les routes du personnel : 403 à toute la famille.
+        for a in Acteur::FAMILLE {
+            let r = m.appel("GET", "/eva/v7/revisions", Some(m.jeton(a)), None).await;
+            assert_eq!(r.statut.as_u16(), 403, "{a:?} : {}", r.texte);
+            let r = m
+                .appel("POST", &format!("/eva/v7/revisions/{id}/repondre"), Some(m.jeton(a)), Some(&json!({"reponse": "essai"})))
+                .await;
+            assert_eq!(r.statut.as_u16(), 403, "{a:?} : {}", r.texte);
+        }
+        // Retirer la demande d'un autre (ou une inconnue) : introuvable pour la famille, interdit au personnel.
+        let r = m.appel("POST", &format!("/eva/v7/revisions/{id}/retirer"), Some(m.jeton(Parent)), None).await;
+        assert_eq!(r.statut.as_u16(), 404, "{}", r.texte);
+        let r = m.appel("POST", &format!("/eva/v7/revisions/{id}/retirer"), Some(m.jeton(Direction)), None).await;
+        assert_eq!(r.statut.as_u16(), 403, "{}", r.texte);
+        // Le professeur répond à une demande inconnue : 403 (aucun oracle) ; la direction : 404.
+        let r = m
+            .appel("POST", &format!("/eva/v7/revisions/{id}/repondre"), Some(m.jeton(Prof)), Some(&json!({"reponse": "essai"})))
+            .await;
+        assert_eq!(r.statut.as_u16(), 403, "{}", r.texte);
+        // Le glossaire : lisible de tous.
+        for a in Acteur::TOUS {
+            let r = m.appel("GET", "/eva/v7/glossaire", Some(m.jeton(a)), None).await;
+            assert!(r.est_succes() && r.json.as_array().is_some_and(|x| !x.is_empty()), "{a:?} : {}", r.texte);
+        }
+    });
+}
+
+/// Lot V15 (secrétariat des bulletins) : les 11 routes `/eva/v15/*` répondent **403** à la famille, à l'élève et au
+/// personnel sans `bulletins.publier` ni `livrets.exporter` (professeur, CPE, comptabilité, infirmerie, psychologue),
+/// avant toute lecture : aucun destinataire, aucune adresse, aucun bandeau de restriction ne sort.
+#[test]
+fn evaluations_v15_secretariat_seulement_sur_les_routes() {
+    let Some(m) = monde() else { return };
+    let id = Uuid::new_v4();
+    let eleve = Uuid::new_v4();
+    let routes: Vec<(&str, String, Option<Value>)> = vec![
+        ("POST", "/eva/v15/controles".into(), Some(json!({"classe_id": id, "periode_id": id}))),
+        ("POST", "/eva/v15/programmations".into(), Some(json!({"classe_id": id, "periode_id": id, "controle_id": id, "publier_a": "2099-01-01T08:00:00Z"}))),
+        ("GET", format!("/eva/v15/programmations?classe_id={id}&periode_id={id}"), None),
+        ("POST", format!("/eva/v15/programmations/{id}/annuler"), Some(json!({"motif": "essai hors droit"}))),
+        ("POST", "/eva/v15/lots".into(), Some(json!({"classe_id": id, "periode_id": id, "nature": "initial"}))),
+        ("POST", "/eva/v15/duplicata".into(), Some(json!({"bulletin_id": id, "demandeur_qualite": "eleve"}))),
+        ("GET", format!("/eva/v15/eleves/{eleve}/guichet"), None),
+        ("POST", "/eva/v15/archives/recherche".into(), Some(json!({"nom": "Potter"}))),
+        ("POST", "/eva/v15/registres".into(), Some(json!({"annee_id": id, "classe_id": id}))),
+        ("POST", format!("/eva/v15/eleves/{eleve}/transfert"), None),
+        ("GET", format!("/eva/v15/fichiers/lot/{id}"), None),
+    ];
+    assert_eq!(routes.len(), 11, "toutes les routes /eva/v15 de evaluations_v15.rs sont couvertes");
+    rt().block_on(async {
+        for a in [Parent, Eleve, ParentAutreFoyer, ParentSansDrapeaux, Prof, Cpe, Compta, Infirmiere, Psy] {
+            for (methode, chemin, corps) in &routes {
+                let r = m.appel(methode, chemin, Some(m.jeton(a)), corps.as_ref()).await;
+                assert_eq!(r.statut.as_u16(), 403, "{a:?} {methode} {chemin} : {}", r.texte);
+            }
+        }
+    });
+}
+
 /// Les 12 routes `/eva/v5/*` avec des identifiants fournis par l'appelant (revue de V5, F5).
 fn routes_v5(eleve: Uuid, matiere: Uuid, cours: Uuid, id: Uuid) -> Vec<(&'static str, String, Option<Value>)> {
     vec![
@@ -3427,5 +3628,232 @@ fn evaluations_v5_externes_famille_rend_le_resultat_publie_a_la_famille_liee() {
         // Un parent d’un autre foyer, non lié à cet élève, reçoit 403.
         let r = m.appel("GET", &format!("/eva/v5/eleves/{}/externes-famille", o.eleve), Some(m.jeton(ParentAutreFoyer)), None).await;
         assert_eq!(r.statut.as_u16(), 403, "{}", r.texte);
+    });
+}
+
+/// V8 : les 22 points d'entrée `/eva/v8/*` (arrêt, clôtures, réouverture, instantanés, rattrapages, corrections,
+/// pilotage, relances) sont réservés au personnel : la famille et l'élève reçoivent **403**, quel que soit le corps, avant
+/// toute lecture ni écriture.
+#[test]
+fn evaluations_v8_famille_et_eleve_recoivent_403_sur_toutes_les_routes() {
+    let Some(m) = monde() else { return };
+    let p = Uuid::new_v4();
+    let c = Uuid::new_v4();
+    let id = Uuid::new_v4();
+    let classes = json!({"classes": [c]});
+    let routes: Vec<(&str, String, Option<Value>)> = vec![
+        ("GET", format!("/eva/v8/periodes/{p}/classes/{c}/apercu-arret"), None),
+        ("POST", format!("/eva/v8/periodes/{p}/arreter"), Some(classes.clone())),
+        ("POST", format!("/eva/v8/periodes/{p}/date-arret"), Some(json!({"classes": [c], "date_arret": "2031-12-05"}))),
+        ("POST", format!("/eva/v8/periodes/{p}/clore-appreciations"), Some(classes.clone())),
+        ("POST", format!("/eva/v8/periodes/{p}/rouvrir"), Some(json!({"classes": [c], "motif": "essai de la famille", "jusqu_au": "2031-12-05"}))),
+        ("GET", format!("/eva/v8/periodes/{p}/classes/{c}/reouvertures"), None),
+        ("GET", format!("/eva/v8/periodes/{p}/classes/{c}/controle-3e"), None),
+        ("POST", format!("/eva/v8/periodes/{p}/classes/{c}/clore"), None),
+        ("GET", format!("/eva/v8/periodes/{p}/classes/{c}/instantanes"), None),
+        ("POST", format!("/eva/v8/periodes/{p}/classes/{c}/instantanes"), Some(json!({"motif": "essai"}))),
+        ("GET", format!("/eva/v8/periodes/{p}/classes/{c}/instantanes/1?comparer_a=2"), None),
+        ("GET", format!("/eva/v8/periodes/{p}/classes/{c}/corrections"), None),
+        ("GET", format!("/eva/v8/periodes/{p}/classes/{c}/etat-saisie"), None),
+        ("GET", format!("/eva/v8/periodes/{p}/classes/{c}/relances"), None),
+        ("POST", format!("/eva/v8/periodes/{p}/classes/{c}/relances"), Some(json!({}))),
+        ("POST", "/eva/v8/rattrapages".into(), Some(json!({"evaluation_id": id, "eleve_id": id, "jusqu_au": "2031-12-05", "motif": "essai"}))),
+        ("POST", "/eva/v8/corrections".into(), Some(json!({"evaluation_id": id, "eleve_id": id, "statut": "note", "valeur_m": 20000, "motif": "essai"}))),
+        ("GET", "/eva/v8/corrections/demandes?etat=toutes".into(), None),
+        ("POST", "/eva/v8/corrections/demandes".into(), Some(json!({"evaluation_id": id, "eleve_id": id, "version_vue": 1, "statut": "note", "valeur_m": 20000, "motif": "essai"}))),
+        ("GET", format!("/eva/v8/corrections/demandes/{id}/effet"), None),
+        ("POST", format!("/eva/v8/corrections/demandes/{id}/decider"), Some(json!({"accepter": true}))),
+        ("POST", format!("/eva/v8/corrections/demandes/{id}/retirer"), None),
+    ];
+    assert_eq!(routes.len(), 22, "toutes les routes de evaluations_v8.rs sont couvertes (GET et POST d'un même chemin comptés)");
+    rt().block_on(async {
+        for a in [Parent, Eleve, ParentAutreFoyer, ParentSansDrapeaux] {
+            for (methode, chemin, corps) in &routes {
+                let r = m.appel(methode, chemin, Some(m.jeton(a)), corps.as_ref()).await;
+                assert_eq!(r.statut.as_u16(), 403, "{a:?} {methode} {chemin} : {}", r.texte);
+            }
+        }
+    });
+}
+
+/// V10 : les 13 points d'entrée `/eva/v10/*` (évaluations communes, comparaison, écarts à l'examen blanc, statistiques,
+/// natures, harmonisation, charge, non publiées, journal des consultations) sont réservés au personnel : la famille et
+/// l'élève reçoivent **403**, quel que soit le corps, avant toute lecture ni écriture (aucune ligne de journal).
+#[test]
+fn evaluations_v10_famille_et_eleve_recoivent_403_sur_toutes_les_routes() {
+    let Some(m) = monde() else { return };
+    let p = Uuid::new_v4();
+    let id = Uuid::new_v4();
+    let evals = json!({"evaluations": [id]});
+    let routes: Vec<(&str, String, Option<Value>)> = vec![
+        ("GET", "/eva/v10/communes".into(), None),
+        ("POST", "/eva/v10/communes".into(), Some(json!({"libelle": "Bac blanc", "date_eval": "2031-12-05", "bareme_m": 20000, "evaluations": [id]}))),
+        ("GET", format!("/eva/v10/communes/{id}"), None),
+        ("POST", format!("/eva/v10/communes/{id}/rattacher"), Some(evals.clone())),
+        ("POST", format!("/eva/v10/communes/{id}/detacher"), Some(evals.clone())),
+        ("GET", format!("/eva/v10/communes/{id}/comparaison"), None),
+        ("GET", format!("/eva/v10/communes/{id}/ecarts-examen"), None),
+        ("GET", format!("/eva/v10/periodes/{p}/statistiques?axe=professeur"), None),
+        ("GET", format!("/eva/v10/periodes/{p}/natures"), None),
+        ("GET", format!("/eva/v10/periodes/{p}/niveaux/{id}/harmonisation"), None),
+        ("GET", format!("/eva/v10/classes/{id}/charge?du=2031-10-13&au=2031-10-26"), None),
+        ("GET", "/eva/v10/non-publiees?delai_jours=5".into(), None),
+        ("GET", "/eva/v10/consultations".into(), None),
+    ];
+    assert_eq!(routes.len(), 13, "toutes les routes de evaluations_v10.rs sont couvertes (GET et POST d'un même chemin comptés)");
+    rt().block_on(async {
+        for a in [Parent, Eleve, ParentAutreFoyer, ParentSansDrapeaux] {
+            for (methode, chemin, corps) in &routes {
+                let r = m.appel(methode, chemin, Some(m.jeton(a)), corps.as_ref()).await;
+                assert_eq!(r.statut.as_u16(), 403, "{a:?} {methode} {chemin} : {}", r.texte);
+            }
+        }
+    });
+}
+
+/// V11 : les 9 points d'entrée `/eva/v11/*` (réglage des alertes, alertes d'une classe et d'un cours, changements
+/// depuis le dernier conseil, suites humaines, exclusions de l'IA, journal des consultations) sont réservés au
+/// personnel : la famille et l'élève reçoivent **403**, quel que soit le corps, avant toute lecture ni écriture (aucune
+/// ligne de journal, aucune suite posée). Une alerte n'est jamais visible de la famille ni de l'élève (§13.3).
+#[test]
+fn evaluations_v11_famille_et_eleve_recoivent_403_sur_toutes_les_routes() {
+    let Some(m) = monde() else { return };
+    let p = Uuid::new_v4();
+    let id = Uuid::new_v4();
+    let routes: Vec<(&str, String, Option<Value>)> = vec![
+        ("GET", format!("/eva/v11/reglage-alertes?annee={id}"), None),
+        ("PUT", "/eva/v11/reglage-alertes".into(), Some(json!({"annee_id": id, "position": "strict"}))),
+        ("GET", format!("/eva/v11/classes/{id}/alertes?periode={p}"), None),
+        ("GET", format!("/eva/v11/cours/{id}/alertes?periode={p}"), None),
+        ("GET", format!("/eva/v11/eleves/{id}/changements?periode={p}"), None),
+        ("GET", format!("/eva/v11/eleves/{id}/suites?periode={p}"), None),
+        ("POST", format!("/eva/v11/eleves/{id}/suites"), Some(json!({"periode_id": p, "nature": "vue"}))),
+        ("GET", "/eva/v11/ia/exclusions".into(), None),
+        ("GET", "/eva/v11/consultations".into(), None),
+    ];
+    assert_eq!(routes.len(), 9, "toutes les routes de evaluations_v11.rs sont couvertes (chaque méthode d'un même chemin comptée)");
+    rt().block_on(async {
+        for a in [Parent, Eleve, ParentAutreFoyer, ParentSansDrapeaux] {
+            for (methode, chemin, corps) in &routes {
+                let r = m.appel(methode, chemin, Some(m.jeton(a)), corps.as_ref()).await;
+                assert_eq!(r.statut.as_u16(), 403, "{a:?} {methode} {chemin} : {}", r.texte);
+            }
+        }
+    });
+}
+
+/// V3f : les 9 points d'entrée `/eva/v3f/*` du personnel (barème détaillé, visibilité, détails, conversion, duplication)
+/// répondent **403** à la famille et à l'élève, quel que soit le corps, avant toute lecture ni écriture. La seule lecture
+/// famille (`…/detail`) refuse un parent d'un autre foyer et un parent sans le drapeau « notes » (403), et ne révèle
+/// rien d'une évaluation inconnue au parent lié (404).
+#[test]
+fn evaluations_v3f_famille_et_eleve_recoivent_403_sur_les_routes_du_personnel() {
+    let Some(m) = monde() else { return };
+    let o = &m.a.objets;
+    let id = Uuid::new_v4();
+    let x = Uuid::new_v4();
+    let routes: Vec<(&str, String, Option<Value>)> = vec![
+        ("GET", format!("/eva/v3f/evaluations/{id}/bareme"), None),
+        ("PUT", format!("/eva/v3f/evaluations/{id}/bareme"),
+         Some(json!({"version_attendue": 1, "exercices": [{"libelle": "Exercice 1", "maximum_m": 20000}]}))),
+        ("PUT", format!("/eva/v3f/evaluations/{id}/bareme/visibilite"), Some(json!({"version_attendue": 1, "visible": true}))),
+        ("GET", format!("/eva/v3f/evaluations/{id}/details"), None),
+        ("POST", format!("/eva/v3f/evaluations/{id}/details"),
+         Some(json!({"eleves": [{"eleve_id": o.eleve, "points": [{"exercice_id": x, "points_m": 1000}], "version_attendue": null, "motif": null}]}))),
+        ("POST", format!("/eva/v3f/evaluations/{id}/conversion/apercu"),
+         Some(json!({"version_attendue": 1, "nouveau_bareme_m": 10000, "annuler_exercice_id": null}))),
+        ("POST", format!("/eva/v3f/evaluations/{id}/conversion"),
+         Some(json!({"version_attendue": 1, "nouveau_bareme_m": 10000, "annuler_exercice_id": null, "empreinte": "x", "motif": "Erreur de barème"}))),
+        ("POST", "/eva/v3f/dupliquer".into(),
+         Some(json!({"cours_cible_id": id, "evaluations": [{"evaluation_id": x, "date_eval": "2031-10-10"}]}))),
+    ];
+    assert_eq!(routes.len(), 8, "routes du personnel de evaluations_v3f.rs (GET, PUT et POST d'un même chemin comptés)");
+    rt().block_on(async {
+        for a in [Parent, Eleve, ParentAutreFoyer, ParentSansDrapeaux] {
+            for (methode, chemin, corps) in &routes {
+                let r = m.appel(methode, chemin, Some(m.jeton(a)), corps.as_ref()).await;
+                assert_eq!(r.statut.as_u16(), 403, "{a:?} {methode} {chemin} : {}", r.texte);
+            }
+        }
+        let famille = format!("/eva/v3f/eleves/{}/evaluations/{id}/detail", o.eleve);
+        // Parent d'un autre foyer sur Harry ; Molly sur Ginny, à qui son lien ne donne pas les notes.
+        for (a, eleve) in [(ParentAutreFoyer, o.eleve), (ParentSansDrapeaux, o.eleve_ginny)] {
+            let chemin = format!("/eva/v3f/eleves/{eleve}/evaluations/{id}/detail");
+            let r = m.appel("GET", &chemin, Some(m.jeton(a)), None).await;
+            assert_eq!(r.statut.as_u16(), 403, "{a:?} {chemin} : {}", r.texte);
+        }
+        let r = m.appel("GET", &famille, Some(m.jeton(Parent)), None).await;
+        assert_eq!(r.statut.as_u16(), 404, "parent lié, évaluation inconnue : {}", r.texte);
+    });
+}
+
+/// V4b : les 18 points d'entrée `/eva/v4b/*` (séances de rattrapage, inscriptions, constat, sujets, partage avec l'AESH,
+/// préparation, rappels, conflits d'accompagnement) répondent **403** à la famille et à l'élève, quel que soit le corps,
+/// avant toute lecture ni écriture : un sujet (adapté ou non) n'est jamais servi à une famille ni à un élève.
+#[test]
+fn evaluations_v4b_famille_et_eleve_recoivent_403_sur_toutes_les_routes() {
+    let Some(m) = monde() else { return };
+    let id = Uuid::new_v4();
+    let eleve = Uuid::new_v4();
+    let routes: Vec<(&str, String, Option<Value>)> = vec![
+        ("POST", "/eva/v4b/seances".into(),
+         Some(json!({"jour": "2031-10-27", "debut": "14:00:00", "fin": "16:00:00", "lieu": null, "surveillant_user_id": null}))),
+        ("GET", "/eva/v4b/seances?du=2031-10-01&au=2031-10-31".into(), None),
+        ("GET", format!("/eva/v4b/seances/{id}"), None),
+        ("POST", format!("/eva/v4b/seances/{id}/annuler"), Some(json!({"version_attendue": 1, "motif": "essai de la famille"}))),
+        ("POST", format!("/eva/v4b/seances/{id}/inscriptions"), Some(json!({"rattrapages": [id]}))),
+        ("POST", format!("/eva/v4b/inscriptions/{id}/retirer"), None),
+        ("POST", format!("/eva/v4b/inscriptions/{id}/constat"), Some(json!({"constat": "compose"}))),
+        ("GET", format!("/eva/v4b/evaluations/{id}/inscriptions"), None),
+        ("POST", format!("/eva/v4b/evaluations/{id}/sujets"),
+         Some(json!({"genre": "commun", "eleves": [], "nom": "sujet.txt", "mime_type": "text/plain", "contenu_base64": "c3VqZXQ="}))),
+        ("GET", format!("/eva/v4b/evaluations/{id}/sujets"), None),
+        ("POST", format!("/eva/v4b/sujets/{id}/retirer"), None),
+        ("POST", format!("/eva/v4b/sujets/{id}/lien"), None),
+        ("POST", format!("/eva/v4b/sujets/{id}/partages"), Some(json!({"eleve_id": eleve, "aesh_user_id": id}))),
+        ("POST", format!("/eva/v4b/partages/{id}/retirer"), None),
+        ("GET", "/eva/v4b/aesh/sujets".into(), None),
+        ("GET", format!("/eva/v4b/evaluations/{id}/preparation"), None),
+        ("GET", "/eva/v4b/rappels-sujets-adaptes".into(), None),
+        ("GET", "/eva/v4b/conflits-accompagnement?du=2031-10-01&au=2031-10-31".into(), None),
+    ];
+    assert_eq!(routes.len(), 18, "toutes les routes /eva/v4b de evaluations_v4b.rs (GET et POST d'un même chemin comptés)");
+    rt().block_on(async {
+        for a in [Parent, Eleve, ParentAutreFoyer, ParentSansDrapeaux] {
+            for (methode, chemin, corps) in &routes {
+                let r = m.appel(methode, chemin, Some(m.jeton(a)), corps.as_ref()).await;
+                assert_eq!(r.statut.as_u16(), 403, "{a:?} {methode} {chemin} : {}", r.texte);
+            }
+        }
+    });
+}
+
+/// V16 : les 7 points d'entrée `/eva/v16/*` (moyennes externes attendues, relance préparée, relances tracées, évolution
+/// et journal d'un enseignement externe, contrôle du baccalauréat) répondent **403** à la famille et à l'élève, quel que
+/// soit le corps, avant toute lecture ni écriture : une relance (message à un tiers, état civil) n'est jamais servie à
+/// une famille ni à un élève.
+#[test]
+fn evaluations_v16_famille_et_eleve_recoivent_403_sur_toutes_les_routes() {
+    let Some(m) = monde() else { return };
+    let id = Uuid::new_v4();
+    let periode = Uuid::new_v4();
+    let routes: Vec<(&str, String, Option<Value>)> = vec![
+        ("GET", format!("/eva/v16/externes-attendus?periode_id={periode}&classe_id={id}"), None),
+        ("GET", format!("/eva/v16/enseignements-externes/{id}/relance-preparee?periode_id={periode}"), None),
+        ("GET", format!("/eva/v16/enseignements-externes/{id}/relances"), None),
+        ("POST", format!("/eva/v16/enseignements-externes/{id}/relances"),
+         Some(json!({"periode_id": periode, "canal": "courriel", "message": "essai de la famille"}))),
+        ("POST", format!("/eva/v16/enseignements-externes/{id}/modifier"), Some(json!({"motif": "essai de la famille"}))),
+        ("GET", format!("/eva/v16/enseignements-externes/{id}/journal"), None),
+        ("GET", format!("/eva/v16/controle-bac?periode_id={periode}&classe_id={id}"), None),
+    ];
+    assert_eq!(routes.len(), 7, "toutes les routes /eva/v16 de evaluations_v16.rs (GET et POST d'un même chemin comptés)");
+    rt().block_on(async {
+        for a in [Parent, Eleve, ParentAutreFoyer, ParentSansDrapeaux] {
+            for (methode, chemin, corps) in &routes {
+                let r = m.appel(methode, chemin, Some(m.jeton(a)), corps.as_ref()).await;
+                assert_eq!(r.statut.as_u16(), 403, "{a:?} {methode} {chemin} : {}", r.texte);
+            }
+        }
     });
 }

@@ -82,8 +82,9 @@ pub const RETARD_CONSTATE: NatureAvisDecl = NatureAvisDecl {
     brique_u3_autorisee: false,
 };
 
-/// Passage à l'infirmerie : la famille doit savoir, sans détail médical (SAN-03). Le droit exigé est le seul
-/// lien actif (socle 8 N0b, E6).
+/// Passage à l'infirmerie : la famille doit savoir, sans détail médical (SAN-03). Le droit exigé ne dépend pas de
+/// `peut_voir_vs` (socle 8 N0b, E6) ; depuis le socle 34 S0 (contre-revue M1), c'est la règle de santé des familles
+/// (autorité parentale, interdiction, majorité : `DroitRequis::Sante`), la même que l'ancien chemin et la lecture.
 pub const PASSAGE_INFIRMERIE: NatureAvisDecl = NatureAvisDecl {
     code: "sante.passage_infirmerie",
     version: 1,
@@ -91,7 +92,7 @@ pub const PASSAGE_INFIRMERIE: NatureAvisDecl = NatureAvisDecl {
     categorie: Categorie::Sante,
     sujet: TypeSujet::Eleve,
     eleve_destinataire: EleveDest::SiMajeur,
-    droit_requis: DroitRequis::Lien,
+    droit_requis: DroitRequis::Sante,
     urgence: Urgence::U1,
     sensibilite: Sensibilite::C1,
     plancher: Plancher::UnExterne,
@@ -101,9 +102,11 @@ pub const PASSAGE_INFIRMERIE: NatureAvisDecl = NatureAvisDecl {
     regroupement: Regroupement::Aucun,
     gabarit: Gabarit {
         id: "sante.passage_infirmerie",
-        titre: "Passage de {prenom} à l'infirmerie",
-        corps: "{prenom} s'est présenté(e) à l'infirmerie le {jour}. \
-                Pour en savoir plus, contactez l'infirmerie ou la vie scolaire.",
+        // Socle 34 S0 (SD-07) : enveloppe neutre. Le texte part chez le prestataire (e-mail, push) et s'affiche sur un
+        // écran verrouillé : il ne dit ni « infirmerie » ni « santé ».
+        titre: "Information concernant {prenom}",
+        corps: "L'établissement souhaite vous transmettre une information concernant {prenom} ({jour}). \
+                Contactez la vie scolaire.",
         sms: "ScolIA : une information concernant {prenom} vous attend.",
         variables: &[PRENOM, JOUR],
     },

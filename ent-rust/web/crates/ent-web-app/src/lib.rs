@@ -152,18 +152,27 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("messages/nouveau") view=modules::messagerie::PageNouveauMessage/>
                     <Route path=path!("messages/:id") view=modules::messagerie::PageConversation/>
                     <Route path=path!("securite") view=modules::securite::PageSecurite/>
+                    // Transverse « individu » : mes autres comptes (tout compte), fiches reliées (direction, secrétariat).
+                    <Route path=path!("securite/mes-comptes") view=modules::individu::PageMesComptes/>
                     <Route path=path!("notifications") view=modules::notifications::PagePreferencesNotification/>
                     <Route path=path!("campagnes") view=modules::campagnes::PageCampagnes/>
                     <Route path=path!("rencontres") view=modules::rendez_vous::PageRencontres/>
                     <Route path=path!("rendez-vous") view=modules::rendez_vous::PageRendezVous/>
                     <Route path=path!("formulaires") view=modules::formulaires::PageFormulaires/>
                     // Socle 27, lot G3a : guichet des demandes de droits et page « Mes données ».
+                    <Route path=path!("rgpd/acces") view=modules::acces_controle::PageAccesDossiers/>
                     <Route path=path!("rgpd/demandes") view=modules::rgpd_droits::PageGuichetDroits/>
                     <Route path=path!("rgpd/demandes/saisir") view=modules::rgpd_droits::PageSaisirDemandeDroit/>
                     <Route path=path!("rgpd/demandes/:id") view=modules::rgpd_droits::PageDemandeDroit/>
                     <Route path=path!("mes-donnees") view=modules::rgpd_droits::PageMesDonnees/>
                     <Route path=path!("mes-donnees/demande") view=modules::rgpd_droits::PageDeposerDemandeDroit/>
-                    <Route path=path!("discipline") view=modules::discipline_vs::PageDiscipline/>
+                    // Socle 27, lot G4-1 : consultations du dossier (traces d'accès).
+                    <Route path=path!("mes-donnees/consultations") view=modules::consultations_dossier::PageConsultationsDossier/>
+                    // Socle 27, palier G5 : signaler un incident (tout personnel) et registre des violations.
+                    <Route path=path!("incident") view=modules::rgpd_violations::PageDeclarerIncident/>
+                    <Route path=path!("rgpd/violations") view=modules::rgpd_violations::PageRegistreViolations/>
+                    <Route path=path!("rgpd/violations/saisir") view=modules::rgpd_violations::PageSaisirViolation/>
+                    <Route path=path!("rgpd/violations/:id") view=modules::rgpd_violations::PageViolation/>
                     <Route path=path!("signalements") view=modules::assiduite_vs::signalements::PageSignalements/>
                     <Route path=path!("evaluations") view=modules::evaluations::PageEvaluations/>
                     <Route path=path!("evaluations/grille") view=modules::evaluations::PageGrilleV3/>
@@ -180,6 +189,7 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("referentiel/grille") view=modules::referentiel_admin::PageGrille/>
                     <Route path=path!("direction/securite") view=modules::securite::PagePolitiqueSecurite/>
                     <Route path=path!("direction/protections") view=modules::protections::PageProtections/>
+                    <Route path=path!("direction/fiches-reliees") view=modules::individu::PageFichesReliees/>
                     <Route path=path!("direction/roles") view=modules::roles::PageRoles/>
                     <Route path=path!("direction/roles/nouveau") view=modules::roles::PageNouveauRole/>
                     <Route path=path!("direction/roles/groupes") view=modules::roles::PageResponsables/>

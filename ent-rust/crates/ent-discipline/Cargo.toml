@@ -1,0 +1,14 @@
+[package]
+name = "ent-discipline"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Brique discipline (socle 13, D-026) : vocabulaire, règles, contrôle de contenu, projections. Pur : aucune base, aucun réseau."
+
+# Brique pure : le dépôt (PostgreSQL, RLS, outbox) vit dans `ent-db/src/discipline_d1.rs` tant que le kit de
+# branchement des briques (D-026, `ent-kit`) n'est pas sur ENT. Aucune dépendance réseau ni base.
+[dependencies]
+serde = { workspace = true }
+chrono = { workspace = true }
+uuid = { workspace = true }

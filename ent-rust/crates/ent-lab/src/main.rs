@@ -12,27 +12,23 @@ use chrono::{Duration, NaiveDate, NaiveTime, Timelike};
 use domain_eleve::{
     annee_scolaire_de, annees_continuum, lundi_iso, today_utc,
     AbsenceStatut, AffecterBourse,
-    AnnulerSanction, BourseStatus, ConvoquerCommission, CreerBourseType, CreerCommissionVs,
-    DeciderBourse, DeciderCommissionDossier, DecisionCommission,
-    ArchiverFil, AttacherPiece, CarnetCategorie, SignalAbsenceStatut, ChoisirOptionN1, ClasserFil,
+    BourseStatus, CreerBourseType, DeciderBourse, ArchiverFil, AttacherPiece, CarnetCategorie, SignalAbsenceStatut, ChoisirOptionN1, ClasserFil,
     ConfigurerAcompteCampagne, ConfigurerEdtCalendrierAb, ConfirmerReinscription,
     CreerCarnetEntree, CreerDevoir, CreerFacture, CreerMsgModele, CreerNotePeriode,
     SaisirAppreciation,
-    CreerEntretienPsy, CreerPassageInfirmerie, CreerRdvPsy, DeciderGrant, DeclarerIncident,
-    AttacherOrdonnancePai, DeclareAbsence, UpsertDossierPsy, UpsertFicheSante, UpsertPai,
+    CreerEntretienPsy, CreerPassageInfirmerie, CreerRdvPsy, DeciderGrant, AttacherOrdonnancePai, DeclareAbsence, UpsertDossierPsy, UpsertFicheSante, UpsertPai,
     SignerPaiFamille, ChangerStatutRdvPsy, RdvPsyStatut, DemanderGrant,
     DispenseSource, EcheanceCouverture, EncaisserFacture, EntretienPsyKind, ExporterVolumesRepas,
     FactureStatut, InviterCompteEleve, JoursMasque, LigneFactureCmd, MonteeRapide, MoyenPaiement,
     MsgPriorite, NotePeriodeStatut, OptionNature, OuvrirCampagneReinscription, OuvrirFil,
     PassageInfirmerieMotif, PoserDispenseRepas, PoserEdtException, PoserGrilleRepas,
-    PrononcerSanction, RepasActiviteKind, RepondreFil, SanctionStatut, ScolariteAnneeStatut,
+    RepasActiviteKind, RepondreFil, ScolariteAnneeStatut,
     ScolariteSource, CreerCahierTexte, EdtExceptionKind, EdtSemaineAb, NATURE_CANTINE_BADGE,
     NATURE_REINSCRIPTION_ACOMPTE, ControleSortieVerdict, DeciderDemandeSortie,
     DemanderSortieExceptionnelle, SortieCreneau, UpsertAutorisationSortie,
     UpsertSortieParamEtab, UpsertSortieRegleNiveau, UpsertSortieRegleRegime,
     AffecterEleveInternat, ChangeClasse, ChangeRegime, CreerChambreInternat, CreerSuiviInternat,
     PointerPresenceInternat, PresenceInternatStatut, DispenseVsStatut, PoserDispenseVs,
-    AlerteCpeStatut, CreerAlerteCpe,
     AjouterDossierConseil, CreerAnnonce, CreerConseilClasse, DeciderDossierConseil, DocSignerStatut,
     DeclarerRetard,
     CreerCompetenceItem, EvaluerCompetence, NiveauMaitrise,
@@ -41,7 +37,7 @@ use domain_eleve::{
     CreerTauxTva, UpsertQuotientFoyer, CreerSalle, UpsertParamEtab,
     CreerFiliere, PoserVoeu, UpsertInscriptionSuivi, ExporterLsl, ExporterOnde,
     CreerTarifConso, ExporterNotanet, DeclarerAbsenceRh, AffecterEdtCreneau,
-    CreerEditionVs, ExporterLsun, ExporterParcoursup, CreerConventionStage, CreerEntreprise,
+    ExporterLsun, ExporterParcoursup, CreerConventionStage, CreerEntreprise,
     CreerEdtContrainte, EdtContrainteKind, EleveStatus, SortirEleve,
 };
 use ent_auth::Role;
@@ -227,12 +223,10 @@ async fn run() -> Result<(), String> {
     explorer_facturation(&ent, &cast, &mut r).await?;
     explorer_motifs_etab(&ent, &cast, jour, &mut r).await?;
     explorer_face_eleve(&ent, &cast, &mut r).await?;
-    explorer_sanctions_vs(&ent, &cast, jour, &mut r).await?;
     explorer_carnet(&ent, &cast, jour, &mut r).await?;
     explorer_sorties(&ent, &cast, jour, &mut r).await?;
     explorer_internat(&ent, &cast, jour, &mut r).await?;
     explorer_dispenses_vs(&ent, &cast, jour, &mut r).await?;
-    explorer_alertes_cpe(&ent, &cast, jour, &mut r).await?;
     explorer_docs_a_signer(&ent, &cast, jour, &mut r).await?;
     explorer_conseil_classe(&ent, &cast, jour, &mut r).await?;
     explorer_info_comp(&ent, &cast, jour, &mut r).await?;
@@ -5239,392 +5233,6 @@ async fn explorer_face_eleve(
     Ok(())
 }
 
-async fn explorer_sanctions_vs(
-    ent: &PgEnt,
-    cast: &LaboCast,
-    jour: NaiveDate,
-    r: &mut Rapport,
-) -> Result<(), String> {
-    println!("# incidents + sanctions (VS)");
-
-    let types = ent
-        .list_sanction_types(cast.etablissement_id)
-        .await
-        .map_err(|e| e.to_string())?;
-    if types.len() < 2 {
-        return Err("référentiel sanctions (retenue/avertissement) manquant".into());
-    }
-    let retenue = types
-        .iter()
-        .find(|t| t.code == "retenue")
-        .ok_or_else(|| "type retenue".to_string())?;
-    r.geste(format!("référentiel sanctions: {} type(s)", types.len()));
-
-    // Types incidents via list — get from seed by declaring with first incident type.
-    // On récupère via une déclaration prof → CPE sanctionne.
-    use domain_eleve::CreerReferentielVs;
-    let types_inc = ent
-        .list_incident_types(cast.etablissement_id)
-        .await
-        .map_err(|e| e.to_string())?;
-    r.geste(format!(
-        "référentiel incidents listé: {} type(s)",
-        types_inc.len()
-    ));
-    let inc_type = if let Some(t) = types_inc.iter().find(|t| t.code == "perturbation") {
-        t.clone()
-    } else {
-        ent.creer_incident_type_for_actor(
-            Role::Cpe.as_str(),
-            CreerReferentielVs {
-                etablissement_id: cast.etablissement_id,
-                code: "perturbation".into(),
-                libelle: "Perturbation de cours".into(),
-                actor_user_id: Some(cast.cpe.user_id.to_string()),
-            },
-        )
-        .await
-        .map_err(|e| e.to_string())?
-    };
-    let suffix = &cast.etablissement_id.simple().to_string()[..6];
-    let type_lab = ent
-        .creer_incident_type_for_actor(
-            Role::Cpe.as_str(),
-            CreerReferentielVs {
-                etablissement_id: cast.etablissement_id,
-                code: format!("lab_inc_{suffix}"),
-                libelle: "Incident lab CPE".into(),
-                actor_user_id: Some(cast.cpe.user_id.to_string()),
-            },
-        )
-        .await
-        .map_err(|e| e.to_string())?;
-    r.geste(format!("CPE crée type incident {}", type_lab.code));
-    let san_lab = ent
-        .creer_sanction_type_for_actor(
-            Role::Cpe.as_str(),
-            CreerReferentielVs {
-                etablissement_id: cast.etablissement_id,
-                code: format!("lab_san_{suffix}"),
-                libelle: "Sanction lab CPE".into(),
-                actor_user_id: Some(cast.cpe.user_id.to_string()),
-            },
-        )
-        .await
-        .map_err(|e| e.to_string())?;
-    r.geste(format!("CPE crée type sanction {}", san_lab.code));
-    let motif_lab = ent
-        .creer_sanction_motif_for_actor(
-            Role::Cpe.as_str(),
-            CreerReferentielVs {
-                etablissement_id: cast.etablissement_id,
-                code: format!("lab_mot_{suffix}"),
-                libelle: "Motif lab CPE".into(),
-                actor_user_id: Some(cast.cpe.user_id.to_string()),
-            },
-        )
-        .await
-        .map_err(|e| e.to_string())?;
-    r.geste(format!("CPE crée motif sanction {}", motif_lab.code));
-    let refuse_prof_ref = ent
-        .creer_incident_type_for_actor(
-            Role::Prof.as_str(),
-            CreerReferentielVs {
-                etablissement_id: cast.etablissement_id,
-                code: "interdit".into(),
-                libelle: "interdit".into(),
-                actor_user_id: Some(cast.prof.user_id.to_string()),
-            },
-        )
-        .await;
-    if refuse_prof_ref.is_ok() {
-        return Err("prof ne doit pas créer de type incident".into());
-    }
-    r.geste("prof refusé sur type incident (attendu)");
-
-    let incident = ent
-        .declarer_incident_for_actor(
-            Role::Prof.as_str(),
-            DeclarerIncident {
-                etablissement_id: cast.etablissement_id,
-                eleve_id: cast.eleve_lea_id,
-                type_id: inc_type.id,
-                jour,
-                description: Some("bavardages répétés".into()),
-                actor_user_id: cast.prof.user_id,
-            },
-        )
-        .await
-        .map_err(|e| e.to_string())?;
-    r.geste("prof déclare incident sur Léa");
-
-    let prof_sanction = ent
-        .prononcer_sanction_for_actor(
-            Role::Prof.as_str(),
-            PrononcerSanction {
-                etablissement_id: cast.etablissement_id,
-                eleve_id: cast.eleve_lea_id,
-                type_id: retenue.id,
-                motif_id: None,
-                incident_id: Some(incident.id),
-                jour,
-                duree_minutes: Some(60),
-                note: None,
-                actor_user_id: cast.prof.user_id,
-            },
-        )
-        .await;
-    if prof_sanction.is_ok() {
-        return Err("prof ne doit pas prononcer de sanction".into());
-    }
-    r.geste("prof refusé sur prononcé sanction (attendu)");
-
-    let sanction = ent
-        .prononcer_sanction_for_actor(
-            Role::Cpe.as_str(),
-            PrononcerSanction {
-                etablissement_id: cast.etablissement_id,
-                eleve_id: cast.eleve_lea_id,
-                type_id: retenue.id,
-                motif_id: None,
-                incident_id: Some(incident.id),
-                jour,
-                duree_minutes: Some(60),
-                note: Some("retenue 1h".into()),
-                actor_user_id: cast.cpe.user_id,
-            },
-        )
-        .await
-        .map_err(|e| e.to_string())?;
-    if sanction.statut != SanctionStatut::Active {
-        return Err("sanction active attendue".into());
-    }
-    r.geste(format!(
-        "CPE prononce retenue {} min liée à l'incident",
-        sanction.duree_minutes.unwrap_or(0)
-    ));
-
-    let sms_sanction = ent
-        .count_sms_kind(cast.etablissement_id, "sanction")
-        .await
-        .map_err(|e| e.to_string())?;
-    if sms_sanction < 1 {
-        return Err("SMS sanction attendu en outbox (parent avec téléphone)".into());
-    }
-    if ent.sms().count_with_body_contains("retenue") < 1
-        && ent.sms().count_with_body_contains("Retenue") < 1
-        && ent.sms().count_with_body_contains("sanction") < 1
-    {
-        return Err("sms mémoire doit tracer le corps sanction".into());
-    }
-    r.geste(format!(
-        "SMS sanction dry-run → {sms_sanction} SMS outbox"
-    ));
-
-    let d_parent = ent
-        .get_dossier_for_actor(
-            cast.etablissement_id,
-            cast.parent_lea.user_id,
-            Role::Parent.as_str(),
-            cast.eleve_lea_id,
-            jour,
-        )
-        .await
-        .map_err(|e| e.to_string())?
-        .ok_or_else(|| "parent dossier sanctions".to_string())?;
-    if !d_parent.sections.vs || d_parent.sanctions.is_empty() {
-        return Err("parent Léa (flag VS) doit voir la sanction sur la fiche".into());
-    }
-    r.geste("parent Léa voit sanction sur fiche (consultation dossier)");
-
-    let d_tom = ent
-        .get_dossier_for_actor(
-            cast.etablissement_id,
-            cast.parent_tom.user_id,
-            Role::Parent.as_str(),
-            cast.eleve_tom_id,
-            jour,
-        )
-        .await
-        .map_err(|e| e.to_string())?
-        .ok_or_else(|| "parent Tom dossier".to_string())?;
-    if d_tom.sections.vs {
-        return Err("parent Tom: VS masquée — pas de sanctions".into());
-    }
-    if !d_tom.sanctions.is_empty() {
-        return Err("parent Tom ne doit pas recevoir de sanctions dans la vue".into());
-    }
-    r.geste("parent Tom: VS/sanctions masquées (flag)");
-
-    let cancelled = ent
-        .annuler_sanction_for_actor(
-            Role::Cpe.as_str(),
-            AnnulerSanction {
-                etablissement_id: cast.etablissement_id,
-                sanction_id: sanction.id,
-                actor_user_id: cast.cpe.user_id,
-            },
-        )
-        .await
-        .map_err(|e| e.to_string())?;
-    if cancelled.statut != SanctionStatut::Annulee {
-        return Err("sanction annulée attendue".into());
-    }
-    r.geste("CPE annule la sanction");
-
-    let commission = ent
-        .creer_commission_for_actor(
-            Role::Cpe.as_str(),
-            CreerCommissionVs {
-                etablissement_id: cast.etablissement_id,
-                jour: jour + Duration::days(7),
-                heure: NaiveTime::from_hms_opt(14, 0, 0).unwrap(),
-                objet: "Incidents répétés Harry".into(),
-                lieu: "Bureau CPE".into(),
-                actor_user_id: cast.cpe.user_id,
-            },
-        )
-        .await
-        .map_err(|e| e.to_string())?;
-    r.geste(format!(
-        "CPE planifie commission VS le {} 14:00",
-        commission.jour
-    ));
-
-    let dossier = ent
-        .convoquer_commission_for_actor(
-            Role::Cpe.as_str(),
-            ConvoquerCommission {
-                etablissement_id: cast.etablissement_id,
-                commission_id: commission.id,
-                eleve_id: cast.eleve_lea_id,
-                motifs: "Perturbations cumulées en cours".into(),
-                note_interne: "préparer dossier confidentiel".into(),
-                sanction_id: None,
-                incident_id: Some(incident.id),
-                signale_famille: true,
-                actor_user_id: cast.cpe.user_id,
-            },
-        )
-        .await
-        .map_err(|e| e.to_string())?;
-    r.geste("CPE convoque Harry en commission (signalé famille)");
-
-    let lily_com = ent
-        .list_commissions_eleve_for_actor(
-            cast.etablissement_id,
-            cast.parent_lea.user_id,
-            Role::Parent.as_str(),
-            cast.eleve_lea_id,
-        )
-        .await
-        .map_err(|e| e.to_string())?;
-    let vu = lily_com
-        .iter()
-        .find(|d| d.id == dossier.id)
-        .ok_or("Lily doit voir la convocation")?;
-    if !vu.note_interne.is_empty() {
-        return Err("Lily ne doit pas voir la note interne commission".into());
-    }
-    r.geste("Lily lit convocation commission sans note interne");
-
-    // Le seed audit a déjà retiré 5 points (permis Harry) : on mesure le delta.
-    let solde_avant = ent
-        .solde_points_vs_for_actor(
-            cast.etablissement_id,
-            cast.cpe.user_id,
-            Role::Cpe.as_str(),
-            cast.eleve_lea_id,
-        )
-        .await
-        .map_err(|e| e.to_string())?;
-    let decided = ent
-        .decider_commission_dossier_for_actor(
-            Role::Cpe.as_str(),
-            DeciderCommissionDossier {
-                etablissement_id: cast.etablissement_id,
-                dossier_id: dossier.id,
-                decision: DecisionCommission::Avertissement,
-                decision_texte: "Avertissement écrit".into(),
-                points_retires: 5,
-                actor_user_id: cast.cpe.user_id,
-            },
-        )
-        .await
-        .map_err(|e| e.to_string())?;
-    if decided.points_retires != 5 {
-        return Err("5 points retirés attendus".into());
-    }
-    let solde = ent
-        .solde_points_vs_for_actor(
-            cast.etablissement_id,
-            cast.cpe.user_id,
-            Role::Cpe.as_str(),
-            cast.eleve_lea_id,
-        )
-        .await
-        .map_err(|e| e.to_string())?;
-    if solde_avant < 5 || solde != solde_avant - 5 {
-        return Err(format!(
-            "solde points: {solde_avant} → {solde} (5 attendus en moins)"
-        ));
-    }
-    let lily_solde = ent
-        .solde_points_vs_for_actor(
-            cast.etablissement_id,
-            cast.parent_lea.user_id,
-            Role::Parent.as_str(),
-            cast.eleve_lea_id,
-        )
-        .await
-        .map_err(|e| e.to_string())?;
-    if lily_solde != solde {
-        return Err(format!("Lily doit voir le solde points {solde}"));
-    }
-    r.geste(format!(
-        "commission décide avertissement · permis à points {solde_avant}→{solde}"
-    ));
-
-    let re_dec = ent
-        .decider_commission_dossier_for_actor(
-            Role::Cpe.as_str(),
-            DeciderCommissionDossier {
-                etablissement_id: cast.etablissement_id,
-                dossier_id: dossier.id,
-                decision: DecisionCommission::Maintien,
-                decision_texte: String::new(),
-                points_retires: 0,
-                actor_user_id: cast.cpe.user_id,
-            },
-        )
-        .await;
-    if re_dec.is_ok() {
-        return Err("re-décision commission refusée".into());
-    }
-    let prof_com = ent
-        .creer_commission_for_actor(
-            Role::Prof.as_str(),
-            CreerCommissionVs {
-                etablissement_id: cast.etablissement_id,
-                jour: jour + Duration::days(8),
-                heure: NaiveTime::from_hms_opt(15, 0, 0).unwrap(),
-                objet: "interdit".into(),
-                lieu: String::new(),
-                actor_user_id: cast.prof.user_id,
-            },
-        )
-        .await;
-    if prof_com.is_ok() {
-        return Err("prof ne doit pas créer une commission".into());
-    }
-    r.geste("re-décision refusée · prof bloqué sur commission (attendu)");
-
-    r.trou(
-        "sanctions: commission + permis à points + SMS auto OK — HTTP GET/POST incidents/sanctions + POST référentiels /vs/*-types|motifs + UI /app/absences + lecture famille web/natives — live si ENT_SMS_LIVE=1",
-    );
-    Ok(())
-}
-
 async fn explorer_carnet(
     ent: &PgEnt,
     cast: &LaboCast,
@@ -6713,148 +6321,6 @@ async fn explorer_dispenses_vs(
     r.trou(
         "dispenses VS + journal: EPS parent + médical + appel + clôture + journal famille OK — UI /famille + natives EPS + staff /app/dispenses",
     );
-    Ok(())
-}
-
-async fn explorer_alertes_cpe(
-    ent: &PgEnt,
-    cast: &LaboCast,
-    jour: NaiveDate,
-    r: &mut Rapport,
-) -> Result<(), String> {
-    println!("# alertes CPE (file VS manuelle)");
-
-    let harry = &cast.eleves[0];
-    let lily = cast.parent_lea.user_id;
-    let cpe = cast.cpe.user_id;
-    let rogue = cast.prof.user_id;
-
-    let refuse_prof = ent
-        .creer_alerte_cpe_for_actor(
-            Role::Prof.as_str(),
-            CreerAlerteCpe {
-                etablissement_id: cast.etablissement_id,
-                eleve_id: harry.id,
-                titre: "Intrus".into(),
-                detail: String::new(),
-                severite: "info".into(),
-                visible_famille: false,
-                jour,
-                actor_user_id: rogue,
-            },
-        )
-        .await;
-    if refuse_prof.is_ok() {
-        return Err("prof ne doit pas créer d'alerte CPE".into());
-    }
-    r.geste("prof refusé sur alerte CPE (attendu)");
-
-    let interne = ent
-        .creer_alerte_cpe_for_actor(
-            Role::Cpe.as_str(),
-            CreerAlerteCpe {
-                etablissement_id: cast.etablissement_id,
-                eleve_id: harry.id,
-                titre: "Suivi comportement interne".into(),
-                detail: "Note VS — pas pour la famille".into(),
-                severite: "info".into(),
-                visible_famille: false,
-                jour,
-                actor_user_id: cpe,
-            },
-        )
-        .await
-        .map_err(|e| e.to_string())?;
-    r.geste("CPE pose alerte interne Harry (invisible famille)");
-
-    let famille = ent
-        .creer_alerte_cpe_for_actor(
-            Role::Cpe.as_str(),
-            CreerAlerteCpe {
-                etablissement_id: cast.etablissement_id,
-                eleve_id: harry.id,
-                titre: "Retards répétés".into(),
-                detail: "3e retard de la semaine — RDV demandé".into(),
-                severite: "urgent".into(),
-                visible_famille: true,
-                jour,
-                actor_user_id: cpe,
-            },
-        )
-        .await
-        .map_err(|e| e.to_string())?;
-    r.geste("CPE pose alerte urgente visible famille");
-
-    let file = ent
-        .list_alertes_cpe_ouvertes_for_actor(cast.etablissement_id, Role::Cpe.as_str())
-        .await
-        .map_err(|e| e.to_string())?;
-    if file.len() < 2 {
-        return Err(format!("file alertes attend ≥2, got {}", file.len()));
-    }
-    if file.first().map(|a| a.severite.as_str()) != Some("urgent") {
-        return Err("file doit trier urgent en premier".into());
-    }
-    r.geste(format!("file VS alertes: {} ouverte(s), urgent en tête", file.len()));
-
-    let vue_lily = ent
-        .list_alertes_cpe_eleve_for_actor(
-            cast.etablissement_id,
-            lily,
-            Role::Parent.as_str(),
-            harry.id,
-        )
-        .await
-        .map_err(|e| e.to_string())?;
-    if !vue_lily.iter().any(|a| a.id == famille.id)
-        || vue_lily.iter().any(|a| a.id == interne.id)
-    {
-        return Err("Lily ne doit voir que les alertes visibles famille".into());
-    }
-    r.geste(format!(
-        "Lily lit {} alerte(s) CPE famille — pas l'interne",
-        vue_lily.len()
-    ));
-
-    let closed = ent
-        .clore_alerte_cpe_for_actor(
-            cast.etablissement_id,
-            Role::Cpe.as_str(),
-            famille.id,
-            cpe,
-            "Entretien parents OK".into(),
-        )
-        .await
-        .map_err(|e| e.to_string())?;
-    if closed.statut != AlerteCpeStatut::Close {
-        return Err("alerte doit être close".into());
-    }
-    r.geste("CPE clôture alerte retards");
-
-    let file_apres = ent
-        .list_alertes_cpe_ouvertes_for_actor(cast.etablissement_id, Role::Cpe.as_str())
-        .await
-        .map_err(|e| e.to_string())?;
-    if file_apres.iter().any(|a| a.id == famille.id) {
-        return Err("alerte close ne doit plus être dans la file".into());
-    }
-    if !file_apres.iter().any(|a| a.id == interne.id) {
-        return Err("alerte interne doit rester ouverte".into());
-    }
-    r.geste("file VS: alerte urgente retirée, interne toujours ouverte");
-
-    let _ = ent
-        .clore_alerte_cpe_for_actor(
-            cast.etablissement_id,
-            Role::Cpe.as_str(),
-            interne.id,
-            cpe,
-            "Classé".into(),
-        )
-        .await
-        .map_err(|e| e.to_string())?;
-
-    r.trou("alertes CPE: file triée + visible famille + clôture OK — UI /app/alertes + natives");
     Ok(())
 }
 
@@ -8171,60 +7637,6 @@ async fn explorer_edt_affectation_editions(
         .map_err(|e| e.to_string())?;
     r.geste("CPE réaffecte Potions à Rogue (Donjon) pour suite lab");
 
-    let tpl = ent
-        .creer_edition_vs_for_actor(
-            Role::Cpe.as_str(),
-            CreerEditionVs {
-                etablissement_id: cast.etablissement_id,
-                code: "CONVOC".into(),
-                titre: "Convocation VS".into(),
-                corps: "Madame, Monsieur,\n\nNous convoquons {{prenom}} {{nom}} ({{classe}}) le {{date}}.\n\nLa vie scolaire.".into(),
-                actor_user_id: cpe,
-            },
-        )
-        .await
-        .map_err(|e| e.to_string())?;
-    r.geste(format!("CPE crée modèle édition VS {}", tpl.code));
-
-    let rendu = ent
-        .rendre_edition_vs_for_actor(
-            cast.etablissement_id,
-            Role::Cpe.as_str(),
-            tpl.id,
-            cast.eleve_lea_id,
-            jour,
-        )
-        .await
-        .map_err(|e| e.to_string())?;
-    if !rendu.contains("Harry") || !rendu.contains("4B") || !rendu.contains(&jour.to_string()) {
-        return Err(format!("rendu édition VS invalide: {rendu}"));
-    }
-    r.geste("CPE rend convocation Harry (placeholders OK)");
-
-    let rendu_code = ent
-        .rendre_edition_vs_par_code_for_actor(
-            cast.etablissement_id,
-            Role::Cpe.as_str(),
-            "CONVOC",
-            cast.eleve_lea_id,
-            jour,
-        )
-        .await
-        .map_err(|e| e.to_string())?;
-    if rendu_code != rendu {
-        return Err("rendu par code CONVOC doit matcher le rendu par id".into());
-    }
-    r.geste("CPE rend aussi via code CONVOC");
-
-    let list = ent
-        .list_editions_vs_for_actor(cast.etablissement_id, Role::Prof.as_str())
-        .await
-        .map_err(|e| e.to_string())?;
-    if !list.iter().any(|t| t.id == tpl.id) {
-        return Err("listing éditions VS doit contenir CONVOC".into());
-    }
-    r.geste(format!("staff liste {} modèle(s) édition VS", list.len()));
-
     let ctr = ent
         .creer_edt_contrainte_for_actor(
             Role::Cpe.as_str(),
@@ -9432,105 +8844,20 @@ async fn explorer_seuils_et_signaux(
         }
         r.geste(format!("file signaux VS: {} actif(s)", file.len()));
 
-        let (comm_seuil, dossier_seuil, sig_lie) = ent
-            .convoquer_commission_depuis_signal_for_actor(
-                cast.etablissement_id,
-                sig.id,
-                Role::Cpe.as_str(),
-                cast.cpe.user_id,
-                jour + Duration::days(7),
-                NaiveTime::from_hms_opt(14, 30, 0).unwrap(),
-            )
-            .await
-            .map_err(|e| e.to_string())?;
-        if sig_lie.statut != SignalAbsenceStatut::EnCours {
-            return Err("signal doit passer en_cours via commission".into());
-        }
-        if sig_lie.commission_dossier_id != Some(dossier_seuil.id) {
-            return Err("signal doit être lié au dossier commission".into());
-        }
-        if !comm_seuil.objet.contains("Absences répétées") {
-            return Err(format!(
-                "objet commission seuil invalide: {}",
-                comm_seuil.objet
-            ));
-        }
-        r.geste(format!(
-            "CPE convoque commission depuis signal {} → dossier {}",
-            &sig.id.to_string()[..8],
-            &dossier_seuil.id.to_string()[..8]
-        ));
-
-        // Idempotence : 2ᵉ appel renvoie le même dossier.
-        let (_, dossier2, _) = ent
-            .convoquer_commission_depuis_signal_for_actor(
-                cast.etablissement_id,
-                sig.id,
-                Role::Cpe.as_str(),
-                cast.cpe.user_id,
-                jour + Duration::days(7),
-                NaiveTime::from_hms_opt(14, 30, 0).unwrap(),
-            )
-            .await
-            .map_err(|e| e.to_string())?;
-        if dossier2.id != dossier_seuil.id {
-            return Err("re-convocation depuis signal doit être idempotente".into());
-        }
-        r.geste("commission depuis signal idempotente");
-
-        let dossiers_famille = ent
-            .list_commissions_eleve_for_actor(
-                cast.etablissement_id,
-                cible.parent.user_id,
-                Role::Parent.as_str(),
-                cible.id,
-            )
-            .await
-            .map_err(|e| e.to_string())?;
-        if !dossiers_famille.iter().any(|d| d.id == dossier_seuil.id) {
-            return Err("parent doit voir la convocation commission seuil".into());
-        }
-        r.geste(format!(
-            "{} lit convocation commission absences (signalée famille)",
-            cible.parent.email
-        ));
-
-        let decide_seuil = ent
-            .decider_commission_dossier_for_actor(
-                Role::Cpe.as_str(),
-                DeciderCommissionDossier {
-                    etablissement_id: cast.etablissement_id,
-                    dossier_id: dossier_seuil.id,
-                    decision: DecisionCommission::Avertissement,
-                    decision_texte: "Avertissement absences répétées — suivi CPE".into(),
-                    points_retires: 2,
-                    actor_user_id: cast.cpe.user_id,
-                },
-            )
-            .await
-            .map_err(|e| e.to_string())?;
-        if decide_seuil.decision != Some(DecisionCommission::Avertissement)
-            || decide_seuil.points_retires != 2
-        {
-            return Err("décision commission seuil invalide".into());
-        }
-        r.geste("CPE décide commission seuil → avertissement (−2 pts)");
-
+        // Socle 13, lot D14 : l'ancienne commission « vie scolaire » est retirée ; la CPE prend le signal en
+        // charge puis le clôt (la commission éducative du socle discipline a ses propres scénarios).
         let clos = ent
             .clore_signal_absence_for_actor(
                 cast.etablissement_id,
                 sig.id,
                 cast.cpe.user_id,
                 Role::Cpe.as_str(),
-                "Commission tenue + avertissement absences".into(),
+                "Entretien CPE + engagement d'assiduité".into(),
             )
             .await
             .map_err(|e| e.to_string())?;
         if clos.statut != SignalAbsenceStatut::Clos {
             return Err("signal doit être clos".into());
-        }
-        if clos.commission_dossier_id != Some(dossier_seuil.id) {
-            return Err("lien commission doit survivre à la clôture".into());
         }
         let file_apres = ent
             .list_signaux_absences_ouverts(cast.etablissement_id)
@@ -9540,20 +8867,19 @@ async fn explorer_seuils_et_signaux(
             return Err("signal clos ne doit plus être dans la file active".into());
         }
         let refuse_prof = ent
-            .convoquer_commission_depuis_signal_for_actor(
+            .clore_signal_absence_for_actor(
                 cast.etablissement_id,
                 Uuid::new_v4(),
-                Role::Prof.as_str(),
                 cast.prof.user_id,
-                jour,
-                NaiveTime::from_hms_opt(14, 0, 0).unwrap(),
+                Role::Prof.as_str(),
+                "x".into(),
             )
             .await;
         if refuse_prof.is_ok() {
             return Err("prof ne doit pas gérer les signaux VS".into());
         }
         r.geste(format!(
-            "CPE clôture signal {} lié commission · Rogue refusé",
+            "CPE clôture signal {} · Rogue refusé",
             &sig.id.to_string()[..8]
         ));
         let mails_seuil = ent
@@ -9567,7 +8893,7 @@ async fn explorer_seuils_et_signaux(
             "SMTP seuil absences dry-run → {mails_seuil} mail(s) outbox"
         ));
         r.trou(
-            "seuil absences: alerte + SMTP + commission liée + décision OK — UI signal→commission + lecture famille — live SMS/push optionnels",
+            "seuil absences: alerte + SMTP + clôture CPE OK — live SMS/push optionnels",
         );
     }
 

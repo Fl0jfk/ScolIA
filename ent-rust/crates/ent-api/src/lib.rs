@@ -40,11 +40,14 @@ mod inscriptions_pieces;
 mod documents_verif;
 mod internat;
 mod internat_nuit;
+mod internat_securite;
+mod internat_rentree;
 mod internat_sorties;
 mod internat_vie;
 pub mod obs;
 mod referentiel;
 mod cahier;
+mod cahier_c10;
 mod cahier_c3;
 mod cahier_c4;
 mod cahier_c5;
@@ -74,6 +77,16 @@ mod demandes;
 mod portail;
 mod assiduite;
 mod assiduite_familles;
+mod discipline;
+mod discipline_d2;
+mod discipline_d3;
+mod discipline_d4;
+mod discipline_d7;
+mod discipline_d5;
+mod discipline_d8;
+mod discipline_d9;
+mod discipline_d10;
+mod discipline_d13;
 mod espaces;
 mod assiduite_tableau;
 mod assiduite_verification;
@@ -81,13 +94,27 @@ mod vie_scolaire;
 mod evaluations;
 mod evaluations_v3;
 mod evaluations_v4;
+mod evaluations_v14;
+mod evaluations_v4b;
 mod evaluations_v5;
+mod evaluations_v6;
+mod evaluations_v7;
+mod evaluations_v8;
+mod evaluations_v10;
+mod evaluations_v11;
+mod evaluations_v3f;
+mod evaluations_v16;
+mod evaluations_v15;
 mod agenda;
 mod communication_s28;
 mod accords_s18;
 mod formulaires_s18;
 // Socle 27, lot G3a : guichet des demandes de droits (`/rgpd/demandes`).
 mod rgpd_droits;
+mod acces_traces;
+mod rgpd_extrait;
+// Socle 27, palier G5 : registre des violations de données (`/rgpd/violations`).
+mod rgpd_violations;
 mod eleve_propositions;
 mod eleve_fusion;
 mod eleve_garde;
@@ -439,6 +466,12 @@ mod tests_voyages_v0d_v1;
 mod tests_voyages_v3_http;
 #[cfg(all(test, feature = "labo"))]
 mod tests_rgpd_g3a_http;
+#[cfg(all(test, feature = "labo"))]
+mod tests_rgpd_g3b_http;
+#[cfg(all(test, feature = "labo"))]
+mod tests_acces_g4_http;
+#[cfg(all(test, feature = "labo"))]
+mod tests_rgpd_g5_http;
 #[cfg(all(test, feature = "labo"))]
 mod tests_structure_s5;
 #[cfg(all(test, feature = "labo"))]
@@ -3675,29 +3708,28 @@ mod tests {
         assert_eq!(d["sections"]["notes"], false);
         assert_eq!(d["sections"]["vs"], false);
 
-        // journal / points-vs : parent sans peut_voir_vs (Draco) refusé ; avec (Harry) accepté.
-        for chemin in ["journal", "points-vs"] {
-            assert_eq!(
-                statut(get_bearer(
-                    &format!("/eleves/{}/{chemin}", cast.eleve_tom_id),
-                    &cast.parent_tom.token
-                ))
-                .await
-                .status(),
-                StatusCode::FORBIDDEN,
-                "{chemin}"
-            );
-            assert_eq!(
-                statut(get_bearer(
-                    &format!("/eleves/{}/{chemin}", cast.eleve_lea_id),
-                    &cast.parent_lea.token
-                ))
-                .await
-                .status(),
-                StatusCode::OK,
-                "{chemin}"
-            );
-        }
+        // journal : parent sans peut_voir_vs refusé ; avec, servi. Le solde de points
+        // (`/points-vs`, socle 13 D0) est retiré par D14 avec l'ancienne génération.
+        assert_eq!(
+            statut(get_bearer(
+                &format!("/eleves/{}/journal", cast.eleve_tom_id),
+                &cast.parent_tom.token
+            ))
+            .await
+            .status(),
+            StatusCode::FORBIDDEN,
+            "journal sans peut_voir_vs"
+        );
+        assert_eq!(
+            statut(get_bearer(
+                &format!("/eleves/{}/journal", cast.eleve_lea_id),
+                &cast.parent_lea.token
+            ))
+            .await
+            .status(),
+            StatusCode::OK,
+            "journal"
+        );
     }
 }
 

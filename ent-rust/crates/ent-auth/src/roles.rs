@@ -162,25 +162,23 @@ impl Role {
         )
     }
 
-    /// Voir le tiroir santé sans grant (infirmière + manage).
+    /// Voir le tiroir santé sans grant : l'infirmerie seule. Socle 34 S0 (SD-01, SD-05) : ni la direction, ni
+    /// l'administrateur, ni le secrétariat ne sont des professionnels de santé (CSP L1110-4, R1110-2) ; ils déposent
+    /// une pièce de santé (`documents.deposer`) sans pouvoir la relire.
     pub fn can_read_sante_docs(self) -> bool {
-        matches!(
-            self,
-            Self::Admin | Self::Direction | Self::Administratif | Self::Infirmerie
-        )
+        matches!(self, Self::Infirmerie)
     }
 
-    /// Saisir / lister les passages infirmière (note de soins).
+    /// Saisir / lister les passages infirmière (note de soins). Socle 34 S0 (SD-01) : le secret médical réserve la
+    /// santé à l'infirmerie ; la direction signe la partie « chef d'établissement » du PAI sans ce droit.
     pub fn can_saisir_infirmerie(self) -> bool {
-        matches!(
-            self,
-            Self::Admin | Self::Direction | Self::Infirmerie
-        )
+        matches!(self, Self::Infirmerie)
     }
 
-    /// Saisir / lire les notes d'entretiens psy (confidentiel).
+    /// Saisir / lire les notes d'entretiens psy (confidentiel). Socle 34 S0 (SD-01, « même schéma pour `psy.lire` ») :
+    /// le psychologue seul, ni la direction ni l'administrateur.
     pub fn can_saisir_psy(self) -> bool {
-        matches!(self, Self::Admin | Self::Direction | Self::Psy)
+        matches!(self, Self::Psy)
     }
 
     /// Poser une exception EDT (annulation / remplacement / salle).
@@ -256,11 +254,10 @@ impl Role {
     }
 
     /// Prononcer / annuler une sanction (VS).
+    /// Socle 13, lot D0 (DV-01) : le chef d'établissement seul (ou son adjoint) prononce une sanction
+    /// (R511-14) ; ni le CPE ni le secrétariat.
     pub fn can_saisir_sanctions(self) -> bool {
-        matches!(
-            self,
-            Self::Admin | Self::Direction | Self::Administratif | Self::Cpe
-        )
+        matches!(self, Self::Admin | Self::Direction)
     }
 
     /// Déclarer un incident (prof peut signaler ; sanction = CPE+).
@@ -357,6 +354,12 @@ mod tests {
         assert!(Role::Psy.can_saisir_psy());
         assert!(!Role::Infirmerie.can_saisir_psy());
         assert!(!Role::Cpe.can_saisir_psy());
+        // Socle 34 S0 (SD-01, SD-05) : secret médical et secret du psychologue.
+        for r in [Role::Admin, Role::Direction, Role::Administratif, Role::Cpe, Role::Prof, Role::Compta] {
+            assert!(!r.can_saisir_infirmerie(), "{r:?} ne lit pas la santé");
+            assert!(!r.can_read_sante_docs(), "{r:?} ne lit pas les pièces de santé");
+            assert!(!r.can_saisir_psy(), "{r:?} ne lit pas le dossier du psychologue");
+        }
         assert!(Role::Cpe.can_manage_edt());
         assert!(!Role::Prof.can_manage_edt());
         assert!(Role::Compta.can_manage_bourses());
@@ -366,7 +369,9 @@ mod tests {
         assert!(Role::Direction.can_manage_continuum());
         assert!(!Role::Prof.can_manage_continuum());
         assert!(!Role::Parent.can_manage_continuum());
-        assert!(Role::Cpe.can_saisir_sanctions());
+        assert!(!Role::Cpe.can_saisir_sanctions());
+        assert!(!Role::Administratif.can_saisir_sanctions());
+        assert!(Role::Direction.can_saisir_sanctions());
         assert!(!Role::Prof.can_saisir_sanctions());
         assert!(Role::Prof.can_declarer_incident());
         assert!(Role::Cpe.can_gerer_sorties());

@@ -256,7 +256,9 @@ async fn r2_infirmiere_vacataire_cantonnee_a_une_classe() {
         .await
         .unwrap();
     let c5a = classes.iter().find(|c| c.code == "5A").expect("5A").id;
-    let role = ent
+    // Socle 34 S0 (SD-01) : la direction ne détient plus `sante.lire` et ne peut donc pas le déléguer (pas d'escalade) ;
+    // le rôle de vacataire est posé en base (il viendra du socle 6, rôles infirmier et remplaçant, lot S1).
+    assert!(ent
         .creer_role_for_actor(
             etab,
             dir.0,
@@ -267,8 +269,15 @@ async fn r2_infirmiere_vacataire_cantonnee_a_une_classe() {
             ),
         )
         .await
-        .unwrap();
-    ent.attribuer_role_for_actor(etab, dir.0, dir.1, role.id, vac.0, None).await.unwrap();
+        .is_err());
+    let role = role_en_base(
+        &ent,
+        etab,
+        "Infirmière vacataire",
+        &[Droit { action: Action::SanteLire, portee: Portee::Designes, cibles: vec![c5a] }],
+    )
+    .await;
+    attribuer_en_base(&ent, etab, role.id, vac.0).await;
 
     // Lecture : seulement la classe désignée (5A = Draco), pas 4B (Harry).
     assert!(ent.get_fiche_sante_for_actor(etab, vac.0, vac.1, draco).await.is_ok());
@@ -322,12 +331,12 @@ async fn r2_infirmiere_vacataire_cantonnee_a_une_classe() {
     assert_eq!(n, 1);
 
     // Retrait : effet immédiat.
-    ent.retirer_role_for_actor(etab, dir.0, dir.1, role.id, vac.0).await.unwrap();
+    retirer_en_base(&ent, etab, role.id, vac.0).await;
     assert!(matches!(
         ent.get_fiche_sante_for_actor(etab, vac.0, vac.1, draco).await,
         Err(EntDbError::Forbidden)
     ));
-    ent.supprimer_role_for_actor(etab, dir.0, dir.1, role.id).await.unwrap();
+    // Le rôle porte un droit que la direction ne détient pas : elle ne le supprime pas non plus (pas d'escalade).
 }
 
 #[tokio::test]
@@ -353,7 +362,7 @@ async fn r2_psy_sanctions_documents_audit_sans_role_refuses_puis_ouverts() {
         Err(EntDbError::Forbidden)
     ));
     assert!(matches!(
-        ent.list_commissions_pour_acteur(etab, compta.0, compta.1, today_utc()).await,
+        ent.discipline_membres_commission_for_actor(etab, compta.0, compta.1, None).await,
         Err(EntDbError::Forbidden)
     ));
     assert!(matches!(
@@ -362,7 +371,7 @@ async fn r2_psy_sanctions_documents_audit_sans_role_refuses_puis_ouverts() {
     ));
     // … et la CPE garde ses sanctions, la direction son audit.
     assert!(ent
-        .list_commissions_pour_acteur(etab, cpe.0, cpe.1, today_utc())
+        .discipline_membres_commission_for_actor(etab, cpe.0, cpe.1, None)
         .await
         .is_ok());
     assert!(ent
@@ -371,27 +380,23 @@ async fn r2_psy_sanctions_documents_audit_sans_role_refuses_puis_ouverts() {
         .is_ok());
 
     // Rôle paramétré : psy.lire (établissement), sanctions, audit, documents.
-    let role = ent
-        .creer_role_for_actor(
-            etab,
-            dir.0,
-            dir.1,
-            saisie(
-                "Référent sensible",
-                vec![
-                    droit(Action::PsyLire, Portee::Etablissement),
-                    droit(Action::SanctionsPrononcer, Portee::Etablissement),
-                    droit(Action::AuditLire, Portee::Etablissement),
-                    droit(Action::DocumentsGererDroits, Portee::Etablissement),
-                ],
-            ),
-        )
-        .await
-        .unwrap();
-    ent.attribuer_role_for_actor(etab, dir.0, dir.1, role.id, compta.0, None).await.unwrap();
+    // Socle 34 S0 (SD-01) : `psy.lire` n'est plus délégable par la direction (elle ne le détient plus) ; rôle posé en base.
+    let role = role_en_base(
+        &ent,
+        etab,
+        "Référent sensible",
+        &[
+            droit(Action::PsyLire, Portee::Etablissement),
+            droit(Action::DisciplineCommissionGerer, Portee::Etablissement),
+            droit(Action::AuditLire, Portee::Etablissement),
+            droit(Action::DocumentsGererDroits, Portee::Etablissement),
+        ],
+    )
+    .await;
+    attribuer_en_base(&ent, etab, role.id, compta.0).await;
     assert!(ent.get_dossier_psy_for_actor(etab, compta.0, compta.1, draco).await.is_ok());
     assert!(ent
-        .list_commissions_pour_acteur(etab, compta.0, compta.1, today_utc())
+        .discipline_membres_commission_for_actor(etab, compta.0, compta.1, None)
         .await
         .is_ok());
     assert!(ent
@@ -416,7 +421,7 @@ async fn r2_psy_sanctions_documents_audit_sans_role_refuses_puis_ouverts() {
         )
         .await;
     assert!(matches!(r, Err(EntDbError::Forbidden)), "{r:?}");
-    ent.retirer_role_for_actor(etab, dir.0, dir.1, role.id, compta.0).await.unwrap();
+    retirer_en_base(&ent, etab, role.id, compta.0).await;
     assert!(matches!(
         ent.get_dossier_psy_for_actor(etab, compta.0, compta.1, draco).await,
         Err(EntDbError::Forbidden)
@@ -434,12 +439,12 @@ async fn r2_psy_sanctions_documents_audit_sans_role_refuses_puis_ouverts() {
             .await;
         assert!(matches!(r, Err(EntDbError::Forbidden)), "{a:?} : {r:?}");
     }
-    // Elle peut en revanche déléguer ce qu'elle a (sanctions).
+    // Elle peut en revanche déléguer ce qu'elle a (commissions de vie scolaire).
     let ok = ent
-        .creer_role_for_actor(etab, cpe.0, cpe.1, saisie("Sanctions déléguées", vec![droit(Action::SanctionsPrononcer, Portee::Etablissement)]))
+        .creer_role_for_actor(etab, cpe.0, cpe.1, saisie("Commissions déléguées", vec![droit(Action::DisciplineCommissionGerer, Portee::Etablissement)]))
         .await
         .unwrap();
-    for id in [ok.id, gestion.id, role.id] {
+    for id in [ok.id, gestion.id] {
         ent.supprimer_role_for_actor(etab, dir.0, dir.1, id).await.unwrap();
     }
 }
@@ -723,4 +728,56 @@ async fn r2_garde_fous_portee_et_escalade() {
     for id in [ok.id, gestion.id] {
         ent.supprimer_role_for_actor(etab, dir.0, dir.1, id).await.unwrap();
     }
+}
+
+/// Rôle paramétré écrit directement en base (même forme que `creer_role_for_actor`), pour un droit qu'aucun profil
+/// de gestion ne détient plus (santé, psy : socle 34 S0) et ne peut donc déléguer.
+struct RoleEnBase {
+    id: Uuid,
+}
+
+async fn role_en_base(ent: &PgEnt, etab: Uuid, nom: &str, droits: &[Droit]) -> RoleEnBase {
+    let id = Uuid::new_v4();
+    sqlx::query("INSERT INTO ent_role (id, etablissement_id, nom, description, modele) VALUES ($1, $2, $3, '', NULL)")
+        .bind(id)
+        .bind(etab)
+        .bind(nom)
+        .execute(ent.pool_verif())
+        .await
+        .unwrap();
+    for d in droits {
+        sqlx::query("INSERT INTO ent_role_droit (role_id, etablissement_id, action, portee, cibles) VALUES ($1, $2, $3, $4, $5)")
+            .bind(id)
+            .bind(etab)
+            .bind(d.action.code())
+            .bind(d.portee.code())
+            .bind(&d.cibles)
+            .execute(ent.pool_verif())
+            .await
+            .unwrap();
+    }
+    RoleEnBase { id }
+}
+
+/// Attribution écrite en base : la direction ne peut pas non plus attribuer un rôle qui porte un droit qu'elle ne détient
+/// pas (pas d'escalade).
+async fn attribuer_en_base(ent: &PgEnt, etab: Uuid, role_id: Uuid, user_id: Uuid) {
+    sqlx::query("INSERT INTO ent_role_attribution (role_id, etablissement_id, user_id, debut) VALUES ($1, $2, $3, ent_aujourdhui_etab($2))")
+        .bind(role_id)
+        .bind(etab)
+        .bind(user_id)
+        .execute(ent.pool_verif())
+        .await
+        .unwrap();
+}
+
+/// Retrait écrit en base (même raison que `attribuer_en_base`).
+async fn retirer_en_base(ent: &PgEnt, etab: Uuid, role_id: Uuid, user_id: Uuid) {
+    sqlx::query("UPDATE ent_role_attribution SET clos_le = now() WHERE etablissement_id = $1 AND role_id = $2 AND user_id = $3 AND clos_le IS NULL")
+        .bind(etab)
+        .bind(role_id)
+        .bind(user_id)
+        .execute(ent.pool_verif())
+        .await
+        .unwrap();
 }

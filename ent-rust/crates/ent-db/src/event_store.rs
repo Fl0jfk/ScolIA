@@ -178,6 +178,7 @@ pub(crate) fn aggregate_str(a: AggregateKind) -> &'static str {
         AggregateKind::Demande => "demande",
         AggregateKind::Documents => "documents",
         AggregateKind::Espace => "espace",
+        AggregateKind::Discipline => "discipline",
     }
 }
 
@@ -251,6 +252,7 @@ pub(crate) fn parse_aggregate(s: &str) -> AggregateKind {
         "demande" => AggregateKind::Demande,
         "documents" => AggregateKind::Documents,
         "espace" => AggregateKind::Espace,
+        "discipline" => AggregateKind::Discipline,
         _ => AggregateKind::Eleve,
     }
 }

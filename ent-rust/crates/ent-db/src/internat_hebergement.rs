@@ -434,7 +434,7 @@ pub(crate) async fn clore_sejours_depart_tx(
 /// Cœur de l'affectation, sur une transaction déjà ouverte : verrou de la chambre, contexte, règles
 /// pures, choix du lit, insertion. À appeler **dans la même transaction** que la fin éventuelle de
 /// l'affectation précédente (changement de chambre).
-async fn affecter_tx(
+pub(crate) async fn affecter_tx(
     conn: &mut PgConnection,
     d: &DemandeAffectation,
 ) -> Result<AffectationInternat, EntDbError> {

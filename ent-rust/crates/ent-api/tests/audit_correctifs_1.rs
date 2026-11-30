@@ -231,8 +231,9 @@ fn a02_documents_lire_n_ouvre_que_les_documents_standard() {
         assert!(!peut(restreint).await, "restreint ne doit pas s'ouvrir avec documents.lire seul");
         assert!(!peut(sante).await, "santé ne doit pas s'ouvrir avec documents.lire seul");
 
-        // Profils par défaut (direction) : inchangés — standard, restreint (gerer_droits) et santé.
-        for id in [std, restreint, sante] {
+        // Profils par défaut : la direction lit le standard et le restreint (gerer_droits) ; depuis le
+        // socle 34 S0 (SD-05, secret médical), la pièce de santé n'est lue que de l'infirmerie.
+        for id in [std, restreint] {
             assert!(
                 ent.telecharger_document_bytes_for_actor(etab, admin, "direction", id)
                     .await
@@ -240,6 +241,19 @@ fn a02_documents_lire_n_ouvre_que_les_documents_standard() {
                 "la direction lit toujours {id}"
             );
         }
+        assert!(
+            ent.telecharger_document_bytes_for_actor(etab, admin, "direction", sante)
+                .await
+                .is_err(),
+            "la direction ne lit plus la pièce de santé"
+        );
+        let infirmiere = m.a.user_ids[&Infirmiere];
+        assert!(
+            ent.telecharger_document_bytes_for_actor(etab, infirmiere, "infirmerie", sante)
+                .await
+                .is_ok(),
+            "l'infirmerie lit la pièce de santé"
+        );
     });
 }
 

@@ -1,4 +1,7 @@
 use ent_api::{app, boot_from_env};
+
+// Console de l'éditeur : violations de la plateforme (socle 27, complément G5 ; pas de route HTTP).
+mod console_violations;
 use tracing_subscriber::EnvFilter;
 
 /// Format des journaux : `text` (défaut, lisible en console) ou `json`
@@ -50,6 +53,10 @@ fn main() {
     // Opérateur de la plateforme : établissements et domaines (B-02, pas de route HTTP).
     if args.first().map(String::as_str) == Some("plateforme-domaine") {
         let code = rt.block_on(plateforme_domaine(&args[1..]));
+        std::process::exit(code);
+    }
+    if args.first().map(String::as_str) == Some("plateforme-violation") {
+        let code = rt.block_on(console_violations::lancer(&args[1..]));
         std::process::exit(code);
     }
     rt.block_on(run_api());
@@ -409,6 +416,52 @@ async fn run_api() {
             }
         });
     }
+    // Socle 13, lot D0 (DV-03) : effacement R511-13 IV des sanctions échues, au jour métier de chaque établissement,
+    // en profondeur et par paquets, puis rejeu du registre. Idempotent (une sanction effacée ne l'est qu'une fois).
+    {
+        let ent = state.ent.clone();
+        tokio::spawn(async move {
+            loop {
+                match ent.discipline_effacement_tache().await {
+                    Ok(n) if n > 0 => tracing::info!(sanctions = n, "sanctions effacées (R511-13 IV)"),
+                    Ok(_) => {}
+                    Err(e) => tracing::warn!("effacement des sanctions : {e}"),
+                }
+                tokio::time::sleep(std::time::Duration::from_secs(3600)).await;
+            }
+        });
+    }
+    // Socle 13, lot D2 (DIS-153) : rappel de la veille des retenues du lendemain, une fois par affectation
+    // (idempotent : la base marque `rappel_emis_le`). Toutes les heures, au jour métier de chaque établissement.
+    {
+        let ent = state.ent.clone();
+        tokio::spawn(async move {
+            loop {
+                match ent.discipline_rappels_retenue_tache().await {
+                    Ok(n) if n > 0 => tracing::info!(rappels = n, "rappels de retenue"),
+                    Ok(_) => {}
+                    Err(e) => tracing::warn!("rappels de retenue : {e}"),
+                }
+                tokio::time::sleep(std::time::Duration::from_secs(3600)).await;
+            }
+        });
+    }
+    // Socle 13, lot D10 (DIS-238) : évaluation des règles de vigilance actives, au jour métier de chaque
+    // établissement. Toutes les heures ; idempotente (une alerte non close par élève et par règle, un fait compté une
+    // fois). Une alerte n'est jamais une sanction (R-DS14).
+    {
+        let ent = state.ent.clone();
+        tokio::spawn(async move {
+            loop {
+                match ent.discipline_vigilance_tache().await {
+                    Ok(n) if n > 0 => tracing::info!(alertes = n, "alertes de vigilance"),
+                    Ok(_) => {}
+                    Err(e) => tracing::warn!("vigilance : {e}"),
+                }
+                tokio::time::sleep(std::time::Duration::from_secs(3600)).await;
+            }
+        });
+    }
     // Socle 41 (I2) : rappel d'un appel de nuit non validé à l'heure limite (une seule fois par niveau :
     // surveillant, puis CPE d'astreinte). Chaque minute ; idempotent, la base garantit l'unicité.
     {
@@ -514,7 +567,7 @@ async fn run_api() {
             tokio::time::sleep(std::time::Duration::from_secs(120)).await;
             loop {
                 match ent.passages_quotidiens(None).await {
-                    Ok(b) if b.acomptes_alertes + b.exports_purges + b.photos_orphelines + b.exports_orphelins + b.periodes_arretees + b.publications_automatiques + b.erreurs > 0 => {
+                    Ok(b) if b.acomptes_alertes + b.exports_purges + b.photos_orphelines + b.exports_orphelins + b.periodes_arretees + b.publications_automatiques + b.fin_de_periode + b.erreurs > 0 => {
                         tracing::info!(?b, "passages quotidiens des voyages et balayage des objets")
                     }
                     Ok(_) => {}
@@ -540,6 +593,12 @@ async fn run_api() {
                     }
                     Ok(_) => {}
                     Err(e) => tracing::warn!("publications automatiques des évaluations : {e}"),
+                }
+                // Lot V15 (EVA-247) : mises en ligne programmées des bulletins, même cadence.
+                match ent.eva_v15_publications_programmees_tous(chrono::Utc::now()).await {
+                    Ok(b) if b.executees + b.echouees > 0 => tracing::info!(?b, "mises en ligne programmées des bulletins"),
+                    Ok(_) => {}
+                    Err(e) => tracing::warn!("mises en ligne programmées des bulletins : {e}"),
                 }
                 tokio::time::sleep(std::time::Duration::from_secs(300)).await;
             }
@@ -605,6 +664,23 @@ async fn run_api() {
                     Err(e) => tracing::warn!("sollicitations de remplacement : {e}"),
                 }
                 tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+            }
+        })
+    });
+
+    // Socle 27 (G5) : alertes H-24 et H-6 avant l'échéance de notification à la CNIL d'une violation non réglée.
+    // Toutes les 5 minutes, idempotente (une alerte par palier et par violation).
+    let violations_echeances = (std::env::var("ENT_TACHES_VIOLATIONS").unwrap_or_default() != "0").then(|| {
+        let ent = state.ent.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(std::time::Duration::from_secs(75)).await;
+            loop {
+                match ent.violations_echeances_tache().await {
+                    Ok(n) if n > 0 => tracing::info!(n, "alertes d'échéance CNIL envoyées"),
+                    Ok(_) => {}
+                    Err(e) => tracing::warn!("alertes d'échéance CNIL : {e}"),
+                }
+                tokio::time::sleep(std::time::Duration::from_secs(300)).await;
             }
         })
     });
@@ -731,6 +807,29 @@ async fn run_api() {
                     Ok(_) => {}
                     Err(e) => tracing::warn!("destruction des pièces d'identité (droits) : {e}"),
                 }
+                // Socle 27 (G3b) : objets des extraits remis, supprimés à la fin de la mise à disposition (7 jours).
+                match ent.droits_extraits_purger_tache().await {
+                    Ok(n) if n > 0 => tracing::info!(n, "fichiers d'extraits RGPD purgés"),
+                    Ok(_) => {}
+                    Err(e) => tracing::warn!("purge des extraits RGPD : {e}"),
+                }
+                // Socle 27 (G4) : partitions mensuelles des traces d'accès créées à l'avance (mois courant et deux suivants).
+                if let Err(e) = ent.acces_partitions_assurer().await {
+                    tracing::warn!("partitions des traces d'accès : {e}");
+                }
+                // Alertes d'accès (RGP-196) puis purge des partitions échues (RGP-198) : idempotentes, une fois par heure.
+                match ent.acces_alertes_evaluer_tous_a(chrono::Utc::now()).await {
+                    Ok(n) if n > 0 => tracing::info!(n, "alertes d'accès créées"),
+                    Ok(_) => {}
+                    Err(e) => tracing::warn!("alertes d'accès : {e}"),
+                }
+                match ent.acces_purger_a(chrono::Utc::now()).await {
+                    Ok(r) if !r.purgees.is_empty() || !r.differees.is_empty() => {
+                        tracing::info!(purgees = r.purgees.len(), differees = r.differees.len(), "purge des traces d'accès")
+                    }
+                    Ok(_) => {}
+                    Err(e) => tracing::warn!("purge des traces d'accès : {e}"),
+                }
                 match ent.purger_objets_pieces_infectees_tache(retention).await {
                     Ok(b) if b.purges > 0 || b.echecs > 0 => {
                         tracing::info!(?b, "objets de pièces infectées purgés")
@@ -828,6 +927,9 @@ async fn run_api() {
         t.abort();
     }
     if let Some(t) = sollicitations_absences {
+        t.abort();
+    }
+    if let Some(t) = violations_echeances {
         t.abort();
     }
     if let Some(t) = remplacements_absences {

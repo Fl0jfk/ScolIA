@@ -695,90 +695,6 @@ async fn appel_cloture_remonte_dans_ent_absence() {
     assert!(brain.journal.types().contains(&"appel.closed".to_string()));
 }
 
-/// Incident prof → sanction CPE ; parent VS voit ; prof ne sanctionne pas.
-#[tokio::test]
-async fn sanctions_incident_cpe_authz() {
-    let Some((ent, cast)) = labo().await else {
-        eprintln!("skip scénario: ENT_DATABASE_URL");
-        return;
-    };
-    let jour = today_utc();
-    let types = ent
-        .list_sanction_types(cast.etablissement_id)
-        .await
-        .expect("types");
-    let retenue = types.iter().find(|t| t.code == "retenue").expect("retenue");
-    let inc_type = ent
-        .creer_incident_type(domain_eleve::CreerReferentielVs {
-            etablissement_id: cast.etablissement_id,
-            code: "perturbation".into(),
-            libelle: "Perturbation".into(),
-            actor_user_id: None,
-        })
-        .await
-        .expect("inc type");
-    let incident = ent
-        .declarer_incident_for_actor(
-            Role::Prof.as_str(),
-            domain_eleve::DeclarerIncident {
-                etablissement_id: cast.etablissement_id,
-                eleve_id: cast.eleve_lea_id,
-                type_id: inc_type.id,
-                jour,
-                description: None,
-                actor_user_id: cast.prof.user_id,
-            },
-        )
-        .await
-        .expect("incident");
-    assert!(ent
-        .prononcer_sanction_for_actor(
-            Role::Prof.as_str(),
-            domain_eleve::PrononcerSanction {
-                etablissement_id: cast.etablissement_id,
-                eleve_id: cast.eleve_lea_id,
-                type_id: retenue.id,
-                motif_id: None,
-                incident_id: Some(incident.id),
-                jour,
-                duree_minutes: Some(30),
-                note: None,
-                actor_user_id: cast.prof.user_id,
-            },
-        )
-        .await
-        .is_err());
-    let san = ent
-        .prononcer_sanction_for_actor(
-            Role::Cpe.as_str(),
-            domain_eleve::PrononcerSanction {
-                etablissement_id: cast.etablissement_id,
-                eleve_id: cast.eleve_lea_id,
-                type_id: retenue.id,
-                motif_id: None,
-                incident_id: Some(incident.id),
-                jour,
-                duree_minutes: Some(30),
-                note: None,
-                actor_user_id: cast.cpe.user_id,
-            },
-        )
-        .await
-        .expect("sanction");
-    let d = ent
-        .get_dossier_for_actor(
-            cast.etablissement_id,
-            cast.parent_lea.user_id,
-            Role::Parent.as_str(),
-            cast.eleve_lea_id,
-            jour,
-        )
-        .await
-        .unwrap()
-        .unwrap();
-    assert!(d.sanctions.iter().any(|s| s.id == san.id));
-}
-
 /// Continuité N-1/N/N+1 + montée rapide sans passage juridique.
 #[tokio::test]
 async fn continuum_montee_rapide_sans_passage_juridique() {
@@ -1037,7 +953,23 @@ async fn documents_pap_grant_circuit() {
         .find(|d| d.titre.contains("PAP"))
         .expect("pap")
         .clone();
-    assert!(!admin_d.dispositifs.is_empty());
+    // Socle 34 S0 (SD-21) : le type et le libellé d'un dispositif (PAP, PPS…) ne sont plus servis au secrétariat.
+    // Socle 35, IN0 (DINC-04) : le secrétariat ne lit plus la nature du dispositif (donnée de santé indirecte) ;
+    // la direction, oui, sans le libellé libre, et seulement module santé actif (S0, SD-03).
+    ent.activer_module_sante_test(cast.etablissement_id).await;
+    let dir_d = ent
+        .get_dossier_for_actor(
+            cast.etablissement_id,
+            cast.direction.user_id,
+            Role::Direction.as_str(),
+            cast.eleve_lea_id,
+            jour,
+        )
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(!dir_d.dispositifs.is_empty() && dir_d.dispositifs.iter().all(|d| d.libelle.is_none()));
+    assert!(admin_d.dispositifs.is_empty());
 
     let prof_avant = ent
         .get_dossier_for_actor(

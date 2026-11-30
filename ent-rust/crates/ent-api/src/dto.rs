@@ -303,100 +303,6 @@ impl From<&domain_eleve::PaiPiece> for PaiPieceDto {
 }
 
 #[derive(Debug, Deserialize)]
-pub struct CreerCommissionBody {
-    pub jour: NaiveDate,
-    /// Format `HH:MM`.
-    pub heure: String,
-    pub objet: String,
-    pub lieu: Option<String>,
-}
-
-#[derive(Debug, Serialize)]
-pub struct CommissionDto {
-    pub id: Uuid,
-    pub jour: NaiveDate,
-    pub heure: String,
-    pub objet: String,
-    pub lieu: String,
-    pub statut: String,
-    pub statut_libelle: String,
-}
-
-impl From<&domain_eleve::CommissionVs> for CommissionDto {
-    fn from(c: &domain_eleve::CommissionVs) -> Self {
-        Self {
-            id: c.id,
-            jour: c.jour,
-            heure: c.heure.format("%H:%M").to_string(),
-            objet: c.objet.clone(),
-            lieu: c.lieu.clone(),
-            statut: c.statut.as_str().to_string(),
-            statut_libelle: c.statut.libelle().to_string(),
-        }
-    }
-}
-
-#[derive(Debug, Deserialize)]
-pub struct ConvoquerCommissionBody {
-    pub eleve_id: Uuid,
-    pub motifs: String,
-    pub note_interne: Option<String>,
-    pub sanction_id: Option<Uuid>,
-    pub incident_id: Option<Uuid>,
-    pub signale_famille: Option<bool>,
-}
-
-#[derive(Debug, Deserialize)]
-pub struct DeciderCommissionBody {
-    pub decision: String,
-    pub decision_texte: Option<String>,
-    pub points_retires: Option<i32>,
-}
-
-#[derive(Debug, Serialize)]
-pub struct CommissionDossierDto {
-    pub id: Uuid,
-    pub commission_id: Uuid,
-    pub eleve_id: Uuid,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub eleve_label: Option<String>,
-    pub motifs: String,
-    pub note_interne: String,
-    pub decision: Option<String>,
-    pub decision_libelle: Option<String>,
-    pub decision_texte: String,
-    pub points_retires: i32,
-    pub signale_famille: bool,
-    pub decided_at: Option<String>,
-}
-
-impl From<&domain_eleve::CommissionDossier> for CommissionDossierDto {
-    fn from(d: &domain_eleve::CommissionDossier) -> Self {
-        Self {
-            id: d.id,
-            commission_id: d.commission_id,
-            eleve_id: d.eleve_id,
-            eleve_label: None,
-            motifs: d.motifs.clone(),
-            note_interne: d.note_interne.clone(),
-            decision: d.decision.map(|x| x.as_str().to_string()),
-            decision_libelle: d.decision.map(|x| x.libelle().to_string()),
-            decision_texte: d.decision_texte.clone(),
-            points_retires: d.points_retires,
-            signale_famille: d.signale_famille,
-            decided_at: d.decided_at.map(|t| t.to_rfc3339()),
-        }
-    }
-}
-
-#[derive(Debug, Serialize)]
-pub struct SoldePointsDto {
-    pub eleve_id: Uuid,
-    pub solde: i32,
-    pub depart: i32,
-}
-
-#[derive(Debug, Deserialize)]
 pub struct CreerEntretienPsyBody {
     pub eleve_id: Uuid,
     pub jour: NaiveDate,
@@ -1881,7 +1787,6 @@ pub struct SignalAbsenceDto {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub traite_par_label: Option<String>,
     pub fil_alerte_id: Option<Uuid>,
-    pub commission_dossier_id: Option<Uuid>,
 }
 
 impl From<&domain_eleve::SignalAbsence> for SignalAbsenceDto {
@@ -1898,7 +1803,6 @@ impl From<&domain_eleve::SignalAbsence> for SignalAbsenceDto {
             traite_par_user_id: s.traite_par_user_id,
             traite_par_label: None,
             fil_alerte_id: s.fil_alerte_id,
-            commission_dossier_id: s.commission_dossier_id,
         }
     }
 }
@@ -2637,55 +2541,6 @@ impl From<&domain_eleve::JournalEntree> for JournalEntreeDto {
             libelle: e.libelle.clone(),
             visible_famille: e.visible_famille,
             created_at: e.created_at,
-        }
-    }
-}
-
-#[derive(Debug, Deserialize)]
-pub struct CreerAlerteCpeBody {
-    pub titre: String,
-    #[serde(default)]
-    pub detail: String,
-    pub severite: String,
-    #[serde(default)]
-    pub visible_famille: bool,
-    pub jour: Option<NaiveDate>,
-}
-
-#[derive(Debug, Deserialize)]
-pub struct CloreAlerteCpeBody {
-    #[serde(default)]
-    pub note: String,
-}
-
-#[derive(Debug, Serialize)]
-pub struct AlerteCpeDto {
-    pub id: Uuid,
-    pub eleve_id: Uuid,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub eleve_label: Option<String>,
-    pub titre: String,
-    pub detail: String,
-    pub severite: String,
-    pub statut: String,
-    pub visible_famille: bool,
-    pub jour: NaiveDate,
-    pub cloture_note: String,
-}
-
-impl From<&domain_eleve::AlerteCpe> for AlerteCpeDto {
-    fn from(a: &domain_eleve::AlerteCpe) -> Self {
-        Self {
-            id: a.id,
-            eleve_id: a.eleve_id,
-            eleve_label: None,
-            titre: a.titre.clone(),
-            detail: a.detail.clone(),
-            severite: a.severite.as_str().to_string(),
-            statut: a.statut.as_str().to_string(),
-            visible_famille: a.visible_famille,
-            jour: a.jour,
-            cloture_note: a.cloture_note.clone(),
         }
     }
 }
@@ -3450,43 +3305,6 @@ pub struct AffecterEdtCreneauBody {
 }
 
 #[derive(Debug, Deserialize)]
-pub struct CreerEditionVsBody {
-    pub code: String,
-    pub titre: String,
-    pub corps: String,
-}
-
-#[derive(Debug, Serialize)]
-pub struct EditionVsDto {
-    pub id: Uuid,
-    pub code: String,
-    pub titre: String,
-    pub corps: String,
-}
-
-impl From<&domain_eleve::EditionVsTemplate> for EditionVsDto {
-    fn from(t: &domain_eleve::EditionVsTemplate) -> Self {
-        Self {
-            id: t.id,
-            code: t.code.clone(),
-            titre: t.titre.clone(),
-            corps: t.corps.clone(),
-        }
-    }
-}
-
-#[derive(Debug, Deserialize)]
-pub struct RendreEditionVsBody {
-    pub eleve_id: Uuid,
-    pub date: Option<NaiveDate>,
-}
-
-#[derive(Debug, Serialize)]
-pub struct EditionVsRenduDto {
-    pub texte: String,
-}
-
-#[derive(Debug, Deserialize)]
 pub struct CreerEntrepriseBody {
     pub raison_sociale: String,
     pub siret: Option<String>,
@@ -3604,135 +3422,6 @@ impl From<&domain_eleve::EdtContrainte> for EdtContrainteDto {
             heure_debut: c.heure_debut.map(|t| t.format("%H:%M").to_string()),
             heure_fin: c.heure_fin.map(|t| t.format("%H:%M").to_string()),
             detail: c.detail.clone(),
-        }
-    }
-}
-
-#[derive(Debug, Deserialize)]
-pub struct CreerReferentielVsBody {
-    pub code: String,
-    pub libelle: String,
-}
-
-#[derive(Debug, Serialize)]
-pub struct ReferentielVsDto {
-    pub id: Uuid,
-    pub code: String,
-    pub libelle: String,
-    pub actif: bool,
-}
-
-impl From<&domain_eleve::IncidentType> for ReferentielVsDto {
-    fn from(t: &domain_eleve::IncidentType) -> Self {
-        Self {
-            id: t.id,
-            code: t.code.clone(),
-            libelle: t.libelle.clone(),
-            actif: t.actif,
-        }
-    }
-}
-
-impl From<&domain_eleve::SanctionType> for ReferentielVsDto {
-    fn from(t: &domain_eleve::SanctionType) -> Self {
-        Self {
-            id: t.id,
-            code: t.code.clone(),
-            libelle: t.libelle.clone(),
-            actif: t.actif,
-        }
-    }
-}
-
-impl From<&domain_eleve::SanctionMotif> for ReferentielVsDto {
-    fn from(t: &domain_eleve::SanctionMotif) -> Self {
-        Self {
-            id: t.id,
-            code: t.code.clone(),
-            libelle: t.libelle.clone(),
-            actif: t.actif,
-        }
-    }
-}
-
-#[derive(Debug, Deserialize)]
-pub struct DeclarerIncidentBody {
-    pub type_id: Uuid,
-    pub jour: NaiveDate,
-    pub description: Option<String>,
-}
-
-#[derive(Debug, Serialize)]
-pub struct IncidentDto {
-    pub id: Uuid,
-    pub eleve_id: Uuid,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub eleve_label: Option<String>,
-    pub type_id: Uuid,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub type_label: Option<String>,
-    pub jour: NaiveDate,
-    pub description: Option<String>,
-}
-
-impl From<&domain_eleve::Incident> for IncidentDto {
-    fn from(i: &domain_eleve::Incident) -> Self {
-        Self {
-            id: i.id,
-            eleve_id: i.eleve_id,
-            eleve_label: None,
-            type_id: i.type_id,
-            type_label: None,
-            jour: i.jour,
-            description: i.description.clone(),
-        }
-    }
-}
-
-#[derive(Debug, Deserialize)]
-pub struct PrononcerSanctionBody {
-    pub type_id: Uuid,
-    pub motif_id: Option<Uuid>,
-    pub incident_id: Option<Uuid>,
-    pub jour: NaiveDate,
-    pub duree_minutes: Option<i32>,
-    pub note: Option<String>,
-}
-
-#[derive(Debug, Serialize)]
-pub struct SanctionDto {
-    pub id: Uuid,
-    pub eleve_id: Uuid,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub eleve_label: Option<String>,
-    pub type_id: Uuid,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub type_label: Option<String>,
-    pub motif_id: Option<Uuid>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub motif_label: Option<String>,
-    pub incident_id: Option<Uuid>,
-    pub jour: NaiveDate,
-    pub duree_minutes: Option<i32>,
-    pub note: Option<String>,
-    pub statut: String,
-}
-
-impl From<&domain_eleve::Sanction> for SanctionDto {
-    fn from(s: &domain_eleve::Sanction) -> Self {
-        Self {
-            id: s.id,
-            eleve_id: s.eleve_id,
-            eleve_label: None,
-            type_id: s.type_id,
-            type_label: None,
-            motif_id: s.motif_id,
-            motif_label: None,
-            incident_id: s.incident_id,
-            jour: s.jour,
-            duree_minutes: s.duree_minutes,
-            note: s.note.clone(),
-            statut: s.statut.as_str().to_string(),
         }
     }
 }

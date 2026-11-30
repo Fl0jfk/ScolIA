@@ -725,8 +725,13 @@ async fn interne_visible_de_la_vie_scolaire_et_de_l_accueil_sans_rien_ouvrir_d_a
     }
     let s = ent.synthese_eleve_pour_acteur(Role::Infirmerie.as_str(), etab, cast.infirmieres[0].user_id, e.id).await.unwrap();
     assert!(codes(&s).contains(&"pai_actif") && !codes(&s).contains(&"interne"), "infirmerie : {:?}", codes(&s));
-    // La direction voit les deux.
+    // La direction voit l'internat et, depuis le socle 34 S0 (SD-01, secret médical), la seule pastille neutre
+    // « protocole » à la place du PAI.
     let (dir, rdir) = user(&cast, Role::Direction);
     let s = ent.synthese_eleve_pour_acteur(rdir, etab, dir, e.id).await.unwrap();
-    assert!(codes(&s).contains(&"interne") && codes(&s).contains(&"pai_actif"));
+    assert!(
+        codes(&s).contains(&"interne") && codes(&s).contains(&"protocole") && !codes(&s).contains(&"pai_actif"),
+        "direction : {:?}",
+        codes(&s)
+    );
 }

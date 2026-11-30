@@ -740,9 +740,15 @@ impl PgEnt {
         jour: NaiveDate,
     ) -> Result<AmenagementsEvaluationDto, EntDbError> {
         Self::exiger_staff(role)?;
+        // Socle 35, IN0 (contre-revue M1, DINC-01/02) : `notes.corriger` n'ouvre les aménagements de toute l'évaluation
+        // qu'à qui lit aussi les aménagements à l'échelle de l'établissement (la direction) ; l'administrateur
+        // technique, qui détient `notes.corriger`, ne lit plus aucun aménagement.
         let corriger = self
             .a_action_etablissement(etab, acteur, role, Action::NotesCorriger)
-            .await?;
+            .await?
+            && self
+                .a_action_etablissement(etab, acteur, role, Action::AmenagementsLire)
+                .await?;
         let cours = self.eva_v4_cours_de(etab, evaluation_id).await?;
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
         let acces =

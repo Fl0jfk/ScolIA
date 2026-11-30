@@ -21,7 +21,6 @@ use crate::conservation::{
     self, bornes, categorie, categorie_de_nom, visa_exige, Categorie, Fiabilite, Profil, SortFinal,
     CATALOGUE, VERSION_CATALOGUE,
 };
-use crate::discipline_vs::date_effacement;
 use crate::service::{EntDbError, PgEnt};
 use crate::tenant_tx::TenantTx;
 use chrono::{DateTime, Months, NaiveDate, Utc};
@@ -836,46 +835,34 @@ impl PgEnt {
         let horizon = au_jour
             .checked_add_months(Months::new(12))
             .unwrap_or(au_jour);
-        let candidates: Vec<(Uuid, Uuid, NaiveDate, String)> = {
+        // Socle 13, lot D14 : les sanctions de la brique (`ent_dis_sanction`), dont l'échéance R511-13 IV est
+        // calculée au prononcé (`efface_prevu_le`) ; une sanction annulée n'a plus d'échéance.
+        let candidates: Vec<(Uuid, Uuid, NaiveDate, String, NaiveDate)> = {
             let mut tx = TenantTx::begin(self.pool(), etab).await?;
             sqlx::query_as(
-                "SELECT s.id, s.eleve_id, s.jour, t.categorie
-                   FROM ent_sanction s
-                   JOIN ent_sanction_type t ON t.id = s.type_id AND t.etablissement_id = s.etablissement_id
-                  WHERE s.etablissement_id = $1 AND s.effacee_at IS NULL AND t.categorie IS NOT NULL
-                  ORDER BY s.jour, s.id",
+                "SELECT id, eleve_id, decision_le, categorie, efface_prevu_le
+                   FROM ent_dis_sanction
+                  WHERE etablissement_id = $1 AND efface_le IS NULL AND etat <> 'annulee'
+                    AND efface_prevu_le IS NOT NULL AND efface_prevu_le <= $2
+                  ORDER BY efface_prevu_le, decision_le, id",
             )
             .bind(etab)
+            .bind(horizon)
             .fetch_all(&mut *tx)
             .await
             .map_err(db)?
         };
-        let mut regles = std::collections::HashMap::new();
-        let mut sortie = Vec::new();
-        for (id, eleve_id, jour, categorie) in candidates {
-            let mode = match regles.get(&categorie) {
-                Some(m) => *m,
-                None => {
-                    let m = self.regle_effacement(etab, &categorie).await?;
-                    regles.insert(categorie.clone(), m);
-                    m
-                }
-            };
-            let Some(due) = date_effacement(jour, mode) else {
-                continue;
-            };
-            if due > horizon {
-                continue;
-            }
-            sortie.push(SanctionAEffacer {
+        let sortie = candidates
+            .into_iter()
+            .map(|(id, eleve_id, jour, categorie, due)| SanctionAEffacer {
                 sanction_id: id,
                 eleve_id,
                 categorie,
                 prononcee_le: jour,
                 echeance: due,
                 etat: if au_jour >= due { "echue" } else { "a_venir" }.to_string(),
-            });
-        }
+            })
+            .collect();
         Ok(sortie)
     }
 }

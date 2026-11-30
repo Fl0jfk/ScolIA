@@ -94,7 +94,6 @@ pub const CAPACITES: &[Capacite] = &[
     cap("notes.saisir", Commande, 21, "Saisir des notes", &["notes", "evaluation", "devoir"], &["notes.saisir"], "/web/evaluations", N2, true),
     cap("salle.reserver", Commande, 19, "Réserver une salle", &["salle", "reservation", "réservation"], &["agenda.lieux.reserver"], "/web/salles", N1, true),
     cap("remplacement.organiser", Commande, 10, "Organiser un remplacement", &["remplacement", "absent prof", "edt"], &["edt.gerer"], "/web/edt/remplacements", N2, true),
-    cap("punition.donner", Commande, 13, "Donner une punition", &["punition", "sanction", "retenue"], &["punitions.donner"], "/web/discipline", N3, false),
     cap("inscription.traiter", Commande, 3, "Traiter une inscription", &["inscription", "dossier", "admission"], &["inscriptions.gerer"], "/web/inscriptions", N2, false),
     cap("voyage.preparer", Commande, 42, "Préparer une sortie ou un voyage", &["sortie", "voyage"], &["voyages.creer"], "/web/voyages/nouveau", N2, true),
     cap("campagne.lancer", Commande, 8, "Lancer une campagne d'envoi", &["campagne", "envoi", "diffusion"], &["campagnes.lancer"], "/web/campagnes", N3, false),
@@ -182,9 +181,5 @@ mod tests {
             .map(|c| c.id)
             .collect();
         assert!(!ia.contains(&"roles.gerer") && !ia.contains(&"delegation.gerer"));
-        assert!(
-            !ia.contains(&"punition.donner"),
-            "une sanction reste à l'écran"
-        );
     }
 }

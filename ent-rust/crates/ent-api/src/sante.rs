@@ -148,6 +148,7 @@ pub fn routes() -> Router<AppState> {
         // Infirmerie
         .route("/sante/passages", get(passages).post(creer_passage))
         .route("/sante/passages/{id}/cloturer", post(cloturer_passage))
+        .route("/sante/passages/{id}/corriger", post(corriger_passage))
         .route("/sante/passages/{id}/informer-famille", post(informer_famille))
         .route("/sante/pai-a-reviser", get(pai_a_reviser))
         .route("/eleves/{id}/pai-complet", get(pai_complet).put(enregistrer_pai))
@@ -330,6 +331,36 @@ async fn cloturer_passage(
                 soins: b.soins,
                 recupere_par_personne_id: b.recupere_par_personne_id,
             },
+        )
+        .await
+        .map(Json)
+        .map_err(map_db)
+}
+
+/// Socle 34 S0 (SD-14) : correction motivée d'un passage clôturé (`champ` : `issue`, `soins` ou `heure_sortie`).
+#[derive(Deserialize)]
+struct CorrectionBody {
+    champ: String,
+    valeur: String,
+    motif: String,
+}
+
+async fn corriger_passage(
+    State(state): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<CorrectionBody>,
+) -> Res<Json<PassageSante>> {
+    state
+        .ent
+        .corriger_passage_for_actor(
+            session.etablissement_id,
+            session.user_id,
+            &session.role,
+            id,
+            &b.champ,
+            &b.valeur,
+            &b.motif,
         )
         .await
         .map(Json)

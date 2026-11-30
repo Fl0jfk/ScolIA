@@ -262,8 +262,6 @@ pub struct ActionFiche {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ResumeSections {
     pub notes: usize,
-    pub sanctions: usize,
-    pub incidents: usize,
     pub carnet: usize,
     pub documents: usize,
     pub options: usize,
@@ -423,7 +421,9 @@ pub fn classer_evenement(type_name: &str) -> Option<(DomaineChrono, &'static str
         types::INFIRMERIE_PASSAGE => (Sante, "Passage à l'infirmerie"),
         types::INFIRMERIE_PAI => (Sante, "Projet d'accueil individualisé"),
         types::PSY_ENTRETIEN | types::PSY_RDV => (Psy, "Suivi psychologique"),
-        _ => return None,
+        // Socle 13, lot D1 (DV-21) : titres neutres déclarés par la brique discipline (même titre pour tous les
+        // rôles ; témoin et signalant n'ont pas d'événement rattaché à leur dossier).
+        autre => (VieScolaire, ent_discipline::evenements::titre_chronologie(autre)?),
     };
     Some(r)
 }
@@ -902,8 +902,6 @@ impl PgEnt {
         };
         let resume = ResumeSections {
             notes: dossier.notes.len(),
-            sanctions: dossier.sanctions.len(),
-            incidents: dossier.incidents.len(),
             carnet: dossier.carnet.len(),
             documents: dossier.documents.len(),
             options: dossier.options.len(),
@@ -953,13 +951,52 @@ impl PgEnt {
         let limite = limite.clamp(1, 500);
         let mut out: Vec<EntreeChronologie> = Vec::new();
         let evenements: Vec<(DateTime<Utc>, String)> = sqlx::query_as(
-            "SELECT created_at, type FROM ent_metier_event
-              WHERE etablissement_id = $1 AND eleve_id = $2
-              ORDER BY created_at DESC
+            "SELECT e.created_at, e.type FROM ent_metier_event e
+              WHERE e.etablissement_id = $1 AND e.eleve_id = $2
+                -- Socle 13, lot D1 (DV-21) : un événement de la brique n'est montré à la famille que s'il le dit ;
+                -- une observation retirée disparaît ; un élève retiré d'un incident, ou un incident absorbé par
+                -- une fusion, ne laisse pas d'entrée (le fait reste sous l'incident qui l'a absorbé).
+                AND NOT (e.aggregate = 'discipline' AND $3
+                         AND COALESCE(e.payload->>'famille', 'false') <> 'true')
+                AND NOT (e.type = 'discipline.observation_faite' AND EXISTS (
+                        SELECT 1 FROM ent_dis_observation o
+                         WHERE o.etablissement_id = e.etablissement_id AND o.id = e.aggregate_id
+                           AND o.etat = 'retiree'))
+                -- Contre-revue D1-D2 (E1) : pour la famille, un élève rattaché à un incident n'entre dans la
+                -- chronologie qu'une fois un texte rédigé pour elle (pour l'élève ou pour tout l'incident).
+                AND NOT (e.type = 'discipline.eleve_concerne' AND $3 AND NOT EXISTS (
+                        SELECT 1 FROM ent_dis_texte_famille t
+                         WHERE t.etablissement_id = e.etablissement_id
+                           AND t.incident_id::text = e.payload->>'incident_id'
+                           AND (t.implique_id IS NULL OR t.implique_id::text = e.payload->>'implique_id')))
+                AND NOT (e.type = 'discipline.eleve_concerne' AND EXISTS (
+                        SELECT 1 FROM ent_dis_implique i
+                          JOIN ent_dis_incident n ON n.etablissement_id = i.etablissement_id AND n.id = i.incident_id
+                         WHERE i.etablissement_id = e.etablissement_id
+                           AND i.id::text = e.payload->>'implique_id'
+                           AND (i.fin_le IS NOT NULL OR n.etat = 'fusionne')))
+                -- Socle 13, lot D2 : une punition annulée (erreur) n'a pas existé pour la famille.
+                AND NOT (e.aggregate = 'discipline' AND $3 AND EXISTS (
+                        SELECT 1 FROM ent_dis_punition p
+                         WHERE p.etablissement_id = e.etablissement_id AND p.id = e.aggregate_id
+                           AND p.etat = 'annulee'))
+                -- Socle 13, lot D3 : une procédure dont la sanction est effacée ne laisse plus de trace dans la
+                -- chronologie (R511-13 IV) ; une sanction annulée (retrait, recours) n'a pas existé pour la famille.
+                AND NOT (e.aggregate = 'discipline' AND EXISTS (
+                        SELECT 1 FROM ent_dis_sanction s
+                         WHERE s.etablissement_id = e.etablissement_id
+                           AND (s.procedure_id = e.aggregate_id OR s.id = e.aggregate_id
+                                OR s.procedure_id::text = e.payload->>'procedure_id'
+                                -- Contre-revue D4 : événements de l'exécution (alternative, révocation) portant
+                                -- la sanction dans leur charge.
+                                OR s.id::text = e.payload->>'sanction_id')
+                           AND (s.etat = 'effacee' OR ($3 AND s.etat = 'annulee'))))
+              ORDER BY e.created_at DESC
               LIMIT 2000",
         )
         .bind(etab)
         .bind(eleve_id)
+        .bind(matches!(parsed, Role::Parent | Role::Eleve))
         .fetch_all(&mut *TenantTx::begin(self.pool(), etab).await.map_err(db)?)
         .await
         .map_err(db)?;

@@ -124,8 +124,8 @@ Aucune action nouvelle. Finances : `facturation.lire` (consulter paramètres, ta
 ## Actions ajoutées par le socle 2, lot S2-11 (2026-11-06)
 | Action | Ce qu'elle ouvre | Modèle par défaut |
 |---|---|---|
-| `accompagnement.gerer` | ouvrir, réviser et clore les dispositifs (PAP, PPS, PPRE, ULIS), définir les aménagements, affecter un AESH, tenir les réunions d'équipe | Admin, Direction (établissement) ; un établissement peut l'attribuer à un rôle « professeur principal » (portée « mes classes ») |
-| `amenagements.lire` | lire les **aménagements** d'un élève (catalogue fermé, sans diagnostic ni type de dispositif) | Prof : mes classes ; Admin, Direction, Administratif, CPE, Infirmerie, Psy : établissement |
+| `accompagnement.gerer` | ouvrir, réviser et clore les dispositifs (PAP, PPS, PPRE, ULIS), définir les aménagements, affecter un AESH, tenir les réunions d'équipe | Direction (établissement ; retiré à l'Admin par le lot IN0 du socle 35, DINC-01) ; un établissement peut l'attribuer à un rôle « professeur principal » (portée « mes classes ») |
+| `amenagements.lire` | lire les **aménagements** d'un élève (catalogue fermé, sans diagnostic ni type de dispositif) | Prof : mes classes ; Direction : établissement (IN0 du socle 35, DINC-02 : plus de liste d'établissement pour Admin, Administratif, CPE, Infirmerie, Psy) |
 | `contraintes.lire` | lire les contraintes publiées destinées aux **enseignants** (sans donnée médicale) | Prof : mes classes ; Admin, Direction, Administratif, CPE, Infirmerie : établissement |
 | `sante.urgence_lire` | lire la fiche d'urgence **minimale** (contacts, contraintes, trousse) ; le niveau complet exige `sante.lire` | Prof : mes classes ; Admin, Direction, Administratif, CPE, Infirmerie : établissement |
 
@@ -207,3 +207,14 @@ Sept actions `documents.*` (portée « établissement » seulement ; la portée 
 
 Les actions existantes `documents.lire` (domaines scolarité, social, disciplinaire) et `documents.lire_sante` (domaine santé) sont inchangées. Le CPE et la comptabilité émettent sans pouvoir relire (le modèle historique de `documents.lire` n'a pas été modifié) ; le secrétariat n'a pas `documents.restreints.lire` (décision de l'établissement). Détail et limites : `docs/socles/07_DOCUMENTS_D2_D3_LIVRAISON.md`.
 
+
+## Actions ajoutées par le transverse « individu » (2026-11-27)
+
+| Action | Modèles par défaut | Portée | Sens |
+|---|---|---|---|
+| `personnes.individu.relier` | Direction, Administratif | établissement | relier deux fiches du même individu, lire les liens et les propositions, écarter une proposition |
+| `personnes.individu.lever` | Direction | établissement | lever un lien ; **jamais par l'individu concerné** (lever retire des refus) |
+
+`TOUTES` passe de 286 à 288. Tout compte peut déclarer « cet autre compte est aussi moi » ; la déclaration ne vaut
+qu'une fois confirmée depuis l'autre compte (24 h). Un lien ne fait que **restreindre** : les règles « une autre
+personne » et « jamais pour soi » le voient, aucune règle qui accorde. Détail : `socles/TRANSVERSE_INDIVIDU.md`.

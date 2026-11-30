@@ -3,6 +3,61 @@
 Date : 2026-11-05 (mise à jour du 2026-11-04). Branche : `ENT` (D-001).
 Sources : audit en lecture seule du 2026-11-02 et prototype Leptos (`docs/LEPTOS_CALL_PROTOTYPE.md`).
 
+## Socle 21 — lot V14 « cohabitation de l'an 1 » (2026-11-28, branche `claude/project-thread-llhtj5`, base `origin/ENT` 06333a59)
+- **Implémenté et testé en local** (base PostgreSQL de test) : dépôt des bulletins PDF du logiciel tiers (Charlemagne) par période, rapprochement automatique (INE, puis nom, prénom et date de naissance, jamais ambigu) ou manuel, file « à rapprocher » jamais distribuée (CE-89), contrôle avant distribution, distribution par ScolIA seule selon les droits des liens (coffre de l'élève, destinataires figés, avis), nouvelle version qui remplace, retrait motivé, export de l'assiduité d'une classe (CSV échappé, journalisé), bandeau « où sont les notes ». Migration **701** (6 tables avec RLS). Routes `/eva/v14/*`.
+- **Reste** : EVA-236 (moyennes importées, format Charlemagne inconnu), lot d'impression, écrans Leptos et applis. Détail : `docs/socles/21_EVALUATIONS_V14_LIVRAISON.md`.
+- **Pas encore** : contre-revue indépendante, CI, versement sur `ENT`.
+
+## Socle 21 — lot V6 « appréciations » (2026-11-28, branche `claude/project-thread-tbh550`, base `origin/ENT` 06333a59)
+- **Implémenté et testé en local** (base PostgreSQL de test) : saisie des appréciations de cours, générale, de vie scolaire, intermédiaire et de dispositif, en versions (éditeur de chaque version gardé), brouillon visible de son seul auteur, conflits de version, fenêtre selon l'état de la période de la classe de l'élève, correction motivée de la direction après la fenêtre (journal), saisie en série d'un cours avec la moyenne à côté, contrôles de cohérence non bloquants (texte identique, prénom d'un autre élève, éloge sous 8, santé, fait disciplinaire, mots interdits), relecture et remarques aux auteurs, banque de phrases personnelle. Migration **702** (3 tables avec RLS). Routes `/eva/v6/*`.
+- **Reste** : propositions de l'IA (V11), écrans Leptos et applis, bascule de l'ancienne route `POST /evaluations/appreciations`. Détail : `docs/socles/21_EVALUATIONS_V6_LIVRAISON.md`.
+- **Pas encore** : contre-revue indépendante, CI, versement sur `ENT`.
+
+## Socle 21 — lot V7 « famille et élève » (2026-11-28, branche `claude/project-thread-9zu5zq`, base `origin/ENT` 06333a59)
+- **Implémenté et testé en local** (base PostgreSQL de test) : relevé de la famille et de l'élève sur le nouveau modèle (publié seulement, moyennes provisoires expliquées par le moteur, statistiques sous le seuil, évaluations retirées « pour vérification », dates de la période, journal des consultations), évaluations annoncées, rattrapages et dispenses sans motif, projet d'évaluation et coefficients, simulateur de l'élève (aucune écriture), demandes de révision (une ouverte par résultat et par demandeur, jusqu'au conseil, réponse du professeur du cours ou de la direction, retrait, avis neutres, un parent ne voit jamais celles de l'autre), glossaire. Migration **703** (aucune table). Routes `/eva/v7/*`.
+- **Reste** : écrans Leptos et applis, bascule de l'ancien relevé famille (V12). Détail : `docs/socles/21_EVALUATIONS_V7_LIVRAISON.md`.
+- **Pas encore** : contre-revue indépendante, CI, versement sur `ENT`.
+
+## Socle 21 — lot V8 « fin de période » (2026-11-28, branche `claude/project-thread-oewt41`, base `origin/ENT` 06333a59)
+**Niveau : implémenté + testé en local (PostgreSQL 16, feature `labo`) ; CI : voir la PR ; non validé par Florian, pas prêt pilote.** Détail, décisions par défaut (D-069) et reste à faire : `docs/socles/21_EVALUATIONS_V8_LIVRAISON.md`. Migration **704** (+3 tables avec RLS, `MIGRATION_TAG` inchangé), `Action::TOUTES` inchangé.
+- Pilotage de la saisie et relances groupées, rappels automatiques J-7 et J-2 ; arrêt des notes avec aperçu, publication de tout le non publié (R-V9) et instantané versionné à empreinte (R-V11), comparaison des versions.
+- Rattrapages jusqu'à la veille du conseil (R-V10), réouverture motivée et bornée (30 jours), clôture automatique des appréciations, contrôle de 3ᵉ bloquant la clôture (R-03, CE-63).
+- Corrections : demande du professeur, effet chiffré (moyennes, seuils) montré à la direction, décision ou correction directe, journal. 19 routes (API seule).
+- **Non fait** : écrans Leptos, seuils paramétrables, lien avec le conseil (socle 23) et bulletin v2.
+
+## Socle 21 — lot V10 « pilotage et statistiques » (2026-11-28, branche `claude/project-thread-6vmdbh`, base `origin/ENT` 06333a59)
+**Niveau : implémenté + testé en local (PostgreSQL 16, feature `labo`) ; CI : voir la PR ; non validé par Florian, pas prêt pilote.** Détail, décisions par défaut (D-069) et reste à faire : `docs/socles/21_EVALUATIONS_V10_LIVRAISON.md`. Migration **705** (+1 table avec RLS, `MIGRATION_TAG` inchangé), `Action::TOUTES` inchangé.
+- Évaluations communes (examens blancs) : création par la direction, une évaluation par cours, même date et même barème ; comparaison entre groupes (la direction voit tout, le professeur ses groupes et la moyenne anonyme des autres sous le seuil, R-V44) ; écarts entre examen blanc et contrôle continu.
+- Statistiques de période par matière, classe, niveau ou professeur (le professeur : ses cours seulement), répartition par nature, harmonisation entre les classes d'un niveau ; jamais de classement ; chaque consultation journalisée.
+- Charge d'une classe par semaine et évaluations non publiées depuis longtemps (sans note). 12 chemins, 13 points d'entrée (API seule).
+- **Non fait** : écrans Leptos, lien avec l'organisation des examens (socle 38), tableau de fin de période (EVA-212, couvert en partie par V8).
+
+## Socle 21 — lot V11 « alertes précoces », partie déterministe (2026-11-28, branche `claude/project-thread-bsie86`, base `origin/ENT` 06333a59)
+**Niveau : implémenté + testé en local (PostgreSQL 16, feature `labo`) ; CI : voir la PR ; non validé par Florian, pas prêt pilote.** Détail, décisions par défaut (D-069) et reste à faire : `docs/socles/21_EVALUATIONS_V11_LIVRAISON.md`. Migration **706** (+2 tables avec RLS, `MIGRATION_TAG` inchangé), `Action::TOUTES` inchangé.
+- Alertes précoces **sans aucun modèle** : baisse de la moyenne générale, matières sous 8, absences et non-rendus aux évaluations ; trois positions de réglage (S-118) ; chaque alerte dit ses faits, jamais un score ; jamais visible de la famille ni de l'élève ; CE-70 (aménagement de scolarité jamais compté ni dit).
+- Vue de classe (PP, CPE référent par mission, direction), vue d'un cours (son professeur), « ce qui a changé depuis le dernier conseil », suites humaines tracées en ajout seul, exclusions écrites de l'IA (R-V40), journal des consultations. 7 chemins, 9 points d'entrée (API seule).
+- **Non fait** : cumul avec l'absentéisme (socle 12), avis hebdomadaire, transmission à la cellule de veille, capacités à modèle de langage (après l'étude juridique), écrans Leptos.
+
+## Socle 21 — lot V3f « barème détaillé, conversion des notes, duplication » (2026-11-28, branche `claude/project-thread-j72q4c`, base `origin/ENT` 06333a59)
+**Niveau : implémenté + testé en local (PostgreSQL 16, feature `labo`) ; CI : voir la PR ; non validé par Florian, pas prêt pilote.** Détail, décisions par défaut (D-069) et reste à faire : `docs/socles/21_EVALUATIONS_V3F_LIVRAISON.md`. Migration **707** (aucune table nouvelle, `MIGRATION_TAG` inchangé), `Action::TOUTES` inchangé.
+- Barème détaillé par exercice : la note est la somme des points, saisie par la voie de la grille ; réussite par exercice sans nom ni rang ; détail montré à l'élève et à la famille sur choix du professeur, avec la note publiée et seulement s'il est à jour.
+- Conversion des notes après aperçu et empreinte, tout ou rien, historique gardé : changement de barème (CE-39) et exercice annulé (CE-83).
+- Duplication de plusieurs évaluations sans résultats (EVA-125). 9 points d'entrée (API seule).
+- **Non fait** : écrans Leptos, QCM (EVA-265, socle 20), avis « note modifiée » côté famille (V7).
+
+## Socle 21 — lot V15 « secrétariat des bulletins » (2026-11-28, branche `claude/project-thread-ejwtcg`, base `origin/ENT` 06333a59)
+Implémenté et testé en local ; non validé par Florian ; non prêt pilote. Détail : `docs/socles/21_EVALUATIONS_V15_LIVRAISON.md`.
+- Destinataires d'un bulletin calculés et **figés à la publication** (R-V47) ; responsable sous restriction (interdiction de communication, ordonnance de protection, gel) : ni destinataire, ni avis, ni lecture.
+- Contrôle avant publication, publication programmée (boucle de 5 minutes), lot d'impression et renvoi de la v2, duplicata, guichet, archives journalisées, registre annuel, dossier de transfert ; 11 routes `/eva/v15/*` réservées au secrétariat.
+- Migrations 717 et 718 (11 tables avec RLS, journaux en ajout seul). Non fait : écrans, PDF/A, relevés en lot (EVA-250), PV de conseils au registre.
+
+## Transverse « la deuxième personne fondée sur la personne physique » (2026-11-27, branche `claude/project-thread-lfmutb`)
+**Niveau : implémenté + testé en local (PostgreSQL 16, feature `labo`, `ENT_ENV=test`) ; CI sur la PR en brouillon ; non validé par Florian, pas prêt pilote.** Traite le faible 9 de la contre-revue V3 des voyages. Détail : `docs/socles/TRANSVERSE_INDIVIDU.md` §9.
+- **L'individu** (migration 279) : deux fiches d'un établissement reliées (par la direction ou le secrétariat, ou par déclaration depuis un compte confirmée depuis l'autre sous 24 h) désignent le même humain ; levée par la direction seule, jamais par l'intéressé ; propositions sur coordonnée partagée, jamais de rapprochement automatique. Actions `personnes.individu.relier/lever` (`TOUTES` 288), routes `/dossier/individu/*`.
+- **Règles converties** (restrictions seulement, jamais un droit) : règle 3, seconde validation, contournement, annulation et bordereau des voyages (659) ; réouverture et accès d'inspection du cahier (2421) ; R-AP10 des absences (2316) ; formulaires, sorties de groupe, signature, délégations, reprographie, conflit d'intérêts R-A18.
+- **Complément (2026-11-28, branche `claude/project-thread-isgco5`)** : écrans « Mes autres comptes » et « Fiches reliées », avis à l'intéressé (pose, levée, déclaration reçue et confirmée ; jamais au déclarant refusé), relance bloquée 30 jours après un refus. Détail : §10.
+- **Non fait** : écrans mobiles ; parcours navigateur ; tableau de bord des conflits encore par compte.
+
 ## Socle 24 « Finances » — lot F3 « catalogue qualifié, grilles votées, simulateur » (2026-11-22, branche `ent-socle-24-code-suite`, base `origin/ENT` 02659006)
 **Niveau : implémenté + testé en local (PostgreSQL 16, feature `labo`) ; CI : voir le message au pilote ; non validé par Florian, pas prêt pilote.** Détail, écarts et questions : `docs/socles/24_FACTURATION_F3_LIVRAISON.md`. Migration **523** (+7 tables avec RLS, `MIGRATION_TAG` inchangé), `Action::TOUTES` inchangé (269).
 - **Articles qualifiés** (nature légale, TVA, unité, mode) depuis 20 modèles ou par validation des articles existants (MIG-6 : jamais modifiés d'office, proposition par règle) ; nature figée dès qu'une ligne existe ; qualification exigée à l'émission par réglage (faux par défaut pour l'existant).
