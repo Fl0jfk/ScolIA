@@ -144,8 +144,12 @@ async fn parcours_pai_contraintes_amenagements_et_permissions() {
         infirmiere.definir_module_sante(true).await.is_err(),
         "activation réservée"
     );
-    assert!(direction
-        .definir_module_sante(true)
+    // Socle 34, lot S1 : sans avis favorable du DPO, l'ancienne bascule refuse ; N-1 de labo (attestation fictive).
+    assert!(
+        direction.definir_module_sante(true).await.is_err(),
+        "N-1 exige l'avis du DPO"
+    );
+    assert!(labo::sante_niveau(&direction, true)
         .await
         .expect("activation"));
     assert!(infirmiere.catalogue_sante().await.is_ok(), "module ouvert");
