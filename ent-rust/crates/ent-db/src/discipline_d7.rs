@@ -874,8 +874,8 @@ impl PgEnt {
         Ok(true)
     }
 
-    /// Efface toutes les sanctions de l'élève visées par le motif (demande : sauf l'exclusion définitive et, pour
-    /// l'ancienne génération, sauf les types encore « autre » ; terme de la scolarité : toutes). `None` si un gel
+    /// Efface toutes les sanctions de l'élève visées par le motif (demande : sauf l'exclusion définitive ; terme de la
+    /// scolarité : toutes). `None` si un gel
     /// tient : rien n'est effacé. Chaque sanction s'efface dans sa propre transaction (idempotent).
     async fn d7_effacer_eleve(
         &self,
@@ -899,31 +899,11 @@ impl PgEnt {
         .fetch_all(&mut *tx)
         .await
         .map_err(db)?;
-        let anciennes: Vec<(Uuid, String)> = sqlx::query_as(
-            "SELECT s.id, t.categorie FROM ent_sanction s
-               JOIN ent_sanction_type t ON t.etablissement_id = s.etablissement_id AND t.id = s.type_id
-              WHERE s.etablissement_id = $1 AND s.eleve_id = $2 AND s.effacee_at IS NULL ORDER BY s.jour, s.id",
-        )
-        .bind(etab)
-        .bind(eleve)
-        .fetch_all(&mut *tx)
-        .await
-        .map_err(db)?;
         drop(tx);
         let mut n: i16 = 0;
         for (id, categorie) in brique {
             let visee = toutes || CategorieSanction::parse(&categorie).is_some_and(rx::visee_par_demande);
             if visee && self.d3_effacer(etab, id, echeance, motif.code(), acteur).await? {
-                n += 1;
-            }
-        }
-        for (id, categorie) in anciennes {
-            let visee = toutes || !matches!(categorie.as_str(), "exclusion_definitive" | "autre");
-            if visee
-                && self
-                    .effacer_sanction_en_profondeur(etab, id, &categorie, echeance, motif.code(), acteur)
-                    .await?
-            {
                 n += 1;
             }
         }
@@ -1421,11 +1401,7 @@ impl PgEnt {
 async fn visees(conn: &mut PgConnection, etab: Uuid, eleve: Uuid, toutes: bool) -> Result<i64, EntDbError> {
     sqlx::query_scalar(
         "SELECT (SELECT count(*) FROM ent_dis_sanction WHERE etablissement_id = $1 AND eleve_id = $2 AND efface_le IS NULL
-                  AND ($3 OR categorie NOT IN ('exclusion_definitive', 'exclusion_definitive_service')))
-              + (SELECT count(*) FROM ent_sanction s
-                   JOIN ent_sanction_type t ON t.etablissement_id = s.etablissement_id AND t.id = s.type_id
-                  WHERE s.etablissement_id = $1 AND s.eleve_id = $2 AND s.effacee_at IS NULL
-                    AND ($3 OR t.categorie NOT IN ('exclusion_definitive', 'autre')))",
+                  AND ($3 OR categorie NOT IN ('exclusion_definitive', 'exclusion_definitive_service')))",
     )
     .bind(etab)
     .bind(eleve)

@@ -358,8 +358,6 @@ pub struct SignalAbsence {
     pub traite_par_user_id: Option<Uuid>,
     /// Fil messagerie ouvert une fois pour prévenir la famille (+ SMTP outbox).
     pub fil_alerte_id: Option<Uuid>,
-    /// Dossier de commission VS lié (convocation absences répétées).
-    pub commission_dossier_id: Option<Uuid>,
 }
 
 /// Sujet du fil d'alerte famille au seuil.
@@ -439,28 +437,6 @@ pub fn plan_clore_signal_absence(
     s.statut = SignalAbsenceStatut::Clos;
     s.note_vs = Some(note);
     s.traite_par_user_id = Some(cmd.actor_user_id);
-    Ok(s)
-}
-
-/// Attache un dossier de commission au signal (idempotent si déjà le même).
-pub fn plan_lier_signal_commission(
-    current: &SignalAbsence,
-    dossier_id: Uuid,
-) -> Result<SignalAbsence, DomainError> {
-    if !current.statut.est_actif() {
-        return Err(DomainError::SignalAbsenceDejaClos);
-    }
-    if dossier_id.is_nil() {
-        return Err(DomainError::SignalAbsenceInvalide);
-    }
-    if let Some(existing) = current.commission_dossier_id {
-        if existing == dossier_id {
-            return Ok(current.clone());
-        }
-        return Err(DomainError::SignalAbsenceInvalide);
-    }
-    let mut s = current.clone();
-    s.commission_dossier_id = Some(dossier_id);
     Ok(s)
 }
 
@@ -643,7 +619,6 @@ mod tests {
             note_vs: None,
             traite_par_user_id: None,
             fil_alerte_id: None,
-            commission_dossier_id: None,
         };
         assert!(sujet_alerte_seuil(12, 10).contains("12/10"));
         assert!(corps_alerte_seuil("Paul", "Longbottom", 12, 10, "2026-2027")

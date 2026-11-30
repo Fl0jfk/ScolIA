@@ -1324,26 +1324,3 @@ liste_fermee! {
         Recteur => "recteur", "Recteur (sur appel)";
     }
 }
-
-liste_fermee! {
-    /// Sort d'une ligne de l'ancienne génération lors de la reprise (`ent_dis_reprise_correspondance`).
-    StatutReprise {
-        Reprise => "reprise", "Reprise";
-        ARequalifier => "a_requalifier", "À requalifier par la direction";
-        Ignoree => "ignoree", "Non reprise";
-    }
-}
-
-liste_fermee! {
-    /// Pourquoi une ligne n'est pas reprise telle quelle ; signalé dans le rapport à la direction.
-    RaisonReprise {
-        SansCategorie => "sans_categorie", "Sanction sans catégorie";
-        CategorieAutre => "categorie_autre", "Sanction de catégorie « autre »";
-        DureeManquante => "duree_manquante", "Exclusion sans durée";
-        HeuresManquantes => "heures_manquantes", "Mesure de responsabilisation sans heures";
-        ProcedureOuverte => "procedure_ouverte", "Procédure en cours à réengager";
-        ProcedureSansSanction => "procedure_sans_sanction", "Procédure close sans sanction";
-        EffaceeAvantEcheance => "effacee_avant_echeance", "Sanction effacée avant son échéance (reste effacée)";
-        DejaEffacable => "deja_effacable", "Sanction dont l'échéance d'effacement est passée";
-    }
-}

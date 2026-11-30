@@ -17,10 +17,8 @@ use crate::dto::{
     CandidatsMonteeLotDto, ConfigurerAcompteBody, CreerMandatSepaBody, DeposerDocReinscriptionBody,
     AttacherPieceBody, MessageEnvoyeDto, ReglagePlageCalmeBody, RetirerAnnonceBody, VerifierLienBody,
     ChangerStatutRdvPsyBody, CompteProvisionneDto, CreerEntretienPsyBody,
-    CommissionDto, CommissionDossierDto, ConvoquerCommissionBody, CreerCommissionBody,
-    CreerMsgModeleBody, CreerPassageInfirmerieBody, CreerRdvPsyBody, DeciderCommissionBody,
-    DeclarerIncidentBody, DossierPsyDto, FicheSanteDto, IncidentDto, PaiDto, PaiPieceDto,
-    CreerReferentielVsBody, PrononcerSanctionBody, ReferentielVsDto, SanctionDto, SoldePointsDto,
+    CreerMsgModeleBody, CreerPassageInfirmerieBody, CreerRdvPsyBody,
+    DossierPsyDto, FicheSanteDto, PaiDto, PaiPieceDto,
     EntretienPsyDto, ExigenceDocDto, InvitationCompteDto, InviterCompteBody, LotMonteeResultatDto,
     MandatSepaDto, MessageDto, MonteeLotBody, MonteeRapideBody, MoyenneMatiereDto, MsgFilDto,
     MsgModeleDto, MsgPieceDto, NoteDto, NotePeriodeDto, OptionAnneeDto, OuvrirAppelBody,
@@ -46,7 +44,6 @@ use crate::dto::{
     CreerChambreInternatBody, CreerSuiviInternatBody, PointerPresenceInternatBody,
     PresenceInternatDto, RecapInternatDto, SuiviInternatDto,
     DispenseVsDto, JournalEntreeDto, PoserDispenseVsBody,
-    AlerteCpeDto, CloreAlerteCpeBody, CreerAlerteCpeBody,
     AjouterDossierConseilBody, ConseilClasseDossierDto, ConseilClasseDto, CreerConseilClasseBody,
     DocASignerDto, PublierDocASignerBody,
     CreerInfoCompChampBody, InfoCompChampDto, InfoCompEleveDto, InfoCompValeurDto,
@@ -60,8 +57,8 @@ use crate::dto::{
     CreerFiliereBody, FiliereDto, MailOutboxDto, PoserVoeuBody, VoeuDto,
     IbanHistoDto, InscriptionSuiviDto, UpsertInscriptionSuiviBody, SmsOutboxDto,
     CreerTarifConsoBody, TarifConsoDto, AbsenceRhDto, DeclarerAbsenceRhBody,
-    AffecterEdtCreneauBody, CreerEditionVsBody, EditionVsDto, EditionVsRenduDto,
-    RendreEditionVsBody, ChangerStatutConventionStageBody, ConventionStageDto, CreerConventionStageBody, CreerEntrepriseBody,
+    AffecterEdtCreneauBody,
+    ChangerStatutConventionStageBody, ConventionStageDto, CreerConventionStageBody, CreerEntrepriseBody,
     EntrepriseDto, CreerEdtContrainteBody, EdtContrainteDto,
     CreateFoyerBody, EleveLienDto, FoyerDetailDto, FoyerLienDto, FoyerListItemDto,
     RattacherResponsableFoyerBody, SetEmailBody, SetTelephoneBody, UpdateLienBody, UpdateLiensEleveBody,
@@ -92,23 +89,22 @@ use domain_eleve::{
     AffecterBourse, ChangerStatutRdvPsy, CreerBourseType, CreerRdvPsy, CreerRepasActivite,
     DeciderBourse, JoursMasque, MsgPriorite, PassageInfirmerieMotif, PoserDispenseRepas,
     PoserGrilleRepas,
-    AnnulerSanction, AttacherOrdonnancePai, ConvoquerCommission, CreerCommissionVs,
-    CreerReferentielVs, DeciderCommissionDossier, DeciderGrant, DeclarerIncident, DecisionCommission,
+    AttacherOrdonnancePai, DeciderGrant,
     DeciderDemandeSortie,
-    DemanderSortieExceptionnelle, PoserEcheancier, PrononcerSanction,
+    DemanderSortieExceptionnelle, PoserEcheancier,
     PoserEdtException, RdvPsyStatut, SignerPaiFamille, SortieCreneau, UpsertAutorisationSortie,
     UpsertSortieParamEtab, UpsertSortieRegleNiveau, UpsertSortieRegleRegime, UpsertDossierPsy,
     UpsertFicheSante, UpsertPai, PoserExigenceDoc, RepondreFil, RepasActiviteKind,
-    ScolariteAnneeStatut, SortirEleve, POINTS_VS_DEPART,
+    ScolariteAnneeStatut, SortirEleve,
     AffecterEleveInternat, CreerChambreInternat, CreerSuiviInternat, PointerPresenceInternat,
-    PoserDispenseVs, CreerAlerteCpe,
+    PoserDispenseVs,
     AjouterDossierConseil, CreerConseilClasse, PublierDocASigner,
     SignerDocASigner, CreerInfoCompChamp, UpsertInfoCompValeur,
     CreerPeriodeVacances, RechercherHomonymes, UpsertMenuCantine,
     CreerTauxTva, UpsertQuotientFoyer, CreerSalle, UpsertParamEtab,
     CreerFiliere, PoserVoeu, UpsertInscriptionSuivi, ExporterLsl, ExporterOnde,
     CreerTarifConso, ExporterNotanet, DeclarerAbsenceRh, AffecterEdtCreneau,
-    CreerEditionVs, ExporterLsun, ExporterParcoursup, CreerConventionStage, CreerEntreprise,
+    ExporterLsun, ExporterParcoursup, CreerConventionStage, CreerEntreprise,
     CreerEdtContrainte, EdtContrainteKind, UpdateIdentite,
     CreerCompetenceItem, EvaluerCompetence,
 };
@@ -359,48 +355,6 @@ pub fn router() -> Router<AppState> {
         .route("/vs/signaux/{id}/prendre", post(prendre_signal_vs))
         .route("/vs/signaux/{id}/clore", post(clore_signal_vs))
         .route(
-            "/vs/signaux/{id}/commission",
-            post(convoquer_commission_depuis_signal),
-        )
-        .route(
-            "/vs/commissions",
-            get(list_commissions).post(creer_commission),
-        )
-        .route(
-            "/vs/commissions/{id}/dossiers",
-            get(list_dossiers_commission).post(convoquer_commission),
-        )
-        .route(
-            "/vs/commissions/dossiers/{id}/decider",
-            post(decider_commission_dossier),
-        )
-        .route(
-            "/eleves/{id}/commissions",
-            get(list_commissions_eleve),
-        )
-        .route("/eleves/{id}/points-vs", get(solde_points_vs))
-        .route(
-            "/vs/incident-types",
-            get(list_incident_types).post(creer_incident_type),
-        )
-        .route(
-            "/vs/sanction-types",
-            get(list_sanction_types).post(creer_sanction_type),
-        )
-        .route(
-            "/vs/sanction-motifs",
-            get(list_sanction_motifs).post(creer_sanction_motif),
-        )
-        .route(
-            "/eleves/{id}/incidents",
-            get(list_incidents_eleve).post(declarer_incident),
-        )
-        .route(
-            "/eleves/{id}/sanctions",
-            get(list_sanctions_eleve).post(prononcer_sanction),
-        )
-        .route("/vs/sanctions/{id}/annuler", post(annuler_sanction))
-        .route(
             "/eleves/{id}/sorties",
             get(get_recap_sortie).put(upsert_autorisation_sortie),
         )
@@ -472,15 +426,6 @@ pub fn router() -> Router<AppState> {
         )
         .route("/vs/dispenses", get(list_dispenses_vs_jour))
         .route("/eleves/{id}/journal", get(list_journal_eleve))
-        .route(
-            "/eleves/{id}/alertes-cpe",
-            get(list_alertes_cpe_eleve).post(creer_alerte_cpe),
-        )
-        .route("/vs/alertes-cpe", get(list_alertes_cpe_ouvertes))
-        .route(
-            "/vs/alertes-cpe/{id}/clore",
-            post(clore_alerte_cpe),
-        )
         .route(
             "/eleves/{id}/docs-a-signer",
             get(list_docs_a_signer_eleve).post(publier_doc_a_signer),
@@ -605,12 +550,6 @@ pub fn router() -> Router<AppState> {
         .route("/exports/onde", get(export_onde))
         .route("/exports/notanet", get(export_notanet))
         .route("/exports/parcoursup", get(export_parcoursup))
-        .route("/editions-vs", get(list_editions_vs).post(creer_edition_vs))
-        .route(
-            "/editions-vs/par-code/{code}/rendre",
-            post(rendre_edition_vs_par_code),
-        )
-        .route("/editions-vs/{id}/rendre", post(rendre_edition_vs))
         .route(
             "/entreprises",
             get(list_entreprises).post(creer_entreprise),
@@ -1650,18 +1589,6 @@ async fn get_dossier(
         .await
         .map_err(map_db)?
         .ok_or_else(|| (StatusCode::NOT_FOUND, "dossier inaccessible".into()))?;
-    let sanctions = enrich_sanctions(
-        &state,
-        session.etablissement_id,
-        dossier.sanctions.iter().map(SanctionDto::from).collect(),
-    )
-    .await?;
-    let incidents = enrich_incidents(
-        &state,
-        session.etablissement_id,
-        dossier.incidents.iter().map(IncidentDto::from).collect(),
-    )
-    .await?;
     let carnet = enrich_carnet(
         &state,
         session.etablissement_id,
@@ -1721,16 +1648,6 @@ async fn get_dossier(
         }
     }
     if let Some(obj) = value.as_object_mut() {
-        obj.insert(
-            "sanctions".into(),
-            serde_json::to_value(sanctions)
-                .map_err(|e| erreur_interne(&e))?,
-        );
-        obj.insert(
-            "incidents".into(),
-            serde_json::to_value(incidents)
-                .map_err(|e| erreur_interne(&e))?,
-        );
         obj.insert(
             "carnet".into(),
             serde_json::to_value(carnet)
@@ -4620,539 +4537,6 @@ async fn clore_signal_vs(
     ))
 }
 
-#[derive(Debug, Deserialize)]
-struct CommissionDepuisSignalBody {
-    jour: Option<NaiveDate>,
-    heure: Option<String>,
-}
-
-#[derive(Debug, Serialize)]
-struct CommissionDepuisSignalDto {
-    commission: CommissionDto,
-    dossier: CommissionDossierDto,
-    signal: SignalAbsenceDto,
-}
-
-async fn convoquer_commission_depuis_signal(
-    State(state): State<AppState>,
-    session: EntSession,
-    Path(id): Path<Uuid>,
-    Json(body): Json<CommissionDepuisSignalBody>,
-) -> Result<Json<CommissionDepuisSignalDto>, (StatusCode, String)> {
-    let jour = body.jour.unwrap_or_else(today_utc);
-    let heure = body
-        .heure
-        .as_deref()
-        .and_then(|s| {
-            chrono::NaiveTime::parse_from_str(s, "%H:%M")
-                .ok()
-                .or_else(|| chrono::NaiveTime::parse_from_str(s, "%H:%M:%S").ok())
-        })
-        .unwrap_or_else(|| chrono::NaiveTime::from_hms_opt(14, 0, 0).unwrap());
-    let (commission, dossier, signal) = state
-        .ent
-        .convoquer_commission_depuis_signal_for_actor(
-            session.etablissement_id,
-            id,
-            &session.role,
-            session.user_id,
-            jour,
-            heure,
-        )
-        .await
-        .map_err(map_db)?;
-    Ok(Json(CommissionDepuisSignalDto {
-        commission: CommissionDto::from(&commission),
-        dossier: CommissionDossierDto::from(&dossier),
-        signal: SignalAbsenceDto::from(&signal),
-    }))
-}
-
-#[derive(Debug, Deserialize)]
-struct CommissionsQuery {
-    jour: Option<NaiveDate>,
-}
-
-async fn list_commissions(
-    State(state): State<AppState>,
-    session: EntSession,
-    Query(q): Query<CommissionsQuery>,
-) -> Result<Json<Vec<CommissionDto>>, (StatusCode, String)> {
-    session
-        .require_action(&state.ent, ent_auth::Action::DisciplineCommissionGerer, "rôle insuffisant pour la commission de vie scolaire")
-        .await?;
-    let jour = q.jour.unwrap_or_else(today_utc);
-    let list = state
-        .ent
-        .list_commissions_pour_acteur(session.etablissement_id, session.user_id, &session.role, jour)
-        .await
-        .map_err(map_db)?;
-    Ok(Json(list.iter().map(CommissionDto::from).collect()))
-}
-
-async fn creer_commission(
-    State(state): State<AppState>,
-    session: EntSession,
-    Json(body): Json<CreerCommissionBody>,
-) -> Result<(StatusCode, Json<CommissionDto>), (StatusCode, String)> {
-    session
-        .require_action(&state.ent, ent_auth::Action::DisciplineCommissionGerer, "rôle insuffisant pour la commission de vie scolaire")
-        .await?;
-    let heure = parse_heure_hm(&body.heure).ok_or_else(|| {
-        (
-            StatusCode::BAD_REQUEST,
-            "heure invalide (HH:MM)".into(),
-        )
-    })?;
-    let c = state
-        .ent
-        .creer_commission_for_actor(
-            &session.role,
-            CreerCommissionVs {
-                etablissement_id: session.etablissement_id,
-                jour: body.jour,
-                heure,
-                objet: body.objet,
-                lieu: body.lieu.unwrap_or_default(),
-                actor_user_id: session.user_id,
-            },
-        )
-        .await
-        .map_err(map_db)?;
-    Ok((StatusCode::CREATED, Json(CommissionDto::from(&c))))
-}
-
-async fn list_dossiers_commission(
-    State(state): State<AppState>,
-    session: EntSession,
-    Path(id): Path<Uuid>,
-) -> Result<Json<Vec<CommissionDossierDto>>, (StatusCode, String)> {
-    session
-        .require_action(&state.ent, ent_auth::Action::DisciplineCommissionGerer, "rôle insuffisant pour la commission de vie scolaire")
-        .await?;
-    let list = state
-        .ent
-        .list_dossiers_commission_pour_acteur(session.etablissement_id, session.user_id, &session.role, id)
-        .await
-        .map_err(map_db)?;
-    Ok(Json(
-        enrich_commission_dossiers(
-            &state,
-            session.etablissement_id,
-            list.iter().map(CommissionDossierDto::from).collect(),
-        )
-        .await?,
-    ))
-}
-
-async fn convoquer_commission(
-    State(state): State<AppState>,
-    session: EntSession,
-    Path(id): Path<Uuid>,
-    Json(body): Json<ConvoquerCommissionBody>,
-) -> Result<(StatusCode, Json<CommissionDossierDto>), (StatusCode, String)> {
-    session
-        .require_action(&state.ent, ent_auth::Action::DisciplineCommissionGerer, "rôle insuffisant pour la commission de vie scolaire")
-        .await?;
-    let d = state
-        .ent
-        .convoquer_commission_for_actor(
-            &session.role,
-            ConvoquerCommission {
-                etablissement_id: session.etablissement_id,
-                commission_id: id,
-                eleve_id: body.eleve_id,
-                motifs: body.motifs,
-                note_interne: body.note_interne.unwrap_or_default(),
-                sanction_id: body.sanction_id,
-                incident_id: body.incident_id,
-                signale_famille: body.signale_famille.unwrap_or(true),
-                actor_user_id: session.user_id,
-            },
-        )
-        .await
-        .map_err(map_db)?;
-    let mut enriched = enrich_commission_dossiers(
-        &state,
-        session.etablissement_id,
-        vec![CommissionDossierDto::from(&d)],
-    )
-    .await?;
-    Ok((
-        StatusCode::CREATED,
-        Json(enriched.pop().unwrap_or_else(|| CommissionDossierDto::from(&d))),
-    ))
-}
-
-async fn decider_commission_dossier(
-    State(state): State<AppState>,
-    session: EntSession,
-    Path(id): Path<Uuid>,
-    Json(body): Json<DeciderCommissionBody>,
-) -> Result<Json<CommissionDossierDto>, (StatusCode, String)> {
-    session
-        .require_action(&state.ent, ent_auth::Action::DisciplineCommissionGerer, "rôle insuffisant pour la commission de vie scolaire")
-        .await?;
-    let decision = DecisionCommission::parse(&body.decision).ok_or_else(|| {
-        (
-            StatusCode::BAD_REQUEST,
-            "decision invalide".into(),
-        )
-    })?;
-    let d = state
-        .ent
-        .decider_commission_dossier_for_actor(
-            &session.role,
-            DeciderCommissionDossier {
-                etablissement_id: session.etablissement_id,
-                dossier_id: id,
-                decision,
-                decision_texte: body.decision_texte.unwrap_or_default(),
-                points_retires: body.points_retires.unwrap_or(0),
-                actor_user_id: session.user_id,
-            },
-        )
-        .await
-        .map_err(map_db)?;
-    let mut enriched = enrich_commission_dossiers(
-        &state,
-        session.etablissement_id,
-        vec![CommissionDossierDto::from(&d)],
-    )
-    .await?;
-    Ok(Json(
-        enriched
-            .pop()
-            .unwrap_or_else(|| CommissionDossierDto::from(&d)),
-    ))
-}
-
-async fn list_commissions_eleve(
-    State(state): State<AppState>,
-    session: EntSession,
-    Path(id): Path<Uuid>,
-) -> Result<Json<Vec<CommissionDossierDto>>, (StatusCode, String)> {
-    let list = state
-        .ent
-        .list_commissions_eleve_for_actor(
-            session.etablissement_id,
-            session.user_id,
-            &session.role,
-            id,
-        )
-        .await
-        .map_err(map_db)?;
-    Ok(Json(
-        enrich_commission_dossiers(
-            &state,
-            session.etablissement_id,
-            list.iter().map(CommissionDossierDto::from).collect(),
-        )
-        .await?,
-    ))
-}
-
-async fn list_incident_types(
-    State(state): State<AppState>,
-    session: EntSession,
-) -> Result<Json<Vec<ReferentielVsDto>>, (StatusCode, String)> {
-    session
-        .require_action(&state.ent, ent_auth::Action::IncidentsDeclarer, "rôle insuffisant pour déclarer un incident")
-        .await?;
-    let list = state
-        .ent
-        .list_incident_types(session.etablissement_id)
-        .await
-        .map_err(map_db)?;
-    Ok(Json(list.iter().map(ReferentielVsDto::from).collect()))
-}
-
-async fn creer_incident_type(
-    State(state): State<AppState>,
-    session: EntSession,
-    Json(body): Json<CreerReferentielVsBody>,
-) -> Result<(StatusCode, Json<ReferentielVsDto>), (StatusCode, String)> {
-    // Socle 13, lot D1 (DV-23) : `ent-db` exige l'action `discipline.parametrer` (plus de contrôle par rôle ici).
-    let t = state
-        .ent
-        .creer_incident_type_for_actor(
-            &session.role,
-            CreerReferentielVs {
-                etablissement_id: session.etablissement_id,
-                code: body.code,
-                libelle: body.libelle,
-                actor_user_id: Some(session.user_id.to_string()),
-            },
-        )
-        .await
-        .map_err(map_db)?;
-    Ok((StatusCode::CREATED, Json(ReferentielVsDto::from(&t))))
-}
-
-async fn list_sanction_types(
-    State(state): State<AppState>,
-    session: EntSession,
-) -> Result<Json<Vec<ReferentielVsDto>>, (StatusCode, String)> {
-    session
-        .require_action(&state.ent, ent_auth::Action::SanctionsPrononcer, "rôle insuffisant pour la commission / sanctions VS")
-        .await?;
-    let list = state
-        .ent
-        .list_sanction_types(session.etablissement_id)
-        .await
-        .map_err(map_db)?;
-    Ok(Json(list.iter().map(ReferentielVsDto::from).collect()))
-}
-
-async fn creer_sanction_type(
-    State(state): State<AppState>,
-    session: EntSession,
-    Json(body): Json<CreerReferentielVsBody>,
-) -> Result<(StatusCode, Json<ReferentielVsDto>), (StatusCode, String)> {
-    // Socle 13, lot D1 (DV-23) : `ent-db` exige l'action `discipline.parametrer` (plus de contrôle par rôle ici).
-    let t = state
-        .ent
-        .creer_sanction_type_for_actor(
-            &session.role,
-            CreerReferentielVs {
-                etablissement_id: session.etablissement_id,
-                code: body.code,
-                libelle: body.libelle,
-                actor_user_id: Some(session.user_id.to_string()),
-            },
-        )
-        .await
-        .map_err(map_db)?;
-    Ok((StatusCode::CREATED, Json(ReferentielVsDto::from(&t))))
-}
-
-async fn list_sanction_motifs(
-    State(state): State<AppState>,
-    session: EntSession,
-) -> Result<Json<Vec<ReferentielVsDto>>, (StatusCode, String)> {
-    session
-        .require_action(&state.ent, ent_auth::Action::SanctionsPrononcer, "rôle insuffisant pour la commission / sanctions VS")
-        .await?;
-    let list = state
-        .ent
-        .list_sanction_motifs(session.etablissement_id)
-        .await
-        .map_err(map_db)?;
-    Ok(Json(list.iter().map(ReferentielVsDto::from).collect()))
-}
-
-async fn creer_sanction_motif(
-    State(state): State<AppState>,
-    session: EntSession,
-    Json(body): Json<CreerReferentielVsBody>,
-) -> Result<(StatusCode, Json<ReferentielVsDto>), (StatusCode, String)> {
-    // Socle 13, lot D1 (DV-23) : `ent-db` exige l'action `discipline.parametrer` (plus de contrôle par rôle ici).
-    let m = state
-        .ent
-        .creer_sanction_motif_for_actor(
-            &session.role,
-            CreerReferentielVs {
-                etablissement_id: session.etablissement_id,
-                code: body.code,
-                libelle: body.libelle,
-                actor_user_id: Some(session.user_id.to_string()),
-            },
-        )
-        .await
-        .map_err(map_db)?;
-    Ok((StatusCode::CREATED, Json(ReferentielVsDto::from(&m))))
-}
-
-async fn list_incidents_eleve(
-    State(state): State<AppState>,
-    session: EntSession,
-    Path(id): Path<Uuid>,
-) -> Result<Json<Vec<IncidentDto>>, (StatusCode, String)> {
-    let list = state
-        .ent
-        .list_incidents_eleve_for_actor(
-            session.etablissement_id,
-            session.user_id,
-            &session.role,
-            id,
-        )
-        .await
-        .map_err(map_db)?;
-    Ok(Json(
-        enrich_incidents(
-            &state,
-            session.etablissement_id,
-            list.iter().map(IncidentDto::from).collect(),
-        )
-        .await?,
-    ))
-}
-
-async fn declarer_incident(
-    State(state): State<AppState>,
-    session: EntSession,
-    Path(id): Path<Uuid>,
-    Json(body): Json<DeclarerIncidentBody>,
-) -> Result<(StatusCode, Json<IncidentDto>), (StatusCode, String)> {
-    session
-        .require_action(&state.ent, ent_auth::Action::IncidentsDeclarer, "rôle insuffisant pour déclarer un incident")
-        .await?;
-    let cmd = DeclarerIncident {
-        etablissement_id: session.etablissement_id,
-        eleve_id: id,
-        type_id: body.type_id,
-        jour: body.jour,
-        description: body.description,
-        actor_user_id: session.user_id,
-    };
-    // Socle 13, lot D0 (DV-12) : hors de ses cours, le professeur signale un fait constaté.
-    let incident = if body.fait_constate {
-        state.ent.declarer_fait_constate_for_actor(&session.role, cmd).await
-    } else {
-        state.ent.declarer_incident_for_actor(&session.role, cmd).await
-    }
-    .map_err(map_db)?;
-    let mut enriched = enrich_incidents(
-        &state,
-        session.etablissement_id,
-        vec![IncidentDto::from(&incident)],
-    )
-    .await?;
-    Ok((
-        StatusCode::CREATED,
-        Json(enriched.pop().unwrap_or_else(|| IncidentDto::from(&incident))),
-    ))
-}
-
-async fn list_sanctions_eleve(
-    State(state): State<AppState>,
-    session: EntSession,
-    Path(id): Path<Uuid>,
-) -> Result<Json<Vec<SanctionDto>>, (StatusCode, String)> {
-    let list = state
-        .ent
-        .list_sanctions_eleve_for_actor(
-            session.etablissement_id,
-            session.user_id,
-            &session.role,
-            id,
-        )
-        .await
-        .map_err(map_db)?;
-    Ok(Json(
-        enrich_sanctions(
-            &state,
-            session.etablissement_id,
-            list.iter().map(SanctionDto::from).collect(),
-        )
-        .await?,
-    ))
-}
-
-async fn prononcer_sanction(
-    State(state): State<AppState>,
-    session: EntSession,
-    Path(id): Path<Uuid>,
-    Json(body): Json<PrononcerSanctionBody>,
-) -> Result<(StatusCode, Json<SanctionDto>), (StatusCode, String)> {
-    session
-        .require_action(&state.ent, ent_auth::Action::SanctionsPrononcer, "rôle insuffisant pour la commission / sanctions VS")
-        .await?;
-    let body_sans_procedure = body.procedure_id.is_none();
-    let sanction = state
-        .ent
-        .prononcer_sanction_for_actor(
-            &session.role,
-            body.procedure_id,
-            body.duree_jours,
-            PrononcerSanction {
-                etablissement_id: session.etablissement_id,
-                eleve_id: id,
-                type_id: body.type_id,
-                motif_id: body.motif_id,
-                incident_id: body.incident_id,
-                jour: body.jour,
-                duree_minutes: body.duree_minutes,
-                note: body.note,
-                actor_user_id: session.user_id,
-            },
-        )
-        .await
-        .map_err(|e| match e {
-            // Socle 13, lot D0 (DV-01) : une sanction est l'issue d'une procédure décidée.
-            ent_db::EntDbError::Domain(domain_eleve::DomainError::Conflit) if body_sans_procedure => (
-                StatusCode::CONFLICT,
-                "Une sanction se prononce à l'issue d'une procédure disciplinaire décidée (procedure_id).".into(),
-            ),
-            e => map_db(e),
-        })?;
-    let mut enriched = enrich_sanctions(
-        &state,
-        session.etablissement_id,
-        vec![SanctionDto::from(&sanction)],
-    )
-    .await?;
-    Ok((
-        StatusCode::CREATED,
-        Json(enriched.pop().unwrap_or_else(|| SanctionDto::from(&sanction))),
-    ))
-}
-
-async fn annuler_sanction(
-    State(state): State<AppState>,
-    session: EntSession,
-    Path(id): Path<Uuid>,
-) -> Result<Json<SanctionDto>, (StatusCode, String)> {
-    session
-        .require_action(&state.ent, ent_auth::Action::SanctionsPrononcer, "rôle insuffisant pour la commission / sanctions VS")
-        .await?;
-    let sanction = state
-        .ent
-        .annuler_sanction_for_actor(
-            &session.role,
-            AnnulerSanction {
-                etablissement_id: session.etablissement_id,
-                sanction_id: id,
-                actor_user_id: session.user_id,
-            },
-        )
-        .await
-        .map_err(map_db)?;
-    let mut enriched = enrich_sanctions(
-        &state,
-        session.etablissement_id,
-        vec![SanctionDto::from(&sanction)],
-    )
-    .await?;
-    Ok(Json(
-        enriched
-            .pop()
-            .unwrap_or_else(|| SanctionDto::from(&sanction)),
-    ))
-}
-
-async fn solde_points_vs(
-    State(state): State<AppState>,
-    session: EntSession,
-    Path(id): Path<Uuid>,
-) -> Result<Json<SoldePointsDto>, (StatusCode, String)> {
-    let solde = state
-        .ent
-        .solde_points_vs_for_actor(
-            session.etablissement_id,
-            session.user_id,
-            &session.role,
-            id,
-        )
-        .await
-        .map_err(map_db)?;
-    Ok(Json(SoldePointsDto {
-        eleve_id: id,
-        solde,
-        depart: POINTS_VS_DEPART,
-    }))
-}
-
 async fn list_chambres_internat(
     State(state): State<AppState>,
     session: EntSession,
@@ -5667,89 +5051,6 @@ async fn copilote_capacites(
         return Err((StatusCode::FORBIDDEN, "réservé au personnel".into()));
     }
     Ok(Json(serde_json::json!({ "capacites": ent_db::CAPACITES })))
-}
-
-async fn list_alertes_cpe_eleve(
-    State(state): State<AppState>,
-    session: EntSession,
-    Path(id): Path<Uuid>,
-) -> Result<Json<Vec<AlerteCpeDto>>, (StatusCode, String)> {
-    let list = state
-        .ent
-        .list_alertes_cpe_eleve_for_actor(
-            session.etablissement_id,
-            session.user_id,
-            &session.role,
-            id,
-        )
-        .await
-        .map_err(map_db)?;
-    Ok(Json(list.iter().map(AlerteCpeDto::from).collect()))
-}
-
-async fn creer_alerte_cpe(
-    State(state): State<AppState>,
-    session: EntSession,
-    Path(id): Path<Uuid>,
-    Json(body): Json<CreerAlerteCpeBody>,
-) -> Result<(StatusCode, Json<AlerteCpeDto>), (StatusCode, String)> {
-    let a = state
-        .ent
-        .creer_alerte_cpe_for_actor(
-            &session.role,
-            CreerAlerteCpe {
-                etablissement_id: session.etablissement_id,
-                eleve_id: id,
-                titre: body.titre,
-                detail: body.detail,
-                severite: body.severite,
-                visible_famille: body.visible_famille,
-                jour: body.jour.unwrap_or_else(today_utc),
-                actor_user_id: session.user_id,
-            },
-        )
-        .await
-        .map_err(map_db)?;
-    Ok((StatusCode::CREATED, Json(AlerteCpeDto::from(&a))))
-}
-
-async fn list_alertes_cpe_ouvertes(
-    State(state): State<AppState>,
-    session: EntSession,
-) -> Result<Json<Vec<AlerteCpeDto>>, (StatusCode, String)> {
-    let list = state
-        .ent
-        .list_alertes_cpe_ouvertes_for_actor(session.etablissement_id, session.user_id, &session.role)
-        .await
-        .map_err(map_db)?;
-    Ok(Json(
-        enrich_alertes_cpe(
-            &state,
-            session.etablissement_id,
-            list.iter().map(AlerteCpeDto::from).collect(),
-        )
-        .await?,
-    ))
-}
-
-async fn clore_alerte_cpe(
-    State(state): State<AppState>,
-    session: EntSession,
-    Path(id): Path<Uuid>,
-    Json(body): Json<CloreAlerteCpeBody>,
-) -> Result<Json<AlerteCpeDto>, (StatusCode, String)> {
-    let a = state
-        .ent
-        .clore_alerte_cpe_for_actor(
-            session.etablissement_id,
-            &session.role,
-            id,
-            session.user_id,
-            body.note,
-        )
-        .await
-        .map_err(map_db)?;
-    Ok(Json(AlerteCpeDto::from(&a)))
 }
 
 async fn list_docs_a_signer_eleve(
@@ -7746,82 +7047,6 @@ async fn export_lsun(
         )
         .body(Body::from(csv))
         .map_err(|e| erreur_interne(&e))
-}
-
-async fn list_editions_vs(
-    State(state): State<AppState>,
-    session: EntSession,
-) -> Result<Json<Vec<EditionVsDto>>, (StatusCode, String)> {
-    let list = state
-        .ent
-        .list_editions_vs_for_actor(session.etablissement_id, &session.role)
-        .await
-        .map_err(map_db)?;
-    Ok(Json(list.iter().map(EditionVsDto::from).collect()))
-}
-
-async fn creer_edition_vs(
-    State(state): State<AppState>,
-    session: EntSession,
-    Json(body): Json<CreerEditionVsBody>,
-) -> Result<(StatusCode, Json<EditionVsDto>), (StatusCode, String)> {
-    let tpl = state
-        .ent
-        .creer_edition_vs_for_actor(
-            &session.role,
-            CreerEditionVs {
-                etablissement_id: session.etablissement_id,
-                code: body.code,
-                titre: body.titre,
-                corps: body.corps,
-                actor_user_id: session.user_id,
-            },
-        )
-        .await
-        .map_err(map_db)?;
-    Ok((StatusCode::CREATED, Json(EditionVsDto::from(&tpl))))
-}
-
-async fn rendre_edition_vs(
-    State(state): State<AppState>,
-    session: EntSession,
-    Path(id): Path<Uuid>,
-    Json(body): Json<RendreEditionVsBody>,
-) -> Result<Json<EditionVsRenduDto>, (StatusCode, String)> {
-    let texte = state
-        .ent
-        .rendre_edition_vs_for_actor(
-            session.etablissement_id,
-            session.user_id,
-            &session.role,
-            id,
-            body.eleve_id,
-            body.date.unwrap_or_else(today_utc),
-        )
-        .await
-        .map_err(map_db)?;
-    Ok(Json(EditionVsRenduDto { texte }))
-}
-
-async fn rendre_edition_vs_par_code(
-    State(state): State<AppState>,
-    session: EntSession,
-    Path(code): Path<String>,
-    Json(body): Json<RendreEditionVsBody>,
-) -> Result<Json<EditionVsRenduDto>, (StatusCode, String)> {
-    let texte = state
-        .ent
-        .rendre_edition_vs_par_code_for_actor(
-            session.etablissement_id,
-            session.user_id,
-            &session.role,
-            &code,
-            body.eleve_id,
-            body.date.unwrap_or_else(today_utc),
-        )
-        .await
-        .map_err(map_db)?;
-    Ok(Json(EditionVsRenduDto { texte }))
 }
 
 async fn list_entreprises(
@@ -12492,23 +11717,6 @@ async fn enrich_dispenses_vs(
     Ok(list)
 }
 
-async fn enrich_alertes_cpe(
-    state: &AppState,
-    etablissement_id: Uuid,
-    mut list: Vec<AlerteCpeDto>,
-) -> Result<Vec<AlerteCpeDto>, (StatusCode, String)> {
-    let ids: Vec<Uuid> = list.iter().map(|a| a.eleve_id).collect();
-    let labels = state
-        .ent
-        .eleve_labels(etablissement_id, &ids)
-        .await
-        .map_err(map_db)?;
-    for a in &mut list {
-        a.eleve_label = labels.get(&a.eleve_id).cloned();
-    }
-    Ok(list)
-}
-
 async fn enrich_docs_a_signer(
     state: &AppState,
     etablissement_id: Uuid,
@@ -12539,23 +11747,6 @@ async fn enrich_passages_infirmerie(
         .map_err(map_db)?;
     for p in &mut list {
         p.eleve_label = labels.get(&p.eleve_id).cloned();
-    }
-    Ok(list)
-}
-
-async fn enrich_commission_dossiers(
-    state: &AppState,
-    etablissement_id: Uuid,
-    mut list: Vec<CommissionDossierDto>,
-) -> Result<Vec<CommissionDossierDto>, (StatusCode, String)> {
-    let ids: Vec<Uuid> = list.iter().map(|d| d.eleve_id).collect();
-    let labels = state
-        .ent
-        .eleve_labels(etablissement_id, &ids)
-        .await
-        .map_err(map_db)?;
-    for d in &mut list {
-        d.eleve_label = labels.get(&d.eleve_id).cloned();
     }
     Ok(list)
 }
@@ -12733,64 +11924,6 @@ async fn enrich_passages_repas(
             p.eleve_prenom = parts.next().map(|s| s.to_string());
             p.eleve_nom = parts.next().map(|s| s.to_string());
         }
-    }
-    Ok(list)
-}
-
-async fn enrich_sanctions(
-    state: &AppState,
-    etablissement_id: Uuid,
-    mut list: Vec<SanctionDto>,
-) -> Result<Vec<SanctionDto>, (StatusCode, String)> {
-    let eleve_ids: Vec<Uuid> = list.iter().map(|s| s.eleve_id).collect();
-    let eleves = state
-        .ent
-        .eleve_labels(etablissement_id, &eleve_ids)
-        .await
-        .map_err(map_db)?;
-    let types = state
-        .ent
-        .list_sanction_types(etablissement_id)
-        .await
-        .map_err(map_db)?;
-    let motifs = state
-        .ent
-        .list_sanction_motifs(etablissement_id)
-        .await
-        .map_err(map_db)?;
-    let by_type: std::collections::HashMap<Uuid, String> =
-        types.into_iter().map(|t| (t.id, t.libelle)).collect();
-    let by_motif: std::collections::HashMap<Uuid, String> =
-        motifs.into_iter().map(|m| (m.id, m.libelle)).collect();
-    for s in &mut list {
-        s.eleve_label = eleves.get(&s.eleve_id).cloned();
-        s.type_label = by_type.get(&s.type_id).cloned();
-        s.motif_label = s.motif_id.and_then(|id| by_motif.get(&id).cloned());
-    }
-    Ok(list)
-}
-
-async fn enrich_incidents(
-    state: &AppState,
-    etablissement_id: Uuid,
-    mut list: Vec<IncidentDto>,
-) -> Result<Vec<IncidentDto>, (StatusCode, String)> {
-    let eleve_ids: Vec<Uuid> = list.iter().map(|i| i.eleve_id).collect();
-    let eleves = state
-        .ent
-        .eleve_labels(etablissement_id, &eleve_ids)
-        .await
-        .map_err(map_db)?;
-    let types = state
-        .ent
-        .list_incident_types(etablissement_id)
-        .await
-        .map_err(map_db)?;
-    let by_type: std::collections::HashMap<Uuid, String> =
-        types.into_iter().map(|t| (t.id, t.libelle)).collect();
-    for i in &mut list {
-        i.eleve_label = eleves.get(&i.eleve_id).cloned();
-        i.type_label = by_type.get(&i.type_id).cloned();
     }
     Ok(list)
 }

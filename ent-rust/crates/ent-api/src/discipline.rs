@@ -14,7 +14,7 @@ use axum::{Json, Router};
 use chrono::{DateTime, NaiveDate, Utc};
 use ent_db::discipline_d1::{
     CategorieFait, DeclarerIncidentD1, IncidentDeLEleve, IncidentDeclare, IncidentVue, LigneFile,
-    Observation, PersonneDeclaree, ProcedureFamille, ProfilDiscipline, RapportAttendu,
+    Observation, PersonneDeclaree, ProfilDiscipline, RapportAttendu,
     TexteFamilleVue,
 };
 use ent_db::ClientSession;
@@ -82,10 +82,6 @@ pub fn routes() -> Router<AppState> {
         .route("/eleves/{id}/discipline/incidents", get(incidents_eleve))
         // Famille (lien et `peut_voir_vs`)
         .route("/eleves/{id}/discipline/faits", get(faits_famille))
-        .route(
-            "/eleves/{id}/discipline/procedures",
-            get(procedures_famille),
-        )
 }
 
 fn code_inconnu(champ: &str) -> (StatusCode, String) {
@@ -734,24 +730,6 @@ async fn faits_famille(
     state
         .ent
         .discipline_faits_famille_for_actor(
-            session.etablissement_id,
-            session.user_id,
-            &session.role,
-            eleve_id,
-        )
-        .await
-        .map(Json)
-        .map_err(map_db)
-}
-
-async fn procedures_famille(
-    State(state): State<AppState>,
-    session: EntSession,
-    Path(eleve_id): Path<Uuid>,
-) -> Res<Json<Vec<ProcedureFamille>>> {
-    state
-        .ent
-        .discipline_procedures_famille_for_actor(
             session.etablissement_id,
             session.user_id,
             &session.role,

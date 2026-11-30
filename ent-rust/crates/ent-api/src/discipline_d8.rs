@@ -1,6 +1,6 @@
 //! Routes du lot D8 du socle 13 : suivi éducatif (équipe, entrées par visibilité, engagements, bilan, pastille, vue
 //! famille), mesures éducatives (catalogue, prévision, réalisation), commission éducative (membres, cas proposés et
-//! saisis, séances, horaires des familles, examen, clôture) et requalification de l'ancienne commission.
+//! saisis, séances, horaires des familles, examen, clôture).
 //!
 //! L'autorité est `ent-db` (`discipline_d8.rs`, actions `discipline.suivi.gerer`, `discipline.commission.gerer` et
 //! `discipline.parametrer` du catalogue D-017, appartenance à l'équipe d'un suivi, profil de direction pour saisir la
@@ -13,7 +13,7 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use chrono::{DateTime, NaiveDate, Utc};
 use ent_db::discipline_d8::{
-    AjouterEntree, AncienDossier, CasExamine, CasVue, EcheancesEducatives, EntreeVue, ExaminerCas, GesteMesureCmd,
+    AjouterEntree, CasExamine, CasVue, EcheancesEducatives, EntreeVue, ExaminerCas, GesteMesureCmd,
     Inscription, MembreCommissionVue, MembreSuiviVue, MesureProposee, MesureTypeVue, MesureVue, OuvrirSuivi,
     PastilleSuivi, PrevoirMesure, SeanceCommissionDetail, SeanceCommissionVue, SuiviDetail, SuiviFamille, SuiviVue,
 };
@@ -68,8 +68,6 @@ pub fn routes() -> Router<AppState> {
         .route("/discipline/commission/seances/{id}/annulation", post(annuler_seance))
         .route("/discipline/eleves/{id}/commission", get(cas_eleve))
         // Ancienne commission « vie scolaire » (DV-10)
-        .route("/discipline/commission/anciens-dossiers", get(anciens))
-        .route("/discipline/commission/anciens-dossiers/{id}/requalification", post(requalifier))
 }
 
 fn code_inconnu(champ: &str) -> (StatusCode, String) {
@@ -451,10 +449,3 @@ async fn cas_eleve(State(st): State<AppState>, s: EntSession, Path(id): Path<Uui
     json(st.ent.discipline_cas_commission_eleve_for_actor(s.etablissement_id, s.user_id, &s.role, id).await)
 }
 
-async fn anciens(State(st): State<AppState>, s: EntSession) -> Res<Json<Vec<AncienDossier>>> {
-    json(st.ent.discipline_anciens_dossiers_commission_for_actor(s.etablissement_id, s.user_id, &s.role).await)
-}
-
-async fn requalifier(State(st): State<AppState>, s: EntSession, Path(id): Path<Uuid>) -> Res<(StatusCode, Json<CasVue>)> {
-    cree(st.ent.discipline_requalifier_ancien_dossier_for_actor(s.etablissement_id, s.user_id, &s.role, id).await)
-}

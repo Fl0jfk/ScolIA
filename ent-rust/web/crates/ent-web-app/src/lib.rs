@@ -173,7 +173,6 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("rgpd/violations") view=modules::rgpd_violations::PageRegistreViolations/>
                     <Route path=path!("rgpd/violations/saisir") view=modules::rgpd_violations::PageSaisirViolation/>
                     <Route path=path!("rgpd/violations/:id") view=modules::rgpd_violations::PageViolation/>
-                    <Route path=path!("discipline") view=modules::discipline_vs::PageDiscipline/>
                     <Route path=path!("signalements") view=modules::assiduite_vs::signalements::PageSignalements/>
                     <Route path=path!("evaluations") view=modules::evaluations::PageEvaluations/>
                     <Route path=path!("evaluations/grille") view=modules::evaluations::PageGrilleV3/>

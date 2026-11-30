@@ -14,9 +14,8 @@
 //!   avec responsable, échéance de bilan, réalisation ou abandon (DIS-237) ;
 //! - **commission éducative** : membres datés, cas proposés puis saisis par la direction (DIS-235), séances avec un
 //!   **horaire par famille** (elles ne se croisent pas), invitation, examen un par un (présents, propositions,
-//!   compte rendu, mesures), clôture (DIS-236) ; elle ne prononce **aucune sanction** (R-DS17) ;
-//! - **requalification** des dossiers de l'ancienne commission « vie scolaire » (DV-10) en cas de commission
-//!   éducative tenus, **sans** reprendre la décision ni les points.
+//!   compte rendu, mesures), clôture (DIS-236) ; elle ne prononce **aucune sanction** (R-DS17). L'ancienne commission
+//!   « vie scolaire » et sa requalification sont retirées (lot D14).
 //!
 //! Tout accès passe par `TenantTx` (RLS de l'établissement) ; journal du socle et événements dans la transaction du
 //! fait. Les droits sont ceux du catalogue D-017 (`discipline.suivi.gerer`, `discipline.commission.gerer`,
@@ -310,11 +309,10 @@ pub struct CasVue {
     pub compte_rendu: Option<String>,
     pub examine_le: Option<DateTime<Utc>>,
     pub etat_motif: Option<String>,
-    pub repris_de: Option<Uuid>,
 }
 
 const COLONNES_CAS: &str = "id, eleve_id, motif, expose, propose_par, etat, saisi_le, seance_id, horaire, \
-    invitation_le, presents, propositions, compte_rendu, examine_le, etat_motif, repris_de";
+    invitation_le, presents, propositions, compte_rendu, examine_le, etat_motif";
 
 #[derive(Debug, Clone, Serialize)]
 pub struct SeanceCommissionDetail {
@@ -350,18 +348,6 @@ pub struct ExaminerCas {
 pub struct CasExamine {
     pub cas: CasVue,
     pub mesures: Vec<MesureVue>,
-}
-
-/// Dossier de l'ancienne commission « vie scolaire » qui reste à requalifier (DV-10). La décision et les points ne
-/// sont pas montrés comme tels : seulement le fait qu'il y en avait (rapport à la direction).
-#[derive(Debug, Clone, Serialize, sqlx::FromRow)]
-pub struct AncienDossier {
-    pub id: Uuid,
-    pub commission_id: Uuid,
-    pub jour: NaiveDate,
-    pub eleve_id: Uuid,
-    pub avait_une_decision: bool,
-    pub avait_des_points: bool,
 }
 
 /// Prochain numéro lisible d'un suivi (`SUI`) ou d'un cas de commission (`CE`), sans trou, sous verrou de ligne. Compteur
@@ -1774,142 +1760,6 @@ impl PgEnt {
         .fetch_all(&mut *tx)
         .await
         .map_err(db)?;
-        tx.commit().await.map_err(db)?;
-        Ok(v)
-    }
-
-    // ── Requalification de l'ancienne commission « vie scolaire » (DV-10) ─────────────────────────────────
-
-    /// Dossiers de l'ancienne commission non encore requalifiés.
-    pub async fn discipline_anciens_dossiers_commission_for_actor(&self, etab: Uuid, acteur: Uuid, role: &str)
-        -> Result<Vec<AncienDossier>, EntDbError> {
-        self.d8_exiger(etab, acteur, role, Action::DisciplineCommissionGerer).await?;
-        crate::discipline_d0::exiger_profil_direction(role)?;
-        let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
-        let v = sqlx::query_as(
-            "SELECT d.id, d.commission_id, c.jour, d.eleve_id, d.decision IS NOT NULL AS avait_une_decision,
-                    d.points_retires > 0 AS avait_des_points
-               FROM ent_vs_commission_dossier d
-               JOIN ent_vs_commission c ON c.id = d.commission_id AND c.etablissement_id = d.etablissement_id
-              WHERE d.etablissement_id = $1
-                AND NOT EXISTS (SELECT 1 FROM ent_dis_commission_cas x WHERE x.etablissement_id = d.etablissement_id
-                                   AND x.repris_de = d.id)
-              ORDER BY c.jour, d.id",
-        )
-        .bind(etab)
-        .fetch_all(&mut *tx)
-        .await
-        .map_err(db)?;
-        tx.commit().await.map_err(db)?;
-        Ok(v)
-    }
-
-    /// Requalifie un dossier de l'ancienne commission en cas de commission éducative **tenu** (séance reconstituée,
-    /// marquée « reprise ») : ni la décision, ni les points, ni les textes ne sont repris (minimisation ; DV-10).
-    /// Idempotent par dossier.
-    pub async fn discipline_requalifier_ancien_dossier_for_actor(&self, etab: Uuid, acteur: Uuid, role: &str, dossier_id: Uuid)
-        -> Result<CasVue, EntDbError> {
-        self.d8_exiger(etab, acteur, role, Action::DisciplineCommissionGerer).await?;
-        crate::discipline_d0::exiger_profil_direction(role)?;
-        let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
-        let ancien: Option<(Uuid, Uuid, NaiveDate, chrono::NaiveTime, String, DateTime<Utc>)> = sqlx::query_as(
-            "SELECT d.commission_id, d.eleve_id, c.jour, c.heure, c.lieu, d.created_at FROM ent_vs_commission_dossier d
-               JOIN ent_vs_commission c ON c.id = d.commission_id AND c.etablissement_id = d.etablissement_id
-              WHERE d.etablissement_id = $1 AND d.id = $2 FOR UPDATE OF d",
-        )
-        .bind(etab)
-        .bind(dossier_id)
-        .fetch_optional(&mut *tx)
-        .await
-        .map_err(db)?;
-        let (commission_id, eleve_id, jour, heure, lieu, cree) = ancien.ok_or_else(introuvable)?;
-        let deja: i64 = sqlx::query_scalar(
-            "SELECT count(*) FROM ent_dis_commission_cas WHERE etablissement_id = $1 AND repris_de = $2",
-        )
-        .bind(etab)
-        .bind(dossier_id)
-        .fetch_one(&mut *tx)
-        .await
-        .map_err(db)?;
-        if deja > 0 {
-            return Err(refus8(Refus::DejaRequalifie));
-        }
-        let debut: DateTime<Utc> = sqlx::query_scalar(
-            "SELECT ($2::date + $3::time) AT TIME ZONE coalesce((SELECT fuseau FROM ent_etablissement_parametre
-                                                                  WHERE etablissement_id = $1), 'Europe/Paris')",
-        )
-        .bind(etab)
-        .bind(jour)
-        .bind(heure)
-        .fetch_one(&mut *tx)
-        .await
-        .map_err(db)?;
-        // Une séance « reprise » par ancienne commission : retrouvée par son premier cas repris de la même commission.
-        let seance: Option<Uuid> = sqlx::query_scalar(
-            "SELECT x.seance_id FROM ent_dis_commission_cas x
-               JOIN ent_vs_commission_dossier d ON d.etablissement_id = x.etablissement_id AND d.id = x.repris_de
-              WHERE x.etablissement_id = $1 AND d.commission_id = $2 LIMIT 1",
-        )
-        .bind(etab)
-        .bind(commission_id)
-        .fetch_optional(&mut *tx)
-        .await
-        .map_err(db)?;
-        let seance_id = match seance {
-            Some(s) => s,
-            None => {
-                let numero = prochain_numero_educatif(&mut tx, etab, annee_scolaire(jour), "CE").await?;
-                let id = Uuid::new_v4();
-                let lieu = if lieu.trim().is_empty() { "Non précisé (reprise)".to_string() } else { lieu.chars().take(200).collect() };
-                sqlx::query(
-                    "INSERT INTO ent_dis_commission_seance (id, etablissement_id, numero, debut, lieu, president_user_id,
-                                                            etat, etat_le, reprise, cree_par)
-                     VALUES ($1, $2, $3, $4, $5, $6, 'tenue', now(), true, $6)",
-                )
-                .bind(id)
-                .bind(etab)
-                .bind(&numero)
-                .bind(debut)
-                .bind(lieu.trim())
-                .bind(acteur)
-                .execute(&mut *tx)
-                .await
-                .map_err(db)?;
-                journaliser(&mut tx, etab, "commission_seance", id, "reprise", Some(acteur), Origine::Ecran, None).await?;
-                id
-            }
-        };
-        let rang: i64 = sqlx::query_scalar(
-            "SELECT count(*) FROM ent_dis_commission_cas WHERE etablissement_id = $1 AND seance_id = $2",
-        )
-        .bind(etab)
-        .bind(seance_id)
-        .fetch_one(&mut *tx)
-        .await
-        .map_err(db)?;
-        let id = Uuid::new_v4();
-        sqlx::query(
-            "INSERT INTO ent_dis_commission_cas (id, etablissement_id, eleve_id, motif, expose, propose_par, etat, saisi_par,
-                                                 saisi_le, seance_id, horaire, compte_rendu, examine_le, repris_de, cree_le)
-             VALUES ($1, $2, $3, 'autre', 'Dossier repris de l''ancienne commission « vie scolaire ».', $4, 'examine', $4,
-                     $5, $6, $7, 'Repris de l''ancienne commission : aucune décision de sanction ni aucun point n''est repris (la commission éducative ne sanctionne pas).',
-                     $5, $8, $5)",
-        )
-        .bind(id)
-        .bind(etab)
-        .bind(eleve_id)
-        .bind(acteur)
-        .bind(cree)
-        .bind(seance_id)
-        .bind(debut + Duration::minutes(rang))
-        .bind(dossier_id)
-        .execute(&mut *tx)
-        .await
-        .map_err(db)?;
-        journaliser(&mut tx, etab, "commission_cas", id, "requalifie", Some(acteur), Origine::Ecran, None).await?;
-        publier(&mut tx, etab, ev::ANCIEN_DOSSIER_REQUALIFIE, id, Some(eleve_id),
-                json!({ "cas_id": id, "ancien_dossier_id": dossier_id, "famille": false }), acteur).await?;
-        let v = lire_cas(&mut tx, etab, id).await?;
         tx.commit().await.map_err(db)?;
         Ok(v)
     }

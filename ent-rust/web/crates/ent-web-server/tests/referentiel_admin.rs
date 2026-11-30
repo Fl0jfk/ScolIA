@@ -13,10 +13,6 @@ use std::net::SocketAddr;
 
 use chrono::{Datelike, Duration, NaiveDate};
 use ent_web_api::{ApiClient, ApiError};
-use ent_web_app::modules::discipline_vs::modele::{
-    actions_procedure, composer_decision, composer_procedure, composer_punition, SaisieProcedure,
-    SaisiePunition,
-};
 use ent_web_app::modules::referentiel_admin::modele::{
     annee_courante, composer_grille, composer_periodes, composer_plage, composer_site,
     lignes_depuis_grille, lignes_depuis_periodes, periodes_modele, regrouper_calendrier,
@@ -110,7 +106,6 @@ async fn pages_rendues_par_le_serveur() {
         ("/web/referentiel/classes", "Classes et groupes"),
         ("/web/referentiel/calendrier", "Périodes et calendrier"),
         ("/web/referentiel/grille", "Grille horaire et séances"),
-        ("/web/discipline", "Punitions et sanctions"),
         ("/web/signalements", "Signalements d"),
     ] {
         let r = reqwest::get(format!("{base}{chemin}")).await.unwrap();
@@ -395,7 +390,6 @@ async fn droits_du_moteur_navigation_et_refus() {
     for attendu in [
         navigation::REFERENTIEL,
         navigation::JOURNEE,
-        navigation::DISCIPLINE,
         navigation::SIGNALEMENTS,
     ] {
         assert!(
@@ -410,14 +404,10 @@ async fn droits_du_moteur_navigation_et_refus() {
         !v.contains(&navigation::REFERENTIEL.to_string()),
         "CPE : lecture seule du référentiel, pas d'écran d'administration : {v:?}"
     );
-    assert!(
-        v.contains(&navigation::SIGNALEMENTS.to_string())
-            && v.contains(&navigation::DISCIPLINE.to_string())
-    );
-    // Un enseignant : discipline (ses élèves) oui, administration non.
+    assert!(v.contains(&navigation::SIGNALEMENTS.to_string()));
+    // Un enseignant : pas d'administration.
     let prof = personnel(&base, &l, "prof").await;
     let v = adresses_de(&prof, "prof").await;
-    assert!(v.contains(&navigation::DISCIPLINE.to_string()));
     for absent in [
         navigation::REFERENTIEL,
         navigation::SIGNALEMENTS,
@@ -492,87 +482,15 @@ impl UuidNul for Uuid {
     }
 }
 
-/// Punitions (≠ sanctions), procédure disciplinaire et signalements d'assiduité.
+/// Signalements d'assiduité (les punitions, sanctions et procédures de l'ancienne génération sont retirées : socle 13,
+/// lot D14).
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn discipline_et_signalements() {
+async fn signalements_d_assiduite() {
     let Some(base) = demarrer().await else { return };
     let l = labo::bootstrap(&base).await.expect("labo");
     let harry = l.eleve("Harry").expect("Harry").id;
-    let admin = personnel(&base, &l, "admin").await;
     let cpe = personnel(&base, &l, "cpe").await;
     let aujourdhui = ent_db::jour_paris();
-
-    // Types usuels, puis une punition donnée par la vie scolaire, clôturée.
-    let types = admin.amorcer_types_punition().await.expect("types");
-    let types = if types.is_empty() {
-        cpe.types_punition().await.unwrap()
-    } else {
-        types
-    };
-    let type_id = types.iter().find(|t| t.actif).expect("un type actif").id;
-    let corps = composer_punition(&SaisiePunition {
-        type_id: type_id.to_string(),
-        jour: aujourdhui.to_string(),
-        motif: format!("Bavardages {}", suffixe()),
-        echeance: (aujourdhui + Duration::days(7)).to_string(),
-        duree: "60".into(),
-    })
-    .expect("saisie valide");
-    let p = cpe.donner_punition(harry, &corps).await.expect("punition");
-    assert_eq!(p.statut, "donnee");
-    assert!(cpe
-        .punitions_eleve(harry)
-        .await
-        .unwrap()
-        .iter()
-        .any(|x| x.id == p.id));
-    let p = cpe
-        .clore_punition(p.id, "effectuee")
-        .await
-        .expect("clôture");
-    assert_eq!(p.statut, "effectuee");
-    // Une punition n'est pas une sanction : aucune sanction n'apparaît pour autant.
-    let sanctions = cpe.sanctions_eleve(harry).await.expect("sanctions");
-    assert!(sanctions.iter().all(|s| s.type_id != type_id));
-
-    // Procédure : chef d'établissement, observations puis décision.
-    let b = composer_procedure(
-        harry,
-        &SaisieProcedure {
-            instance: "chef_etablissement".into(),
-            faits: "Faits de test".into(),
-        },
-    )
-    .expect("saisie valide");
-    let proc = admin.engager_procedure(&b).await.expect("procédure");
-    assert_eq!(proc.statut, "engagee");
-    let a = actions_procedure(&proc);
-    assert!(a.observations && a.classer && !a.decider);
-    let proc = admin
-        .recueillir_observations(proc.id, aujourdhui)
-        .await
-        .expect("observations");
-    assert!(actions_procedure(&proc).decider);
-    // Socle 13 D0 (DV-05) : sans information préalable de l'élève et de ses représentants, puis
-    // délai de défense de deux jours ouvrables, le serveur refuse la décision (409). L'écran ne
-    // propose pas encore l'information préalable : reprise au lot D1.
-    let (texte, jour) = composer_decision("Avertissement", &aujourdhui.to_string()).unwrap();
-    assert!(matches!(
-        admin.decider_procedure(proc.id, &texte, jour).await,
-        Err(ApiError::Conflit(_))
-    ));
-    assert!(admin
-        .procedures_eleve(harry)
-        .await
-        .unwrap()
-        .iter()
-        .any(|x| x.id == proc.id));
-    // Une procédure peut être classée sans suite.
-    let autre = admin.engager_procedure(&b).await.unwrap();
-    assert_eq!(
-        admin.classer_procedure(autre.id).await.unwrap().statut,
-        "close"
-    );
 
     // Signalements : décompte du mois, proposition, liste.
     let mois = NaiveDate::from_ymd_opt(aujourdhui.year(), aujourdhui.month(), 1).unwrap();
@@ -590,27 +508,15 @@ async fn discipline_et_signalements() {
         .await
         .expect("demi-journées");
 
-    // Permissions : la famille ne punit pas ; l'enseignant ne gère ni la discipline ni les signalements.
+    // Permissions : ni la famille ni l'enseignant ne gèrent les signalements.
     let parent = parent_de(&base, &l, "Harry").await;
-    assert!(matches!(
-        parent.donner_punition(harry, &corps).await,
-        Err(ApiError::Interdit(_))
-    ));
     assert!(matches!(
         parent.decompte_mensuel(mois).await,
         Err(ApiError::Interdit(_))
     ));
     let prof = personnel(&base, &l, "prof").await;
     assert!(matches!(
-        prof.engager_procedure(&b).await,
-        Err(ApiError::Interdit(_))
-    ));
-    assert!(matches!(
         prof.proposer_signalements(mois).await,
-        Err(ApiError::Interdit(_))
-    ));
-    assert!(matches!(
-        prof.effacer_sanctions(aujourdhui).await,
         Err(ApiError::Interdit(_))
     ));
 }

@@ -249,12 +249,9 @@ pub fn sections_accessibles(f: &FicheEleveDto, famille: bool) -> Vec<SectionFich
     if s.vs {
         v.push(SectionFiche {
             titre: "Vie scolaire",
-            detail: format!(
-                "{}, {}, {}",
-                pluriel_genre(r.sanctions, "sanction", "sanctions", true),
-                pluriel(r.incidents, "incident", "incidents"),
-                pluriel(r.carnet, "mot du carnet", "mots du carnet")
-            ),
+            // Socle 13, lot D14 : les sanctions et incidents de l'ancienne génération sont retirés ; la discipline
+            // a ses propres écrans (brique `discipline`), avec leurs règles de visibilité.
+            detail: pluriel(r.carnet, "mot du carnet", "mots du carnet"),
             lien: Some(if famille {
                 "/web/absences"
             } else {
@@ -793,10 +790,10 @@ mod tests {
         };
         assert!(sections_accessibles(&f, false).is_empty());
         f.sections.vs = true;
-        f.resume.sanctions = 2;
+        f.resume.carnet = 2;
         let s = sections_accessibles(&f, true);
         assert_eq!(s[0].lien, Some("/web/absences"));
-        assert!(s[0].detail.contains("2 sanctions"));
+        assert!(s[0].detail.contains("2 mots du carnet"));
         assert_eq!(
             sections_accessibles(&f, false)[0].lien,
             Some("/web/vie-scolaire")

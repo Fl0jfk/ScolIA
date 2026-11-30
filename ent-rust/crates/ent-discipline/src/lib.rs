@@ -46,5 +46,5 @@ pub use vocab::{
     LienSituation, NatureSituation, PorteeEloignement, RoleSituation, SourceSignalement, TypeProtection,
     ClotureAlerte, DestinataireExterne, EtatAlerteVigilance, IndicateurVigilance, ObjetSignalementExterne,
     SensibiliteVigilance,
-    AutoriteExterne, RaisonReprise, StatutReprise,
+    AutoriteExterne,
 };

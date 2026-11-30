@@ -326,8 +326,6 @@ fn fiche_dto(f: FicheEleve) -> FicheEleveDto {
         },
         resume: ResumeSectionsDto {
             notes: compte(f.resume.notes),
-            sanctions: compte(f.resume.sanctions),
-            incidents: compte(f.resume.incidents),
             carnet: compte(f.resume.carnet),
             documents: compte(f.resume.documents),
             options: compte(f.resume.options),

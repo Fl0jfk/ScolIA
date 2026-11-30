@@ -780,6 +780,11 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("2271_dis_d9_harcelement"),
     m!("2272_dis_d10_vigilance_pilotage"),
     m!("2273_dis_d13_reprise"),
+    // Socle 13, lot D14 : retrait des anciennes tables de la discipline (019, 054, 061, 069, 081, 133, 134, 714) et de la
+    // correspondance de reprise (2273), colonne `repris_de` des cas de commission (2270). Seule migration destructrice
+    // du socle, décidée par Florian le 2026-11-30 (pas de production). Règle 38 : en fin de tableau, après 2273 ; sa
+    // fonction porte son `search_path`. `MIGRATION_TAG` inchangé (3808).
+    m!("2279_dis_d14_retrait_anciennes_tables"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
@@ -1025,6 +1030,17 @@ const GARDES_DE_REJEU: &[(&str, &str)] = &[
         IF to_regclass('ent_internat_appel') IS NOT NULL
            AND to_regclass('ent_internat_appel_perimetre_uq') IS NULL THEN
             CREATE INDEX ent_internat_appel_perimetre_uq ON ent_internat_appel (etablissement_id, nuit);
+        END IF;
+    END $$",
+    ),
+    // 2279 retire la colonne `repris_de` des cas de commission éducative ; au rejeu, 2270 recrée son index partiel sur
+    // cette colonne (`CREATE UNIQUE INDEX IF NOT EXISTS … (etablissement_id, repris_de)`) et sa garde la lit : on la
+    // repose, vide, juste avant 2270 ; 2279, rejouée plus loin, la retire de nouveau.
+    (
+        "2270_dis_d8_suivi_commission",
+        "DO $$ BEGIN
+        IF to_regclass('public.ent_dis_commission_cas') IS NOT NULL THEN
+            ALTER TABLE public.ent_dis_commission_cas ADD COLUMN IF NOT EXISTS repris_de UUID;
         END IF;
     END $$",
     ),
