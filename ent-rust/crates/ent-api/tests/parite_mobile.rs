@@ -57,6 +57,14 @@ const EXCLUES: &[(&str, &str)] = &[
     ("POST /auth/logout", "propre à la session : ne vise aucun objet d'autrui"),
     ("POST /devices/push", "propre à la session : inscription de l'appareil de la personne (recette MB0)"),
     (
+        "GET /rgpd/violations/declarations",
+        "propre à la session : la personne relit ses propres signalements (G5 complément), aucun objet d'autrui visé",
+    ),
+    (
+        "POST /rgpd/violations/declarations",
+        "propre à la session : signalement déclaré par la personne elle-même (G5 complément), aucun objet d'autrui visé",
+    ),
+    (
         "POST /eva/evaluations",
         "refus exacts déjà prouvés par le banc MB2 (autre professeur, parent, élève, autre établissement)",
     ),
