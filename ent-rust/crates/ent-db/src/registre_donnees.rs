@@ -1265,6 +1265,9 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_san_appel_famille", "sante", Portee::Etablissement).perso().sante().export(),
     t("ent_san_attestation", "sante", Portee::Etablissement).perso(),
     t("ent_san_cercle_membre", "sante", Portee::Etablissement).perso(),
+    // Socle 34, lot S2c (6412) : consignes fonctionnelles (codes, audiences, dates ; aucun texte libre).
+    t("ent_san_consigne", "sante", Portee::Etablissement).perso().sante().export(),
+    t("ent_san_consigne_audience", "sante", Portee::Etablissement).perso().sante().export(),
     // Socle 34, lot S2a (6410) : fermetures de l'infirmerie, registre des mouvements (sans motif ni soin),
     // corrections en ajout seul, mesures de premiers secours.
     t("ent_san_fermeture", "sante", Portee::Etablissement).perso(),
@@ -1275,7 +1278,15 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_san_niveau_journal", "sante", Portee::Etablissement).perso(),
     // Socle 34, lot S2b (6411) : présentations refusées et remises contrôlées (ajout seul).
     t("ent_san_presentation_refusee", "sante", Portee::Etablissement).perso().sante().export(),
+    // Socle 34, lot S2c (6412) : protocoles génériques (aucun élève), versions figées et validées.
+    t("ent_san_protocole", "sante", Portee::Etablissement),
+    t("ent_san_protocole_version", "sante", Portee::Etablissement),
     t("ent_san_remise", "sante", Portee::Etablissement).perso().sante().export(),
+    // Socle 34, lot S2c (6412) : trousses (lieu, péremption, état), journal, inventaires de la trousse collective.
+    t("ent_san_trousse", "sante", Portee::Etablissement).perso().sante().export(),
+    t("ent_san_trousse_evenement", "sante", Portee::Etablissement).perso().sante().export(),
+    t("ent_san_trousse_inventaire", "sante", Portee::Etablissement).perso(),
+    t("ent_san_trousse_manque", "sante", Portee::Etablissement),
     t("ent_sante_protocole", "sante", Portee::Etablissement),
     t("ent_seance_contenu", "evaluations_pedagogie", Portee::Etablissement).perso().export(),
     t("ent_semaine", "evaluations_pedagogie", Portee::Etablissement),

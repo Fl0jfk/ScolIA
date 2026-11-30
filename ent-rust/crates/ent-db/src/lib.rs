@@ -114,6 +114,7 @@ pub mod module_sante;
 pub mod sante_s1;
 pub mod sante_s2;
 pub mod sante_s2b;
+pub mod sante_s2c;
 #[cfg(all(test, feature = "labo"))]
 mod tests_evaluations;
 #[cfg(all(test, feature = "labo"))]
@@ -902,6 +903,8 @@ mod tests_sante_s1;
 mod tests_sante_s2;
 #[cfg(all(test, feature = "labo"))]
 mod tests_sante_s2b;
+#[cfg(all(test, feature = "labo"))]
+mod tests_sante_s2c;
 #[cfg(all(test, feature = "labo"))]
 mod tests_eleve_socle;
 #[cfg(all(test, feature = "labo"))]
