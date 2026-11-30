@@ -214,6 +214,15 @@ async fn internat_api_aucune_route_sans_session() {
         ("POST", format!("/internat/temps/{id}/pointage")),
         ("GET", "/internat/reglages-vie".into()),
         ("PUT", "/internat/reglages-vie".into()),
+        // Palier I5 : sécurité de nuit.
+        ("GET", "/internat/securite/presents".into()),
+        ("GET", format!("/internat/securite/presents?batiment_id={id}")),
+        ("GET", "/internat/securite/presents-prevus/pdf".into()),
+        ("GET", "/internat/securite/exercices".into()),
+        ("POST", "/internat/securite/exercices".into()),
+        ("GET", "/internat/securite/exercices/csv".into()),
+        ("GET", "/internat/securite/exercices/a-faire".into()),
+        ("GET", format!("/internat/eleves/{id}/fiche-nuit")),
     ];
     for (methode, uri) in routes {
         let corps = if methode == "GET" || methode == "DELETE" { None } else { Some(json!({})) };

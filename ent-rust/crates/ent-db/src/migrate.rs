@@ -663,6 +663,10 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // des évolutions d'un enseignement externe, élèves d'une classe pour une période. 466 et 477 sont versées et ne
     // changent pas (règle 25). Ses fonctions portent leur `search_path`. Sous 3808 : `MIGRATION_TAG` inchangé.
     m!("709_eva_v16_externes_bac"),
+    // Socle 41, palier I5 « Sécurité de nuit » (710, plage 710–719 confiée par le coordinateur ; **fin de tableau**, règle 38) :
+    // exercices d'évacuation et de confinement en ajout seul, rappels émis. Référence `ent_internat_appel` (2824) et
+    // `ent_batiment`, d'où sa place après le socle 41. Aucune fonction nouvelle. `MIGRATION_TAG` inchangé (sous 3808).
+    m!("710_internat_i5_securite"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un

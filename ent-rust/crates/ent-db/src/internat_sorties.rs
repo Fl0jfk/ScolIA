@@ -4611,6 +4611,14 @@ impl PgEnt {
                 echec = true;
             }
         }
+        // Palier I5 : rappel des exercices de nuit à faire (une fois par bâtiment, année et motif).
+        match self.veille_exercices_a(etab, maintenant()).await {
+            Ok(n) => total += n,
+            Err(e) => {
+                tracing::warn!(nature = %nature_erreur(&e), "veille des exercices de nuit non faite pour un établissement");
+                echec = true;
+            }
+        }
         suivre_echecs_veille(etab, echec);
         total
     }

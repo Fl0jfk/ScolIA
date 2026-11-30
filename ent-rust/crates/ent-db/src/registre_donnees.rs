@@ -920,6 +920,8 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_internat_evenement", "vie_pratique", Portee::Etablissement).perso(),
     t("ent_internat_evenement_complement", "vie_pratique", Portee::Etablissement).perso(),
     t("ent_internat_evenement_participant", "vie_pratique", Portee::Etablissement).perso().export(),
+    t("ent_internat_exercice", "vie_pratique", Portee::Etablissement),
+    t("ent_internat_exercice_rappel", "vie_pratique", Portee::Etablissement),
     t("ent_internat_i3_fait", "vie_pratique", Portee::Etablissement).perso(),
     t("ent_internat_interdiction_contact", "vie_pratique", Portee::Etablissement).perso(),
     t("ent_internat_lecture_sensible", "vie_pratique", Portee::Etablissement).perso(),
