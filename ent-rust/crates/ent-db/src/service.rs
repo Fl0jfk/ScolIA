@@ -10526,6 +10526,22 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
             if Self::document_de_notes(doc) && !lien.peut_voir_notes {
                 return Ok(false);
             }
+            // V14 (R-V43, contre-revue E1) : le bulletin du logiciel tiers n'est jamais remis au responsable visé par
+            // une interdiction de communication (lien communicant, la règle qui choisit ses destinataires). Limité aux
+            // documents V14 : les bulletins ScolIA (V0) relèvent de leur propre lot.
+            let bulletin_tiers = doc
+                .code
+                .as_deref()
+                .is_some_and(|c| c.starts_with(crate::evaluations_v14::PREFIXE_CODE_DOCUMENT));
+            if bulletin_tiers
+                && self
+                    .foyers
+                    .lien_communicant(etablissement_id, actor_user_id, doc.eleve_id)
+                    .await?
+                    .is_none()
+            {
+                return Ok(false);
+            }
             // D-014 (RP1-11) : seulement les documents de son propre foyer.
             return Ok(self
                 .foyers
