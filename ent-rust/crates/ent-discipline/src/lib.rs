@@ -1,7 +1,7 @@
 //! # Brique `discipline` (socle 13, D-026)
 //!
 //! Conception : `docs/socles/13_DISCIPLINE.md` (branche `ent-socle-13-conception`), lot **D1** « brique et
-//! incidents » (§27.1), puis lot **D2** « punitions et retenues » (module [`punitions`]), puis lot **D3** « procédure du chef d'établissement et sanctions » (module [`procedures`]). Cette crate porte la partie **pure** de la brique : vocabulaire fermé (§7.1, §25), règles de
+//! incidents » (§27.1), puis lot **D2** « punitions et retenues » (module [`punitions`]), puis lot **D3** « procédure du chef d'établissement et sanctions » (module [`procedures`]), puis lot **D4** « exécution » (module [`execution`]). Cette crate porte la partie **pure** de la brique : vocabulaire fermé (§7.1, §25), règles de
 //! saisie et de traitement (R-DS1, R-DS5, R-DS6, R-DS10, R-DS20, R-DS21), contrôle de contenu, projections par
 //! lecteur (§15, §21.2) et événements déclarés dans la brique (§22). Elle n'a **aucune** dépendance de base ni de
 //! réseau : ses règles sont testées sans PostgreSQL.
@@ -12,6 +12,7 @@
 
 pub mod contenu;
 pub mod evenements;
+pub mod execution;
 pub mod projections;
 pub mod procedures;
 pub mod punitions;
@@ -28,4 +29,6 @@ pub use vocab::{
     CategorieSanction, EtatProcedure, EtatRemise, FondementMesure, InstanceProcedure, ModeRemise,
     MotifEngagement, MotifSaisine, NatureDefense, NaturePieceProcedure, QualiteDestinataire,
     ReponseDemandeProcedure, ReponseSaisine, ServiceAnnexe, Sursis,
+    EtatAttendu, EtatResponsabilisation, IssueAlternative, MotifRemiseEleve, MotifSuspension, NatureStructure,
+    OrigineResponsabilisation, PorteeMesure, PresenceAccueil, QualiteSuspendu, SourceEtatAttendu,
 };

@@ -889,6 +889,8 @@ pub fn router() -> Router<AppState> {
     let r = r.merge(crate::discipline_d2::routes());
     // Socle 13, lot D3 : procédure disciplinaire complète, mesure conservatoire, sanction, saisine, vues famille.
     let r = r.merge(crate::discipline_d3::routes());
+    // Socle 13, lot D4 : exécution des sanctions, sursis, suspension de l'accès, accueil des exclus, remises.
+    let r = r.merge(crate::discipline_d4::routes());
     let r = r.merge(crate::espaces::routes());
     let r = r.merge(crate::assiduite_verification::routes());
     let r = r.merge(crate::assiduite_tableau::routes());

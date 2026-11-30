@@ -390,6 +390,8 @@ pub struct MesureConservatoire {
     pub fin: NaiveDate,
     pub motif: String,
     pub mode: ModeRemise,
+    /// Lot D4 (2276) : établissement (défaut), internat ou demi-pension (Q-DS31 au juriste pour « internat seul »).
+    pub portee: ent_discipline::PorteeMesure,
 }
 
 #[derive(Debug, Clone)]
@@ -627,9 +629,12 @@ async fn destinataires_dus(
     .map_err(db)?;
     v.push((QualiteDestinataire::Eleve, compte, "eleve_partie"));
     let majeur = crate::eleve_photo::majeur_ou_emancipe_tx(conn, etab, eleve, jour).await?;
+    // Contre-revue D3 (E1) : jamais une personne sous interdiction de communication (R-DS12, socle 4) ; la vue
+    // `ent_eleve_lien_communicant` est `ent_eleve_lien_actif` moins les interdictions actives.
     let titulaires: Vec<Uuid> = sqlx::query_scalar(
-        "SELECT DISTINCT user_id FROM ent_eleve_lien_actif
-          WHERE etablissement_id = $1 AND eleve_id = $2 AND autorite_parentale ORDER BY user_id",
+        "SELECT DISTINCT user_id FROM ent_eleve_lien_communicant
+          WHERE etablissement_id = $1 AND eleve_id = $2 AND autorite_parentale AND user_id IS NOT NULL
+          ORDER BY user_id",
     )
     .bind(etab)
     .bind(eleve)
@@ -901,6 +906,8 @@ async fn recalculer(tx: &mut TenantTx<'_>, etab: Uuid, procedure: Uuid, acteur: 
             let apres = rp::transition(p.etat(), GesteProcedure::Notifier).map_err(refus)?;
             changer_etat(tx, etab, &p, apres, None, acteur).await?;
             journaliser(tx, etab, "sanction", sid, "sanction_notifiee", Some(acteur), Origine::Systeme, None).await?;
+            // Lot D4 : exécution (jours d'exclusion fermes, mesure alternative proposée, états attendus).
+            crate::discipline_d4::sanction_notifiee_tx(tx, etab, sid, jour, acteur).await?;
             publier(
                 tx,
                 etab,
@@ -1057,7 +1064,9 @@ async fn acces_famille(
     }
     if r == Some(Role::Parent) {
         let lien: bool = sqlx::query_scalar(
-            "SELECT EXISTS (SELECT 1 FROM ent_eleve_lien_actif WHERE etablissement_id = $1 AND eleve_id = $2 AND user_id = $3)",
+            // Contre-revue D3 (E1) : une interdiction de communication posée après l'engagement ferme aussi l'accès.
+            "SELECT EXISTS (SELECT 1 FROM ent_eleve_lien_communicant
+                             WHERE etablissement_id = $1 AND eleve_id = $2 AND user_id = $3)",
         )
         .bind(etab)
         .bind(p.eleve_id)
@@ -1497,6 +1506,13 @@ impl PgEnt {
         .map_err(db)?;
         let mesures = mesures_de(&mut tx, etab, id).await?;
         let sanction = sanction_de(&mut tx, etab, id).await?;
+        // Contre-revue D3 (M3) : une sanction effacée n'est plus lue que par la direction (R-DS25) ; la vie scolaire
+        // qui lit les procédures en cours ne la retrouve plus.
+        if sanction.as_ref().is_some_and(|s| s.etat == "effacee")
+            && !self.d3_a(etab, acteur, role, Action::DisciplineProceduresEngager).await?
+        {
+            return Err(interdit());
+        }
         let al = alertes(&mut tx, etab, &p, &incidents, aujourdhui).await?;
         journaliser(&mut tx, etab, "procedure", id, "procedure_lue", Some(acteur), Origine::Ecran, None).await?;
         tx.commit().await.map_err(db)?;
@@ -1601,7 +1617,7 @@ impl PgEnt {
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
         let p = lire_procedure(&mut tx, etab, procedure_id, true).await?;
         let lien: Option<bool> = sqlx::query_scalar(
-            "SELECT bool_or(autorite_parentale) FROM ent_eleve_lien_actif
+            "SELECT bool_or(autorite_parentale) FROM ent_eleve_lien_communicant
               WHERE etablissement_id = $1 AND eleve_id = $2 AND user_id = $3",
         )
         .bind(etab)
@@ -2329,8 +2345,8 @@ impl PgEnt {
         let id = Uuid::new_v4();
         let r = sqlx::query(
             "INSERT INTO ent_dis_mesure_conservatoire (id, etablissement_id, procedure_id, eleve_id, fondement, debut, fin,
-                                                      motif, prononcee_par)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
+                                                      motif, prononcee_par, portee)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
         )
         .bind(id)
         .bind(etab)
@@ -2341,6 +2357,7 @@ impl PgEnt {
         .bind(cmd.fin)
         .bind(&motif)
         .bind(acteur)
+        .bind(cmd.portee.code())
         .execute(&mut *tx)
         .await;
         if let Err(sqlx::Error::Database(d)) = &r {
@@ -2365,6 +2382,8 @@ impl PgEnt {
         publier(&mut tx, etab, ev::MESURE_CONSERVATOIRE, p.id, Some(p.eleve_id),
                 json!({ "procedure_id": p.id, "mesure_id": id, "debut": aujourdhui.to_string(), "fin": cmd.fin.to_string(),
                         "famille": true }), acteur).await?;
+        // Lot D4 : la mesure est publiée aux autres socles (appel, accueil, cantine, internat), sans motif.
+        crate::discipline_d4::reconcilier_tx(&mut tx, etab, p.eleve_id, acteur).await?;
         let v = mesures_de(&mut tx, etab, p.id).await?.into_iter().find(|m| m.id == id).ok_or_else(introuvable)?;
         tx.commit().await.map_err(db)?;
         Ok(v)
@@ -2412,6 +2431,7 @@ impl PgEnt {
         journaliser(&mut tx, etab, "mesure_conservatoire", mesure_id, "mesure_levee", Some(acteur), Origine::Ecran, None).await?;
         publier(&mut tx, etab, ev::MESURE_CONSERVATOIRE_LEVEE, p.id, Some(p.eleve_id),
                 json!({ "procedure_id": p.id, "mesure_id": mesure_id }), acteur).await?;
+        crate::discipline_d4::reconcilier_tx(&mut tx, etab, p.eleve_id, acteur).await?;
         let v = mesures_de(&mut tx, etab, p.id).await?.into_iter().find(|m| m.id == mesure_id).ok_or_else(introuvable)?;
         tx.commit().await.map_err(db)?;
         Ok(v)
@@ -2571,6 +2591,9 @@ impl PgEnt {
             .await
             .map_err(db)?;
         }
+        if matches!(apres, EtatProcedure::Classee | EtatProcedure::Abandonnee) {
+            crate::discipline_d4::reconcilier_tx(&mut tx, etab, p.eleve_id, acteur).await?;
+        }
         journaliser(&mut tx, etab, "procedure", p.id, action, Some(acteur), Origine::Ecran, None).await?;
         publier(&mut tx, etab, evenement, p.id, Some(p.eleve_id),
                 json!({ "procedure_id": p.id, "famille": apres == EtatProcedure::Classee && p.information_emise_le.is_some() }),
@@ -2608,6 +2631,8 @@ impl PgEnt {
         .map_err(db)?
         .ok_or(refus(Refus::TransitionInterdite))?;
         journaliser(&mut tx, etab, "sanction", s.id, "sanction_annulee", Some(acteur), Origine::Ecran, None).await?;
+        // Lot D4 : les effets cessent (jours non exécutés, mesure de responsabilisation, états attendus ; R-DS26).
+        crate::discipline_d4::sanction_annulee_tx(&mut tx, etab, s.id, s.eleve_id, acteur).await?;
         publier(&mut tx, etab, ev::SANCTION_ANNULEE, s.id, Some(s.eleve_id),
                 json!({ "sanction_id": s.id, "procedure_id": s.procedure_id }), acteur).await?;
         tx.commit().await.map_err(db)?;
@@ -2933,6 +2958,9 @@ impl PgEnt {
                FROM ent_dis_piece_emise x
                JOIN ent_dis_piece pc ON pc.etablissement_id = x.etablissement_id AND pc.id = x.piece_id
               WHERE x.etablissement_id = $1 AND x.procedure_id = $2 AND x.destinataire_id = ANY($3)
+                -- Contre-revue D3 (M4) : la notification d'une sanction annulée n'est plus servie (R-DS26).
+                AND NOT EXISTS (SELECT 1 FROM ent_dis_sanction s WHERE s.etablissement_id = pc.etablissement_id
+                                 AND s.id = pc.sanction_id AND s.etat = 'annulee')
               ORDER BY pc.emise_le, x.id",
         )
         .bind(etab)
@@ -2944,6 +2972,18 @@ impl PgEnt {
         if pieces.is_empty() {
             return Err(interdit());
         }
+        // Contre-revue D3 (E2) : un destinataire qui a reçu la notification **protégée** (R-DS40) ne lit pas non plus
+        // les dates d'exécution dans la vue de la sanction.
+        let protege: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM ent_dis_piece_emise WHERE etablissement_id = $1 AND procedure_id = $2
+                             AND destinataire_id = ANY($3) AND protegee)",
+        )
+        .bind(etab)
+        .bind(p.id)
+        .bind(&ids)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(db)?;
         let mes: Vec<DefenseVue> = sqlx::query_as(
             "SELECT id, nature, par_la_famille, texte, presents, copie_remise, document_id, tenue_le, saisie_declaree,
                     interprete_libelle, interprete_langue, cree_le
@@ -2996,8 +3036,8 @@ impl PgEnt {
                 libelle: CategorieSanction::parse(&s.categorie).map(|c| c.libelle()).unwrap_or(""),
                 categorie: s.categorie,
                 duree_jours: s.duree_jours,
-                debut: s.debut,
-                fin: s.fin,
+                debut: if protege { None } else { s.debut },
+                fin: if protege { None } else { s.fin },
                 sursis: s.sursis,
                 decision_le: s.decision_le,
                 recours_jusqu_au: s.recours_jusqu_au,
@@ -3074,7 +3114,8 @@ impl PgEnt {
             return Ok(false);
         };
         sqlx::query(
-            "UPDATE ent_dis_procedure SET faits_reproches = public.ent_dis_texte_efface(), efface_le = now()
+            "UPDATE ent_dis_procedure SET faits_reproches = public.ent_dis_texte_efface(), efface_le = now(),
+                    etat_motif = CASE WHEN etat_motif IS NULL THEN NULL ELSE public.ent_dis_texte_efface() END
               WHERE etablissement_id = $1 AND id = $2 AND efface_le IS NULL",
         )
         .bind(etab)
@@ -3101,6 +3142,20 @@ impl PgEnt {
         .execute(&mut *tx)
         .await
         .map_err(db)?;
+        // Contre-revue D3 (M2) : le motif d'une mesure conservatoire et celui de sa levée sont des textes de la
+        // procédure (R-DS25) : vidés aussi (garde recréée en 2276).
+        sqlx::query(
+            "UPDATE ent_dis_mesure_conservatoire SET motif = public.ent_dis_texte_efface(),
+                    levee_motif = CASE WHEN levee_motif IS NULL THEN NULL ELSE public.ent_dis_texte_efface() END
+              WHERE etablissement_id = $1 AND procedure_id = $2 AND motif <> public.ent_dis_texte_efface()",
+        )
+        .bind(etab)
+        .bind(procedure)
+        .execute(&mut *tx)
+        .await
+        .map_err(db)?;
+        // Lot D4 : textes de l'exécution (révocation, responsabilisation, alternative) vidés aussi (R-DS25).
+        crate::discipline_d4::effacer_tx(&mut tx, etab, sanction_id).await?;
         sqlx::query(
             "INSERT INTO ent_dis_effacement (id, etablissement_id, sanction_id, echeance, motif, efface_par_user_id)
              VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (etablissement_id, sanction_id) DO NOTHING",

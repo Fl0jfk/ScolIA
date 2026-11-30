@@ -235,7 +235,7 @@ pub struct SeanceRetenue {
     pub etat: String,
 }
 
-fn select_seance(filtre: &str) -> String {
+pub(crate) fn select_seance(filtre: &str) -> String {
     format!(
         "WITH {FZ}
          SELECT s.id, s.gabarit_id, s.debut, s.fin, (s.debut AT TIME ZONE fz.z)::date AS jour,
@@ -1221,7 +1221,7 @@ impl PgEnt {
             .await
     }
 
-    async fn d2_verifier_lieu(
+    pub(crate) async fn d2_verifier_lieu(
         &self,
         conn: &mut PgConnection,
         etab: Uuid,
@@ -1398,13 +1398,14 @@ impl PgEnt {
 
     /// Insère une séance datée et réserve sa salle. `Ok(None)` : salle prise (cours du socle 10 ou réservation).
     #[allow(clippy::too_many_arguments)]
-    async fn d2_inserer_seance_tx(
+    pub(crate) async fn d2_inserer_seance_tx(
         &self,
         tx: &mut TenantTx<'_>,
         etab: Uuid,
         acteur: Uuid,
         gabarit_id: Option<Uuid>,
         s: &NouvelleSeance,
+        usage: &str,
     ) -> Result<Option<Uuid>, EntDbError> {
         let sql = format!(
             "WITH {FZ} SELECT (($2::date + $3::time) AT TIME ZONE fz.z), (($2::date + $4::time) AT TIME ZONE fz.z) FROM fz"
@@ -1430,8 +1431,8 @@ impl PgEnt {
         let id = Uuid::new_v4();
         let cree: Option<Uuid> = sqlx::query_scalar(
             "INSERT INTO ent_dis_retenue_seance (id, etablissement_id, gabarit_id, debut, fin, salle_id, lieu_texte,
-                                                 reservation_id, surveillant_user_id, capacite, cree_par)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+                                                 reservation_id, surveillant_user_id, capacite, cree_par, usage)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
              ON CONFLICT (etablissement_id, gabarit_id, debut) WHERE gabarit_id IS NOT NULL DO NOTHING
              RETURNING id",
         )
@@ -1446,6 +1447,7 @@ impl PgEnt {
         .bind(s.surveillant_user_id)
         .bind(s.capacite)
         .bind(acteur)
+        .bind(usage)
         .fetch_optional(&mut **tx)
         .await
         .map_err(db)?;
@@ -1476,7 +1478,7 @@ impl PgEnt {
         Ok(Some(id))
     }
 
-    fn d2_valider_seance(
+    pub(crate) fn d2_valider_seance(
         &self,
         s: &NouvelleSeance,
         aujourdhui: NaiveDate,
@@ -1520,7 +1522,7 @@ impl PgEnt {
         )
         .await?;
         let id = self
-            .d2_inserer_seance_tx(&mut tx, etab, acteur, None, &s)
+            .d2_inserer_seance_tx(&mut tx, etab, acteur, None, &s, "retenue")
             .await?
             .ok_or_else(|| refus(Refus::SalleOccupee))?;
         let v: SeanceRetenue = sqlx::query_as(&select_seance("AND s.id = $2"))
@@ -1593,7 +1595,7 @@ impl PgEnt {
                     continue;
                 }
                 match self
-                    .d2_inserer_seance_tx(&mut tx, etab, acteur, Some(g.id), &s)
+                    .d2_inserer_seance_tx(&mut tx, etab, acteur, Some(g.id), &s, "retenue")
                     .await?
                 {
                     Some(id) if !id.is_nil() => bilan.creees += 1,
@@ -2176,7 +2178,7 @@ impl PgEnt {
         }
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
         let v: Vec<SeanceRetenue> = sqlx::query_as(&select_seance(
-            "AND (s.debut AT TIME ZONE fz.z)::date BETWEEN $2 AND $3
+            "AND (s.debut AT TIME ZONE fz.z)::date BETWEEN $2 AND $3 AND s.usage = 'retenue'
              AND ($4 OR s.etat = 'planifiee' OR s.surveillant_user_id = $5)
              ORDER BY s.debut, s.id",
         ))

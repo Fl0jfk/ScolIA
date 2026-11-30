@@ -252,7 +252,7 @@ fn rang(nature: &str) -> u8 {
     match nature {
         "localisation" | "exclusion_cours" => 1,
         "sortie" | "examen" | "mission" | "pfmp" | "exclusion_inclusion" | "mobilite"
-        | "dispense_presence" | "prise_en_charge_exterieure" => 2,
+        | "dispense_presence" | "prise_en_charge_exterieure" | "exclusion_temporaire" => 2,
         _ => 3,
     }
 }
@@ -278,6 +278,9 @@ pub fn etat_propose(s: &SituationAsd) -> (LigneEtat, Option<&'static str>) {
         "mobilite" => (LigneEtat::AttenduAilleurs, Some("autre_activite")),
         "dispense_presence" => (LigneEtat::AttenduAilleurs, Some("dispense")),
         "prise_en_charge_exterieure" => (LigneEtat::AttenduAilleurs, Some("prise_en_charge_exterieure")),
+        // Socle 13, lot D4 : exclusion de l'établissement, mesure conservatoire, suspension de l'accès (R-DS19) :
+        // l'élève est attendu hors de l'établissement, jamais compté absent, sans motif.
+        "exclusion_temporaire" => (LigneEtat::AttenduAilleurs, Some("exclu")),
         // Déclaration, autorisation, sortie anticipée, retard annoncé : absent prévenu.
         _ => (LigneEtat::Absent, None),
     }
@@ -313,6 +316,7 @@ pub fn libelle_court(nature: &str, lieu: Option<&str>) -> &'static str {
         "mobilite" => "mobilité",
         "dispense_presence" => "dispensé",
         "prise_en_charge_exterieure" => "prise en charge extérieure",
+        "exclusion_temporaire" => "exclu",
         _ => "prévenu",
     }
 }
@@ -2203,7 +2207,7 @@ mod tests {
     #[test]
     fn une_situation_ailleurs_n_est_jamais_une_absence() {
         for n in ["sortie", "examen", "mission", "pfmp", "exclusion_inclusion", "mobilite", "dispense_presence",
-                  "prise_en_charge_exterieure", "localisation", "exclusion_cours"] {
+                  "prise_en_charge_exterieure", "localisation", "exclusion_cours", "exclusion_temporaire"] {
             let (e, lieu) = etat_propose(&sit(n, 8, None, 8, None));
             assert_ne!(e, LigneEtat::Absent, "{n} ne doit jamais proposer « absent » (R-AS4)");
             assert!(lieu.is_some(), "{n} : lieu codé");

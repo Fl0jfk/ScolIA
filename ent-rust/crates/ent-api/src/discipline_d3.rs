@@ -707,6 +707,8 @@ struct MesureEntree {
     fin: NaiveDate,
     motif: String,
     mode: String,
+    /// Lot D4 : `etablissement` (défaut), `internat` ou `demi_pension`.
+    portee: Option<String>,
 }
 
 async fn prononcer_mesure(
@@ -720,6 +722,8 @@ async fn prononcer_mesure(
         fin: m.fin,
         motif: m.motif,
         mode: lire("mode", &m.mode, ModeRemise::parse)?,
+        portee: lire_opt("portee", m.portee.as_deref(), ent_discipline::PorteeMesure::parse)?
+            .unwrap_or(ent_discipline::PorteeMesure::Etablissement),
     };
     state
         .ent
