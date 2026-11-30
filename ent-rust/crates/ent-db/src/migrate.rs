@@ -667,6 +667,11 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // exercices d'évacuation et de confinement en ajout seul, rappels émis. Référence `ent_internat_appel` (2824) et
     // `ent_batiment`, d'où sa place après le socle 41. Aucune fonction nouvelle. `MIGRATION_TAG` inchangé (sous 3808).
     m!("710_internat_i5_securite"),
+    // Socle 27, palier G9 (715, numéro attribué par le coordinateur ; **fin de tableau**, règle 38) : questionnaire
+    // pré-rempli, AIPD assistée (versions, critères, fiches liées), revue annuelle. 2540 à 2544 sont versées et ne
+    // changent pas (règle 25) ; ses fonctions portent leur `search_path` et qualifient leurs relations `public.`.
+    // `MIGRATION_TAG` inchangé.
+    m!("715_rgpd_g9_aipd_questionnaire"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
