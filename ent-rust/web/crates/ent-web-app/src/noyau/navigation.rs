@@ -26,7 +26,6 @@ pub const ASSIDUITE: &str = "/web/assiduite";
 /// Accueil : situation d'un élève avant de déclarer (AS-216).
 pub const ACCUEIL_ELEVE: &str = "/web/assiduite/accueil";
 pub const REFERENTIEL: &str = "/web/referentiel";
-pub const DISCIPLINE: &str = "/web/discipline";
 pub const SIGNALEMENTS: &str = "/web/signalements";
 /// Infirmerie (S2-11) : tableau du jour ; fiche d'un élève : `/web/infirmerie/eleves/{id}`.
 pub const INFIRMERIE: &str = "/web/infirmerie";
@@ -253,9 +252,6 @@ pub fn entrees_avec_moteur(droits: Droits, moteur: &DroitsMoteur) -> Vec<EntreeN
     }
     if moteur.peut_declarer_absence() {
         v.push(entree("Accueil : élève", ACCUEIL_ELEVE, NomIcone::Personne));
-    }
-    if moteur.peut_donner_punition() || moteur.peut_gerer_discipline() {
-        v.push(entree("Discipline", DISCIPLINE, NomIcone::Personne));
     }
     if moteur.peut_signaler_assiduite() {
         v.push(entree("Signalements", SIGNALEMENTS, NomIcone::Annonce));
@@ -600,11 +596,10 @@ mod tests {
         let moteur = DroitsMoteur::new(vec![
             droit("referentiel.gerer", "etablissement"),
             droit("appel.verifier", "etablissement"),
-            droit("punitions.donner", "etablissement"),
             droit("assiduite.signaler", "etablissement"),
         ]);
         let v = adresses(droits_du_role("administratif"), &moteur);
-        for attendu in [REFERENTIEL, JOURNEE, DISCIPLINE, SIGNALEMENTS] {
+        for attendu in [REFERENTIEL, JOURNEE, SIGNALEMENTS] {
             assert!(
                 v.contains(&attendu.to_string()),
                 "{attendu} manquant : {v:?}"
@@ -615,7 +610,7 @@ mod tests {
         assert!(!adresses(droits_du_role("cpe"), &lecture).contains(&REFERENTIEL.to_string()));
         // Sans réponse du moteur, aucune entrée d'administration n'apparaît.
         let seul = adresses(droits_du_role("administratif"), &DroitsMoteur::default());
-        for absent in [REFERENTIEL, DISCIPLINE, SIGNALEMENTS] {
+        for absent in [REFERENTIEL, SIGNALEMENTS] {
             assert!(!seul.contains(&absent.to_string()));
         }
     }
@@ -773,10 +768,6 @@ mod tests {
         let v = adresses(droits_du_role("prof"), &moteur);
         assert!(v.contains(&JOURNEE.to_string()));
         assert!(!v.contains(&VIE_SCOLAIRE.to_string()));
-        // Un enseignant avec ses punitions « sur ses classes » voit « Discipline » mais pas « Référentiel ».
-        let p = DroitsMoteur::new(vec![droit("punitions.donner", "mes_classes")]);
-        let v = adresses(droits_du_role("prof"), &p);
-        assert!(v.contains(&DISCIPLINE.to_string()) && !v.contains(&REFERENTIEL.to_string()));
     }
 
     #[test]

@@ -735,6 +735,56 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // (DINC-05). Elle s'appuie sur 016, 212 et 240 (versées, inchangées, règle 25) ; sa fonction porte son
     // `search_path`. Sous 3808 : `MIGRATION_TAG` inchangé.
     m!("722_inc_in0_correctifs"),
+    // Socle 13, lot D1 « brique et incidents » (2262 et 2263, plage 2260–2279 du socle ; **fin de tableau**, règle 38) :
+    // profil, catégories de faits, compteurs, journal (commandes et accès, ajout seul), observations ; puis incidents à
+    // plusieurs personnes, rôles, suites par élève, pièces, rapports demandés, textes famille. Fonctions avec leur
+    // `search_path`. Numéros sous 3808 : `MIGRATION_TAG` inchangé.
+    m!("2262_dis_d1_brique"),
+    m!("2263_dis_d1_incidents"),
+    // Socle 13, lot D2 « punitions et retenues » (2264, plage 2260–2279 ; **fin de tableau**, règle 38) : catalogue des
+    // punitions (interdits R-DS2), punitions par élève, gabarits et séances de retenue, affectations, exclusions de cours,
+    // confiscations, contestations. Fonctions avec leur `search_path`. `MIGRATION_TAG` inchangé.
+    m!("2264_dis_d2_punitions_retenues"),
+    // Socle 13, lot D3 « procédure du chef d'établissement et sanctions » (2265 et 2275, plage 2260–2279 ; **fin de
+    // tableau**, règle 38) : procédures, incidents rattachés, destinataires, pièces et exemplaires, défense, mesures
+    // conservatoires, sanctions structurées, demandes d'engagement ; puis preuves de notification (bordereau,
+    // authentification forte, refus avec témoin), notification protégée, interprète, PPS, version occultée, choix de
+    // l'élève majeur, demandes écrites de saisine. Fonctions avec leur `search_path`. `MIGRATION_TAG` inchangé.
+    m!("2265_dis_d3_procedures_sanctions"),
+    m!("2275_dis_d3_preuves_protections"),
+    // Socle 13, lot D4 « exécution » (2266 et 2276, plage 2260–2279 ; **fin de tableau**, règle 38) : structures
+    // partenaires, responsabilisation, mesures alternatives, révocations de sursis, états attendus (port vers les
+    // socles 12, 14, 20, 40, 41 ; situation d'assiduité `exclusion_temporaire`) ; puis jours d'exclusion exécutés,
+    // suspension de l'accès (R421-12-1), portée de la mesure conservatoire, accueil des exclus de la classe, remise
+    // contrôlée d'un élève et retour anticipé. Fonctions avec leur `search_path`. `MIGRATION_TAG` inchangé.
+    m!("2266_dis_d4_execution"),
+    m!("2276_dis_d4_jours_acces_remises"),
+    // Socle 13, lot D7 « effacement, gel, archives, droits » (2269, plage 2260–2279 ; **fin de tableau**, règle 38) :
+    // gel d'un dossier, demandes d'effacement (deux mois, silence = acceptation), terme de la scolarité, archive
+    // chiffrée des textes effacés, contestation des faits, purge à durée des observations et des punitions (gardes
+    // de 2262 et 2264 recréées). Fonctions avec leur `search_path`. `MIGRATION_TAG` inchangé.
+    m!("2269_dis_d7_effacement_gel_droits"),
+    // Socle 13, lot D5 « conseil de discipline » (2267, plage 2260–2279 ; **fin de tableau**, règle 38, après 2269) :
+    // membres du conseil, séances, procédures inscrites, sièges et déports, auditions, votes (comptes seulement),
+    // procès-verbal, recours ; listes de D3 et D7 élargies (`NOT VALID`) ; une seule sanction non annulée par procédure.
+    m!("2267_dis_d5_conseil_discipline"),
+    // Socle 13, lot D6 « conseil du privé » (2268, plage 2260–2279 ; **fin de tableau**, règle 38, après 2267) :
+    // issue « avis » d'une procédure inscrite (vote ou motif), décision du chef après avis (`chef_apres_avis`,
+    // séance de l'avis, écart) figée. Listes élargies `NOT VALID`. `MIGRATION_TAG` inchangé.
+    m!("2268_dis_d6_prive"),
+    // Socle 13, lot D8 « suivi éducatif et commission éducative » (2270, plage 2260–2279 ; **fin de tableau**,
+    // règle 38, après 2268) : catalogue des mesures, suivis (équipe, entrées par visibilité, engagements), mesures
+    // éducatives, commission éducative (membres, séances, cas, requalification de l'ancienne commission) ; huit
+    // tables sous RLS ; listes du compteur et du journal élargies (`NOT VALID`). `MIGRATION_TAG` inchangé.
+    m!("2270_dis_d8_suivi_commission"),
+    m!("2271_dis_d9_harcelement"),
+    m!("2272_dis_d10_vigilance_pilotage"),
+    m!("2273_dis_d13_reprise"),
+    // Socle 13, lot D14 : retrait des anciennes tables de la discipline (019, 054, 061, 069, 081, 133, 134, 714) et de la
+    // correspondance de reprise (2273), colonne `repris_de` des cas de commission (2270). Seule migration destructrice
+    // du socle, décidée par Florian le 2026-11-30 (pas de production). Règle 38 : en fin de tableau, après 2273 ; sa
+    // fonction porte son `search_path`. `MIGRATION_TAG` inchangé (3808).
+    m!("2279_dis_d14_retrait_anciennes_tables"),
     // Socle 34 santé, lot S1 (721, plage d'extension 720–721) : niveaux N-0 / N-1 / N-2 et attestations du DPO, journal de
     // configuration, cercle de soins, journal des accès santé, accès rouverts par l'élève majeur. Règle 38 : en fin de
     // tableau ; fonctions à `search_path` fixé. `MIGRATION_TAG` inchangé.
@@ -990,6 +1040,17 @@ const GARDES_DE_REJEU: &[(&str, &str)] = &[
         IF to_regclass('ent_internat_appel') IS NOT NULL
            AND to_regclass('ent_internat_appel_perimetre_uq') IS NULL THEN
             CREATE INDEX ent_internat_appel_perimetre_uq ON ent_internat_appel (etablissement_id, nuit);
+        END IF;
+    END $$",
+    ),
+    // 2279 retire la colonne `repris_de` des cas de commission éducative ; au rejeu, 2270 recrée son index partiel sur
+    // cette colonne (`CREATE UNIQUE INDEX IF NOT EXISTS … (etablissement_id, repris_de)`) et sa garde la lit : on la
+    // repose, vide, juste avant 2270 ; 2279, rejouée plus loin, la retire de nouveau.
+    (
+        "2270_dis_d8_suivi_commission",
+        "DO $$ BEGIN
+        IF to_regclass('public.ent_dis_commission_cas') IS NOT NULL THEN
+            ALTER TABLE public.ent_dis_commission_cas ADD COLUMN IF NOT EXISTS repris_de UUID;
         END IF;
     END $$",
     ),

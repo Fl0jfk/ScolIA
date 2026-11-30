@@ -29,9 +29,9 @@ impl PgSignalRepo {
             r#"
             INSERT INTO ent_absence_signal (
                 id, etablissement_id, eleve_id, annee_scolaire, seuil, compteur, statut,
-                note_vs, traite_par_user_id, traite_at, fil_alerte_id, commission_dossier_id,
+                note_vs, traite_par_user_id, traite_at, fil_alerte_id,
                 created_at, updated_at
-            ) VALUES ($1,$2,$3,$4,$5,$6,'ouvert', NULL, NULL, NULL, NULL, NULL, now(), now())
+            ) VALUES ($1,$2,$3,$4,$5,$6,'ouvert', NULL, NULL, NULL, NULL, now(), now())
             ON CONFLICT (etablissement_id, eleve_id, annee_scolaire) DO UPDATE SET
                 compteur = EXCLUDED.compteur,
                 seuil = EXCLUDED.seuil,
@@ -42,7 +42,7 @@ impl PgSignalRepo {
                     ELSE 'ouvert'
                 END
             RETURNING id, etablissement_id, eleve_id, annee_scolaire, seuil, compteur, statut,
-                      note_vs, traite_par_user_id, fil_alerte_id, commission_dossier_id
+                      note_vs, traite_par_user_id, fil_alerte_id
             "#,
         )
         .bind(id)
@@ -58,34 +58,6 @@ impl PgSignalRepo {
         row.into_signal().ok_or(DomainError::NotFound)
     }
 
-    /// Attache le dossier de commission une seule fois (idempotent).
-    pub async fn set_commission_dossier(
-        &self,
-        etablissement_id: Uuid,
-        signal_id: Uuid,
-        dossier_id: Uuid,
-    ) -> Result<bool, DomainError> {
-        let mut tx = TenantTx::begin(&self.pool, etablissement_id).await.map_err(map_sqlx)?;
-        let n = sqlx::query(
-            r#"
-            UPDATE ent_absence_signal
-            SET commission_dossier_id = $3, updated_at = now()
-            WHERE etablissement_id = $1
-              AND id = $2
-              AND commission_dossier_id IS NULL
-            "#,
-        )
-        .bind(etablissement_id)
-        .bind(signal_id)
-        .bind(dossier_id)
-        .execute(&mut *tx)
-        .await
-        .map_err(map_sqlx)?
-        .rows_affected();
-        tx.commit().await.map_err(map_sqlx)?;
-        Ok(n > 0)
-    }
-
     pub async fn get(
         &self,
         etablissement_id: Uuid,
@@ -94,7 +66,7 @@ impl PgSignalRepo {
         let row = sqlx::query_as::<_, SignalRow>(
             r#"
             SELECT id, etablissement_id, eleve_id, annee_scolaire, seuil, compteur, statut,
-                   note_vs, traite_par_user_id, fil_alerte_id, commission_dossier_id
+                   note_vs, traite_par_user_id, fil_alerte_id
             FROM ent_absence_signal
             WHERE etablissement_id = $1 AND id = $2
             "#,
@@ -123,7 +95,6 @@ impl PgSignalRepo {
                 note_vs = $4,
                 traite_par_user_id = $5,
                 traite_at = COALESCE($6, traite_at),
-                commission_dossier_id = COALESCE($7, commission_dossier_id),
                 updated_at = now()
             WHERE etablissement_id = $1 AND id = $2
             "#,
@@ -134,7 +105,6 @@ impl PgSignalRepo {
         .bind(&s.note_vs)
         .bind(s.traite_par_user_id)
         .bind(traite_at)
-        .bind(s.commission_dossier_id)
         .execute(&mut *tx)
         .await
         .map_err(map_sqlx)?
@@ -154,7 +124,7 @@ impl PgSignalRepo {
         let rows = sqlx::query_as::<_, SignalRow>(
             r#"
             SELECT id, etablissement_id, eleve_id, annee_scolaire, seuil, compteur, statut,
-                   note_vs, traite_par_user_id, fil_alerte_id, commission_dossier_id
+                   note_vs, traite_par_user_id, fil_alerte_id
             FROM ent_absence_signal
             WHERE etablissement_id = $1 AND statut IN ('ouvert', 'en_cours')
             ORDER BY
@@ -179,7 +149,7 @@ impl PgSignalRepo {
         let row = sqlx::query_as::<_, SignalRow>(
             r#"
             SELECT id, etablissement_id, eleve_id, annee_scolaire, seuil, compteur, statut,
-                   note_vs, traite_par_user_id, fil_alerte_id, commission_dossier_id
+                   note_vs, traite_par_user_id, fil_alerte_id
             FROM ent_absence_signal
             WHERE etablissement_id = $1
               AND eleve_id = $2
@@ -209,7 +179,6 @@ struct SignalRow {
     note_vs: Option<String>,
     traite_par_user_id: Option<Uuid>,
     fil_alerte_id: Option<Uuid>,
-    commission_dossier_id: Option<Uuid>,
 }
 
 impl SignalRow {
@@ -225,7 +194,6 @@ impl SignalRow {
             note_vs: self.note_vs,
             traite_par_user_id: self.traite_par_user_id,
             fil_alerte_id: self.fil_alerte_id,
-            commission_dossier_id: self.commission_dossier_id,
         })
     }
 }

@@ -361,7 +361,7 @@ async fn r2_psy_sanctions_documents_audit_sans_role_refuses_puis_ouverts() {
         Err(EntDbError::Forbidden)
     ));
     assert!(matches!(
-        ent.list_commissions_pour_acteur(etab, compta.0, compta.1, today_utc()).await,
+        ent.discipline_membres_commission_for_actor(etab, compta.0, compta.1, None).await,
         Err(EntDbError::Forbidden)
     ));
     assert!(matches!(
@@ -370,7 +370,7 @@ async fn r2_psy_sanctions_documents_audit_sans_role_refuses_puis_ouverts() {
     ));
     // … et la CPE garde ses sanctions, la direction son audit.
     assert!(ent
-        .list_commissions_pour_acteur(etab, cpe.0, cpe.1, today_utc())
+        .discipline_membres_commission_for_actor(etab, cpe.0, cpe.1, None)
         .await
         .is_ok());
     assert!(ent
@@ -395,7 +395,7 @@ async fn r2_psy_sanctions_documents_audit_sans_role_refuses_puis_ouverts() {
     attribuer_en_base(&ent, etab, role.id, compta.0).await;
     assert!(ent.get_dossier_psy_for_actor(etab, compta.0, compta.1, draco).await.is_ok());
     assert!(ent
-        .list_commissions_pour_acteur(etab, compta.0, compta.1, today_utc())
+        .discipline_membres_commission_for_actor(etab, compta.0, compta.1, None)
         .await
         .is_ok());
     assert!(ent

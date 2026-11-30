@@ -31,6 +31,17 @@ pub mod sante_acc;
 pub mod accompagnement;
 mod discipline_vs;
 mod discipline_d0;
+pub mod discipline_d1;
+pub mod discipline_d2;
+pub mod discipline_d3;
+pub mod discipline_d4;
+pub mod discipline_d7;
+pub mod discipline_d5;
+pub mod discipline_d6;
+pub mod discipline_d8;
+pub mod discipline_d9;
+pub mod discipline_d10;
+pub mod discipline_d13;
 mod vie_scolaire;
 pub mod portail;
 pub mod portail_modes;
@@ -313,7 +324,6 @@ mod tests_messagerie_p5;
 #[cfg(test)]
 mod tests_champs_chiffres;
 mod repas_repo;
-mod sanction_repo;
 mod tenant_tx;
 mod sortie_repo;
 mod internat_cas;
@@ -326,7 +336,6 @@ mod internat_securite;
 mod internat_sorties;
 mod dispense_vs_repo;
 mod journal_repo;
-mod alerte_cpe_repo;
 mod doc_signer_repo;
 mod conseil_classe_repo;
 mod info_comp_repo;
@@ -466,7 +475,6 @@ mod absence_rh_repo;
 pub mod absences_personnels;
 pub mod absences_personnels_ports;
 pub mod absences_rh;
-mod edition_vs_repo;
 mod stage_repo;
 mod stages_st1;
 mod edt_contrainte_repo;
@@ -486,15 +494,10 @@ pub use assiduite::{
     Periode, RegleAssiduite,
 };
 pub use discipline_d0::{
-    categorie_prononcable, decision_possible_le, echeance_effacement, plus_jours_ouvrables,
-    texte_information_prealable, EffacementInscrit, RapportEffacement, TypeARequalifier,
+    decision_possible_le, plus_jours_ouvrables, texte_information_prealable, EffacementInscrit,
     MENTION_DROIT_DE_SE_TAIRE,
 };
-pub use discipline_vs::{
-    DonnerPunition, EffacementRapport, EngagerProcedure,
-    ModeEffacement, ProcedureDisciplinaire, Punition, PunitionType, SignalementAssiduite,
-    CATEGORIES_SANCTION,
-};
+pub use discipline_vs::SignalementAssiduite;
 pub use vie_scolaire::{
     types_vs, AbsentDuJour, DeclarationAbsence, DeclarationDuJour, DeclarerAbsence, DecompteEleve,
     DecompteMois, DemiJourneeEleve, IncoherenceAppel, RelanceAppel, RetardDuJour, Seance,
@@ -758,7 +761,28 @@ mod tests_stages_st0;
 #[cfg(all(test, feature = "labo"))]
 mod tests_stages_st1a;
 #[cfg(all(test, feature = "labo"))]
-mod tests_discipline_d0;
+#[cfg(all(test, feature = "labo"))]
+mod tests_discipline_d1;
+#[cfg(all(test, feature = "labo"))]
+mod tests_discipline_d2;
+#[cfg(all(test, feature = "labo"))]
+mod tests_discipline_d3;
+#[cfg(all(test, feature = "labo"))]
+mod tests_discipline_d4;
+#[cfg(all(test, feature = "labo"))]
+mod tests_discipline_d7;
+#[cfg(all(test, feature = "labo"))]
+mod tests_discipline_d5;
+#[cfg(all(test, feature = "labo"))]
+mod tests_discipline_d6;
+#[cfg(all(test, feature = "labo"))]
+mod tests_discipline_d8;
+#[cfg(all(test, feature = "labo"))]
+mod tests_discipline_d9;
+#[cfg(all(test, feature = "labo"))]
+mod tests_discipline_d10;
+#[cfg(all(test, feature = "labo"))]
+mod tests_discipline_d13;
 #[cfg(all(test, feature = "labo"))]
 mod tests_notifications_n0a;
 #[cfg(all(test, feature = "labo"))]

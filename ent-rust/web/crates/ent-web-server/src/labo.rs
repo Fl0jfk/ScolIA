@@ -250,6 +250,16 @@ pub async fn preparer_classes(
     Ok(rapport)
 }
 
+/// Socle 34, lot S1 : l'ancienne bascule `PUT /sante/module` exige désormais l'avis favorable du DPO. Les recettes
+/// HTTP ouvrent N-1 avec une attestation fictive (ou reviennent en N-0) par la route de labo, réservée à
+/// `sante.module.gerer` et absente hors environnement non productif.
+pub async fn sante_niveau(client: &ApiClient, actif: bool) -> Result<bool, ApiError> {
+    let v = client
+        .post_json("/labo/sante/niveau", serde_json::json!({ "actif": actif }))
+        .await?;
+    Ok(v["actif"].as_bool().unwrap_or(false))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

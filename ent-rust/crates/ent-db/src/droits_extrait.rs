@@ -2376,6 +2376,11 @@ impl PgEnt {
             )
             .await?;
         }
+        // F-3 : la décision change ce que le DPO a relu ; son avis est retiré, il le redonne.
+        crate::droits_extrait_masquage::effacer_avis_dpo(
+            &mut tx, etab, demande, extrait, acteur, role,
+        )
+        .await?;
         let v = charger_extrait(&mut tx, etab, demande, extrait).await?;
         tx.commit().await?;
         Ok(v)
@@ -2453,7 +2458,11 @@ impl PgEnt {
         };
         let mut tx = TenantTx::begin(self.pool(), etab).await?;
         let v = charger_extrait(&mut tx, etab, demande, extrait).await?;
-        if !v.soumis_dpo || v.perime {
+        // F-2 : un extrait non soumis n'existe pas pour le DPO (même réponse qu'un extrait inconnu, comme F6).
+        if !v.soumis_dpo {
+            return Err(EntDbError::Domain(DomainError::NotFound));
+        }
+        if v.perime {
             return Err(EntDbError::Forbidden);
         }
         sqlx::query(

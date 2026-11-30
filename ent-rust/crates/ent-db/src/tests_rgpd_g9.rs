@@ -41,7 +41,8 @@ async fn repondre_tout_non(ent: &PgEnt, etab: Uuid, dir: Uuid) {
 }
 
 async fn module_sante(ent: &PgEnt, cast: &LaboCast, actif: bool) {
-    ent.definir_module_sante(cast.etablissement_id, cast.admin.user_id, "admin", actif)
+    // Socle 34, lot S1 : l'administrateur n'ouvre plus le module ; N-1 de labo (attestation fictive) ou retour en N-0.
+    ent.sante_niveau_labo(cast.etablissement_id, actif)
         .await
         .expect("module santé");
 }

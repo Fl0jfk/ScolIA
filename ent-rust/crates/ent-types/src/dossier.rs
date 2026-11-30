@@ -374,8 +374,6 @@ pub struct SectionsDto {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ResumeSectionsDto {
     pub notes: u32,
-    pub sanctions: u32,
-    pub incidents: u32,
     pub carnet: u32,
     pub documents: u32,
     pub options: u32,
