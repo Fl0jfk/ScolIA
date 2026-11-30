@@ -815,15 +815,7 @@ impl PgEnt {
                 return Err(EntDbError::Forbidden);
             }
             let p = self.infirmerie_repo().get_pai(etab, eleve_id).await?;
-            self.tracer_acces_sensible(
-                etab,
-                acteur,
-                role,
-                Some(eleve_id),
-                "consultation",
-                "pai_organisation",
-                "Consultation du PAI (vue d'organisation du chef d'établissement)",
-            )
+            self.tracer_acces_sante(etab, acteur, role, Some(eleve_id), "pai_organisation")
             .await?;
             p.map(|mut p| {
                 p.motif.clear();
@@ -922,15 +914,7 @@ impl PgEnt {
         if let Some(ens) = autorises {
             liste.retain(|p| ens.contains(&p.eleve_id));
         }
-        self.tracer_acces_sensible(
-            etab,
-            acteur,
-            role,
-            None,
-            "consultation",
-            "pai_a_reviser",
-            "Consultation de la liste des PAI à réviser",
-        )
+        self.tracer_acces_sante(etab, acteur, role, None, "pai_a_reviser")
         .await?;
         Ok(liste)
     }
@@ -1608,15 +1592,7 @@ impl PgEnt {
             for p in rows.iter_mut() {
                 self.ouvrir_passage(p)?;
             }
-            self.tracer_acces_sensible(
-                etab,
-                acteur,
-                role,
-                eleve_id,
-                "consultation",
-                "passages_infirmerie",
-                "Consultation des passages à l'infirmerie",
-            )
+            self.tracer_acces_sante(etab, acteur, role, eleve_id, "passages")
             .await?;
         } else {
             // Socle 34 S0 (SD-08) : `visible_famille` ne sert plus rien tant que le cabinet (S5) n'existe pas ; la
@@ -1658,18 +1634,35 @@ impl PgEnt {
         eleve_id: Uuid,
         maintenant: DateTime<Utc>,
     ) -> Result<FicheUrgence, EntDbError> {
+        self.fiche_urgence_interne(etab, acteur, role, eleve_id, maintenant, None).await
+    }
+
+    /// Fiche d'urgence. `urgence` (socle 34, lot S1, SAN-307) : ouverture en urgence par la vie scolaire, avec un motif
+    /// d'une liste fermée ; toujours **minimale**, pour tout élève de l'établissement, tracée en contexte « urgence » et
+    /// signalée au cercle de soins (jamais refusée au-delà du seuil : signalée).
+    pub(crate) async fn fiche_urgence_interne(
+        &self,
+        etab: Uuid,
+        acteur: Uuid,
+        role: &str,
+        eleve_id: Uuid,
+        maintenant: DateTime<Utc>,
+        urgence: Option<&'static str>,
+    ) -> Result<FicheUrgence, EntDbError> {
         self.exiger_module_sante(etab).await?;
         self.exiger_eleve_existe(etab, eleve_id).await?;
         // E6 : un élève protégé est introuvable d'un tiers (défense en profondeur, en plus de la couche HTTP).
         self.exiger_eleve_visible(etab, acteur, role, eleve_id).await?;
-        let complet = self
-            .est_personnel_sante(etab, acteur, role, Action::SanteLire, eleve_id)
-            .await?;
-        if !complet
-            && !self
-                .staff_eleve(etab, acteur, role, Action::SanteUrgenceLire, eleve_id)
-                .await?
-        {
+        let complet = urgence.is_none()
+            && self
+                .est_personnel_sante(etab, acteur, role, Action::SanteLire, eleve_id)
+                .await?;
+        let permis = if urgence.is_some() {
+            self.a_action_etablissement(etab, acteur, role, Action::SanteUrgenceOuvrir).await?
+        } else {
+            complet || self.staff_eleve(etab, acteur, role, Action::SanteUrgenceLire, eleve_id).await?
+        };
+        if !permis {
             return Err(EntDbError::Forbidden);
         }
         let mut tx = tenant(self.pool(), etab).await?;
@@ -1764,20 +1757,13 @@ impl PgEnt {
                 tel = f.urgence_tel;
             }
         }
-        self.tracer_acces_sensible(
-            etab,
-            acteur,
-            role,
-            Some(eleve_id),
-            "consultation",
-            "fiche_urgence",
-            if complet {
-                "Consultation de la fiche d'urgence (complète)"
-            } else {
-                "Consultation de la fiche d'urgence (minimale)"
-            },
-        )
-        .await?;
+        match urgence {
+            Some(motif) => self.tracer_acces_sante_urgence(etab, acteur, role, eleve_id, "fiche_urgence", motif).await?,
+            None => {
+                let categorie = if complet { "fiche_urgence_complete" } else { "fiche_urgence" };
+                self.tracer_acces_sante(etab, acteur, role, Some(eleve_id), categorie).await?
+            }
+        }
         let (trousse_ok, trousse_lieu) = trousse.unwrap_or((false, String::new()));
         Ok(FicheUrgence {
             eleve_id,

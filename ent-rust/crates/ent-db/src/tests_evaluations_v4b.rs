@@ -1459,13 +1459,8 @@ async fn v4b_ce84_deux_evaluations_simultanees_d_eleves_accompagnes_par_le_meme_
 // ───────────────────────── Correctifs de la contre-revue (S2 à S5) ─────────────────────────
 
 async fn fermer_module_sante(ent: &PgEnt, w: &W) {
-    sqlx::query(
-        "UPDATE ent_module_etablissement SET actif = false WHERE etablissement_id = $1 AND module = 'sante'",
-    )
-    .bind(w.etab)
-    .execute(ent.pool_verif())
-    .await
-    .unwrap();
+    // Socle 34, lot S1 : le module se ferme en revenant en N-0 (l'ancien booléen n'est plus lu).
+    ent.sante_niveau_labo(w.etab, false).await.unwrap();
 }
 
 /// S2, S2 bis (M1) : le module santé fermé APRÈS un partage ; l'AESH ne liste plus le sujet et n'obtient plus de lien,

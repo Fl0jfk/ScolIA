@@ -785,6 +785,10 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // du socle, décidée par Florian le 2026-11-30 (pas de production). Règle 38 : en fin de tableau, après 2273 ; sa
     // fonction porte son `search_path`. `MIGRATION_TAG` inchangé (3808).
     m!("2279_dis_d14_retrait_anciennes_tables"),
+    // Socle 34 santé, lot S1 (721, plage d'extension 720–721) : niveaux N-0 / N-1 / N-2 et attestations du DPO, journal de
+    // configuration, cercle de soins, journal des accès santé, accès rouverts par l'élève majeur. Règle 38 : en fin de
+    // tableau ; fonctions à `search_path` fixé. `MIGRATION_TAG` inchangé.
+    m!("721_sante_s1_niveaux_cercle"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un

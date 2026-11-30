@@ -155,20 +155,9 @@ impl PgEnt {
         // Le semis joue des gestes de santé / psychologie : le verrou « module santé » (D-02,
         // audit n° 1) est levé le temps du semis, puis l'établissement revient à l'état par
         // défaut (désactivé) — ce que les tests de refus par défaut supposent.
-        let regler = |actif: bool| async move {
-            sqlx::query(
-                "INSERT INTO ent_module_etablissement (etablissement_id, module, actif)
-                 VALUES ($1, 'sante', $2)
-                 ON CONFLICT (etablissement_id, module) DO UPDATE SET actif = EXCLUDED.actif",
-            )
-            .bind(etab)
-            .bind(actif)
-            .execute(self.pool())
-            .await
-        };
-        regler(true).await?;
+        self.sante_niveau_labo(etab, true).await?;
         let r = self.seed_labo_cast_etab(etab, jour).await;
-        regler(false).await?;
+        self.sante_niveau_labo(etab, false).await?;
         r
     }
 

@@ -79,7 +79,7 @@ fn d02_les_routes_psy_sont_sous_le_verrou_module_sante() {
         let psy_id = *m.b.user_ids.get(&Psy).expect("psy B");
         let etab = m.b.objets.etab;
         let off = m
-            .appel("PUT", "/sante/module", Some(&tok), Some(&json!({"actif": false})))
+            .appel("POST", "/labo/sante/niveau", Some(&tok), Some(&json!({"actif": false})))
             .await;
         assert!(off.est_succes(), "désactivation : {}", off.texte);
 
@@ -114,7 +114,7 @@ fn d02_les_routes_psy_sont_sous_le_verrou_module_sante() {
 
         // Réactivé : le psychologue retrouve l'accès (le verrou ne casse pas le cas normal).
         let on = m
-            .appel("PUT", "/sante/module", Some(&tok), Some(&json!({"actif": true})))
+            .appel("POST", "/labo/sante/niveau", Some(&tok), Some(&json!({"actif": true})))
             .await;
         assert!(on.est_succes(), "{}", on.texte);
         let r = m.appel("GET", "/psy/entretiens", Some(&psy), None).await;

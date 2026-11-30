@@ -58,6 +58,40 @@ async fn lever_refus(ent: &PgEnt, nom: &str) {
         .expect("drop fn");
 }
 
+/// Socle 34 S1 (R-S8) : les lectures de santé sont tracées dans `ent_san_acces`. Même refus, sur ce journal-là.
+async fn refuser_trace_sante(ent: &PgEnt, etab: Uuid, categorie: &str) -> String {
+    let nom = format!("g0_refus_{}", Uuid::new_v4().simple());
+    sqlx::query(&format!(
+        "CREATE FUNCTION {nom}_fn() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'trace refusée (test G0)'; END; $$ LANGUAGE plpgsql"
+    ))
+    .execute(ent.pool())
+    .await
+    .expect("fonction");
+    sqlx::query(&format!(
+        "CREATE TRIGGER {nom} BEFORE INSERT ON ent_san_acces FOR EACH ROW \
+         WHEN (NEW.etablissement_id = '{etab}'::uuid AND NEW.categorie = '{categorie}') EXECUTE FUNCTION {nom}_fn()"
+    ))
+    .execute(ent.pool())
+    .await
+    .expect("déclencheur");
+    nom
+}
+
+async fn lever_refus_sante(ent: &PgEnt, nom: &str) {
+    sqlx::query(&format!("DROP TRIGGER {nom} ON ent_san_acces")).execute(ent.pool()).await.expect("drop trigger");
+    sqlx::query(&format!("DROP FUNCTION {nom}_fn()")).execute(ent.pool()).await.expect("drop fn");
+}
+
+async fn compter_sante(ent: &PgEnt, etab: Uuid, categorie: &str) -> i64 {
+    sqlx::query("SELECT count(*) AS n FROM ent_san_acces WHERE etablissement_id = $1 AND categorie = $2")
+        .bind(etab)
+        .bind(categorie)
+        .fetch_one(ent.pool())
+        .await
+        .expect("compte santé")
+        .get::<i64, _>("n")
+}
+
 #[tokio::test]
 async fn truncate_du_journal_est_refuse() {
     let Some(ent) = base().await else { return };
@@ -165,18 +199,18 @@ async fn lecture_pai_non_servie_si_la_trace_echoue() {
         .await
         .expect("user");
     // Trace en échec : la lecture sensible n'est pas servie.
-    let nom = refuser_journal(&ent, etab, "pai").await;
+    let nom = refuser_trace_sante(&ent, etab, "pai").await;
     let refus = ent
         .get_pai_for_actor(etab, user.id, "infirmerie", eleve.id)
         .await;
     let refus_fiche = {
-        // La fiche de santé suit la même règle (action « fiche_sante »).
-        lever_refus(&ent, &nom).await;
-        let nom2 = refuser_journal(&ent, etab, "fiche_sante").await;
+        // La fiche de santé suit la même règle (catégorie « fiche »).
+        lever_refus_sante(&ent, &nom).await;
+        let nom2 = refuser_trace_sante(&ent, etab, "fiche").await;
         let r = ent
             .get_fiche_sante_for_actor(etab, user.id, "infirmerie", eleve.id)
             .await;
-        lever_refus(&ent, &nom2).await;
+        lever_refus_sante(&ent, &nom2).await;
         r
     };
     assert!(
@@ -187,10 +221,10 @@ async fn lecture_pai_non_servie_si_la_trace_echoue() {
         refus_fiche.is_err(),
         "lecture de la fiche de santé servie malgré l'échec de la trace"
     );
-    assert_eq!(compter(&ent, etab, "pai").await, 0);
+    assert_eq!(compter_sante(&ent, etab, "pai").await, 0);
     // Une fois la panne levée, la lecture réussit et laisse sa trace.
     ent.get_pai_for_actor(etab, user.id, "infirmerie", eleve.id)
         .await
         .expect("pai");
-    assert_eq!(compter(&ent, etab, "pai").await, 1);
+    assert_eq!(compter_sante(&ent, etab, "pai").await, 1);
 }

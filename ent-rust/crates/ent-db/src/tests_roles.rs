@@ -319,9 +319,8 @@ async fn r2_infirmiere_vacataire_cantonnee_a_une_classe() {
     assert!(matches!(r, Err(EntDbError::Forbidden)), "{r:?}");
     // La consultation autorisée est tracée (acteur réel).
     let (n,): (i64,) = sqlx::query_as(
-        "SELECT count(*) FROM ent_journal_modif
-          WHERE etablissement_id = $1 AND actor_user_id = $2
-            AND domaine = 'consultation' AND action = 'fiche_sante'",
+        "SELECT count(*) FROM ent_san_acces
+          WHERE etablissement_id = $1 AND lecteur_id = $2 AND categorie = 'fiche'",
     )
     .bind(etab)
     .bind(vac.0)

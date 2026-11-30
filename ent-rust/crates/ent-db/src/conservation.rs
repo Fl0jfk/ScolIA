@@ -370,6 +370,9 @@ pub fn categorie_de_table(t: &ClasseTable) -> &'static str {
         }
         "structure_scolaire" if t.donnees_personnelles => "scol.dossier",
         "mise_en_service" if t.donnees_personnelles => "mes.reprise",
+        // Socle 34 S1 : avis du DPO, cercle de soins et journal de configuration du module santé (sans contenu de
+        // santé) relèvent de la gouvernance RGPD, pas du dossier de santé.
+        "sante" if t.donnees_personnelles => "rgpd.gouvernance",
         _ => "tech.parametrage",
     }
 }

@@ -903,18 +903,18 @@ async fn fiche_d_urgence_niveaux_droits_et_journal() {
 
     // Journal de consultation : un enregistrement par accès, avec l'acteur réel.
     let (n_compl, n_min): (i64, i64) = (
-        sqlx::query_scalar("SELECT count(*) FROM ent_journal_modif WHERE etablissement_id = $1 AND eleve_id = $2 AND action = 'fiche_urgence' AND actor_user_id = $3 AND libelle LIKE '%complète%'")
+        sqlx::query_scalar("SELECT count(*) FROM ent_san_acces WHERE etablissement_id = $1 AND eleve_id = $2 AND categorie = 'fiche_urgence_complete' AND lecteur_id = $3")
             .bind(etab).bind(lea).bind(i).fetch_one(ent.pool_verif()).await.unwrap(),
-        sqlx::query_scalar("SELECT count(*) FROM ent_journal_modif WHERE etablissement_id = $1 AND eleve_id = $2 AND action = 'fiche_urgence' AND actor_user_id = $3 AND libelle LIKE '%minimale%'")
+        sqlx::query_scalar("SELECT count(*) FROM ent_san_acces WHERE etablissement_id = $1 AND eleve_id = $2 AND categorie = 'fiche_urgence' AND lecteur_id = $3")
             .bind(etab).bind(lea).bind(pr).fetch_one(ent.pool_verif()).await.unwrap(),
     );
     assert_eq!((n_compl, n_min), (1, 1));
     // Lecture du PAI et des passages journalisée aussi.
     ent.pai_complet_for_actor(etab, i, ri, lea).await.unwrap();
     ent.passages_sante_for_actor(etab, i, ri, Some(lea), None).await.unwrap();
-    for action in ["pai", "passages_infirmerie"] {
+    for action in ["pai", "passages"] {
         let n: i64 = sqlx::query_scalar(
-            "SELECT count(*) FROM ent_journal_modif WHERE etablissement_id = $1 AND action = $2 AND actor_user_id = $3",
+            "SELECT count(*) FROM ent_san_acces WHERE etablissement_id = $1 AND categorie = $2 AND lecteur_id = $3",
         )
         .bind(etab)
         .bind(action)

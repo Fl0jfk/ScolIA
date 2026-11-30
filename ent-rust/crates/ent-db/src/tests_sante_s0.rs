@@ -181,7 +181,7 @@ async fn s0_aucun_profil_non_soignant_ne_lit_la_sante() {
     assert!(ent.signer_pai_for_actor(etab, i, ri, lea, "chef_etablissement", Some("Infirmière")).await.is_err());
     // La vue d'organisation est tracée.
     let n: i64 = sqlx::query_scalar(
-        "SELECT count(*) FROM ent_journal_modif WHERE etablissement_id = $1 AND eleve_id = $2 AND action = 'pai_organisation'",
+        "SELECT count(*) FROM ent_san_acces WHERE etablissement_id = $1 AND eleve_id = $2 AND categorie = 'pai_organisation'",
     )
     .bind(etab)
     .bind(lea)
@@ -504,11 +504,7 @@ async fn s0_dispenses_et_dispositifs_masques_hors_cercle_de_soins() {
     ] {
         assert!(dossier(u, r).await.unwrap_or_default().is_empty(), "{r} lit les dispositifs du dossier");
     }
-    sqlx::query("UPDATE ent_module_etablissement SET actif = false WHERE etablissement_id = $1 AND module = 'sante'")
-        .bind(etab)
-        .execute(ent.pool_verif())
-        .await
-        .unwrap();
+    ent.sante_niveau_labo(etab, false).await.unwrap();
     assert!(dossier(d, rd).await.unwrap_or_default().is_empty(), "module inactif : aucun dispositif");
     assert!(ent.resume_fiche_sante_pdf_for_actor(etab, i, ri, lea).await.is_err(), "module inactif : pas de résumé PDF");
     ent.activer_module_sante_test(etab).await;
@@ -588,11 +584,11 @@ async fn s0_contre_revue_avis_brique_dispenses_et_traces_sante() {
 
     // M3 : la consultation du PAI par l'infirmière est tracée, mais la trace ne se lit pas hors du cercle de soins
     // (elle révélerait que l'élève a un PAI) : ni journal de l'élève, ni journal par domaine, ni journal de consultation.
+    // Depuis S1, la trace vit dans le journal des accès de la brique santé (`ent_san_acces`).
     ent.enregistrer_pai_for_actor(ri, pai(&cast, lea), None).await.unwrap();
     ent.get_pai_for_actor(etab, i, ri, lea).await.unwrap();
     let n: i64 = sqlx::query_scalar(
-        "SELECT count(*) FROM ent_journal_modif
-          WHERE etablissement_id = $1 AND eleve_id = $2 AND domaine = 'consultation' AND action = 'pai'",
+        "SELECT count(*) FROM ent_san_acces WHERE etablissement_id = $1 AND eleve_id = $2 AND categorie = 'pai'",
     )
     .bind(etab)
     .bind(lea)

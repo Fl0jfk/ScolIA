@@ -111,6 +111,7 @@ pub mod documents_signature_signer;
 mod tests_mobile_mb0;
 mod evaluations_conseil;
 pub mod module_sante;
+pub mod sante_s1;
 #[cfg(all(test, feature = "labo"))]
 mod tests_evaluations;
 #[cfg(all(test, feature = "labo"))]
@@ -893,6 +894,8 @@ mod tests_sante;
 mod tests_sante_s0;
 #[cfg(all(test, feature = "labo"))]
 mod tests_inclusion_in0;
+#[cfg(all(test, feature = "labo"))]
+mod tests_sante_s1;
 #[cfg(all(test, feature = "labo"))]
 mod tests_eleve_socle;
 #[cfg(all(test, feature = "labo"))]

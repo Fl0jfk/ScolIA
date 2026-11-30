@@ -603,8 +603,8 @@ async fn preparer_pai_et_modalite(base: &str, l: &Labo, harry: Uuid) {
     let direction = personnel(base, l, "direction").await;
     let infirmiere = personnel(base, l, "infirmerie").await;
     let secretariat = personnel(base, l, "administratif").await;
-    direction
-        .definir_module_sante(true)
+    // Socle 34, lot S1 : N-1 de labo (attestation fictive du DPO).
+    labo::sante_niveau(&direction, true)
         .await
         .expect("module santé");
     let debut = ent_db::jour_paris() - chrono::Duration::days(30);

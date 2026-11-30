@@ -509,7 +509,6 @@ async fn m5_les_proteges_sont_ecartes_avant_la_limite() {
 async fn m6_sans_module_sante_aucune_pastille_ni_tuile_de_sante() {
     let Some((ent, cast)) = labo().await else { return };
     let etab = cast.etablissement_id;
-    let (admin, radmin) = user(&cast, Role::Admin);
     let (dir, rdir) = user(&cast, Role::Direction);
     ent.activer_module_sante_test(etab).await;
     let e = eleve(&ent, etab, "Sante").await;
@@ -536,7 +535,7 @@ async fn m6_sans_module_sante_aucune_pastille_ni_tuile_de_sante() {
     let s = ent.synthese_eleve_pour_acteur(Role::Infirmerie.as_str(), etab, cast.infirmieres[0].user_id, e.id).await.unwrap();
     assert!(s.pastilles.iter().any(|p| p.code == "pai_actif"), "contrôle positif : module actif");
     // Module désactivé : plus de pastille de santé ni de tuile santé ouverte, pour personne.
-    ent.definir_module_sante(etab, admin, radmin, false).await.unwrap();
+    ent.sante_niveau_labo(etab, false).await.unwrap(); // S1 : l'administrateur ne bascule plus le module
     let s = ent.synthese_eleve_pour_acteur(Role::Infirmerie.as_str(), etab, cast.infirmieres[0].user_id, e.id).await.unwrap();
     let sante = s.tuiles.iter().find(|t| t.domaine == "sante").unwrap();
     assert!(!matches!(sante.etat, crate::eleve_indicateurs::EtatTuile::Visible), "tuile santé fermée");
@@ -546,7 +545,7 @@ async fn m6_sans_module_sante_aucune_pastille_ni_tuile_de_sante() {
     // La liste par pastille PAI est fermée aussi.
     let l = ent.eleves_par_pastille_pour_acteur(Role::Infirmerie.as_str(), etab, cast.infirmieres[0].user_id, "pai_actif", 100).await;
     assert!(l.is_err() || l.unwrap().is_empty());
-    ent.definir_module_sante(etab, admin, radmin, true).await.unwrap();
+    ent.sante_niveau_labo(etab, true).await.unwrap(); // S1 : l'administrateur ne bascule plus le module
 }
 
 // ───────────────────────────── E4 : alerte alignée ─────────────────────────────

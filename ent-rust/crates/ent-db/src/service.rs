@@ -4328,15 +4328,7 @@ Ce dernier lien reste valable {} h après cette date. Une connexion réussie par
         let r = self
             .get_fiche_sante_for_actor_sans_trace(etablissement_id, actor_user_id, role, eleve_id)
             .await?;
-        self.tracer_acces_sensible(
-            etablissement_id,
-            actor_user_id,
-            role,
-            Some(eleve_id),
-            "consultation",
-            "fiche_sante",
-            "Consultation de la fiche santé",
-        )
+        self.tracer_acces_sante(etablissement_id, actor_user_id, role, Some(eleve_id), "fiche")
         .await?;
         Ok(r)
     }
@@ -4351,15 +4343,7 @@ Ce dernier lien reste valable {} h après cette date. Une connexion réussie par
         let r = self
             .get_pai_for_actor_sans_trace(etablissement_id, actor_user_id, role, eleve_id)
             .await?;
-        self.tracer_acces_sensible(
-            etablissement_id,
-            actor_user_id,
-            role,
-            Some(eleve_id),
-            "consultation",
-            "pai",
-            "Consultation du PAI",
-        )
+        self.tracer_acces_sante(etablissement_id, actor_user_id, role, Some(eleve_id), "pai")
         .await?;
         Ok(r)
     }
@@ -4379,15 +4363,7 @@ Ce dernier lien reste valable {} h après cette date. Une connexion réussie par
                 piece_id,
             )
             .await?;
-        self.tracer_acces_sensible(
-            etablissement_id,
-            actor_user_id,
-            role,
-            Some(piece.eleve_id),
-            "consultation",
-            "pai_piece",
-            "Téléchargement d'une pièce du PAI",
-        )
+        self.tracer_acces_sante(etablissement_id, actor_user_id, role, Some(piece.eleve_id), "pai_piece")
         .await?;
         Ok(piece)
     }
@@ -4409,15 +4385,7 @@ Ce dernier lien reste valable {} h après cette date. Une connexion réussie par
                 jour,
             )
             .await?;
-        self.tracer_acces_sensible(
-            etablissement_id,
-            actor_user_id,
-            role,
-            eleve_id,
-            "consultation",
-            "passages_infirmerie",
-            "Consultation des passages à l'infirmerie",
-        )
+        self.tracer_acces_sante(etablissement_id, actor_user_id, role, eleve_id, "passages")
         .await?;
         Ok(r)
     }
@@ -16058,15 +16026,7 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
                 actor_user_id: Some(actor_user_id.to_string()),
             })
             .await?;
-        self.tracer_acces_sensible(
-            etablissement_id,
-            actor_user_id,
-            role,
-            Some(eleve_id),
-            "consultation",
-            "fiche_sante_pdf",
-            "Téléchargement du résumé de la fiche santé",
-        )
+        self.tracer_acces_sante(etablissement_id, actor_user_id, role, Some(eleve_id), "fiche_pdf")
         .await?;
         Ok(bytes)
     }
@@ -18528,15 +18488,7 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
             &piece.nom,
             &piece.mime_type,
         )?;
-        self.tracer_acces_sensible(
-            etablissement_id,
-            actor_user_id,
-            role,
-            Some(piece.eleve_id),
-            "consultation",
-            "lien_pai_piece",
-            "Lien court vers une pièce du PAI",
-        )
+        self.tracer_acces_sante(etablissement_id, actor_user_id, role, Some(piece.eleve_id), "pai_piece")
         .await?;
         Ok(lien)
     }
