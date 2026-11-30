@@ -75,6 +75,7 @@ Les routes sont ajoutées à `routes_src.rs` (78 sources), donc à l'inventaire 
 6. **Réglage** : changer la position exige que le jeu de règles de l'année existe déjà. Le service ne crée pas de règles par défaut à la place de la direction. Le changement passe par le déclencheur de 461 (version +1, `modifie_par`, ligne d'historique) ; l'historique de 461 n'a pas de colonne pour la position, qui n'y apparaît donc pas.
 7. **« Ce qui a changé »** compare la période à la précédente (le dernier conseil se tient sur la période précédente). Il rappelle les appréciations générale et de vie scolaire **validées** de cette période, jamais un brouillon.
 8. **Ordre des élèves** : par nom, jamais par nombre de règles (aucun classement). EVA-209 (« élèves à discuter ») est couvert par la vue de classe : la liste est motivée par ses faits.
+9. **Évaluations comptées** (contre-revue M1) : la direction calcule sur toutes les évaluations ouvertes ; le professeur principal et le CPE référent sur les seules évaluations **publiées** (le PP ne voit pas les notes détaillées des autres professeurs avant publication, S-119). La vue de classe et « ce qui a changé » suivent cette règle.
 
 ## Ce qui n'est pas fait (reste à faire)
 
@@ -98,6 +99,20 @@ Les routes sont ajoutées à `routes_src.rs` (78 sources), donc à l'inventaire 
   - CPE référent d'un niveau refusé sur la classe de ce niveau d'une année passée ;
   - « ce qui a changé » distingue deux matières de même libellé.
 - `ent-api` : séparation (9 points d'entrée, 403 pour la famille et l'élève) ; inventaire des routes.
+
+## Contre-revue (2026-11-28) : constats et sort
+
+Contre-revue : `revues/21_V11_ALERTES_PRECOCES_CONTRE_REVUE.md` (dossier partagé du projet). Correctifs : commit `678bebeb7`,
+puis M1 (vérification des correctifs, 2026-11-30). Tests : `ent-db/src/tests_evaluations_v11.rs`.
+
+| Constat | Sort |
+|---|---|
+| E1 — PP reconnu sans date ni année : un ancien PP lisait et posait des suites | **Corrigé** (C1, C2) : service ouvert ou clos qui couvre le jour, classe de l'année du jour ; suites bornées à l'année de la période. Tests `v11_ancien_pp_de_l_an_dernier_refuse_et_suites_bornees_a_l_annee`, `v11_cpe_referent_d_un_niveau_refuse_sur_une_annee_passee` |
+| M1 — moyennes du PP et du CPE avec les notes non publiées des autres professeurs | **Corrigé, défaut prudent (D-069)** : PP et CPE référent sur les évaluations publiées, direction sur tout (décision 9). Test `v11_m1_le_pp_ne_compte_pas_les_notes_non_publiees` ; les évaluations du scénario commun sont désormais publiées |
+| M2 — CE-70 : tout aménagement actif neutralise les absences | **Décision à prendre** (codes d'aménagement qui relèvent de la présence, portée, lecture à la date de l'évaluation) ; non traité |
+| M3 — « moyenne du cours » de la vue professeur différente de la grille (sous-matières, résultats externes comptés) | **Non traité** : correctif non court (reprendre les entrées et les coefficients de la grille, ou une fonction partagée avec V3) |
+| F2, F3 | Corrigés (C4 : seule une erreur de calcul devient un avertissement ; C5 : « ce qui a changé » par matière). Test `v11_ce_qui_a_change_distingue_deux_matieres_de_meme_libelle` |
+| F1 et autres faibles | Non traités |
 
 ## Compteurs (règle 28)
 
