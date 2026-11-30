@@ -252,6 +252,10 @@ pub const VIGILANCE_ALERTE: &str = "discipline.vigilance_alerte";
 pub const VIGILANCE_ALERTE_CLOSE: &str = "discipline.vigilance_alerte_close";
 /// Signalement externe tracé (Faits établissement, procureur…) : ScolIA n'envoie rien.
 pub const SIGNALEMENT_EXTERNE: &str = "discipline.signalement_externe";
+/// Lot D13 : sanction prononcée hors ScolIA, enregistrée (DIS-274) ; aucun courrier.
+pub const SANCTION_ENREGISTREE: &str = "discipline.sanction_enregistree";
+/// Reprise de l'ancienne génération exécutée (comptes seulement).
+pub const REPRISE_EXECUTEE: &str = "discipline.reprise_executee";
 
 /// Événements de l'ancienne génération S2-4 (`vs.*`), désormais consommés par la chronologie (DV-21).
 pub mod vs {
@@ -335,7 +339,7 @@ mod tests {
                   COMMISSION_CAS_EXAMINE, COMMISSION_TENUE, ANCIEN_DOSSIER_REQUALIFIE,
                   SITUATION_SIGNALEE, SITUATION_OUVERTE, SITUATION_ETAPE, SITUATION_FAITS_ETABLIS, ELOIGNEMENT_POSE,
                   ELOIGNEMENT_LEVE, PROTECTION_POSEE, SITUATION_TRANSMISE, SITUATION_CLOSE, VIGILANCE_ALERTE,
-                  VIGILANCE_ALERTE_CLOSE, SIGNALEMENT_EXTERNE] {
+                  VIGILANCE_ALERTE_CLOSE, SIGNALEMENT_EXTERNE, SANCTION_ENREGISTREE, REPRISE_EXECUTEE] {
             assert_eq!(titre_chronologie(t), None, "{t}");
         }
         assert!(titre_chronologie(SANCTION_REFORMEE).is_some());

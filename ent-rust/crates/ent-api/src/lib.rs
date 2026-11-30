@@ -83,6 +83,7 @@ mod discipline_d5;
 mod discipline_d8;
 mod discipline_d9;
 mod discipline_d10;
+mod discipline_d13;
 mod espaces;
 mod assiduite_tableau;
 mod assiduite_verification;

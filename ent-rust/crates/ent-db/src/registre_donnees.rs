@@ -649,6 +649,7 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_dis_rapport_demande", "vie_scolaire", Portee::Etablissement).perso(),
     t("ent_dis_recours", "vie_scolaire", Portee::Etablissement).perso(),
     t("ent_dis_remise_eleve", "vie_scolaire", Portee::Etablissement).perso(),
+    t("ent_dis_reprise_correspondance", "vie_scolaire", Portee::Etablissement).perso(),
     t("ent_dis_responsabilisation", "vie_scolaire", Portee::Etablissement).perso(),
     t("ent_dis_responsabilisation_heure", "vie_scolaire", Portee::Etablissement).perso(),
     t("ent_dis_retenue_affectation", "vie_scolaire", Portee::Etablissement).perso(),

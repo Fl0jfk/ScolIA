@@ -206,6 +206,9 @@ pub enum Action {
     /// d'administration, indicateurs sous secret statistique, bilan des situations de harcèlement) et signalements
     /// externes tracés (« Faits établissement », RG-17 ; DIS-259, DIS-264, DIS-286). Direction.
     DisciplinePilotageLire,
+    /// Socle 13, lot D13 : conduire la reprise de l'ancienne génération (incidents, punitions, sanctions, procédures)
+    /// et lire son rapport ; requalifier une sanction reprise exige en plus le profil direction (§26).
+    DisciplineRepriseConduire,
     /// Consulter le journal d'audit de l'établissement (dont les consultations sensibles).
     AuditLire,
     // ── R2 (D-017) : domaines de gestion — actions d'établissement entier ──
@@ -759,7 +762,7 @@ pub enum Portee {
 }
 
 impl Action {
-    pub const TOUTES: [Action; 307] = [
+    pub const TOUTES: [Action; 308] = [
         Action::NotesLire,
         Action::NotesSaisir,
         Action::CompetencesEvaluer,
@@ -1099,6 +1102,7 @@ impl Action {
         // Socle 13, lot D9 (harcèlement).
         Action::DisciplineHarcelementGerer,
         Action::DisciplinePilotageLire,
+        Action::DisciplineRepriseConduire,
     ];
 
     pub fn code(self) -> &'static str {
@@ -1187,6 +1191,7 @@ impl Action {
             Self::DisciplineSuiviGerer => "discipline.suivi.gerer",
             Self::DisciplineHarcelementGerer => "discipline.harcelement.gerer",
             Self::DisciplinePilotageLire => "discipline.pilotage.lire",
+            Self::DisciplineRepriseConduire => "discipline.reprise.conduire",
             Self::AuditLire => "audit.lire",
             Self::FacturationGerer => "facturation.gerer",
             Self::FacturationLire => "facturation.lire",
@@ -1500,6 +1505,7 @@ impl Action {
             Self::DisciplineSuiviGerer => "Suivis éducatifs et mesures éducatives (ouvrir, équipe, entrées, bilan)",
             Self::DisciplineHarcelementGerer => "Situations de harcèlement : ouvrir, référents, étapes, éloignements, transmissions",
             Self::DisciplinePilotageLire => "Pilotage de la discipline sans nom (registre, bilan au CA, indicateurs) et signalements externes",
+            Self::DisciplineRepriseConduire => "Reprendre l'ancienne génération de la discipline et requalifier les sanctions reprises",
             Self::AuditLire => "Consulter le journal d'audit et des consultations sensibles",
             Self::FacturationGerer => "Facturation : créer, émettre, encaisser",
             Self::FacturationLire => "Facturation : consulter sans émettre",
@@ -1795,7 +1801,8 @@ impl Action {
             | Self::DisciplineRecoursGerer
             | Self::DisciplineSuiviGerer
             | Self::DisciplineHarcelementGerer
-            | Self::DisciplinePilotageLire => {
+            | Self::DisciplinePilotageLire
+            | Self::DisciplineRepriseConduire => {
                 &[Portee::Etablissement]
             }
             Self::RolesGerer
@@ -2454,6 +2461,8 @@ pub fn modele_par_defaut(role: Role) -> Vec<(Action, Portee)> {
         d.push(etab(DisciplineHarcelementGerer));
         // Lot D10 : le pilotage sans nom et les signalements externes relèvent de la direction.
         d.push(etab(DisciplinePilotageLire));
+        // Lot D13 : la reprise de l'ancienne génération relève de l'administration et de la direction.
+        d.push(etab(DisciplineRepriseConduire));
     }
     if role.can_declarer_incident() {
         d.push(etab(IncidentsDeclarer));
@@ -4530,8 +4539,9 @@ mod f1_droits_fins {
         // `cahier.exporter`) sont ajoutés après eux.
         // Socle 13, lot D0 : deux droits de la discipline ajoutés en fin de catalogue après eux ; puis cinq du lot D1,
         // puis un du lot D2.
-        // puis trois du lot D3, puis deux du lot D4, puis trois du lot D7, puis deux du lot D5, puis un du lot D8, puis un du lot D9, puis un du lot D10.
-        let fin = Action::TOUTES.len() - 19;
+        // puis trois du lot D3, puis deux du lot D4, puis trois du lot D7, puis deux du lot D5, puis un du lot D8, puis un du lot D9, puis un du lot D10, puis un du lot D13.
+        let fin = Action::TOUTES.len() - 20;
+        assert_eq!(Action::TOUTES[fin + 19], Action::DisciplineRepriseConduire);
         assert_eq!(Action::TOUTES[fin + 18], Action::DisciplinePilotageLire);
         assert_eq!(Action::TOUTES[fin + 17], Action::DisciplineHarcelementGerer);
         assert_eq!(Action::TOUTES[fin + 16], Action::DisciplineSuiviGerer);

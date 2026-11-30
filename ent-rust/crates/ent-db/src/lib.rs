@@ -40,6 +40,7 @@ pub mod discipline_d6;
 pub mod discipline_d8;
 pub mod discipline_d9;
 pub mod discipline_d10;
+pub mod discipline_d13;
 mod vie_scolaire;
 pub mod portail;
 pub mod portail_modes;
@@ -716,6 +717,8 @@ mod tests_discipline_d8;
 mod tests_discipline_d9;
 #[cfg(all(test, feature = "labo"))]
 mod tests_discipline_d10;
+#[cfg(all(test, feature = "labo"))]
+mod tests_discipline_d13;
 #[cfg(all(test, feature = "labo"))]
 mod tests_notifications_n0a;
 #[cfg(all(test, feature = "labo"))]

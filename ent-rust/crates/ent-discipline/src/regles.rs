@@ -196,6 +196,9 @@ pub enum Refus {
     AlerteClose,
     SuiviEleveTropLong,
     SuiviEleveDejaEnCours,
+    // Lot D13
+    SanctionDejaEffacee,
+    RepriseDejaTraitee,
 }
 
 impl Refus {
@@ -353,6 +356,8 @@ impl Refus {
             Self::AlerteClose => "cette alerte est close",
             Self::SuiviEleveTropLong => "on suit un élève 90 jours au plus",
             Self::SuiviEleveDejaEnCours => "vous suivez déjà cet élève",
+            Self::SanctionDejaEffacee => "cette sanction est déjà effacée (R511-13 IV) : rien à enregistrer",
+            Self::RepriseDejaTraitee => "cette ligne de l'ancienne génération est déjà traitée",
         }
     }
 }

@@ -21,6 +21,7 @@ pub mod projections;
 pub mod procedures;
 pub mod punitions;
 pub mod regles;
+pub mod reprise;
 pub mod vigilance;
 pub mod vocab;
 
@@ -45,4 +46,5 @@ pub use vocab::{
     LienSituation, NatureSituation, PorteeEloignement, RoleSituation, SourceSignalement, TypeProtection,
     ClotureAlerte, DestinataireExterne, EtatAlerteVigilance, IndicateurVigilance, ObjetSignalementExterne,
     SensibiliteVigilance,
+    AutoriteExterne, RaisonReprise, StatutReprise,
 };
