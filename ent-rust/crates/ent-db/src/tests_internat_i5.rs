@@ -16,6 +16,7 @@
 //! | INT-127, INT-215 (fiche de nuit, santé non gérée, interdits sans motif) | `fiche_nuit_*` |
 //! | Gardes SQL (ajout seul, TRUNCATE) | `gardes_sql_exercices` |
 //! | Contre-revue : E1 (troncature dite), M1 (deux bâtiments, écart signé), M2 (protégé masqué sur le papier), M3 (interdiction du lendemain), M7 (sans chambre) | `c1_*`, `c2_*`, `c3_*`, `c4_*`, `c7_*` |
+//! | Contre-revue : E2 (présent puis parti, retiré revenu) | `e2_*` |
 
 use super::tests_internat_i2::{
     alea, banc, classes_des_deux_zones, eleve_fixe, est_interdit, heberger, nuit_dst, refus_de,
@@ -1173,4 +1174,56 @@ async fn c7_sans_chambre_garde_au_filtre_de_batiment() {
         .await
         .unwrap();
     assert_eq!((x.attendus, x.ecart), (Some(6), Some(0)));
+}
+
+/// Contre-revue E2 : un élève pointé « présent » puis retiré dans la nuit (retrait « santé » posé à 23 h 05 après un
+/// pointage de 20 h 51, départ aux urgences) n'est plus « présent » : il est couvert, sur la liste et au port PPMS. Un
+/// élève retiré dès le début de soirée puis vu dans les murs (« non attendu, présent ») reste présent (retiré revenu).
+#[tokio::test]
+async fn e2_present_puis_parti_couvert_et_retire_revenu_present() {
+    let Some(b) = banc().await else { return };
+    // a[1] retiré à 20 h 45, puis vu au rassemblement de 20 h 50.
+    retirer(&b, b.a[1], "sante").await;
+    rassemblement(
+        &b,
+        &[(b.a[0], "present"), (b.a[1], "non_attendu_present")],
+        5,
+    )
+    .await;
+    // a[0] part aux urgences : retrait posé à 23 h 05, sans nouveau pointage.
+    b.ent
+        .poser_retrait_a(
+            b.etab,
+            b.cpe,
+            CPE,
+            &RetraitSaisieDto {
+                eleve_id: b.a[0],
+                du_nuit: nuit_dst(),
+                au_nuit: nuit_dst(),
+                motif_code: "sante".into(),
+            },
+            soir(140),
+        )
+        .await
+        .unwrap();
+    let p = b
+        .ent
+        .presents_nuit_a(b.etab, b.cpe, CPE, None, soir(150))
+        .await
+        .unwrap();
+    assert_eq!(
+        ligne(&p, b.a[0]).etat,
+        "couvert",
+        "parti après son dernier pointage : on ne le cherche pas dans sa chambre"
+    );
+    assert_eq!(ligne(&p, b.a[1]).etat, "present", "retiré revenu");
+    let zones = b
+        .ent
+        .presents_par_zone_ppms_a(b.etab, soir(150))
+        .await
+        .unwrap();
+    assert!(zones
+        .iter()
+        .all(|z| !z.presents.contains(&b.a[0]) && !z.a_chercher.contains(&b.a[0])));
+    assert!(zones.iter().any(|z| z.presents.contains(&b.a[1])));
 }

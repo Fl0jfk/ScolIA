@@ -143,6 +143,7 @@ type LignePresentTuple = (
     Option<String>,
     Option<String>,
     Option<DateTime<Utc>>,
+    Option<DateTime<Utc>>,
 );
 
 /// Attendu de la nuit et dernier fait de présence de chaque élève (tous appels de la nuit), rangés par bâtiment, zone,
@@ -157,7 +158,7 @@ async fn lignes_presents_tx(
 ) -> Result<Vec<LignePresent>, EntDbError> {
     let rows: Vec<LignePresentTuple> = sqlx::query_as(
         "SELECT a.eleve_id, e.nom, e.prenom, c.code, l.numero, a.statut, a.motif_code, \
-                z.id, z.libelle, bt.id, bt.libelle, f.marque, f.a \
+                z.id, z.libelle, bt.id, bt.libelle, f.marque, f.a, dep.le \
            FROM ent_internat_attendu_calcule($1, $2) a \
            JOIN ent_eleve e ON e.etablissement_id = $1 AND e.id = a.eleve_id \
            LEFT JOIN ent_internat_chambre c ON c.etablissement_id = $1 AND c.id = a.chambre_id \
@@ -168,6 +169,24 @@ async fn lignes_presents_tx(
                 SELECT f.marque, f.a FROM ent_internat_presence_fait f \
                  WHERE f.etablissement_id = $1 AND f.nuit = $2 AND f.eleve_id = a.eleve_id \
                  ORDER BY f.recu_le DESC, f.cree_le DESC, f.id DESC LIMIT 1) f ON true \
+           LEFT JOIN LATERAL ( \
+                SELECT max(d.le) AS le FROM ( \
+                    SELECT so.depart_effectif AS le FROM ent_internat_sortie so \
+                     WHERE so.etablissement_id = $1 AND so.eleve_id = a.eleve_id \
+                       AND so.statut IN ('partie', 'rentree') AND so.depart_effectif IS NOT NULL \
+                       AND (so.retour_effectif IS NULL OR so.retour_effectif < so.depart_effectif) \
+                    UNION ALL \
+                    SELECT ab.depart_effectif FROM ent_internat_absence ab \
+                     WHERE ab.etablissement_id = $1 AND ab.eleve_id = a.eleve_id \
+                       AND ab.du_nuit <= $2 AND ab.au_nuit >= $2 AND ab.depart_effectif IS NOT NULL \
+                    UNION ALL \
+                    SELECT gp.parti_le FROM ent_internat_sortie_groupe_participant gp \
+                     WHERE gp.etablissement_id = $1 AND gp.eleve_id = a.eleve_id \
+                       AND gp.etat = 'parti' AND gp.parti_le IS NOT NULL \
+                    UNION ALL \
+                    SELECT r.cree_le FROM ent_internat_retrait r \
+                     WHERE r.etablissement_id = $1 AND r.eleve_id = a.eleve_id AND r.annule_le IS NULL \
+                       AND r.du_nuit <= $2 AND r.au_nuit >= $2) d) dep ON a.statut = 'retire' \
           WHERE ($3::uuid IS NULL OR z.batiment_id = $3 OR a.chambre_id IS NULL) \
           ORDER BY bt.libelle NULLS LAST, bt.id, z.ordre NULLS LAST, z.libelle NULLS LAST, z.id, \
                    c.code NULLS LAST, l.numero NULLS LAST, e.nom, e.prenom, a.eleve_id",
@@ -180,20 +199,32 @@ async fn lignes_presents_tx(
     .map_err(db)?;
     Ok(rows
         .into_iter()
-        .map(|t| LignePresent {
-            eleve_id: t.0,
-            nom: t.1,
-            prenom: t.2,
-            chambre_code: t.3,
-            lit_numero: t.4,
-            statut: t.5,
-            motif_code: t.6,
-            zone_id: t.7,
-            zone_libelle: t.8,
-            batiment_id: t.9,
-            batiment_libelle: t.10,
-            marque: t.11,
-            marque_a: t.12,
+        .map(|t| {
+            // Contre-revue E2 : un élève retiré de l'attendu dont le départ connu (sortie ou absence partie au portail,
+            // départ d'une sortie de groupe, retrait posé dans la nuit) est **postérieur** à son dernier pointage
+            // « présent » n'est plus dans les murs : le pointage ne compte plus, il est couvert. Un pointage postérieur
+            // au départ (vrai « retiré revenu ») garde l'élève présent.
+            let parti_apres = matches!((t.12, t.13), (Some(vu), Some(depart)) if depart > vu);
+            let (marque, marque_a) = if parti_apres {
+                (None, None)
+            } else {
+                (t.11, t.12)
+            };
+            LignePresent {
+                eleve_id: t.0,
+                nom: t.1,
+                prenom: t.2,
+                chambre_code: t.3,
+                lit_numero: t.4,
+                statut: t.5,
+                motif_code: t.6,
+                zone_id: t.7,
+                zone_libelle: t.8,
+                batiment_id: t.9,
+                batiment_libelle: t.10,
+                marque,
+                marque_a,
+            }
         })
         .collect())
 }

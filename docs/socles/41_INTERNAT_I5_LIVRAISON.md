@@ -50,3 +50,21 @@ Résultats chiffrés : voir la section « Vérifications » de la PR.
 - Photo de l'élève sur la fiche de nuit : non (aucune photo exposée par le socle 2 à ce jour).
 - Pas d'écran Leptos (règle 27).
 - La plage de conception 2830 étant consommée par les suites d'I4, I5 prend 710 (plage confiée par le coordinateur).
+
+## 6. Contre-revue (`revues/INTERNAT_I5_SECURITE_NUIT_CONTRE_REVUE.md`, dossier du projet)
+
+Verdict de la revue : versable après correctifs (deux élevés, sept moyens). Correctifs dans `6b0f37cc2`, sauf E2
+(commit suivant). Sans migration.
+
+| Réf. | Sort | Preuve |
+|---|---|---|
+| **E1** liste et papier tronqués sans le dire pour une portée restreinte | **corrigé** : compteur `hors_portee` par zone et total, `portee_restreinte`, ligne « Liste limitée à votre portée » sur le papier | `c1_portee_restreinte_compte_les_hors_portee` |
+| **E2** présent puis parti (portail, absence partie, sortie de groupe, retrait posé dans la nuit) resté « présent » | **corrigé** : pour un élève retiré, le départ connu le plus récent (sortie ou absence `depart_effectif`, `parti_le` de groupe, `cree_le` d'un retrait de la nuit) postérieur au dernier pointage l'emporte : couvert ; un pointage postérieur garde « présent » | `internat_securite.rs` (`lignes_presents_tx`) ; `e2_present_puis_parti_couvert_et_retire_revenu_present` |
+| M1 rassemblement de tout l'internat compté contre un bâtiment, écart écrêté | **corrigé** : comptage sur les élèves du bâtiment, écart signé | `c2_rassemblement_compte_le_seul_batiment_et_ecart_signe` |
+| M2 protégé nommé sur le papier quand l'imprimeur voit les noms | **corrigé** : tout protégé masqué sur le papier | `c3_pdf_masque_tout_eleve_protege` |
+| M3 interdiction invisible de minuit à midi le jour de sa prise d'effet | **corrigé** : interdiction du lendemain visible dès la nuit | `c4_interdiction_du_lendemain_sur_la_fiche_de_nuit` |
+| M4 port PPMS sans les élèves à l'infirmerie | **corrigé** : `infirmerie` par zone | `ppms_identifiants_par_zone` |
+| M5 impression du soir non garantie, papier sans numéro d'urgence | **partiel** : numéros d'urgence et conduite sur le papier (corrigé) ; l'obligation d'impression chaque soir (rappel « liste non imprimée ») reste une **décision** (heure, destinataire), voir §5 | `internat_securite.rs` (`intro` du PDF) |
+| M6 attendu d'un exercice saisi après coup recalculé à la saisie | **décision**, non tranchée : figer les attendus à l'instant de l'exercice ou afficher les deux chiffres. Défaut actuel : attendus de la nuit au moment de la saisie (à lire avec prudence pour une saisie tardive) | — |
+| M7 élève sans chambre perdu au filtre de bâtiment | **corrigé** : gardé sous « Sans chambre connue », bâtiment strict pour les attendus d'exercice | `c7_sans_chambre_garde_au_filtre_de_batiment` |
+| F2 PDF mis en cache | **corrigé** : `no-store` | `ent-api/src/internat_securite.rs` |
