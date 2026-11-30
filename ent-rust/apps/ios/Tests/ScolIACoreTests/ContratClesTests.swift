@@ -74,6 +74,10 @@ final class ContratClesTests: XCTestCase {
         "eva_saisie_lot": {
             try await $0.saisirNotes(SaisieEvaBody(coursId: "c1", cellules: [CelluleSaisieEva(evaluationId: "ev1", eleveId: "e1", texte: "15,5")]))
         },
+        "rgpd_violations_declarer": {
+            try await $0.declarerIncident(Signalement.corps(intitule: "Clé USB perdue", description: "", sansDonneePersonnelle: false))
+        },
+        "rgpd_violations_mes_declarations": { try await $0.mesDeclarations() },
     ]
 
     /// Réponses sans corps (204) : rien à lire.
