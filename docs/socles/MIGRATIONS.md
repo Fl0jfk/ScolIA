@@ -615,3 +615,19 @@ Numéros **711–712** confiés au palier par le coordinateur (vérifiés libres
 
 ## Mise à jour du 2026-11-28 (socle 21, lot V15 « secrétariat des bulletins », branche `claude/project-thread-ejwtcg`, base `origin/ENT` 06333a59)
 **717** `eva_v15_secretariat` et **718** `eva_v15_gardes` prises dans la plage d'extension 701–719 du socle 21 (attribuées à ce lot par le coordinateur ; 701 à 716 sont prises par d'autres PR ouvertes). **717** : 11 tables (contrôle et lignes, programmation, destinataires figés, lot et enveloppes, duplicata, recherches d'archives, registre et pièces, dossier de transfert), clés étrangères composées, aucune colonne JSON, RLS posée (`ent_rls_poser`). **718** : journaux en ajout seul (UPDATE, DELETE, TRUNCATE refusés) et transitions de la programmation ; fonctions avec `search_path` fixé. Insérées **en fin de tableau** dans `migrate.rs` (règle 38) ; aucune migration versée modifiée. Compteurs : `tests_rls.rs` **+11**, registre des données **+11** ; `Action::TOUTES` inchangé ; sources de routes **+1** (`evaluations_v15.rs`, 11 routes). `MIGRATION_TAG` inchangé.
+
+## Mise à jour du 2026-11-27 (transverse « la deuxième personne fondée sur la personne physique », branche `claude/project-thread-lfmutb`)
+Quatre migrations, chacune vérifiée libre sur toutes les branches distantes le 2026-11-27, ajoutées **à la fin** du
+tableau de `migrate.rs` dans cet ordre (règle 38 : 279 d'abord, ses fonctions servent aux trois autres) ;
+`migrations_versees.txt` reste au pilote ; `MIGRATION_TAG` **inchangé** ; aucune migration versée modifiée (règle 25).
+- **279** `personne_individu` (plage du socle 4 ; 277–278 restent réservées au lot A14) : `ent_individu_lien`,
+  `ent_individu_declaration`, `ent_individu_proposition_ecartee` (**+3 tables avec RLS**, `tests_rls.rs` `+ 3` ;
+  registre des données +3), gardes d'ajout seul, fonctions de l'individu (`search_path` figé, relations `public.`).
+- **659** `sortie_regle3_individu` : **dernier numéro de la plage 640–659 du socle 42, désormais épuisée**. Recrée
+  `ent_sortie_argent_decideur_interdit`, `ent_sortie_argent_garde_decideur` (653), `ent_sortie_contournement_evt_garde`
+  (658) et `ent_sortie_contournement_ouvert` (657) sur l'individu.
+- **2421** `cdt_individu` (plage d'extension 2420–2429 du socle 20) : `ent_cdt_cloture_coherence` (2407) recréée,
+  réouverture jugée sur l'individu ; nouveau déclencheur `ent_cdt_acces_inspection_pas_soi_trg`.
+- **2316** `absp_individu` (plage du socle 15 ; 2313–2314 et 2317–2319 restent réservées) : trois fonctions R-AP10 de
+  2300 et 2302 recréées sur l'individu.
+Détail : `TRANSVERSE_INDIVIDU.md` §9.
