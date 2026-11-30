@@ -123,3 +123,19 @@ Registre des données : les trois tables au domaine `evaluations_pedagogie` ; re
 - **Écrans Leptos** de la série et de la relecture, puis bascule de l'ancienne route ; **applis** (dictée vocale, V9).
 - **Prénom d'usage** (R-V36) : contrôle « ancien prénom » à brancher quand l'état civil versionné sera lisible ici.
 - **V8** : rappels J-7 / J-2 de clôture des appréciations, par classe (EVA-239) ; corrections après publication.
+
+## 7. Contre-revue (2026-11-28) : constats et sort
+
+Contre-revue : `revues/21_V6_APPRECIATIONS_CONTRE_REVUE.md` (dossier partagé du projet). Correctifs : commit `eb3102e9a`.
+Tests : `ent-db/src/tests_evaluations_v6.rs`.
+
+| Constat | Sort |
+|---|---|
+| E1 — les textes écrits par V6 ne sont lus ni par le bulletin ni par la famille ; l'ancienne route écrit le texte imprimé sans les garanties de V6 | **Décision à prendre** (bascule des lecteurs et fermeture des anciennes routes, ou routes d'écriture V6 non montées). Correctif documentaire fait (§ 1 et § 5 disent qu'aucun lecteur ne lit `eva_appreciation`). Défaut retenu en attendant : état livré, sans fuite (le bulletin imprime ce qu'imprimait déjà l'ancienne route), décision 8 du § 4 |
+| M1 — fenêtre lue hors de la transaction d'écriture | **Corrigé** : état de la classe verrouillé (`FOR SHARE`) et relu dans la transaction d'écriture, conflit s'il a changé. Test `m1_cloture_concurrente_pendant_la_saisie_conflit_sans_ecriture` |
+| M2 — générale validée pendant « appréciations closes » publiée vers la famille avant le conseil | **Décision à prendre** (nouvelle migration : générale publiée au rang ≥ 3 dans la vue 468 et l'`export_si`). Effet aujourd'hui limité à l'export du droit d'accès, la vue n'étant lue par aucun code |
+| M3 — un brouillon oublié bloque la clé, direction comprise (EVA-205) | **Décision à prendre** ; la décision 6 du § 4 reste en vigueur (personne ne jette le brouillon d'un autre) |
+| M4 — contrôle de version par numéro seul après un jet | **Décision à prendre** (champ facultatif `appreciation_id` attendu, changement d'API additif à acter avec les écrans) |
+| F1 — la direction créait une appréciation de cours pour un élève hors du cours | Corrigé. Test `f1_la_direction_n_ecrit_pas_de_cours_pour_un_eleve_hors_du_cours` |
+| F2 — l'auteur relisait l'historique d'un élève devenu protégé | Corrigé. Test `f2_l_auteur_ne_relit_plus_l_historique_d_un_eleve_devenu_protege` |
+| Autres faibles | Non traités |
