@@ -152,7 +152,7 @@ fun EcranSignaler(modele: AppModele) {
                                 } catch (e: kotlinx.coroutines.CancellationException) {
                                     throw e
                                 } catch (e: ErreurApi.HorsLigne) {
-                                    erreur = "Pas de connexion : rien n'est parti. Réessayez dès que possible ; en cas d'urgence, appelez la direction."
+                                    erreur = Signalement.MESSAGE_COUPURE
                                 } catch (e: Exception) {
                                     erreur = e.message
                                 } finally {

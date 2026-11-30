@@ -54,4 +54,11 @@ final class SignalementTests: XCTestCase {
         XCTAssertEqual(d.reference, "V-2027-003")
         XCTAssertEqual(s.recues.first?.entetes["Idempotency-Key"], "cle-1")
     }
+
+    /// Contre-revue M1 : après une coupure, l'appli n'affirme pas que rien n'est parti ; elle invite à renvoyer tel quel.
+    func testMessageDeCoupurePrudent() {
+        XCTAssertFalse(Signalement.messageCoupure.contains("rien n'est parti"))
+        XCTAssertTrue(Signalement.messageCoupure.contains("peut-être"))
+        XCTAssertTrue(Signalement.messageCoupure.contains("sans modifier le texte"))
+    }
 }

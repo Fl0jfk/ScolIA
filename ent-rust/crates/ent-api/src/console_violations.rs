@@ -255,6 +255,50 @@ fn ok(texte: String) -> Result<Issue, String> {
     Ok(Issue { texte, code: 0 })
 }
 
+/// Ce que fait `propager` (contre-revue M3 : la barrière aperçu puis confirmation, seul garde-fou contre une alerte
+/// envoyée au mauvais établissement, est une fonction pure testée sans base).
+#[derive(Debug, PartialEq, Eq)]
+enum Decision {
+    /// Sans `--confirmer`, déjà propagée : rien à faire (code 0, aucune écriture).
+    DejaFaite,
+    /// Sans `--confirmer` : aperçu, rien n'est envoyé (code 2).
+    Apercu,
+    /// `--confirmer` reprend le slug exact de l'établissement visé : envoi.
+    Envoyer,
+    /// `--confirmer` ne reprend pas le slug : refus, rien n'est envoyé.
+    SlugFaux,
+}
+
+fn decision_propagation(confirmer: Option<&str>, slug: &str, deja: bool) -> Decision {
+    match confirmer {
+        None if deja => Decision::DejaFaite,
+        None => Decision::Apercu,
+        Some(c) if c.trim() == slug => Decision::Envoyer,
+        Some(_) => Decision::SlugFaux,
+    }
+}
+
+/// Opérateur de la console, pour la trace des écritures (contre-revue M2, en attendant une table d'historique des
+/// actes de l'éditeur) : l'utilisateur système qui a lancé la commande.
+fn operateur_systeme() -> String {
+    std::env::var("SUDO_USER")
+        .or_else(|_| std::env::var("USER"))
+        .unwrap_or_else(|_| "inconnu".into())
+}
+
+/// Une ligne structurée par écriture réussie de la console (contre-revue M2) : commande, référence, établissement,
+/// opérateur système. Avec `ENT_LOG_FORMAT=json`, elle part au collecteur si la sortie de la console y est raccordée.
+fn tracer_ecriture(commande: &str, reference: &str, etablissement: Option<Uuid>) {
+    tracing::info!(
+        target: "ent_console_violations",
+        commande,
+        reference,
+        etablissement = ?etablissement,
+        operateur = %operateur_systeme(),
+        "ecriture_console"
+    );
+}
+
 /// Exécute une commande contre la base.
 pub async fn executer(ent: &ent_db::PgEnt, c: Commande) -> Result<Issue, String> {
     let e = |e: ent_db::EntDbError| e.to_string();
@@ -372,6 +416,7 @@ pub async fn executer(ent: &ent_db::PgEnt, c: Commande) -> Result<Issue, String>
                 )
                 .await
                 .map_err(e)?;
+            tracer_ecriture("declarer", &reference, None);
             ok(format!(
                 "violation de la plateforme {reference} déclarée ({id}). Aucun établissement n'est encore informé : \
                  `propager {reference} <etablissement-uuid> --elements …` pour chacun."
@@ -409,22 +454,24 @@ pub async fn executer(ent: &ent_db::PgEnt, c: Commande) -> Result<Issue, String>
                 .map_err(e)?
                 .into_iter()
                 .find(|p| p.etablissement_id == cible.id);
-            if let (None, Some(p)) = (&confirmer, &deja) {
-                return ok(format!(
-                    "{} est déjà propagée à {} ({}) le {} (référence locale {}) : rien à faire.",
-                    v.reference,
-                    cible.nom,
-                    cible.slug,
-                    date(p.informe_le),
-                    p.reference_locale
-                ));
-            }
-            match confirmer {
-                Some(slug) if slug.trim() == cible.slug => {
+            match decision_propagation(confirmer.as_deref(), &cible.slug, deja.is_some()) {
+                Decision::DejaFaite => {
+                    let (informe_le, reference_locale) = deja
+                        .map(|p| (date(p.informe_le), p.reference_locale))
+                        .unwrap_or_default();
+                    ok(format!(
+                        "{} est déjà propagée à {} ({}) le {} (référence locale {}) : rien à faire.",
+                        v.reference, cible.nom, cible.slug, informe_le, reference_locale
+                    ))
+                }
+                Decision::Envoyer => {
                     let (id, nouvelle) = ent
                         .violations_plateforme_propager(v.id, etablissement, &elements, personnes, maintenant)
                         .await
                         .map_err(e)?;
+                    if nouvelle {
+                        tracer_ecriture("propager", &v.reference, Some(etablissement));
+                    }
                     ok(if nouvelle {
                         format!(
                             "{} propagée à {} ({}) : violation {id} créée au registre, direction alertée, horloge de 72 h \
@@ -438,11 +485,11 @@ pub async fn executer(ent: &ent_db::PgEnt, c: Commande) -> Result<Issue, String>
                         )
                     })
                 }
-                Some(_) => Err(format!(
+                Decision::SlugFaux => Err(format!(
                     "--confirmer ne correspond pas au slug de l'établissement visé ({}) : rien n'est envoyé",
                     cible.nom
                 )),
-                None => Ok(Issue {
+                Decision::Apercu => Ok(Issue {
                     texte: format!(
                         "APERÇU, rien n'est envoyé.\n\
                          Violation : {} — {}\n\
@@ -503,6 +550,7 @@ pub async fn executer(ent: &ent_db::PgEnt, c: Commande) -> Result<Issue, String>
             ent.violations_plateforme_notifier_cnil(v.id, le, &reference, maintenant)
                 .await
                 .map_err(e)?;
+            tracer_ecriture("notifier-cnil", &v.reference, None);
             ok(format!(
                 "notification de ScolIA saisie pour {} : {} ({reference})",
                 v.reference,
@@ -526,6 +574,7 @@ pub async fn executer(ent: &ent_db::PgEnt, c: Commande) -> Result<Issue, String>
             ent.violations_plateforme_clore(v.id, maintenant)
                 .await
                 .map_err(e)?;
+            tracer_ecriture("clore", &v.reference, None);
             ok(format!(
                 "{} close : plus de propagation. Chaque établissement informé instruit et clôt sa propre violation.",
                 v.reference
@@ -580,6 +629,38 @@ mod tests {
 
     fn a(v: &[&str]) -> Vec<String> {
         v.iter().map(|s| s.to_string()).collect()
+    }
+
+    /// Contre-revue M3 : `propager` n'envoie qu'avec le slug exact de l'établissement visé ; sans confirmation, aperçu
+    /// (ou « déjà faite ») et rien n'est écrit.
+    #[test]
+    fn propager_n_envoie_qu_avec_le_bon_slug() {
+        assert_eq!(decision_propagation(None, "lpnb", false), Decision::Apercu);
+        assert_eq!(
+            decision_propagation(None, "lpnb", true),
+            Decision::DejaFaite
+        );
+        assert_eq!(
+            decision_propagation(Some("lpnb "), "lpnb", false),
+            Decision::Envoyer
+        );
+        assert_eq!(
+            decision_propagation(Some("lpnb"), "lpnb", true),
+            Decision::Envoyer,
+            "déjà propagée : le service rejoue sans réécrire"
+        );
+        assert_eq!(
+            decision_propagation(Some("lpnc"), "lpnb", false),
+            Decision::SlugFaux
+        );
+        assert_eq!(
+            decision_propagation(Some("LPNB"), "lpnb", true),
+            Decision::SlugFaux
+        );
+        assert_eq!(
+            decision_propagation(Some(""), "lpnb", false),
+            Decision::SlugFaux
+        );
     }
 
     #[test]

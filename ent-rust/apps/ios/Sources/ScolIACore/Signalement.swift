@@ -6,6 +6,9 @@ import Foundation
 public enum Signalement {
     public static let intituleMax = 200
     public static let descriptionMax = 4000
+    /// Message après une erreur de transport (contre-revue G5 complément, M1) : la réponse a pu se perdre **après**
+    /// l'enregistrement. L'issue est incertaine : renvoyer sans modifier le texte rejoue la même clé, sans doublon.
+    public static let messageCoupure = "La connexion a échoué : le signalement n'est peut-être pas parti. Renvoyez-le sans modifier le texte (il ne sera pas enregistré deux fois) ; en cas d'urgence, appelez la direction."
 
     /// Texte tel que le serveur le recevra : fins de ligne unifiées, autres caractères de contrôle (tabulation…)
     /// changés en espace, car le serveur les refuse.
