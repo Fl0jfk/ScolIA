@@ -255,10 +255,47 @@ fn ok(texte: String) -> Result<Issue, String> {
     Ok(Issue { texte, code: 0 })
 }
 
+/// Issue de la barrière de `propager`, décidée avant tout envoi.
+#[derive(Debug, PartialEq, Eq)]
+enum Decision {
+    /// Sans confirmation, l'établissement est déjà informé : rien à faire.
+    DejaFaite,
+    /// Sans confirmation : aperçu, rien n'est envoyé.
+    Apercu,
+    /// Confirmation par le slug exact de l'établissement visé.
+    Envoyer,
+    /// Confirmation par un autre slug : refus, rien n'est envoyé.
+    SlugFaux,
+}
+
+/// Seul `--confirmer <slug exact>` envoie : une faute de frappe ne prévient jamais un autre établissement.
+fn decision_propagation(confirmer: Option<&str>, slug: &str, deja: bool) -> Decision {
+    match confirmer {
+        None if deja => Decision::DejaFaite,
+        None => Decision::Apercu,
+        Some(c) if c.trim() == slug => Decision::Envoyer,
+        Some(_) => Decision::SlugFaux,
+    }
+}
+
 /// Exécute une commande contre la base.
 pub async fn executer(ent: &ent_db::PgEnt, c: Commande) -> Result<Issue, String> {
     let e = |e: ent_db::EntDbError| e.to_string();
     let maintenant = Utc::now();
+    // Trace de chaque écriture réussie (en attendant un historique en base des actes de l'éditeur).
+    let operateur = std::env::var("SUDO_USER")
+        .or_else(|_| std::env::var("USER"))
+        .unwrap_or_else(|_| "inconnu".into());
+    let tracer = |commande: &str, reference: &str, etab: Option<Uuid>| {
+        tracing::info!(
+            target: "ent_console_violations",
+            commande,
+            reference,
+            etablissement = ?etab,
+            operateur = %operateur,
+            "ecriture_console"
+        );
+    };
     match c {
         Commande::Aide => ok(AIDE.trim_end().to_string()),
         Commande::Lister => {
@@ -372,6 +409,7 @@ pub async fn executer(ent: &ent_db::PgEnt, c: Commande) -> Result<Issue, String>
                 )
                 .await
                 .map_err(e)?;
+            tracer("declarer", &reference, None);
             ok(format!(
                 "violation de la plateforme {reference} déclarée ({id}). Aucun établissement n'est encore informé : \
                  `propager {reference} <etablissement-uuid> --elements …` pour chacun."
@@ -409,22 +447,26 @@ pub async fn executer(ent: &ent_db::PgEnt, c: Commande) -> Result<Issue, String>
                 .map_err(e)?
                 .into_iter()
                 .find(|p| p.etablissement_id == cible.id);
-            if let (None, Some(p)) = (&confirmer, &deja) {
-                return ok(format!(
-                    "{} est déjà propagée à {} ({}) le {} (référence locale {}) : rien à faire.",
-                    v.reference,
-                    cible.nom,
-                    cible.slug,
-                    date(p.informe_le),
-                    p.reference_locale
-                ));
-            }
-            match confirmer {
-                Some(slug) if slug.trim() == cible.slug => {
+            match decision_propagation(confirmer.as_deref(), &cible.slug, deja.is_some()) {
+                Decision::DejaFaite => {
+                    let p = deja.as_ref().ok_or("propagation introuvable")?;
+                    ok(format!(
+                        "{} est déjà propagée à {} ({}) le {} (référence locale {}) : rien à faire.",
+                        v.reference,
+                        cible.nom,
+                        cible.slug,
+                        date(p.informe_le),
+                        p.reference_locale
+                    ))
+                }
+                Decision::Envoyer => {
                     let (id, nouvelle) = ent
                         .violations_plateforme_propager(v.id, etablissement, &elements, personnes, maintenant)
                         .await
                         .map_err(e)?;
+                    if nouvelle {
+                        tracer("propager", &v.reference, Some(etablissement));
+                    }
                     ok(if nouvelle {
                         format!(
                             "{} propagée à {} ({}) : violation {id} créée au registre, direction alertée, horloge de 72 h \
@@ -438,11 +480,11 @@ pub async fn executer(ent: &ent_db::PgEnt, c: Commande) -> Result<Issue, String>
                         )
                     })
                 }
-                Some(_) => Err(format!(
+                Decision::SlugFaux => Err(format!(
                     "--confirmer ne correspond pas au slug de l'établissement visé ({}) : rien n'est envoyé",
                     cible.nom
                 )),
-                None => Ok(Issue {
+                Decision::Apercu => Ok(Issue {
                     texte: format!(
                         "APERÇU, rien n'est envoyé.\n\
                          Violation : {} — {}\n\
@@ -475,6 +517,22 @@ pub async fn executer(ent: &ent_db::PgEnt, c: Commande) -> Result<Issue, String>
                 .violations_plateforme_trouver(&violation)
                 .await
                 .map_err(e)?;
+            // Mêmes refus que le service, dès l'aperçu (pas après la recopie de la référence).
+            if !v.couche_compte {
+                return Err(format!(
+                    "{} : ScolIA n'est que sous-traitant, chaque établissement notifie pour sa part",
+                    v.reference
+                ));
+            }
+            if v.notifiee_cnil_le.is_some() {
+                return Err(format!(
+                    "{} : notification de ScolIA déjà saisie",
+                    v.reference
+                ));
+            }
+            if le > maintenant || le < v.connue_le {
+                return Err("--le : entre la prise de connaissance et maintenant".into());
+            }
             match confirmer {
                 None => {
                     return Ok(Issue {
@@ -503,6 +561,7 @@ pub async fn executer(ent: &ent_db::PgEnt, c: Commande) -> Result<Issue, String>
             ent.violations_plateforme_notifier_cnil(v.id, le, &reference, maintenant)
                 .await
                 .map_err(e)?;
+            tracer("notifier-cnil", &v.reference, None);
             ok(format!(
                 "notification de ScolIA saisie pour {} : {} ({reference})",
                 v.reference,
@@ -526,6 +585,7 @@ pub async fn executer(ent: &ent_db::PgEnt, c: Commande) -> Result<Issue, String>
             ent.violations_plateforme_clore(v.id, maintenant)
                 .await
                 .map_err(e)?;
+            tracer("clore", &v.reference, None);
             ok(format!(
                 "{} close : plus de propagation. Chaque établissement informé instruit et clôt sa propre violation.",
                 v.reference
@@ -704,6 +764,27 @@ mod tests {
         assert!(lire(&a(&["propager", "P-2027-002", id]))
             .unwrap_err()
             .contains("--elements"));
+    }
+
+    #[test]
+    fn propager_n_envoie_qu_avec_le_bon_slug() {
+        assert_eq!(decision_propagation(None, "lpnb", false), Decision::Apercu);
+        assert_eq!(
+            decision_propagation(None, "lpnb", true),
+            Decision::DejaFaite
+        );
+        assert_eq!(
+            decision_propagation(Some("lpnb "), "lpnb", false),
+            Decision::Envoyer
+        );
+        assert_eq!(
+            decision_propagation(Some("lpnc"), "lpnb", false),
+            Decision::SlugFaux
+        );
+        assert_eq!(
+            decision_propagation(Some("LPNB"), "lpnb", true),
+            Decision::SlugFaux
+        );
     }
 
     #[test]

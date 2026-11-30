@@ -126,7 +126,7 @@ fun EcranSignaler(modele: AppModele) {
             val corps = Signalement.corps(intitule, description, sansDonnee)
             AlertDialog(
                 properties = DIALOGUE_SECURISE,
-                onDismissRequest = { confirmer = false },
+                onDismissRequest = { if (!envoi) confirmer = false },
                 title = { Text("Prévenir la direction ?") },
                 text = { Text("« ${corps.intitule} » sera enregistré au registre de l'établissement et la direction sera alertée tout de suite.") },
                 confirmButton = {
@@ -152,7 +152,7 @@ fun EcranSignaler(modele: AppModele) {
                                 } catch (e: kotlinx.coroutines.CancellationException) {
                                     throw e
                                 } catch (e: ErreurApi.HorsLigne) {
-                                    erreur = "Pas de connexion : rien n'est parti. Réessayez dès que possible ; en cas d'urgence, appelez la direction."
+                                    erreur = "La connexion a échoué : le signalement n'est peut-être pas parti. Renvoyez-le sans modifier le texte et sans fermer l’appli (il ne sera alors pas enregistré deux fois) ; en cas d'urgence, appelez la direction."
                                 } catch (e: Exception) {
                                     erreur = e.message
                                 } finally {
@@ -163,7 +163,7 @@ fun EcranSignaler(modele: AppModele) {
                         },
                     ) { Text("Envoyer") }
                 },
-                dismissButton = { TextButton(onClick = { confirmer = false }) { Text("Annuler") } },
+                dismissButton = { TextButton(enabled = !envoi, onClick = { confirmer = false }) { Text("Annuler") } },
             )
         }
 

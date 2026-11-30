@@ -9,14 +9,16 @@
 //! Choix prudents (D-069), notés dans `docs/socles/27_G5_COMPLEMENT_LIVRAISON.md` :
 //! * le gabarit d'établissement du socle 7 (logo, charte) n'est pas encore branché : en-tête textuel (nom de
 //!   l'établissement), pied « document interne » ; le rendu passera au gabarit sans changer de contenu ;
-//! * **minimisation** (E14, R-RG32) : ni le compte du déclarant, ni une personne nommée ; la chronologie dit le rôle,
-//!   pas la personne. Le registre, comme l'export CSV, ne porte pas la description libre ;
+//! * **minimisation** (E14, R-RG32) : ni le compte du déclarant, ni la liste des personnes concernées ; la chronologie
+//!   dit le rôle, pas la personne. Les textes libres sont repris tels que saisis, comme à l'écran. Le registre, comme
+//!   l'export CSV, ne porte pas la description libre ;
 //! * les instants sont écrits dans le **fuseau de l'établissement** (formatés par la base), la mise en page est pure et
 //!   déterministe (même fiche, même date d'édition : mêmes octets), ce que les tests vérifient.
 
 use super::{ViolationLigne, ViolationVue};
 use chrono::{DateTime, Utc};
 use ent_pdf::{Align, Colonne, Document, Ligne, Meta, Tableau};
+use ent_types::rgpd_violations::libelle_etat;
 
 /// Ce que la mise en page reçoit en plus des faits : l'établissement, l'instant d'édition (déjà écrit dans son
 /// fuseau) et le formateur d'instants (fuseau de l'établissement, « 12/03/2027 à 14 h 05 »).
@@ -53,16 +55,6 @@ fn libelle_risque(r: Option<&str>) -> &'static str {
         Some("eleve") => "élevé",
         Some(_) => "inconnu",
         None => "non décidé",
-    }
-}
-
-fn libelle_etat(e: &str) -> &'static str {
-    match e {
-        "ouverte" => "à qualifier",
-        "qualifiee" => "qualifiée",
-        "notifiee" => "notifiée à la CNIL",
-        "close" => "close",
-        _ => "inconnu",
     }
 }
 
