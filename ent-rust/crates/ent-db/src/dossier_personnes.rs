@@ -978,12 +978,24 @@ impl PgEnt {
                         SELECT 1 FROM ent_dis_observation o
                          WHERE o.etablissement_id = e.etablissement_id AND o.id = e.aggregate_id
                            AND o.etat = 'retiree'))
+                -- Contre-revue D1-D2 (E1) : pour la famille, un élève rattaché à un incident n'entre dans la
+                -- chronologie qu'une fois un texte rédigé pour elle (pour l'élève ou pour tout l'incident).
+                AND NOT (e.type = 'discipline.eleve_concerne' AND $3 AND NOT EXISTS (
+                        SELECT 1 FROM ent_dis_texte_famille t
+                         WHERE t.etablissement_id = e.etablissement_id
+                           AND t.incident_id::text = e.payload->>'incident_id'
+                           AND (t.implique_id IS NULL OR t.implique_id::text = e.payload->>'implique_id')))
                 AND NOT (e.type = 'discipline.eleve_concerne' AND EXISTS (
                         SELECT 1 FROM ent_dis_implique i
                           JOIN ent_dis_incident n ON n.etablissement_id = i.etablissement_id AND n.id = i.incident_id
                          WHERE i.etablissement_id = e.etablissement_id
                            AND i.id::text = e.payload->>'implique_id'
                            AND (i.fin_le IS NOT NULL OR n.etat = 'fusionne')))
+                -- Socle 13, lot D2 : une punition annulée (erreur) n'a pas existé pour la famille.
+                AND NOT (e.aggregate = 'discipline' AND $3 AND EXISTS (
+                        SELECT 1 FROM ent_dis_punition p
+                         WHERE p.etablissement_id = e.etablissement_id AND p.id = e.aggregate_id
+                           AND p.etat = 'annulee'))
               ORDER BY e.created_at DESC
               LIMIT 2000",
         )

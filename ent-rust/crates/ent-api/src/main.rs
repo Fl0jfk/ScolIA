@@ -431,6 +431,21 @@ async fn run_api() {
             }
         });
     }
+    // Socle 13, lot D2 (DIS-153) : rappel de la veille des retenues du lendemain, une fois par affectation
+    // (idempotent : la base marque `rappel_emis_le`). Toutes les heures, au jour métier de chaque établissement.
+    {
+        let ent = state.ent.clone();
+        tokio::spawn(async move {
+            loop {
+                match ent.discipline_rappels_retenue_tache().await {
+                    Ok(n) if n > 0 => tracing::info!(rappels = n, "rappels de retenue"),
+                    Ok(_) => {}
+                    Err(e) => tracing::warn!("rappels de retenue : {e}"),
+                }
+                tokio::time::sleep(std::time::Duration::from_secs(3600)).await;
+            }
+        });
+    }
     // Socle 41 (I2) : rappel d'un appel de nuit non validé à l'heure limite (une seule fois par niveau :
     // surveillant, puis CPE d'astreinte). Chaque minute ; idempotent, la base garantit l'unicité.
     {

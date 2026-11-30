@@ -386,7 +386,7 @@ pub(crate) async fn journaliser(
 }
 
 /// Événement de la brique, publié dans la transaction (R-DS31). Charge : identifiants et codes seulement.
-async fn publier(
+pub(crate) async fn publier(
     tx: &mut TenantTx<'_>,
     etab: Uuid,
     type_name: &str,
@@ -409,7 +409,7 @@ async fn publier(
 }
 
 /// Année scolaire (année de la rentrée) d'une date : septembre à août (convention du lot D0).
-fn annee_scolaire(jour: NaiveDate) -> i32 {
+pub(crate) fn annee_scolaire(jour: NaiveDate) -> i32 {
     if jour.month() >= 9 {
         jour.year()
     } else {
@@ -418,7 +418,7 @@ fn annee_scolaire(jour: NaiveDate) -> i32 {
 }
 
 /// Prochain numéro lisible d'une série (E3), sans trou, sous verrou de ligne.
-async fn prochain_numero(
+pub(crate) async fn prochain_numero(
     conn: &mut PgConnection,
     etab: Uuid,
     annee: i32,
@@ -491,7 +491,7 @@ async fn appliquer_geste(
 /// Élèves à ne pas citer dans un texte destiné à la famille de `pour_eleve` (ou à toutes les familles si `None`) :
 /// les élèves et adultes impliqués dans le fait (prénom ou nom seul), et tout élève de l'établissement cité en forme
 /// complète.
-async fn noms_proteges(
+pub(crate) async fn noms_proteges(
     conn: &mut PgConnection,
     etab: Uuid,
     incident_id: Option<Uuid>,
@@ -1625,7 +1625,10 @@ impl PgEnt {
         }
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
         let row: Option<(Uuid, Option<Uuid>, String, Option<DateTime<Utc>>)> = sqlx::query_as(
-            "SELECT incident_id, eleve_id, role, fin_le FROM ent_dis_implique WHERE etablissement_id = $1 AND id = $2",
+            // Verrou de la ligne (même ordre que la clôture d'un rôle : rôle puis incident) : une suite ne se décide
+            // jamais sur un rôle clos en même temps (contre-revue D1-D2, F).
+            "SELECT incident_id, eleve_id, role, fin_le FROM ent_dis_implique WHERE etablissement_id = $1 AND id = $2
+              FOR UPDATE",
         )
         .bind(etab)
         .bind(implique_id)
@@ -2530,7 +2533,8 @@ impl PgEnt {
     /// Faits de l'enfant vus par sa famille (§15) : parent dont le lien a la vie scolaire (`peut_voir_vs`). Le texte
     /// rédigé pour la famille seulement (pour l'enfant, sinon pour tout l'incident) ; jamais le texte interne, ni les
     /// autres élèves, ni les témoins ; la suite de **cet** enfant. Aucun fait où l'enfant n'est que témoin ou
-    /// signalant. Remplace, pour les incidents de la brique, le champ vidé par D0 (DV-06).
+    /// signalant. Remplace, pour les incidents de la brique, le champ vidé par D0 (DV-06). Un fait n'est montré
+    /// qu'une fois un texte rédigé pour la famille (contre-revue D1-D2, E1 : rien ne part à la déclaration).
     pub async fn discipline_faits_famille_for_actor(
         &self,
         etab: Uuid,
@@ -2563,6 +2567,11 @@ impl PgEnt {
                JOIN ent_dis_incident i ON i.etablissement_id = m.etablissement_id AND i.id = m.incident_id
               WHERE m.etablissement_id = $1 AND m.eleve_id = $2 AND m.fin_le IS NULL
                 AND m.role IN ('auteur_presume', 'victime', 'implique') AND i.etat <> 'fusionne'
+                -- Contre-revue D1-D2 (E1) : rien ne part vers la famille à la déclaration (§8.1, §15) ; le fait ne
+                -- lui est montré qu'une fois qu'un texte lui a été rédigé (pour l'enfant ou pour tout l'incident).
+                AND EXISTS (SELECT 1 FROM ent_dis_texte_famille t
+                             WHERE t.etablissement_id = m.etablissement_id AND t.incident_id = i.id
+                               AND (t.implique_id = m.id OR t.implique_id IS NULL))
               ORDER BY i.survenu_le DESC LIMIT 200",
         )
         .bind(etab)
