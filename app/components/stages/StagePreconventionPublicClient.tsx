@@ -31,6 +31,7 @@ import {
 
 type PeriodAvailability = StageClassPeriod & {
   used: boolean;
+  remaining?: { periodStart: string; periodEnd: string };
   conventionId?: string;
 };
 
@@ -67,6 +68,7 @@ type SiblingStageSummary = {
     periodEnd: string;
     chosen: boolean;
     companyName?: string;
+    partial?: boolean;
   }>;
   conventions: Array<{
     id: string;
@@ -1004,6 +1006,9 @@ function StagePreconventionPublicContent() {
     };
     if (!creds.nom || !creds.prenom || !creds.dateNaissance) {
       // Date de naissance inconnue : identité pré-remplie avec CET enfant (nom + prénom).
+      setInfoMsg(
+        "Pour voir vos stages ou en ajouter un autre, saisissez la date de naissance de l'élève.",
+      );
       setStep("identity");
       return;
     }
@@ -1329,7 +1334,8 @@ function StagePreconventionPublicContent() {
             <div>
               <p className="text-base font-black text-[#1F3D2B]">Vos enfants</p>
               <p className="mt-1 text-xs text-stone-600">
-                Choisissez l&apos;enfant pour lequel vous faites la convention.
+                Choisissez l&apos;enfant pour voir ses stages ou en ajouter un, même s&apos;il en a
+                déjà un.
               </p>
             </div>
             <ul className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:snap-none sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-3">
@@ -1410,7 +1416,9 @@ function StagePreconventionPublicContent() {
                               {formatShortDateFr(p.periodEnd)}
                             </span>
                             <span className="shrink-0 font-bold">
-                              {p.chosen
+                              {p.partial
+                                ? "1 stage · dates encore libres"
+                                : p.chosen
                                 ? p.companyName
                                   ? `Choisi · ${p.companyName}`
                                   : "Choisi"
@@ -1661,6 +1669,19 @@ function StagePreconventionPublicContent() {
               <h2 className="text-base font-bold text-[#1F3D2B]">
                 Mes stages ({dossier.conventions.length})
               </h2>
+              {dossier.conventions.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    document
+                      .getElementById("nouveau-stage")
+                      ?.scrollIntoView({ behavior: "smooth", block: "start" })
+                  }
+                  className="mt-3 w-full rounded-lg bg-[#2F6B4A] py-3 text-sm font-bold text-white"
+                >
+                  + Ajouter un autre stage (autres dates)
+                </button>
+              )}
               {dossier.conventions.length === 0 ? (
                 <p className="mt-2 rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-stone-600">
                   Aucun stage déposé pour le moment. Vous pouvez en ouvrir un ci-dessous.
@@ -1670,7 +1691,8 @@ function StagePreconventionPublicContent() {
                   <p className="mt-2 text-xs text-emerald-800">
                     Vous avez déjà {dossier.conventions.length} dossier
                     {dossier.conventions.length > 1 ? "s" : ""} de stage cette année. Vous pouvez
-                    en ouvrir un existant ou en déposer un nouveau.
+                    en ouvrir un existant, ou en ajouter un autre à des dates différentes (par
+                    exemple une autre semaine).
                   </p>
                   <ul className="mt-3 space-y-3">
                     {dossier.conventions.map((c) => (
@@ -1718,11 +1740,19 @@ function StagePreconventionPublicContent() {
               )}
             </section>
 
-            <section className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 space-y-3">
-              <h2 className="text-sm font-bold text-emerald-900">Nouveau stage</h2>
+            <section
+              id="nouveau-stage"
+              className="scroll-mt-4 rounded-xl border-2 border-[#2F6B4A] bg-emerald-50/50 p-4 space-y-3"
+            >
+              <h2 className="text-base font-bold text-emerald-900">
+                {dossier.conventions.length > 0 ? "Ajouter un autre stage" : "Nouveau stage"}
+              </h2>
               <p className="text-xs text-emerald-900/90 leading-relaxed">
-                Déposez une demande même hors période officielle. L&apos;établissement décidera
-                ensuite d&apos;accepter ou de refuser.
+                {dossier.conventions.length > 0
+                  ? "Un stage déjà enregistré n'empêche pas d'en déposer un autre à des dates différentes : vous indiquerez les dates à l'étape suivante. "
+                  : ""}
+                Vous pouvez déposer une demande même hors période officielle.
+                L&apos;établissement décidera ensuite d&apos;accepter ou de refuser.
               </p>
               {(dossier.availablePeriods.length > 0) && (
                 <label className="block text-xs">
@@ -1736,7 +1766,11 @@ function StagePreconventionPublicContent() {
                     {dossier.availablePeriods.map((p) => (
                       <option key={p.id} value={p.id} disabled={p.used}>
                         {p.label} ({formatIsoDateFr(p.periodStart)} → {formatIsoDateFr(p.periodEnd)})
-                        {p.used ? " — déjà utilisée" : ""}
+                        {p.used
+                          ? " — déjà complète"
+                          : p.remaining
+                            ? ` — libre du ${formatIsoDateFr(p.remaining.periodStart)} au ${formatIsoDateFr(p.remaining.periodEnd)}`
+                            : ""}
                       </option>
                     ))}
                   </select>
@@ -1813,6 +1847,23 @@ function StagePreconventionPublicContent() {
                   className="w-full rounded-lg border border-[#2F6B4A] bg-white py-2.5 text-sm font-bold text-[#2F6B4A]"
                 >
                   Retour à mes stages
+                </button>
+              </div>
+            )}
+
+            {(readOnly || done) && (
+              <div className="mt-4 space-y-2 rounded-xl border-2 border-[#2F6B4A] bg-emerald-50/60 p-4">
+                <p className="text-xs text-emerald-900">
+                  Un autre stage à d&apos;autres dates (une autre semaine par exemple) ? Vous pouvez
+                  l&apos;ajouter : celui-ci ne change pas.
+                </p>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={backToDashboard}
+                  className="w-full rounded-lg bg-[#2F6B4A] py-2.5 text-sm font-bold text-white disabled:opacity-50"
+                >
+                  + Ajouter un autre stage
                 </button>
               </div>
             )}

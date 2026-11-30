@@ -7,6 +7,8 @@ export type SiblingStagePeriod = {
   periodEnd: string;
   chosen: boolean;
   companyName?: string;
+  /** Une partie de la période est encore libre pour un autre stage. */
+  partial?: boolean;
 };
 
 export type SiblingStageConvention = {
@@ -32,6 +34,7 @@ type DossierLike = {
     periodEnd: string;
     used: boolean;
     conventionId?: string;
+    remaining?: { periodStart: string; periodEnd: string };
   }>;
   conventions: Array<{
     id: string;
@@ -51,13 +54,15 @@ export function buildSiblingStageSummary(dossier: DossierLike): SiblingStageSumm
     periods: dossier.availablePeriods.map((p) => {
       const rawCompany = p.conventionId ? byId.get(p.conventionId)?.companyName?.trim() : "";
       const company = rawCompany && rawCompany !== "—" ? rawCompany : "";
+      const chosen = Boolean(p.used || p.remaining);
       return {
         id: p.id,
         label: p.label,
         periodStart: p.periodStart,
         periodEnd: p.periodEnd,
-        chosen: Boolean(p.used),
-        ...(p.used && company ? { companyName: company } : {}),
+        chosen,
+        ...(chosen && company ? { companyName: company } : {}),
+        ...(p.remaining ? { partial: true } : {}),
       };
     }),
     conventions: dossier.conventions

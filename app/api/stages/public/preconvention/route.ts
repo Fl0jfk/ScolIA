@@ -593,8 +593,8 @@ export async function POST(req: Request) {
         matchedEleveIne: loaded.eleve.ine,
         stagePeriodId: selectedPeriod?.id,
         stageLabel: selectedPeriod?.label || String(body.stageLabel ?? "").trim() || undefined,
-        periodStart: selectedPeriod?.periodStart,
-        periodEnd: selectedPeriod?.periodEnd,
+        periodStart: selectedPeriod?.remaining?.periodStart ?? selectedPeriod?.periodStart,
+        periodEnd: selectedPeriod?.remaining?.periodEnd ?? selectedPeriod?.periodEnd,
       });
 
       return NextResponse.json({
