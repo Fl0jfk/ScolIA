@@ -2145,3 +2145,5 @@ mod c8;
 mod c9;
 #[path = "tests_cahier_individu.rs"]
 mod individu;
+#[path = "tests_cahier_c10.rs"]
+mod c10;

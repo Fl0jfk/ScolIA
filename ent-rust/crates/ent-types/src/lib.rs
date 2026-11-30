@@ -21,6 +21,7 @@ pub mod appel;
 pub mod assiduite;
 pub mod auth;
 pub mod cahier;
+pub mod cahier_c10;
 pub mod cahier_c2;
 pub mod cahier_c3;
 pub mod cahier_c4;

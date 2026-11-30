@@ -722,6 +722,10 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // puis registre des effacements (ajout seul, RLS). Leurs fonctions portent leur `search_path`. `MIGRATION_TAG` inchangé.
     m!("714_dis_d0_correctifs_urgents"),
     m!("719_dis_d0_registre_effacements"),
+    // Socle 20, lot C10 (713, numéro attribué par le coordinateur : la plage 2400–2419 est pleine ; **fin de tableau**,
+    // règle 38) : exercices à correction automatique, versions figées, tentatives, journal des corrections du corrigé.
+    // Ses fonctions portent leur `search_path`. Sous 3808 : `MIGRATION_TAG` inchangé.
+    m!("713_cdt_c10_exercices"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un

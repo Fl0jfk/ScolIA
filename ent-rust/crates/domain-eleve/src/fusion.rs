@@ -117,6 +117,7 @@ pub const TABLES_ELEVE: &[TableEleve] = &[
     r("ent_cdt_remise", &["id"], "remise et dépôts immuables d'un élève (R-C9, une remise par élève et par travail) : l'œuvre reste sur la fiche de son auteur"),
     r("ent_cdt_resume_envoi", &["eleve_id", "semaine_debut"], "trace d'envoi du résumé hebdomadaire (un seul par élève et par semaine) : état propre à la fiche, jamais rejoué pour l'élève conservé"),
     r("ent_cdt_statut", &["id"], "constat du professeur en ajout seul (R-C12) : reste sur la fiche concernée"),
+    r("ent_cdt_tentative", &["id"], "passation d'un exercice en ajout seul (réponses gelées à la remise) : la tentative reste sur la fiche où elle a été faite"),
     dc("ent_cdt_travail_cible", &["travail_id", "eleve_id"], "NOT public.ent_cdt_annee_gelee(t.etablissement_id, public.ent_cdt_annee_de_travail(t.etablissement_id, t.travail_id))"),
     dc("ent_cdt_variante_eleve", &["variante_id", "eleve_id"], "NOT public.ent_cdt_annee_gelee(t.etablissement_id, (SELECT public.ent_cdt_annee_de_travail(v.etablissement_id, v.travail_id) FROM public.ent_cdt_variante v WHERE v.etablissement_id = t.etablissement_id AND v.id = t.variante_id))"),
     d("ent_competence_evaluation", &["id"]),
