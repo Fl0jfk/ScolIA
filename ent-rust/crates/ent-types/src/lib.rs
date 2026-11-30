@@ -42,6 +42,7 @@ pub mod evaluations_v14;
 pub mod evaluations_v10;
 pub mod evaluations_v11;
 pub mod evaluations_v3;
+pub mod evaluations_v3f;
 pub mod evaluations_v4;
 pub mod evaluations_v5;
 pub mod evaluations_v6;
