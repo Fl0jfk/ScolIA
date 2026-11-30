@@ -58,7 +58,6 @@ pub struct SignalAbsenceDto {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub traite_par_label: Option<String>,
     pub fil_alerte_id: Option<Uuid>,
-    pub commission_dossier_id: Option<Uuid>,
 }
 
 /// Corps de `POST /vs/signaux/{id}/clore`.

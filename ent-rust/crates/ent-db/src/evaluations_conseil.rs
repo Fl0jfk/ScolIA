@@ -472,9 +472,10 @@ impl PgEnt {
         .await
         .map_err(db)?;
         let sanctions: Vec<(Uuid, i64)> = sqlx::query_as(
-            "SELECT eleve_id, count(*)::bigint FROM ent_sanction
-              WHERE etablissement_id = $1 AND eleve_id = ANY($2) AND jour BETWEEN $3 AND $4
-                AND statut = 'active' AND effacee_at IS NULL
+            // Socle 13, lot D14 : les sanctions de la brique discipline, ni annulées ni effacées.
+            "SELECT eleve_id, count(*)::bigint FROM ent_dis_sanction
+              WHERE etablissement_id = $1 AND eleve_id = ANY($2) AND decision_le BETWEEN $3 AND $4
+                AND etat IN ('prononcee', 'notifiee') AND efface_le IS NULL
               GROUP BY eleve_id",
         )
         .bind(etab)

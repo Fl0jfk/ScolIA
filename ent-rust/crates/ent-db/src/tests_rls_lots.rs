@@ -41,7 +41,7 @@ pub(crate) const LOTS: &[(&str, &[&str])] = &[
     ]),
     ("sante_assiduite", &[
         "ent_absence", "ent_absence_declaration", "ent_absence_motif_etab", "ent_absence_rapprochement",
-        "ent_absence_rh", "ent_absence_seance", "ent_absence_signal", "ent_alerte_cpe", "ent_appel",
+        "ent_absence_rh", "ent_absence_seance", "ent_absence_signal", "ent_appel",
         "ent_appel_ligne", "ent_appel_relance", "ent_dispense_vs", "ent_retard",
         "ent_signalement_assiduite", "ent_sortie_autorisation", "ent_sortie_controle",
         "ent_sortie_demande", "ent_sortie_param", "ent_sortie_regle_niveau", "ent_sortie_regle_regime",
@@ -53,8 +53,7 @@ pub(crate) const LOTS: &[(&str, &[&str])] = &[
     ]),
     ("communication", &["ent_mail_outbox", "ent_push_device", "ent_push_outbox", "ent_sms_outbox"]),
     ("vie_scolaire_discipline", &[
-        "ent_edition_vs", "ent_eleve_interdiction", "ent_procedure_disciplinaire", "ent_punition",
-        "ent_punition_type",
+        "ent_eleve_interdiction",
     ]),
     ("evaluations_pedagogie", &[
         "ent_cahier_texte", "ent_cdt_historique", "ent_cdt_piece", "ent_cdt_visa", "ent_matiere",
@@ -81,9 +80,22 @@ pub(crate) const LOTS: &[(&str, &[&str])] = &[
         "ent_groupe_responsable", "ent_internat_affectation", "ent_internat_chambre",
         "ent_internat_presence", "ent_internat_suivi", "ent_jour_calendrier", "ent_menu_cantine", "ent_mef",
         "ent_module_etablissement", "ent_niveau", "ent_param_etab", "ent_politique_securite",
-        "ent_regle_effacement", "ent_repas_activite", "ent_repas_passage", "ent_role", "ent_role_attribution",
+        "ent_repas_activite", "ent_repas_passage", "ent_role", "ent_role_attribution",
         "ent_role_droit", "ent_salle", "ent_service_enseignement", "ent_site",
     ]),
+];
+
+/// Socle 13, lot D14 (migration 2279) : tables de l'ancienne discipline, retirées. Elles ne doivent plus exister.
+pub(crate) const ANCIENNES_TABLES_RETIREES: &[&str] = &[
+    "ent_alerte_cpe", "ent_dis_reprise_correspondance", "ent_edition_vs", "ent_incident", "ent_incident_type",
+    "ent_procedure_disciplinaire", "ent_punition", "ent_punition_type", "ent_regle_effacement", "ent_sanction",
+    "ent_sanction_motif", "ent_sanction_type", "ent_vs_commission", "ent_vs_commission_dossier",
+];
+
+/// Celles que les migrations 580–587 avaient passées sous RLS.
+const LOTS_580_587_RETIREES: &[&str] = &[
+    "ent_alerte_cpe", "ent_edition_vs", "ent_procedure_disciplinaire", "ent_punition", "ent_punition_type",
+    "ent_regle_effacement",
 ];
 
 pub(crate) struct Env {
@@ -256,8 +268,8 @@ macro_rules! test_lot {
 test_lot!(lot_eleves_responsables, "eleves_responsables", "ent_foyer", |id, etab, _| {
     format!("INSERT INTO ent_foyer (id, etablissement_id) VALUES ('{id}', '{etab}')")
 });
-test_lot!(lot_sante_assiduite, "sante_assiduite", "ent_alerte_cpe", |id, etab, el| {
-    format!("INSERT INTO ent_alerte_cpe (id, etablissement_id, eleve_id, titre, jour, created_by_user_id) VALUES ('{id}', '{etab}', '{el}', 't', ent_aujourdhui(), '{el}')")
+test_lot!(lot_sante_assiduite, "sante_assiduite", "ent_retard", |id, etab, el| {
+    format!("INSERT INTO ent_retard (id, etablissement_id, eleve_id, jour) VALUES ('{id}', '{etab}', '{el}', ent_aujourdhui())")
 });
 test_lot!(lot_finances, "finances", "ent_taux_tva", |id, etab, _| {
     format!("INSERT INTO ent_taux_tva (id, etablissement_id, code, libelle, taux_bps, created_by_user_id) VALUES ('{id}', '{etab}', 't', 't', 0, '{id}')")
@@ -265,8 +277,9 @@ test_lot!(lot_finances, "finances", "ent_taux_tva", |id, etab, _| {
 test_lot!(lot_communication, "communication", "ent_sms_outbox", |id, etab, _| {
     format!("INSERT INTO ent_sms_outbox (id, etablissement_id, kind, to_phone, body, status) VALUES ('{id}', '{etab}', 'k', '0600000000', 'b', 'dry_run')")
 });
-test_lot!(lot_vie_scolaire_discipline, "vie_scolaire_discipline", "ent_punition_type", |id, etab, _| {
-    format!("INSERT INTO ent_punition_type (id, etablissement_id, code, libelle) VALUES ('{id}', '{etab}', 'abc', 't')")
+test_lot!(lot_vie_scolaire_discipline, "vie_scolaire_discipline", "ent_eleve_interdiction", |id, etab, el| {
+    format!("INSERT INTO ent_eleve_interdiction (id, etablissement_id, eleve_id, personne_libelle, objet, fondement, consigne, du, decide_par) \
+             VALUES ('{id}', '{etab}', '{el}', 'X', ARRAY['remise'], 'demande_titulaire', 'c', ent_aujourdhui(), '{el}')")
 });
 test_lot!(lot_evaluations_pedagogie, "evaluations_pedagogie", "ent_matiere", |id, etab, _| {
     format!("INSERT INTO ent_matiere (id, etablissement_id, code, libelle) VALUES ('{id}', '{etab}', 'abc', 't')")
@@ -286,7 +299,7 @@ async fn lots_couvrent_les_migrations() {
         return eprintln!("skip: ENT_DATABASE_URL");
     };
     let attendu: std::collections::BTreeSet<&str> = LOTS.iter().flat_map(|(_, t)| t.iter().copied()).collect();
-    assert_eq!(attendu.len(), 150, "les 8 lots portent 150 tables");
+    assert_eq!(attendu.len(), 144, "les 8 lots portent 144 tables (150, moins les 6 retirées par D14)");
     let mut des_migrations = std::collections::BTreeSet::new();
     for (num, nom) in [
         (580, "eleves_responsables"), (581, "sante_assiduite"), (582, "finances"), (583, "communication"),
@@ -299,6 +312,10 @@ async fn lots_couvrent_les_migrations() {
         for t in liste.split(',').map(|s| s.trim().trim_matches('\'')).filter(|s| !s.is_empty()) {
             des_migrations.insert(t.to_string());
         }
+    }
+    // Socle 13, lot D14 (migration 2279) : tables de l'ancienne discipline retirées depuis.
+    for t in LOTS_580_587_RETIREES {
+        assert!(des_migrations.remove(*t), "{t} : absente des migrations 580–587");
     }
     let attendu: Vec<String> = attendu.into_iter().map(String::from).collect();
     assert_eq!(attendu, des_migrations.into_iter().collect::<Vec<_>>());
@@ -316,4 +333,40 @@ async fn lots_couvrent_les_migrations() {
         let c = crate::registre_donnees::classer(n).unwrap_or_else(|| panic!("{n} non classée"));
         assert!(c.exception(crate::registre_donnees::Exception::SansRls).is_some() || c.portee != crate::registre_donnees::Portee::Etablissement, "{n} sans RLS ni exception");
     }
+}
+
+/// Socle 13, lot D14 : les anciennes tables de la discipline n'existent plus, et toutes les tables de la brique
+/// (`ent_dis_*`) sont sous RLS stricte, sans exception.
+#[tokio::test]
+async fn d14_discipline_anciennes_tables_retirees_et_brique_sous_rls() {
+    let Some(e) = preparer().await else {
+        return eprintln!("skip: ENT_DATABASE_URL");
+    };
+    let restantes: Vec<(String,)> = sqlx::query_as(
+        "SELECT relname::text FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relname = ANY($1)",
+    )
+    .bind(ANCIENNES_TABLES_RETIREES)
+    .fetch_all(&e.admin)
+    .await
+    .unwrap();
+    assert!(restantes.is_empty(), "anciennes tables encore présentes : {restantes:?}");
+    let colonne: Option<(String,)> = sqlx::query_as(
+        "SELECT column_name::text FROM information_schema.columns WHERE table_schema = 'public' \
+          AND ((table_name = 'ent_absence_signal' AND column_name = 'commission_dossier_id') \
+            OR (table_name = 'ent_dis_commission_cas' AND column_name = 'repris_de'))",
+    )
+    .fetch_optional(&e.admin)
+    .await
+    .unwrap();
+    assert!(colonne.is_none(), "colonne de l'ancienne génération encore présente : {colonne:?}");
+    let brique: Vec<(String,)> = sqlx::query_as(
+        "SELECT relname::text FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind = 'r' \
+          AND relname LIKE 'ent\\_dis\\_%' ORDER BY 1",
+    )
+    .fetch_all(&e.admin)
+    .await
+    .unwrap();
+    assert!(brique.len() >= 79, "tables de la brique : {}", brique.len());
+    let noms: Vec<&str> = brique.iter().map(|(n,)| n.as_str()).collect();
+    verifier_tables(&noms).await;
 }

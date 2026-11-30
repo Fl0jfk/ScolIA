@@ -69,6 +69,8 @@ pub const CHAMPS_CHIFFRES: &[(&str, &[&str])] = &[
         "ent_inscription_responsable",
         &["adresse_protegee", "ne_pas_solliciter_ref"],
     ),
+    // Socle 13, lot D7 : archive des textes disciplinaires effacés (toujours scellés à l'écriture).
+    ("ent_dis_archive_texte", &["texte"]),
 ];
 
 /// Coffre des champs sensibles (clone bon marché).

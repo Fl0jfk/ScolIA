@@ -985,7 +985,7 @@ pub(crate) fn sans_protections_si(v: Vec<MarquageVue>, peut_arbitrer: bool) -> V
 
 /// F5 : toute décision de marquage prise après l'avis du DPO l'efface (l'avis portait sur une autre relecture) ; la
 /// soumission reste, le DPO redonne son avis.
-async fn effacer_avis_dpo(
+pub(crate) async fn effacer_avis_dpo(
     conn: &mut PgConnection,
     etab: Uuid,
     demande: Uuid,
@@ -1658,7 +1658,7 @@ mod tests {
     #[test]
     fn une_protection_est_absente_de_la_vue_du_secretariat() {
         let mere = Uuid::from_u128(7);
-        let c = contenu(vec![
+        let mut c = contenu(vec![
             TableContenu {
                 nom: "ent_eleve".into(),
                 lignes: vec![l(
@@ -1677,6 +1677,8 @@ mod tests {
                 ],
             },
         ]);
+        // Comme à l'assemblage : le total vaut la somme des lignes (3).
+        c.nb_lignes = 3;
         let f = Faits {
             autres: [mere].into_iter().collect(),
             proteges: [mere].into_iter().collect(),
@@ -1704,6 +1706,12 @@ mod tests {
             "{t}"
         );
         assert!(t.contains("Lea"));
+        // M-1 (a) : le total suit les lignes retirées (la ligne protégée), il ne trahit pas l'écart.
+        assert_eq!(
+            vu.nb_lignes,
+            vu.sections.iter().map(|s| s.lignes).sum::<usize>()
+        );
+        assert_eq!(vu.nb_lignes, 2);
         assert!(vu.elements_reserves_direction > 0);
         assert!(vu
             .marquages
