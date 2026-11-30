@@ -462,16 +462,8 @@ const TYPES_EVALUATIONS: &[&str] = &[
     "evaluations.publiee",
     types::NOTE_BULLETIN_PUBLIE,
     crate::evaluations_v14::evenements::BULLETIN_TIERS_DISTRIBUE,
-const TYPES_EVALUATIONS: &[&str] = &[
-    "evaluation.publiee",
-    "evaluations.publiee",
-    types::NOTE_BULLETIN_PUBLIE,
     crate::evaluations_v7::types_v7::REVISION_DEMANDEE,
     crate::evaluations_v7::types_v7::REVISION_REPONDUE,
-const TYPES_EVALUATIONS: &[&str] = &[
-    "evaluation.publiee",
-    "evaluations.publiee",
-    types::NOTE_BULLETIN_PUBLIE,
     crate::evaluations_v8::types_v8::RELANCE,
     crate::evaluations_v8::types_v8::RAPPEL_SAISIE,
     crate::evaluations_v8::types_v8::CORRECTION_DECIDEE,
