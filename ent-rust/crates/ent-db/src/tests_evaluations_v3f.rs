@@ -1193,3 +1193,84 @@ async fn v3f_un_eleve_ne_lit_pas_le_detail_d_un_autre_eleve() {
         .await;
     assert!(matches!(r, Err(EntDbError::Forbidden)), "{r:?}");
 }
+
+fn vers_vingt(version: i32) -> ConversionBody {
+    ConversionBody {
+        version_attendue: version,
+        nouveau_bareme_m: Some(20_000),
+        annuler_exercice_id: None,
+    }
+}
+
+/// Contre-revue M2 : une évaluation publiée ne se convertit pas en masse (la famille ne verrait pas « note modifiée »,
+/// CE-39) ; la même, non publiée, se convertit.
+#[tokio::test]
+async fn v3f_m2_une_evaluation_publiee_ne_se_convertit_pas() {
+    let Some((ent, cast)) = labo().await else {
+        return eprintln!("skip: ENT_DATABASE_URL");
+    };
+    let w = monde_v1(&ent, &cast).await;
+    let a = w.eleves_a[0];
+    let ev = creer(&ent, &w, "Interro publiée", d(2031, 10, 10), 10_000).await;
+    assert_eq!(case_grille(&ent, &w, ev, a, "7", None).await, "ecrit");
+    let v = bareme(&ent, &w, ev).await.version;
+    ent.eva_v3f_apercu_conversion_for_actor(w.etab, w.prof, PROF, jour(), ev, &vers_vingt(v))
+        .await
+        .expect("non publiée : l'aperçu se fait");
+    publier(&ent, &w, ev).await;
+    let v = bareme(&ent, &w, ev).await.version;
+    let r = ent
+        .eva_v3f_apercu_conversion_for_actor(w.etab, w.prof, PROF, jour(), ev, &vers_vingt(v))
+        .await;
+    assert!(matches!(r, Err(EntDbError::ConflitDossier(_))), "{r:?}");
+}
+
+/// Contre-revue M1 : public mixte (classe A arrêtée, élève de D inclus encore ouvert) : refus lisible dès l'aperçu,
+/// pour le professeur comme pour la direction, au lieu d'un échec à l'application.
+#[tokio::test]
+async fn v3f_m1_public_en_partie_arrete_refus_lisible_a_l_apercu() {
+    let Some((ent, cast)) = labo().await else {
+        return eprintln!("skip: ENT_DATABASE_URL");
+    };
+    let w = monde_v1(&ent, &cast).await;
+    let inclus = w.eleves_d[0];
+    sqlx::query(
+        "INSERT INTO ent_cours_membre (id, etablissement_id, cours_id, eleve_id, nature, motif_code, du)
+         VALUES ($1, $2, $3, $4, 'inclusion', 'ulis', '2031-09-01')",
+    )
+    .bind(Uuid::new_v4())
+    .bind(w.etab)
+    .bind(w.cours_maths)
+    .bind(inclus)
+    .execute(ent.pool_verif())
+    .await
+    .unwrap();
+    let ev = creer(&ent, &w, "Interro mixte", d(2031, 10, 10), 10_000).await;
+    assert_eq!(
+        case_grille(&ent, &w, ev, w.eleves_a[0], "7", None).await,
+        "ecrit"
+    );
+    assert_eq!(case_grille(&ent, &w, ev, inclus, "6", None).await, "ecrit");
+    ent.eva_v1_changer_etat_periode_for_actor(
+        w.etab,
+        w.direction,
+        DIR,
+        w.t1,
+        w.classe_a,
+        "notes_arretees",
+        None,
+        None,
+    )
+    .await
+    .unwrap();
+    let v = bareme(&ent, &w, ev).await.version;
+    for (qui, role) in [(w.prof, PROF), (w.direction, DIR)] {
+        let r = ent
+            .eva_v3f_apercu_conversion_for_actor(w.etab, qui, role, jour(), ev, &vers_vingt(v))
+            .await;
+        assert!(
+            matches!(r, Err(EntDbError::ConflitDossier(_))),
+            "{role} : {r:?}"
+        );
+    }
+}
