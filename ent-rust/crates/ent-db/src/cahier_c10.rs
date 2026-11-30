@@ -441,8 +441,23 @@ fn noter(q: &QuestionM, elems: &[Elem]) -> (bool, i64) {
     }
 }
 
-fn correction_dto(q: &QuestionM, elems: &[Elem]) -> CorrectionQuestionDto {
+/// Correction d'une question. `complet` faux (contre-revue M1) : le verdict seul (`correcte`, `points`), sans rien du
+/// corrigé, tant que l'élève peut encore passer l'exercice (une autre tentative possible).
+fn correction_dto(q: &QuestionM, elems: &[Elem], complet: bool) -> CorrectionQuestionDto {
     let (correcte, points) = noter(q, elems);
+    if !complet {
+        return CorrectionQuestionDto {
+            question_id: q.id,
+            correcte,
+            points: decimal(points),
+            choix_corrects: Vec::new(),
+            appariements: Vec::new(),
+            ordre_attendu: Vec::new(),
+            reponses_acceptees: Vec::new(),
+            explication: None,
+            complete: false,
+        };
+    }
     let mut ordre: Vec<&ChoixM> = q.choix.iter().collect();
     ordre.sort_by_key(|c| c.ordre);
     CorrectionQuestionDto {
@@ -476,6 +491,7 @@ fn correction_dto(q: &QuestionM, elems: &[Elem]) -> CorrectionQuestionDto {
             })
             .collect(),
         explication: q.explication.clone(),
+        complete: true,
     }
 }
 
@@ -506,8 +522,10 @@ fn sujet(ex: &ExerciceM, tentative: Uuid) -> Vec<QuestionSujetDto> {
             };
             if melanger {
                 choix.sort_by_key(|c| cle_melange(tentative, c.id));
+                // Contre-revue M3 : à deux éléments, tourner l'ordre attendu servirait TOUJOURS l'inverse, donc la réponse ;
+                // le hachage seul décide alors, sans rien apprendre à l'élève.
                 if q.type_question == "ordre"
-                    && choix.len() > 1
+                    && choix.len() > 2
                     && choix
                         .iter()
                         .enumerate()
@@ -1139,6 +1157,8 @@ fn valider_elements(q: &QuestionM, elems: &[ElementBody]) -> Result<Vec<Elem>, E
 }
 
 /// La correction de la tentative est-elle visible maintenant ? (`question` est traité à part : question par question.)
+/// `echeance_passee` : la clôture du ramassage la plus tardive du travail est passée (contre-revue E1), pas la seule
+/// échéance de l'élève.
 fn correction_visible(mode: &str, terminee: bool, echeance_passee: bool) -> bool {
     match mode {
         "question" | "remise" => terminee,
@@ -1681,7 +1701,9 @@ impl PgEnt {
                 .collect();
             valider_choix(&q.type_question, &choix)?;
         }
-        let version_corrige = ex.row.version_corrige + 1;
+        // Contre-revue F3 : numéro relu après le verrou de `c10_mien` (`corrige`, rechargé sous verrou) : deux rectifications
+        // successives ne prennent pas le même numéro.
+        let version_corrige = corrige.row.version_corrige + 1;
         sqlx::query("UPDATE ent_cdt_exercice SET version_corrige = $3, modifie_le = now() WHERE etablissement_id = $1 AND id = $2")
             .bind(etab)
             .bind(id)
@@ -1692,8 +1714,12 @@ impl PgEnt {
         let mut corrige = corrige;
         corrige.row.version_corrige = version_corrige;
         let tentatives: Vec<(Uuid, Option<i64>)> = sqlx::query_as(
+            // Contre-revue M4 (R-C28) : une tentative d'une année gelée (close, ou cahier figé) ne se réécrit pas ; elle garde
+            // son score et le numéro du corrigé qui l'a notée. Seules les années ouvertes sont recalculées.
             "SELECT id, (score_propose * 100)::int8 FROM ent_cdt_tentative
-              WHERE etablissement_id = $1 AND exercice_id = $2 AND terminee_le IS NOT NULL ORDER BY id FOR UPDATE",
+              WHERE etablissement_id = $1 AND exercice_id = $2 AND terminee_le IS NOT NULL
+                AND NOT ent_cdt_annee_gelee(etablissement_id, ent_cdt_annee_de_travail(etablissement_id, travail_id))
+              ORDER BY id FOR UPDATE",
         )
         .bind(etab)
         .bind(id)
@@ -2059,7 +2085,7 @@ impl PgEnt {
             let corrections = ex
                 .questions
                 .iter()
-                .filter_map(|q| reps.get(&q.id).map(|es| correction_dto(q, es)))
+                .filter_map(|q| reps.get(&q.id).map(|es| correction_dto(q, es, true)))
                 .collect();
             out.push(TentativeProfDto {
                 id: r.id,
@@ -2243,20 +2269,22 @@ impl PgEnt {
         .map_err(db)?;
         if let Some(o) = ouverte {
             if self
-                .c10_expirer(&mut tx, etab, &ex, &o, cloture, maintenant)
+                .c10_expirer(&mut tx, a, eleve, etab, &ex, &o, cloture, maintenant)
                 .await?
                 .is_none()
             {
                 // Reprise : crédit de coupure (CC-66), jeton transféré au nouvel appareil (CC-67).
-                let ecart = (maintenant - o.dernier_signe_le).num_seconds();
-                let credit = if o.fin_prevue_le.is_some() && ecart > SEUIL_COUPURE_S {
-                    ecart
-                        .min(CREDIT_COUPURE_MAX_S - i64::from(o.credit_coupure_s))
-                        .max(0)
+                let reprise = o.appareil != appareil;
+                let credit = if o.fin_prevue_le.is_some() {
+                    credit_coupure(
+                        (maintenant - o.dernier_signe_le).num_seconds(),
+                        i64::from(o.credit_coupure_s),
+                        reprise,
+                        o.duree_accordee_min,
+                    )
                 } else {
                     0
                 };
-                let reprise = o.appareil != appareil;
                 sqlx::query(
                     "UPDATE ent_cdt_tentative SET appareil = $3, reprises = reprises + CASE WHEN $4 THEN 1 ELSE 0 END,
                             credit_coupure_s = credit_coupure_s + $5, fin_prevue_le = fin_prevue_le + make_interval(secs => $5),
@@ -2324,9 +2352,12 @@ impl PgEnt {
     }
 
     /// Clôt une tentative ouverte dont le temps (ou le ramassage) est écoulé. Renvoie la fin retenue si elle a été close.
+    #[allow(clippy::too_many_arguments)]
     async fn c10_expirer(
         &self,
         tx: &mut PgConnection,
+        a: &Acteur<'_>,
+        eleve: Uuid,
         etab: Uuid,
         ex: &ExerciceM,
         o: &TentativeRow,
@@ -2351,6 +2382,16 @@ impl PgEnt {
             .await
             .map_err(db)?;
         noter_tentative(tx, etab, ex, o.id).await?;
+        // Contre-revue F2 : la clôture par le temps ou le ramassage publie le même événement qu'une remise.
+        publier_cdt(
+            tx,
+            a,
+            types::CAHIER_TENTATIVE_TERMINEE,
+            o.id,
+            Some(eleve),
+            json!({ "travail_id": o.travail_id, "exercice_id": o.exercice_id, "tentative_id": o.id }),
+        )
+        .await?;
         Ok(Some(fin))
     }
 
@@ -2393,7 +2434,7 @@ impl PgEnt {
         let (r, t, ex) = self.c10_tentative_eleve(&mut tx, etab, eleve, id).await?;
         if r.terminee_le.is_none() {
             let (_, cloture, _) = echeances_de(&mut tx, etab, &t, eleve).await?;
-            self.c10_expirer(&mut tx, etab, &ex, &r, cloture, maintenant)
+            self.c10_expirer(&mut tx, a, eleve, etab, &ex, &r, cloture, maintenant)
                 .await?;
         }
         let dto = self
@@ -2415,6 +2456,7 @@ impl PgEnt {
     ) -> Result<ReponseEnregistreeDto, EntDbError> {
         let eleve = self.c10_eleve(a).await?;
         let etab = a.etablissement_id;
+        let jour = self.jour_etab(etab).await?;
         let mut tx = TenantTx::begin(self.pool(), etab).await?;
         let (r, t, ex) = self.c10_tentative_eleve(&mut tx, etab, eleve, id).await?;
         if r.terminee_le.is_some() {
@@ -2424,7 +2466,7 @@ impl PgEnt {
         }
         let (_, cloture, _) = echeances_de(&mut tx, etab, &t, eleve).await?;
         if self
-            .c10_expirer(&mut tx, etab, &ex, &r, cloture, maintenant)
+            .c10_expirer(&mut tx, a, eleve, etab, &ex, &r, cloture, maintenant)
             .await?
             .is_some()
         {
@@ -2435,6 +2477,13 @@ impl PgEnt {
         }
         if r.appareil != b.appareil {
             return Err(conflit("tentative reprise sur un autre appareil : continuez sur celui-ci ou reprenez-la ici"));
+        }
+        // Contre-revue F1 : un travail retiré de la diffusion, ou un élève sorti de son public, ne s'écrit plus (la lecture
+        // de ses propres réponses reste ; la remise aussi, qui ne fait que clore).
+        if t.etat != "publie" || !eleve_dans_public(&mut tx, etab, &t, eleve, jour).await? {
+            return Err(conflit(
+                "ce travail n'est plus diffusé pour vous : l'exercice ne se passe plus",
+            ));
         }
         let q = ex
             .questions
@@ -2512,7 +2561,9 @@ impl PgEnt {
         Ok(ReponseEnregistreeDto {
             question_id: q.id,
             enregistree_le: maintenant,
-            correction: (ex.row.correction == "question").then(|| correction_dto(q, &elems)),
+            // CC-85, et contre-revue M1 : le corrigé de la question n'accompagne son verdict qu'à la dernière tentative.
+            correction: (ex.row.correction == "question")
+                .then(|| correction_dto(q, &elems, r.numero >= ex.row.tentatives_max)),
         })
     }
 
@@ -2533,7 +2584,7 @@ impl PgEnt {
         }
         let (_, cloture, _) = echeances_de(&mut tx, etab, &t, eleve).await?;
         let expiree = self
-            .c10_expirer(&mut tx, etab, &ex, &r, cloture, maintenant)
+            .c10_expirer(&mut tx, a, eleve, etab, &ex, &r, cloture, maintenant)
             .await?
             .is_some();
         if !expiree {
@@ -2548,16 +2599,17 @@ impl PgEnt {
                 .await
                 .map_err(db)?;
             noter_tentative(&mut tx, etab, &ex, r.id).await?;
+            // (Close par le temps : l'événement est déjà parti de `c10_expirer`.)
+            publier_cdt(
+                &mut tx,
+                a,
+                types::CAHIER_TENTATIVE_TERMINEE,
+                r.id,
+                Some(eleve),
+                json!({ "travail_id": t.id, "exercice_id": ex.row.id, "tentative_id": r.id }),
+            )
+            .await?;
         }
-        publier_cdt(
-            &mut tx,
-            a,
-            types::CAHIER_TENTATIVE_TERMINEE,
-            r.id,
-            Some(eleve),
-            json!({ "travail_id": t.id, "exercice_id": ex.row.id, "tentative_id": r.id }),
-        )
-        .await?;
         let dto = self
             .c10_tentative_dto(&mut tx, etab, &t, &ex, r.id, eleve, false, maintenant)
             .await?;
@@ -2584,19 +2636,50 @@ impl PgEnt {
             .await
             .map_err(db)?;
         let reps = reponses_de(tx, etab, id).await?;
-        let (effective, _, _) = echeances_de(tx, etab, t, eleve).await?;
+        let (_, cloture, _) = echeances_de(tx, etab, t, eleve).await?;
         let terminee = r.terminee_le.is_some();
+        // Contre-revue M1 : le corrigé complet ne sort que lorsque l'élève ne peut plus rien passer de cet exercice (toutes
+        // ses tentatives faites et closes, ou ramassage clos) ; avant, le verdict seul (`correcte`, `points`).
+        let (faites, ouvertes): (i64, i64) = sqlx::query_as(
+            "SELECT count(*), count(*) FILTER (WHERE terminee_le IS NULL) FROM ent_cdt_tentative
+              WHERE etablissement_id = $1 AND travail_id = $2 AND exercice_id = $3 AND eleve_id = $4",
+        )
+        .bind(etab)
+        .bind(r.travail_id)
+        .bind(r.exercice_id)
+        .bind(eleve)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(db)?;
+        let plus_rien_a_passer =
+            maintenant > cloture || (faites >= i64::from(ex.row.tentatives_max) && ouvertes == 0);
+        // Contre-revue E1 : en mode « après l'échéance », le corrigé attend la clôture du ramassage la plus tardive du
+        // travail (délais individuels compris) : plus personne ne peut alors commencer ni écrire.
+        let echeance_passee = if ex.row.correction == "echeance" {
+            maintenant > cloture_la_plus_tardive(tx, etab, t).await?
+        } else {
+            false
+        };
         let corrections: Vec<CorrectionQuestionDto> =
             if ex.row.correction == "question" && !terminee {
-                // CC-85 : la correction d'une question n'est servie qu'une fois l'élève y a répondu.
+                // CC-85 : la correction d'une question n'est servie qu'une fois l'élève y a répondu ; son corrigé, à la
+                // dernière tentative seulement (M1).
+                let derniere = r.numero >= ex.row.tentatives_max;
                 ex.questions
                     .iter()
-                    .filter_map(|q| reps.get(&q.id).map(|es| correction_dto(q, es)))
+                    .filter_map(|q| reps.get(&q.id).map(|es| correction_dto(q, es, derniere)))
                     .collect()
-            } else if correction_visible(&ex.row.correction, terminee, maintenant >= effective) {
+            } else if correction_visible(&ex.row.correction, terminee, echeance_passee) {
+                // (Mode « echeance » : la clôture la plus tardive passée, celle de l'élève l'est aussi.)
                 ex.questions
                     .iter()
-                    .map(|q| correction_dto(q, reps.get(&q.id).map(Vec::as_slice).unwrap_or(&[])))
+                    .map(|q| {
+                        correction_dto(
+                            q,
+                            reps.get(&q.id).map(Vec::as_slice).unwrap_or(&[]),
+                            plus_rien_a_passer,
+                        )
+                    })
                     .collect()
             } else {
                 Vec::new()
@@ -2633,22 +2716,68 @@ impl PgEnt {
     }
 }
 
-/// Pourcentage de temps majoré de l'élève (fait utile du socle 35, jamais le motif).
+/// Clôture du ramassage la plus tardive d'un travail, tous élèves confondus : la clôture fixée du travail, sinon l'échéance
+/// effective la plus tardive (échéance du travail ou dernier délai individuel de chaque élève) plus le délai de ramassage de
+/// l'année (S20-09, 14 jours par défaut). Contre-revue E1 : un élève à délai prolongé peut encore commencer jusque-là.
+async fn cloture_la_plus_tardive(
+    tx: &mut PgConnection,
+    etab: Uuid,
+    t: &TravailC5,
+) -> Result<DateTime<Utc>, EntDbError> {
+    sqlx::query_scalar(
+        "SELECT COALESCE($3::timestamptz,
+                GREATEST($5::timestamptz,
+                         COALESCE((SELECT max(d.echeance_le) FROM (
+                                     SELECT DISTINCT ON (x.eleve_id) x.echeance_le FROM ent_cdt_echeance_eleve x
+                                      WHERE x.etablissement_id = $1 AND x.travail_id = $2
+                                      ORDER BY x.eleve_id, x.cree_le DESC, x.id DESC) d), $5::timestamptz))
+                + make_interval(days => COALESCE(
+                    (SELECT r.cloture_ramassage_jours FROM ent_cdt_reglage r
+                      WHERE r.etablissement_id = $1 AND r.annee_id = $4), 14)))",
+    )
+    .bind(etab)
+    .bind(t.id)
+    .bind(t.cloture_ramassage_le)
+    .bind(t.annee_id)
+    .bind(t.echeance_le)
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(db)
+}
+
+/// Crédit de coupure d'une reprise (CC-66), en secondes. Contre-revue M2, défaut prudent (D-069) en attendant un vrai signe
+/// de vie de l'écran (C11) : `dernier_signe_le` n'avance qu'aux enregistrements, un silence sur le même appareil n'est donc
+/// pas une coupure démontrée. Seule une reprise sur un **autre** appareil est créditée, au-delà du seuil, dans la limite de
+/// 10 minutes par tentative et de la moitié de la durée accordée.
+fn credit_coupure(ecart_s: i64, deja_s: i64, autre_appareil: bool, duree_min: Option<i16>) -> i64 {
+    if !autre_appareil || ecart_s <= SEUIL_COUPURE_S {
+        return 0;
+    }
+    let plafond = duree_min.map_or(CREDIT_COUPURE_MAX_S, |d| {
+        CREDIT_COUPURE_MAX_S.min(i64::from(d) * 60 / 2)
+    });
+    ecart_s.min(plafond - deja_s).max(0)
+}
+
+/// Pourcentage de temps majoré de l'élève (fait utile du socle 35, jamais le motif). `None` (contre-revue M5) : temps
+/// majoré sans pourcentage connu, aucun temps limité ne lui est imposé (§15 : jamais de chronomètre sans la majoration).
 fn majoration(
     amenagements: &HashMap<Uuid, Vec<crate::cahier_amenagements::AmenagementUtile>>,
     eleve: Uuid,
-) -> i16 {
-    amenagements
+) -> Option<i16> {
+    match amenagements
         .get(&eleve)
         .and_then(|l| l.iter().find(|x| x.code == "temps_majore"))
-        .and_then(|x| x.valeur_pct)
-        .unwrap_or(0)
-        .max(0)
+    {
+        None => Some(0),
+        Some(x) => x.valeur_pct.map(|p| p.max(0)),
+    }
 }
 
-/// Durée accordée : le temps limité majoré du pourcentage de l'élève, arrondi à la minute supérieure (CC-65).
-fn duree_accordee(limite: Option<i16>, pct: i16) -> Option<i16> {
-    limite.map(|d| {
+/// Durée accordée : le temps limité majoré du pourcentage de l'élève, arrondi à la minute supérieure (CC-65). Sans
+/// pourcentage connu (`None`), pas de temps limité.
+fn duree_accordee(limite: Option<i16>, pct: Option<i16>) -> Option<i16> {
+    limite.zip(pct).map(|(d, pct)| {
         let d = i32::from(d);
         let m = (d * (100 + i32::from(pct)) + 99) / 100;
         m.clamp(1, 720) as i16
@@ -2899,8 +3028,121 @@ mod tests {
 
     #[test]
     fn temps_majore_arrondi_a_la_minute_superieure() {
-        assert_eq!(duree_accordee(Some(20), 33), Some(27));
-        assert_eq!(duree_accordee(Some(30), 0), Some(30));
-        assert_eq!(duree_accordee(None, 33), None);
+        assert_eq!(duree_accordee(Some(20), Some(33)), Some(27));
+        assert_eq!(duree_accordee(Some(30), Some(0)), Some(30));
+        assert_eq!(duree_accordee(None, Some(33)), None);
+    }
+
+    /// Contre-revue M5 : un temps majoré sans pourcentage connu supprime le chronomètre (§15), il ne vaut pas 0 %.
+    #[test]
+    fn temps_majore_sans_pourcentage_pas_de_chronometre() {
+        use crate::cahier_amenagements::AmenagementUtile;
+        let (x, y, z) = (Uuid::new_v4(), Uuid::new_v4(), Uuid::new_v4());
+        let mut am = HashMap::new();
+        am.insert(
+            x,
+            vec![AmenagementUtile {
+                code: "temps_majore".into(),
+                valeur_pct: None,
+            }],
+        );
+        am.insert(
+            y,
+            vec![AmenagementUtile {
+                code: "temps_majore".into(),
+                valeur_pct: Some(33),
+            }],
+        );
+        assert_eq!(majoration(&am, x), None);
+        assert_eq!(majoration(&am, y), Some(33));
+        assert_eq!(majoration(&am, z), Some(0));
+        assert_eq!(
+            duree_accordee(Some(20), majoration(&am, x)),
+            None,
+            "temps majoré sans pourcentage : pas de chronomètre"
+        );
+        assert_eq!(duree_accordee(Some(20), majoration(&am, z)), Some(20));
+    }
+
+    /// Contre-revue M3 : à deux éléments, le sujet ne sert pas toujours l'inverse de l'ordre attendu.
+    #[test]
+    fn ordre_a_deux_elements_les_deux_ordres_sont_servis() {
+        let mut o = q("ordre", "Rangez", 100);
+        o.choix = vec![choix(1, "un", false, None), choix(2, "deux", false, None)];
+        let ex = ExerciceM {
+            row: ExerciceRow {
+                id: Uuid::new_v4(),
+                auteur_user_id: Uuid::new_v4(),
+                titre: "t".into(),
+                consigne: String::new(),
+                matiere_id: None,
+                partage: "prive".into(),
+                tentatives_max: 1,
+                melange: false,
+                correction: "remise".into(),
+                duree_limite_min: None,
+                racine_id: Uuid::new_v4(),
+                parent_id: None,
+                version: 1,
+                copie_de_id: None,
+                fige: true,
+                version_corrige: 1,
+                archivee: false,
+                modifie_le: Utc::now(),
+                auteur: "x".into(),
+            },
+            questions: vec![o.clone()],
+        };
+        let attendu: Vec<Uuid> = o.choix.iter().map(|c| c.id).collect();
+        let (mut droit, mut inverse) = (0, 0);
+        for _ in 0..40 {
+            let s = sujet(&ex, Uuid::new_v4());
+            let servi: Vec<Uuid> = s[0].choix.iter().map(|c| c.id).collect();
+            if servi == attendu {
+                droit += 1;
+            } else {
+                inverse += 1;
+            }
+        }
+        assert!(droit > 0 && inverse > 0, "droit {droit}, inverse {inverse}");
+    }
+
+    /// Contre-revue M2 : seule une reprise sur un autre appareil est créditée, plafonnée à 10 minutes et à la moitié de la
+    /// durée accordée.
+    #[test]
+    fn credit_de_coupure_seulement_sur_un_autre_appareil_et_plafonne() {
+        assert_eq!(
+            credit_coupure(9 * 60, 0, false, Some(10)),
+            0,
+            "même appareil"
+        );
+        assert_eq!(credit_coupure(30, 0, true, Some(10)), 0, "sous le seuil");
+        assert_eq!(credit_coupure(4 * 60, 0, true, Some(10)), 4 * 60);
+        assert_eq!(
+            credit_coupure(9 * 60, 0, true, Some(10)),
+            5 * 60,
+            "moitié de la durée"
+        );
+        assert_eq!(credit_coupure(7 * 60, 4 * 60, true, Some(10)), 60);
+        assert_eq!(credit_coupure(30 * 60, 0, true, Some(60)), 600);
+        assert_eq!(credit_coupure(30 * 60, 600, true, Some(60)), 0);
+    }
+
+    /// Contre-revue M1 : une correction incomplète ne porte que le verdict.
+    #[test]
+    fn correction_incomplete_sans_rien_du_corrige() {
+        let mut u = q("choix_unique", "?", 100);
+        u.explication = Some("Parce que.".into());
+        u.choix = vec![choix(1, "A", false, None), choix(2, "B", true, None)];
+        let c = correction_dto(&u, &[ch(1, u.choix[0].id)], false);
+        assert!(!c.correcte && !c.complete);
+        assert!(c.choix_corrects.is_empty() && c.explication.is_none());
+        let json = serde_json::to_string(&c).unwrap();
+        assert!(!json.contains(&u.choix[1].id.to_string()) && !json.contains("Parce que"));
+        let c = correction_dto(&u, &[ch(1, u.choix[0].id)], true);
+        assert_eq!(
+            (c.complete, c.choix_corrects.clone()),
+            (true, vec![u.choix[1].id])
+        );
     }
 }

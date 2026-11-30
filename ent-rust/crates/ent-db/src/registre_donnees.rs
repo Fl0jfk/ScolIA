@@ -475,7 +475,8 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_cdt_alerte_charge", "cahier_textes", Portee::Etablissement),
     t("ent_cdt_amenagement_simule", "cahier_textes", Portee::Etablissement).perso(),
     t("ent_cdt_archive", "cahier_textes", Portee::Etablissement).perso().fichiers(Fichiers::Reference).export(),
-    t("ent_cdt_choix", "cahier_textes", Portee::Etablissement).perso().export(),
+    t("ent_cdt_choix", "cahier_textes", Portee::Etablissement).perso().export()
+        .hors_export_par_eleve("corrigé du professeur (bon choix, appariement) : sans eleve_id, jamais dans l'extrait d'un élève, il ne sort qu'à l'heure de correction (R-C31)"),
     t("ent_cdt_cloture", "cahier_textes", Portee::Etablissement).perso(),
     t("ent_cdt_coche", "cahier_textes", Portee::Etablissement).perso().export(),
     t("ent_cdt_consentement_exemple", "cahier_textes", Portee::Etablissement).perso().export(),
@@ -510,12 +511,14 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_cdt_progression_etape", "cahier_textes", Portee::Etablissement).perso().export().exc(Exception::SansHorodatage, "ligne fille : datée par la progression"),
     t("ent_cdt_progression_partage", "cahier_textes", Portee::Etablissement).perso().export(),
     t("ent_cdt_quarantaine", "cahier_textes", Portee::Etablissement),
-    t("ent_cdt_question", "cahier_textes", Portee::Etablissement).perso().export(),
+    t("ent_cdt_question", "cahier_textes", Portee::Etablissement).perso().export()
+        .hors_export_par_eleve("énoncés et explications du professeur : sans eleve_id, jamais dans l'extrait d'un élève, l'explication ne sort qu'à l'heure de correction (R-C31)"),
     t("ent_cdt_reglage", "cahier_textes", Portee::Etablissement),
     t("ent_cdt_reglage_format", "cahier_textes", Portee::Etablissement),
     t("ent_cdt_relance", "cahier_textes", Portee::Etablissement).perso(),
     t("ent_cdt_remise", "cahier_textes", Portee::Etablissement).perso().export(),
-    t("ent_cdt_reponse_attendue", "cahier_textes", Portee::Etablissement).perso().export(),
+    t("ent_cdt_reponse_attendue", "cahier_textes", Portee::Etablissement).perso().export()
+        .hors_export_par_eleve("réponses acceptées du corrigé : sans eleve_id, jamais dans l'extrait d'un élève, elles ne sortent qu'à l'heure de correction (R-C31)"),
     t("ent_cdt_report", "cahier_textes", Portee::Etablissement),
     t("ent_cdt_resume_envoi", "cahier_textes", Portee::Etablissement).perso().neutralise(Neutralisation::JournalSeul("trace des résumés hebdomadaires déjà envoyés (déduplication) ; l'envoi passe par ent_outbox / ent_notification_envoi (neutralisés)")),
     t("ent_cdt_retour", "cahier_textes", Portee::Etablissement).perso().export(),

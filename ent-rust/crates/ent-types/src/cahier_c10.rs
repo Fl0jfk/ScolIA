@@ -390,6 +390,10 @@ pub struct CorrectionQuestionDto {
     pub ordre_attendu: Vec<Uuid>,
     pub reponses_acceptees: Vec<ReponseAttendueDto>,
     pub explication: Option<String>,
+    /// `false` : seul le verdict (`correcte`, `points`) est servi, sans corrigé (bons choix, appariements, ordre, réponses
+    /// acceptées, explication), parce que l'élève peut encore passer l'exercice (une autre tentative, contre-revue M1).
+    #[serde(default)]
+    pub complete: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
