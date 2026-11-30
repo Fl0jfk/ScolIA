@@ -12,24 +12,24 @@ use crate::tenant_tx::TenantTx;
 use chrono::{Datelike, Duration, NaiveDate, NaiveTime, Utc};
 use domain_eleve::{
     annee_relative, annee_scolaire_de, annees_continuum, debut_annee_scolaire, today_utc, CreateEleve,
-    CreerAlerteCpe, CreerCarnetEntree, CreerDevoir, CreerNotePeriode, CreerPassageInfirmerie,
+    CreerCarnetEntree, CreerDevoir, CreerNotePeriode, CreerPassageInfirmerie,
     AbsenceStatut, AffecterEleveInternat, AjouterDossierConseil, CarnetCategorie, ChangeRegime,
-    ChoisirOptionN1, ConvoquerCommission, CreerCahierTexte, CreerChambreInternat,
-    CreerCommissionVs, CreerConseilClasse, CreerFacture, DeciderDossierConseil,
-    CreerInfoCompChamp, CreerMandatSepa, CreerRdvPsy, CreerSuiviInternat, DeclarerIncident,
+    ChoisirOptionN1, CreerCahierTexte, CreerChambreInternat,
+    CreerConseilClasse, CreerFacture, DeciderDossierConseil,
+    CreerInfoCompChamp, CreerMandatSepa, CreerRdvPsy, CreerSuiviInternat,
     DeclareAbsence, DemanderGrant, DemanderSortieExceptionnelle, DocConfidentialite, DocTiroir,
     EcheanceCmd, EncaisserFacture,
     EntretienPsyKind, FactureStatut, MandatSepaStatut,
-    AlerteCpeSeverite, AlerteCpeStatut, DispenseVsMotif, DispenseVsStatut, PoserDispenseVs,
+    DispenseVsMotif, DispenseVsStatut, PoserDispenseVs,
     UpsertAutorisationSortie,
     LigneFactureCmd, MonteeRapide, MoyenPaiement, OptionAnneeStatut, OptionNature,
     NotePeriodeStatut, OuvrirCampagneReinscription, OuvrirFil, PassageInfirmerieMotif,
     RepondreFil,
     SortieCreneau,
     PointerPresenceInternat, PoserEcheancier,
-    PrononcerSanction, PublierDocASigner, RepasActiviteKind, SaisirAppreciation, UpsertDossierPsy,
+    PublierDocASigner, RepasActiviteKind, SaisirAppreciation, UpsertDossierPsy,
     UpsertFicheSante, UpsertInfoCompValeur, UpsertMenuCantine, UpsertPai, UpsertQuotientFoyer,
-    UpsertInscriptionSuivi, DeciderCommissionDossier, DecisionCommission, POINTS_VS_DEPART,
+    UpsertInscriptionSuivi,
     PoserDispenseRepas, DispenseSource,
 };
 use domain_eleve::Devoir;
@@ -316,41 +316,6 @@ impl PgEnt {
                 etablissement_id: etab,
                 code: "BN".into(),
                 libelle: "Bourse nationale".into(),
-                actor_user_id: Some(admin.user_id.to_string()),
-            })
-            .await?;
-
-        // Référentiels VS incidents / sanctions (CONFIGURABLE établissement).
-        use domain_eleve::CreerReferentielVs;
-        let _inc_pert = self
-            .creer_incident_type(CreerReferentielVs {
-                etablissement_id: etab,
-                code: "perturbation".into(),
-                libelle: "Perturbation de cours".into(),
-                actor_user_id: Some(admin.user_id.to_string()),
-            })
-            .await?;
-        let _san_ret = self
-            .creer_sanction_type(CreerReferentielVs {
-                etablissement_id: etab,
-                code: "retenue".into(),
-                libelle: "Retenue".into(),
-                actor_user_id: Some(admin.user_id.to_string()),
-            })
-            .await?;
-        let _san_aver = self
-            .creer_sanction_type(CreerReferentielVs {
-                etablissement_id: etab,
-                code: "avertissement".into(),
-                libelle: "Avertissement".into(),
-                actor_user_id: Some(admin.user_id.to_string()),
-            })
-            .await?;
-        let _motif_devoirs = self
-            .creer_sanction_motif(CreerReferentielVs {
-                etablissement_id: etab,
-                code: "devoirs".into(),
-                libelle: "Devoirs non faits".into(),
                 actor_user_id: Some(admin.user_id.to_string()),
             })
             .await?;
@@ -1138,106 +1103,6 @@ impl PgEnt {
             .await?;
         }
 
-        let incident_types = self.list_incident_types(etab).await?;
-        let sanction_types = self.list_sanction_types(etab).await?;
-        let sanction_motifs = self.list_sanction_motifs(etab).await?;
-        let sanctions_existantes = self
-            .list_sanctions_eleve_for_actor(
-                etab,
-                cpe.user_id,
-                Role::Cpe.as_str(),
-                harry.id,
-            )
-            .await?;
-        const INCIDENT_DESC: &str = "Seed labo — perturbation en Potions.";
-        let incidents_harry = self
-            .list_incidents_eleve_for_actor(
-                etab,
-                cpe.user_id,
-                Role::Cpe.as_str(),
-                harry.id,
-            )
-            .await?;
-        let incident_harry = if let Some(i) = incidents_harry
-            .iter()
-            .find(|i| i.description.as_deref() == Some(INCIDENT_DESC))
-        {
-            Some(i.id)
-        } else if let Some(typ) = incident_types
-            .iter()
-            .find(|t| t.code.eq_ignore_ascii_case("perturbation"))
-            .or(incident_types.first())
-        {
-            let inc = self
-                .declarer_incident_for_actor(
-                    Role::Prof.as_str(),
-                    DeclarerIncident {
-                        etablissement_id: etab,
-                        eleve_id: harry.id,
-                        type_id: typ.id,
-                        jour: jour - Duration::days(1),
-                        description: Some(INCIDENT_DESC.into()),
-                        actor_user_id: prof_rogue.user_id,
-                    },
-                )
-                .await?;
-            Some(inc.id)
-        } else {
-            None
-        };
-
-        if !sanctions_existantes
-            .iter()
-            .any(|s| sanction_types.iter().any(|t| t.id == s.type_id && t.code.eq_ignore_ascii_case("avertissement")))
-        {
-            if let Some(typ) = sanction_types
-                .iter()
-                .find(|t| t.code.eq_ignore_ascii_case("avertissement"))
-            {
-                let motif_id = sanction_motifs
-                    .iter()
-                    .find(|m| m.code.eq_ignore_ascii_case("devoirs"))
-                    .map(|m| m.id);
-                self.prononcer_sanction(PrononcerSanction {
-                    etablissement_id: etab,
-                    eleve_id: harry.id,
-                    type_id: typ.id,
-                    motif_id,
-                    incident_id: None,
-                    jour: jour - Duration::days(1),
-                    duree_minutes: None,
-                    note: Some("Seed labo — avertissement après perturbation en Potions.".into()),
-                    actor_user_id: cpe.user_id,
-                })
-                .await?;
-            }
-        }
-
-        if let (Some(incident_id), Some(retenue)) = (
-            incident_harry,
-            sanction_types
-                .iter()
-                .find(|t| t.code.eq_ignore_ascii_case("retenue")),
-        ) {
-            if !sanctions_existantes
-                .iter()
-                .any(|s| s.type_id == retenue.id)
-            {
-                self.prononcer_sanction(PrononcerSanction {
-                    etablissement_id: etab,
-                    eleve_id: harry.id,
-                    type_id: retenue.id,
-                    motif_id: None,
-                    incident_id: Some(incident_id),
-                    jour: jour - Duration::days(1),
-                    duree_minutes: Some(60),
-                    note: Some("Seed labo — retenue liée à l'incident Potions.".into()),
-                    actor_user_id: cpe.user_id,
-                })
-                .await?;
-            }
-        }
-
         let appreciations = self
             .list_appreciations_for_actor(
                 etab,
@@ -1427,34 +1292,6 @@ impl PgEnt {
                 visible_famille: true,
                 actor_user_id: cpe.user_id,
             })
-            .await?;
-        }
-
-        const ALERTE_CPE_AUDIT_TITRE: &str = "Retard répété — suivi CPE";
-        let alertes_harry = self
-            .list_alertes_cpe_eleve_for_actor(
-                etab,
-                cpe.user_id,
-                Role::Cpe.as_str(),
-                harry.id,
-            )
-            .await?;
-        if !alertes_harry.iter().any(|a| {
-            a.titre == ALERTE_CPE_AUDIT_TITRE && a.statut == AlerteCpeStatut::Ouverte
-        }) {
-            self.creer_alerte_cpe_for_actor(
-                Role::Cpe.as_str(),
-                CreerAlerteCpe {
-                    etablissement_id: etab,
-                    eleve_id: harry.id,
-                    titre: ALERTE_CPE_AUDIT_TITRE.into(),
-                    detail: "Seed labo : alerte visible famille pour audit personas.".into(),
-                    severite: "urgent".into(),
-                    visible_famille: true,
-                    jour,
-                    actor_user_id: cpe.user_id,
-                },
-            )
             .await?;
         }
 
@@ -1878,89 +1715,6 @@ impl PgEnt {
                     note: Some("Seed labo — accès PAP en attente".into()),
                 })
                 .await?;
-            }
-        }
-
-        // --- Dossier commission VS Harry (convocation seed)
-        const COMMISSION_MOTIFS: &str = "Seed labo — commission Harry audit";
-        let dossiers_vs = self
-            .list_commissions_eleve_for_actor(
-                etab,
-                cpe.user_id,
-                Role::Cpe.as_str(),
-                harry.id,
-            )
-            .await?;
-        if !dossiers_vs
-            .iter()
-            .any(|d| d.motifs.contains(COMMISSION_MOTIFS))
-        {
-            let commission = self
-                .creer_commission_for_actor(
-                    Role::Cpe.as_str(),
-                    CreerCommissionVs {
-                        etablissement_id: etab,
-                        // Aujourd’hui : tuile home CPE + deep-link `?com=` visibles le jour J.
-                        jour,
-                        heure: NaiveTime::from_hms_opt(14, 0, 0).unwrap(),
-                        objet: "Incidents répétés — Harry Potter".into(),
-                        lieu: "Bureau CPE".into(),
-                        actor_user_id: cpe.user_id,
-                    },
-                )
-                .await?;
-            let _ = self
-                .convoquer_commission_for_actor(
-                    Role::Cpe.as_str(),
-                    ConvoquerCommission {
-                        etablissement_id: etab,
-                        commission_id: commission.id,
-                        eleve_id: harry.id,
-                        motifs: COMMISSION_MOTIFS.into(),
-                        note_interne: "Seed audit — préparer dossier VS".into(),
-                        sanction_id: None,
-                        incident_id: incident_harry,
-                        signale_famille: true,
-                        actor_user_id: cpe.user_id,
-                    },
-                )
-                .await?;
-        }
-
-        let solde_harry = self
-            .solde_points_vs_for_actor(
-                etab,
-                cpe.user_id,
-                Role::Cpe.as_str(),
-                harry.id,
-            )
-            .await?;
-        if solde_harry == POINTS_VS_DEPART {
-            let dossiers_harry_pts = self
-                .list_commissions_eleve_for_actor(
-                    etab,
-                    cpe.user_id,
-                    Role::Cpe.as_str(),
-                    harry.id,
-                )
-                .await?;
-            if let Some(dossier) = dossiers_harry_pts
-                .iter()
-                .find(|d| d.motifs.contains(COMMISSION_MOTIFS) && d.decision.is_none())
-            {
-                let _ = self
-                    .decider_commission_dossier_for_actor(
-                        Role::Cpe.as_str(),
-                        DeciderCommissionDossier {
-                            etablissement_id: etab,
-                            dossier_id: dossier.id,
-                            decision: DecisionCommission::Avertissement,
-                            decision_texte: "Avertissement écrit — seed audit permis à points.".into(),
-                            points_retires: 5,
-                            actor_user_id: cpe.user_id,
-                        },
-                    )
-                    .await;
             }
         }
 
@@ -2578,43 +2332,6 @@ impl PgEnt {
                 .await?;
             }
 
-            let sanctions_hermione = self
-                .list_sanctions_eleve_for_actor(
-                    etab,
-                    cpe.user_id,
-                    Role::Cpe.as_str(),
-                    hermione.id,
-                )
-                .await?;
-            const HERMIONE_SANCTION_NOTE: &str =
-                "Seed labo — avertissement Hermione (diversité cast VS).";
-            if !sanctions_hermione.iter().any(|s| {
-                sanction_types
-                    .iter()
-                    .any(|t| t.id == s.type_id && t.code.eq_ignore_ascii_case("avertissement"))
-            }) {
-                if let Some(typ) = sanction_types
-                    .iter()
-                    .find(|t| t.code.eq_ignore_ascii_case("avertissement"))
-                {
-                    let motif_id = sanction_motifs
-                        .iter()
-                        .find(|m| m.code.eq_ignore_ascii_case("devoirs"))
-                        .map(|m| m.id);
-                    self.prononcer_sanction(PrononcerSanction {
-                        etablissement_id: etab,
-                        eleve_id: hermione.id,
-                        type_id: typ.id,
-                        motif_id,
-                        incident_id: None,
-                        jour: jour - Duration::days(2),
-                        duree_minutes: None,
-                        note: Some(HERMIONE_SANCTION_NOTE.into()),
-                        actor_user_id: cpe.user_id,
-                    })
-                    .await?;
-                }
-            }
         }
 
         // --- Bulletin démo : période T0 fermée (T1 reste ouverte pour la saisie)
@@ -2757,42 +2474,6 @@ impl PgEnt {
                     actor_user_id: cpe.user_id,
                 })
                 .await?;
-            }
-        }
-
-        if let Some(seamus) = labo_eleve_prenom(eleves, "Seamus") {
-            const SEAMUS_INCIDENT_DESC: &str = "Seed labo lot A — incident VS mineur (retard cours).";
-            let incidents_seamus = self
-                .list_incidents_eleve_for_actor(
-                    etab,
-                    cpe.user_id,
-                    Role::Cpe.as_str(),
-                    seamus.id,
-                )
-                .await?;
-            if !incidents_seamus
-                .iter()
-                .any(|i| i.description.as_deref() == Some(SEAMUS_INCIDENT_DESC))
-            {
-                if let Some(typ) = incident_types
-                    .iter()
-                    .find(|t| t.code.eq_ignore_ascii_case("perturbation"))
-                    .or(incident_types.first())
-                {
-                    let _ = self
-                        .declarer_incident_for_actor(
-                            Role::Prof.as_str(),
-                            DeclarerIncident {
-                                etablissement_id: etab,
-                                eleve_id: seamus.id,
-                                type_id: typ.id,
-                                jour: jour - Duration::days(1),
-                                description: Some(SEAMUS_INCIDENT_DESC.into()),
-                                actor_user_id: prof_rogue.user_id,
-                            },
-                        )
-                        .await;
-                }
             }
         }
 
@@ -3237,35 +2918,6 @@ impl PgEnt {
                 })
                 .await?;
             }
-        }
-
-        let alertes_harry_ae = self
-            .list_alertes_cpe_eleve_for_actor(
-                etab,
-                cpe.user_id,
-                Role::Cpe.as_str(),
-                harry.id,
-            )
-            .await?;
-        let harry_a_urgent = alertes_harry_ae.iter().any(|a| {
-            a.severite == AlerteCpeSeverite::Urgent && a.statut == AlerteCpeStatut::Ouverte
-        });
-        if !harry_a_urgent {
-            const HARRY_ALERTE_AE_TITRE: &str = "AUDIT AE-A: Alerte CPE urgente Harry";
-            self.creer_alerte_cpe_for_actor(
-                Role::Cpe.as_str(),
-                CreerAlerteCpe {
-                    etablissement_id: etab,
-                    eleve_id: harry.id,
-                    titre: HARRY_ALERTE_AE_TITRE.into(),
-                    detail: "Seed labo lot AE-A — severite urgent pour audit API / UI CPE.".into(),
-                    severite: "urgent".into(),
-                    visible_famille: true,
-                    jour,
-                    actor_user_id: cpe.user_id,
-                },
-            )
-            .await?;
         }
 
         // --- Bot AF-A lot F : carnet Seamus (famille), absence NJ Luna, dossier conseil Harry,
@@ -4278,51 +3930,6 @@ impl PgEnt {
             }
         }
 
-        const COMMISSION_MOTIFS_AL: &str = "Seed labo AL-A — commission Harry (dossier ouvert)";
-        let role_cpe_commission = Role::Cpe.as_str();
-        let dossiers_commission_harry = self
-            .list_commissions_eleve_for_actor(
-                etab,
-                cpe.user_id,
-                role_cpe_commission,
-                harry.id,
-            )
-            .await?;
-        let harry_a_dossier_commission_ouvert = dossiers_commission_harry
-            .iter()
-            .any(|d| d.decision.is_none());
-        if !harry_a_dossier_commission_ouvert {
-            let commission_al = self
-                .creer_commission_for_actor(
-                    role_cpe_commission,
-                    CreerCommissionVs {
-                        etablissement_id: etab,
-                        jour: jour + Duration::days(14),
-                        heure: NaiveTime::from_hms_opt(15, 30, 0).unwrap(),
-                        objet: "Suivi conduite — Harry Potter (AL-A)".into(),
-                        lieu: "Bureau CPE".into(),
-                        actor_user_id: cpe.user_id,
-                    },
-                )
-                .await?;
-            let _ = self
-                .convoquer_commission_for_actor(
-                    role_cpe_commission,
-                    ConvoquerCommission {
-                        etablissement_id: etab,
-                        commission_id: commission_al.id,
-                        eleve_id: harry.id,
-                        motifs: COMMISSION_MOTIFS_AL.into(),
-                        note_interne: "Seed labo AL-A — dossier laissé ouvert (decision null).".into(),
-                        sanction_id: None,
-                        incident_id: incident_harry,
-                        signale_famille: true,
-                        actor_user_id: cpe.user_id,
-                    },
-                )
-                .await?;
-        }
-
         if let (Some(ron), Some(ginny)) = (
             labo_eleve_prenom(eleves, "Ron"),
             labo_eleve_prenom(eleves, "Ginny"),
@@ -5108,35 +4715,6 @@ impl PgEnt {
             }
         }
 
-        let alertes_harry_aq = self
-            .list_alertes_cpe_eleve_for_actor(
-                etab,
-                cpe.user_id,
-                Role::Cpe.as_str(),
-                harry.id,
-            )
-            .await?;
-        let harry_a_urgent_aq = alertes_harry_aq.iter().any(|a| {
-            a.severite == AlerteCpeSeverite::Urgent && a.statut == AlerteCpeStatut::Ouverte
-        });
-        if !harry_a_urgent_aq {
-            const HARRY_ALERTE_AQ_TITRE: &str = "AUDIT AQ-A: Alerte CPE urgente Harry";
-            self.creer_alerte_cpe_for_actor(
-                Role::Cpe.as_str(),
-                CreerAlerteCpe {
-                    etablissement_id: etab,
-                    eleve_id: harry.id,
-                    titre: HARRY_ALERTE_AQ_TITRE.into(),
-                    detail: "Seed labo lot AQ-A — severite urgent pour audit API / UI CPE.".into(),
-                    severite: "urgent".into(),
-                    visible_famille: true,
-                    jour,
-                    actor_user_id: cpe.user_id,
-                },
-            )
-            .await?;
-        }
-
         if facture_harry.statut == FactureStatut::Brouillon {
             facture_harry = self
                 .emettre_facture_for_actor(
@@ -5316,59 +4894,6 @@ impl PgEnt {
             }
         }
 
-        const COMMISSION_MOTIFS_AR: &str = "Seed labo AR-A — commission jour J audit";
-        let role_cpe_commission_ar = Role::Cpe.as_str();
-        let commissions_jour_ar = self
-            .list_commissions_for_actor(etab, role_cpe_commission_ar, jour)
-            .await?;
-        if commissions_jour_ar.is_empty() {
-            let commission_ar = self
-                .creer_commission_for_actor(
-                    role_cpe_commission_ar,
-                    CreerCommissionVs {
-                        etablissement_id: etab,
-                        jour,
-                        heure: NaiveTime::from_hms_opt(16, 0, 0).unwrap(),
-                        objet: "Suivi conduite — seed audit AR-A (jour J)".into(),
-                        lieu: "Bureau CPE".into(),
-                        actor_user_id: cpe.user_id,
-                    },
-                )
-                .await?;
-            if let Some(hermione) = labo_eleve_prenom(eleves, "Hermione") {
-                let dossiers_hermione_ar = self
-                    .list_commissions_eleve_for_actor(
-                        etab,
-                        cpe.user_id,
-                        role_cpe_commission_ar,
-                        hermione.id,
-                    )
-                    .await?;
-                if !dossiers_hermione_ar
-                    .iter()
-                    .any(|d| d.motifs.contains(COMMISSION_MOTIFS_AR))
-                {
-                    let _ = self
-                        .convoquer_commission_for_actor(
-                            role_cpe_commission_ar,
-                            ConvoquerCommission {
-                                etablissement_id: etab,
-                                commission_id: commission_ar.id,
-                                eleve_id: hermione.id,
-                                motifs: COMMISSION_MOTIFS_AR.into(),
-                                note_interne: "Seed labo AR-A — dossier commission jour J (sans toucher absences jour J)."
-                                    .into(),
-                                sanction_id: None,
-                                incident_id: None,
-                                signale_famille: true,
-                                actor_user_id: cpe.user_id,
-                            },
-                        )
-                        .await;
-                }
-            }
-        }
-
         // --- Bot AS-A lot S (zone exclusive AS-A) : note Luna, carnet Seamus (famille),
         // photo trombi Ron si vide, devoir Harry (titre AS) ; ré-ensure abs Harry jour J + commission jour J (sans wipe).
         if let Some(luna) = labo_eleve_prenom(eleves, "Luna") {
@@ -5488,66 +5013,6 @@ impl PgEnt {
             .await?;
         }
 
-        const COMMISSION_MOTIFS_AS_RENFORCE: &str = "Seed labo — commission Harry audit";
-        let role_cpe_commission_as = Role::Cpe.as_str();
-        let commissions_jour_as = self
-            .list_commissions_for_actor(etab, role_cpe_commission_as, jour)
-            .await?;
-        let dossiers_commission_harry_as = self
-            .list_commissions_eleve_for_actor(
-                etab,
-                cpe.user_id,
-                role_cpe_commission_as,
-                harry.id,
-            )
-            .await?;
-        let harry_commission_jour_as = dossiers_commission_harry_as.iter().any(|d| {
-            commissions_jour_as
-                .iter()
-                .any(|c| c.id == d.commission_id)
-        });
-        if !harry_commission_jour_as {
-            let commission_as_id = if let Some(c) = commissions_jour_as.first() {
-                c.id
-            } else {
-                self.creer_commission_for_actor(
-                    role_cpe_commission_as,
-                    CreerCommissionVs {
-                        etablissement_id: etab,
-                        jour,
-                        heure: NaiveTime::from_hms_opt(14, 0, 0).unwrap(),
-                        objet: "Incidents répétés — Harry Potter (AS-A)".into(),
-                        lieu: "Bureau CPE".into(),
-                        actor_user_id: cpe.user_id,
-                    },
-                )
-                .await?
-                .id
-            };
-            if !dossiers_commission_harry_as
-                .iter()
-                .any(|d| d.commission_id == commission_as_id)
-            {
-                let _ = self
-                    .convoquer_commission_for_actor(
-                        role_cpe_commission_as,
-                        ConvoquerCommission {
-                            etablissement_id: etab,
-                            commission_id: commission_as_id,
-                            eleve_id: harry.id,
-                            motifs: COMMISSION_MOTIFS_AS_RENFORCE.into(),
-                            note_interne: "Seed labo AS-A — ré-ensure commission jour J (sans wipe absences)."
-                                .into(),
-                            sanction_id: None,
-                            incident_id: incident_harry,
-                            signale_famille: true,
-                            actor_user_id: cpe.user_id,
-                        },
-                    )
-                    .await;
-            }
-        }
-
         // --- Bot AT-A lot T (zone exclusive AT-A) : note Cho, carnet Hermione (famille),
         // photo trombi Ginny si vide, devoir Draco (titre AT) ; ré-ensure abs Harry jour J + commission jour J (sans wipe).
         if let Some(cho) = labo_eleve_prenom(eleves, "Cho") {
@@ -5665,66 +5130,6 @@ impl PgEnt {
                 actor_user_id: Some(cpe.user_id.to_string()),
             })
             .await?;
-        }
-
-        const COMMISSION_MOTIFS_AT_RENFORCE: &str = "Seed labo — commission Harry audit";
-        let role_cpe_commission_at = Role::Cpe.as_str();
-        let commissions_jour_at = self
-            .list_commissions_for_actor(etab, role_cpe_commission_at, jour)
-            .await?;
-        let dossiers_commission_harry_at = self
-            .list_commissions_eleve_for_actor(
-                etab,
-                cpe.user_id,
-                role_cpe_commission_at,
-                harry.id,
-            )
-            .await?;
-        let harry_commission_jour_at = dossiers_commission_harry_at.iter().any(|d| {
-            commissions_jour_at
-                .iter()
-                .any(|c| c.id == d.commission_id)
-        });
-        if !harry_commission_jour_at {
-            let commission_at_id = if let Some(c) = commissions_jour_at.first() {
-                c.id
-            } else {
-                self.creer_commission_for_actor(
-                    role_cpe_commission_at,
-                    CreerCommissionVs {
-                        etablissement_id: etab,
-                        jour,
-                        heure: NaiveTime::from_hms_opt(14, 0, 0).unwrap(),
-                        objet: "Incidents répétés — Harry Potter (AT-A)".into(),
-                        lieu: "Bureau CPE".into(),
-                        actor_user_id: cpe.user_id,
-                    },
-                )
-                .await?
-                .id
-            };
-            if !dossiers_commission_harry_at
-                .iter()
-                .any(|d| d.commission_id == commission_at_id)
-            {
-                let _ = self
-                    .convoquer_commission_for_actor(
-                        role_cpe_commission_at,
-                        ConvoquerCommission {
-                            etablissement_id: etab,
-                            commission_id: commission_at_id,
-                            eleve_id: harry.id,
-                            motifs: COMMISSION_MOTIFS_AT_RENFORCE.into(),
-                            note_interne: "Seed labo AT-A — ré-ensure commission jour J (sans wipe absences)."
-                                .into(),
-                            sanction_id: None,
-                            incident_id: incident_harry,
-                            signale_famille: true,
-                            actor_user_id: cpe.user_id,
-                        },
-                    )
-                    .await;
-            }
         }
 
         // --- Bot AU-A lot U (zone exclusive AU-A) : note Cedric, carnet Neville (famille),
@@ -5848,66 +5253,6 @@ impl PgEnt {
             .await?;
         }
 
-        const COMMISSION_MOTIFS_AU_RENFORCE: &str = "Seed labo — commission Harry audit";
-        let role_cpe_commission_au = Role::Cpe.as_str();
-        let commissions_jour_au = self
-            .list_commissions_for_actor(etab, role_cpe_commission_au, jour)
-            .await?;
-        let dossiers_commission_harry_au = self
-            .list_commissions_eleve_for_actor(
-                etab,
-                cpe.user_id,
-                role_cpe_commission_au,
-                harry.id,
-            )
-            .await?;
-        let harry_commission_jour_au = dossiers_commission_harry_au.iter().any(|d| {
-            commissions_jour_au
-                .iter()
-                .any(|c| c.id == d.commission_id)
-        });
-        if !harry_commission_jour_au {
-            let commission_au_id = if let Some(c) = commissions_jour_au.first() {
-                c.id
-            } else {
-                self.creer_commission_for_actor(
-                    role_cpe_commission_au,
-                    CreerCommissionVs {
-                        etablissement_id: etab,
-                        jour,
-                        heure: NaiveTime::from_hms_opt(14, 0, 0).unwrap(),
-                        objet: "Incidents répétés — Harry Potter (AU-A)".into(),
-                        lieu: "Bureau CPE".into(),
-                        actor_user_id: cpe.user_id,
-                    },
-                )
-                .await?
-                .id
-            };
-            if !dossiers_commission_harry_au
-                .iter()
-                .any(|d| d.commission_id == commission_au_id)
-            {
-                let _ = self
-                    .convoquer_commission_for_actor(
-                        role_cpe_commission_au,
-                        ConvoquerCommission {
-                            etablissement_id: etab,
-                            commission_id: commission_au_id,
-                            eleve_id: harry.id,
-                            motifs: COMMISSION_MOTIFS_AU_RENFORCE.into(),
-                            note_interne: "Seed labo AU-A — ré-ensure commission jour J (sans wipe absences)."
-                                .into(),
-                            sanction_id: None,
-                            incident_id: incident_harry,
-                            signale_famille: true,
-                            actor_user_id: cpe.user_id,
-                        },
-                    )
-                    .await;
-            }
-        }
-
         // --- Bot AV-A lot V (zone exclusive AV-A) : devoir Ginny, note Ron, photo trombi Seamus si vide,
         // carnet Cho (famille) ; ré-ensure abs Harry jour J + commission Harry jour J (sans wipe).
         if let Some(ginny) = labo_eleve_prenom(eleves, "Ginny") {
@@ -6029,66 +5374,6 @@ impl PgEnt {
             .await?;
         }
 
-        const COMMISSION_MOTIFS_AV_RENFORCE: &str = "Seed labo — commission Harry audit";
-        let role_cpe_commission_av = Role::Cpe.as_str();
-        let commissions_jour_av = self
-            .list_commissions_for_actor(etab, role_cpe_commission_av, jour)
-            .await?;
-        let dossiers_commission_harry_av = self
-            .list_commissions_eleve_for_actor(
-                etab,
-                cpe.user_id,
-                role_cpe_commission_av,
-                harry.id,
-            )
-            .await?;
-        let harry_commission_jour_av = dossiers_commission_harry_av.iter().any(|d| {
-            commissions_jour_av
-                .iter()
-                .any(|c| c.id == d.commission_id)
-        });
-        if !harry_commission_jour_av {
-            let commission_av_id = if let Some(c) = commissions_jour_av.first() {
-                c.id
-            } else {
-                self.creer_commission_for_actor(
-                    role_cpe_commission_av,
-                    CreerCommissionVs {
-                        etablissement_id: etab,
-                        jour,
-                        heure: NaiveTime::from_hms_opt(14, 0, 0).unwrap(),
-                        objet: "Incidents répétés — Harry Potter (AV-A)".into(),
-                        lieu: "Bureau CPE".into(),
-                        actor_user_id: cpe.user_id,
-                    },
-                )
-                .await?
-                .id
-            };
-            if !dossiers_commission_harry_av
-                .iter()
-                .any(|d| d.commission_id == commission_av_id)
-            {
-                let _ = self
-                    .convoquer_commission_for_actor(
-                        role_cpe_commission_av,
-                        ConvoquerCommission {
-                            etablissement_id: etab,
-                            commission_id: commission_av_id,
-                            eleve_id: harry.id,
-                            motifs: COMMISSION_MOTIFS_AV_RENFORCE.into(),
-                            note_interne: "Seed labo AV-A — ré-ensure commission jour J (sans wipe absences)."
-                                .into(),
-                            sanction_id: None,
-                            incident_id: incident_harry,
-                            signale_famille: true,
-                            actor_user_id: cpe.user_id,
-                        },
-                    )
-                    .await;
-            }
-        }
-
         // --- Bot AW-A lot W (zone exclusive AW-A) : note Hermione, carnet Draco (famille),
         // photo trombi Luna si vide, devoir Cedric ; ré-ensure abs Harry jour J + commission Harry jour J (sans wipe).
         if let Some(hermione) = labo_eleve_prenom(eleves, "Hermione") {
@@ -6208,66 +5493,6 @@ impl PgEnt {
             .await?;
         }
 
-        const COMMISSION_MOTIFS_AW_RENFORCE: &str = "Seed labo — commission Harry audit";
-        let role_cpe_commission_aw = Role::Cpe.as_str();
-        let commissions_jour_aw = self
-            .list_commissions_for_actor(etab, role_cpe_commission_aw, jour)
-            .await?;
-        let dossiers_commission_harry_aw = self
-            .list_commissions_eleve_for_actor(
-                etab,
-                cpe.user_id,
-                role_cpe_commission_aw,
-                harry.id,
-            )
-            .await?;
-        let harry_commission_jour_aw = dossiers_commission_harry_aw.iter().any(|d| {
-            commissions_jour_aw
-                .iter()
-                .any(|c| c.id == d.commission_id)
-        });
-        if !harry_commission_jour_aw {
-            let commission_aw_id = if let Some(c) = commissions_jour_aw.first() {
-                c.id
-            } else {
-                self.creer_commission_for_actor(
-                    role_cpe_commission_aw,
-                    CreerCommissionVs {
-                        etablissement_id: etab,
-                        jour,
-                        heure: NaiveTime::from_hms_opt(14, 0, 0).unwrap(),
-                        objet: "Incidents répétés — Harry Potter (AW-A)".into(),
-                        lieu: "Bureau CPE".into(),
-                        actor_user_id: cpe.user_id,
-                    },
-                )
-                .await?
-                .id
-            };
-            if !dossiers_commission_harry_aw
-                .iter()
-                .any(|d| d.commission_id == commission_aw_id)
-            {
-                let _ = self
-                    .convoquer_commission_for_actor(
-                        role_cpe_commission_aw,
-                        ConvoquerCommission {
-                            etablissement_id: etab,
-                            commission_id: commission_aw_id,
-                            eleve_id: harry.id,
-                            motifs: COMMISSION_MOTIFS_AW_RENFORCE.into(),
-                            note_interne: "Seed labo AW-A — ré-ensure commission jour J (sans wipe absences)."
-                                .into(),
-                            sanction_id: None,
-                            incident_id: incident_harry,
-                            signale_famille: true,
-                            actor_user_id: cpe.user_id,
-                        },
-                    )
-                    .await;
-            }
-        }
-
         // --- Bot AX-A lot X (zone exclusive AX-A) : note Neville, carnet Ginny (famille),
         // photo trombi Harry si vide, devoir Ron ; ré-ensure abs Harry jour J + commission Harry jour J (sans wipe).
         if let Some(neville) = labo_eleve_prenom(eleves, "Neville") {
@@ -6385,66 +5610,6 @@ impl PgEnt {
                 actor_user_id: Some(cpe.user_id.to_string()),
             })
             .await?;
-        }
-
-        const COMMISSION_MOTIFS_AX_RENFORCE: &str = "Seed labo — commission Harry audit";
-        let role_cpe_commission_ax = Role::Cpe.as_str();
-        let commissions_jour_ax = self
-            .list_commissions_for_actor(etab, role_cpe_commission_ax, jour)
-            .await?;
-        let dossiers_commission_harry_ax = self
-            .list_commissions_eleve_for_actor(
-                etab,
-                cpe.user_id,
-                role_cpe_commission_ax,
-                harry.id,
-            )
-            .await?;
-        let harry_commission_jour_ax = dossiers_commission_harry_ax.iter().any(|d| {
-            commissions_jour_ax
-                .iter()
-                .any(|c| c.id == d.commission_id)
-        });
-        if !harry_commission_jour_ax {
-            let commission_ax_id = if let Some(c) = commissions_jour_ax.first() {
-                c.id
-            } else {
-                self.creer_commission_for_actor(
-                    role_cpe_commission_ax,
-                    CreerCommissionVs {
-                        etablissement_id: etab,
-                        jour,
-                        heure: NaiveTime::from_hms_opt(14, 0, 0).unwrap(),
-                        objet: "Incidents répétés — Harry Potter (AX-A)".into(),
-                        lieu: "Bureau CPE".into(),
-                        actor_user_id: cpe.user_id,
-                    },
-                )
-                .await?
-                .id
-            };
-            if !dossiers_commission_harry_ax
-                .iter()
-                .any(|d| d.commission_id == commission_ax_id)
-            {
-                let _ = self
-                    .convoquer_commission_for_actor(
-                        role_cpe_commission_ax,
-                        ConvoquerCommission {
-                            etablissement_id: etab,
-                            commission_id: commission_ax_id,
-                            eleve_id: harry.id,
-                            motifs: COMMISSION_MOTIFS_AX_RENFORCE.into(),
-                            note_interne: "Seed labo AX-A — ré-ensure commission jour J (sans wipe absences)."
-                                .into(),
-                            sanction_id: None,
-                            incident_id: incident_harry,
-                            signale_famille: true,
-                            actor_user_id: cpe.user_id,
-                        },
-                    )
-                    .await;
-            }
         }
 
         // --- Bot AY-A lot Y (zone exclusive AY-A) : note Seamus, devoir Hermione, photo trombi Draco si vide,
@@ -6574,66 +5739,6 @@ impl PgEnt {
             .await?;
         }
 
-        const COMMISSION_MOTIFS_AY_RENFORCE: &str = "Seed labo — commission Harry audit";
-        let role_cpe_commission_ay = Role::Cpe.as_str();
-        let commissions_jour_ay = self
-            .list_commissions_for_actor(etab, role_cpe_commission_ay, jour)
-            .await?;
-        let dossiers_commission_harry_ay = self
-            .list_commissions_eleve_for_actor(
-                etab,
-                cpe.user_id,
-                role_cpe_commission_ay,
-                harry.id,
-            )
-            .await?;
-        let harry_commission_jour_ay = dossiers_commission_harry_ay.iter().any(|d| {
-            commissions_jour_ay
-                .iter()
-                .any(|c| c.id == d.commission_id)
-        });
-        if !harry_commission_jour_ay {
-            let commission_ay_id = if let Some(c) = commissions_jour_ay.first() {
-                c.id
-            } else {
-                self.creer_commission_for_actor(
-                    role_cpe_commission_ay,
-                    CreerCommissionVs {
-                        etablissement_id: etab,
-                        jour,
-                        heure: NaiveTime::from_hms_opt(14, 0, 0).unwrap(),
-                        objet: "Incidents répétés — Harry Potter (AY-A)".into(),
-                        lieu: "Bureau CPE".into(),
-                        actor_user_id: cpe.user_id,
-                    },
-                )
-                .await?
-                .id
-            };
-            if !dossiers_commission_harry_ay
-                .iter()
-                .any(|d| d.commission_id == commission_ay_id)
-            {
-                let _ = self
-                    .convoquer_commission_for_actor(
-                        role_cpe_commission_ay,
-                        ConvoquerCommission {
-                            etablissement_id: etab,
-                            commission_id: commission_ay_id,
-                            eleve_id: harry.id,
-                            motifs: COMMISSION_MOTIFS_AY_RENFORCE.into(),
-                            note_interne: "Seed labo AY-A — ré-ensure commission jour J (sans wipe absences)."
-                                .into(),
-                            sanction_id: None,
-                            incident_id: incident_harry,
-                            signale_famille: true,
-                            actor_user_id: cpe.user_id,
-                        },
-                    )
-                    .await;
-            }
-        }
-
         // --- Bot AZ-A lot Z (zone exclusive AZ-A) : carnet Luna (famille), note Cedric, note Ginny,
         // photo trombi Neville si vide ; ré-ensure abs Harry jour J + commission Harry jour J (sans wipe).
         if let Some(luna) = labo_eleve_prenom(eleves, "Luna") {
@@ -6750,66 +5855,6 @@ impl PgEnt {
             .await?;
         }
 
-        const COMMISSION_MOTIFS_AZ_RENFORCE: &str = "Seed labo — commission Harry audit";
-        let role_cpe_commission_az = Role::Cpe.as_str();
-        let commissions_jour_az = self
-            .list_commissions_for_actor(etab, role_cpe_commission_az, jour)
-            .await?;
-        let dossiers_commission_harry_az = self
-            .list_commissions_eleve_for_actor(
-                etab,
-                cpe.user_id,
-                role_cpe_commission_az,
-                harry.id,
-            )
-            .await?;
-        let harry_commission_jour_az = dossiers_commission_harry_az.iter().any(|d| {
-            commissions_jour_az
-                .iter()
-                .any(|c| c.id == d.commission_id)
-        });
-        if !harry_commission_jour_az {
-            let commission_az_id = if let Some(c) = commissions_jour_az.first() {
-                c.id
-            } else {
-                self.creer_commission_for_actor(
-                    role_cpe_commission_az,
-                    CreerCommissionVs {
-                        etablissement_id: etab,
-                        jour,
-                        heure: NaiveTime::from_hms_opt(14, 0, 0).unwrap(),
-                        objet: "Incidents répétés — Harry Potter (AZ-A)".into(),
-                        lieu: "Bureau CPE".into(),
-                        actor_user_id: cpe.user_id,
-                    },
-                )
-                .await?
-                .id
-            };
-            if !dossiers_commission_harry_az
-                .iter()
-                .any(|d| d.commission_id == commission_az_id)
-            {
-                let _ = self
-                    .convoquer_commission_for_actor(
-                        role_cpe_commission_az,
-                        ConvoquerCommission {
-                            etablissement_id: etab,
-                            commission_id: commission_az_id,
-                            eleve_id: harry.id,
-                            motifs: COMMISSION_MOTIFS_AZ_RENFORCE.into(),
-                            note_interne: "Seed labo AZ-A — ré-ensure commission jour J (sans wipe absences)."
-                                .into(),
-                            sanction_id: None,
-                            incident_id: incident_harry,
-                            signale_famille: true,
-                            actor_user_id: cpe.user_id,
-                        },
-                    )
-                    .await;
-            }
-        }
-
         // --- Bot BA-A lot BA (zone exclusive BA-A) : carnet Harry (titre unique BA), note Hermione,
         // carnet Ron (famille), photo trombi Cho si vide ; ré-ensure abs Harry jour J + commission jour J (sans wipe).
         const HARRY_CARNET_BA_TITRE: &str = "AUDIT BA-A: Suivi conduite Harry (famille)";
@@ -6922,66 +5967,6 @@ impl PgEnt {
                 actor_user_id: Some(cpe.user_id.to_string()),
             })
             .await?;
-        }
-
-        const COMMISSION_MOTIFS_BA_RENFORCE: &str = "Seed labo — commission Harry audit";
-        let role_cpe_commission_ba = Role::Cpe.as_str();
-        let commissions_jour_ba = self
-            .list_commissions_for_actor(etab, role_cpe_commission_ba, jour)
-            .await?;
-        let dossiers_commission_harry_ba = self
-            .list_commissions_eleve_for_actor(
-                etab,
-                cpe.user_id,
-                role_cpe_commission_ba,
-                harry.id,
-            )
-            .await?;
-        let harry_commission_jour_ba = dossiers_commission_harry_ba.iter().any(|d| {
-            commissions_jour_ba
-                .iter()
-                .any(|c| c.id == d.commission_id)
-        });
-        if !harry_commission_jour_ba {
-            let commission_ba_id = if let Some(c) = commissions_jour_ba.first() {
-                c.id
-            } else {
-                self.creer_commission_for_actor(
-                    role_cpe_commission_ba,
-                    CreerCommissionVs {
-                        etablissement_id: etab,
-                        jour,
-                        heure: NaiveTime::from_hms_opt(14, 0, 0).unwrap(),
-                        objet: "Incidents répétés — Harry Potter (BA-A)".into(),
-                        lieu: "Bureau CPE".into(),
-                        actor_user_id: cpe.user_id,
-                    },
-                )
-                .await?
-                .id
-            };
-            if !dossiers_commission_harry_ba
-                .iter()
-                .any(|d| d.commission_id == commission_ba_id)
-            {
-                let _ = self
-                    .convoquer_commission_for_actor(
-                        role_cpe_commission_ba,
-                        ConvoquerCommission {
-                            etablissement_id: etab,
-                            commission_id: commission_ba_id,
-                            eleve_id: harry.id,
-                            motifs: COMMISSION_MOTIFS_BA_RENFORCE.into(),
-                            note_interne: "Seed labo BA-A — ré-ensure commission jour J (sans wipe absences)."
-                                .into(),
-                            sanction_id: None,
-                            incident_id: incident_harry,
-                            signale_famille: true,
-                            actor_user_id: cpe.user_id,
-                        },
-                    )
-                    .await;
-            }
         }
 
         // --- Bot BB-A lot BB (zone exclusive BB-A) : note Draco, devoir Luna, carnet Seamus (famille),
@@ -7103,66 +6088,6 @@ impl PgEnt {
             .await?;
         }
 
-        const COMMISSION_MOTIFS_BB_RENFORCE: &str = "Seed labo — commission Harry audit";
-        let role_cpe_commission_bb = Role::Cpe.as_str();
-        let commissions_jour_bb = self
-            .list_commissions_for_actor(etab, role_cpe_commission_bb, jour)
-            .await?;
-        let dossiers_commission_harry_bb = self
-            .list_commissions_eleve_for_actor(
-                etab,
-                cpe.user_id,
-                role_cpe_commission_bb,
-                harry.id,
-            )
-            .await?;
-        let harry_commission_jour_bb = dossiers_commission_harry_bb.iter().any(|d| {
-            commissions_jour_bb
-                .iter()
-                .any(|c| c.id == d.commission_id)
-        });
-        if !harry_commission_jour_bb {
-            let commission_bb_id = if let Some(c) = commissions_jour_bb.first() {
-                c.id
-            } else {
-                self.creer_commission_for_actor(
-                    role_cpe_commission_bb,
-                    CreerCommissionVs {
-                        etablissement_id: etab,
-                        jour,
-                        heure: NaiveTime::from_hms_opt(14, 0, 0).unwrap(),
-                        objet: "Incidents répétés — Harry Potter (BB-A)".into(),
-                        lieu: "Bureau CPE".into(),
-                        actor_user_id: cpe.user_id,
-                    },
-                )
-                .await?
-                .id
-            };
-            if !dossiers_commission_harry_bb
-                .iter()
-                .any(|d| d.commission_id == commission_bb_id)
-            {
-                let _ = self
-                    .convoquer_commission_for_actor(
-                        role_cpe_commission_bb,
-                        ConvoquerCommission {
-                            etablissement_id: etab,
-                            commission_id: commission_bb_id,
-                            eleve_id: harry.id,
-                            motifs: COMMISSION_MOTIFS_BB_RENFORCE.into(),
-                            note_interne: "Seed labo BB-A — ré-ensure commission jour J (sans wipe absences)."
-                                .into(),
-                            sanction_id: None,
-                            incident_id: incident_harry,
-                            signale_famille: true,
-                            actor_user_id: cpe.user_id,
-                        },
-                    )
-                    .await;
-            }
-        }
-
         // --- Bot BC-A lot BC (zone exclusive BC-A) : devoir Ginny, carnet Neville (famille),
         // photo trombi Hermione si vide, note Harry (libellé BC) ; ré-ensure abs Harry jour J + commission jour J (sans wipe).
         if let Some(ginny) = labo_eleve_prenom(eleves, "Ginny") {
@@ -7280,66 +6205,6 @@ impl PgEnt {
                 actor_user_id: Some(cpe.user_id.to_string()),
             })
             .await?;
-        }
-
-        const COMMISSION_MOTIFS_BC_RENFORCE: &str = "Seed labo — commission Harry audit";
-        let role_cpe_commission_bc = Role::Cpe.as_str();
-        let commissions_jour_bc = self
-            .list_commissions_for_actor(etab, role_cpe_commission_bc, jour)
-            .await?;
-        let dossiers_commission_harry_bc = self
-            .list_commissions_eleve_for_actor(
-                etab,
-                cpe.user_id,
-                role_cpe_commission_bc,
-                harry.id,
-            )
-            .await?;
-        let harry_commission_jour_bc = dossiers_commission_harry_bc.iter().any(|d| {
-            commissions_jour_bc
-                .iter()
-                .any(|c| c.id == d.commission_id)
-        });
-        if !harry_commission_jour_bc {
-            let commission_bc_id = if let Some(c) = commissions_jour_bc.first() {
-                c.id
-            } else {
-                self.creer_commission_for_actor(
-                    role_cpe_commission_bc,
-                    CreerCommissionVs {
-                        etablissement_id: etab,
-                        jour,
-                        heure: NaiveTime::from_hms_opt(14, 0, 0).unwrap(),
-                        objet: "Incidents répétés — Harry Potter (BC-A)".into(),
-                        lieu: "Bureau CPE".into(),
-                        actor_user_id: cpe.user_id,
-                    },
-                )
-                .await?
-                .id
-            };
-            if !dossiers_commission_harry_bc
-                .iter()
-                .any(|d| d.commission_id == commission_bc_id)
-            {
-                let _ = self
-                    .convoquer_commission_for_actor(
-                        role_cpe_commission_bc,
-                        ConvoquerCommission {
-                            etablissement_id: etab,
-                            commission_id: commission_bc_id,
-                            eleve_id: harry.id,
-                            motifs: COMMISSION_MOTIFS_BC_RENFORCE.into(),
-                            note_interne: "Seed labo BC-A — ré-ensure commission jour J (sans wipe absences)."
-                                .into(),
-                            sanction_id: None,
-                            incident_id: incident_harry,
-                            signale_famille: true,
-                            actor_user_id: cpe.user_id,
-                        },
-                    )
-                    .await;
-            }
         }
 
         // --- Bot BD-A lot BD (zone exclusive BD-A) : devoir Cho, note Ron, carnet Luna (famille),
@@ -7461,66 +6326,6 @@ impl PgEnt {
             .await?;
         }
 
-        const COMMISSION_MOTIFS_BD_RENFORCE: &str = "Seed labo — commission Harry audit";
-        let role_cpe_commission_bd = Role::Cpe.as_str();
-        let commissions_jour_bd = self
-            .list_commissions_for_actor(etab, role_cpe_commission_bd, jour)
-            .await?;
-        let dossiers_commission_harry_bd = self
-            .list_commissions_eleve_for_actor(
-                etab,
-                cpe.user_id,
-                role_cpe_commission_bd,
-                harry.id,
-            )
-            .await?;
-        let harry_commission_jour_bd = dossiers_commission_harry_bd.iter().any(|d| {
-            commissions_jour_bd
-                .iter()
-                .any(|c| c.id == d.commission_id)
-        });
-        if !harry_commission_jour_bd {
-            let commission_bd_id = if let Some(c) = commissions_jour_bd.first() {
-                c.id
-            } else {
-                self.creer_commission_for_actor(
-                    role_cpe_commission_bd,
-                    CreerCommissionVs {
-                        etablissement_id: etab,
-                        jour,
-                        heure: NaiveTime::from_hms_opt(14, 0, 0).unwrap(),
-                        objet: "Incidents répétés — Harry Potter (BD-A)".into(),
-                        lieu: "Bureau CPE".into(),
-                        actor_user_id: cpe.user_id,
-                    },
-                )
-                .await?
-                .id
-            };
-            if !dossiers_commission_harry_bd
-                .iter()
-                .any(|d| d.commission_id == commission_bd_id)
-            {
-                let _ = self
-                    .convoquer_commission_for_actor(
-                        role_cpe_commission_bd,
-                        ConvoquerCommission {
-                            etablissement_id: etab,
-                            commission_id: commission_bd_id,
-                            eleve_id: harry.id,
-                            motifs: COMMISSION_MOTIFS_BD_RENFORCE.into(),
-                            note_interne: "Seed labo BD-A — ré-ensure commission jour J (sans wipe absences)."
-                                .into(),
-                            sanction_id: None,
-                            incident_id: incident_harry,
-                            signale_famille: true,
-                            actor_user_id: cpe.user_id,
-                        },
-                    )
-                    .await;
-            }
-        }
-
         // --- Bot BE-A lot BE (zone exclusive BE-A) : carnet Hermione (famille), note Neville,
         // photo trombi Ginny si vide, carnet Cedric (famille) ; ré-ensure abs Harry jour J + commission jour J (sans wipe).
         if let Some(hermione) = labo_eleve_prenom(eleves, "Hermione") {
@@ -7635,66 +6440,6 @@ impl PgEnt {
                 actor_user_id: Some(cpe.user_id.to_string()),
             })
             .await?;
-        }
-
-        const COMMISSION_MOTIFS_BE_RENFORCE: &str = "Seed labo — commission Harry audit";
-        let role_cpe_commission_be = Role::Cpe.as_str();
-        let commissions_jour_be = self
-            .list_commissions_for_actor(etab, role_cpe_commission_be, jour)
-            .await?;
-        let dossiers_commission_harry_be = self
-            .list_commissions_eleve_for_actor(
-                etab,
-                cpe.user_id,
-                role_cpe_commission_be,
-                harry.id,
-            )
-            .await?;
-        let harry_commission_jour_be = dossiers_commission_harry_be.iter().any(|d| {
-            commissions_jour_be
-                .iter()
-                .any(|c| c.id == d.commission_id)
-        });
-        if !harry_commission_jour_be {
-            let commission_be_id = if let Some(c) = commissions_jour_be.first() {
-                c.id
-            } else {
-                self.creer_commission_for_actor(
-                    role_cpe_commission_be,
-                    CreerCommissionVs {
-                        etablissement_id: etab,
-                        jour,
-                        heure: NaiveTime::from_hms_opt(14, 0, 0).unwrap(),
-                        objet: "Incidents répétés — Harry Potter (BE-A)".into(),
-                        lieu: "Bureau CPE".into(),
-                        actor_user_id: cpe.user_id,
-                    },
-                )
-                .await?
-                .id
-            };
-            if !dossiers_commission_harry_be
-                .iter()
-                .any(|d| d.commission_id == commission_be_id)
-            {
-                let _ = self
-                    .convoquer_commission_for_actor(
-                        role_cpe_commission_be,
-                        ConvoquerCommission {
-                            etablissement_id: etab,
-                            commission_id: commission_be_id,
-                            eleve_id: harry.id,
-                            motifs: COMMISSION_MOTIFS_BE_RENFORCE.into(),
-                            note_interne: "Seed labo BE-A — ré-ensure commission jour J (sans wipe absences)."
-                                .into(),
-                            sanction_id: None,
-                            incident_id: incident_harry,
-                            signale_famille: true,
-                            actor_user_id: cpe.user_id,
-                        },
-                    )
-                    .await;
-            }
         }
 
         // --- Bot BF-A lot BF (zone exclusive BF-A) : devoir Harry (titre BF), carnet Cho (famille),
@@ -7816,66 +6561,6 @@ impl PgEnt {
             .await?;
         }
 
-        const COMMISSION_MOTIFS_BF_RENFORCE: &str = "Seed labo — commission Harry audit";
-        let role_cpe_commission_bf = Role::Cpe.as_str();
-        let commissions_jour_bf = self
-            .list_commissions_for_actor(etab, role_cpe_commission_bf, jour)
-            .await?;
-        let dossiers_commission_harry_bf = self
-            .list_commissions_eleve_for_actor(
-                etab,
-                cpe.user_id,
-                role_cpe_commission_bf,
-                harry.id,
-            )
-            .await?;
-        let harry_commission_jour_bf = dossiers_commission_harry_bf.iter().any(|d| {
-            commissions_jour_bf
-                .iter()
-                .any(|c| c.id == d.commission_id)
-        });
-        if !harry_commission_jour_bf {
-            let commission_bf_id = if let Some(c) = commissions_jour_bf.first() {
-                c.id
-            } else {
-                self.creer_commission_for_actor(
-                    role_cpe_commission_bf,
-                    CreerCommissionVs {
-                        etablissement_id: etab,
-                        jour,
-                        heure: NaiveTime::from_hms_opt(14, 0, 0).unwrap(),
-                        objet: "Incidents répétés — Harry Potter (BF-A)".into(),
-                        lieu: "Bureau CPE".into(),
-                        actor_user_id: cpe.user_id,
-                    },
-                )
-                .await?
-                .id
-            };
-            if !dossiers_commission_harry_bf
-                .iter()
-                .any(|d| d.commission_id == commission_bf_id)
-            {
-                let _ = self
-                    .convoquer_commission_for_actor(
-                        role_cpe_commission_bf,
-                        ConvoquerCommission {
-                            etablissement_id: etab,
-                            commission_id: commission_bf_id,
-                            eleve_id: harry.id,
-                            motifs: COMMISSION_MOTIFS_BF_RENFORCE.into(),
-                            note_interne: "Seed labo BF-A — ré-ensure commission jour J (sans wipe absences)."
-                                .into(),
-                            sanction_id: None,
-                            incident_id: incident_harry,
-                            signale_famille: true,
-                            actor_user_id: cpe.user_id,
-                        },
-                    )
-                    .await;
-            }
-        }
-
         // --- Bot BG-A lot BG (zone exclusive BG-A) : devoir Draco, note Hermione, photo trombi Ron si vide,
         // carnet Ginny (famille) ; ré-ensure abs Harry jour J + commission jour J (sans wipe).
         const DRACO_DEVOIR_BG_TITRE: &str = "DS Potions lab (Draco BG-A)";
@@ -7993,66 +6678,6 @@ impl PgEnt {
                 actor_user_id: Some(cpe.user_id.to_string()),
             })
             .await?;
-        }
-
-        const COMMISSION_MOTIFS_BG_RENFORCE: &str = "Seed labo — commission Harry audit";
-        let role_cpe_commission_bg = Role::Cpe.as_str();
-        let commissions_jour_bg = self
-            .list_commissions_for_actor(etab, role_cpe_commission_bg, jour)
-            .await?;
-        let dossiers_commission_harry_bg = self
-            .list_commissions_eleve_for_actor(
-                etab,
-                cpe.user_id,
-                role_cpe_commission_bg,
-                harry.id,
-            )
-            .await?;
-        let harry_commission_jour_bg = dossiers_commission_harry_bg.iter().any(|d| {
-            commissions_jour_bg
-                .iter()
-                .any(|c| c.id == d.commission_id)
-        });
-        if !harry_commission_jour_bg {
-            let commission_bg_id = if let Some(c) = commissions_jour_bg.first() {
-                c.id
-            } else {
-                self.creer_commission_for_actor(
-                    role_cpe_commission_bg,
-                    CreerCommissionVs {
-                        etablissement_id: etab,
-                        jour,
-                        heure: NaiveTime::from_hms_opt(14, 0, 0).unwrap(),
-                        objet: "Incidents répétés — Harry Potter (BG-A)".into(),
-                        lieu: "Bureau CPE".into(),
-                        actor_user_id: cpe.user_id,
-                    },
-                )
-                .await?
-                .id
-            };
-            if !dossiers_commission_harry_bg
-                .iter()
-                .any(|d| d.commission_id == commission_bg_id)
-            {
-                let _ = self
-                    .convoquer_commission_for_actor(
-                        role_cpe_commission_bg,
-                        ConvoquerCommission {
-                            etablissement_id: etab,
-                            commission_id: commission_bg_id,
-                            eleve_id: harry.id,
-                            motifs: COMMISSION_MOTIFS_BG_RENFORCE.into(),
-                            note_interne: "Seed labo BG-A — ré-ensure commission jour J (sans wipe absences)."
-                                .into(),
-                            sanction_id: None,
-                            incident_id: incident_harry,
-                            signale_famille: true,
-                            actor_user_id: cpe.user_id,
-                        },
-                    )
-                    .await;
-            }
         }
 
         // --- Bot BH-A lot BH (zone exclusive BH-A) : devoir Neville, note Cedric, photo trombi Cho si vide,
@@ -8174,66 +6799,6 @@ impl PgEnt {
                 actor_user_id: Some(cpe.user_id.to_string()),
             })
             .await?;
-        }
-
-        const COMMISSION_MOTIFS_BH_RENFORCE: &str = "Seed labo — commission Harry audit";
-        let role_cpe_commission_bh = Role::Cpe.as_str();
-        let commissions_jour_bh = self
-            .list_commissions_for_actor(etab, role_cpe_commission_bh, jour)
-            .await?;
-        let dossiers_commission_harry_bh = self
-            .list_commissions_eleve_for_actor(
-                etab,
-                cpe.user_id,
-                role_cpe_commission_bh,
-                harry.id,
-            )
-            .await?;
-        let harry_commission_jour_bh = dossiers_commission_harry_bh.iter().any(|d| {
-            commissions_jour_bh
-                .iter()
-                .any(|c| c.id == d.commission_id)
-        });
-        if !harry_commission_jour_bh {
-            let commission_bh_id = if let Some(c) = commissions_jour_bh.first() {
-                c.id
-            } else {
-                self.creer_commission_for_actor(
-                    role_cpe_commission_bh,
-                    CreerCommissionVs {
-                        etablissement_id: etab,
-                        jour,
-                        heure: NaiveTime::from_hms_opt(14, 0, 0).unwrap(),
-                        objet: "Incidents répétés — Harry Potter (BH-A)".into(),
-                        lieu: "Bureau CPE".into(),
-                        actor_user_id: cpe.user_id,
-                    },
-                )
-                .await?
-                .id
-            };
-            if !dossiers_commission_harry_bh
-                .iter()
-                .any(|d| d.commission_id == commission_bh_id)
-            {
-                let _ = self
-                    .convoquer_commission_for_actor(
-                        role_cpe_commission_bh,
-                        ConvoquerCommission {
-                            etablissement_id: etab,
-                            commission_id: commission_bh_id,
-                            eleve_id: harry.id,
-                            motifs: COMMISSION_MOTIFS_BH_RENFORCE.into(),
-                            note_interne: "Seed labo BH-A — ré-ensure commission jour J (sans wipe absences)."
-                                .into(),
-                            sanction_id: None,
-                            incident_id: incident_harry,
-                            signale_famille: true,
-                            actor_user_id: cpe.user_id,
-                        },
-                    )
-                    .await;
-            }
         }
 
         // --- Bot BI-A lot BI (zone exclusive BI-A) : note Luna, carnet Harry (titre unique BI),
@@ -8358,66 +6923,6 @@ impl PgEnt {
             .await?;
         }
 
-        const COMMISSION_MOTIFS_BI_RENFORCE: &str = "Seed labo — commission Harry audit";
-        let role_cpe_commission_bi = Role::Cpe.as_str();
-        let commissions_jour_bi = self
-            .list_commissions_for_actor(etab, role_cpe_commission_bi, jour)
-            .await?;
-        let dossiers_commission_harry_bi = self
-            .list_commissions_eleve_for_actor(
-                etab,
-                cpe.user_id,
-                role_cpe_commission_bi,
-                harry.id,
-            )
-            .await?;
-        let harry_commission_jour_bi = dossiers_commission_harry_bi.iter().any(|d| {
-            commissions_jour_bi
-                .iter()
-                .any(|c| c.id == d.commission_id)
-        });
-        if !harry_commission_jour_bi {
-            let commission_bi_id = if let Some(c) = commissions_jour_bi.first() {
-                c.id
-            } else {
-                self.creer_commission_for_actor(
-                    role_cpe_commission_bi,
-                    CreerCommissionVs {
-                        etablissement_id: etab,
-                        jour,
-                        heure: NaiveTime::from_hms_opt(14, 0, 0).unwrap(),
-                        objet: "Incidents répétés — Harry Potter (BI-A)".into(),
-                        lieu: "Bureau CPE".into(),
-                        actor_user_id: cpe.user_id,
-                    },
-                )
-                .await?
-                .id
-            };
-            if !dossiers_commission_harry_bi
-                .iter()
-                .any(|d| d.commission_id == commission_bi_id)
-            {
-                let _ = self
-                    .convoquer_commission_for_actor(
-                        role_cpe_commission_bi,
-                        ConvoquerCommission {
-                            etablissement_id: etab,
-                            commission_id: commission_bi_id,
-                            eleve_id: harry.id,
-                            motifs: COMMISSION_MOTIFS_BI_RENFORCE.into(),
-                            note_interne: "Seed labo BI-A — ré-ensure commission jour J (sans wipe absences)."
-                                .into(),
-                            sanction_id: None,
-                            incident_id: incident_harry,
-                            signale_famille: true,
-                            actor_user_id: cpe.user_id,
-                        },
-                    )
-                    .await;
-            }
-        }
-
         // --- Bot BJ-A lot BJ (zone exclusive BJ-A) : note Ginny, devoir Ron, carnet Neville (famille),
         // photo trombi Cedric si vide ; ré-ensure abs Harry jour J + commission jour J (sans wipe).
         if let Some(ginny) = labo_eleve_prenom(eleves, "Ginny") {
@@ -8537,66 +7042,6 @@ impl PgEnt {
                 actor_user_id: Some(cpe.user_id.to_string()),
             })
             .await?;
-        }
-
-        const COMMISSION_MOTIFS_BJ_RENFORCE: &str = "Seed labo — commission Harry audit";
-        let role_cpe_commission_bj = Role::Cpe.as_str();
-        let commissions_jour_bj = self
-            .list_commissions_for_actor(etab, role_cpe_commission_bj, jour)
-            .await?;
-        let dossiers_commission_harry_bj = self
-            .list_commissions_eleve_for_actor(
-                etab,
-                cpe.user_id,
-                role_cpe_commission_bj,
-                harry.id,
-            )
-            .await?;
-        let harry_commission_jour_bj = dossiers_commission_harry_bj.iter().any(|d| {
-            commissions_jour_bj
-                .iter()
-                .any(|c| c.id == d.commission_id)
-        });
-        if !harry_commission_jour_bj {
-            let commission_bj_id = if let Some(c) = commissions_jour_bj.first() {
-                c.id
-            } else {
-                self.creer_commission_for_actor(
-                    role_cpe_commission_bj,
-                    CreerCommissionVs {
-                        etablissement_id: etab,
-                        jour,
-                        heure: NaiveTime::from_hms_opt(14, 0, 0).unwrap(),
-                        objet: "Incidents répétés — Harry Potter (BJ-A)".into(),
-                        lieu: "Bureau CPE".into(),
-                        actor_user_id: cpe.user_id,
-                    },
-                )
-                .await?
-                .id
-            };
-            if !dossiers_commission_harry_bj
-                .iter()
-                .any(|d| d.commission_id == commission_bj_id)
-            {
-                let _ = self
-                    .convoquer_commission_for_actor(
-                        role_cpe_commission_bj,
-                        ConvoquerCommission {
-                            etablissement_id: etab,
-                            commission_id: commission_bj_id,
-                            eleve_id: harry.id,
-                            motifs: COMMISSION_MOTIFS_BJ_RENFORCE.into(),
-                            note_interne: "Seed labo BJ-A — ré-ensure commission jour J (sans wipe absences)."
-                                .into(),
-                            sanction_id: None,
-                            incident_id: incident_harry,
-                            signale_famille: true,
-                            actor_user_id: cpe.user_id,
-                        },
-                    )
-                    .await;
-            }
         }
 
         // --- Bot BK-A lot BK (zone exclusive BK-A) : carnet Hermione (famille), note Cho, devoir Seamus,
@@ -8725,66 +7170,6 @@ impl PgEnt {
             .await?;
         }
 
-        const COMMISSION_MOTIFS_BK_RENFORCE: &str = "Seed labo — commission Harry audit";
-        let role_cpe_commission_bk = Role::Cpe.as_str();
-        let commissions_jour_bk = self
-            .list_commissions_for_actor(etab, role_cpe_commission_bk, jour)
-            .await?;
-        let dossiers_commission_harry_bk = self
-            .list_commissions_eleve_for_actor(
-                etab,
-                cpe.user_id,
-                role_cpe_commission_bk,
-                harry.id,
-            )
-            .await?;
-        let harry_commission_jour_bk = dossiers_commission_harry_bk.iter().any(|d| {
-            commissions_jour_bk
-                .iter()
-                .any(|c| c.id == d.commission_id)
-        });
-        if !harry_commission_jour_bk {
-            let commission_bk_id = if let Some(c) = commissions_jour_bk.first() {
-                c.id
-            } else {
-                self.creer_commission_for_actor(
-                    role_cpe_commission_bk,
-                    CreerCommissionVs {
-                        etablissement_id: etab,
-                        jour,
-                        heure: NaiveTime::from_hms_opt(14, 0, 0).unwrap(),
-                        objet: "Incidents répétés — Harry Potter (BK-A)".into(),
-                        lieu: "Bureau CPE".into(),
-                        actor_user_id: cpe.user_id,
-                    },
-                )
-                .await?
-                .id
-            };
-            if !dossiers_commission_harry_bk
-                .iter()
-                .any(|d| d.commission_id == commission_bk_id)
-            {
-                let _ = self
-                    .convoquer_commission_for_actor(
-                        role_cpe_commission_bk,
-                        ConvoquerCommission {
-                            etablissement_id: etab,
-                            commission_id: commission_bk_id,
-                            eleve_id: harry.id,
-                            motifs: COMMISSION_MOTIFS_BK_RENFORCE.into(),
-                            note_interne: "Seed labo BK-A — ré-ensure commission jour J (sans wipe absences)."
-                                .into(),
-                            sanction_id: None,
-                            incident_id: incident_harry,
-                            signale_famille: true,
-                            actor_user_id: cpe.user_id,
-                        },
-                    )
-                    .await;
-            }
-        }
-
         // --- Bot BL-A lot BL (zone exclusive BL-A) : note Draco, devoir Ginny, carnet Ron (famille),
         // photo trombi Neville si vide ; ré-ensure abs Harry jour J + commission jour J (sans wipe).
         const DRACO_NOTE_BL_LIB: &str = "Interro Histoire-Géo lab (Draco BL-A)";
@@ -8902,66 +7287,6 @@ impl PgEnt {
                 actor_user_id: Some(cpe.user_id.to_string()),
             })
             .await?;
-        }
-
-        const COMMISSION_MOTIFS_BL_RENFORCE: &str = "Seed labo — commission Harry audit";
-        let role_cpe_commission_bl = Role::Cpe.as_str();
-        let commissions_jour_bl = self
-            .list_commissions_for_actor(etab, role_cpe_commission_bl, jour)
-            .await?;
-        let dossiers_commission_harry_bl = self
-            .list_commissions_eleve_for_actor(
-                etab,
-                cpe.user_id,
-                role_cpe_commission_bl,
-                harry.id,
-            )
-            .await?;
-        let harry_commission_jour_bl = dossiers_commission_harry_bl.iter().any(|d| {
-            commissions_jour_bl
-                .iter()
-                .any(|c| c.id == d.commission_id)
-        });
-        if !harry_commission_jour_bl {
-            let commission_bl_id = if let Some(c) = commissions_jour_bl.first() {
-                c.id
-            } else {
-                self.creer_commission_for_actor(
-                    role_cpe_commission_bl,
-                    CreerCommissionVs {
-                        etablissement_id: etab,
-                        jour,
-                        heure: NaiveTime::from_hms_opt(14, 0, 0).unwrap(),
-                        objet: "Incidents répétés — Harry Potter (BL-A)".into(),
-                        lieu: "Bureau CPE".into(),
-                        actor_user_id: cpe.user_id,
-                    },
-                )
-                .await?
-                .id
-            };
-            if !dossiers_commission_harry_bl
-                .iter()
-                .any(|d| d.commission_id == commission_bl_id)
-            {
-                let _ = self
-                    .convoquer_commission_for_actor(
-                        role_cpe_commission_bl,
-                        ConvoquerCommission {
-                            etablissement_id: etab,
-                            commission_id: commission_bl_id,
-                            eleve_id: harry.id,
-                            motifs: COMMISSION_MOTIFS_BL_RENFORCE.into(),
-                            note_interne: "Seed labo BL-A — ré-ensure commission jour J (sans wipe absences)."
-                                .into(),
-                            sanction_id: None,
-                            incident_id: incident_harry,
-                            signale_famille: true,
-                            actor_user_id: cpe.user_id,
-                        },
-                    )
-                    .await;
-            }
         }
 
         // --- Bot BM-A lot BM (zone exclusive BM-A) : devoir Cedric, note Hermione, carnet Cho (famille),
@@ -9085,66 +7410,6 @@ impl PgEnt {
             .await?;
         }
 
-        const COMMISSION_MOTIFS_BM_RENFORCE: &str = "Seed labo — commission Harry audit";
-        let role_cpe_commission_bm = Role::Cpe.as_str();
-        let commissions_jour_bm = self
-            .list_commissions_for_actor(etab, role_cpe_commission_bm, jour)
-            .await?;
-        let dossiers_commission_harry_bm = self
-            .list_commissions_eleve_for_actor(
-                etab,
-                cpe.user_id,
-                role_cpe_commission_bm,
-                harry.id,
-            )
-            .await?;
-        let harry_commission_jour_bm = dossiers_commission_harry_bm.iter().any(|d| {
-            commissions_jour_bm
-                .iter()
-                .any(|c| c.id == d.commission_id)
-        });
-        if !harry_commission_jour_bm {
-            let commission_bm_id = if let Some(c) = commissions_jour_bm.first() {
-                c.id
-            } else {
-                self.creer_commission_for_actor(
-                    role_cpe_commission_bm,
-                    CreerCommissionVs {
-                        etablissement_id: etab,
-                        jour,
-                        heure: NaiveTime::from_hms_opt(14, 0, 0).unwrap(),
-                        objet: "Incidents répétés — Harry Potter (BM-A)".into(),
-                        lieu: "Bureau CPE".into(),
-                        actor_user_id: cpe.user_id,
-                    },
-                )
-                .await?
-                .id
-            };
-            if !dossiers_commission_harry_bm
-                .iter()
-                .any(|d| d.commission_id == commission_bm_id)
-            {
-                let _ = self
-                    .convoquer_commission_for_actor(
-                        role_cpe_commission_bm,
-                        ConvoquerCommission {
-                            etablissement_id: etab,
-                            commission_id: commission_bm_id,
-                            eleve_id: harry.id,
-                            motifs: COMMISSION_MOTIFS_BM_RENFORCE.into(),
-                            note_interne: "Seed labo BM-A — ré-ensure commission jour J (sans wipe absences)."
-                                .into(),
-                            sanction_id: None,
-                            incident_id: incident_harry,
-                            signale_famille: true,
-                            actor_user_id: cpe.user_id,
-                        },
-                    )
-                    .await;
-            }
-        }
-
         // --- Bot BN-A lot BN (zone exclusive BN-A) : devoir Luna, note Harry (libellé BN),
         // carnet Ginny (famille), photo trombi Draco si vide ; ré-ensure abs Harry jour J + commission jour J (sans wipe).
         if let Some(luna) = labo_eleve_prenom(eleves, "Luna") {
@@ -9260,66 +7525,6 @@ impl PgEnt {
                 actor_user_id: Some(cpe.user_id.to_string()),
             })
             .await?;
-        }
-
-        const COMMISSION_MOTIFS_BN_RENFORCE: &str = "Seed labo — commission Harry audit";
-        let role_cpe_commission_bn = Role::Cpe.as_str();
-        let commissions_jour_bn = self
-            .list_commissions_for_actor(etab, role_cpe_commission_bn, jour)
-            .await?;
-        let dossiers_commission_harry_bn = self
-            .list_commissions_eleve_for_actor(
-                etab,
-                cpe.user_id,
-                role_cpe_commission_bn,
-                harry.id,
-            )
-            .await?;
-        let harry_commission_jour_bn = dossiers_commission_harry_bn.iter().any(|d| {
-            commissions_jour_bn
-                .iter()
-                .any(|c| c.id == d.commission_id)
-        });
-        if !harry_commission_jour_bn {
-            let commission_bn_id = if let Some(c) = commissions_jour_bn.first() {
-                c.id
-            } else {
-                self.creer_commission_for_actor(
-                    role_cpe_commission_bn,
-                    CreerCommissionVs {
-                        etablissement_id: etab,
-                        jour,
-                        heure: NaiveTime::from_hms_opt(14, 0, 0).unwrap(),
-                        objet: "Incidents répétés — Harry Potter (BN-A)".into(),
-                        lieu: "Bureau CPE".into(),
-                        actor_user_id: cpe.user_id,
-                    },
-                )
-                .await?
-                .id
-            };
-            if !dossiers_commission_harry_bn
-                .iter()
-                .any(|d| d.commission_id == commission_bn_id)
-            {
-                let _ = self
-                    .convoquer_commission_for_actor(
-                        role_cpe_commission_bn,
-                        ConvoquerCommission {
-                            etablissement_id: etab,
-                            commission_id: commission_bn_id,
-                            eleve_id: harry.id,
-                            motifs: COMMISSION_MOTIFS_BN_RENFORCE.into(),
-                            note_interne: "Seed labo BN-A — ré-ensure commission jour J (sans wipe absences)."
-                                .into(),
-                            sanction_id: None,
-                            incident_id: incident_harry,
-                            signale_famille: true,
-                            actor_user_id: cpe.user_id,
-                        },
-                    )
-                    .await;
-            }
         }
 
         // --- Bot BO-A lot BO (zone exclusive BO-A) : note Ron, devoir Hermione,
@@ -9448,66 +7653,6 @@ impl PgEnt {
             .await?;
         }
 
-        const COMMISSION_MOTIFS_BO_RENFORCE: &str = "Seed labo — commission Harry audit";
-        let role_cpe_commission_bo = Role::Cpe.as_str();
-        let commissions_jour_bo = self
-            .list_commissions_for_actor(etab, role_cpe_commission_bo, jour)
-            .await?;
-        let dossiers_commission_harry_bo = self
-            .list_commissions_eleve_for_actor(
-                etab,
-                cpe.user_id,
-                role_cpe_commission_bo,
-                harry.id,
-            )
-            .await?;
-        let harry_commission_jour_bo = dossiers_commission_harry_bo.iter().any(|d| {
-            commissions_jour_bo
-                .iter()
-                .any(|c| c.id == d.commission_id)
-        });
-        if !harry_commission_jour_bo {
-            let commission_bo_id = if let Some(c) = commissions_jour_bo.first() {
-                c.id
-            } else {
-                self.creer_commission_for_actor(
-                    role_cpe_commission_bo,
-                    CreerCommissionVs {
-                        etablissement_id: etab,
-                        jour,
-                        heure: NaiveTime::from_hms_opt(14, 0, 0).unwrap(),
-                        objet: "Incidents répétés — Harry Potter (BO-A)".into(),
-                        lieu: "Bureau CPE".into(),
-                        actor_user_id: cpe.user_id,
-                    },
-                )
-                .await?
-                .id
-            };
-            if !dossiers_commission_harry_bo
-                .iter()
-                .any(|d| d.commission_id == commission_bo_id)
-            {
-                let _ = self
-                    .convoquer_commission_for_actor(
-                        role_cpe_commission_bo,
-                        ConvoquerCommission {
-                            etablissement_id: etab,
-                            commission_id: commission_bo_id,
-                            eleve_id: harry.id,
-                            motifs: COMMISSION_MOTIFS_BO_RENFORCE.into(),
-                            note_interne: "Seed labo BO-A — ré-ensure commission jour J (sans wipe absences)."
-                                .into(),
-                            sanction_id: None,
-                            incident_id: incident_harry,
-                            signale_famille: true,
-                            actor_user_id: cpe.user_id,
-                        },
-                    )
-                    .await;
-            }
-        }
-
         // --- Bot BP-A lot BP (zone exclusive BP-A) : devoir Cho, note Seamus, photo trombi Luna si vide,
         // note Ginny ; ré-ensure abs Harry jour J + commission jour J (sans wipe).
         if let Some(cho) = labo_eleve_prenom(eleves, "Cho") {
@@ -9629,66 +7774,6 @@ impl PgEnt {
             .await?;
         }
 
-        const COMMISSION_MOTIFS_BP_RENFORCE: &str = "Seed labo — commission Harry audit";
-        let role_cpe_commission_bp = Role::Cpe.as_str();
-        let commissions_jour_bp = self
-            .list_commissions_for_actor(etab, role_cpe_commission_bp, jour)
-            .await?;
-        let dossiers_commission_harry_bp = self
-            .list_commissions_eleve_for_actor(
-                etab,
-                cpe.user_id,
-                role_cpe_commission_bp,
-                harry.id,
-            )
-            .await?;
-        let harry_commission_jour_bp = dossiers_commission_harry_bp.iter().any(|d| {
-            commissions_jour_bp
-                .iter()
-                .any(|c| c.id == d.commission_id)
-        });
-        if !harry_commission_jour_bp {
-            let commission_bp_id = if let Some(c) = commissions_jour_bp.first() {
-                c.id
-            } else {
-                self.creer_commission_for_actor(
-                    role_cpe_commission_bp,
-                    CreerCommissionVs {
-                        etablissement_id: etab,
-                        jour,
-                        heure: NaiveTime::from_hms_opt(14, 0, 0).unwrap(),
-                        objet: "Incidents répétés — Harry Potter (BP-A)".into(),
-                        lieu: "Bureau CPE".into(),
-                        actor_user_id: cpe.user_id,
-                    },
-                )
-                .await?
-                .id
-            };
-            if !dossiers_commission_harry_bp
-                .iter()
-                .any(|d| d.commission_id == commission_bp_id)
-            {
-                let _ = self
-                    .convoquer_commission_for_actor(
-                        role_cpe_commission_bp,
-                        ConvoquerCommission {
-                            etablissement_id: etab,
-                            commission_id: commission_bp_id,
-                            eleve_id: harry.id,
-                            motifs: COMMISSION_MOTIFS_BP_RENFORCE.into(),
-                            note_interne: "Seed labo BP-A — ré-ensure commission jour J (sans wipe absences)."
-                                .into(),
-                            sanction_id: None,
-                            incident_id: incident_harry,
-                            signale_famille: true,
-                            actor_user_id: cpe.user_id,
-                        },
-                    )
-                    .await;
-            }
-        }
-
         // --- Bot BQ-A lot BQ (zone exclusive BQ-A) : devoir Harry (titre BQ), note Draco,
         // photo trombi Hermione si vide, carnet Ron (famille) ; ré-ensure abs Harry jour J + commission jour J (sans wipe).
         const HARRY_DEVOIR_BQ_TITRE: &str = "DS Potions lab (Harry BQ-A)";
@@ -9804,66 +7889,6 @@ impl PgEnt {
                 actor_user_id: Some(cpe.user_id.to_string()),
             })
             .await?;
-        }
-
-        const COMMISSION_MOTIFS_BQ_RENFORCE: &str = "Seed labo — commission Harry audit";
-        let role_cpe_commission_bq = Role::Cpe.as_str();
-        let commissions_jour_bq = self
-            .list_commissions_for_actor(etab, role_cpe_commission_bq, jour)
-            .await?;
-        let dossiers_commission_harry_bq = self
-            .list_commissions_eleve_for_actor(
-                etab,
-                cpe.user_id,
-                role_cpe_commission_bq,
-                harry.id,
-            )
-            .await?;
-        let harry_commission_jour_bq = dossiers_commission_harry_bq.iter().any(|d| {
-            commissions_jour_bq
-                .iter()
-                .any(|c| c.id == d.commission_id)
-        });
-        if !harry_commission_jour_bq {
-            let commission_bq_id = if let Some(c) = commissions_jour_bq.first() {
-                c.id
-            } else {
-                self.creer_commission_for_actor(
-                    role_cpe_commission_bq,
-                    CreerCommissionVs {
-                        etablissement_id: etab,
-                        jour,
-                        heure: NaiveTime::from_hms_opt(14, 0, 0).unwrap(),
-                        objet: "Incidents répétés — Harry Potter (BQ-A)".into(),
-                        lieu: "Bureau CPE".into(),
-                        actor_user_id: cpe.user_id,
-                    },
-                )
-                .await?
-                .id
-            };
-            if !dossiers_commission_harry_bq
-                .iter()
-                .any(|d| d.commission_id == commission_bq_id)
-            {
-                let _ = self
-                    .convoquer_commission_for_actor(
-                        role_cpe_commission_bq,
-                        ConvoquerCommission {
-                            etablissement_id: etab,
-                            commission_id: commission_bq_id,
-                            eleve_id: harry.id,
-                            motifs: COMMISSION_MOTIFS_BQ_RENFORCE.into(),
-                            note_interne: "Seed labo BQ-A — ré-ensure commission jour J (sans wipe absences)."
-                                .into(),
-                            sanction_id: None,
-                            incident_id: incident_harry,
-                            signale_famille: true,
-                            actor_user_id: cpe.user_id,
-                        },
-                    )
-                    .await;
-            }
         }
 
         // --- Bot BR-A lot BR (zone exclusive BR-A) : note Neville, devoir Cedric, carnet Cho (famille),
@@ -9992,66 +8017,6 @@ impl PgEnt {
             .await?;
         }
 
-        const COMMISSION_MOTIFS_BR_RENFORCE: &str = "Seed labo — commission Harry audit";
-        let role_cpe_commission_br = Role::Cpe.as_str();
-        let commissions_jour_br = self
-            .list_commissions_for_actor(etab, role_cpe_commission_br, jour)
-            .await?;
-        let dossiers_commission_harry_br = self
-            .list_commissions_eleve_for_actor(
-                etab,
-                cpe.user_id,
-                role_cpe_commission_br,
-                harry.id,
-            )
-            .await?;
-        let harry_commission_jour_br = dossiers_commission_harry_br.iter().any(|d| {
-            commissions_jour_br
-                .iter()
-                .any(|c| c.id == d.commission_id)
-        });
-        if !harry_commission_jour_br {
-            let commission_br_id = if let Some(c) = commissions_jour_br.first() {
-                c.id
-            } else {
-                self.creer_commission_for_actor(
-                    role_cpe_commission_br,
-                    CreerCommissionVs {
-                        etablissement_id: etab,
-                        jour,
-                        heure: NaiveTime::from_hms_opt(14, 0, 0).unwrap(),
-                        objet: "Incidents répétés — Harry Potter (BR-A)".into(),
-                        lieu: "Bureau CPE".into(),
-                        actor_user_id: cpe.user_id,
-                    },
-                )
-                .await?
-                .id
-            };
-            if !dossiers_commission_harry_br
-                .iter()
-                .any(|d| d.commission_id == commission_br_id)
-            {
-                let _ = self
-                    .convoquer_commission_for_actor(
-                        role_cpe_commission_br,
-                        ConvoquerCommission {
-                            etablissement_id: etab,
-                            commission_id: commission_br_id,
-                            eleve_id: harry.id,
-                            motifs: COMMISSION_MOTIFS_BR_RENFORCE.into(),
-                            note_interne: "Seed labo BR-A — ré-ensure commission jour J (sans wipe absences)."
-                                .into(),
-                            sanction_id: None,
-                            incident_id: incident_harry,
-                            signale_famille: true,
-                            actor_user_id: cpe.user_id,
-                        },
-                    )
-                    .await;
-            }
-        }
-
         // --- Bot BS-A lot BS (zone exclusive BS-A) : note Luna, devoir Harry, carnet Draco (famille),
         // carnet Ginny (famille) ; ré-ensure commission Harry jour J (sans absence jour J, garde abs=1).
         if let Some(luna) = labo_eleve_prenom(eleves, "Luna") {
@@ -10148,66 +8113,6 @@ impl PgEnt {
                     actor_user_id: cpe.user_id,
                 })
                 .await?;
-            }
-        }
-
-        const COMMISSION_MOTIFS_BS_RENFORCE: &str = "Seed labo — commission Harry audit";
-        let role_cpe_commission_bs = Role::Cpe.as_str();
-        let commissions_jour_bs = self
-            .list_commissions_for_actor(etab, role_cpe_commission_bs, jour)
-            .await?;
-        let dossiers_commission_harry_bs = self
-            .list_commissions_eleve_for_actor(
-                etab,
-                cpe.user_id,
-                role_cpe_commission_bs,
-                harry.id,
-            )
-            .await?;
-        let harry_commission_jour_bs = dossiers_commission_harry_bs.iter().any(|d| {
-            commissions_jour_bs
-                .iter()
-                .any(|c| c.id == d.commission_id)
-        });
-        if !harry_commission_jour_bs {
-            let commission_bs_id = if let Some(c) = commissions_jour_bs.first() {
-                c.id
-            } else {
-                self.creer_commission_for_actor(
-                    role_cpe_commission_bs,
-                    CreerCommissionVs {
-                        etablissement_id: etab,
-                        jour,
-                        heure: NaiveTime::from_hms_opt(14, 0, 0).unwrap(),
-                        objet: "Incidents répétés — Harry Potter (BS-A)".into(),
-                        lieu: "Bureau CPE".into(),
-                        actor_user_id: cpe.user_id,
-                    },
-                )
-                .await?
-                .id
-            };
-            if !dossiers_commission_harry_bs
-                .iter()
-                .any(|d| d.commission_id == commission_bs_id)
-            {
-                let _ = self
-                    .convoquer_commission_for_actor(
-                        role_cpe_commission_bs,
-                        ConvoquerCommission {
-                            etablissement_id: etab,
-                            commission_id: commission_bs_id,
-                            eleve_id: harry.id,
-                            motifs: COMMISSION_MOTIFS_BS_RENFORCE.into(),
-                            note_interne: "Seed labo BS-A — ré-ensure commission jour J (sans absence jour J supplémentaire)."
-                                .into(),
-                            sanction_id: None,
-                            incident_id: incident_harry,
-                            signale_famille: true,
-                            actor_user_id: cpe.user_id,
-                        },
-                    )
-                    .await;
             }
         }
 
@@ -10311,66 +8216,6 @@ impl PgEnt {
                     actor_user_id: cpe.user_id,
                 })
                 .await?;
-            }
-        }
-
-        const COMMISSION_MOTIFS_BT_RENFORCE: &str = "Seed labo — commission Harry audit";
-        let role_cpe_commission_bt = Role::Cpe.as_str();
-        let commissions_jour_bt = self
-            .list_commissions_for_actor(etab, role_cpe_commission_bt, jour)
-            .await?;
-        let dossiers_commission_harry_bt = self
-            .list_commissions_eleve_for_actor(
-                etab,
-                cpe.user_id,
-                role_cpe_commission_bt,
-                harry.id,
-            )
-            .await?;
-        let harry_commission_jour_bt = dossiers_commission_harry_bt.iter().any(|d| {
-            commissions_jour_bt
-                .iter()
-                .any(|c| c.id == d.commission_id)
-        });
-        if !harry_commission_jour_bt {
-            let commission_bt_id = if let Some(c) = commissions_jour_bt.first() {
-                c.id
-            } else {
-                self.creer_commission_for_actor(
-                    role_cpe_commission_bt,
-                    CreerCommissionVs {
-                        etablissement_id: etab,
-                        jour,
-                        heure: NaiveTime::from_hms_opt(14, 0, 0).unwrap(),
-                        objet: "Incidents répétés — Harry Potter (BT-A)".into(),
-                        lieu: "Bureau CPE".into(),
-                        actor_user_id: cpe.user_id,
-                    },
-                )
-                .await?
-                .id
-            };
-            if !dossiers_commission_harry_bt
-                .iter()
-                .any(|d| d.commission_id == commission_bt_id)
-            {
-                let _ = self
-                    .convoquer_commission_for_actor(
-                        role_cpe_commission_bt,
-                        ConvoquerCommission {
-                            etablissement_id: etab,
-                            commission_id: commission_bt_id,
-                            eleve_id: harry.id,
-                            motifs: COMMISSION_MOTIFS_BT_RENFORCE.into(),
-                            note_interne: "Seed labo BT-A — ré-ensure commission jour J (sans absence jour J supplémentaire)."
-                                .into(),
-                            sanction_id: None,
-                            incident_id: incident_harry,
-                            signale_famille: true,
-                            actor_user_id: cpe.user_id,
-                        },
-                    )
-                    .await;
             }
         }
 
@@ -10482,66 +8327,6 @@ impl PgEnt {
             }
         }
 
-        const COMMISSION_MOTIFS_BU_RENFORCE: &str = "Seed labo — commission Harry audit";
-        let role_cpe_commission_bu = Role::Cpe.as_str();
-        let commissions_jour_bu = self
-            .list_commissions_for_actor(etab, role_cpe_commission_bu, jour)
-            .await?;
-        let dossiers_commission_harry_bu = self
-            .list_commissions_eleve_for_actor(
-                etab,
-                cpe.user_id,
-                role_cpe_commission_bu,
-                harry.id,
-            )
-            .await?;
-        let harry_commission_jour_bu = dossiers_commission_harry_bu.iter().any(|d| {
-            commissions_jour_bu
-                .iter()
-                .any(|c| c.id == d.commission_id)
-        });
-        if !harry_commission_jour_bu {
-            let commission_bu_id = if let Some(c) = commissions_jour_bu.first() {
-                c.id
-            } else {
-                self.creer_commission_for_actor(
-                    role_cpe_commission_bu,
-                    CreerCommissionVs {
-                        etablissement_id: etab,
-                        jour,
-                        heure: NaiveTime::from_hms_opt(14, 0, 0).unwrap(),
-                        objet: "Incidents répétés — Harry Potter (BU-A)".into(),
-                        lieu: "Bureau CPE".into(),
-                        actor_user_id: cpe.user_id,
-                    },
-                )
-                .await?
-                .id
-            };
-            if !dossiers_commission_harry_bu
-                .iter()
-                .any(|d| d.commission_id == commission_bu_id)
-            {
-                let _ = self
-                    .convoquer_commission_for_actor(
-                        role_cpe_commission_bu,
-                        ConvoquerCommission {
-                            etablissement_id: etab,
-                            commission_id: commission_bu_id,
-                            eleve_id: harry.id,
-                            motifs: COMMISSION_MOTIFS_BU_RENFORCE.into(),
-                            note_interne: "Seed labo BU-A — ré-ensure commission jour J (sans absence jour J supplémentaire)."
-                                .into(),
-                            sanction_id: None,
-                            incident_id: incident_harry,
-                            signale_famille: true,
-                            actor_user_id: cpe.user_id,
-                        },
-                    )
-                    .await;
-            }
-        }
-
         // --- Bot BV-A lot BV (zone exclusive BV-A) : note Harry, devoir Draco, carnet Hermione (famille),
         // carnet Ron (famille) ; ré-ensure commission Harry jour J (sans absence jour J, garde abs=1).
         const HARRY_NOTE_BV_LIB: &str = "Interro Potions lab (Harry BV-A)";
@@ -10635,66 +8420,6 @@ impl PgEnt {
                     actor_user_id: cpe.user_id,
                 })
                 .await?;
-            }
-        }
-
-        const COMMISSION_MOTIFS_BV_RENFORCE: &str = "Seed labo — commission Harry audit";
-        let role_cpe_commission_bv = Role::Cpe.as_str();
-        let commissions_jour_bv = self
-            .list_commissions_for_actor(etab, role_cpe_commission_bv, jour)
-            .await?;
-        let dossiers_commission_harry_bv = self
-            .list_commissions_eleve_for_actor(
-                etab,
-                cpe.user_id,
-                role_cpe_commission_bv,
-                harry.id,
-            )
-            .await?;
-        let harry_commission_jour_bv = dossiers_commission_harry_bv.iter().any(|d| {
-            commissions_jour_bv
-                .iter()
-                .any(|c| c.id == d.commission_id)
-        });
-        if !harry_commission_jour_bv {
-            let commission_bv_id = if let Some(c) = commissions_jour_bv.first() {
-                c.id
-            } else {
-                self.creer_commission_for_actor(
-                    role_cpe_commission_bv,
-                    CreerCommissionVs {
-                        etablissement_id: etab,
-                        jour,
-                        heure: NaiveTime::from_hms_opt(14, 0, 0).unwrap(),
-                        objet: "Incidents répétés — Harry Potter (BV-A)".into(),
-                        lieu: "Bureau CPE".into(),
-                        actor_user_id: cpe.user_id,
-                    },
-                )
-                .await?
-                .id
-            };
-            if !dossiers_commission_harry_bv
-                .iter()
-                .any(|d| d.commission_id == commission_bv_id)
-            {
-                let _ = self
-                    .convoquer_commission_for_actor(
-                        role_cpe_commission_bv,
-                        ConvoquerCommission {
-                            etablissement_id: etab,
-                            commission_id: commission_bv_id,
-                            eleve_id: harry.id,
-                            motifs: COMMISSION_MOTIFS_BV_RENFORCE.into(),
-                            note_interne: "Seed labo BV-A — ré-ensure commission jour J (sans absence jour J supplémentaire)."
-                                .into(),
-                            sanction_id: None,
-                            incident_id: incident_harry,
-                            signale_famille: true,
-                            actor_user_id: cpe.user_id,
-                        },
-                    )
-                    .await;
             }
         }
 
@@ -10798,66 +8523,6 @@ impl PgEnt {
             }
         }
 
-        const COMMISSION_MOTIFS_BW_RENFORCE: &str = "Seed labo — commission Harry audit";
-        let role_cpe_commission_bw = Role::Cpe.as_str();
-        let commissions_jour_bw = self
-            .list_commissions_for_actor(etab, role_cpe_commission_bw, jour)
-            .await?;
-        let dossiers_commission_harry_bw = self
-            .list_commissions_eleve_for_actor(
-                etab,
-                cpe.user_id,
-                role_cpe_commission_bw,
-                harry.id,
-            )
-            .await?;
-        let harry_commission_jour_bw = dossiers_commission_harry_bw.iter().any(|d| {
-            commissions_jour_bw
-                .iter()
-                .any(|c| c.id == d.commission_id)
-        });
-        if !harry_commission_jour_bw {
-            let commission_bw_id = if let Some(c) = commissions_jour_bw.first() {
-                c.id
-            } else {
-                self.creer_commission_for_actor(
-                    role_cpe_commission_bw,
-                    CreerCommissionVs {
-                        etablissement_id: etab,
-                        jour,
-                        heure: NaiveTime::from_hms_opt(14, 0, 0).unwrap(),
-                        objet: "Incidents répétés — Harry Potter (BW-A)".into(),
-                        lieu: "Bureau CPE".into(),
-                        actor_user_id: cpe.user_id,
-                    },
-                )
-                .await?
-                .id
-            };
-            if !dossiers_commission_harry_bw
-                .iter()
-                .any(|d| d.commission_id == commission_bw_id)
-            {
-                let _ = self
-                    .convoquer_commission_for_actor(
-                        role_cpe_commission_bw,
-                        ConvoquerCommission {
-                            etablissement_id: etab,
-                            commission_id: commission_bw_id,
-                            eleve_id: harry.id,
-                            motifs: COMMISSION_MOTIFS_BW_RENFORCE.into(),
-                            note_interne: "Seed labo BW-A — ré-ensure commission jour J (sans absence jour J supplémentaire)."
-                                .into(),
-                            sanction_id: None,
-                            incident_id: incident_harry,
-                            signale_famille: true,
-                            actor_user_id: cpe.user_id,
-                        },
-                    )
-                    .await;
-            }
-        }
-
         // --- Bot BX-A lot BX (zone exclusive BX-A) : note Luna, devoir Ginny, carnet Harry (famille),
         // carnet Draco (famille) ; ré-ensure commission Harry jour J (sans absence jour J, garde abs=1).
         if let Some(luna) = labo_eleve_prenom(eleves, "Luna") {
@@ -10955,66 +8620,6 @@ impl PgEnt {
                 actor_user_id: cpe.user_id,
             })
             .await?;
-        }
-
-        const COMMISSION_MOTIFS_BX_RENFORCE: &str = "Seed labo — commission Harry audit";
-        let role_cpe_commission_bx = Role::Cpe.as_str();
-        let commissions_jour_bx = self
-            .list_commissions_for_actor(etab, role_cpe_commission_bx, jour)
-            .await?;
-        let dossiers_commission_harry_bx = self
-            .list_commissions_eleve_for_actor(
-                etab,
-                cpe.user_id,
-                role_cpe_commission_bx,
-                harry.id,
-            )
-            .await?;
-        let harry_commission_jour_bx = dossiers_commission_harry_bx.iter().any(|d| {
-            commissions_jour_bx
-                .iter()
-                .any(|c| c.id == d.commission_id)
-        });
-        if !harry_commission_jour_bx {
-            let commission_bx_id = if let Some(c) = commissions_jour_bx.first() {
-                c.id
-            } else {
-                self.creer_commission_for_actor(
-                    role_cpe_commission_bx,
-                    CreerCommissionVs {
-                        etablissement_id: etab,
-                        jour,
-                        heure: NaiveTime::from_hms_opt(14, 0, 0).unwrap(),
-                        objet: "Incidents répétés — Harry Potter (BX-A)".into(),
-                        lieu: "Bureau CPE".into(),
-                        actor_user_id: cpe.user_id,
-                    },
-                )
-                .await?
-                .id
-            };
-            if !dossiers_commission_harry_bx
-                .iter()
-                .any(|d| d.commission_id == commission_bx_id)
-            {
-                let _ = self
-                    .convoquer_commission_for_actor(
-                        role_cpe_commission_bx,
-                        ConvoquerCommission {
-                            etablissement_id: etab,
-                            commission_id: commission_bx_id,
-                            eleve_id: harry.id,
-                            motifs: COMMISSION_MOTIFS_BX_RENFORCE.into(),
-                            note_interne: "Seed labo BX-A — ré-ensure commission jour J (sans absence jour J supplémentaire)."
-                                .into(),
-                            sanction_id: None,
-                            incident_id: incident_harry,
-                            signale_famille: true,
-                            actor_user_id: cpe.user_id,
-                        },
-                    )
-                    .await;
-            }
         }
 
         // --- Bot BY-A lot BY (zone exclusive BY-A) : note Hermione, devoir Ron, carnet Neville (famille),
@@ -11117,66 +8722,6 @@ impl PgEnt {
                     actor_user_id: cpe.user_id,
                 })
                 .await?;
-            }
-        }
-
-        const COMMISSION_MOTIFS_BY_RENFORCE: &str = "Seed labo — commission Harry audit";
-        let role_cpe_commission_by = Role::Cpe.as_str();
-        let commissions_jour_by = self
-            .list_commissions_for_actor(etab, role_cpe_commission_by, jour)
-            .await?;
-        let dossiers_commission_harry_by = self
-            .list_commissions_eleve_for_actor(
-                etab,
-                cpe.user_id,
-                role_cpe_commission_by,
-                harry.id,
-            )
-            .await?;
-        let harry_commission_jour_by = dossiers_commission_harry_by.iter().any(|d| {
-            commissions_jour_by
-                .iter()
-                .any(|c| c.id == d.commission_id)
-        });
-        if !harry_commission_jour_by {
-            let commission_by_id = if let Some(c) = commissions_jour_by.first() {
-                c.id
-            } else {
-                self.creer_commission_for_actor(
-                    role_cpe_commission_by,
-                    CreerCommissionVs {
-                        etablissement_id: etab,
-                        jour,
-                        heure: NaiveTime::from_hms_opt(14, 0, 0).unwrap(),
-                        objet: "Incidents répétés — Harry Potter (BY-A)".into(),
-                        lieu: "Bureau CPE".into(),
-                        actor_user_id: cpe.user_id,
-                    },
-                )
-                .await?
-                .id
-            };
-            if !dossiers_commission_harry_by
-                .iter()
-                .any(|d| d.commission_id == commission_by_id)
-            {
-                let _ = self
-                    .convoquer_commission_for_actor(
-                        role_cpe_commission_by,
-                        ConvoquerCommission {
-                            etablissement_id: etab,
-                            commission_id: commission_by_id,
-                            eleve_id: harry.id,
-                            motifs: COMMISSION_MOTIFS_BY_RENFORCE.into(),
-                            note_interne: "Seed labo BY-A — ré-ensure commission jour J (sans absence jour J supplémentaire)."
-                                .into(),
-                            sanction_id: None,
-                            incident_id: incident_harry,
-                            signale_famille: true,
-                            actor_user_id: cpe.user_id,
-                        },
-                    )
-                    .await;
             }
         }
 
@@ -11283,66 +8828,6 @@ impl PgEnt {
             }
         }
 
-        const COMMISSION_MOTIFS_BZ_RENFORCE: &str = "Seed labo — commission Harry audit";
-        let role_cpe_commission_bz = Role::Cpe.as_str();
-        let commissions_jour_bz = self
-            .list_commissions_for_actor(etab, role_cpe_commission_bz, jour)
-            .await?;
-        let dossiers_commission_harry_bz = self
-            .list_commissions_eleve_for_actor(
-                etab,
-                cpe.user_id,
-                role_cpe_commission_bz,
-                harry.id,
-            )
-            .await?;
-        let harry_commission_jour_bz = dossiers_commission_harry_bz.iter().any(|d| {
-            commissions_jour_bz
-                .iter()
-                .any(|c| c.id == d.commission_id)
-        });
-        if !harry_commission_jour_bz {
-            let commission_bz_id = if let Some(c) = commissions_jour_bz.first() {
-                c.id
-            } else {
-                self.creer_commission_for_actor(
-                    role_cpe_commission_bz,
-                    CreerCommissionVs {
-                        etablissement_id: etab,
-                        jour,
-                        heure: NaiveTime::from_hms_opt(14, 0, 0).unwrap(),
-                        objet: "Incidents répétés — Harry Potter (BZ-A)".into(),
-                        lieu: "Bureau CPE".into(),
-                        actor_user_id: cpe.user_id,
-                    },
-                )
-                .await?
-                .id
-            };
-            if !dossiers_commission_harry_bz
-                .iter()
-                .any(|d| d.commission_id == commission_bz_id)
-            {
-                let _ = self
-                    .convoquer_commission_for_actor(
-                        role_cpe_commission_bz,
-                        ConvoquerCommission {
-                            etablissement_id: etab,
-                            commission_id: commission_bz_id,
-                            eleve_id: harry.id,
-                            motifs: COMMISSION_MOTIFS_BZ_RENFORCE.into(),
-                            note_interne: "Seed labo BZ-A — ré-ensure commission jour J (sans absence jour J supplémentaire)."
-                                .into(),
-                            sanction_id: None,
-                            incident_id: incident_harry,
-                            signale_famille: true,
-                            actor_user_id: cpe.user_id,
-                        },
-                    )
-                    .await;
-            }
-        }
-
         // --- Bot CA-A lot CA (zone exclusive CA-A) : note Harry, devoir Draco, carnet Hermione (famille),
         // carnet Ron (famille) ; ré-ensure commission Harry jour J (sans absence jour J, garde abs=1).
         const HARRY_NOTE_CA_LIB: &str = "Harry CA-A";
@@ -11436,66 +8921,6 @@ impl PgEnt {
                     actor_user_id: cpe.user_id,
                 })
                 .await?;
-            }
-        }
-
-        const COMMISSION_MOTIFS_CA_RENFORCE: &str = "Seed labo — commission Harry audit";
-        let role_cpe_commission_ca = Role::Cpe.as_str();
-        let commissions_jour_ca = self
-            .list_commissions_for_actor(etab, role_cpe_commission_ca, jour)
-            .await?;
-        let dossiers_commission_harry_ca = self
-            .list_commissions_eleve_for_actor(
-                etab,
-                cpe.user_id,
-                role_cpe_commission_ca,
-                harry.id,
-            )
-            .await?;
-        let harry_commission_jour_ca = dossiers_commission_harry_ca.iter().any(|d| {
-            commissions_jour_ca
-                .iter()
-                .any(|c| c.id == d.commission_id)
-        });
-        if !harry_commission_jour_ca {
-            let commission_ca_id = if let Some(c) = commissions_jour_ca.first() {
-                c.id
-            } else {
-                self.creer_commission_for_actor(
-                    role_cpe_commission_ca,
-                    CreerCommissionVs {
-                        etablissement_id: etab,
-                        jour,
-                        heure: NaiveTime::from_hms_opt(14, 0, 0).unwrap(),
-                        objet: "Incidents répétés — Harry Potter (CA-A)".into(),
-                        lieu: "Bureau CPE".into(),
-                        actor_user_id: cpe.user_id,
-                    },
-                )
-                .await?
-                .id
-            };
-            if !dossiers_commission_harry_ca
-                .iter()
-                .any(|d| d.commission_id == commission_ca_id)
-            {
-                let _ = self
-                    .convoquer_commission_for_actor(
-                        role_cpe_commission_ca,
-                        ConvoquerCommission {
-                            etablissement_id: etab,
-                            commission_id: commission_ca_id,
-                            eleve_id: harry.id,
-                            motifs: COMMISSION_MOTIFS_CA_RENFORCE.into(),
-                            note_interne: "Seed labo CA-A — ré-ensure commission jour J (sans absence jour J supplémentaire)."
-                                .into(),
-                            sanction_id: None,
-                            incident_id: incident_harry,
-                            signale_famille: true,
-                            actor_user_id: cpe.user_id,
-                        },
-                    )
-                    .await;
             }
         }
 
@@ -11599,66 +9024,6 @@ impl PgEnt {
             }
         }
 
-        const COMMISSION_MOTIFS_CB_RENFORCE: &str = "Seed labo — commission Harry audit";
-        let role_cpe_commission_cb = Role::Cpe.as_str();
-        let commissions_jour_cb = self
-            .list_commissions_for_actor(etab, role_cpe_commission_cb, jour)
-            .await?;
-        let dossiers_commission_harry_cb = self
-            .list_commissions_eleve_for_actor(
-                etab,
-                cpe.user_id,
-                role_cpe_commission_cb,
-                harry.id,
-            )
-            .await?;
-        let harry_commission_jour_cb = dossiers_commission_harry_cb.iter().any(|d| {
-            commissions_jour_cb
-                .iter()
-                .any(|c| c.id == d.commission_id)
-        });
-        if !harry_commission_jour_cb {
-            let commission_cb_id = if let Some(c) = commissions_jour_cb.first() {
-                c.id
-            } else {
-                self.creer_commission_for_actor(
-                    role_cpe_commission_cb,
-                    CreerCommissionVs {
-                        etablissement_id: etab,
-                        jour,
-                        heure: NaiveTime::from_hms_opt(14, 0, 0).unwrap(),
-                        objet: "Incidents répétés — Harry Potter (CB-A)".into(),
-                        lieu: "Bureau CPE".into(),
-                        actor_user_id: cpe.user_id,
-                    },
-                )
-                .await?
-                .id
-            };
-            if !dossiers_commission_harry_cb
-                .iter()
-                .any(|d| d.commission_id == commission_cb_id)
-            {
-                let _ = self
-                    .convoquer_commission_for_actor(
-                        role_cpe_commission_cb,
-                        ConvoquerCommission {
-                            etablissement_id: etab,
-                            commission_id: commission_cb_id,
-                            eleve_id: harry.id,
-                            motifs: COMMISSION_MOTIFS_CB_RENFORCE.into(),
-                            note_interne: "Seed labo CB-A — ré-ensure commission jour J (sans absence jour J supplémentaire)."
-                                .into(),
-                            sanction_id: None,
-                            incident_id: incident_harry,
-                            signale_famille: true,
-                            actor_user_id: cpe.user_id,
-                        },
-                    )
-                    .await;
-            }
-        }
-
         // --- Bot CC-A lot CC (zone exclusive CC-A) : note Luna, devoir Ginny, carnet Harry (famille),
         // carnet Draco (famille) ; ré-ensure commission Harry jour J (sans absence jour J, garde abs=1).
         if let Some(luna) = labo_eleve_prenom(eleves, "Luna") {
@@ -11756,66 +9121,6 @@ impl PgEnt {
                 actor_user_id: cpe.user_id,
             })
             .await?;
-        }
-
-        const COMMISSION_MOTIFS_CC_RENFORCE: &str = "Seed labo — commission Harry audit";
-        let role_cpe_commission_cc = Role::Cpe.as_str();
-        let commissions_jour_cc = self
-            .list_commissions_for_actor(etab, role_cpe_commission_cc, jour)
-            .await?;
-        let dossiers_commission_harry_cc = self
-            .list_commissions_eleve_for_actor(
-                etab,
-                cpe.user_id,
-                role_cpe_commission_cc,
-                harry.id,
-            )
-            .await?;
-        let harry_commission_jour_cc = dossiers_commission_harry_cc.iter().any(|d| {
-            commissions_jour_cc
-                .iter()
-                .any(|c| c.id == d.commission_id)
-        });
-        if !harry_commission_jour_cc {
-            let commission_cc_id = if let Some(c) = commissions_jour_cc.first() {
-                c.id
-            } else {
-                self.creer_commission_for_actor(
-                    role_cpe_commission_cc,
-                    CreerCommissionVs {
-                        etablissement_id: etab,
-                        jour,
-                        heure: NaiveTime::from_hms_opt(14, 0, 0).unwrap(),
-                        objet: "Incidents répétés — Harry Potter (CC-A)".into(),
-                        lieu: "Bureau CPE".into(),
-                        actor_user_id: cpe.user_id,
-                    },
-                )
-                .await?
-                .id
-            };
-            if !dossiers_commission_harry_cc
-                .iter()
-                .any(|d| d.commission_id == commission_cc_id)
-            {
-                let _ = self
-                    .convoquer_commission_for_actor(
-                        role_cpe_commission_cc,
-                        ConvoquerCommission {
-                            etablissement_id: etab,
-                            commission_id: commission_cc_id,
-                            eleve_id: harry.id,
-                            motifs: COMMISSION_MOTIFS_CC_RENFORCE.into(),
-                            note_interne: "Seed labo CC-A — ré-ensure commission jour J (sans absence jour J supplémentaire)."
-                                .into(),
-                            sanction_id: None,
-                            incident_id: incident_harry,
-                            signale_famille: true,
-                            actor_user_id: cpe.user_id,
-                        },
-                    )
-                    .await;
-            }
         }
 
         // --- Bot CD-A lot CD (zone exclusive CD-A) : note Hermione, devoir Ron, carnet Neville (famille),
@@ -11921,66 +9226,6 @@ impl PgEnt {
             }
         }
 
-        const COMMISSION_MOTIFS_CD_RENFORCE: &str = "Seed labo — commission Harry audit";
-        let role_cpe_commission_cd = Role::Cpe.as_str();
-        let commissions_jour_cd = self
-            .list_commissions_for_actor(etab, role_cpe_commission_cd, jour)
-            .await?;
-        let dossiers_commission_harry_cd = self
-            .list_commissions_eleve_for_actor(
-                etab,
-                cpe.user_id,
-                role_cpe_commission_cd,
-                harry.id,
-            )
-            .await?;
-        let harry_commission_jour_cd = dossiers_commission_harry_cd.iter().any(|d| {
-            commissions_jour_cd
-                .iter()
-                .any(|c| c.id == d.commission_id)
-        });
-        if !harry_commission_jour_cd {
-            let commission_cd_id = if let Some(c) = commissions_jour_cd.first() {
-                c.id
-            } else {
-                self.creer_commission_for_actor(
-                    role_cpe_commission_cd,
-                    CreerCommissionVs {
-                        etablissement_id: etab,
-                        jour,
-                        heure: NaiveTime::from_hms_opt(14, 0, 0).unwrap(),
-                        objet: "Incidents répétés — Harry Potter (CD-A)".into(),
-                        lieu: "Bureau CPE".into(),
-                        actor_user_id: cpe.user_id,
-                    },
-                )
-                .await?
-                .id
-            };
-            if !dossiers_commission_harry_cd
-                .iter()
-                .any(|d| d.commission_id == commission_cd_id)
-            {
-                let _ = self
-                    .convoquer_commission_for_actor(
-                        role_cpe_commission_cd,
-                        ConvoquerCommission {
-                            etablissement_id: etab,
-                            commission_id: commission_cd_id,
-                            eleve_id: harry.id,
-                            motifs: COMMISSION_MOTIFS_CD_RENFORCE.into(),
-                            note_interne: "Seed labo CD-A — ré-ensure commission jour J (sans absence jour J supplémentaire)."
-                                .into(),
-                            sanction_id: None,
-                            incident_id: incident_harry,
-                            signale_famille: true,
-                            actor_user_id: cpe.user_id,
-                        },
-                    )
-                    .await;
-            }
-        }
-
         // --- Bot CE-A lot CE (zone exclusive CE-A) : note Cho, devoir Seamus, carnet Luna (famille),
         // carnet Ginny (famille) ; ré-ensure commission Harry jour J (sans absence jour J, garde abs=1).
         if let Some(cho) = labo_eleve_prenom(eleves, "Cho") {
@@ -12081,66 +9326,6 @@ impl PgEnt {
                     actor_user_id: cpe.user_id,
                 })
                 .await?;
-            }
-        }
-
-        const COMMISSION_MOTIFS_CE_RENFORCE: &str = "Seed labo — commission Harry audit";
-        let role_cpe_commission_ce = Role::Cpe.as_str();
-        let commissions_jour_ce = self
-            .list_commissions_for_actor(etab, role_cpe_commission_ce, jour)
-            .await?;
-        let dossiers_commission_harry_ce = self
-            .list_commissions_eleve_for_actor(
-                etab,
-                cpe.user_id,
-                role_cpe_commission_ce,
-                harry.id,
-            )
-            .await?;
-        let harry_commission_jour_ce = dossiers_commission_harry_ce.iter().any(|d| {
-            commissions_jour_ce
-                .iter()
-                .any(|c| c.id == d.commission_id)
-        });
-        if !harry_commission_jour_ce {
-            let commission_ce_id = if let Some(c) = commissions_jour_ce.first() {
-                c.id
-            } else {
-                self.creer_commission_for_actor(
-                    role_cpe_commission_ce,
-                    CreerCommissionVs {
-                        etablissement_id: etab,
-                        jour,
-                        heure: NaiveTime::from_hms_opt(14, 0, 0).unwrap(),
-                        objet: "Incidents répétés — Harry Potter (CE-A)".into(),
-                        lieu: "Bureau CPE".into(),
-                        actor_user_id: cpe.user_id,
-                    },
-                )
-                .await?
-                .id
-            };
-            if !dossiers_commission_harry_ce
-                .iter()
-                .any(|d| d.commission_id == commission_ce_id)
-            {
-                let _ = self
-                    .convoquer_commission_for_actor(
-                        role_cpe_commission_ce,
-                        ConvoquerCommission {
-                            etablissement_id: etab,
-                            commission_id: commission_ce_id,
-                            eleve_id: harry.id,
-                            motifs: COMMISSION_MOTIFS_CE_RENFORCE.into(),
-                            note_interne: "Seed labo CE-A — ré-ensure commission jour J (sans absence jour J supplémentaire)."
-                                .into(),
-                            sanction_id: None,
-                            incident_id: incident_harry,
-                            signale_famille: true,
-                            actor_user_id: cpe.user_id,
-                        },
-                    )
-                    .await;
             }
         }
 
@@ -12251,66 +9436,6 @@ impl PgEnt {
             }
         }
 
-        const COMMISSION_MOTIFS_CF_RENFORCE: &str = "Seed labo — commission Harry audit";
-        let role_cpe_commission_cf = Role::Cpe.as_str();
-        let commissions_jour_cf = self
-            .list_commissions_for_actor(etab, role_cpe_commission_cf, jour)
-            .await?;
-        let dossiers_commission_harry_cf = self
-            .list_commissions_eleve_for_actor(
-                etab,
-                cpe.user_id,
-                role_cpe_commission_cf,
-                harry.id,
-            )
-            .await?;
-        let harry_commission_jour_cf = dossiers_commission_harry_cf.iter().any(|d| {
-            commissions_jour_cf
-                .iter()
-                .any(|c| c.id == d.commission_id)
-        });
-        if !harry_commission_jour_cf {
-            let commission_cf_id = if let Some(c) = commissions_jour_cf.first() {
-                c.id
-            } else {
-                self.creer_commission_for_actor(
-                    role_cpe_commission_cf,
-                    CreerCommissionVs {
-                        etablissement_id: etab,
-                        jour,
-                        heure: NaiveTime::from_hms_opt(14, 0, 0).unwrap(),
-                        objet: "Incidents répétés — Harry Potter (CF-A)".into(),
-                        lieu: "Bureau CPE".into(),
-                        actor_user_id: cpe.user_id,
-                    },
-                )
-                .await?
-                .id
-            };
-            if !dossiers_commission_harry_cf
-                .iter()
-                .any(|d| d.commission_id == commission_cf_id)
-            {
-                let _ = self
-                    .convoquer_commission_for_actor(
-                        role_cpe_commission_cf,
-                        ConvoquerCommission {
-                            etablissement_id: etab,
-                            commission_id: commission_cf_id,
-                            eleve_id: harry.id,
-                            motifs: COMMISSION_MOTIFS_CF_RENFORCE.into(),
-                            note_interne: "Seed labo CF-A — ré-ensure commission jour J (sans absence jour J supplémentaire)."
-                                .into(),
-                            sanction_id: None,
-                            incident_id: incident_harry,
-                            signale_famille: true,
-                            actor_user_id: cpe.user_id,
-                        },
-                    )
-                    .await;
-            }
-        }
-
         // --- Bot CG-A lot CG (zone exclusive CG-A) : note Luna, devoir Ginny, carnet Cho (famille),
         // carnet Seamus (famille) ; ré-ensure commission Harry jour J (sans absence jour J, garde abs=1 com=1).
         if let Some(luna) = labo_eleve_prenom(eleves, "Luna") {
@@ -12418,66 +9543,6 @@ impl PgEnt {
             }
         }
 
-        const COMMISSION_MOTIFS_CG_RENFORCE: &str = "Seed labo — commission Harry audit";
-        let role_cpe_commission_cg = Role::Cpe.as_str();
-        let commissions_jour_cg = self
-            .list_commissions_for_actor(etab, role_cpe_commission_cg, jour)
-            .await?;
-        let dossiers_commission_harry_cg = self
-            .list_commissions_eleve_for_actor(
-                etab,
-                cpe.user_id,
-                role_cpe_commission_cg,
-                harry.id,
-            )
-            .await?;
-        let harry_commission_jour_cg = dossiers_commission_harry_cg.iter().any(|d| {
-            commissions_jour_cg
-                .iter()
-                .any(|c| c.id == d.commission_id)
-        });
-        if !harry_commission_jour_cg {
-            let commission_cg_id = if let Some(c) = commissions_jour_cg.first() {
-                c.id
-            } else {
-                self.creer_commission_for_actor(
-                    role_cpe_commission_cg,
-                    CreerCommissionVs {
-                        etablissement_id: etab,
-                        jour,
-                        heure: NaiveTime::from_hms_opt(14, 0, 0).unwrap(),
-                        objet: "Incidents répétés — Harry Potter (CG-A)".into(),
-                        lieu: "Bureau CPE".into(),
-                        actor_user_id: cpe.user_id,
-                    },
-                )
-                .await?
-                .id
-            };
-            if !dossiers_commission_harry_cg
-                .iter()
-                .any(|d| d.commission_id == commission_cg_id)
-            {
-                let _ = self
-                    .convoquer_commission_for_actor(
-                        role_cpe_commission_cg,
-                        ConvoquerCommission {
-                            etablissement_id: etab,
-                            commission_id: commission_cg_id,
-                            eleve_id: harry.id,
-                            motifs: COMMISSION_MOTIFS_CG_RENFORCE.into(),
-                            note_interne: "Seed labo CG-A — ré-ensure commission jour J (sans absence jour J supplémentaire)."
-                                .into(),
-                            sanction_id: None,
-                            incident_id: incident_harry,
-                            signale_famille: true,
-                            actor_user_id: cpe.user_id,
-                        },
-                    )
-                    .await;
-            }
-        }
-
         // --- Bot CH-A lot CH (zone exclusive CH-A) : note Harry, devoir Draco, carnet Ron (famille),
         // carnet Hermione (famille) ; ré-ensure commission Harry jour J (sans absence jour J, garde abs=1 com=1).
         const HARRY_NOTE_CH_LIB: &str = "Harry CH-A";
@@ -12575,66 +9640,6 @@ impl PgEnt {
                     actor_user_id: cpe.user_id,
                 })
                 .await?;
-            }
-        }
-
-        const COMMISSION_MOTIFS_CH_RENFORCE: &str = "Seed labo — commission Harry audit";
-        let role_cpe_commission_ch = Role::Cpe.as_str();
-        let commissions_jour_ch = self
-            .list_commissions_for_actor(etab, role_cpe_commission_ch, jour)
-            .await?;
-        let dossiers_commission_harry_ch = self
-            .list_commissions_eleve_for_actor(
-                etab,
-                cpe.user_id,
-                role_cpe_commission_ch,
-                harry.id,
-            )
-            .await?;
-        let harry_commission_jour_ch = dossiers_commission_harry_ch.iter().any(|d| {
-            commissions_jour_ch
-                .iter()
-                .any(|c| c.id == d.commission_id)
-        });
-        if !harry_commission_jour_ch {
-            let commission_ch_id = if let Some(c) = commissions_jour_ch.first() {
-                c.id
-            } else {
-                self.creer_commission_for_actor(
-                    role_cpe_commission_ch,
-                    CreerCommissionVs {
-                        etablissement_id: etab,
-                        jour,
-                        heure: NaiveTime::from_hms_opt(14, 0, 0).unwrap(),
-                        objet: "Incidents répétés — Harry Potter (CH-A)".into(),
-                        lieu: "Bureau CPE".into(),
-                        actor_user_id: cpe.user_id,
-                    },
-                )
-                .await?
-                .id
-            };
-            if !dossiers_commission_harry_ch
-                .iter()
-                .any(|d| d.commission_id == commission_ch_id)
-            {
-                let _ = self
-                    .convoquer_commission_for_actor(
-                        role_cpe_commission_ch,
-                        ConvoquerCommission {
-                            etablissement_id: etab,
-                            commission_id: commission_ch_id,
-                            eleve_id: harry.id,
-                            motifs: COMMISSION_MOTIFS_CH_RENFORCE.into(),
-                            note_interne: "Seed labo CH-A — ré-ensure commission jour J (sans absence jour J supplémentaire)."
-                                .into(),
-                            sanction_id: None,
-                            incident_id: incident_harry,
-                            signale_famille: true,
-                            actor_user_id: cpe.user_id,
-                        },
-                    )
-                    .await;
             }
         }
 
@@ -12745,66 +9750,6 @@ impl PgEnt {
             }
         }
 
-        const COMMISSION_MOTIFS_CI_RENFORCE: &str = "Seed labo — commission Harry audit";
-        let role_cpe_commission_ci = Role::Cpe.as_str();
-        let commissions_jour_ci = self
-            .list_commissions_for_actor(etab, role_cpe_commission_ci, jour)
-            .await?;
-        let dossiers_commission_harry_ci = self
-            .list_commissions_eleve_for_actor(
-                etab,
-                cpe.user_id,
-                role_cpe_commission_ci,
-                harry.id,
-            )
-            .await?;
-        let harry_commission_jour_ci = dossiers_commission_harry_ci.iter().any(|d| {
-            commissions_jour_ci
-                .iter()
-                .any(|c| c.id == d.commission_id)
-        });
-        if !harry_commission_jour_ci {
-            let commission_ci_id = if let Some(c) = commissions_jour_ci.first() {
-                c.id
-            } else {
-                self.creer_commission_for_actor(
-                    role_cpe_commission_ci,
-                    CreerCommissionVs {
-                        etablissement_id: etab,
-                        jour,
-                        heure: NaiveTime::from_hms_opt(14, 0, 0).unwrap(),
-                        objet: "Incidents répétés — Harry Potter (CI-A)".into(),
-                        lieu: "Bureau CPE".into(),
-                        actor_user_id: cpe.user_id,
-                    },
-                )
-                .await?
-                .id
-            };
-            if !dossiers_commission_harry_ci
-                .iter()
-                .any(|d| d.commission_id == commission_ci_id)
-            {
-                let _ = self
-                    .convoquer_commission_for_actor(
-                        role_cpe_commission_ci,
-                        ConvoquerCommission {
-                            etablissement_id: etab,
-                            commission_id: commission_ci_id,
-                            eleve_id: harry.id,
-                            motifs: COMMISSION_MOTIFS_CI_RENFORCE.into(),
-                            note_interne: "Seed labo CI-A — ré-ensure commission jour J (sans absence jour J supplémentaire)."
-                                .into(),
-                            sanction_id: None,
-                            incident_id: incident_harry,
-                            signale_famille: true,
-                            actor_user_id: cpe.user_id,
-                        },
-                    )
-                    .await;
-            }
-        }
-
         // --- Bot CJ-A lot CJ (zone exclusive CJ-A) : note Cho, devoir Seamus, carnet Hermione (famille),
         // carnet Ron (famille) ; ré-ensure commission Harry jour J (sans absence jour J, garde abs=1 com=1).
         if let Some(cho) = labo_eleve_prenom(eleves, "Cho") {
@@ -12912,66 +9857,6 @@ impl PgEnt {
             }
         }
 
-        const COMMISSION_MOTIFS_CJ_RENFORCE: &str = "Seed labo — commission Harry audit";
-        let role_cpe_commission_cj = Role::Cpe.as_str();
-        let commissions_jour_cj = self
-            .list_commissions_for_actor(etab, role_cpe_commission_cj, jour)
-            .await?;
-        let dossiers_commission_harry_cj = self
-            .list_commissions_eleve_for_actor(
-                etab,
-                cpe.user_id,
-                role_cpe_commission_cj,
-                harry.id,
-            )
-            .await?;
-        let harry_commission_jour_cj = dossiers_commission_harry_cj.iter().any(|d| {
-            commissions_jour_cj
-                .iter()
-                .any(|c| c.id == d.commission_id)
-        });
-        if !harry_commission_jour_cj {
-            let commission_cj_id = if let Some(c) = commissions_jour_cj.first() {
-                c.id
-            } else {
-                self.creer_commission_for_actor(
-                    role_cpe_commission_cj,
-                    CreerCommissionVs {
-                        etablissement_id: etab,
-                        jour,
-                        heure: NaiveTime::from_hms_opt(14, 0, 0).unwrap(),
-                        objet: "Incidents répétés — Harry Potter (CJ-A)".into(),
-                        lieu: "Bureau CPE".into(),
-                        actor_user_id: cpe.user_id,
-                    },
-                )
-                .await?
-                .id
-            };
-            if !dossiers_commission_harry_cj
-                .iter()
-                .any(|d| d.commission_id == commission_cj_id)
-            {
-                let _ = self
-                    .convoquer_commission_for_actor(
-                        role_cpe_commission_cj,
-                        ConvoquerCommission {
-                            etablissement_id: etab,
-                            commission_id: commission_cj_id,
-                            eleve_id: harry.id,
-                            motifs: COMMISSION_MOTIFS_CJ_RENFORCE.into(),
-                            note_interne: "Seed labo CJ-A — ré-ensure commission jour J (sans absence jour J supplémentaire)."
-                                .into(),
-                            sanction_id: None,
-                            incident_id: incident_harry,
-                            signale_famille: true,
-                            actor_user_id: cpe.user_id,
-                        },
-                    )
-                    .await;
-            }
-        }
-
         // --- Bot CK-A lot CK (zone exclusive CK-A) : note Draco, devoir Harry, carnet Neville (famille),
         // carnet Cedric (famille) ; ré-ensure commission Harry jour J (sans absence jour J, garde abs=1 com=1).
         const DRACO_NOTE_CK_LIB: &str = "Draco CK-A";
@@ -13072,66 +9957,6 @@ impl PgEnt {
                     actor_user_id: cpe.user_id,
                 })
                 .await?;
-            }
-        }
-
-        const COMMISSION_MOTIFS_CK_RENFORCE: &str = "Seed labo — commission Harry audit";
-        let role_cpe_commission_ck = Role::Cpe.as_str();
-        let commissions_jour_ck = self
-            .list_commissions_for_actor(etab, role_cpe_commission_ck, jour)
-            .await?;
-        let dossiers_commission_harry_ck = self
-            .list_commissions_eleve_for_actor(
-                etab,
-                cpe.user_id,
-                role_cpe_commission_ck,
-                harry.id,
-            )
-            .await?;
-        let harry_commission_jour_ck = dossiers_commission_harry_ck.iter().any(|d| {
-            commissions_jour_ck
-                .iter()
-                .any(|c| c.id == d.commission_id)
-        });
-        if !harry_commission_jour_ck {
-            let commission_ck_id = if let Some(c) = commissions_jour_ck.first() {
-                c.id
-            } else {
-                self.creer_commission_for_actor(
-                    role_cpe_commission_ck,
-                    CreerCommissionVs {
-                        etablissement_id: etab,
-                        jour,
-                        heure: NaiveTime::from_hms_opt(14, 0, 0).unwrap(),
-                        objet: "Incidents répétés — Harry Potter (CK-A)".into(),
-                        lieu: "Bureau CPE".into(),
-                        actor_user_id: cpe.user_id,
-                    },
-                )
-                .await?
-                .id
-            };
-            if !dossiers_commission_harry_ck
-                .iter()
-                .any(|d| d.commission_id == commission_ck_id)
-            {
-                let _ = self
-                    .convoquer_commission_for_actor(
-                        role_cpe_commission_ck,
-                        ConvoquerCommission {
-                            etablissement_id: etab,
-                            commission_id: commission_ck_id,
-                            eleve_id: harry.id,
-                            motifs: COMMISSION_MOTIFS_CK_RENFORCE.into(),
-                            note_interne: "Seed labo CK-A — ré-ensure commission jour J (sans absence jour J supplémentaire)."
-                                .into(),
-                            sanction_id: None,
-                            incident_id: incident_harry,
-                            signale_famille: true,
-                            actor_user_id: cpe.user_id,
-                        },
-                    )
-                    .await;
             }
         }
 
@@ -13242,66 +10067,6 @@ impl PgEnt {
             }
         }
 
-        const COMMISSION_MOTIFS_CL_RENFORCE: &str = "Seed labo — commission Harry audit";
-        let role_cpe_commission_cl = Role::Cpe.as_str();
-        let commissions_jour_cl = self
-            .list_commissions_for_actor(etab, role_cpe_commission_cl, jour)
-            .await?;
-        let dossiers_commission_harry_cl = self
-            .list_commissions_eleve_for_actor(
-                etab,
-                cpe.user_id,
-                role_cpe_commission_cl,
-                harry.id,
-            )
-            .await?;
-        let harry_commission_jour_cl = dossiers_commission_harry_cl.iter().any(|d| {
-            commissions_jour_cl
-                .iter()
-                .any(|c| c.id == d.commission_id)
-        });
-        if !harry_commission_jour_cl {
-            let commission_cl_id = if let Some(c) = commissions_jour_cl.first() {
-                c.id
-            } else {
-                self.creer_commission_for_actor(
-                    role_cpe_commission_cl,
-                    CreerCommissionVs {
-                        etablissement_id: etab,
-                        jour,
-                        heure: NaiveTime::from_hms_opt(14, 0, 0).unwrap(),
-                        objet: "Incidents répétés — Harry Potter (CL-A)".into(),
-                        lieu: "Bureau CPE".into(),
-                        actor_user_id: cpe.user_id,
-                    },
-                )
-                .await?
-                .id
-            };
-            if !dossiers_commission_harry_cl
-                .iter()
-                .any(|d| d.commission_id == commission_cl_id)
-            {
-                let _ = self
-                    .convoquer_commission_for_actor(
-                        role_cpe_commission_cl,
-                        ConvoquerCommission {
-                            etablissement_id: etab,
-                            commission_id: commission_cl_id,
-                            eleve_id: harry.id,
-                            motifs: COMMISSION_MOTIFS_CL_RENFORCE.into(),
-                            note_interne: "Seed labo CL-A — ré-ensure commission jour J (sans absence jour J supplémentaire)."
-                                .into(),
-                            sanction_id: None,
-                            incident_id: incident_harry,
-                            signale_famille: true,
-                            actor_user_id: cpe.user_id,
-                        },
-                    )
-                    .await;
-            }
-        }
-
         // --- Bot CM-A lot CM (zone exclusive CM-A) : note Hermione, devoir Ron, carnet Draco (famille),
         // carnet Harry (famille) ; ré-ensure commission Harry jour J (sans absence jour J, garde abs=1 com=1).
         if let Some(hermione) = labo_eleve_prenom(eleves, "Hermione") {
@@ -13405,66 +10170,6 @@ impl PgEnt {
                 actor_user_id: cpe.user_id,
             })
             .await?;
-        }
-
-        const COMMISSION_MOTIFS_CM_RENFORCE: &str = "Seed labo — commission Harry audit";
-        let role_cpe_commission_cm = Role::Cpe.as_str();
-        let commissions_jour_cm = self
-            .list_commissions_for_actor(etab, role_cpe_commission_cm, jour)
-            .await?;
-        let dossiers_commission_harry_cm = self
-            .list_commissions_eleve_for_actor(
-                etab,
-                cpe.user_id,
-                role_cpe_commission_cm,
-                harry.id,
-            )
-            .await?;
-        let harry_commission_jour_cm = dossiers_commission_harry_cm.iter().any(|d| {
-            commissions_jour_cm
-                .iter()
-                .any(|c| c.id == d.commission_id)
-        });
-        if !harry_commission_jour_cm {
-            let commission_cm_id = if let Some(c) = commissions_jour_cm.first() {
-                c.id
-            } else {
-                self.creer_commission_for_actor(
-                    role_cpe_commission_cm,
-                    CreerCommissionVs {
-                        etablissement_id: etab,
-                        jour,
-                        heure: NaiveTime::from_hms_opt(14, 0, 0).unwrap(),
-                        objet: "Incidents répétés — Harry Potter (CM-A)".into(),
-                        lieu: "Bureau CPE".into(),
-                        actor_user_id: cpe.user_id,
-                    },
-                )
-                .await?
-                .id
-            };
-            if !dossiers_commission_harry_cm
-                .iter()
-                .any(|d| d.commission_id == commission_cm_id)
-            {
-                let _ = self
-                    .convoquer_commission_for_actor(
-                        role_cpe_commission_cm,
-                        ConvoquerCommission {
-                            etablissement_id: etab,
-                            commission_id: commission_cm_id,
-                            eleve_id: harry.id,
-                            motifs: COMMISSION_MOTIFS_CM_RENFORCE.into(),
-                            note_interne: "Seed labo CM-A — ré-ensure commission jour J (sans absence jour J supplémentaire)."
-                                .into(),
-                            sanction_id: None,
-                            incident_id: incident_harry,
-                            signale_famille: true,
-                            actor_user_id: cpe.user_id,
-                        },
-                    )
-                    .await;
-            }
         }
 
         // --- Bot CN-A lot CN (zone exclusive CN-A) : note Neville, devoir Cedric, carnet Ginny (famille),
@@ -13574,66 +10279,6 @@ impl PgEnt {
             }
         }
 
-        const COMMISSION_MOTIFS_CN_RENFORCE: &str = "Seed labo — commission Harry audit";
-        let role_cpe_commission_cn = Role::Cpe.as_str();
-        let commissions_jour_cn = self
-            .list_commissions_for_actor(etab, role_cpe_commission_cn, jour)
-            .await?;
-        let dossiers_commission_harry_cn = self
-            .list_commissions_eleve_for_actor(
-                etab,
-                cpe.user_id,
-                role_cpe_commission_cn,
-                harry.id,
-            )
-            .await?;
-        let harry_commission_jour_cn = dossiers_commission_harry_cn.iter().any(|d| {
-            commissions_jour_cn
-                .iter()
-                .any(|c| c.id == d.commission_id)
-        });
-        if !harry_commission_jour_cn {
-            let commission_cn_id = if let Some(c) = commissions_jour_cn.first() {
-                c.id
-            } else {
-                self.creer_commission_for_actor(
-                    role_cpe_commission_cn,
-                    CreerCommissionVs {
-                        etablissement_id: etab,
-                        jour,
-                        heure: NaiveTime::from_hms_opt(14, 0, 0).unwrap(),
-                        objet: "Incidents répétés — Harry Potter (CN-A)".into(),
-                        lieu: "Bureau CPE".into(),
-                        actor_user_id: cpe.user_id,
-                    },
-                )
-                .await?
-                .id
-            };
-            if !dossiers_commission_harry_cn
-                .iter()
-                .any(|d| d.commission_id == commission_cn_id)
-            {
-                let _ = self
-                    .convoquer_commission_for_actor(
-                        role_cpe_commission_cn,
-                        ConvoquerCommission {
-                            etablissement_id: etab,
-                            commission_id: commission_cn_id,
-                            eleve_id: harry.id,
-                            motifs: COMMISSION_MOTIFS_CN_RENFORCE.into(),
-                            note_interne: "Seed labo CN-A — ré-ensure commission jour J (sans absence jour J supplémentaire)."
-                                .into(),
-                            sanction_id: None,
-                            incident_id: incident_harry,
-                            signale_famille: true,
-                            actor_user_id: cpe.user_id,
-                        },
-                    )
-                    .await;
-            }
-        }
-
         // --- Bot CO-A lot CO (zone exclusive CO-A) : note Cho, devoir Seamus, carnet Hermione (famille),
         // carnet Ron (famille) ; ré-ensure commission Harry jour J (sans absence jour J, garde abs=1 com=1).
         if let Some(cho) = labo_eleve_prenom(eleves, "Cho") {
@@ -13738,66 +10383,6 @@ impl PgEnt {
                     actor_user_id: cpe.user_id,
                 })
                 .await?;
-            }
-        }
-
-        const COMMISSION_MOTIFS_CO_RENFORCE: &str = "Seed labo — commission Harry audit";
-        let role_cpe_commission_co = Role::Cpe.as_str();
-        let commissions_jour_co = self
-            .list_commissions_for_actor(etab, role_cpe_commission_co, jour)
-            .await?;
-        let dossiers_commission_harry_co = self
-            .list_commissions_eleve_for_actor(
-                etab,
-                cpe.user_id,
-                role_cpe_commission_co,
-                harry.id,
-            )
-            .await?;
-        let harry_commission_jour_co = dossiers_commission_harry_co.iter().any(|d| {
-            commissions_jour_co
-                .iter()
-                .any(|c| c.id == d.commission_id)
-        });
-        if !harry_commission_jour_co {
-            let commission_co_id = if let Some(c) = commissions_jour_co.first() {
-                c.id
-            } else {
-                self.creer_commission_for_actor(
-                    role_cpe_commission_co,
-                    CreerCommissionVs {
-                        etablissement_id: etab,
-                        jour,
-                        heure: NaiveTime::from_hms_opt(14, 0, 0).unwrap(),
-                        objet: "Incidents répétés — Harry Potter (CO-A)".into(),
-                        lieu: "Bureau CPE".into(),
-                        actor_user_id: cpe.user_id,
-                    },
-                )
-                .await?
-                .id
-            };
-            if !dossiers_commission_harry_co
-                .iter()
-                .any(|d| d.commission_id == commission_co_id)
-            {
-                let _ = self
-                    .convoquer_commission_for_actor(
-                        role_cpe_commission_co,
-                        ConvoquerCommission {
-                            etablissement_id: etab,
-                            commission_id: commission_co_id,
-                            eleve_id: harry.id,
-                            motifs: COMMISSION_MOTIFS_CO_RENFORCE.into(),
-                            note_interne: "Seed labo CO-A — ré-ensure commission jour J (sans absence jour J supplémentaire)."
-                                .into(),
-                            sanction_id: None,
-                            incident_id: incident_harry,
-                            signale_famille: true,
-                            actor_user_id: cpe.user_id,
-                        },
-                    )
-                    .await;
             }
         }
 

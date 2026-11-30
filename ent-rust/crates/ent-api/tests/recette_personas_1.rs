@@ -1232,18 +1232,20 @@ fn rp1_c11_bis_documents_famille_cloisonnes_par_foyer() {
 }
 
 // RP1-30 : les types de punition existent dès le premier jour (amorçage automatique).
+// Socle 13, D14 : catalogue de la discipline (`/discipline/punitions/types`, six types préréglés), l'ancien
+// `/vs/punition-types` étant retiré avec ses tables.
 #[test]
 fn rp1_c30_types_de_punition_amorces_pour_la_vie_scolaire() {
     lance(async {
         let s = scene!(Scene::nouvelle());
-        let t = s.req("GET", "/vs/punition-types", Some("CPE"), None).await;
+        let t = s.req("GET", "/discipline/punitions/types", Some("CPE"), None).await;
         assert!(t.statut.is_success(), "types : {} {}", t.statut, t.texte);
         assert!(
             t.json.as_array().is_some_and(|a| a.len() >= 4),
             "aucun type de punition pour la CPE le premier jour : {}",
             t.texte
         );
-        let encore = s.req("GET", "/vs/punition-types", Some("CPE"), None).await;
+        let encore = s.req("GET", "/discipline/punitions/types", Some("CPE"), None).await;
         assert_eq!(t.json, encore.json, "l'amorçage doit être idempotent");
     });
 }

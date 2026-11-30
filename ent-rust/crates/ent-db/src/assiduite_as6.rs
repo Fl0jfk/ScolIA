@@ -528,7 +528,16 @@ impl PgEnt {
                JOIN ent_appel a ON a.etablissement_id = l.etablissement_id AND a.id = l.appel_id
               WHERE l.etablissement_id = $1 AND a.jour = $2 AND a.etat <> 'neutralise'
                 AND l.exclusion_cours_le IS NOT NULL AND l.arrivee_vs_confirmee_le IS NULL
-                AND l.exclusion_cours_le <= $3 - make_interval(mins => $4)
+                -- Socle 13, lot D2 : délai d'alerte du profil de discipline (S-1306), à défaut le délai du socle 12.
+                AND l.exclusion_cours_le <= $3 - make_interval(mins => coalesce(
+                        (SELECT p.exclusion_cours_alerte_minutes::int FROM ent_dis_profil p WHERE p.etablissement_id = $1), $4))
+                -- Contre-revue D1-D2 (M2) : une exclusion de cours annulée (erreur de saisie) n'attend aucune
+                -- arrivée à la vie scolaire ; aucune alerte « non arrivé » pour un élève resté en classe.
+                AND NOT EXISTS (
+                        SELECT 1 FROM ent_dis_exclusion_cours x
+                          JOIN ent_dis_punition p ON p.etablissement_id = x.etablissement_id AND p.id = x.punition_id
+                         WHERE x.etablissement_id = l.etablissement_id AND x.appel_id = l.appel_id
+                           AND x.eleve_id = l.eleve_id AND p.etat = 'annulee')
               ORDER BY l.exclusion_cours_le, l.id",
         )
         .bind(etab)

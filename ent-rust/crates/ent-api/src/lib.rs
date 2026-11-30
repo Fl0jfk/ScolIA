@@ -77,6 +77,16 @@ mod demandes;
 mod portail;
 mod assiduite;
 mod assiduite_familles;
+mod discipline;
+mod discipline_d2;
+mod discipline_d3;
+mod discipline_d4;
+mod discipline_d7;
+mod discipline_d5;
+mod discipline_d8;
+mod discipline_d9;
+mod discipline_d10;
+mod discipline_d13;
 mod espaces;
 mod assiduite_tableau;
 mod assiduite_verification;
@@ -3699,31 +3709,18 @@ mod tests {
         assert_eq!(d["sections"]["notes"], false);
         assert_eq!(d["sections"]["vs"], false);
 
-        // journal / points-vs : parent sans peut_voir_vs (Draco) refusé ; avec (Harry),
-        // le journal est servi mais le solde de points reste réservé au personnel
-        // (socle 13 D0, DV-10).
+        // journal : parent sans peut_voir_vs refusé ; avec, servi. Le solde de points
+        // (`/points-vs`, socle 13 D0) est retiré par D14 avec l'ancienne génération.
         assert_eq!(
             statut(get_bearer(
-                &format!("/eleves/{}/points-vs", cast.eleve_lea_id),
-                &cast.parent_lea.token
+                &format!("/eleves/{}/journal", cast.eleve_tom_id),
+                &cast.parent_tom.token
             ))
             .await
             .status(),
             StatusCode::FORBIDDEN,
-            "points-vs famille"
+            "journal sans peut_voir_vs"
         );
-        for chemin in ["journal", "points-vs"] {
-            assert_eq!(
-                statut(get_bearer(
-                    &format!("/eleves/{}/{chemin}", cast.eleve_tom_id),
-                    &cast.parent_tom.token
-                ))
-                .await
-                .status(),
-                StatusCode::FORBIDDEN,
-                "{chemin}"
-            );
-        }
         assert_eq!(
             statut(get_bearer(
                 &format!("/eleves/{}/journal", cast.eleve_lea_id),

@@ -3,7 +3,6 @@
 //! Sans `ENT_DATABASE_URL`, les scénarios sont ignorés.
 
 use super::*;
-use domain_eleve::horloge::jour_paris;
 use ent_auth::Role;
 use uuid::Uuid;
 
@@ -19,27 +18,31 @@ async fn labo() -> Option<(PgEnt, LaboCast, sqlx::PgPool)> {
     Some((ent, cast, pool))
 }
 
-/// Inscrit une sanction « retenue » pour Léa par le chemin interne (reprise) et rend son
-/// identifiant. Depuis le socle 13 D0, l'action publique exige une procédure décidée.
+/// Inscrit un blâme pour Léa dans la brique discipline (enregistrement d'une sanction prononcée hors ScolIA,
+/// socle 13 D13) et rend son identifiant. Depuis D14, l'ancienne table des sanctions n'existe plus.
 async fn sanction_lea(ent: &PgEnt, cast: &LaboCast) -> Uuid {
-    let types = ent.list_sanction_types(cast.etablissement_id).await.expect("types");
-    let retenue = types.iter().find(|t| t.code == "retenue").expect("retenue");
-    ent.prononcer_sanction(
-        domain_eleve::PrononcerSanction {
-            etablissement_id: cast.etablissement_id,
+    let etab = cast.etablissement_id;
+    let jour = ent.aujourdhui_etablissement(etab).await.expect("jour");
+    ent.discipline_enregistrer_sanction_for_actor(
+        etab,
+        cast.direction.user_id,
+        "direction",
+        crate::discipline_d13::EnregistrerSanction {
             eleve_id: cast.eleve_lea_id,
-            type_id: retenue.id,
-            motif_id: None,
-            incident_id: None,
-            jour: jour_paris(),
-            duree_minutes: Some(45),
-            note: None,
-            actor_user_id: cast.cpe.user_id,
+            categorie: ent_discipline::CategorieSanction::Blame,
+            autorite: ent_discipline::AutoriteExterne::Chef,
+            decision_le: jour - chrono::Duration::days(1),
+            service: None,
+            duree_jours: None,
+            debut: None,
+            heures: None,
+            sursis: ent_discipline::Sursis::Aucun,
+            sursis_jours: None,
         },
     )
     .await
     .expect("sanction")
-    .id
+    .sanction_id
 }
 
 /// (a) + (b) : socle 13 D0, une sanction ne déclenche plus aucun SMS (l'information passe

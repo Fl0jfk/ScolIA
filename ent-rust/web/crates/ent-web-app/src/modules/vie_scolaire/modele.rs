@@ -534,7 +534,6 @@ mod tests {
             traite_par_user_id: None,
             traite_par_label: None,
             fil_alerte_id: None,
-            commission_dossier_id: None,
         }
     }
 

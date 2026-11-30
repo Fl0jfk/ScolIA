@@ -432,40 +432,34 @@ async fn g1_pourquoi_garde_t_on() {
     ));
 }
 
+/// Socle 13, lot D14 : une sanction s'inscrit dans la brique (`ent_dis_sanction`), ici par l'enregistrement d'une
+/// sanction prononcée hors ScolIA (D13), qui calcule l'échéance d'effacement au prononcé.
 async fn sanction(
     ent: &PgEnt,
     cast: &LaboCast,
-    code: &str,
-    categorie: &str,
+    categorie: ent_discipline::CategorieSanction,
+    autorite: ent_discipline::AutoriteExterne,
     jour: NaiveDate,
-) -> Uuid {
-    let etab = cast.etablissement_id;
-    let typ = ent
-        .creer_sanction_type(domain_eleve::CreerReferentielVs {
-            etablissement_id: etab,
-            code: code.into(),
-            libelle: code.into(),
-            actor_user_id: None,
-        })
-        .await
-        .unwrap();
-    ent.categoriser_type_sanction(etab, cast.direction.user_id, DIR, typ.id, categorie)
-        .await
-        .unwrap();
-    ent.prononcer_sanction(domain_eleve::PrononcerSanction {
-        etablissement_id: etab,
-        eleve_id: cast.eleve_lea_id,
-        type_id: typ.id,
-        motif_id: None,
-        incident_id: None,
-        jour,
-        duree_minutes: None,
-        note: Some("détail confidentiel".into()),
-        actor_user_id: cast.direction.user_id,
-    })
+) -> crate::discipline_d13::SanctionEnregistree {
+    ent.discipline_enregistrer_sanction_for_actor(
+        cast.etablissement_id,
+        cast.direction.user_id,
+        DIR,
+        crate::discipline_d13::EnregistrerSanction {
+            eleve_id: cast.eleve_lea_id,
+            categorie,
+            autorite,
+            decision_le: jour,
+            service: None,
+            duree_jours: None,
+            debut: None,
+            heures: None,
+            sursis: ent_discipline::Sursis::Aucun,
+            sursis_jours: None,
+        },
+    )
     .await
     .unwrap()
-    .id
 }
 
 #[tokio::test]
@@ -474,50 +468,54 @@ async fn g1_tableau_des_sanctions_a_effacer() {
         return;
     };
     let (etab, dir) = (cast.etablissement_id, cast.direction.user_id);
-    let d = |y, m, j| NaiveDate::from_ymd_opt(y, m, j).unwrap();
-    let avert = sanction(&ent, &cast, "g1_avert", "avertissement", d(2026, 10, 12)).await;
+    use ent_discipline::{AutoriteExterne, CategorieSanction};
+    let jour = ent.aujourdhui_etablissement(etab).await.unwrap();
+    let decision = jour - chrono::Duration::days(30);
+    let avert = sanction(&ent, &cast, CategorieSanction::Avertissement, AutoriteExterne::Chef, decision).await;
     let definitive = sanction(
         &ent,
         &cast,
-        "g1_def",
-        "exclusion_definitive",
-        d(2026, 10, 12),
+        CategorieSanction::ExclusionDefinitive,
+        AutoriteExterne::Conseil,
+        decision,
     )
     .await;
-    // Veille de l'échéance (1er septembre 2027) : l'avertissement est « à venir ».
+    assert!(definitive.efface_prevu_le.is_none());
+    let echeance = avert.efface_prevu_le.expect("échéance d'effacement");
+    // Veille de l'échéance : l'avertissement est « à venir ».
     let t = ent
-        .sanctions_a_effacer(etab, dir, DIR, d(2027, 8, 31))
+        .sanctions_a_effacer(etab, dir, DIR, echeance - chrono::Duration::days(1))
         .await
         .unwrap();
     let ligne = t
         .iter()
-        .find(|s| s.sanction_id == avert)
+        .find(|s| s.sanction_id == avert.sanction_id)
         .expect("avertissement listé");
     assert_eq!(ligne.etat, "a_venir");
-    assert_eq!(ligne.echeance, d(2027, 9, 1));
+    assert_eq!(ligne.echeance, echeance);
     assert!(
-        t.iter().all(|s| s.sanction_id != definitive),
+        t.iter().all(|s| s.sanction_id != definitive.sanction_id),
         "l'exclusion définitive n'est jamais effacée automatiquement"
     );
     // Le jour de l'échéance : « échue ». Lecture seule : la sanction n'est pas effacée par le tableau.
     let t = ent
-        .sanctions_a_effacer(etab, dir, DIR, d(2027, 9, 1))
+        .sanctions_a_effacer(etab, dir, DIR, echeance)
         .await
         .unwrap();
     assert_eq!(
-        t.iter().find(|s| s.sanction_id == avert).unwrap().etat,
+        t.iter().find(|s| s.sanction_id == avert.sanction_id).unwrap().etat,
         "echue"
     );
     let (effacee,): (Option<chrono::DateTime<chrono::Utc>>,) =
-        sqlx::query_as("SELECT effacee_at FROM ent_sanction WHERE id = $1")
-            .bind(avert)
+        sqlx::query_as("SELECT efface_le FROM ent_dis_sanction WHERE id = $1")
+            .bind(avert.sanction_id)
             .fetch_one(ent.pool_verif())
             .await
             .unwrap();
     assert!(effacee.is_none());
     // Droit et trace d'accès : un professeur est refusé ; la consultation est tracée.
     assert!(matches!(
-        ent.sanctions_a_effacer(etab, cast.prof.user_id, "prof", d(2027, 9, 1))
+        ent.sanctions_a_effacer(etab, cast.prof.user_id, "prof", echeance)
             .await,
         Err(EntDbError::Forbidden)
     ));
@@ -541,7 +539,7 @@ async fn g1_tableau_des_sanctions_a_effacer() {
     .execute(ent.pool())
     .await
     .unwrap();
-    let refus = ent.sanctions_a_effacer(etab, dir, DIR, d(2027, 9, 1)).await;
+    let refus = ent.sanctions_a_effacer(etab, dir, DIR, echeance).await;
     sqlx::query(&format!("DROP TRIGGER {nom} ON ent_journal_modif"))
         .execute(ent.pool())
         .await

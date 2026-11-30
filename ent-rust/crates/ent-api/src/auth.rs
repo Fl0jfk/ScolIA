@@ -159,17 +159,6 @@ impl EntSession {
         }
     }
 
-    pub fn require_manage_vs_referentiels(&self) -> Result<(), (StatusCode, String)> {
-        if PgEnt::role_can_manage_vs_referentiels(&self.role) {
-            Ok(())
-        } else {
-            Err((
-                StatusCode::FORBIDDEN,
-                "rôle insuffisant pour gérer les référentiels VS".into(),
-            ))
-        }
-    }
-
     /// Sauvegardes / PRA : inventaire d'intégrité et vérification de
     /// restauration — Direction / Admin uniquement, sur son établissement.
     pub fn require_sauvegarde(&self) -> Result<(), (StatusCode, String)> {

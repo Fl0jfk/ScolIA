@@ -47,6 +47,10 @@ pub struct SituationAccueil {
     pub heure_arrivee_prevue: Option<NaiveTime>,
     pub lieu_code: Option<String>,
     pub absent_ce_matin: bool,
+    /// Socle 13, lot D4 (DIS-279) : accès interdit aujourd'hui (exclusion de l'établissement, mesure conservatoire,
+    /// suspension de l'accès), **sans motif ni date de fin**.
+    #[serde(default)]
+    pub acces_interdit: bool,
 }
 
 /// Calcul pur : synthèse d'une liste de situations `(nature, heure d'arrivée prévue, lieu)`.
@@ -70,6 +74,9 @@ pub fn synthese_accueil(
             if n == "retard_annonce" && arrivee.is_some() {
                 s.heure_arrivee_prevue = *arrivee;
             }
+        }
+        if n == "exclusion_temporaire" {
+            s.acces_interdit = true;
         }
         if n == "localisation" && s.lieu_code.is_none() {
             s.lieu_code = lieu.clone();
@@ -170,6 +177,13 @@ mod tests {
         assert!(s.en_sortie && s.prevenu && s.absent_ce_matin);
         assert_eq!(s.lieu_code.as_deref(), Some("infirmerie"));
         assert_eq!(s.heure_arrivee_prevue, Some(t(10)));
+    }
+
+    #[test]
+    fn un_eleve_exclu_a_l_acces_interdit_sans_motif() {
+        let sit = vec![("exclusion_temporaire".to_string(), None, None)];
+        let s = synthese_accueil(Uuid::nil(), &sit, false);
+        assert!(s.acces_interdit && !s.en_sortie && !s.prevenu);
     }
 
     #[test]

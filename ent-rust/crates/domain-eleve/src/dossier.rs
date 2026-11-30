@@ -6,7 +6,7 @@
 
 use crate::{
     normalize_ine, CarnetEntree, DomainError, Eleve, EleveBourse, EleveDispenseRepas,
-    EleveDispositif, EleveDocument, EleveGrilleRepas, ElevePeriode, Incident, OptionAnnee, Sanction,
+    EleveDispositif, EleveDocument, EleveGrilleRepas, ElevePeriode, OptionAnnee,
     ScolariteAnnee, NiveauIdentite,
 };
 use chrono::{Datelike, NaiveDate};
@@ -134,9 +134,8 @@ pub struct DossierEleve {
     /// Snapshots N-1 / N / N+1 visibles pour l'acteur.
     pub continuum: Vec<ScolariteAnnee>,
     pub options_continuum: Vec<OptionAnnee>,
-    /// Sanctions / incidents / carnet visibles (section VS — aussi sur fiche).
-    pub sanctions: Vec<Sanction>,
-    pub incidents: Vec<Incident>,
+    /// Carnet visible (section VS — aussi sur fiche). Les sanctions et incidents de l'ancienne génération sont retirés
+    /// (socle 13, lot D14) : la discipline se lit dans ses propres vues.
     pub carnet: Vec<CarnetEntree>,
     /// Notes visibles (section notes) — sans auteur.
     pub notes: Vec<crate::NoteLue>,

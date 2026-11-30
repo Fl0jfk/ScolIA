@@ -44,12 +44,10 @@ use crate::note_repo::{Note, PgNoteRepo, SaisirNote};
 use crate::option_repo::PgOptionRepo;
 use crate::periode_repo::PgPeriodeRepo;
 use crate::repas_repo::PgRepasRepo;
-use crate::sanction_repo::PgSanctionRepo;
 use crate::sortie_repo::PgSortieRepo;
 use crate::internat_repo::PgInternatRepo;
 use crate::dispense_vs_repo::PgDispenseVsRepo;
 use crate::journal_repo::PgJournalRepo;
-use crate::alerte_cpe_repo::PgAlerteCpeRepo;
 use crate::doc_signer_repo::PgDocSignerRepo;
 use crate::conseil_classe_repo::PgConseilClasseRepo;
 use crate::info_comp_repo::PgInfoCompRepo;
@@ -64,7 +62,6 @@ use crate::inscription_repo::PgInscriptionRepo;
 use crate::iban_histo_repo::{IbanHisto, PgIbanHistoRepo};
 use crate::tarif_conso_repo::PgTarifConsoRepo;
 use crate::absence_rh_repo::PgAbsenceRhRepo;
-use crate::edition_vs_repo::PgEditionVsRepo;
 use crate::stage_repo::PgStageRepo;
 use crate::edt_contrainte_repo::PgEdtContrainteRepo;
 use crate::signal_repo::PgSignalRepo;
@@ -79,7 +76,7 @@ use domain_eleve::{
     render_volumes_cuisine_csv,
     plan_accepter_justificatif, plan_affecter_bourse, plan_ajouter_dispositif, plan_ajouter_option,
     plan_annuler_dispense_repas, plan_annuler_vers_present, plan_change_status,
-    plan_clore_signal_absence, plan_lier_signal_commission, plan_prendre_en_charge_signal,
+    plan_clore_signal_absence, plan_prendre_en_charge_signal,
     plan_choisir_option_n1, plan_configurer_acompte_campagne, plan_create, plan_creer_bourse_type,
     plan_creer_repas_activite, plan_cutover,     plan_decider_bourse, plan_decider_grant, plan_enregistrer_passage_badge,
     plan_declare_absence, plan_demander_grant, plan_deposer_document,
@@ -101,16 +98,8 @@ use domain_eleve::{
     PassageSource, PoserDispenseRepas, PoserExigenceDoc, PoserGrilleRepas, PrendreEnChargeSignal,
     SignalAbsence, SignalAbsenceStatut, VolumeRepasJour,
     ReinscriptionCampagne, RepasActivite, RepasActiviteKind, ScolariteAnnee, ScolariteAnneeStatut,
-    ScolariteSource, SortirEleve, UpdateIdentite, SEUIL_ABSENCES_DEFAUT, AnnulerSanction,
-    CommissionDossier, CommissionVs, ConvoquerCommission, CreerCommissionVs,
-    DeciderCommissionDossier,
-    CarnetEntree, CreerCarnetEntree, CreerReferentielVs, DeclarerIncident, Incident, IncidentType,
-    PrononcerSanction, Sanction, SanctionMotif, SanctionType, SignerCarnetEntree,
-    plan_annuler_sanction, plan_convoquer_commission, plan_creer_carnet_entree,
-    plan_creer_commission, plan_creer_incident_type, plan_decider_dossier,
-    plan_creer_sanction_motif, plan_creer_sanction_type, plan_declarer_incident,
-    plan_prononcer_sanction, plan_signer_carnet_entree, solde_points_vs,
-    vue_commission_dossier_famille,
+    ScolariteSource, SortirEleve, UpdateIdentite, SEUIL_ABSENCES_DEFAUT,
+    CarnetEntree, CreerCarnetEntree, SignerCarnetEntree, plan_creer_carnet_entree, plan_signer_carnet_entree,
     plan_creer_devoir, plan_creer_note_periode, plan_saisir_appreciation,
     plan_bulletin_eleve, render_bulletin_pdf,
     Appreciation, CreerDevoir, CreerNotePeriode, Devoir, MoyenneMatiere, NoteLue, NotePeriode,
@@ -161,7 +150,6 @@ use domain_eleve::{
     PointerPresenceInternat, PresenceInternat, RecapInternatEleve, SuiviInternat,
     dispense_vs_couvre, plan_clore_dispense_vs, plan_poser_dispense_vs, DispenseVs, PoserDispenseVs,
     plan_enregistrer_journal, EnregistrerJournal, JournalEntree,
-    plan_clore_alerte_cpe, plan_creer_alerte_cpe, AlerteCpe, CreerAlerteCpe,
     plan_annuler_doc_a_signer, plan_publier_doc_a_signer, plan_signer_doc_a_signer, DocASigner,
     PublierDocASigner, SignerDocASigner,
     plan_ajouter_dossier_conseil, plan_creer_conseil_classe, plan_decider_dossier_conseil,
@@ -185,7 +173,6 @@ use domain_eleve::{
     plan_exporter_notanet, render_notanet_csv, ExporterNotanet, LigneNotanet,
     plan_exporter_parcoursup, render_parcoursup_csv, ExporterParcoursup, LigneParcoursup,
     plan_affecter_edt_creneau, AffecterEdtCreneau,
-    plan_creer_edition_vs, rendre_edition_vs, CreerEditionVs, EditionVsTemplate, RendreEditionVs,
     plan_exporter_lsun, render_lsun_csv, ExporterLsun, LigneLsun,
     plan_creer_convention_stage, plan_creer_entreprise, ConventionStage, CreerConventionStage,
     CreerEntreprise, Entreprise,
@@ -737,12 +724,10 @@ pub struct PgEnt {
     documents: PgDocumentRepo,
     repas: PgRepasRepo,
     continuum: PgContinuumRepo,
-    sanctions: PgSanctionRepo,
     sorties: PgSortieRepo,
     pub(crate) internat: PgInternatRepo,
     dispenses_vs: PgDispenseVsRepo,
     journal: PgJournalRepo,
-    alertes_cpe: PgAlerteCpeRepo,
     docs_signer: PgDocSignerRepo,
     conseils: PgConseilClasseRepo,
     info_comp: PgInfoCompRepo,
@@ -757,7 +742,6 @@ pub struct PgEnt {
     iban_histo: PgIbanHistoRepo,
     tarifs: PgTarifConsoRepo,
     pub(crate) absences_rh: PgAbsenceRhRepo,
-    editions_vs: PgEditionVsRepo,
     stages: PgStageRepo,
     edt_contraintes: PgEdtContrainteRepo,
     annonces: PgAnnonceRepo,
@@ -925,12 +909,10 @@ impl PgEnt {
             documents: PgDocumentRepo::new(pool.clone()),
             repas: PgRepasRepo::new(pool.clone()),
             continuum: PgContinuumRepo::new(pool.clone()),
-            sanctions: PgSanctionRepo::new(pool.clone()),
             sorties: PgSortieRepo::new(pool.clone()),
             internat: PgInternatRepo::new(pool.clone()),
             dispenses_vs: PgDispenseVsRepo::new(pool.clone()),
             journal: PgJournalRepo::new(pool.clone()),
-            alertes_cpe: PgAlerteCpeRepo::new(pool.clone()),
             docs_signer: PgDocSignerRepo::new(pool.clone()),
             conseils: PgConseilClasseRepo::new(pool.clone()),
             info_comp: PgInfoCompRepo::new(pool.clone()),
@@ -945,7 +927,6 @@ impl PgEnt {
             iban_histo: PgIbanHistoRepo::new(pool.clone()),
             tarifs: PgTarifConsoRepo::new(pool.clone()),
             absences_rh: PgAbsenceRhRepo::new(pool.clone()),
-            editions_vs: PgEditionVsRepo::new(pool.clone()),
             stages: PgStageRepo::new(pool.clone()),
             edt_contraintes: PgEdtContrainteRepo::new(pool.clone()),
             annonces: PgAnnonceRepo::new(pool.clone()),
@@ -4880,41 +4861,15 @@ Ce dernier lien reste valable {} h après cette date. Une connexion réussie par
         } else {
             (Vec::new(), Vec::new())
         };
-        let (sanctions, incidents, carnet) = if sections.vs {
+        let carnet = if sections.vs {
             let famille_only = Role::parse(role)
                 .map(|r| matches!(r, Role::Parent | Role::Eleve))
                 .unwrap_or(false);
-            let sanctions = self
-                .sanctions
-                .list_sanctions_eleve(etablissement_id, eleve_id)
-                .await?;
-            let incidents = if famille_only {
-                self.sanctions
-                    .list_incidents_eleve_famille(etablissement_id, eleve_id)
-                    .await?
-            } else {
-                self.sanctions
-                    .list_incidents_eleve(etablissement_id, eleve_id)
-                    .await?
-            };
-            // Socle 13, lot D0 (DV-06, DV-14) : vue famille sans texte interne ni sanction annulée.
-            let (sanctions, incidents) = if famille_only {
-                (
-                    crate::discipline_d0::vue_famille_sanctions(sanctions),
-                    crate::discipline_d0::vue_famille_incidents(incidents),
-                )
-            } else {
-                (sanctions, incidents)
-            };
-            (
-                sanctions,
-                incidents,
-                self.carnet
-                    .list_for_eleve(etablissement_id, eleve_id, famille_only)
-                    .await?,
-            )
+            self.carnet
+                .list_for_eleve(etablissement_id, eleve_id, famille_only)
+                .await?
         } else {
-            (Vec::new(), Vec::new(), Vec::new())
+            Vec::new()
         };
         let notes = if sections.notes {
             let matieres = self.matieres.list(etablissement_id).await?;
@@ -4954,8 +4909,6 @@ Ce dernier lien reste valable {} h après cette date. Une connexion réussie par
             bourses,
             continuum,
             options_continuum,
-            sanctions,
-            incidents,
             carnet,
             notes,
             sections,
@@ -9511,132 +9464,6 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
         Ok(updated)
     }
 
-    /// CPE : crée (ou réutilise) une commission VS et convoque l'élève du signal seuil.
-    /// Lie `signal.commission_dossier_id` — idempotent si déjà lié.
-    pub async fn convoquer_commission_depuis_signal_for_actor(
-        &self,
-        etablissement_id: Uuid,
-        signal_id: Uuid,
-        role: &str,
-        actor_user_id: Uuid,
-        jour: NaiveDate,
-        heure: chrono::NaiveTime,
-    ) -> Result<(CommissionVs, CommissionDossier, SignalAbsence), EntDbError> {
-        if !Self::role_can_gerer_signaux_vs(role) {
-            return Err(EntDbError::Forbidden);
-        }
-        let mut signal = self
-            .signaux
-            .get(etablissement_id, signal_id)
-            .await?
-            .ok_or(DomainError::NotFound)?;
-        if !signal.statut.est_actif() {
-            return Err(DomainError::SignalAbsenceDejaClos.into());
-        }
-
-        // Déjà lié → retourne commission + dossier existants.
-        if let Some(dossier_id) = signal.commission_dossier_id {
-            let dossier = self
-                .sanctions
-                .get_commission_dossier(etablissement_id, dossier_id)
-                .await?
-                .ok_or(DomainError::NotFound)?;
-            let commission = self
-                .sanctions
-                .get_commission(etablissement_id, dossier.commission_id)
-                .await?
-                .ok_or(DomainError::NotFound)?;
-            return Ok((commission, dossier, signal));
-        }
-
-        // Prise en charge automatique si encore ouvert.
-        if signal.statut == SignalAbsenceStatut::Ouvert {
-            signal = plan_prendre_en_charge_signal(
-                &signal,
-                &PrendreEnChargeSignal {
-                    etablissement_id,
-                    signal_id,
-                    actor_user_id,
-                },
-            )?;
-            self.signaux.update_workflow(&signal).await?;
-        }
-
-        let eleve = self
-            .eleves
-            .get(etablissement_id, signal.eleve_id)
-            .await?
-            .ok_or(DomainError::NotFound)?;
-        let objet = format!(
-            "Absences répétées — {} {} ({}/{})",
-            eleve.prenom, eleve.nom, signal.compteur, signal.seuil
-        );
-        let commission = self
-            .creer_commission_for_actor(
-                role,
-                CreerCommissionVs {
-                    etablissement_id,
-                    jour,
-                    heure,
-                    objet,
-                    lieu: "Bureau CPE".into(),
-                    actor_user_id,
-                },
-            )
-            .await?;
-        let motifs = format!(
-            "Seuil d'absences atteint : {} absences (seuil {}) — année {}.",
-            signal.compteur, signal.seuil, signal.annee_scolaire
-        );
-        let dossier = self
-            .convoquer_commission_for_actor(
-                role,
-                ConvoquerCommission {
-                    etablissement_id,
-                    commission_id: commission.id,
-                    eleve_id: signal.eleve_id,
-                    motifs,
-                    note_interne: format!("Signal VS {}", signal.id),
-                    sanction_id: None,
-                    incident_id: None,
-                    signale_famille: true,
-                    actor_user_id,
-                },
-            )
-            .await?;
-        let linked = plan_lier_signal_commission(&signal, dossier.id)?;
-        let posed = self
-            .signaux
-            .set_commission_dossier(etablissement_id, signal.id, dossier.id)
-            .await?;
-        if !posed && linked.commission_dossier_id != Some(dossier.id) {
-            return Err(DomainError::SignalAbsenceInvalide.into());
-        }
-        let signal = self
-            .signaux
-            .get(etablissement_id, signal_id)
-            .await?
-            .ok_or(DomainError::NotFound)?;
-        self.events
-            .publish(MetierEventDraft {
-                etablissement_id,
-                type_name: types::VS_SIGNAL_COMMISSION.to_string(),
-                aggregate: AggregateKind::Commission,
-                aggregate_id: dossier.id,
-                eleve_id: Some(signal.eleve_id),
-                payload: json!({
-                    "signal_id": signal.id,
-                    "commission_id": commission.id,
-                    "dossier_id": dossier.id,
-                    "compteur": signal.compteur,
-                    "seuil": signal.seuil,
-                }),
-                actor_user_id: Some(actor_user_id.to_string()),
-            })
-            .await?;
-        Ok((commission, dossier, signal))
-    }
-
     pub async fn list_motifs_absence(
         &self,
         etablissement_id: Uuid,
@@ -12275,744 +12102,6 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
     }
 
 
-    pub async fn creer_incident_type(
-        &self,
-        cmd: CreerReferentielVs,
-    ) -> Result<IncidentType, EntDbError> {
-        let actor = cmd.actor_user_id.clone();
-        let t = plan_creer_incident_type(cmd)?;
-        self.sanctions.upsert_incident_type(&t).await?;
-        let saved = self
-            .sanctions
-            .get_incident_type_by_code(t.etablissement_id, &t.code)
-            .await?
-            .ok_or(DomainError::NotFound)?;
-        self.events
-            .publish(MetierEventDraft {
-                etablissement_id: saved.etablissement_id,
-                type_name: types::VS_INCIDENT_TYPE_CREATED.to_string(),
-                aggregate: AggregateKind::Incident,
-                aggregate_id: saved.id,
-                eleve_id: None,
-                payload: json!({ "code": saved.code }),
-                actor_user_id: actor,
-            })
-            .await?;
-        Ok(saved)
-    }
-
-    pub async fn creer_incident_type_for_actor(
-        &self,
-        role: &str,
-        cmd: CreerReferentielVs,
-    ) -> Result<IncidentType, EntDbError> {
-        if !Self::role_can_manage_vs_referentiels(role) {
-            return Err(EntDbError::Forbidden);
-        }
-        self.creer_incident_type(cmd).await
-    }
-
-    pub async fn creer_sanction_type(
-        &self,
-        cmd: CreerReferentielVs,
-    ) -> Result<SanctionType, EntDbError> {
-        let actor = cmd.actor_user_id.clone();
-        let t = plan_creer_sanction_type(cmd)?;
-        self.sanctions.upsert_sanction_type(&t).await?;
-        let saved = self
-            .sanctions
-            .get_sanction_type_by_code(t.etablissement_id, &t.code)
-            .await?
-            .ok_or(DomainError::NotFound)?;
-        self.events
-            .publish(MetierEventDraft {
-                etablissement_id: saved.etablissement_id,
-                type_name: types::VS_SANCTION_TYPE_CREATED.to_string(),
-                aggregate: AggregateKind::Sanction,
-                aggregate_id: saved.id,
-                eleve_id: None,
-                payload: json!({ "code": saved.code }),
-                actor_user_id: actor,
-            })
-            .await?;
-        Ok(saved)
-    }
-
-    pub async fn creer_sanction_type_for_actor(
-        &self,
-        role: &str,
-        cmd: CreerReferentielVs,
-    ) -> Result<SanctionType, EntDbError> {
-        if !Self::role_can_manage_vs_referentiels(role) {
-            return Err(EntDbError::Forbidden);
-        }
-        self.creer_sanction_type(cmd).await
-    }
-
-    pub async fn creer_sanction_motif(
-        &self,
-        cmd: CreerReferentielVs,
-    ) -> Result<SanctionMotif, EntDbError> {
-        let actor = cmd.actor_user_id.clone();
-        let m = plan_creer_sanction_motif(cmd)?;
-        self.sanctions.upsert_sanction_motif(&m).await?;
-        let saved = self
-            .sanctions
-            .get_sanction_motif_by_code(m.etablissement_id, &m.code)
-            .await?
-            .ok_or(DomainError::NotFound)?;
-        self.events
-            .publish(MetierEventDraft {
-                etablissement_id: saved.etablissement_id,
-                type_name: types::VS_SANCTION_MOTIF_CREATED.to_string(),
-                aggregate: AggregateKind::Sanction,
-                aggregate_id: saved.id,
-                eleve_id: None,
-                payload: json!({ "code": saved.code }),
-                actor_user_id: actor,
-            })
-            .await?;
-        Ok(saved)
-    }
-
-    pub async fn creer_sanction_motif_for_actor(
-        &self,
-        role: &str,
-        cmd: CreerReferentielVs,
-    ) -> Result<SanctionMotif, EntDbError> {
-        if !Self::role_can_manage_vs_referentiels(role) {
-            return Err(EntDbError::Forbidden);
-        }
-        self.creer_sanction_motif(cmd).await
-    }
-
-    pub async fn list_sanction_types(
-        &self,
-        etablissement_id: Uuid,
-    ) -> Result<Vec<SanctionType>, EntDbError> {
-        Ok(self.sanctions.list_sanction_types(etablissement_id).await?)
-    }
-
-    pub async fn list_incident_types(
-        &self,
-        etablissement_id: Uuid,
-    ) -> Result<Vec<IncidentType>, EntDbError> {
-        Ok(self.sanctions.list_incident_types(etablissement_id).await?)
-    }
-
-    pub async fn list_sanction_motifs(
-        &self,
-        etablissement_id: Uuid,
-    ) -> Result<Vec<SanctionMotif>, EntDbError> {
-        Ok(self.sanctions.list_sanction_motifs(etablissement_id).await?)
-    }
-
-    pub async fn declarer_incident(&self, cmd: DeclarerIncident) -> Result<Incident, EntDbError> {
-        self.eleves
-            .get(cmd.etablissement_id, cmd.eleve_id)
-            .await?
-            .ok_or(DomainError::NotFound)?;
-        let typ = self
-            .sanctions
-            .get_incident_type(cmd.etablissement_id, cmd.type_id)
-            .await?
-            .ok_or(DomainError::ReferentielVsInconnu)?;
-        if !typ.actif {
-            return Err(DomainError::ReferentielVsInconnu.into());
-        }
-        let actor = cmd.actor_user_id;
-        let incident = plan_declarer_incident(cmd)?;
-        self.sanctions.upsert_incident(&incident).await?;
-        self.events
-            .publish(MetierEventDraft {
-                etablissement_id: incident.etablissement_id,
-                type_name: types::ELEVE_INCIDENT_DECLARED.to_string(),
-                aggregate: AggregateKind::Incident,
-                aggregate_id: incident.id,
-                eleve_id: Some(incident.eleve_id),
-                payload: json!({
-                    "type_id": incident.type_id.to_string(),
-                    "jour": incident.jour.to_string(),
-                }),
-                actor_user_id: Some(actor.to_string()),
-            })
-            .await?;
-        Ok(incident)
-    }
-
-    pub async fn declarer_incident_for_actor(
-        &self,
-        role: &str,
-        cmd: DeclarerIncident,
-    ) -> Result<Incident, EntDbError> {
-        if !self
-            .staff_eleve(
-                cmd.etablissement_id,
-                cmd.actor_user_id,
-                role,
-                Action::IncidentsDeclarer,
-                cmd.eleve_id,
-            )
-            .await?
-        {
-            return Err(EntDbError::Forbidden);
-        }
-        self.declarer_incident(cmd).await
-    }
-
-    /// Socle 13, lot D0 (DV-12, R-DS20) : un professeur signale un **fait constaté** sur un élève hors de ses cours.
-    /// Il lui faut `incidents.declarer` sur au moins une portée ; l'incident est marqué `fait_constate` pour la vie
-    /// scolaire, qui le reprend. Le professeur n'obtient aucune lecture de la vie scolaire de cet élève.
-    pub async fn declarer_fait_constate_for_actor(
-        &self,
-        role: &str,
-        cmd: DeclarerIncident,
-    ) -> Result<Incident, EntDbError> {
-        let (etab, actor) = (cmd.etablissement_id, cmd.actor_user_id);
-        self.exiger_action_quelconque(etab, actor, role, Action::IncidentsDeclarer)
-            .await?;
-        if !Role::parse(role).is_some_and(|r| r.is_staff()) {
-            return Err(EntDbError::Forbidden);
-        }
-        // Contre-revue F1 : jamais sur un élève protégé caché à l'acteur (même réponse que s'il n'existait pas).
-        self.exiger_eleve_visible(etab, actor, role, cmd.eleve_id).await?;
-        self.eleves
-            .get(etab, cmd.eleve_id)
-            .await?
-            .ok_or(DomainError::NotFound)?;
-        let typ = self
-            .sanctions
-            .get_incident_type(etab, cmd.type_id)
-            .await?
-            .ok_or(DomainError::ReferentielVsInconnu)?;
-        if !typ.actif {
-            return Err(DomainError::ReferentielVsInconnu.into());
-        }
-        let incident = plan_declarer_incident(cmd)?;
-        // Contre-revue M6 et F1 : le drapeau est posé à l'insertion, dans la même transaction ; aucun événement
-        // `eleve.incident_declared` (qui nourrit la chronologie de la famille) n'est publié tant que la vie scolaire
-        // n'a pas repris le fait.
-        let mut tx = crate::tenant_tx::TenantTx::begin(self.pool(), etab).await?;
-        sqlx::query(
-            "INSERT INTO ent_incident (id, etablissement_id, eleve_id, type_id, jour, description,
-                                       created_by_user_id, created_at, fait_constate)
-             VALUES ($1,$2,$3,$4,$5,$6,$7, now(), true)",
-        )
-        .bind(incident.id)
-        .bind(etab)
-        .bind(incident.eleve_id)
-        .bind(incident.type_id)
-        .bind(incident.jour)
-        .bind(&incident.description)
-        .bind(incident.created_by_user_id)
-        .execute(&mut *tx)
-        .await?;
-        tx.commit().await?;
-        let _ = self
-            .enregistrer_journal_interne(EnregistrerJournal {
-                etablissement_id: etab,
-                eleve_id: Some(incident.eleve_id),
-                domaine: "vs".into(),
-                action: "fait_constate".into(),
-                libelle: "Fait constaté signalé à la vie scolaire".into(),
-                payload: json!({ "incident_id": incident.id }),
-                visible_famille: false,
-                actor_user_id: Some(actor),
-            })
-            .await;
-        Ok(incident)
-    }
-
-
-    pub async fn prononcer_sanction(
-        &self,
-        cmd: PrononcerSanction,
-    ) -> Result<Sanction, EntDbError> {
-        self.eleves
-            .get(cmd.etablissement_id, cmd.eleve_id)
-            .await?
-            .ok_or(DomainError::NotFound)?;
-        let typ = self
-            .sanctions
-            .get_sanction_type(cmd.etablissement_id, cmd.type_id)
-            .await?
-            .ok_or(DomainError::ReferentielVsInconnu)?;
-        if !typ.actif {
-            return Err(DomainError::ReferentielVsInconnu.into());
-        }
-        if let Some(mid) = cmd.motif_id {
-            let motif = self
-                .sanctions
-                .get_sanction_motif(cmd.etablissement_id, mid)
-                .await?
-                .ok_or(DomainError::ReferentielVsInconnu)?;
-            if !motif.actif {
-                return Err(DomainError::ReferentielVsInconnu.into());
-            }
-        }
-        if let Some(iid) = cmd.incident_id {
-            let inc = self
-                .sanctions
-                .get_incident(cmd.etablissement_id, iid)
-                .await?
-                .ok_or(DomainError::NotFound)?;
-            if inc.eleve_id != cmd.eleve_id {
-                return Err(DomainError::NotFound.into());
-            }
-        }
-        let actor = cmd.actor_user_id;
-        let sanction = plan_prononcer_sanction(cmd)?;
-        self.sanctions.upsert_sanction(&sanction).await?;
-        self.events
-            .publish(MetierEventDraft {
-                etablissement_id: sanction.etablissement_id,
-                type_name: types::ELEVE_SANCTION_PRONONCEE.to_string(),
-                aggregate: AggregateKind::Sanction,
-                aggregate_id: sanction.id,
-                eleve_id: Some(sanction.eleve_id),
-                payload: json!({
-                    "type_id": sanction.type_id.to_string(),
-                    "duree_minutes": sanction.duree_minutes,
-                    "statut": sanction.statut.as_str(),
-                }),
-                actor_user_id: Some(actor.to_string()),
-            })
-            .await?;
-
-        // Socle 13, lot D0 (DV-07) : plus aucun SMS de sanction (le type, le nom et le prénom partaient en clair vers
-        // tous les liens). L'information de la famille passe par l'ENT (chronologie, filtrée par `peut_voir_vs`) ;
-        // l'avis neutre viendra par le socle 8.
-        Ok(sanction)
-    }
-
-    /// Prononcé d'une sanction par l'ancienne route (`POST /eleves/{id}/sanctions`). Socle 13, lot D0 (DV-01) :
-    /// direction seule et **une procédure décidée** obligatoire (`procedure_id`) ; sans elle, refus (`Conflit`).
-    pub async fn prononcer_sanction_for_actor(
-        &self,
-        role: &str,
-        procedure_id: Option<Uuid>,
-        duree_jours: Option<i32>,
-        cmd: PrononcerSanction,
-    ) -> Result<Sanction, EntDbError> {
-        if !self
-            .staff_eleve(
-                cmd.etablissement_id,
-                cmd.actor_user_id,
-                role,
-                Action::SanctionsPrononcer,
-                cmd.eleve_id,
-            )
-            .await?
-        {
-            return Err(EntDbError::Forbidden);
-        }
-        let Some(procedure_id) = procedure_id else {
-            return Err(DomainError::Conflit.into());
-        };
-        let acteur = cmd.actor_user_id;
-        self.prononcer_sanction_decidee_for_actor(acteur, role, procedure_id, cmd, duree_jours)
-            .await
-    }
-
-    /// Liste les sanctions d’un élève si l’acteur a la section VS du dossier.
-    pub async fn list_sanctions_eleve_for_actor(
-        &self,
-        etablissement_id: Uuid,
-        actor_user_id: Uuid,
-        role: &str,
-        eleve_id: Uuid,
-    ) -> Result<Vec<Sanction>, EntDbError> {
-        let sections = self
-            .dossier_sections_for_actor(etablissement_id, actor_user_id, role, eleve_id)
-            .await?;
-        if !sections.vs {
-            return Ok(Vec::new());
-        }
-        let list = self
-            .sanctions
-            .list_sanctions_eleve(etablissement_id, eleve_id)
-            .await?;
-        // Socle 13, lot D0 (DV-06, DV-14) : famille et élève ne lisent ni la note interne ni une sanction annulée.
-        Ok(if Role::parse(role).is_some_and(|r| r.is_staff()) {
-            list
-        } else {
-            crate::discipline_d0::vue_famille_sanctions(list)
-        })
-    }
-
-    pub async fn list_incidents_eleve_for_actor(
-        &self,
-        etablissement_id: Uuid,
-        actor_user_id: Uuid,
-        role: &str,
-        eleve_id: Uuid,
-    ) -> Result<Vec<Incident>, EntDbError> {
-        let sections = self
-            .dossier_sections_for_actor(etablissement_id, actor_user_id, role, eleve_id)
-            .await?;
-        if !sections.vs {
-            return Ok(Vec::new());
-        }
-        let staff = Role::parse(role).is_some_and(|r| r.is_staff());
-        let list = if staff {
-            self.sanctions
-                .list_incidents_eleve(etablissement_id, eleve_id)
-                .await?
-        } else {
-            self.sanctions
-                .list_incidents_eleve_famille(etablissement_id, eleve_id)
-                .await?
-        };
-        // Socle 13, lot D0 (DV-06) : le texte libre de l'incident n'est jamais servi aux familles.
-        Ok(if Role::parse(role).is_some_and(|r| r.is_staff()) {
-            list
-        } else {
-            crate::discipline_d0::vue_famille_incidents(list)
-        })
-    }
-
-    pub async fn creer_commission_for_actor(
-        &self,
-        role: &str,
-        cmd: CreerCommissionVs,
-    ) -> Result<CommissionVs, EntDbError> {
-        if !self
-            .a_action_etablissement(
-                cmd.etablissement_id,
-                cmd.actor_user_id,
-                role,
-                Action::DisciplineCommissionGerer,
-            )
-            .await?
-        {
-            return Err(EntDbError::Forbidden);
-        }
-        let actor = cmd.actor_user_id;
-        let c = plan_creer_commission(cmd)?;
-        self.sanctions.insert_commission(&c).await?;
-        self.events
-            .publish(MetierEventDraft {
-                etablissement_id: c.etablissement_id,
-                type_name: types::VS_COMMISSION.to_string(),
-                aggregate: AggregateKind::Commission,
-                aggregate_id: c.id,
-                eleve_id: None,
-                payload: json!({
-                    "jour": c.jour.to_string(),
-                    "objet": c.objet,
-                    "statut": c.statut.as_str(),
-                }),
-                actor_user_id: Some(actor.to_string()),
-            })
-            .await?;
-        Ok(c)
-    }
-
-    pub async fn convoquer_commission_for_actor(
-        &self,
-        role: &str,
-        cmd: ConvoquerCommission,
-    ) -> Result<CommissionDossier, EntDbError> {
-        if !self
-            .staff_eleve(
-                cmd.etablissement_id,
-                cmd.actor_user_id,
-                role,
-                Action::DisciplineCommissionGerer,
-                cmd.eleve_id,
-            )
-            .await?
-        {
-            return Err(EntDbError::Forbidden);
-        }
-        self.eleves
-            .get(cmd.etablissement_id, cmd.eleve_id)
-            .await?
-            .ok_or(DomainError::NotFound)?;
-        let commission = self
-            .sanctions
-            .get_commission(cmd.etablissement_id, cmd.commission_id)
-            .await?
-            .ok_or(DomainError::NotFound)?;
-        let actor = cmd.actor_user_id;
-        let dossier = plan_convoquer_commission(&commission, cmd)?;
-        self.sanctions.insert_commission_dossier(&dossier).await?;
-        self.events
-            .publish(MetierEventDraft {
-                etablissement_id: dossier.etablissement_id,
-                type_name: types::VS_COMMISSION_CONVOCATION.to_string(),
-                aggregate: AggregateKind::Commission,
-                aggregate_id: dossier.id,
-                eleve_id: Some(dossier.eleve_id),
-                payload: json!({
-                    "commission_id": dossier.commission_id,
-                    "signale_famille": dossier.signale_famille,
-                }),
-                actor_user_id: Some(actor.to_string()),
-            })
-            .await?;
-        Ok(dossier)
-    }
-
-    pub async fn decider_commission_dossier_for_actor(
-        &self,
-        role: &str,
-        cmd: DeciderCommissionDossier,
-    ) -> Result<CommissionDossier, EntDbError> {
-        self.exiger_action_quelconque(
-            cmd.etablissement_id,
-            cmd.actor_user_id,
-            role,
-            Action::DisciplineCommissionGerer,
-        )
-        .await?;
-        let current = self
-            .sanctions
-            .get_commission_dossier(cmd.etablissement_id, cmd.dossier_id)
-            .await?
-            .ok_or(DomainError::NotFound)?;
-        if !self
-            .staff_eleve(
-                cmd.etablissement_id,
-                cmd.actor_user_id,
-                role,
-                Action::DisciplineCommissionGerer,
-                current.eleve_id,
-            )
-            .await?
-        {
-            return Err(EntDbError::Forbidden);
-        }
-        let commission = self
-            .sanctions
-            .get_commission(cmd.etablissement_id, current.commission_id)
-            .await?
-            .ok_or(DomainError::NotFound)?;
-        let actor = cmd.actor_user_id;
-        let (dossier, tenue) = plan_decider_dossier(&current, &commission, &cmd)?;
-        self.sanctions.update_commission_dossier(&dossier).await?;
-        self.sanctions.update_commission_statut(&tenue).await?;
-        self.events
-            .publish(MetierEventDraft {
-                etablissement_id: dossier.etablissement_id,
-                type_name: types::VS_COMMISSION_DECISION.to_string(),
-                aggregate: AggregateKind::Commission,
-                aggregate_id: dossier.id,
-                eleve_id: Some(dossier.eleve_id),
-                payload: json!({
-                    "decision": cmd.decision.as_str(),
-                    "points_retires": dossier.points_retires,
-                }),
-                actor_user_id: Some(actor.to_string()),
-            })
-            .await?;
-        Ok(dossier)
-    }
-
-    /// Commissions du jour : exige `discipline.commission.gerer` sur tout l'établissement.
-    pub async fn list_commissions_pour_acteur(
-        &self,
-        etablissement_id: Uuid,
-        actor_user_id: Uuid,
-        role: &str,
-        jour: NaiveDate,
-    ) -> Result<Vec<CommissionVs>, EntDbError> {
-        if !self
-            .a_action_etablissement(etablissement_id, actor_user_id, role, Action::DisciplineCommissionGerer)
-            .await?
-        {
-            return Err(EntDbError::Forbidden);
-        }
-        Ok(self
-            .sanctions
-            .list_commissions_jour(etablissement_id, jour, 50)
-            .await?)
-    }
-
-    /// Ancien point d'entrée sans identité d'acteur : profil de base seulement
-    /// (seed et labo). Les routes utilisent `list_commissions_pour_acteur`.
-    pub async fn list_commissions_for_actor(
-        &self,
-        etablissement_id: Uuid,
-        role: &str,
-        jour: NaiveDate,
-    ) -> Result<Vec<CommissionVs>, EntDbError> {
-        if !Self::modele_a_etablissement(role, Action::DisciplineCommissionGerer) {
-            return Err(EntDbError::Forbidden);
-        }
-        Ok(self
-            .sanctions
-            .list_commissions_jour(etablissement_id, jour, 50)
-            .await?)
-    }
-
-    /// Dossiers d'une commission, limités aux élèves couverts par `discipline.commission.gerer`.
-    pub async fn list_dossiers_commission_pour_acteur(
-        &self,
-        etablissement_id: Uuid,
-        actor_user_id: Uuid,
-        role: &str,
-        commission_id: Uuid,
-    ) -> Result<Vec<CommissionDossier>, EntDbError> {
-        self.exiger_action_quelconque(
-            etablissement_id,
-            actor_user_id,
-            role,
-            Action::DisciplineCommissionGerer,
-        )
-        .await?;
-        let autorises = self
-            .eleves_autorises(etablissement_id, actor_user_id, role, Action::DisciplineCommissionGerer)
-            .await?;
-        let mut list = self
-            .sanctions
-            .list_dossiers_commission(etablissement_id, commission_id)
-            .await?;
-        if let Some(autorises) = autorises {
-            list.retain(|d| autorises.contains(&d.eleve_id));
-        }
-        Ok(list)
-    }
-
-    pub async fn list_dossiers_commission_for_actor(
-        &self,
-        etablissement_id: Uuid,
-        role: &str,
-        commission_id: Uuid,
-    ) -> Result<Vec<CommissionDossier>, EntDbError> {
-        if !Self::modele_a_etablissement(role, Action::DisciplineCommissionGerer) {
-            return Err(EntDbError::Forbidden);
-        }
-        Ok(self
-            .sanctions
-            .list_dossiers_commission(etablissement_id, commission_id)
-            .await?)
-    }
-
-    pub async fn list_commissions_eleve_for_actor(
-        &self,
-        etablissement_id: Uuid,
-        actor_user_id: Uuid,
-        role: &str,
-        eleve_id: Uuid,
-    ) -> Result<Vec<CommissionDossier>, EntDbError> {
-        let parsed = Role::parse(role).ok_or(EntDbError::Forbidden)?;
-        let staff = self
-            .staff_eleve(etablissement_id, actor_user_id, role, Action::DisciplineCommissionGerer, eleve_id)
-            .await?;
-        if !staff {
-            if parsed != Role::Parent {
-                return Err(EntDbError::Forbidden);
-            }
-            // Socle 13, lot D0 (DV-10, contre-revue E1) : la vie scolaire n'est servie qu'au lien communicant (aucune
-            // interdiction de communication) qui a `peut_voir_vs`.
-            let lien = self
-                .foyers
-                .lien_communicant(etablissement_id, actor_user_id, eleve_id)
-                .await?;
-            if !lien.is_some_and(|(l, _)| l.peut_voir_vs) {
-                return Err(EntDbError::Forbidden);
-            }
-        }
-        let mut list = self
-            .sanctions
-            .list_dossiers_eleve(etablissement_id, eleve_id, 50)
-            .await?;
-        if !staff {
-            list = list
-                .into_iter()
-                .filter(|d| d.signale_famille)
-                .map(|d| vue_commission_dossier_famille(&d))
-                .collect();
-        }
-        Ok(list)
-    }
-
-    pub async fn solde_points_vs_for_actor(
-        &self,
-        etablissement_id: Uuid,
-        actor_user_id: Uuid,
-        role: &str,
-        eleve_id: Uuid,
-    ) -> Result<i32, EntDbError> {
-        let parsed = Role::parse(role).ok_or(EntDbError::Forbidden)?;
-        let staff = self
-            .staff_eleve(etablissement_id, actor_user_id, role, Action::DisciplineCommissionGerer, eleve_id)
-            .await?;
-        // Socle 13, lot D0 (DV-10) : les points du « permis » sont gelés et masqués aux familles.
-        let _ = parsed;
-        if !staff {
-            return Err(EntDbError::Forbidden);
-        }
-        let sum = self
-            .sanctions
-            .sum_points_retires_eleve(etablissement_id, eleve_id)
-            .await?;
-        Ok(solde_points_vs(sum))
-    }
-
-    pub async fn annuler_sanction(&self, cmd: AnnulerSanction) -> Result<Sanction, EntDbError> {
-        let current = self
-            .sanctions
-            .get_sanction(cmd.etablissement_id, cmd.sanction_id)
-            .await?
-            .ok_or(DomainError::NotFound)?;
-        let actor = cmd.actor_user_id;
-        let cancelled = plan_annuler_sanction(&current, cmd)?;
-        self.sanctions
-            .mark_sanction_annulee(cancelled.etablissement_id, cancelled.id, actor)
-            .await?;
-        let saved = self
-            .sanctions
-            .get_sanction(cancelled.etablissement_id, cancelled.id)
-            .await?
-            .ok_or(DomainError::NotFound)?;
-        self.events
-            .publish(MetierEventDraft {
-                etablissement_id: saved.etablissement_id,
-                type_name: types::ELEVE_SANCTION_ANNULEE.to_string(),
-                aggregate: AggregateKind::Sanction,
-                aggregate_id: saved.id,
-                eleve_id: Some(saved.eleve_id),
-                payload: json!({ "statut": saved.statut.as_str() }),
-                actor_user_id: Some(actor.to_string()),
-            })
-            .await?;
-        Ok(saved)
-    }
-
-    pub async fn annuler_sanction_for_actor(
-        &self,
-        role: &str,
-        cmd: AnnulerSanction,
-    ) -> Result<Sanction, EntDbError> {
-        crate::discipline_d0::exiger_profil_direction(role)?;
-        self.exiger_action_quelconque(
-            cmd.etablissement_id,
-            cmd.actor_user_id,
-            role,
-            Action::SanctionsPrononcer,
-        )
-        .await?;
-        let sanction = self
-            .sanctions
-            .get_sanction(cmd.etablissement_id, cmd.sanction_id)
-            .await?
-            .ok_or(DomainError::NotFound)?;
-        if !self
-            .staff_eleve(
-                cmd.etablissement_id,
-                cmd.actor_user_id,
-                role,
-                Action::SanctionsPrononcer,
-                sanction.eleve_id,
-            )
-            .await?
-        {
-            return Err(EntDbError::Forbidden);
-        }
-        self.annuler_sanction(cmd).await
-    }
 
     pub fn role_can_gerer_sorties(role: &str) -> bool {
         Self::peut_etablissement(role, Action::SortiesGerer)
@@ -14125,132 +13214,6 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
         Role::parse(role)
             .map(|r| r.can_gerer_alertes_cpe())
             .unwrap_or(false)
-    }
-
-    pub async fn creer_alerte_cpe_for_actor(
-        &self,
-        role: &str,
-        cmd: CreerAlerteCpe,
-    ) -> Result<AlerteCpe, EntDbError> {
-        if !Self::role_can_gerer_alertes_cpe(role) {
-            return Err(EntDbError::Forbidden);
-        }
-        self.eleves
-            .get(cmd.etablissement_id, cmd.eleve_id)
-            .await?
-            .ok_or(DomainError::NotFound)?;
-        let planned = plan_creer_alerte_cpe(cmd)?;
-        self.alertes_cpe.insert(&planned).await?;
-        self.events
-            .publish(MetierEventDraft {
-                etablissement_id: planned.etablissement_id,
-                type_name: types::ALERTE_CPE.to_string(),
-                aggregate: AggregateKind::AlerteCpe,
-                aggregate_id: planned.id,
-                eleve_id: Some(planned.eleve_id),
-                payload: json!({
-                    "titre": planned.titre,
-                    "severite": planned.severite.as_str(),
-                    "visible_famille": planned.visible_famille,
-                }),
-                actor_user_id: Some(planned.created_by_user_id.to_string()),
-            })
-            .await?;
-        let _ = self
-            .enregistrer_journal_interne(EnregistrerJournal {
-                etablissement_id: planned.etablissement_id,
-                eleve_id: Some(planned.eleve_id),
-                domaine: "vs".into(),
-                action: "alerte_cpe".into(),
-                libelle: format!("Alerte CPE : {}", planned.titre),
-                payload: json!({
-                    "alerte_id": planned.id,
-                    "severite": planned.severite.as_str(),
-                }),
-                // Socle 13, lot D0 (DV-09) : une alerte CPE n'est jamais servie aux familles, journal compris.
-                visible_famille: false,
-                actor_user_id: Some(planned.created_by_user_id),
-            })
-            .await;
-        Ok(planned)
-    }
-
-    pub async fn clore_alerte_cpe_for_actor(
-        &self,
-        etablissement_id: Uuid,
-        role: &str,
-        alerte_id: Uuid,
-        actor_user_id: Uuid,
-        note: String,
-    ) -> Result<AlerteCpe, EntDbError> {
-        if !Self::role_can_gerer_alertes_cpe(role) {
-            return Err(EntDbError::Forbidden);
-        }
-        let current = self
-            .alertes_cpe
-            .get(etablissement_id, alerte_id)
-            .await?
-            .ok_or(DomainError::NotFound)?;
-        let closed = plan_clore_alerte_cpe(current, etablissement_id, actor_user_id, note)?;
-        self.alertes_cpe.update_cloture(&closed).await?;
-        self.events
-            .publish(MetierEventDraft {
-                etablissement_id,
-                type_name: types::ALERTE_CPE_CLOTURE.to_string(),
-                aggregate: AggregateKind::AlerteCpe,
-                aggregate_id: closed.id,
-                eleve_id: Some(closed.eleve_id),
-                payload: json!({ "cloture_note": closed.cloture_note }),
-                actor_user_id: Some(actor_user_id.to_string()),
-            })
-            .await?;
-        Ok(closed)
-    }
-
-    pub async fn list_alertes_cpe_ouvertes_for_actor(
-        &self,
-        etablissement_id: Uuid,
-        actor_user_id: Uuid,
-        role: &str,
-    ) -> Result<Vec<AlerteCpe>, EntDbError> {
-        // Socle 13, lot D0 (DV-09) : `discipline.alertes.lire` sur l'établissement.
-        if !Self::role_can_gerer_alertes_cpe(role)
-            || !self
-                .a_action_etablissement(etablissement_id, actor_user_id, role, Action::DisciplineAlertesLire)
-                .await?
-        {
-            return Err(EntDbError::Forbidden);
-        }
-        let mut list = self.alertes_cpe.list_ouvertes(etablissement_id).await?;
-        // Contre-revue M1 : les élèves protégés cachés à l'acteur n'apparaissent pas.
-        let profil = self.profil_champs(etablissement_id, actor_user_id, role).await?;
-        if !profil.ouvert_partout(domain_eleve::GroupeChamps::Sensible) {
-            let ids: Vec<Uuid> = list.iter().map(|a| a.eleve_id).collect();
-            let caches = self.proteges_caches(etablissement_id, role, &profil, &ids).await?;
-            list.retain(|a| !caches.contains(&a.eleve_id));
-        }
-        Ok(list)
-    }
-
-    pub async fn list_alertes_cpe_eleve_for_actor(
-        &self,
-        etablissement_id: Uuid,
-        user_id: Uuid,
-        role: &str,
-        eleve_id: Uuid,
-    ) -> Result<Vec<AlerteCpe>, EntDbError> {
-        // Socle 13, lot D0 (DV-09) : action `discipline.alertes.lire` sur l'élève (jamais comptabilité, infirmerie,
-        // psychologue) ; la vue famille est fermée (le détail et la note de clôture partaient aux parents).
-        if !self
-            .staff_eleve(etablissement_id, user_id, role, Action::DisciplineAlertesLire, eleve_id)
-            .await?
-        {
-            return Err(EntDbError::Forbidden);
-        }
-        Ok(self
-            .alertes_cpe
-            .list_eleve(etablissement_id, eleve_id, false)
-            .await?)
     }
 
     pub fn role_can_publier_docs_a_signer(role: &str) -> bool {
@@ -16126,120 +15089,6 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
             .get(planned.etablissement_id, planned.creneau_id)
             .await?
             .ok_or(DomainError::NotFound.into())
-    }
-
-    pub async fn creer_edition_vs_for_actor(
-        &self,
-        role: &str,
-        cmd: CreerEditionVs,
-    ) -> Result<EditionVsTemplate, EntDbError> {
-        let parsed = Role::parse(role).ok_or(EntDbError::Forbidden)?;
-        if !Self::role_can_manage_eleves(role) && !matches!(parsed, Role::Cpe | Role::Direction | Role::Admin)
-        {
-            return Err(EntDbError::Forbidden);
-        }
-        let planned = plan_creer_edition_vs(cmd)?;
-        self.editions_vs.upsert(&planned).await?;
-        self.events
-            .publish(MetierEventDraft {
-                etablissement_id: planned.etablissement_id,
-                type_name: types::EDITION_VS.to_string(),
-                aggregate: AggregateKind::EditionVs,
-                aggregate_id: planned.id,
-                eleve_id: None,
-                payload: json!({ "code": planned.code, "titre": planned.titre }),
-                actor_user_id: Some(planned.created_by_user_id.to_string()),
-            })
-            .await?;
-        Ok(planned)
-    }
-
-    pub async fn list_editions_vs_for_actor(
-        &self,
-        etablissement_id: Uuid,
-        role: &str,
-    ) -> Result<Vec<EditionVsTemplate>, EntDbError> {
-        let parsed = Role::parse(role).ok_or(EntDbError::Forbidden)?;
-        if !parsed.is_staff() {
-            return Err(EntDbError::Forbidden);
-        }
-        Ok(self.editions_vs.list(etablissement_id).await?)
-    }
-
-    pub async fn rendre_edition_vs_for_actor(
-        &self,
-        etablissement_id: Uuid,
-        acteur: Uuid,
-        role: &str,
-        template_id: Uuid,
-        eleve_id: Uuid,
-        date: NaiveDate,
-    ) -> Result<String, EntDbError> {
-        // Socle 13, lot D0 (DV-11) : une édition de vie scolaire est rendue pour un élève suivi par l'acteur
-        // (`suivi.eleve` sur l'élève : ni comptabilité, ni professeur hors de ses classes).
-        if !self
-            .staff_eleve(etablissement_id, acteur, role, Action::SuiviEleve, eleve_id)
-            .await?
-        {
-            return Err(EntDbError::Forbidden);
-        }
-        let tpl = self
-            .editions_vs
-            .get(etablissement_id, template_id)
-            .await?
-            .ok_or(DomainError::NotFound)?;
-        self.rendre_edition_corps(etablissement_id, &tpl.corps, eleve_id, date)
-            .await
-    }
-
-    pub async fn rendre_edition_vs_par_code_for_actor(
-        &self,
-        etablissement_id: Uuid,
-        acteur: Uuid,
-        role: &str,
-        code: &str,
-        eleve_id: Uuid,
-        date: NaiveDate,
-    ) -> Result<String, EntDbError> {
-        // Socle 13, lot D0 (DV-11) : une édition de vie scolaire est rendue pour un élève suivi par l'acteur
-        // (`suivi.eleve` sur l'élève : ni comptabilité, ni professeur hors de ses classes).
-        if !self
-            .staff_eleve(etablissement_id, acteur, role, Action::SuiviEleve, eleve_id)
-            .await?
-        {
-            return Err(EntDbError::Forbidden);
-        }
-        let code = code.trim().to_ascii_uppercase();
-        let tpl = self
-            .editions_vs
-            .get_by_code(etablissement_id, &code)
-            .await?
-            .ok_or(DomainError::NotFound)?;
-        self.rendre_edition_corps(etablissement_id, &tpl.corps, eleve_id, date)
-            .await
-    }
-
-    async fn rendre_edition_corps(
-        &self,
-        etablissement_id: Uuid,
-        corps: &str,
-        eleve_id: Uuid,
-        date: NaiveDate,
-    ) -> Result<String, EntDbError> {
-        let eleve = self
-            .eleves
-            .get(etablissement_id, eleve_id)
-            .await?
-            .ok_or(DomainError::NotFound)?;
-        Ok(rendre_edition_vs(
-            corps,
-            &RendreEditionVs {
-                nom: eleve.nom,
-                prenom: eleve.prenom,
-                classe: eleve.classe.unwrap_or_default(),
-                date: date.to_string(),
-            },
-        ))
     }
 
     pub async fn creer_edt_contrainte_for_actor(
@@ -21511,20 +20360,24 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
                     )
                 }
             }
+            // Socle 13, lot D14 : les anciennes alertes CPE sont retirées ; la question lit les alertes de vigilance
+            // non closes (lot D10, `discipline.alertes.lire`), avec les droits de l'acteur.
             copilote::Intention::AlertesCpe => {
-                if !r.can_gerer_alertes_cpe() {
-                    ReponseCopilote::refus("alertes_cpe", question)
-                } else {
-                    let n = self
-                        .list_alertes_cpe_ouvertes_for_actor(etablissement_id, actor_user_id, role)
-                        .await?
-                        .len();
-                    ReponseCopilote::new(
-                        "alertes_cpe",
-                        question,
-                        format!("{n} alerte(s) CPE ouverte(s)."),
-                        json!({ "alertes_cpe": n }),
-                    )
+                match self
+                    .discipline_alertes_for_actor(etablissement_id, actor_user_id, role, false, None)
+                    .await
+                {
+                    Err(EntDbError::Forbidden) => ReponseCopilote::refus("alertes_cpe", question),
+                    Err(e) => return Err(e),
+                    Ok(v) => {
+                        let n = v.len();
+                        ReponseCopilote::new(
+                            "alertes_cpe",
+                            question,
+                            format!("{n} alerte(s) de vigilance ouverte(s)."),
+                            json!({ "alertes_cpe": n }),
+                        )
+                    }
                 }
             }
         };
