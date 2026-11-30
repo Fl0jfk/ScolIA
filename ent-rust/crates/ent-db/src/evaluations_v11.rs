@@ -408,17 +408,21 @@ async fn libelles_matieres_tx(
     Ok(v.into_iter().collect())
 }
 
-/// Moyenne générale et moyennes de matière (millièmes d'affichage) d'un élève sur une période, par le moteur unique
-/// (toutes les évaluations ouvertes : vue du personnel). Un calcul impossible devient un avertissement.
+/// Moyenne générale et moyennes de matière (millièmes d'affichage) d'un élève sur une période, par le moteur unique.
+/// `publiees_seulement` : vrai pour le PP et le CPE référent, faux pour la direction seule (contre-revue M1, défaut
+/// prudent D-069 : le PP « ne voit pas les notes détaillées des autres professeurs avant l'arrêt », S-119, et une
+/// matière à une seule évaluation non publiée livrerait la note elle-même). Un calcul impossible devient un
+/// avertissement.
 async fn moyennes_eleve_tx(
     tx: &mut TenantTx<'_>,
     etab: Uuid,
     eleve: Uuid,
     periode: Uuid,
+    publiees_seulement: bool,
     avertissements: &mut Vec<String>,
     qui: &str,
 ) -> Result<(Option<i64>, Vec<MatiereAlerteDto>), EntDbError> {
-    let m = match moyennes_tx(tx, etab, eleve, periode, false).await {
+    let m = match moyennes_tx(tx, etab, eleve, periode, publiees_seulement).await {
         Ok(m) => m,
         Err(EntDbError::Domain(domain_eleve::DomainError::NotFound)) => return Err(introuvable()),
         // Seule une erreur de calcul du moteur devient un avertissement (F2) : une erreur de base laisse la
@@ -747,13 +751,29 @@ impl PgEnt {
             }
             effectif += 1;
             let qui = format!("{prenom} {nom}");
-            let (generale_m, matieres) =
-                moyennes_eleve_tx(&mut tx, etab, eleve_id, p.id, &mut avertissements, &qui).await?;
+            let (generale_m, matieres) = moyennes_eleve_tx(
+                &mut tx,
+                etab,
+                eleve_id,
+                p.id,
+                !direction,
+                &mut avertissements,
+                &qui,
+            )
+            .await?;
             let generale_precedente_m = match precedente {
                 Some(pp) => {
-                    moyennes_eleve_tx(&mut tx, etab, eleve_id, pp, &mut avertissements, &qui)
-                        .await?
-                        .0
+                    moyennes_eleve_tx(
+                        &mut tx,
+                        etab,
+                        eleve_id,
+                        pp,
+                        !direction,
+                        &mut avertissements,
+                        &qui,
+                    )
+                    .await?
+                    .0
                 }
                 None => None,
             };
@@ -997,11 +1017,21 @@ impl PgEnt {
         let p = periode_tx(&mut tx, etab, periode).await?;
         self.eva_v11_exiger_suivi_eleve(&mut tx, etab, acteur, role, jour, eleve, &p)
             .await?;
+        // Contre-revue M1 : la direction calcule sur tout ; le PP et le CPE référent sur les évaluations publiées.
+        let direction = self.eva_v11_direction(etab, acteur, role).await?;
         let precedente = precedente_tx(&mut tx, etab, &p).await?;
         let (seuils, _) = seuils_tx(&mut tx, etab, p.annee_id).await?;
         let mut avertissements = Vec::new();
-        let (g_apres, m_apres) =
-            moyennes_eleve_tx(&mut tx, etab, eleve, p.id, &mut avertissements, "l'élève").await?;
+        let (g_apres, m_apres) = moyennes_eleve_tx(
+            &mut tx,
+            etab,
+            eleve,
+            p.id,
+            !direction,
+            &mut avertissements,
+            "l'élève",
+        )
+        .await?;
         let (abs, nr) = absences_tx(&mut tx, etab, eleve, p.id, None).await?;
         // Clé (libellé, matière) : l'ordre reste alphabétique, mais deux matières de même libellé ne se confondent
         // pas (F3).
@@ -1014,9 +1044,16 @@ impl PgEnt {
         }
         let (g_avant, alertes_avant, appreciations) = match precedente {
             Some(pp) => {
-                let (g_avant, m_avant) =
-                    moyennes_eleve_tx(&mut tx, etab, eleve, pp, &mut avertissements, "l'élève")
-                        .await?;
+                let (g_avant, m_avant) = moyennes_eleve_tx(
+                    &mut tx,
+                    etab,
+                    eleve,
+                    pp,
+                    !direction,
+                    &mut avertissements,
+                    "l'élève",
+                )
+                .await?;
                 for m in &m_avant {
                     matieres
                         .entry((m.libelle.clone(), m.matiere_id))
@@ -1027,9 +1064,17 @@ impl PgEnt {
                 let avant_precedente = precedente_tx(&mut tx, etab, &pp_lue).await?;
                 let g_avant_avant = match avant_precedente {
                     Some(q) => {
-                        moyennes_eleve_tx(&mut tx, etab, eleve, q, &mut avertissements, "l'élève")
-                            .await?
-                            .0
+                        moyennes_eleve_tx(
+                            &mut tx,
+                            etab,
+                            eleve,
+                            q,
+                            !direction,
+                            &mut avertissements,
+                            "l'élève",
+                        )
+                        .await?
+                        .0
                     }
                     None => None,
                 };

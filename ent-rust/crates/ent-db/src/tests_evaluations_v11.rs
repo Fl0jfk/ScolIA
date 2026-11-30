@@ -60,6 +60,8 @@ async fn absent(ent: &PgEnt, prof: Uuid, ev: Uuid, eleve: Uuid) {
         .await;
 }
 
+/// Évaluation **publiée** : depuis la contre-revue (M1), le PP et le CPE référent ne calculent que sur les évaluations
+/// publiées ; le scénario des alertes porte sur des notes que la famille voit.
 async fn eval(ent: &PgEnt, w: &W, cours: Uuid, date: NaiveDate, titre: &str) -> Uuid {
     evaluation(
         ent,
@@ -70,7 +72,7 @@ async fn eval(ent: &PgEnt, w: &W, cours: Uuid, date: NaiveDate, titre: &str) -> 
         20.0,
         1.0,
         Comptage::Normal,
-        false,
+        true,
     )
     .await
 }
@@ -808,4 +810,51 @@ async fn v11_ce_qui_a_change_distingue_deux_matieres_de_meme_libelle() {
         (bis.avant_m, bis.apres_m, bis.ecart_m),
         (Some(10_000), Some(10_000), Some(0))
     );
+}
+
+/// Contre-revue M1 : une évaluation non publiée d'un autre professeur n'entre pas dans les moyennes que voit le
+/// professeur principal (S-119 : pas de note détaillée avant publication) ; la direction la compte.
+#[tokio::test]
+async fn v11_m1_le_pp_ne_compte_pas_les_notes_non_publiees() {
+    let Some((ent, cast)) = labo().await else {
+        return eprintln!("skip: ENT_DATABASE_URL");
+    };
+    let fx = monde(&ent, &cast).await;
+    let w = &fx.w;
+    let a = w.eleves_a[0];
+    // Français T2 non publié : Abbott 19 (7 publié avant) → 13 en français, 9,5 de moyenne générale pour qui lit tout.
+    let cachee = evaluation(
+        &ent,
+        w,
+        w.cours_fr,
+        d(2032, 1, 20),
+        "Français non publié",
+        20.0,
+        1.0,
+        Comptage::Normal,
+        false,
+    )
+    .await;
+    ecrire(&ent, fx.autre_prof, cachee, a, 19_000).await;
+    let generale = |v: &AlertesClasseDto| {
+        v.eleves
+            .iter()
+            .find(|e| e.eleve_id == a)
+            .and_then(|e| e.moyenne_generale_m)
+    };
+    let pp = ent
+        .eva_v11_alertes_classe_for_actor(w.etab, w.prof, PROF, jour(), w.classe_a, w.t2)
+        .await
+        .unwrap();
+    assert_eq!(generale(&pp), Some(6_500), "le PP ne voit que le publié");
+    let dir = ent
+        .eva_v11_alertes_classe_for_actor(w.etab, w.direction, DIR, jour(), w.classe_a, w.t2)
+        .await
+        .unwrap();
+    assert_eq!(generale(&dir), Some(9_500), "la direction compte tout");
+    let ch = ent
+        .eva_v11_changements_for_actor(w.etab, w.prof, PROF, jour(), a, w.t2)
+        .await
+        .unwrap();
+    assert_eq!(ch.generale.apres_m, Some(6_500), "{ch:?}");
 }
