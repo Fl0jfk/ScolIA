@@ -1,6 +1,7 @@
 //! Module santé désactivé par défaut (règle produit : pas de donnée de santé sans hébergement
-//! HDS) : refus côté serveur tant que l'établissement ne l'a pas activé, activation réservée
-//! aux administrateurs, isolation entre établissements (HTTP, base locale de labo).
+//! HDS) : refus côté serveur tant que l'établissement ne l'a pas activé, isolation entre
+//! établissements (HTTP, base locale de labo). Socle 34, lot S1 : l'activation (N-1) est celle de
+//! la direction (`sante.module.gerer`), après l'avis favorable du DPO attesté et un cercle non vide.
 
 use super::*;
 use axum::body::Body;
@@ -69,12 +70,16 @@ fn chemins_de_sante_reconnus() {
         format!("/eleves/{id}/reunions"),
         format!("/eleves/{id}/amenagements"),
         format!("/eleves/{id}/contraintes"),
+        format!("/sante/eleves/{id}/urgence"),
     ] {
         assert!(chemin_de_sante(&p), "{p} doit être gardé");
     }
     for p in [
         "/sante/module",
         "/sante/module/",
+        "/sante/module/etat",
+        "/sante/module/journal-acces",
+        "/sante/majorite/acces",
         "/health",
         "/eleves",
         "/appel/ouvrir",
@@ -133,9 +138,36 @@ async fn module_sante_ferme_par_defaut_active_par_un_administrateur_et_isole() {
     assert_eq!(serde_json::from_str::<Value>(&corps).unwrap(), json!({"actif": false}));
     for jeton in [prof, inf, cast.parent_lea.token.as_str()] {
         let (st, _) = appel(&app, "PUT", "/sante/module", Some(jeton), Some(json!({"actif": true}))).await;
-        assert_eq!(st, StatusCode::FORBIDDEN, "activation réservée aux administrateurs");
+        assert_eq!(st, StatusCode::FORBIDDEN, "activation réservée à la direction (sante.module.gerer)");
     }
     assert!(!state.ent.module_sante_actif(cast.etablissement_id).await.unwrap());
+
+    // S1 : la direction n'active N-1 qu'après l'avis favorable du DPO, attesté par son rôle paramétré, et avec un
+    // cercle de soins non vide.
+    let etab = cast.etablissement_id;
+    let (st, corps) = appel(&app, "PUT", "/sante/module", Some(dir), Some(json!({"actif": true}))).await;
+    assert_eq!(st, StatusCode::CONFLICT, "sans avis du DPO : {corps}");
+    let droit = |action| ent_db::Droit { action, portee: ent_auth::Portee::Etablissement, cibles: vec![] };
+    let role = state.ent.creer_role_for_actor(etab, cast.admin.user_id, "admin", ent_db::RoleSaisie {
+        nom: "DPO santé".into(), description: None, modele: None,
+        droits: vec![droit(ent_auth::Action::SanteModuleAttester)],
+    }).await.expect("rôle DPO");
+    state.ent.attribuer_role_for_actor(etab, cast.admin.user_id, "admin", role.id, cast.comptas[0].user_id, None)
+        .await.expect("attribution");
+    let jour = state.ent.aujourdhui_etablissement(etab).await.unwrap();
+    let avis = json!({"niveau": "n1", "avis": "favorable", "reference": "Avis DPO 2026-14", "avis_le": jour});
+    let (st, _) = appel(&app, "POST", "/sante/module/attestations", Some(dir), Some(avis.clone())).await;
+    assert_eq!(st, StatusCode::FORBIDDEN, "la direction n'atteste pas l'avis du DPO");
+    let (st, corps) =
+        appel(&app, "POST", "/sante/module/attestations", Some(cast.comptas[0].token.as_str()), Some(avis)).await;
+    assert_eq!(st, StatusCode::CREATED, "{corps}");
+    let (st, corps) = appel(&app, "PUT", "/sante/module", Some(dir), Some(json!({"actif": true}))).await;
+    assert_eq!(st, StatusCode::CONFLICT, "cercle vide : {corps}");
+    let membre = json!({"user_id": cast.infirmieres[0].user_id, "fonction": "infirmier", "du": jour});
+    let (st, corps) = appel(&app, "POST", "/sante/module/cercle", Some(dir), Some(membre)).await;
+    assert_eq!(st, StatusCode::CREATED, "{corps}");
+    let (st, corps) = appel(&app, "GET", "/sante/module/etat", Some(dir), None).await;
+    assert_eq!(st, StatusCode::OK, "l'état se lit en N-0 : {corps}");
 
     // Activation par la direction : les routes répondent normalement (plus le refus du module).
     let (st, corps) = appel(&app, "PUT", "/sante/module", Some(dir), Some(json!({"actif": true}))).await;

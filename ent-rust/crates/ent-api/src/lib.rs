@@ -111,6 +111,7 @@ mod eleve_garde;
 mod eleve_protection;
 mod eleve_synthese;
 mod sante;
+mod sante_s1;
 pub mod tenant;
 mod ui;
 

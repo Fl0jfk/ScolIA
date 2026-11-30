@@ -489,12 +489,12 @@ impl Monde {
 
         // Le module santé est fermé par défaut (règle produit : pas de donnée de santé sans
         // hébergement HDS). La matrice, qui éprouve les routes de santé, l'active explicitement
-        // dans chaque établissement ; le refus par défaut a ses propres tests
-        // (`tests_sante_module`, `sante_s2`).
+        // dans chaque établissement (socle 34, lot S1 : N-1 de labo, attestation fictive) ; le refus par défaut a ses
+        // propres tests (`tests_sante_module`, `sante_s2`).
         let act = self
             .appel(
-                "PUT",
-                "/sante/module",
+                "POST",
+                "/labo/sante/niveau",
                 jetons.get(&Acteur::Direction).map(String::as_str),
                 Some(&json!({"actif": true})),
             )

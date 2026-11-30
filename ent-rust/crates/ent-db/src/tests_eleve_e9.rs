@@ -360,7 +360,6 @@ async fn e9b_protocole_signale_l_infirmerie_a_la_vie_scolaire_sans_rien_de_sante
         return;
     };
     let etab = cast.etablissement_id;
-    let (admin, radmin) = user(&cast, Role::Admin);
     ent.activer_module_sante_test(etab).await;
     let e = eleve(&ent, etab, "Protocole").await;
     let jour = ent.jour_etablissement(etab).await.unwrap();
@@ -493,9 +492,7 @@ async fn e9b_protocole_signale_l_infirmerie_a_la_vie_scolaire_sans_rien_de_sante
             .contains(&"protocole"),
         "contrôle positif"
     );
-    ent.definir_module_sante(etab, admin, radmin, false)
-        .await
-        .unwrap();
+    ent.sante_niveau_labo(etab, false).await.unwrap(); // S1 : l'administrateur ne bascule plus le module
     assert!(!vues_par(&ent, &cast, Role::Cpe, e2.id)
         .await
         .unwrap()
@@ -510,9 +507,7 @@ async fn e9b_protocole_signale_l_infirmerie_a_la_vie_scolaire_sans_rien_de_sante
         .unwrap()
         .iter()
         .any(|(c, _)| *c == "protocole"));
-    ent.definir_module_sante(etab, admin, radmin, true)
-        .await
-        .unwrap();
+    ent.sante_niveau_labo(etab, true).await.unwrap(); // S1 : l'administrateur ne bascule plus le module
 }
 
 // ───────────────────────── (c) pastilles R-E9 ─────────────────────────
@@ -1674,11 +1669,10 @@ async fn e9d_l_enseignant_de_l_eleve_voit_les_pastilles_d_organisation_et_pas_le
         assert!(matches!(t.etat, crate::eleve_indicateurs::EtatTuile::Visible), "{}", p.code);
     }
     // Sans module santé, le protocole disparaît aussi pour l'enseignant (M6).
-    let (admin, radmin) = user(&cast, Role::Admin);
-    ent.definir_module_sante(etab, admin, radmin, false).await.unwrap();
+    ent.sante_niveau_labo(etab, false).await.unwrap(); // S1 : l'administrateur ne bascule plus le module
     let v = codes_vus_par(&ent, etab, rprof, prof, harry).await.unwrap();
     assert!(!v.contains(&"protocole"), "{v:?}");
-    ent.definir_module_sante(etab, admin, radmin, true).await.unwrap();
+    ent.sante_niveau_labo(etab, true).await.unwrap(); // S1 : l'administrateur ne bascule plus le module
 
     // Un enseignant sans lien avec l'élève : la fiche n'existe pas pour lui, donc aucune pastille.
     let sans_lien = eleve(&ent, etab, "SansLien").await;

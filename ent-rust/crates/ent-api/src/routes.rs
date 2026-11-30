@@ -949,6 +949,7 @@ pub fn router() -> Router<AppState> {
     let r = r.merge(crate::finances_grilles::routes());
     // Santé et accompagnement (S2-11, module séparé : `sante.rs`).
     let r = r.merge(crate::sante::routes());
+    let r = r.merge(crate::sante_s1::routes());
     // Personnels : agents, engagements, fonctions, annuaire (socle 6, lot P1 : `personnels.rs`).
     let r = r.merge(crate::personnels::routes());
     // Absences des personnels (socle 15, lots A0–A1 : `absences_personnels.rs`).
@@ -977,7 +978,8 @@ pub fn router() -> Router<AppState> {
     let r = r
         .route("/labo/bootstrap", post(labo_bootstrap))
         .route("/auth/register", post(register))
-        .merge(crate::mobile_labo::routes());
+        .merge(crate::mobile_labo::routes())
+        .merge(crate::sante_s1::routes_labo());
     r
 }
 

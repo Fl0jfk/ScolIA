@@ -29,6 +29,17 @@ async fn compter(ent: &PgEnt, etab: Uuid, domaine: &str, action: &str) -> i64 {
     .get::<i64, _>("n")
 }
 
+/// Socle 34 S1 (R-S8) : les lectures de santé sont tracées dans le journal des accès santé, plus dans le journal général.
+async fn compter_sante(ent: &PgEnt, etab: Uuid, categorie: &str) -> i64 {
+    sqlx::query("SELECT count(*) AS n FROM ent_san_acces WHERE etablissement_id = $1 AND categorie = $2")
+        .bind(etab)
+        .bind(categorie)
+        .fetch_one(ent.pool())
+        .await
+        .expect("count santé")
+        .get::<i64, _>("n")
+}
+
 #[test]
 fn map_sqlx_distingue_introuvable_et_panne() {
     use crate::pg_err::map_sqlx;
@@ -161,16 +172,16 @@ async fn consultation_pai_et_fiche_sante_sont_tracees() {
     ent.get_fiche_sante_for_actor(etab, user.id, "infirmerie", eleve.id)
         .await
         .expect("fiche");
-    assert_eq!(compter(&ent, etab, "consultation", "pai").await, 1);
-    assert_eq!(compter(&ent, etab, "consultation", "fiche_sante").await, 1);
+    assert_eq!(compter_sante(&ent, etab, "pai").await, 1);
+    assert_eq!(compter_sante(&ent, etab, "fiche").await, 1);
 
     // Un accès refusé ne laisse pas de trace de consultation.
-    let avant = compter(&ent, etab, "consultation", "pai").await;
+    let avant = compter_sante(&ent, etab, "pai").await;
     let refus = ent
         .get_pai_for_actor(etab, user.id, "inconnu", eleve.id)
         .await;
     assert!(refus.is_err());
-    assert_eq!(compter(&ent, etab, "consultation", "pai").await, avant);
+    assert_eq!(compter_sante(&ent, etab, "pai").await, avant);
 
     // Trace d'un téléchargement / d'un export (appel utilisé par l'API).
     ent.tracer_acces_sensible(

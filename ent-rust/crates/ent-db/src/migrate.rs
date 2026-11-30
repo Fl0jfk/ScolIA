@@ -735,6 +735,10 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // (DINC-05). Elle s'appuie sur 016, 212 et 240 (versées, inchangées, règle 25) ; sa fonction porte son
     // `search_path`. Sous 3808 : `MIGRATION_TAG` inchangé.
     m!("722_inc_in0_correctifs"),
+    // Socle 34 santé, lot S1 (721, plage d'extension 720–721) : niveaux N-0 / N-1 / N-2 et attestations du DPO, journal de
+    // configuration, cercle de soins, journal des accès santé, accès rouverts par l'élève majeur. Règle 38 : en fin de
+    // tableau ; fonctions à `search_path` fixé. `MIGRATION_TAG` inchangé.
+    m!("721_sante_s1_niveaux_cercle"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un

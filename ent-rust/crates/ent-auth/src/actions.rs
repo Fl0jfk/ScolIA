@@ -704,6 +704,18 @@ pub enum Action {
     /// Clôturer l'année du cahier, la rouvrir (motif de 20 caractères au moins, double validation par une seconde personne
     /// de la direction) et décider du sort des archives. Direction seule : l'administrateur technique ne l'a pas par défaut.
     CahierCloturer,
+    /// Socle 34, lot S1 (SAN-100, 113, 324) : voir le niveau, les attestations, le cercle, le journal de configuration et le dossier d'avis du DPO. Direction, infirmerie ; le DPO par un rôle paramétrable.
+    SanteModuleLire,
+    /// ★ Socle 34, lot S1 (SAN-101, 103, 104) : demander, activer ou désactiver un niveau (N-1 après l'avis favorable du DPO ; N-2 refusé sans cabinet HDS). Direction. Remplace `securite.politique` pour la santé (R-S1).
+    SanteModuleGerer,
+    /// Socle 34, lot S1 (SAN-102) : attester l'avis écrit du DPO pour un niveau, ou le révoquer. **Personne par défaut** : l'établissement le confie au compte de son DPO par un rôle paramétrable (D-017).
+    SanteModuleAttester,
+    /// Socle 34, lot S1 (SAN-107, 108, 305, 322) : composer le cercle de soins (infirmier, médecin, remplaçante datée, référent PAI). Direction ; jamais pour soi-même.
+    SanteCercleGerer,
+    /// Socle 34, lot S1 (R-S8, §17.4) : lire le journal des accès santé. L'infirmerie membre du cercle ; le DPO par un rôle paramétrable ; jamais la direction en tant que telle.
+    SanteJournalLire,
+    /// Socle 34, lot S1 (SAN-307) : ouvrir en urgence la fiche minimale d'un élève, avec un motif d'une liste fermée ; tracé et signalé au cercle de soins. Vie scolaire.
+    SanteUrgenceOuvrir,
 }
 
 /// Sur quoi une action s'applique.
@@ -728,7 +740,7 @@ pub enum Portee {
 }
 
 impl Action {
-    pub const TOUTES: [Action; 296] = [
+    pub const TOUTES: [Action; 302] = [
         Action::NotesLire,
         Action::NotesSaisir,
         Action::CompetencesEvaluer,
@@ -1050,6 +1062,13 @@ impl Action {
             // Socle 13, lot D0 (commission sans sanction, alertes CPE).
         Action::DisciplineCommissionGerer,
         Action::DisciplineAlertesLire,
+        // Socle 34, lot S1 (en fin de catalogue : le catalogue historique est repéré par position).
+        Action::SanteModuleLire,
+        Action::SanteModuleGerer,
+        Action::SanteModuleAttester,
+        Action::SanteCercleGerer,
+        Action::SanteJournalLire,
+        Action::SanteUrgenceOuvrir,
     ];
 
     pub fn code(self) -> &'static str {
@@ -1341,6 +1360,12 @@ impl Action {
             Self::CahierAccesInspection => "cahier.acces_inspection",
             Self::CahierExporter => "cahier.exporter",
             Self::CahierCloturer => "cahier.cloturer",
+            Self::SanteModuleLire => "sante.module.lire",
+            Self::SanteModuleGerer => "sante.module.gerer",
+            Self::SanteModuleAttester => "sante.module.attester",
+            Self::SanteCercleGerer => "sante.cercle.gerer",
+            Self::SanteJournalLire => "sante.journal.lire",
+            Self::SanteUrgenceOuvrir => "sante.urgence.ouvrir",
             Self::EquipesGerer => "equipes.gerer",
             Self::SignatureHabiliter => "signature.habiliter",
             Self::StructureGerer => "structure.gerer",
@@ -1645,6 +1670,12 @@ impl Action {
             Self::CahierAccesInspection => "Accorder, prolonger ou révoquer un accès d'inspection au cahier de textes (durée bornée, journalisé)",
             Self::CahierExporter => "Produire un export figé du cahier de textes (litige, inspection) et lire les exports et archives",
             Self::CahierCloturer => "Clôturer l'année du cahier de textes, la rouvrir (motif et double validation) et décider du sort des archives",
+            Self::SanteModuleLire => "Voir le niveau d'activation du module santé, ses attestations, son cercle et son journal de configuration",
+            Self::SanteModuleGerer => "Demander, activer ou désactiver un niveau du module santé",
+            Self::SanteModuleAttester => "Attester l'avis du DPO sur un niveau du module santé",
+            Self::SanteCercleGerer => "Composer le cercle de soins, désigner une remplaçante ou un référent PAI",
+            Self::SanteJournalLire => "Lire le journal des accès aux données de santé",
+            Self::SanteUrgenceOuvrir => "Ouvrir en urgence la fiche minimale d'un élève (motif en un geste, signalé à l'infirmerie)",
             Self::EquipesGerer => "Constituer, modifier et clore les équipes (conseil pédagogique, cellule de veille, équipe éducative) — sans droit sur les élèves",
             Self::SignatureHabiliter => "Habiliter à signer au nom de l'établissement et organiser l'intérim de direction",
             Self::StructureGerer => "Gérer les groupes et leurs classes d'origine (créer, générer, modifier, fermer)",
@@ -1784,7 +1815,14 @@ impl Action {
             | Self::DocsSignerPublier
             | Self::CahierAccesInspection
             | Self::CahierExporter
-            | Self::CahierCloturer => &[Portee::Etablissement],
+            | Self::CahierCloturer
+            | Self::SanteModuleLire
+            | Self::SanteModuleGerer
+            | Self::SanteModuleAttester
+            | Self::SanteCercleGerer
+            | Self::SanteJournalLire
+            | Self::SanteUrgenceOuvrir
+            => &[Portee::Etablissement],
             // Socle 41, lot I2 (R-IT30) : une direction de formation (collège, lycée) lit et valide
             // seulement ses élèves : portée « désignés » (classes de la formation) en plus de l'établissement.
             Self::InternatLire
@@ -2103,6 +2141,7 @@ pub fn modele_par_defaut(role: Role) -> Vec<(Action, Portee)> {
     socle_07_documents(role, &mut d);
     socle_18_formulaires(role, &mut d);
     socle_27_rgpd(role, &mut d);
+    socle_34_sante_s1(role, &mut d);
     socle_10_edt(role, &mut d);
     socle_05_structure(role, &mut d);
     socle_8_notifications(role, &mut d);
@@ -2783,6 +2822,27 @@ fn socle_12_assiduite(role: Role, d: &mut Vec<(Action, Portee)>) {
     // secrétariat et le professeur ne la déclenchent pas (un AED l'obtient par un rôle libre si l'établissement le veut).
     if matches!(role, Role::Admin | Role::Direction | Role::Cpe) {
         d.push(etab(AssiduiteAlerter));
+    }
+}
+
+/// Socle 34 (santé), lot S1 (`34_SANTE.md` §16.1). Bloc de `modele_par_defaut`, isolé pour que les fusions de branches
+/// ne s'y croisent pas (règle 21). La direction gère le module et compose le cercle, sans aucun droit sur le contenu
+/// (R-S1) ; l'infirmerie lit le niveau et le journal des accès (titulaire du cercle, contrôlé par le service) ; la vie
+/// scolaire ouvre la fiche minimale en urgence. **Personne** n'atteste l'avis du DPO par défaut.
+fn socle_34_sante_s1(role: Role, d: &mut Vec<(Action, Portee)>) {
+    use Action::*;
+    let etab = |a: Action| (a, Portee::Etablissement);
+    if role == Role::Direction {
+        d.push(etab(SanteModuleLire));
+        d.push(etab(SanteModuleGerer));
+        d.push(etab(SanteCercleGerer));
+    }
+    if role == Role::Infirmerie {
+        d.push(etab(SanteModuleLire));
+        d.push(etab(SanteJournalLire));
+    }
+    if role == Role::Cpe {
+        d.push(etab(SanteUrgenceOuvrir));
     }
 }
 
@@ -4406,8 +4466,10 @@ mod f1_droits_fins {
         // Les 16 nouveaux suivent le catalogue historique (repéré par position) ; les 2 droits du socle 42 (lot V2a,
         // `voyages.argent` et `voyages.remise`) puis les 2 du socle 20 (lot C8, `cahier.acces_inspection` et
         // `cahier.exporter`) sont ajoutés après eux.
-        // Socle 13, lot D0 : deux droits de la discipline ajoutés en fin de catalogue après eux.
-        let fin = Action::TOUTES.len();
+        // Socle 34, lot S1 : six droits en fin de catalogue ; avant eux, les deux droits du socle 13, lot D0.
+        let n = Action::TOUTES.len() - 6;
+        assert_eq!(Action::TOUTES[n + 5], Action::SanteUrgenceOuvrir);
+        let fin = n;
         assert_eq!(Action::TOUTES[fin - 2], Action::DisciplineCommissionGerer);
         assert_eq!(Action::TOUTES[fin - 1], Action::DisciplineAlertesLire);
         let n = fin - 2;

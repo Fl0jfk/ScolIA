@@ -60,11 +60,14 @@ const SEGMENTS_ELEVE_SANTE: &[&str] = &[
     "dossier-psy",
 ];
 
-/// Ce chemin donne-t-il accès à une donnée de santé ou d'accompagnement ? Seul
-/// `/sante/module` (lecture / réglage de l'activation) en est exclu.
+/// Ce chemin donne-t-il accès à une donnée de santé ou d'accompagnement ? En sont exclus
+/// `/sante/module` et `/sante/module/*` (niveaux, avis du DPO, cercle, journal des accès : socle 34, lot S1) et
+/// `/sante/majorite/*` (accès rouverts par l'élève majeur), qui ne portent aucune donnée de santé et servent en N-0.
 pub fn chemin_de_sante(chemin: &str) -> bool {
     let chemin = chemin.trim_end_matches('/');
-    if chemin == "/sante/module" {
+    if chemin == "/sante/module" || chemin.starts_with("/sante/module/") || chemin == "/sante/majorite"
+        || chemin.starts_with("/sante/majorite/")
+    {
         return false;
     }
     if chemin == "/sante"

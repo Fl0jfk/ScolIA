@@ -808,7 +808,7 @@ fn rp1_c20_professeur_ne_voit_ni_motif_medical_ni_type_de_dispositif() {
         );
         // La section « dispositifs » n'est servie que module santé actif (socle 34 S0, SD-21).
         let m = s
-            .req("PUT", "/sante/module", Some("Direction"), Some(&json!({"actif": true})))
+            .req("POST", "/labo/sante/niveau", Some("Direction"), Some(&json!({"actif": true})))
             .await;
         assert_eq!(m.statut, StatusCode::OK, "activation du module santé : {}", m.texte);
         let dos = s
