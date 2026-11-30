@@ -614,6 +614,21 @@ async fn g5_non_notification_cloture_et_registre_fige() {
             .await,
         Err(EntDbError::SaisieInvalide(_))
     ));
+    // Contre-revue G5, M2 : une mesure consignée ne se modifie ni ne s'efface, même violation ouverte (base).
+    let r = sqlx::query(
+        "UPDATE rgp_violation_mesure SET texte = 'réécrite' WHERE etablissement_id = $1 AND violation_id = $2",
+    )
+    .bind(etab)
+    .bind(id)
+    .execute(ent.pool_verif())
+    .await;
+    assert!(r.is_err(), "mesure en ajout seul (UPDATE)");
+    let r = sqlx::query("DELETE FROM rgp_violation_mesure WHERE etablissement_id = $1 AND violation_id = $2")
+        .bind(etab)
+        .bind(id)
+        .execute(ent.pool_verif())
+        .await;
+    assert!(r.is_err(), "mesure en ajout seul (DELETE)");
     let v = ent
         .violations_clore(
             etab,
@@ -1138,6 +1153,17 @@ async fn g5_personnes_calculees_puis_informees_une_fois() {
         .execute(ent.pool_verif())
         .await;
     assert!(r.is_err(), "information figée en base");
+    // Contre-revue G5, M2 : les personnes concernées d'une information faite sont figées en base (violation ouverte).
+    let r = sqlx::query("DELETE FROM rgp_violation_personne WHERE violation_id = $1")
+        .bind(id)
+        .execute(ent.pool_verif())
+        .await;
+    assert!(r.is_err(), "personnes concernées figées (DELETE)");
+    let r = sqlx::query("UPDATE rgp_violation_personne SET informee_le = NULL WHERE violation_id = $1")
+        .bind(id)
+        .execute(ent.pool_verif())
+        .await;
+    assert!(r.is_err(), "personnes concernées figées (UPDATE)");
 }
 
 /// Un compte désigné doit appartenir à l'établissement (identifiants de personnels, CL27-42).
