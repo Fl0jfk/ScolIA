@@ -6,6 +6,38 @@ Légende des étapes d'un socle (D-021) : C = conception Opus, Pe = passe person
 
 ---
 
+## 2026-11-30 (lundi soir, 18 h 45 Paris) — point du jour
+
+Point court (consigne d'économie du quota : 29 % de la semaine consommés à 16 % de la semaine). La veille de la PR 93 est arrêtée depuis midi ; les fils qui versent suivent eux-mêmes la CI d'ENT.
+
+**Sur ENT.** ENT = **ef817f31** (fusion de la PR 201, 17 h 53 Paris), **CI en cours** (run 885). Toute la pile est versée depuis hier soir : **PR 165 à 201**, par deux PR d'intégration (197 pour 165 à 196, 199 pour la vague 2 de la discipline), puis 198 (actions GitHub sur Node 24), 200 (reliquat de la contre-revue de la 169) et 201 (santé S1).
+- Socle 27 RGPD : G3b + G4 et suites, G5 et complément, G9 (AIPD assistée, rapport annuel).
+- Transverse : deuxième personne fondée sur la personne physique, avec ses écrans et « Mes autres comptes ».
+- Socle 21 évaluations : V3f, V4b, V6, V7, V8, V10, V11, V14, V15, V16.
+- Socle 13 discipline : D0 à D10, D13, D14.
+- Socles 34 santé (S0, S1) et 35 inclusion (IN0), internat I5 et I8, cahier C10, socle 11 parité mobile, faibles n° 2 et faibles de facturation.
+
+Verdicts d'ENT relevés : 875 vert (`b4fc9b82`), 879 vert (`bfdc8086`), **880 rouge** (`da1dc704`, fusion d'ENT dans la branche Node 24) : un test sur 240 de la tranche 11, `tests_messagerie_p3::p3_m2_les_bornes_reelles_du_curseur_forge_sont_celles_de_la_base` (`tests_messagerie_p3.rs:490`). À confirmer sur le run 885 avant tout autre versement.
+
+**Prêt mais pas encore sur ENT** : aucune PR de lot ouverte. Restent ouvertes : 158 (G3a, déjà versé) et 102 (internat I2, brouillon du 18-11).
+
+**En cours** : aucun fil ne code.
+
+**Conçu mais pas codé** : la file écrite sur ent-mc0hoe n'a pas été remise à jour depuis le 26.
+
+**Décisions attendues de Florian**
+- Fermer ou reprendre les PR 158 et 102.
+- Veille de la PR 93 arrêtée à la demande du coordinateur pour le quota : à reprendre si tu le souhaites.
+
+**À fournir par Florian plus tard** : vers le **5 décembre**, la liste exacte pour ScolIA chez Scaleway (F-08) ; **F-09** comptes Apple et Google Play avant mars 2027 ; exports anonymisés F-01 à F-07 au moment de la reprise.
+
+**Ce qui a coincé**
+- CI d'ENT rouge au run 880 sur un test de messagerie (curseur forgé), verdict de la tête actuelle attendu.
+- PR 201 versée par une fusion GitHub (commit de fusion) et non en avance rapide, contrairement à la règle de versement.
+- Quota : cadence divisée par deux.
+
+---
+
 ## 2026-11-29 (dimanche soir, 18 h 45 Paris) — point du jour
 
 **Sur ENT, validé par la CI.** ENT = **06333a59**, CI verte (run 756). **Rien n'a été versé depuis vendredi soir** (27-11, 23 h 58 Paris).
