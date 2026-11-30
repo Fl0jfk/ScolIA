@@ -379,15 +379,16 @@ async fn permissions_famille_eleve_et_personnel() {
         lily.absences_eleve(draco).await,
         Err(ApiError::Interdit(_))
     ));
+    // Socle 11, MB2 (PM-01) : la justification hors de la famille répond comme une absence inexistante (404).
     assert!(matches!(
         lily.justifier_absence(a_draco.id, "Maladie".into()).await,
-        Err(ApiError::Interdit(_))
+        Err(ApiError::Introuvable(_))
     ));
     assert!(matches!(
         narcissa
             .justifier_absence(a_harry.id, "Maladie".into())
             .await,
-        Err(ApiError::Interdit(_))
+        Err(ApiError::Introuvable(_))
     ));
     assert!(matches!(
         lily.resume_enfant(draco).await,
