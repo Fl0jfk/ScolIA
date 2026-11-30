@@ -58,3 +58,15 @@ Une règle de vigilance est **déterministe et lisible** (« 3 punitions en 15 j
 3. Export nominatif (DIS-263) : l'extraction pour le droit d'accès existe (D7), l'export « liste de punitions » non.
 4. Indicateurs par niveau ou classe, enquêtes officielles (SIVIS), interface avec le système « Faits établissement » du ministère (Q-DS12).
 5. Conservation et purge des alertes et des suivis d'élève (à écrire avec le registre).
+
+## Contre-revue (2026-11-30)
+
+Contre-revue indépendante de D8, D9, D10 et D13 : `/mnt/project-files/revues/13_D8_D13_DISCIPLINE_CONTRE_REVUE.md`.
+
+| Constat | Gravité | Sort |
+|---|---|---|
+| M4 — secret statistique contournable : les totaux du bilan au CA ignoraient le nombre d'élèves (cinq punitions d'un seul élève, masquées aux indicateurs, s'affichaient au bilan) ; une case masquée seule dans une série se retrouvait par différence avec le total | moyen | **corrigé** : totaux sous la règle « compte **ou** élèves distincts de 1 à 4 » ; secret secondaire (la plus petite case affichée, ou le total, est masquée quand une seule case l'est) ; test unitaire `secret_secondaire` et `d10_pilotage_sans_nom_et_faits_etablissement` renforcé |
+| F6 — la synthèse du conseil comptait les exclusions de cours et retenues de punitions purgées | faible | **corrigé** (`purge_le IS NULL`) |
+| F7 — le registre anonymisé donne la date exacte, la catégorie et la durée : réidentifiable par qui connaît l'établissement (question DPO déjà posée au §32.9 : le mois plutôt que la date) | faible | noté, décision DPO |
+| F9 — la liste des signalements externes montre à l'administrateur l'identifiant d'une situation sensible visée (sans contenu) | faible | noté |
+| Résiduel M4 — le secret secondaire est appliqué série par série ; un recoupement entre séries (mois, lieux, gravités d'une même période) reste théoriquement possible | — | défaut prudent conservé ; à revoir avec le DPO avant les indicateurs par niveau |

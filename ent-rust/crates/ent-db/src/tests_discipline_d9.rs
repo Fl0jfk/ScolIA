@@ -279,6 +279,30 @@ async fn d9_harcelement_de_bout_en_bout() {
         .id;
     assert!(refuse(ent.discipline_situation_lier_suite_for_actor(etab, cpe.0, cpe.1, sit, LienSituation::Incident, inc, lea)
         .await), "Léa n'est pas auteur");
+    // Contre-revue D9 (M2) : un incident où Tom n'est que témoin n'est pas une suite contre lui.
+    let inc_temoin = ent
+        .discipline_declarer_incident_for_actor(cpe.0, cpe.1, DeclarerIncidentD1 {
+            etablissement_id: etab,
+            survenu_le: Utc::now() - Duration::hours(3),
+            precision: Precision::Heure,
+            lieu_type: LieuType::Cour,
+            lieu_texte: None,
+            seance_ref: None,
+            faits_internes: "Bousculade dans la cour, plusieurs élèves présents.".into(),
+            mesures_immediates: None,
+            gravite: Gravite::Ordinaire,
+            categories: vec![],
+            personnes: vec![PersonneDeclaree {
+                eleve_id: Some(tom), personne_id: None, externe: None, role: RoleImplique::Temoin,
+                anonymat_motif: None,
+            }],
+            origine: Origine::Ecran,
+        })
+        .await
+        .expect("incident témoin")
+        .id;
+    assert!(refuse(ent.discipline_situation_lier_suite_for_actor(etab, cpe.0, cpe.1, sit, LienSituation::Incident,
+        inc_temoin, tom).await), "Tom n'y est que témoin : la suite reste due");
     let d = ent.discipline_situation_lier_suite_for_actor(etab, cpe.0, cpe.1, sit, LienSituation::Incident, inc, tom)
         .await
         .unwrap();
@@ -346,6 +370,28 @@ async fn d9_situation_sensible_et_non_information() {
     assert!(interdit(ent.discipline_situation_for_actor(etab, admin.0, admin.1, sit).await));
     assert!(ent.discipline_situations_for_actor(etab, admin.0, admin.1, false).await.unwrap().is_empty());
     ent.discipline_situation_for_actor(etab, cpe.0, cpe.1, sit).await.expect("référente");
+
+    // Contre-revue D9 (M1) : un signalement de violence sexiste ou sexuelle ne s'ouvre pas en situation ordinaire
+    // par un compte qui gère sans le profil direction, ni ne se classe non fondé par lui ; ouvert par la direction
+    // sous une autre nature, il reste sensible.
+    let parent_u = cast.parent_lea.user_id;
+    ent.discipline_signaler_for_actor(etab, parent_u, "parent", Signaler {
+        nature: NatureSituation::ViolenceSexisteSexuelle, cadre: CadreSignalement::Etablissement,
+        recit: "Ma fille a subi des gestes déplacés dans le vestiaire.".into(), eleve_id: Some(lea), anonyme: false,
+        temoin: false,
+    }).await.expect("signalement sensible");
+    let vss = ent.discipline_signalements_for_actor(etab, dir.0, dir.1, false).await.unwrap()
+        .into_iter().find(|s| s.recit.contains("vestiaire")).expect("dans la file de la direction").id;
+    let depuis = OuvrirSituation {
+        signalement_id: Some(vss), source: SourceSignalement::Autre, nature: NatureSituation::Harcelement,
+        protocole_phare: true, referents: vec![cpe.0], cibles: vec![lea], auteurs: vec![tom], temoins: vec![],
+    };
+    assert!(interdit(ent.discipline_ouvrir_situation_for_actor(etab, admin.0, admin.1, depuis.clone()).await),
+            "nature maquillée par l'administrateur");
+    assert!(interdit(ent.discipline_signalement_non_fonde_for_actor(etab, admin.0, admin.1, vss, "Rien.").await));
+    let d2 = ent.discipline_ouvrir_situation_for_actor(etab, dir.0, dir.1, depuis).await.unwrap();
+    assert!(d2.situation.sensible, "le signalement sensible fait la situation sensible");
+    assert!(interdit(ent.discipline_situation_for_actor(etab, admin.0, admin.1, d2.situation.id).await));
 
     // CD-54 : non-information de la famille, décision motivée de la direction ; l'information est ensuite refusée.
     assert!(interdit(ent.discipline_famille_non_informee_for_actor(etab, cpe.0, cpe.1, sit, "Demande de l'élève.").await));

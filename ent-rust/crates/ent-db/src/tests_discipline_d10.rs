@@ -258,7 +258,9 @@ async fn d10_pilotage_sans_nom_et_faits_etablissement() {
         punir(&ent, etab, cpe.0, carnet, lea).await;
     }
     let b = ent.discipline_bilan_ca_for_actor(etab, dir.0, dir.1, None).await.unwrap();
-    assert_eq!(b.punitions, Some(5));
+    // Contre-revue D10 (M4) : cinq punitions, toutes d'un seul élève, restent masquées au bilan comme aux indicateurs
+    // (le total ne dit pas ce que la case cache).
+    assert_eq!(b.punitions, None, "cinq punitions d'un seul élève : total masqué");
     let ind = ent.discipline_indicateurs_for_actor(etab, admin.0, admin.1, jour - Duration::days(30), jour)
         .await
         .unwrap();

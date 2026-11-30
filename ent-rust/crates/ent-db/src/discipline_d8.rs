@@ -1058,7 +1058,9 @@ impl PgEnt {
         let s = lire_suivi(&mut tx, etab, suivi_id, false).await?;
         let gere = self.d8_suivi_acces(etab, acteur, role, &mut tx, &s).await?;
         let r = Role::parse(role);
-        let direction = matches!(r, Some(Role::Direction | Role::Admin));
+        // Contre-revue D8 (M3) : le texte confidentiel de la CPE ne se lit que par la **direction**, sur motif tracé
+        // (§13.1, R-DS22) ; l'administrateur qui gère les suivis lit comme l'équipe.
+        let direction = matches!(r, Some(Role::Direction));
         if motif_lecture.is_some() && !direction {
             return Err(interdit());
         }

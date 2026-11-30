@@ -556,7 +556,10 @@ async fn suite_de_l_eleve(conn: &mut PgConnection, etab: Uuid, nature: LienSitua
     -> Result<(), EntDbError> {
     let sql = match nature {
         LienSituation::Incident => {
-            "SELECT count(*) FROM ent_dis_implique WHERE etablissement_id = $1 AND incident_id = $2 AND eleve_id = $3"
+            // Contre-revue D9 (M2) : la suite due contre un auteur (R-DS36) est un incident où il est **auteur
+            // présumé** (rôle en cours), jamais un incident où il n'est que témoin ou victime.
+            "SELECT count(*) FROM ent_dis_implique WHERE etablissement_id = $1 AND incident_id = $2 AND eleve_id = $3
+                AND role = 'auteur_presume' AND fin_le IS NULL"
         }
         LienSituation::Procedure => {
             "SELECT count(*) FROM ent_dis_procedure WHERE etablissement_id = $1 AND id = $2 AND eleve_id = $3"
@@ -728,6 +731,19 @@ impl PgEnt {
         self.d9_exiger_gestion(etab, acteur, role).await?;
         let motif = texte(motif, bornes::MOTIF)?;
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
+        // Contre-revue D9 (M1) : un signalement sensible (CD-58), que la file ne montre qu'au profil direction, ne se
+        // classe « non fondé » que par lui.
+        let nature: Option<String> =
+            sqlx::query_scalar("SELECT nature FROM ent_dis_signalement WHERE etablissement_id = $1 AND id = $2 FOR UPDATE")
+                .bind(etab)
+                .bind(id)
+                .fetch_optional(&mut *tx)
+                .await
+                .map_err(db)?;
+        let nature = nature.ok_or_else(introuvable)?;
+        if NatureSituation::parse(&nature).is_none_or(|n| n.sensible()) {
+            exiger_profil_direction(role)?;
+        }
         let n = sqlx::query(
             "UPDATE ent_dis_signalement SET etat = 'non_fonde', traite_le = now(), traite_par = $3, traite_motif = $4
               WHERE etablissement_id = $1 AND id = $2 AND etat = 'recu'",
@@ -767,9 +783,12 @@ impl PgEnt {
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
         let jour = aujourdhui(&mut tx, etab).await?;
         let mut source = cmd.source;
+        // Contre-revue D9 (M1) : une situation ouverte depuis un signalement sensible (CD-58) reste sensible, quelle
+        // que soit la nature saisie à l'ouverture ; seul le profil direction l'ouvre.
+        let mut sensible = cmd.nature.sensible();
         if let Some(sig) = cmd.signalement_id {
-            let (etat, src): (String, String) = sqlx::query_as(
-                "SELECT etat, source FROM ent_dis_signalement WHERE etablissement_id = $1 AND id = $2 FOR UPDATE",
+            let (etat, src, nature_sig): (String, String, String) = sqlx::query_as(
+                "SELECT etat, source, nature FROM ent_dis_signalement WHERE etablissement_id = $1 AND id = $2 FOR UPDATE",
             )
             .bind(etab)
             .bind(sig)
@@ -781,6 +800,10 @@ impl PgEnt {
                 return Err(refus9(Refus::SignalementDejaTraite));
             }
             source = SourceSignalement::parse(&src).unwrap_or(source);
+            if NatureSituation::parse(&nature_sig).is_none_or(|n| n.sensible()) {
+                exiger_profil_direction(role)?;
+                sensible = true;
+            }
         }
         let numero = numero(&mut tx, etab, annee_scolaire(jour), "SIT").await?;
         let id = Uuid::new_v4();
@@ -796,7 +819,7 @@ impl PgEnt {
         .bind(source.code())
         .bind(cmd.nature.code())
         .bind(if cmd.protocole_phare { "phare" } else { "etablissement" })
-        .bind(cmd.nature.sensible())
+        .bind(sensible)
         .bind(acteur)
         .execute(&mut *tx)
         .await

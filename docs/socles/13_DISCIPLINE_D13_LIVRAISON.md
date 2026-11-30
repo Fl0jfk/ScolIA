@@ -62,3 +62,12 @@ Deux besoins proches. Une sanction **prononcée hors de ScolIA** (année de doub
 2. Anciennes **alertes CPE** (`ent_alerte_cpe`, encore servies par les anciennes routes) et ancienne **commission** (reprise par D8) : non reprises ici.
 3. Import d'un historique **Charlemagne** ou d'un autre logiciel : en attente du format d'export.
 4. Retrait des anciennes tables et routes (D14, migration 2279, destructive : décision à prendre).
+
+## Contre-revue (2026-11-30)
+
+Contre-revue indépendante de D8, D9, D10 et D13 : `/mnt/project-files/revues/13_D8_D13_DISCIPLINE_CONTRE_REVUE.md`.
+
+| Constat | Gravité | Sort |
+|---|---|---|
+| E1 — une ancienne sanction **déjà effaçable** (échéance R511-13 IV passée, jamais effacée par l'ancienne génération) était reprise **vivante** (`notifiee`, `efface_le` nul) avec la raison `deja_effacable`, contre la livraison (« non reprise, signalée ») : elle réapparaissait dans le dossier, la vue famille, la synthèse du conseil et l'échelle des sursis jusqu'au passage de la tâche d'effacement ; sa procédure partait « à requalifier » | élevé | **corrigé** : la sanction est notée `ignoree` (`deja_effacable`), sans aucune ligne nouvelle ; sa procédure suit le même sort ; test dans `d13_reprise_idempotente_et_requalification` |
+| F10 — la reprise lit les anciennes tables que D14 retire | faible | noté : sur toute base réelle, la reprise (et le traitement de sa file) doit précéder le versement de la migration de D14 |

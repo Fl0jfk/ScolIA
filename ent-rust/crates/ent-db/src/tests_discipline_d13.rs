@@ -173,6 +173,24 @@ async fn d13_reprise_idempotente_et_requalification() {
             .bind(id).bind(etab).bind(tom).bind(statut).bind(j30).bind(cast.direction.user_id).bind(sanction)
             .execute(pv).await.unwrap();
     }
+    // Contre-revue D13 (E1) : un avertissement de plus d'un an, jamais effacé par l'ancienne génération, est effacé
+    // en droit ; ni lui ni sa procédure ne sont repris vivants.
+    let (s_vieux, pr_vieille, t_avert) = (Uuid::new_v4(), Uuid::new_v4(), Uuid::new_v4());
+    let j400 = jour - Duration::days(400);
+    sqlx::query("INSERT INTO ent_sanction_type (id, etablissement_id, code, libelle, actif, created_at, categorie)
+                 VALUES ($1, $2, 'avertissement_d13', 'avertissement_d13', true, now(), 'avertissement')")
+        .bind(t_avert).bind(etab).execute(pv).await.unwrap();
+    sqlx::query("INSERT INTO ent_sanction (id, etablissement_id, eleve_id, type_id, jour, statut, created_by_user_id,
+                                           created_at)
+                 VALUES ($1, $2, $3, $4, $5, 'active', $6, now())")
+        .bind(s_vieux).bind(etab).bind(tom).bind(t_avert).bind(j400).bind(cast.direction.user_id)
+        .execute(pv).await.unwrap();
+    sqlx::query("INSERT INTO ent_procedure_disciplinaire (id, etablissement_id, eleve_id, instance, statut, faits,
+                                                          engagee_le, engagee_par_user_id, delai_convocation_jours,
+                                                          sanction_id, created_at)
+                 VALUES ($1, $2, $3, 'chef_etablissement', 'close', 'Faits anciens.', $4, $5, 5, $6, now())")
+        .bind(pr_vieille).bind(etab).bind(tom).bind(j400).bind(cast.direction.user_id).bind(s_vieux)
+        .execute(pv).await.unwrap();
     let anciennes = compter(&ent, "SELECT count(*) FROM ent_sanction WHERE etablissement_id = $1 AND statut = 'active'",
                             etab).await;
 
@@ -200,6 +218,15 @@ async fn d13_reprise_idempotente_et_requalification() {
     assert_eq!(raison(s_effacee).as_deref(), Some("effacee_avant_echeance"));
     assert_eq!(raison(pr_close).as_deref(), Some("procedure_sans_sanction"));
     assert!(raison(s_blame).is_none());
+    // E1 : l'avertissement effaçable n'est pas repris (aucune nouvelle sanction), sa procédure non plus.
+    assert_eq!(raison(s_vieux).as_deref(), Some("deja_effacable"));
+    assert_eq!(raison(pr_vieille).as_deref(), Some("deja_effacable"));
+    for id in [s_vieux, pr_vieille] {
+        let (statut, nouvel): (String, Option<Uuid>) = sqlx::query_as(
+            "SELECT statut, nouvel_id FROM ent_dis_reprise_correspondance WHERE etablissement_id = $1 AND ancien_id = $2")
+            .bind(etab).bind(id).fetch_one(pv).await.unwrap();
+        assert_eq!((statut.as_str(), nouvel), ("ignoree", None), "effacée en droit : non reprise");
+    }
 
     // L'incident est clos, l'élève auteur présumé ; les punitions gardent l'ancien motif en interne.
     let n_inc = nouveau(&ent, "ent_incident", inc).await;

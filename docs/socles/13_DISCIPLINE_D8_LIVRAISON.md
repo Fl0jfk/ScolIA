@@ -55,3 +55,13 @@ Le suivi éducatif, les mesures éducatives et la commission éducative sont le 
 3. Fusion de deux élèves ayant chacun un suivi ouvert : l'unicité refusera la fusion ; arbitrage manuel à prévoir.
 4. Textes du suivi en clair (comme les auditions de D5) ; scellement à décider avec le registre des champs chiffrés.
 5. Écrans Leptos, PDF du socle 7, notifications du socle 8 : comme D1 à D7.
+
+## Contre-revue (2026-11-30)
+
+Contre-revue indépendante de D8, D9, D10 et D13 : `/mnt/project-files/revues/13_D8_D13_DISCIPLINE_CONTRE_REVUE.md`.
+
+| Constat | Gravité | Sort |
+|---|---|---|
+| M3 — l'administrateur était lu comme la direction dans `discipline_suivi_for_actor` : avec un motif, il lisait le texte confidentiel de la CPE (§13.1, R-DS22 : la direction seule) | moyen | **corrigé** : seul le profil direction lit sur motif ; l'administrateur lit comme l'équipe ; test dans `d8_suivi_educatif` |
+| F5 — deux requalifications simultanées de dossiers d'une même ancienne commission peuvent créer deux séances « reprise » | faible | noté (geste rare de la direction, sans perte : chaque dossier n'est requalifié qu'une fois, index `repris_uq`) |
+| F10 — la requalification lit `ent_vs_commission*`, que D14 retire | faible | noté : la requalification doit être faite (ou abandonnée) avant le versement de D14 sur une base réelle |
