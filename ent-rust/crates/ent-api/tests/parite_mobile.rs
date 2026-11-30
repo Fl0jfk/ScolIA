@@ -449,7 +449,8 @@ impl<'a> Banc<'a> {
                 "5A",
                 "4B",
             ),
-            Acteur::ParentSansDrapeaux => (o.eleve_ginny, o.eleve, None, s(o.fil), "4B", "5A"),
+            // Contre-revue F1 : 5A est la classe de Ron, fils de Molly ; 6A n'a aucun Weasley (seed.rs, ELEVES_SEED).
+            Acteur::ParentSansDrapeaux => (o.eleve_ginny, o.eleve, None, s(o.fil), "4B", "6A"),
             _ => (
                 o.eleve,
                 o.eleve_autre,
@@ -637,8 +638,26 @@ fn sessions_conformes(web: &Value, appli: &Value) -> bool {
             .filter_map(|s| s["id"].as_str().map(String::from))
             .collect()
     };
+    // Contre-revue F2 : chaque session a le même corps des deux côtés, hors `courante` et des instants que chaque
+    // requête touche (`last_seen_at`, `expires_at`).
+    let stable = |v: &Value| -> BTreeMap<String, Value> {
+        v.as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|s| {
+                let id = s["id"].as_str()?.to_string();
+                let mut s = sans_trace(s);
+                if let Some(o) = s.as_object_mut() {
+                    for k in ["courante", "last_seen_at", "expires_at"] {
+                        o.remove(k);
+                    }
+                }
+                Some((id, s))
+            })
+            .collect()
+    };
     let (cw, ca) = (courante(web), courante(appli));
-    ids(web) == ids(appli) && cw.len() == 1 && ca.len() == 1 && cw != ca
+    ids(web) == ids(appli) && stable(web) == stable(appli) && cw.len() == 1 && ca.len() == 1 && cw != ca
 }
 
 macro_rules! monde_ou_skip {
@@ -692,7 +711,12 @@ fn lectures_meme_reponse_au_web_et_dans_l_appli_pour_douze_personas() {
                         if !egal {
                             ecarts.push(format!("{cell} : corps différent entre web et appli"));
                         }
-                        if !appli.est_vide() {
+                        // Contre-revue M4 : seules les réponses qui visent un objet comptent (`/auth/me` et
+                        // `/auth/sessions` ne sont jamais vides et ne prouvent rien).
+                        let vise_un_objet = ["{eleve}", "{fil}", "{appel}", "{cours}", "{classe}"]
+                            .iter()
+                            .any(|m| l.chemin.contains(m));
+                        if vise_un_objet && !appli.est_vide() {
                             *contenu.entry(a).or_default() += 1;
                         }
                     } else if code(&appli).is_empty() {
@@ -707,12 +731,38 @@ fn lectures_meme_reponse_au_web_et_dans_l_appli_pour_douze_personas() {
                         if par_objet && !appli.est_refus() {
                             ecarts.push(format!("{cell} : {} au lieu d'un refus (objet d'une autre famille)", appli.statut));
                         }
-                        // Constat PM-03 : un élève lit le cahier de textes d'une autre classe (au web comme dans
-                        // l'appli). Laissé visible ici, à trancher par le socle 20.
-                        let pm03 = a == Acteur::Eleve && l.chemin == "/cahier-texte?classe={classe}";
-                        if !par_objet && !pm03 && appli.statut.is_success() && !appli.est_vide() {
+                        // Ancien constat PM-03, levé par la vérification du code (`list_cahier_texte_for_actor`) :
+                        // pour un élève, le paramètre `classe` est ignoré et seule **sa** classe (4B pour Harry) est
+                        // servie. Ce n'est donc pas une fuite ; le banc l'exige entrée par entrée, au web et dans
+                        // l'appli, au lieu de tolérer la cellule.
+                        let cahier_eleve = a == Acteur::Eleve && l.chemin == "/cahier-texte?classe={classe}";
+                        if cahier_eleve {
+                            for r in [&web, &appli] {
+                                let autres = r
+                                    .json
+                                    .as_array()
+                                    .into_iter()
+                                    .flatten()
+                                    .filter(|e| e["classe"] != "4B")
+                                    .count();
+                                if autres > 0 {
+                                    ecarts.push(format!("{cell} : {autres} entrée(s) du cahier d'une autre classe servie(s)"));
+                                }
+                            }
+                        } else if !par_objet && appli.statut.is_success() && !appli.est_vide() {
                             ecarts.push(format!("{cell} : classe d'une autre famille servie"));
                         }
+                    }
+                    // Contre-revue M2 : routes du personnel, une famille n'y lit rien, même sur sa cible liée (refus
+                    // vérifiés dans le code : list_annonces_for_actor, banc MB2 pour /eva/*, droits_appel pour l'appel).
+                    const PERSONNEL_SEUL: &[&str] = &[
+                        "/annonces",
+                        "/appels/{appel}",
+                        "/eva/cours/{cours}/periodes",
+                        "/eva/grille?cours_id={cours}&periode_id={eva_periode}",
+                    ];
+                    if a.est_famille() && *v == Visee::Liee && PERSONNEL_SEUL.contains(&l.chemin) && !appli.est_refus() {
+                        ecarts.push(format!("{cell} : {} au lieu d'un refus (route du personnel)", appli.statut));
                     }
                     if *v == Visee::AutreEtab && appli.statut.is_success() && !appli.est_vide() {
                         ecarts.push(format!("{cell} : objet de l'autre établissement servi ({})", appli.statut));
@@ -747,7 +797,7 @@ fn lectures_meme_reponse_au_web_et_dans_l_appli_pour_douze_personas() {
         }
         for a in Acteur::TOUS {
             if contenu.get(&a).copied().unwrap_or(0) < 2 {
-                ecarts.push(format!("{a:?} : moins de deux réponses non vides, le banc ne prouve rien pour lui"));
+                ecarts.push(format!("{a:?} : moins de deux réponses non vides sur un objet, le banc ne prouve rien pour lui"));
             }
         }
         assert!(ecarts.is_empty(), "parité ou cloisonnement rompus ({} écarts) :\n  {}", ecarts.len(), ecarts.join("\n  "));
@@ -819,6 +869,26 @@ fn droits_du_lien_appliques_a_l_identique() {
                     "{a:?} GET {chemin} : refus sans enveloppe codée : {}",
                     appli.texte
                 ));
+            }
+        }
+        // Contre-revue M3 : le résumé filtre selon le lien (routes.rs, famille_resume_enfant) : Molly sur Ginny (ni
+        // notes ni vie scolaire), Narcissa sur Draco (ni justification ni vie scolaire).
+        let vides: [(Acteur, Uuid, &[&str]); 2] = [
+            (Acteur::ParentSansDrapeaux, o.eleve_ginny, &["notes", "carnet_a_signer"]),
+            (Acteur::ParentAutreFoyer, o.eleve_autre, &["carnet_a_signer", "absences_a_justifier"]),
+        ];
+        for (a, eleve, cles) in vides {
+            let chemin = format!("/famille/enfants/{eleve}/resume");
+            for r in [b.lire_web(a, &chemin).await, b.lire_appli(a, &chemin).await] {
+                if !r.est_succes() {
+                    ecarts.push(format!("{a:?} GET {chemin} : {}", r.statut));
+                    continue;
+                }
+                for cle in cles {
+                    if r.json[*cle].as_array().is_none_or(|l| !l.is_empty()) {
+                        ecarts.push(format!("{a:?} GET {chemin} : « {cle} » servi alors que le lien ne le permet pas"));
+                    }
+                }
             }
         }
         assert!(
@@ -922,14 +992,18 @@ fn ecritures_refusees_a_l_identique_sans_trace_ni_oracle() {
             ajouter("POST /appels/{id}/clore", a, "POST", format!("/appels/{appel_b}/clore"), None, Some(format!("/appels/{x}/clore")), "appel d'un autre établissement");
         }
 
-        // Justification. Constat PM-01 : dans le même établissement, 403 pour l'objet d'une autre famille, 404 pour un
-        // inexistant ; la comparaison à l'inexistant n'est exigée que pour l'autre établissement.
+        // Justification. Constat PM-01, corrigé (service, `justifier_absence_for_actor`) : l'absence de l'enfant d'une
+        // autre famille ou d'un camarade répond comme un identifiant inexistant, exigé ici ; le refus sur son propre
+        // enfant (lien sans droit de justifier) ou sa propre absence (élève mineur) reste un 403.
         let motif = json!({"motif_justif": "Rendez-vous médical"});
+        let abs_x = Some(format!("/absences/{x}/justifier"));
         for a in [Acteur::ParentAutreFoyer, Acteur::ParentSansDrapeaux] {
-            ajouter("POST /absences/{id}/justifier", a, "POST", format!("/absences/{abs}/justifier"), Some(motif.clone()), None, "absence de l'enfant d'une autre famille");
+            ajouter("POST /absences/{id}/justifier", a, "POST", format!("/absences/{abs}/justifier"), Some(motif.clone()), abs_x.clone(), "absence de l'enfant d'une autre famille");
         }
         ajouter("POST /absences/{id}/justifier", Acteur::ParentAutreFoyer, "POST", format!("/absences/{abs_autre}/justifier"), Some(motif.clone()), None, "parent sans droit de justifier (Narcissa sur Draco)");
-        ajouter("POST /absences/{id}/justifier", Acteur::Eleve, "POST", format!("/absences/{abs_autre}/justifier"), Some(motif.clone()), None, "élève sur l'absence d'un camarade");
+        ajouter("POST /absences/{id}/justifier", Acteur::Eleve, "POST", format!("/absences/{abs_autre}/justifier"), Some(motif.clone()), abs_x.clone(), "élève sur l'absence d'un camarade");
+        // Contre-revue M3 : seul l'élève majeur justifie ; Harry (né en 2012) est mineur, même sur sa propre absence.
+        ajouter("POST /absences/{id}/justifier", Acteur::Eleve, "POST", format!("/absences/{abs}/justifier"), Some(motif.clone()), None, "élève mineur sur sa propre absence (seul l'élève majeur justifie)");
         for a in Acteur::TOUS {
             ajouter("POST /absences/{id}/justifier", a, "POST", format!("/absences/{abs_b}/justifier"), Some(motif.clone()), Some(format!("/absences/{x}/justifier")), "absence d'un autre établissement");
         }
@@ -1064,7 +1138,8 @@ fn ecritures_refusees_a_l_identique_sans_trace_ni_oracle() {
         let r = b
             .ecrire_appli(prof, "POST", "/appels", Some(&json!({"creneau_id": creneau, "jour": jour})))
             .await;
-        if r.est_refus() {
+        // Contre-revue F7 : témoin réussi ou conflit (appel déjà ouvert), rien d'autre.
+        if !(r.est_succes() || r.statut == StatusCode::CONFLICT) {
             ecarts.push(format!("témoin POST /appels (professeur) : {} {}", r.statut, r.texte));
         }
         let mort = m.appel("GET", "/auth/me", Some(&jeton_tiers), None).await;
