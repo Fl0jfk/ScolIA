@@ -508,6 +508,8 @@ impl PgEnt {
         self.exiger_action_etab(etab, acteur, role, Action::DroitsRemettre)
             .await?;
         let mut tx = TenantTx::begin(self.pool(), etab).await?;
+        // Contre-revue des lots 3 à 5, M1 : pas de remise d'une demande close ou refusée, ni sans identité établie.
+        exiger_remettable(&mut tx, etab, demande).await?;
         let (vue, _contenu, _dem) = self
             .contenu_a_remettre(&mut tx, etab, demande, extrait)
             .await?;
@@ -593,169 +595,195 @@ impl PgEnt {
         .await?;
         let jours = self.droits_reglage_extrait_jours(etab).await?;
         let mut tx = TenantTx::begin(self.pool(), etab).await?;
+        // Contre-revue des lots 3 à 5, M1 : pas de remise d'une demande close ou refusée, ni sans identité établie.
+        exiger_remettable(&mut tx, etab, demande).await?;
         let (vue, contenu, demandeur) = self
             .contenu_a_remettre(&mut tx, etab, demande, extrait)
             .await?;
+        // Contre-revue des lots 3 à 5, M2 : deux remises concurrentes du même extrait se suivent (verrou de l'extrait
+        // avant `deja_remis`) ; la seconde voit la première et ne dépose rien.
+        sqlx::query("SELECT 1 FROM rgp_extrait WHERE etablissement_id = $1 AND id = $2 FOR UPDATE")
+            .bind(etab)
+            .bind(extrait)
+            .execute(&mut *tx)
+            .await
+            .map_err(db)?;
         deja_remis(&mut tx, etab, extrait).await?;
-        let r = sqlx::query(
-            "SELECT annee, numero FROM rgp_demande WHERE etablissement_id = $1 AND id = $2",
-        )
-        .bind(etab)
-        .bind(demande)
-        .fetch_one(&mut *tx)
-        .await
-        .map_err(db)?;
-        let reference = crate::droits_demandes::reference_de(r.get("annee"), r.get("numero"));
-        let destinataire = match mode {
-            ModeRemise::EnLigne => {
-                let c = demandeur.ok_or(EntDbError::Refus(
-                    RefusMetier::Conflit,
-                    "le demandeur n'a pas de compte : remise en main propre",
-                ))?;
-                let membre: bool = sqlx::query_scalar(
-                    "SELECT EXISTS (SELECT 1 FROM ent_membership WHERE etablissement_id = $1 AND user_id = $2)",
-                )
-                .bind(etab)
-                .bind(c)
-                .fetch_one(&mut *tx)
-                .await
-                .map_err(db)?;
-                if !membre {
-                    return Err(EntDbError::Refus(
+        // Les objets scellés sont déposés avant la validation de la transaction : en cas d'échec, ceux qui ont été
+        // déposés sont supprimés (sans ligne `rgp_extrait_fichier`, la purge ne les verrait jamais).
+        let mut posees: Vec<String> = Vec::new();
+        let posees_ref = &mut posees;
+        let resultat: Result<RemiseFaite, EntDbError> = async move {
+            let r = sqlx::query(
+                "SELECT annee, numero FROM rgp_demande WHERE etablissement_id = $1 AND id = $2",
+            )
+            .bind(etab)
+            .bind(demande)
+            .fetch_one(&mut *tx)
+            .await
+            .map_err(db)?;
+            let reference = crate::droits_demandes::reference_de(r.get("annee"), r.get("numero"));
+            let destinataire = match mode {
+                ModeRemise::EnLigne => {
+                    let c = demandeur.ok_or(EntDbError::Refus(
                         RefusMetier::Conflit,
-                        "le demandeur n'a pas de compte dans cet établissement : remise en main propre",
-                    ));
-                }
-                Some(c)
-            }
-            ModeRemise::MainPropre => None,
-        };
-        let rendus = fichiers_de(&contenu, &reference, vue.version, maintenant);
-        let remise_id = Uuid::new_v4();
-        let mut fichiers = Vec::new();
-        let mut pdf = None;
-        match mode {
-            ModeRemise::EnLigne => {
-                let boite = self.secrets()?.derive(USAGE_SCELLE);
-                let dispo = maintenant + Duration::days(i64::from(jours));
-                for f in &rendus {
-                    let aad = aad_fichier(etab, extrait, vue.version, &f.nom);
-                    let scelle = boite
-                        .seal(&base64_encoder(&f.octets), &aad)
-                        .map_err(|_| infra())?;
-                    let id = Uuid::new_v4();
-                    let cle = ent_object::ObjectStore::key_for(etab, "rgpd-extraits", id, "bin");
-                    self.objet_put(&cle, scelle.as_bytes()).await?;
-                    sqlx::query(
-                        "INSERT INTO rgp_extrait_fichier
-                            (id, etablissement_id, extrait_id, nom, type, cle_objet, octets, empreinte,
-                             empreinte_scelle, disponible_jusqu_le)
-                         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
+                        "le demandeur n'a pas de compte : remise en main propre",
+                    ))?;
+                    let membre: bool = sqlx::query_scalar(
+                        "SELECT EXISTS (SELECT 1 FROM ent_membership WHERE etablissement_id = $1 AND user_id = $2)",
                     )
-                    .bind(id)
                     .bind(etab)
-                    .bind(extrait)
-                    .bind(&f.nom)
-                    .bind(f.type_)
-                    .bind(&cle)
-                    .bind(f.octets.len() as i32)
-                    .bind(sha(&f.octets))
-                    .bind(sha(scelle.as_bytes()))
-                    .bind(dispo)
-                    .execute(&mut *tx)
+                    .bind(c)
+                    .fetch_one(&mut *tx)
                     .await
                     .map_err(db)?;
-                    fichiers.push(FichierVue {
-                        id,
-                        nom: f.nom.clone(),
-                        type_: f.type_.to_string(),
-                        octets: f.octets.len() as i32,
-                        empreinte: sha(&f.octets),
-                        disponible_jusqu_le: dispo,
-                        purge: false,
-                        telechargements: 0,
-                    });
+                    if !membre {
+                        return Err(EntDbError::Refus(
+                            RefusMetier::Conflit,
+                            "le demandeur n'a pas de compte dans cet établissement : remise en main propre",
+                        ));
+                    }
+                    Some(c)
+                }
+                ModeRemise::MainPropre => None,
+            };
+            let rendus = fichiers_de(&contenu, &reference, vue.version, maintenant);
+            let remise_id = Uuid::new_v4();
+            let mut fichiers = Vec::new();
+            let mut pdf = None;
+            match mode {
+                ModeRemise::EnLigne => {
+                    let boite = self.secrets()?.derive(USAGE_SCELLE);
+                    let dispo = maintenant + Duration::days(i64::from(jours));
+                    for f in &rendus {
+                        let aad = aad_fichier(etab, extrait, vue.version, &f.nom);
+                        let scelle = boite
+                            .seal(&base64_encoder(&f.octets), &aad)
+                            .map_err(|_| infra())?;
+                        let id = Uuid::new_v4();
+                        let cle = ent_object::ObjectStore::key_for(etab, "rgpd-extraits", id, "bin");
+                        self.objet_put(&cle, scelle.as_bytes()).await?;
+                        posees_ref.push(cle.clone());
+                        sqlx::query(
+                            "INSERT INTO rgp_extrait_fichier
+                                (id, etablissement_id, extrait_id, nom, type, cle_objet, octets, empreinte,
+                                 empreinte_scelle, disponible_jusqu_le)
+                             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
+                        )
+                        .bind(id)
+                        .bind(etab)
+                        .bind(extrait)
+                        .bind(&f.nom)
+                        .bind(f.type_)
+                        .bind(&cle)
+                        .bind(f.octets.len() as i32)
+                        .bind(sha(&f.octets))
+                        .bind(sha(scelle.as_bytes()))
+                        .bind(dispo)
+                        .execute(&mut *tx)
+                        .await
+                        .map_err(db)?;
+                        fichiers.push(FichierVue {
+                            id,
+                            nom: f.nom.clone(),
+                            type_: f.type_.to_string(),
+                            octets: f.octets.len() as i32,
+                            empreinte: sha(&f.octets),
+                            disponible_jusqu_le: dispo,
+                            purge: false,
+                            telechargements: 0,
+                        });
+                    }
+                }
+                ModeRemise::MainPropre => {
+                    pdf = rendus
+                        .into_iter()
+                        .find(|f| f.type_ == "pdf")
+                        .map(|f| f.octets);
                 }
             }
-            ModeRemise::MainPropre => {
-                pdf = rendus
-                    .into_iter()
-                    .find(|f| f.type_ == "pdf")
-                    .map(|f| f.octets);
-            }
-        }
-        sqlx::query(
-            "INSERT INTO rgp_remise
-                (id, etablissement_id, demande_id, extrait_id, mode, remis_par_compte_id, remis_le,
-                 destinataire_compte_id, empreinte_extrait, emargement_nom, emargement_piece_vue, emargement_le)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)",
-        )
-        .bind(remise_id)
-        .bind(etab)
-        .bind(demande)
-        .bind(extrait)
-        .bind(mode.code())
-        .bind(acteur)
-        .bind(maintenant)
-        .bind(destinataire)
-        .bind(&vue.empreinte)
-        .bind(emarge.as_ref().map(|e| e.0.clone()))
-        .bind(emarge.as_ref().map(|e| e.1.clone()))
-        .bind(emarge.as_ref().map(|_| maintenant))
-        .execute(&mut *tx)
-        .await
-        .map_err(db)?;
-        journal(
-            &mut tx,
-            etab,
-            demande,
-            "extrait_remis",
-            Some(match mode {
-                ModeRemise::EnLigne => "extrait remis en ligne (passkey récente du gestionnaire)",
-                ModeRemise::MainPropre => "extrait remis en main propre (émargement)",
-            }),
-            Some(acteur),
-            Some(role),
-        )
-        .await?;
-        if let Some(c) = destinataire {
-            notifier_personne(
+            sqlx::query(
+                "INSERT INTO rgp_remise
+                    (id, etablissement_id, demande_id, extrait_id, mode, remis_par_compte_id, remis_le,
+                     destinataire_compte_id, empreinte_extrait, emargement_nom, emargement_piece_vue, emargement_le)
+                 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)",
+            )
+            .bind(remise_id)
+            .bind(etab)
+            .bind(demande)
+            .bind(extrait)
+            .bind(mode.code())
+            .bind(acteur)
+            .bind(maintenant)
+            .bind(destinataire)
+            .bind(&vue.empreinte)
+            .bind(emarge.as_ref().map(|e| e.0.clone()))
+            .bind(emarge.as_ref().map(|e| e.1.clone()))
+            .bind(emarge.as_ref().map(|_| maintenant))
+            .execute(&mut *tx)
+            .await
+            .map_err(db)?;
+            journal(
                 &mut tx,
-                EnvoiAPlanifier {
-                    etablissement_id: etab,
-                    user_id: c,
-                    kind: KIND_EXTRAIT_PRET,
-                    titre: "Votre extrait est prêt",
-                    corps: &format!(
-                        "L'extrait de vos données (demande {reference}) est disponible dans « Mes données » \
-                         pendant {jours} jours. Le téléchargement demande votre passkey."
-                    ),
-                    eleve_id: None,
-                    notification_id: None,
-                    source_type: "systeme",
-                    source_id: remise_id,
-                    cle_dedup: format!("rgpd:extrait:{extrait}:pret"),
-                    droit_requis: None,
-                    regroupable: false,
-                    canaux_voulus: &["email", "push"],
-                },
-                remise_id,
-                maintenant,
+                etab,
+                demande,
+                "extrait_remis",
+                Some(match mode {
+                    ModeRemise::EnLigne => "extrait remis en ligne (passkey récente du gestionnaire)",
+                    ModeRemise::MainPropre => "extrait remis en main propre (émargement)",
+                }),
+                Some(acteur),
+                Some(role),
             )
             .await?;
+            if let Some(c) = destinataire {
+                notifier_personne(
+                    &mut tx,
+                    EnvoiAPlanifier {
+                        etablissement_id: etab,
+                        user_id: c,
+                        kind: KIND_EXTRAIT_PRET,
+                        titre: "Votre extrait est prêt",
+                        corps: &format!(
+                            "L'extrait de vos données (demande {reference}) est disponible dans « Mes données » \
+                             pendant {jours} jours. Le téléchargement demande votre passkey."
+                        ),
+                        eleve_id: None,
+                        notification_id: None,
+                        source_type: "systeme",
+                        source_id: remise_id,
+                        cle_dedup: format!("rgpd:extrait:{extrait}:pret"),
+                        droit_requis: None,
+                        regroupable: false,
+                        canaux_voulus: &["email", "push"],
+                    },
+                    remise_id,
+                    maintenant,
+                )
+                .await?;
+            }
+            tx.commit().await?;
+            Ok(RemiseFaite {
+                remise: RemiseVue {
+                    id: remise_id,
+                    extrait_id: extrait,
+                    mode: mode.code().to_string(),
+                    remis_le: maintenant,
+                    empreinte_extrait: vue.empreinte,
+                    fichiers,
+                },
+                pdf_a_imprimer: pdf,
+            })
         }
-        tx.commit().await?;
-        Ok(RemiseFaite {
-            remise: RemiseVue {
-                id: remise_id,
-                extrait_id: extrait,
-                mode: mode.code().to_string(),
-                remis_le: maintenant,
-                empreinte_extrait: vue.empreinte,
-                fichiers,
-            },
-            pdf_a_imprimer: pdf,
-        })
+        .await;
+        if resultat.is_err() {
+            for c in &posees {
+                if let Err(e) = self.objet_supprimer(c).await {
+                    tracing::warn!("remise d'un extrait RGPD annulée : objet scellé non supprimé ({e})");
+                }
+            }
+        }
+        resultat
     }
 
     async fn droits_reglage_extrait_jours(&self, etab: Uuid) -> Result<i32, EntDbError> {
@@ -1305,6 +1333,19 @@ impl PgEnt {
             })
             .collect())
     }
+}
+
+/// Contre-revue des lots 3 à 5, M1 : la remise (défi et remise) exige une demande **ouverte** (ni close, ni refusée) et
+/// une identité **établie**, comme l'assemblage, l'arbitrage et la relecture. La demande est verrouillée.
+async fn exiger_remettable(conn: &mut PgConnection, etab: Uuid, demande: Uuid) -> Result<(), EntDbError> {
+    let etat = crate::droits_demandes::etat_courant(conn, etab, demande).await?;
+    crate::droits_demandes::exiger_ouverte(&etat)?;
+    if !crate::droits_demandes::identite_etablie(conn, etab, demande).await? {
+        return Err(EntDbError::ConflitDossier(
+            "identité et qualité du demandeur à établir avant de remettre l'extrait",
+        ));
+    }
+    Ok(())
 }
 
 async fn deja_remis(conn: &mut PgConnection, etab: Uuid, extrait: Uuid) -> Result<(), EntDbError> {

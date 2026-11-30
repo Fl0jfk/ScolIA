@@ -1294,3 +1294,136 @@ async fn g4b_cloisonnement_des_controles_et_alertes() {
         .unwrap();
     assert!(leur.iter().all(|a| mes.iter().all(|m| m.id != a.id)));
 }
+
+/// Contre-revue des lots 3 à 5, E2 : l'agent contrôlé qui porte lui-même les droits de la direction ne voit ni ne clôt
+/// son contrôle, ne classe pas ses alertes et ne diffère pas ses propres traces (404 neutre, comme un objet inexistant) ;
+/// l'autre membre de la direction, qui a ouvert le contrôle, garde tous ces gestes (R-RG27, RGP-194/195).
+#[tokio::test]
+async fn g4b_e2_l_agent_controle_n_agit_pas_sur_son_propre_controle() {
+    let Some((ent, cast)) = labo().await else {
+        return;
+    };
+    let etab = cast.etablissement_id;
+    let chef = cast.direction.user_id;
+    let adjoint = &cast.directions[1];
+    assert_ne!(adjoint.user_id, chef, "deux comptes de direction distincts");
+    let (adj, adj_role) = (adjoint.user_id, adjoint.role.as_str());
+    let t = le(2027, 2, 15, 10, 0);
+    // Une consultation de l'adjoint, puis une rafale hors périmètre qui lève une alerte sur lui.
+    let trace = inserer_trace(
+        &ent,
+        etab,
+        le(2027, 2, 14, 9, 0),
+        adj,
+        adj_role,
+        Some(cast.eleve_lea_id),
+        "dossier",
+        false,
+        false,
+        true,
+    )
+    .await;
+    rafale(&ent, etab, le(2027, 2, 14, 10, 0), adj, adj_role, 16, true).await;
+    ent.acces_alertes_evaluer_a(etab, le(2027, 2, 14, 20, 0))
+        .await
+        .unwrap();
+    let alerte = ent
+        .acces_alertes_lister(etab, chef, DIR)
+        .await
+        .unwrap()
+        .into_iter()
+        .find(|a| a.agent_compte_id == adj && a.suite == "a_traiter")
+        .expect("alerte sur l'adjoint, vue par le chef d'établissement");
+    // Le chef ouvre un contrôle « signalement » sur l'adjoint.
+    let mut cle = enroler(&ent, etab, chef).await;
+    let c = ouvrir_controle(&ent, etab, chef, &mut cle, adj, "signalement", t).await;
+
+    // L'adjoint ne voit ni le contrôle ni l'alerte qui le visent.
+    let controles = ent.acces_controles_a(etab, adj, adj_role, t).await.unwrap();
+    assert!(controles.iter().all(|x| x.agent_compte_id != adj));
+    let alertes = ent.acces_alertes_lister(etab, adj, adj_role).await.unwrap();
+    assert!(alertes.iter().all(|a| a.agent_compte_id != adj));
+    // Chaque geste sur son propre contrôle : 404 neutre.
+    let r = ent
+        .acces_traces_controle_a(etab, adj, adj_role, c.id, t + Duration::hours(1))
+        .await
+        .unwrap_err();
+    assert!(est_introuvable(&r), "lecture des traces : {r:?}");
+    let r = ent
+        .acces_differer_a(
+            etab,
+            adj,
+            adj_role,
+            trace,
+            "Signalement en cours d'instruction",
+            30,
+            t + Duration::hours(1),
+        )
+        .await
+        .unwrap_err();
+    assert!(est_introuvable(&r), "report de sa propre trace : {r:?}");
+    let r = ent
+        .acces_alerte_suite_a(
+            etab,
+            adj,
+            adj_role,
+            alerte.id,
+            "rien",
+            t + Duration::hours(1),
+        )
+        .await
+        .unwrap_err();
+    assert!(est_introuvable(&r), "suite de sa propre alerte : {r:?}");
+    let r = ent
+        .acces_controle_clore_a(etab, adj, adj_role, c.id, "rien", t + Duration::hours(1))
+        .await
+        .unwrap_err();
+    assert!(
+        est_introuvable(&r),
+        "clôture de son propre contrôle : {r:?}"
+    );
+    let ouvert: bool = sqlx::query_scalar(
+        "SELECT clos_le IS NULL FROM acc_controle WHERE etablissement_id = $1 AND id = $2",
+    )
+    .bind(etab)
+    .bind(c.id)
+    .fetch_one(ent.pool_verif())
+    .await
+    .unwrap();
+    assert!(ouvert, "le contrôle reste ouvert");
+
+    // Le chef d'établissement, lui, garde tous ces gestes.
+    assert!(ent
+        .acces_controles_a(etab, chef, DIR, t)
+        .await
+        .unwrap()
+        .iter()
+        .any(|x| x.id == c.id));
+    ent.acces_traces_controle_a(etab, chef, DIR, c.id, t + Duration::hours(2))
+        .await
+        .expect("traces lues par le chef");
+    ent.acces_differer_a(
+        etab,
+        chef,
+        DIR,
+        trace,
+        "Signalement en cours d'instruction",
+        30,
+        t + Duration::hours(2),
+    )
+    .await
+    .expect("report par le chef");
+    ent.acces_alerte_suite_a(
+        etab,
+        chef,
+        DIR,
+        alerte.id,
+        "controle",
+        t + Duration::hours(2),
+    )
+    .await
+    .expect("suite par le chef");
+    ent.acces_controle_clore_a(etab, chef, DIR, c.id, "rien", t + Duration::days(1))
+        .await
+        .expect("clôture par le chef");
+}

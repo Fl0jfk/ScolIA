@@ -1341,3 +1341,138 @@ async fn g3c_m3_protection_posee_apres_l_assemblage_perime_l_extrait() {
         .unwrap();
     assert!(c.marquages.iter().any(|m| m.raison == "adresse_protegee"));
 }
+
+/// Contre-revue des lots 3 à 5, M1 : une demande **refusée** ne se remet plus, même avec un extrait assemblé et relu
+/// qui n'est pas périmé : ni défi, ni remise avec un défi obtenu avant le refus.
+#[tokio::test]
+async fn g3c_m1_pas_de_remise_d_une_demande_refusee() {
+    let Some((ent, cast)) = labo().await else {
+        return;
+    };
+    let (etab, dir) = (cast.etablissement_id, cast.direction.user_id);
+    let d = demande(
+        &ent,
+        &cast,
+        "titulaire_autorite",
+        Some(cast.parent_lea.user_id),
+    )
+    .await;
+    let extrait = extrait_pret(&ent, &cast, d.id).await;
+    let mut cle = enroler(&ent, etab, dir).await;
+    let defi = ent
+        .droits_remise_defi_a(etab, dir, DIR, d.id, extrait, t0())
+        .await
+        .expect("remissible avant le refus");
+    let cred = assertion(&mut cle, &defi.options);
+    let v = ent
+        .droits_refuser(etab, dir, DIR, d.id, "demande manifestement excessive (R-RG17)")
+        .await
+        .expect("refus motivé");
+    assert_eq!(v.etat, "refusee");
+    let r = ent
+        .droits_remise_defi_a(etab, dir, DIR, d.id, extrait, t0())
+        .await
+        .unwrap_err();
+    assert!(est_conflit(&r), "défi après refus : {r:?}");
+    let r = ent
+        .droits_remettre_a(
+            etab,
+            dir,
+            DIR,
+            d.id,
+            extrait,
+            ModeRemise::EnLigne,
+            defi.defi_id,
+            &cred,
+            None,
+            t0(),
+        )
+        .await
+        .unwrap_err();
+    assert!(est_conflit(&r), "remise après refus : {r:?}");
+    let remises: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM rgp_remise WHERE etablissement_id = $1 AND extrait_id = $2",
+    )
+    .bind(etab)
+    .bind(extrait)
+    .fetch_one(ent.pool_verif())
+    .await
+    .unwrap();
+    assert_eq!(remises, 0, "rien n'est remis");
+}
+
+/// Contre-revue des lots 3 à 5, M2 : deux remises **concurrentes** du même extrait (deux membres de la direction,
+/// chacun sa passkey) : une seule passe, l'autre reçoit le refus métier « déjà remis » (verrou de l'extrait), et
+/// chaque fichier scellé déposé a sa ligne (aucun objet orphelin du côté de la remise refusée).
+#[tokio::test]
+async fn g3c_m2_remises_concurrentes_une_seule_passe() {
+    let Some((ent, cast)) = labo().await else {
+        return;
+    };
+    let etab = cast.etablissement_id;
+    let (chef, adjoint) = (cast.direction.user_id, &cast.directions[1]);
+    let (adj, adj_role) = (adjoint.user_id, adjoint.role.as_str());
+    let d = demande(
+        &ent,
+        &cast,
+        "titulaire_autorite",
+        Some(cast.parent_lea.user_id),
+    )
+    .await;
+    let extrait = extrait_pret(&ent, &cast, d.id).await;
+    let mut cle_chef = enroler(&ent, etab, chef).await;
+    let mut cle_adj = enroler(&ent, etab, adj).await;
+    let defi_chef = ent
+        .droits_remise_defi_a(etab, chef, DIR, d.id, extrait, t0())
+        .await
+        .unwrap();
+    let defi_adj = ent
+        .droits_remise_defi_a(etab, adj, adj_role, d.id, extrait, t0())
+        .await
+        .unwrap();
+    let cred_chef = assertion(&mut cle_chef, &defi_chef.options);
+    let cred_adj = assertion(&mut cle_adj, &defi_adj.options);
+    let (a, b) = tokio::join!(
+        ent.droits_remettre_a(
+            etab,
+            chef,
+            DIR,
+            d.id,
+            extrait,
+            ModeRemise::EnLigne,
+            defi_chef.defi_id,
+            &cred_chef,
+            None,
+            t0(),
+        ),
+        ent.droits_remettre_a(
+            etab,
+            adj,
+            adj_role,
+            d.id,
+            extrait,
+            ModeRemise::EnLigne,
+            defi_adj.defi_id,
+            &cred_adj,
+            None,
+            t0(),
+        )
+    );
+    let (faite, refus) = match (a, b) {
+        (Ok(f), Err(e)) | (Err(e), Ok(f)) => (f, e),
+        (a, b) => panic!("une seule remise doit passer : {:?} / {:?}", a.is_ok(), b.is_ok()),
+    };
+    assert!(
+        matches!(refus, EntDbError::ConflitDossier(_)),
+        "refus métier, pas une erreur d'index : {refus:?}"
+    );
+    let lignes: Vec<Uuid> = sqlx::query_scalar(
+        "SELECT id FROM rgp_extrait_fichier WHERE etablissement_id = $1 AND extrait_id = $2",
+    )
+    .bind(etab)
+    .bind(extrait)
+    .fetch_all(ent.pool_verif())
+    .await
+    .unwrap();
+    assert_eq!(lignes.len(), faite.remise.fichiers.len());
+}

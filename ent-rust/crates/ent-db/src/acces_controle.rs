@@ -678,7 +678,8 @@ impl PgEnt {
         })
     }
 
-    /// Les contrôles de l'établissement (récents d'abord, 200 au plus). Aucun total par agent, aucun classement.
+    /// Les contrôles de l'établissement (récents d'abord, 200 au plus). Aucun total par agent, aucun classement. L'agent
+    /// contrôlé n'y voit pas ceux qui le visent (contre-revue des lots 3 à 5, E2 : contrôle indépendant, R-RG27).
     pub async fn acces_controles_a(
         &self,
         etab: Uuid,
@@ -691,9 +692,11 @@ impl PgEnt {
         let mut tx = TenantTx::begin(self.pool(), etab).await?;
         let l: Vec<LigneControle> = sqlx::query_as(
             "SELECT id, agent_compte_id, motif_code, motif_texte, ouvert_le, echeance_le, clos_le, issue
-               FROM acc_controle WHERE etablissement_id = $1 ORDER BY ouvert_le DESC, id LIMIT 200",
+               FROM acc_controle WHERE etablissement_id = $1 AND agent_compte_id <> $2
+              ORDER BY ouvert_le DESC, id LIMIT 200",
         )
         .bind(etab)
+        .bind(acteur)
         .fetch_all(&mut *tx)
         .await?;
         let mut out = Vec::with_capacity(l.len());
@@ -704,7 +707,8 @@ impl PgEnt {
         Ok(out)
     }
 
-    /// Clôt un contrôle ouvert avec une issue (`rien`, `violation`, `transmis`).
+    /// Clôt un contrôle ouvert avec une issue (`rien`, `violation`, `transmis`). L'agent visé ne clôt jamais son propre
+    /// contrôle : 404 neutre, comme un contrôle inexistant (contre-revue des lots 3 à 5, E2).
     pub async fn acces_controle_clore_a(
         &self,
         etab: Uuid,
@@ -722,7 +726,7 @@ impl PgEnt {
         let mut tx = TenantTx::begin(self.pool(), etab).await?;
         let n = sqlx::query(
             "UPDATE acc_controle SET clos_le = $3, clos_par_compte_id = $4, issue = $5
-              WHERE etablissement_id = $1 AND id = $2 AND clos_le IS NULL",
+              WHERE etablissement_id = $1 AND id = $2 AND clos_le IS NULL AND agent_compte_id <> $4",
         )
         .bind(etab)
         .bind(controle)
@@ -734,10 +738,12 @@ impl PgEnt {
         .rows_affected();
         if n == 0 {
             let existe: bool = sqlx::query_scalar(
-                "SELECT EXISTS (SELECT 1 FROM acc_controle WHERE etablissement_id = $1 AND id = $2)",
+                "SELECT EXISTS (SELECT 1 FROM acc_controle
+                                 WHERE etablissement_id = $1 AND id = $2 AND agent_compte_id <> $3)",
             )
             .bind(etab)
             .bind(controle)
+            .bind(acteur)
             .fetch_one(&mut *tx)
             .await?;
             return Err(if existe {
@@ -903,6 +909,10 @@ impl PgEnt {
         .fetch_optional(&mut *tx)
         .await?;
         let l = l.ok_or_else(non_trouve)?;
+        // Contre-revue des lots 3 à 5, E2 : l'agent contrôlé ne lit pas son propre contrôle (404 neutre).
+        if l.1 == acteur {
+            return Err(non_trouve());
+        }
         let nom = nom_du_compte(&mut tx, etab, l.1).await?;
         let vue = controle_depuis(l, nom, maintenant);
         if !vue.ouvert {
@@ -986,6 +996,10 @@ impl PgEnt {
         .fetch_optional(&mut *tx)
         .await?;
         let (le, agent) = t.ok_or_else(non_trouve)?;
+        // Contre-revue des lots 3 à 5, E2 : nul ne diffère l'affichage de ses propres consultations (404 neutre).
+        if agent == acteur {
+            return Err(non_trouve());
+        }
         let controle: Option<Uuid> = sqlx::query_scalar(
             "SELECT id FROM acc_controle
               WHERE etablissement_id = $1 AND agent_compte_id = $2 AND motif_code = 'signalement'
@@ -1292,7 +1306,8 @@ impl PgEnt {
         Ok(n)
     }
 
-    /// Les alertes (à traiter d'abord, 200 au plus). Aucun classement d'agents.
+    /// Les alertes (à traiter d'abord, 200 au plus). Aucun classement d'agents. L'agent visé ne voit pas ses propres
+    /// alertes (contre-revue des lots 3 à 5, E2).
     pub async fn acces_alertes_lister(
         &self,
         etab: Uuid,
@@ -1306,10 +1321,11 @@ impl PgEnt {
         let l: Vec<(Uuid, String, Uuid, DateTime<Utc>, DateTime<Utc>, i32, DateTime<Utc>, String, Option<DateTime<Utc>>, Option<Uuid>)> =
             sqlx::query_as(
                 "SELECT id, regle, agent_compte_id, fenetre_debut, fenetre_fin, nombre, cree_le, suite, suite_le, controle_id
-                   FROM acc_alerte WHERE etablissement_id = $1
+                   FROM acc_alerte WHERE etablissement_id = $1 AND agent_compte_id <> $2
                   ORDER BY (suite = 'a_traiter') DESC, cree_le DESC, id LIMIT 200",
             )
             .bind(etab)
+            .bind(acteur)
             .fetch_all(&mut *tx)
             .await?;
         let mut out = Vec::with_capacity(l.len());
@@ -1358,6 +1374,10 @@ impl PgEnt {
         .fetch_optional(&mut *tx)
         .await?;
         let (agent, courante) = a.ok_or_else(non_trouve)?;
+        // Contre-revue des lots 3 à 5, E2 : l'agent visé ne classe pas ses propres alertes (404 neutre).
+        if agent == acteur {
+            return Err(non_trouve());
+        }
         if courante != "a_traiter" {
             return Err(conflit("alerte déjà traitée"));
         }
