@@ -262,6 +262,7 @@ pub const TABLES_ELEVE: &[TableEleve] = &[
     d("ent_retard", &["id"]),
     r("ent_san_acces", &["id"], "journal des accès santé en ajout seul (R-S8) : reste sur la fiche lue"),
     r("ent_san_acces_majeur", &["id"], "accès rouvert par l'élève majeur (R-S13) : à rouvrir par lui sur la fiche conservée"),
+    r("ent_san_mouvement", &["id"], "registre des mouvements de l'infirmerie en ajout seul (R-S9) : un fait daté, il reste sur la fiche où le passage a eu lieu"),
     d("ent_sanction", &["id"]),
     d("ent_signalement_assiduite", &["id"]),
     r("ent_sms_outbox", &["id"], "file d'envoi : SMS déjà adressés"),

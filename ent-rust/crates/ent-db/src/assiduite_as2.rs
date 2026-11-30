@@ -303,6 +303,8 @@ pub fn libelle_court(nature: &str, lieu: Option<&str>) -> &'static str {
             Some("infirmerie") => "à l'infirmerie",
             Some("cdi") => "au CDI",
             Some("entretien") => "en entretien",
+            // Socle 34, lot S2a (R-S50) : statut neutre d'un mouvement confidentiel, sans lieu.
+            Some("autre_activite") => "autre activité",
             _ => "à la vie scolaire",
         },
         "sortie" | "sortie_anticipee" => "en sortie",

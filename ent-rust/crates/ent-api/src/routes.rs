@@ -950,6 +950,7 @@ pub fn router() -> Router<AppState> {
     // Santé et accompagnement (S2-11, module séparé : `sante.rs`).
     let r = r.merge(crate::sante::routes());
     let r = r.merge(crate::sante_s1::routes());
+    let r = r.merge(crate::sante_s2::routes());
     // Personnels : agents, engagements, fonctions, annuaire (socle 6, lot P1 : `personnels.rs`).
     let r = r.merge(crate::personnels::routes());
     // Absences des personnels (socle 15, lots A0–A1 : `absences_personnels.rs`).

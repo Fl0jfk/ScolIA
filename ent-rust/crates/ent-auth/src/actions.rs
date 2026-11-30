@@ -716,6 +716,22 @@ pub enum Action {
     SanteJournalLire,
     /// Socle 34, lot S1 (SAN-307) : ouvrir en urgence la fiche minimale d'un élève, avec un motif d'une liste fermée ; tracé et signalé au cercle de soins. Vie scolaire.
     SanteUrgenceOuvrir,
+    /// Socle 34, lot S2a (SAN-120, 302) : envoyer un élève à l'infirmerie (case « urgent »), refusé quand l'infirmerie
+    /// est fermée (consigne d'urgence). Professeur sur ses classes, vie scolaire sur l'établissement.
+    SanteEnvoyer,
+    /// ★ Socle 34, lot S2a (SAN-121 à 127, 136, 301, 318) : tenir le registre des mouvements (arrivée, issue, repos,
+    /// secours, départ sans autorisation, saisie différée, mouvement confidentiel, validation des premiers secours,
+    /// fermeture de l'infirmerie). Infirmerie, **membre du cercle de soins** (contrôlé par le service).
+    SanteRegistreSaisir,
+    /// ★ Socle 34, lot S2a (SAN-134, 135) : consulter et exporter le registre des mouvements et urgences ; chaque
+    /// lecture est tracée (R-S8). Infirmerie et médecin **du cercle**.
+    SanteRegistreLire,
+    /// Socle 34, lot S2a (SAN-125, R-S43) : saisir un mouvement de premiers secours (infirmerie fermée, nuit d'internat),
+    /// sans texte libre, par des codes de mesures ; transmis à l'infirmière. Vie scolaire.
+    SantePremiersSecours,
+    /// Socle 34, lot S2a (SAN-128) : voir « qui est à l'infirmerie maintenant », sans motif ni soin, mouvements
+    /// confidentiels exclus (R-S50). Vie scolaire, direction.
+    SanteMouvementsLire,
 }
 
 /// Sur quoi une action s'applique.
@@ -740,7 +756,7 @@ pub enum Portee {
 }
 
 impl Action {
-    pub const TOUTES: [Action; 302] = [
+    pub const TOUTES: [Action; 307] = [
         Action::NotesLire,
         Action::NotesSaisir,
         Action::CompetencesEvaluer,
@@ -1069,6 +1085,11 @@ impl Action {
         Action::SanteCercleGerer,
         Action::SanteJournalLire,
         Action::SanteUrgenceOuvrir,
+        Action::SanteEnvoyer,
+        Action::SanteRegistreSaisir,
+        Action::SanteRegistreLire,
+        Action::SantePremiersSecours,
+        Action::SanteMouvementsLire,
     ];
 
     pub fn code(self) -> &'static str {
@@ -1366,6 +1387,11 @@ impl Action {
             Self::SanteCercleGerer => "sante.cercle.gerer",
             Self::SanteJournalLire => "sante.journal.lire",
             Self::SanteUrgenceOuvrir => "sante.urgence.ouvrir",
+            Self::SanteEnvoyer => "sante.envoyer",
+            Self::SanteRegistreSaisir => "sante.registre.saisir",
+            Self::SanteRegistreLire => "sante.registre.lire",
+            Self::SantePremiersSecours => "sante.premiers_secours",
+            Self::SanteMouvementsLire => "sante.mouvements.lire",
             Self::EquipesGerer => "equipes.gerer",
             Self::SignatureHabiliter => "signature.habiliter",
             Self::StructureGerer => "structure.gerer",
@@ -1676,6 +1702,11 @@ impl Action {
             Self::SanteCercleGerer => "Composer le cercle de soins, désigner une remplaçante ou un référent PAI",
             Self::SanteJournalLire => "Lire le journal des accès aux données de santé",
             Self::SanteUrgenceOuvrir => "Ouvrir en urgence la fiche minimale d'un élève (motif en un geste, signalé à l'infirmerie)",
+            Self::SanteEnvoyer => "Envoyer un élève à l'infirmerie (refusé quand elle est fermée)",
+            Self::SanteRegistreSaisir => "Tenir le registre des mouvements de l'infirmerie (arrivée, issue, repos, secours, fermeture)",
+            Self::SanteRegistreLire => "Consulter et exporter le registre des mouvements et urgences (chaque lecture est tracée)",
+            Self::SantePremiersSecours => "Saisir un mouvement de premiers secours quand l'infirmerie est fermée (codes, sans texte libre)",
+            Self::SanteMouvementsLire => "Voir qui est à l'infirmerie maintenant, sans motif ni soin",
             Self::EquipesGerer => "Constituer, modifier et clore les équipes (conseil pédagogique, cellule de veille, équipe éducative) — sans droit sur les élèves",
             Self::SignatureHabiliter => "Habiliter à signer au nom de l'établissement et organiser l'intérim de direction",
             Self::StructureGerer => "Gérer les groupes et leurs classes d'origine (créer, générer, modifier, fermer)",
@@ -1822,7 +1853,20 @@ impl Action {
             | Self::SanteCercleGerer
             | Self::SanteJournalLire
             | Self::SanteUrgenceOuvrir
+            | Self::SanteRegistreSaisir
+            | Self::SanteRegistreLire
+            | Self::SantePremiersSecours
             => &[Portee::Etablissement],
+            // Socle 34, lot S2a : un professeur envoie à l'infirmerie les élèves de ses classes et de ses groupes ; la
+            // vie scolaire voit qui est à l'infirmerie parmi les élèves de sa portée.
+            Self::SanteEnvoyer | Self::SanteMouvementsLire => &[
+                Portee::Etablissement,
+                Portee::MesClasses,
+                Portee::MesGroupes,
+                Portee::Designes,
+                Portee::MonPerimetre,
+                Portee::SitesDesignes,
+            ],
             // Socle 41, lot I2 (R-IT30) : une direction de formation (collège, lycée) lit et valide
             // seulement ses élèves : portée « désignés » (classes de la formation) en plus de l'établissement.
             Self::InternatLire
@@ -2142,6 +2186,7 @@ pub fn modele_par_defaut(role: Role) -> Vec<(Action, Portee)> {
     socle_18_formulaires(role, &mut d);
     socle_27_rgpd(role, &mut d);
     socle_34_sante_s1(role, &mut d);
+    socle_34_sante_s2a(role, &mut d);
     socle_10_edt(role, &mut d);
     socle_05_structure(role, &mut d);
     socle_8_notifications(role, &mut d);
@@ -2843,6 +2888,32 @@ fn socle_34_sante_s1(role: Role, d: &mut Vec<(Action, Portee)>) {
     }
     if role == Role::Cpe {
         d.push(etab(SanteUrgenceOuvrir));
+    }
+}
+
+/// Socle 34 (santé), lot S2a (`34_SANTE.md` §14.2, §16.1, §30.6). Bloc de `modele_par_defaut`, isolé (règle 21).
+/// Le registre est tenu par l'infirmerie (le service exige en plus l'appartenance au cercle de soins) ; le professeur
+/// envoie les élèves de ses classes ; la vie scolaire envoie, saisit les premiers secours quand l'infirmerie est fermée
+/// et voit qui y est ; la direction voit qui y est, **sans motif** (R-S1).
+fn socle_34_sante_s2a(role: Role, d: &mut Vec<(Action, Portee)>) {
+    use Action::*;
+    let etab = |a: Action| (a, Portee::Etablissement);
+    match role {
+        Role::Infirmerie => {
+            d.push(etab(SanteRegistreSaisir));
+            d.push(etab(SanteRegistreLire));
+        }
+        Role::Prof => {
+            d.push((SanteEnvoyer, Portee::MesClasses));
+            d.push((SanteEnvoyer, Portee::MesGroupes));
+        }
+        Role::Cpe => {
+            d.push(etab(SanteEnvoyer));
+            d.push(etab(SantePremiersSecours));
+            d.push(etab(SanteMouvementsLire));
+        }
+        Role::Direction => d.push(etab(SanteMouvementsLire)),
+        _ => {}
     }
 }
 
@@ -4467,7 +4538,11 @@ mod f1_droits_fins {
         // `voyages.argent` et `voyages.remise`) puis les 2 du socle 20 (lot C8, `cahier.acces_inspection` et
         // `cahier.exporter`) sont ajoutés après eux.
         // Socle 34, lot S1 : six droits en fin de catalogue ; avant eux, les deux droits du socle 13, lot D0.
-        let n = Action::TOUTES.len() - 6;
+        // Socle 34, lot S2a : cinq droits après ceux de S1.
+        let n = Action::TOUTES.len() - 5;
+        assert_eq!(Action::TOUTES[n], Action::SanteEnvoyer);
+        assert_eq!(Action::TOUTES[n + 4], Action::SanteMouvementsLire);
+        let n = n - 6;
         assert_eq!(Action::TOUTES[n + 5], Action::SanteUrgenceOuvrir);
         let fin = n;
         assert_eq!(Action::TOUTES[fin - 2], Action::DisciplineCommissionGerer);
