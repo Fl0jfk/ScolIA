@@ -446,6 +446,22 @@ async fn run_api() {
             }
         });
     }
+    // Socle 13, lot D10 (DIS-238) : évaluation des règles de vigilance actives, au jour métier de chaque
+    // établissement. Toutes les heures ; idempotente (une alerte non close par élève et par règle, un fait compté une
+    // fois). Une alerte n'est jamais une sanction (R-DS14).
+    {
+        let ent = state.ent.clone();
+        tokio::spawn(async move {
+            loop {
+                match ent.discipline_vigilance_tache().await {
+                    Ok(n) if n > 0 => tracing::info!(alertes = n, "alertes de vigilance"),
+                    Ok(_) => {}
+                    Err(e) => tracing::warn!("vigilance : {e}"),
+                }
+                tokio::time::sleep(std::time::Duration::from_secs(3600)).await;
+            }
+        });
+    }
     // Socle 41 (I2) : rappel d'un appel de nuit non validé à l'heure limite (une seule fois par niveau :
     // surveillant, puis CPE d'astreinte). Chaque minute ; idempotent, la base garantit l'unicité.
     {

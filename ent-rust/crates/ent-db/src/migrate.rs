@@ -759,6 +759,27 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // contrôlée d'un élève et retour anticipé. Fonctions avec leur `search_path`. `MIGRATION_TAG` inchangé.
     m!("2266_dis_d4_execution"),
     m!("2276_dis_d4_jours_acces_remises"),
+    // Socle 13, lot D7 « effacement, gel, archives, droits » (2269, plage 2260–2279 ; **fin de tableau**, règle 38) :
+    // gel d'un dossier, demandes d'effacement (deux mois, silence = acceptation), terme de la scolarité, archive
+    // chiffrée des textes effacés, contestation des faits, purge à durée des observations et des punitions (gardes
+    // de 2262 et 2264 recréées). Fonctions avec leur `search_path`. `MIGRATION_TAG` inchangé.
+    m!("2269_dis_d7_effacement_gel_droits"),
+    // Socle 13, lot D5 « conseil de discipline » (2267, plage 2260–2279 ; **fin de tableau**, règle 38, après 2269) :
+    // membres du conseil, séances, procédures inscrites, sièges et déports, auditions, votes (comptes seulement),
+    // procès-verbal, recours ; listes de D3 et D7 élargies (`NOT VALID`) ; une seule sanction non annulée par procédure.
+    m!("2267_dis_d5_conseil_discipline"),
+    // Socle 13, lot D6 « conseil du privé » (2268, plage 2260–2279 ; **fin de tableau**, règle 38, après 2267) :
+    // issue « avis » d'une procédure inscrite (vote ou motif), décision du chef après avis (`chef_apres_avis`,
+    // séance de l'avis, écart) figée. Listes élargies `NOT VALID`. `MIGRATION_TAG` inchangé.
+    m!("2268_dis_d6_prive"),
+    // Socle 13, lot D8 « suivi éducatif et commission éducative » (2270, plage 2260–2279 ; **fin de tableau**,
+    // règle 38, après 2268) : catalogue des mesures, suivis (équipe, entrées par visibilité, engagements), mesures
+    // éducatives, commission éducative (membres, séances, cas, requalification de l'ancienne commission) ; huit
+    // tables sous RLS ; listes du compteur et du journal élargies (`NOT VALID`). `MIGRATION_TAG` inchangé.
+    m!("2270_dis_d8_suivi_commission"),
+    m!("2271_dis_d9_harcelement"),
+    m!("2272_dis_d10_vigilance_pilotage"),
+    m!("2273_dis_d13_reprise"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un

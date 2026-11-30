@@ -531,6 +531,10 @@ liste_fermee! {
         PersonneAssistante => "personne_assistante", "Personne qui assiste l'élève";
         /// Membre de la communauté éducative qui a demandé par écrit la saisine du conseil (D511-30).
         Demandeur => "demandeur", "Auteur de la demande de saisine";
+        /// Membre du conseil de discipline convoqué (lot D5, D511-31 : tout moyen).
+        Membre => "membre", "Membre du conseil de discipline";
+        /// Témoin convoqué devant le conseil (lot D5).
+        Temoin => "temoin", "Témoin";
     }
 }
 
@@ -544,6 +548,8 @@ liste_fermee! {
         Classement => "classement", "Fin de procédure sans sanction";
         InformationParent => "information_parent", "Information du parent";
         RefusSaisine => "refus_saisine", "Réponse à une demande de saisine";
+        /// Convocation devant le conseil de discipline (lot D5, D511-31).
+        ConvocationConseil => "convocation_conseil", "Convocation devant le conseil de discipline";
     }
 }
 
@@ -752,6 +758,156 @@ liste_fermee! {
     }
 }
 
+liste_fermee! {
+    /// Motif d'un gel du dossier disciplinaire (DIS-225) : l'effacement est reporté tant que le gel tient (CD-48, CD-53).
+    MotifGel {
+        Recours => "recours", "Recours administratif en cours";
+        Contentieux => "contentieux", "Contentieux en cours";
+        Requisition => "requisition", "Réquisition judiciaire";
+        Autre => "autre", "Autre motif (motivé)";
+    }
+}
+
+liste_fermee! {
+    /// Qui demande l'effacement au changement d'établissement (R511-13 IV, DIS-223).
+    QualiteDemandeur {
+        EleveMajeur => "eleve_majeur", "Élève majeur";
+        Titulaire => "titulaire", "Titulaire de l'autorité parentale";
+    }
+}
+
+liste_fermee! {
+    /// Réponse à une demande d'effacement : le silence de deux mois vaut acceptation.
+    DecisionDemande {
+        Acceptee => "acceptee", "Acceptée";
+        Refusee => "refusee", "Refusée (motivée)";
+        AccepteeSilence => "acceptee_silence", "Acceptée par le silence (deux mois)";
+    }
+}
+
+liste_fermee! {
+    /// Motif d'un effacement inscrit au registre (preuve sans contenu, DIS-224).
+    MotifEffacement {
+        DelaiReglementaire => "delai_reglementaire", "Délai réglementaire échu (R511-13 IV)";
+        Rejeu => "rejeu", "Rejeu après une restauration";
+        Demande => "demande", "Demande au changement d'établissement";
+        FinScolarite => "fin_scolarite", "Terme de la scolarité dans le second degré";
+    }
+}
+
+liste_fermee! {
+    /// Motif tracé d'une consultation de l'archive des textes effacés (direction, DPO ; §25).
+    MotifConsultation {
+        Contentieux => "contentieux", "Contentieux ou recours";
+        Requisition => "requisition", "Réquisition judiciaire";
+        DroitAcces => "droit_acces", "Demande d'accès de la personne";
+        ControleDpo => "controle_dpo", "Contrôle du délégué à la protection des données";
+    }
+}
+
+// ── Lot D5 : conseil de discipline (EPLE) ─────────────────────────────────────────────────────────────────────
+
+liste_fermee! {
+    /// Formation de l'établissement pour la composition du conseil (R511-20 : 3 parents et 2 élèves en collège,
+    /// 2 parents et 3 élèves en lycée).
+    FormationConseil {
+        College => "college", "Collège";
+        Lycee => "lycee", "Lycée";
+    }
+}
+
+liste_fermee! {
+    /// Siège d'un membre du conseil de discipline (R511-20).
+    QualiteMembre {
+        President => "president", "Chef d'établissement, président";
+        Adjoint => "adjoint", "Adjoint du chef d'établissement";
+        Cpe => "cpe", "Conseiller principal d'éducation";
+        Gestionnaire => "gestionnaire", "Adjoint gestionnaire";
+        PersonnelEnseignement => "personnel_enseignement", "Personnel d'enseignement et d'éducation";
+        PersonnelAtss => "personnel_atss", "Personnel administratif, technique, social ou de santé";
+        Parent => "parent", "Représentant des parents d'élèves";
+        Eleve => "eleve", "Représentant des élèves";
+    }
+}
+
+liste_fermee! {
+    /// Instance d'une séance : conseil de l'établissement (délocalisable) ou conseil départemental (R511-44).
+    InstanceSeance {
+        Conseil => "conseil", "Conseil de discipline de l'établissement";
+        ConseilDepartemental => "conseil_departemental", "Conseil de discipline départemental";
+    }
+}
+
+liste_fermee! {
+    /// État d'une séance : planifiée, ouverte (quorum constaté), tenue, reportée, annulée.
+    EtatSeance {
+        Planifiee => "planifiee", "Planifiée";
+        Ouverte => "ouverte", "Ouverte";
+        Tenue => "tenue", "Tenue";
+        Reportee => "reportee", "Reportée";
+        Annulee => "annulee", "Annulée";
+    }
+}
+
+liste_fermee! {
+    /// Motif d'un déport (D511-34, 06 R-P6, CD-25) : proposé par le serveur ou déclaré.
+    MotifDeport {
+        LienPersonnel => "lien_personnel", "Lien personnel déclaré avec l'élève ou la victime";
+        ParentEleveConcerne => "parent_eleve_concerne", "Parent de l'élève qui comparaît";
+        EleveSousProcedure => "eleve_sous_procedure", "Élève lui-même sous procédure";
+        EleveExclu => "eleve_exclu", "Élève exclu temporairement cette année";
+        Demandeur => "demandeur", "Auteur de la demande de comparution";
+        VictimeTemoin => "victime_temoin", "Victime ou témoin des faits";
+        Autre => "autre", "Autre motif";
+    }
+}
+
+liste_fermee! {
+    /// Personne entendue en séance (D511-36 à D511-40).
+    QualiteAudition {
+        Eleve => "eleve", "Élève";
+        RepresentantLegal => "representant_legal", "Représentant légal";
+        PersonneAssistante => "personne_assistante", "Personne qui assiste l'élève";
+        Professeur => "professeur", "Professeur de la classe";
+        Delegue => "delegue", "Délégué de la classe";
+        Temoin => "temoin", "Témoin";
+        Autre => "autre", "Autre personne utile";
+    }
+}
+
+liste_fermee! {
+    /// Nature d'un recours (§8.10, RG-31, RG-32 ; les recours du privé viennent avec le lot D6).
+    NatureRecours {
+        Gracieux => "gracieux", "Recours gracieux";
+        Hierarchique => "hierarchique", "Recours hiérarchique";
+        AppelRecteur => "appel_recteur", "Appel au recteur";
+        InternePrive => "interne_prive", "Recours interne du règlement";
+        MediationTutelle => "mediation_tutelle", "Médiation de la tutelle";
+        ContentieuxAdministratif => "contentieux_administratif", "Recours devant le tribunal administratif";
+        ContentieuxJudiciaire => "contentieux_judiciaire", "Recours devant le juge judiciaire";
+    }
+}
+
+liste_fermee! {
+    /// Auteur d'un recours (R511-49 : représentant légal, élève majeur ou chef d'établissement).
+    AuteurRecours {
+        EleveMajeur => "eleve_majeur", "Élève majeur";
+        Representant => "representant", "Représentant légal";
+        Chef => "chef", "Chef d'établissement";
+    }
+}
+
+liste_fermee! {
+    /// Issue d'un recours.
+    IssueRecours {
+        Confirmee => "confirmee", "Décision confirmée";
+        Reformee => "reformee", "Décision réformée";
+        Annulee => "annulee", "Décision annulée";
+        Irrecevable => "irrecevable", "Recours irrecevable";
+        Desistement => "desistement", "Désistement";
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -810,5 +966,384 @@ mod tests {
         assert!(!RoleImplique::Temoin.visible_dans_le_dossier());
         assert!(!RoleImplique::Signalant.visible_dans_le_dossier());
         assert!(RoleImplique::Victime.visible_dans_le_dossier());
+    }
+}
+
+// ── Lot D8 : suivi éducatif, mesures, commission éducative (§10, §11, §13.1, §25) ──────────────────────────────
+
+liste_fermee! {
+    /// Motif d'un suivi éducatif (§13.1).
+    MotifSuivi {
+        Comportement => "comportement", "Comportement";
+        Decrochage => "decrochage", "Décrochage";
+        Relations => "relations", "Relations avec les autres";
+        Travail => "travail", "Travail scolaire";
+        Reintegration => "reintegration", "Retour après une exclusion";
+        Autre => "autre", "Autre";
+    }
+}
+
+liste_fermee! {
+    /// Nature d'une entrée de suivi (DIS-231, DIS-232).
+    NatureEntreeSuivi {
+        Entretien => "entretien", "Entretien";
+        Observation => "observation", "Observation";
+        Point => "point", "Point d'étape";
+        Engagement => "engagement", "Engagement";
+        Bilan => "bilan", "Bilan";
+    }
+}
+
+liste_fermee! {
+    /// Qui lit une entrée de suivi (§13.1) : la CPE et l'auteur, l'équipe du suivi, ou aussi la famille.
+    VisibiliteSuivi {
+        Cpe => "cpe", "Auteur et CPE";
+        Equipe => "equipe", "Équipe du suivi";
+        Famille => "famille", "Équipe et famille";
+    }
+}
+
+liste_fermee! {
+    /// Nature d'une mesure éducative (§10) : prévention, accompagnement ou réparation (jamais financière, R-DS16).
+    NatureMesure {
+        Prevention => "prevention", "Mesure de prévention";
+        Accompagnement => "accompagnement", "Mesure d'accompagnement";
+        Reparation => "reparation", "Mesure de réparation";
+    }
+}
+
+liste_fermee! {
+    /// D'où vient une mesure éducative.
+    OrigineMesure {
+        Incident => "incident", "Incident";
+        Procedure => "procedure", "Procédure disciplinaire";
+        Commission => "commission", "Commission éducative";
+        Suivi => "suivi", "Suivi éducatif";
+    }
+}
+
+liste_fermee! {
+    /// État d'une mesure éducative.
+    EtatMesure {
+        Prevue => "prevue", "Prévue";
+        EnCours => "en_cours", "En cours";
+        Realisee => "realisee", "Réalisée";
+        Abandonnee => "abandonnee", "Abandonnée";
+    }
+}
+
+liste_fermee! {
+    /// Motif de saisine de la commission éducative (§11).
+    MotifCommission {
+        Comportement => "comportement", "Comportement répété";
+        Integration => "integration", "Difficulté d'intégration";
+        Absenteisme => "absenteisme", "Absentéisme";
+        PrealableProcedure => "prealable_procedure", "Avant une éventuelle procédure";
+        SuiviMesures => "suivi_mesures", "Suivi de mesures";
+        Autre => "autre", "Autre";
+    }
+}
+
+liste_fermee! {
+    /// Qualité d'un membre de la commission éducative (règlement intérieur ; §11).
+    QualiteCommission {
+        President => "president", "Président (chef d'établissement ou son représentant)";
+        Cpe => "cpe", "Conseiller principal d'éducation";
+        Professeur => "professeur", "Professeur";
+        Parent => "parent", "Représentant des parents";
+        Autre => "autre", "Autre membre";
+    }
+}
+
+liste_fermee! {
+    /// État d'un cas de commission éducative.
+    EtatCasCommission {
+        Propose => "propose", "Proposé";
+        Saisi => "saisi", "Saisi";
+        Inscrit => "inscrit", "Inscrit à une séance";
+        Examine => "examine", "Examiné";
+        Refuse => "refuse", "Saisine refusée";
+        Retire => "retire", "Retiré";
+    }
+}
+
+liste_fermee! {
+    /// État d'une séance de commission éducative.
+    EtatSeanceCommission {
+        Planifiee => "planifiee", "Planifiée";
+        Tenue => "tenue", "Tenue";
+        Annulee => "annulee", "Annulée";
+    }
+}
+
+liste_fermee! {
+    /// Motif tracé de la direction qui lit le texte confidentiel d'une CPE dans un suivi (R-DS22).
+    MotifLectureConfidentielle {
+        ProtectionEleve => "protection_eleve", "Protection de l'élève";
+        ContinuiteSuivi => "continuite_suivi", "Continuité du suivi (CPE absente ou partie)";
+        Contentieux => "contentieux", "Contentieux ou recours";
+    }
+}
+
+liste_fermee! {
+    /// Qui signe un engagement (DIS-232).
+    SignataireEngagement {
+        Eleve => "eleve", "L'élève";
+        Representant => "representant", "Un représentant légal";
+    }
+}
+
+// ── Lot D9 : harcèlement (§14, §19.9, §32 ; R-DS23, R-DS36 à R-DS39) ──────────────────────────────────────────
+
+liste_fermee! {
+    /// D'où vient un signalement (recueil R470-1, DIS-250, DIS-294).
+    SourceSignalement {
+        Eleve => "eleve", "Un élève";
+        Famille => "famille", "Une famille";
+        Personnel => "personnel", "Un personnel";
+        Temoin => "temoin", "Un témoin";
+        Messagerie => "messagerie", "Un message signalé";
+        Questionnaire => "questionnaire", "Un questionnaire";
+        Telephone3018 => "telephone_3018", "Information du 3018";
+        Autre => "autre", "Autre";
+    }
+}
+
+liste_fermee! {
+    /// Nature d'une situation (§14 ; RG-38 : menaces, intimidation, sexisme compris).
+    NatureSituation {
+        Harcelement => "harcelement", "Harcèlement";
+        Cyberharcelement => "cyberharcelement", "Cyberharcèlement";
+        ViolenceSexisteSexuelle => "violence_sexiste_sexuelle", "Violence sexiste ou sexuelle";
+        Menace => "menace", "Menace";
+        Intimidation => "intimidation", "Intimidation";
+        Sexisme => "sexisme", "Agissement sexiste";
+        Autre => "autre", "Autre atteinte";
+    }
+}
+
+impl NatureSituation {
+    /// Catégorie sensible (CD-58) : accès encore plus restreint (direction et référents désignés seulement).
+    pub fn sensible(self) -> bool {
+        matches!(self, NatureSituation::ViolenceSexisteSexuelle)
+    }
+}
+
+liste_fermee! {
+    /// Lieu ou cadre des faits signalés (R470-1 : dispositif propre à l'internat et aux voyages avec nuitées).
+    CadreSignalement {
+        Etablissement => "etablissement", "Dans l'établissement";
+        Internat => "internat", "À l'internat";
+        VoyageNuitee => "voyage_nuitee", "Pendant un voyage avec nuitée";
+        EnLigne => "en_ligne", "En ligne";
+        Trajet => "trajet", "Sur le trajet";
+        Autre => "autre", "Ailleurs";
+    }
+}
+
+liste_fermee! {
+    /// État d'un signalement reçu.
+    EtatSignalement {
+        Recu => "recu", "Reçu";
+        Rattache => "rattache", "Pris en charge";
+        NonFonde => "non_fonde", "Non fondé";
+    }
+}
+
+liste_fermee! {
+    /// État d'une situation (§25).
+    EtatSituation {
+        Signalee => "signalee", "Signalée";
+        Evaluation => "evaluation", "En évaluation";
+        PriseEnCharge => "prise_en_charge", "Prise en charge";
+        Suivi => "suivi", "En suivi";
+        Close => "close", "Close";
+    }
+}
+
+liste_fermee! {
+    /// Issue d'une situation close (DIS-258).
+    IssueSituation {
+        Resolue => "resolue", "Résolue";
+        Transmise => "transmise", "Transmise";
+        NonConfirmee => "non_confirmee", "Non confirmée";
+    }
+}
+
+liste_fermee! {
+    /// Rôle d'un élève dans une situation (CD-57 : un élève peut tenir deux rôles).
+    RoleSituation {
+        Cible => "cible", "Élève cible";
+        AuteurPresume => "auteur_presume", "Auteur présumé";
+        Temoin => "temoin", "Témoin";
+    }
+}
+
+liste_fermee! {
+    /// Étapes du protocole (pHARe préréglé, DIS-253).
+    EtapeSituation {
+        AccueilCible => "accueil_cible", "Entretien de l'élève cible";
+        Evaluation => "evaluation", "Évaluation de la situation";
+        EntretienAuteur => "entretien_auteur", "Entretien des auteurs";
+        InformationFamilleCible => "information_famille_cible", "Information de la famille de l'élève cible";
+        InformationFamilleAuteur => "information_famille_auteur", "Information des familles des auteurs";
+        MesureProtection => "mesure_protection", "Mesures de protection";
+        PointSuivi => "point_suivi", "Point de suivi";
+        Transmission => "transmission", "Transmission";
+        Cloture => "cloture", "Clôture";
+    }
+}
+
+liste_fermee! {
+    /// Portée d'un éloignement (DIS-254, R-DS39 pour la messagerie et les espaces partagés).
+    PorteeEloignement {
+        Classe => "classe", "Classe";
+        Groupe => "groupe", "Groupes";
+        Cantine => "cantine", "Cantine";
+        Sortie => "sortie", "Sorties et voyages";
+        Chambre => "chambre", "Chambre d'internat";
+        Transport => "transport", "Transport";
+        Messagerie => "messagerie", "Messagerie";
+        EspacesPartages => "espaces_partages", "Espaces partagés";
+        Tout => "tout", "Partout";
+    }
+}
+
+impl PorteeEloignement {
+    /// Portée numérique, appliquée par la messagerie (socle 16) sans explication à l'auteur (R-DS39).
+    pub fn numerique(self) -> bool {
+        matches!(self, PorteeEloignement::Messagerie | PorteeEloignement::EspacesPartages | PorteeEloignement::Tout)
+    }
+}
+
+liste_fermee! {
+    /// Mesure de protection de l'élève cible (DIS-308).
+    TypeProtection {
+        AdulteReferent => "adulte_referent", "Adulte référent";
+        LieuRefuge => "lieu_refuge", "Lieu refuge";
+        AmenagementHoraires => "amenagement_horaires", "Aménagement des horaires";
+        Autre => "autre", "Autre mesure";
+    }
+}
+
+impl TypeProtection {
+    /// La mesure contraint-elle l'élève cible (R-DS38 : on ne déplace pas la victime sans son accord) ?
+    pub fn contraint_la_cible(self) -> bool {
+        matches!(self, TypeProtection::AmenagementHoraires)
+    }
+}
+
+liste_fermee! {
+    /// Destinataire d'une transmission (DIS-256), jamais envoyée par ScolIA lui-même.
+    DestinataireTransmission {
+        InformationPreoccupante => "information_preoccupante", "Information préoccupante (CRIP)";
+        Procureur => "procureur", "Avis au procureur de la République";
+    }
+}
+
+liste_fermee! {
+    /// Lien d'une situation vers une suite disciplinaire (DIS-257).
+    LienSituation {
+        Incident => "incident", "Incident";
+        Procedure => "procedure", "Procédure disciplinaire";
+    }
+}
+
+// ── Lot D10 : vigilance et pilotage (§13.2, §19.8, §21.4 ; DIS-107, DIS-238 à DIS-241, DIS-259, DIS-264, DIS-286) ──
+
+liste_fermee! {
+    /// Indicateur compté par une règle de vigilance (§13.2). Aucune règle ne lit les notes ni les moyennes (§32 n° 7).
+    IndicateurVigilance {
+        Punitions => "punitions", "Punitions";
+        ExclusionsCours => "exclusions_cours", "Exclusions de cours";
+        ObservationsNegatives => "observations_negatives", "Observations négatives";
+        RetenuesManquees => "retenues_manquees", "Retenues manquées";
+        Incidents => "incidents", "Incidents (auteur présumé)";
+    }
+}
+
+liste_fermee! {
+    /// Réglage d'ensemble des règles de vigilance, à trois positions (S-1310 à S-1313, comme 21 S-118).
+    SensibiliteVigilance {
+        Basse => "basse", "Basse";
+        Normale => "normale", "Normale";
+        Haute => "haute", "Haute";
+    }
+}
+
+liste_fermee! {
+    /// État d'une alerte de vigilance (DIS-238) : jamais visible de la famille ni de l'élève (R-DS14).
+    EtatAlerteVigilance {
+        Ouverte => "ouverte", "Ouverte";
+        PriseEnCharge => "prise_en_charge", "Prise en charge";
+        Close => "close", "Close";
+    }
+}
+
+liste_fermee! {
+    /// Suite donnée à une alerte quand on la clôt : une liste fermée, aucun texte libre sur l'élève.
+    ClotureAlerte {
+        EntretienEleve => "entretien_eleve", "Entretien avec l'élève";
+        ContactFamille => "contact_famille", "Contact avec la famille";
+        SuiviEducatif => "suivi_educatif", "Suivi éducatif ouvert ou en cours";
+        MesureEducative => "mesure_educative", "Mesure éducative";
+        DejaConnu => "deja_connu", "Situation déjà connue et suivie";
+        SansSuite => "sans_suite", "Sans suite";
+    }
+}
+
+liste_fermee! {
+    /// Destinataire d'un signalement externe tracé (DIS-286, RG-17) : ScolIA n'envoie rien, il garde la trace.
+    DestinataireExterne {
+        FaitsEtablissement => "faits_etablissement", "Faits établissement (autorité académique)";
+        Procureur => "procureur", "Procureur de la République";
+        InformationPreoccupante => "information_preoccupante", "Information préoccupante (CRIP)";
+        Police => "police", "Police ou gendarmerie";
+        EquipeMobileSecurite => "equipe_mobile_securite", "Équipe mobile de sécurité";
+        RetraitContenu => "retrait_contenu", "Demande de retrait d'un contenu en ligne";
+    }
+}
+
+liste_fermee! {
+    /// Objet d'un signalement externe : un incident, une situation de harcèlement, ou aucun (fait hors dossier).
+    ObjetSignalementExterne {
+        Incident => "incident", "Incident";
+        Situation => "situation", "Situation de harcèlement";
+        Aucun => "aucun", "Sans objet dans ScolIA";
+    }
+}
+
+// ── Lot D13 : reprise (§26 ; DIS-274) ───────────────────────────────────────────────────────────────────────
+
+liste_fermee! {
+    /// Autorité qui a prononcé une sanction **hors ScolIA** (DIS-274 : historique, année de doublon).
+    AutoriteExterne {
+        Chef => "chef", "Chef d'établissement";
+        Conseil => "conseil", "Conseil de discipline";
+        ConseilDepartemental => "conseil_departemental", "Conseil de discipline départemental";
+        Recteur => "recteur", "Recteur (sur appel)";
+    }
+}
+
+liste_fermee! {
+    /// Sort d'une ligne de l'ancienne génération lors de la reprise (`ent_dis_reprise_correspondance`).
+    StatutReprise {
+        Reprise => "reprise", "Reprise";
+        ARequalifier => "a_requalifier", "À requalifier par la direction";
+        Ignoree => "ignoree", "Non reprise";
+    }
+}
+
+liste_fermee! {
+    /// Pourquoi une ligne n'est pas reprise telle quelle ; signalé dans le rapport à la direction.
+    RaisonReprise {
+        SansCategorie => "sans_categorie", "Sanction sans catégorie";
+        CategorieAutre => "categorie_autre", "Sanction de catégorie « autre »";
+        DureeManquante => "duree_manquante", "Exclusion sans durée";
+        HeuresManquantes => "heures_manquantes", "Mesure de responsabilisation sans heures";
+        ProcedureOuverte => "procedure_ouverte", "Procédure en cours à réengager";
+        ProcedureSansSanction => "procedure_sans_sanction", "Procédure close sans sanction";
+        EffaceeAvantEcheance => "effacee_avant_echeance", "Sanction effacée avant son échéance (reste effacée)";
+        DejaEffacable => "deja_effacable", "Sanction dont l'échéance d'effacement est passée";
     }
 }

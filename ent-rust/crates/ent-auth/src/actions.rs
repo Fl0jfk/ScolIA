@@ -179,6 +179,36 @@ pub enum Action {
     /// Socle 13, lot D4 : liste du jour de l'accueil (élèves et parents dont l'accès est interdit, sans motif ni date
     /// de fin) et remise contrôlée d'un élève à une personne autorisée (DIS-279, DIS-296, DIS-323, R-DS41).
     DisciplineElevesRemettre,
+    /// Socle 13, lot D7 : effacement et gel du dossier disciplinaire (gel pour recours, contentieux ou réquisition ;
+    /// demandes d'effacement au changement d'établissement ; terme de la scolarité ; effacements à venir et faits,
+    /// attestation ; DIS-222 à DIS-225, DIS-228). Décider exige en plus le profil direction.
+    DisciplineEffacementGerer,
+    /// Socle 13, lot D7 : consulter l'archive chiffrée des textes effacés, sur motif codé tracé (direction, DPO ; §25).
+    DisciplineArchivesConsulter,
+    /// Socle 13, lot D7 : extraire le dossier disciplinaire d'un élève pour un droit d'accès, sans les tiers (RGPD 15 §4,
+    /// DIS-265) et lire le journal des accès à ce dossier (DIS-275). Direction, DPO.
+    DisciplineDossierExtraire,
+    /// Socle 13, lot D5 : conseil de discipline (membres, séances, composition et déports, convocations, présences,
+    /// auditions, votes, procès-verbal, copie au recteur ; DIS-200 à DIS-210). Décider exige en plus le profil
+    /// direction (le chef d'établissement préside).
+    DisciplineConseilGerer,
+    /// Socle 13, lot D5 : enregistrer un recours contre une sanction et son issue, exporter le dossier d'appel
+    /// (DIS-187 à DIS-189). Trancher une issue exige en plus le profil direction.
+    DisciplineRecoursGerer,
+    /// Socle 13, lot D8 : suivis éducatifs (ouvrir, équipe, entrées, engagements, bilan) et mesures éducatives
+    /// (DIS-230 à DIS-234, DIS-237). Les membres d'un suivi y écrivent sans ce droit ; le texte « CPE » reste lu par
+    /// son auteur et les CPE (la direction sur motif tracé).
+    DisciplineSuiviGerer,
+    /// Socle 13, lot D9 : ouvrir et conduire les situations de harcèlement (DIS-251 à DIS-258). Les référents
+    /// désignés sur une situation y agissent par leur désignation, sans ce droit ; personne d'autre ne la lit (R-DS23).
+    DisciplineHarcelementGerer,
+    /// Socle 13, lot D10 : pilotage de la discipline sans nom (registre anonymisé des sanctions, bilan au conseil
+    /// d'administration, indicateurs sous secret statistique, bilan des situations de harcèlement) et signalements
+    /// externes tracés (« Faits établissement », RG-17 ; DIS-259, DIS-264, DIS-286). Direction.
+    DisciplinePilotageLire,
+    /// Socle 13, lot D13 : conduire la reprise de l'ancienne génération (incidents, punitions, sanctions, procédures)
+    /// et lire son rapport ; requalifier une sanction reprise exige en plus le profil direction (§26).
+    DisciplineRepriseConduire,
     /// Consulter le journal d'audit de l'établissement (dont les consultations sensibles).
     AuditLire,
     // ── R2 (D-017) : domaines de gestion — actions d'établissement entier ──
@@ -758,7 +788,7 @@ pub enum Portee {
 }
 
 impl Action {
-    pub const TOUTES: [Action; 307] = [
+    pub const TOUTES: [Action; 316] = [
         Action::NotesLire,
         Action::NotesSaisir,
         Action::CompetencesEvaluer,
@@ -1095,6 +1125,19 @@ impl Action {
         // Socle 13, lot D4 (exécution).
         Action::DisciplineExecutionSuivre,
         Action::DisciplineElevesRemettre,
+        // Socle 13, lot D7 (effacement, gel, archives, droits).
+        Action::DisciplineEffacementGerer,
+        Action::DisciplineArchivesConsulter,
+        Action::DisciplineDossierExtraire,
+        // Socle 13, lot D5 (conseil de discipline, recours).
+        Action::DisciplineConseilGerer,
+        Action::DisciplineRecoursGerer,
+        // Socle 13, lot D8 (suivi éducatif, mesures).
+        Action::DisciplineSuiviGerer,
+        // Socle 13, lot D9 (harcèlement).
+        Action::DisciplineHarcelementGerer,
+        Action::DisciplinePilotageLire,
+        Action::DisciplineRepriseConduire,
     ];
 
     pub fn code(self) -> &'static str {
@@ -1175,6 +1218,15 @@ impl Action {
             Self::DisciplinePiecesRemettre => "discipline.pieces.remettre",
             Self::DisciplineExecutionSuivre => "discipline.execution.suivre",
             Self::DisciplineElevesRemettre => "discipline.eleves.remettre",
+            Self::DisciplineEffacementGerer => "discipline.effacement.gerer",
+            Self::DisciplineArchivesConsulter => "discipline.archives.consulter",
+            Self::DisciplineDossierExtraire => "discipline.dossier.extraire",
+            Self::DisciplineConseilGerer => "discipline.conseil.gerer",
+            Self::DisciplineRecoursGerer => "discipline.recours.gerer",
+            Self::DisciplineSuiviGerer => "discipline.suivi.gerer",
+            Self::DisciplineHarcelementGerer => "discipline.harcelement.gerer",
+            Self::DisciplinePilotageLire => "discipline.pilotage.lire",
+            Self::DisciplineRepriseConduire => "discipline.reprise.conduire",
             Self::AuditLire => "audit.lire",
             Self::FacturationGerer => "facturation.gerer",
             Self::FacturationLire => "facturation.lire",
@@ -1488,6 +1540,15 @@ impl Action {
             Self::DisciplinePiecesRemettre => "Tenir la remise des pièces de procédure (recommandés, remises contre signature)",
             Self::DisciplineExecutionSuivre => "Suivre l'exécution des sanctions (responsabilisation, mesures alternatives, jours d'exclusion)",
             Self::DisciplineElevesRemettre => "Liste du jour de l'accueil et remise contrôlée d'un élève exclu",
+            Self::DisciplineEffacementGerer => "Effacement et gel du dossier disciplinaire (demandes, terme de la scolarité, attestations)",
+            Self::DisciplineArchivesConsulter => "Consulter l'archive chiffrée des textes disciplinaires effacés (motif tracé)",
+            Self::DisciplineDossierExtraire => "Extraire le dossier disciplinaire d'un élève (droit d'accès) et lire le journal des accès",
+            Self::DisciplineConseilGerer => "Conseil de discipline : membres, séances, convocations, votes et procès-verbal",
+            Self::DisciplineRecoursGerer => "Recours contre une sanction : enregistrement, issue, dossier d'appel",
+            Self::DisciplineSuiviGerer => "Suivis éducatifs et mesures éducatives (ouvrir, équipe, entrées, bilan)",
+            Self::DisciplineHarcelementGerer => "Situations de harcèlement : ouvrir, référents, étapes, éloignements, transmissions",
+            Self::DisciplinePilotageLire => "Pilotage de la discipline sans nom (registre, bilan au CA, indicateurs) et signalements externes",
+            Self::DisciplineRepriseConduire => "Reprendre l'ancienne génération de la discipline et requalifier les sanctions reprises",
             Self::AuditLire => "Consulter le journal d'audit et des consultations sensibles",
             Self::FacturationGerer => "Facturation : créer, émettre, encaisser",
             Self::FacturationLire => "Facturation : consulter sans émettre",
@@ -1783,7 +1844,16 @@ impl Action {
             | Self::DisciplineMesuresConservatoires
             | Self::DisciplinePiecesRemettre
             | Self::DisciplineExecutionSuivre
-            | Self::DisciplineElevesRemettre => {
+            | Self::DisciplineElevesRemettre
+            | Self::DisciplineEffacementGerer
+            | Self::DisciplineArchivesConsulter
+            | Self::DisciplineDossierExtraire
+            | Self::DisciplineConseilGerer
+            | Self::DisciplineRecoursGerer
+            | Self::DisciplineSuiviGerer
+            | Self::DisciplineHarcelementGerer
+            | Self::DisciplinePilotageLire
+            | Self::DisciplineRepriseConduire => {
                 &[Portee::Etablissement]
             }
             Self::RolesGerer
@@ -2415,6 +2485,33 @@ pub fn modele_par_defaut(role: Role) -> Vec<(Action, Portee)> {
     }
     if matches!(role, Role::Admin | Role::Direction | Role::Cpe | Role::Accueil) {
         d.push(etab(DisciplineElevesRemettre));
+    }
+    // Socle 13, lot D7 (§19.7, §21.1) : effacement, archives et droit d'accès relèvent de la direction ; le DPO les
+    // reçoit par un rôle paramétrable (D-017), il n'a pas de profil propre.
+    if matches!(role, Role::Admin | Role::Direction) {
+        d.push(etab(DisciplineEffacementGerer));
+        d.push(etab(DisciplineArchivesConsulter));
+        d.push(etab(DisciplineDossierExtraire));
+        // Lot D5 (§12, §19.6) : le conseil de discipline et les recours relèvent de la direction.
+        d.push(etab(DisciplineConseilGerer));
+        d.push(etab(DisciplineRecoursGerer));
+    }
+    // Le secrétariat enregistre un recours reçu (DIS-187) ; il ne le tranche pas (profil direction exigé).
+    if role == Role::Administratif {
+        d.push(etab(DisciplineRecoursGerer));
+    }
+    // Lot D8 (§13.1, §21.1) : les suivis éducatifs et les mesures relèvent de la vie scolaire et de la direction ; un
+    // professeur principal ou un référent les reçoit par un rôle paramétrable (D-017) ou siège dans l'équipe du suivi.
+    if matches!(role, Role::Admin | Role::Direction | Role::Cpe) {
+        d.push(etab(DisciplineSuiviGerer));
+    }
+    // Lot D9 : la direction seule par défaut ; les référents agissent par leur désignation sur la situation (R-DS23).
+    if matches!(role, Role::Admin | Role::Direction) {
+        d.push(etab(DisciplineHarcelementGerer));
+        // Lot D10 : le pilotage sans nom et les signalements externes relèvent de la direction.
+        d.push(etab(DisciplinePilotageLire));
+        // Lot D13 : la reprise de l'ancienne génération relève de l'administration et de la direction.
+        d.push(etab(DisciplineRepriseConduire));
     }
     if role.can_declarer_incident() {
         d.push(etab(IncidentsDeclarer));
@@ -4527,8 +4624,16 @@ mod f1_droits_fins {
         // `cahier.exporter`) sont ajoutés après eux.
         // Socle 13, lot D0 : deux droits de la discipline ajoutés en fin de catalogue après eux ; puis cinq du lot D1,
         // puis un du lot D2.
-        // puis trois du lot D3, puis deux du lot D4.
-        let fin = Action::TOUTES.len() - 11;
+        // puis trois du lot D3, puis deux du lot D4, puis trois du lot D7, puis deux du lot D5, puis un du lot D8, puis un du lot D9, puis un du lot D10, puis un du lot D13.
+        let fin = Action::TOUTES.len() - 20;
+        assert_eq!(Action::TOUTES[fin + 19], Action::DisciplineRepriseConduire);
+        assert_eq!(Action::TOUTES[fin + 18], Action::DisciplinePilotageLire);
+        assert_eq!(Action::TOUTES[fin + 17], Action::DisciplineHarcelementGerer);
+        assert_eq!(Action::TOUTES[fin + 16], Action::DisciplineSuiviGerer);
+        assert_eq!(Action::TOUTES[fin + 14], Action::DisciplineConseilGerer);
+        assert_eq!(Action::TOUTES[fin + 15], Action::DisciplineRecoursGerer);
+        assert_eq!(Action::TOUTES[fin + 11], Action::DisciplineEffacementGerer);
+        assert_eq!(Action::TOUTES[fin + 13], Action::DisciplineDossierExtraire);
         assert_eq!(Action::TOUTES[fin + 5], Action::DisciplineRetenuesGerer);
         assert_eq!(Action::TOUTES[fin + 8], Action::DisciplinePiecesRemettre);
         assert_eq!(Action::TOUTES[fin + 10], Action::DisciplineElevesRemettre);

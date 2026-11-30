@@ -57,7 +57,7 @@ use uuid::Uuid;
 // Erreurs
 // ---------------------------------------------------------------------------------------------------------------
 
-fn refus(r: Refus) -> EntDbError {
+pub(crate) fn refus(r: Refus) -> EntDbError {
     use Refus::*;
     match r {
         DejaPoursuivi | DecisionImpossible | MesureEnCours | PieceNonAdmise | DejaRepondu
@@ -111,38 +111,38 @@ pub struct ProcedureEngagee {
 }
 
 #[derive(Debug, Clone, sqlx::FromRow)]
-struct ProcRow {
-    id: Uuid,
-    numero: String,
-    eleve_id: Uuid,
-    cadre: String,
-    instance: String,
-    etat: String,
-    faits_reproches: String,
-    engagement_obligatoire: Option<String>,
-    saisine_obligatoire: Option<String>,
-    delai_defense_jours: i16,
-    jours_mode: String,
+pub(crate) struct ProcRow {
+    pub(crate) id: Uuid,
+    pub(crate) numero: String,
+    pub(crate) eleve_id: Uuid,
+    pub(crate) cadre: String,
+    pub(crate) instance: String,
+    pub(crate) etat: String,
+    pub(crate) faits_reproches: String,
+    pub(crate) engagement_obligatoire: Option<String>,
+    pub(crate) saisine_obligatoire: Option<String>,
+    pub(crate) delai_defense_jours: i16,
+    pub(crate) jours_mode: String,
     #[allow(dead_code)]
-    engagee_par: Uuid,
-    engagee_le: DateTime<Utc>,
-    information_emise_le: Option<DateTime<Utc>>,
-    notification_effective_le: Option<DateTime<Utc>>,
-    decision_possible_le: Option<NaiveDate>,
-    etat_motif: Option<String>,
-    referent_pps_informe_le: Option<DateTime<Utc>>,
-    silence_explique_le: Option<DateTime<Utc>>,
+    pub(crate) engagee_par: Uuid,
+    pub(crate) engagee_le: DateTime<Utc>,
+    pub(crate) information_emise_le: Option<DateTime<Utc>>,
+    pub(crate) notification_effective_le: Option<DateTime<Utc>>,
+    pub(crate) decision_possible_le: Option<NaiveDate>,
+    pub(crate) etat_motif: Option<String>,
+    pub(crate) referent_pps_informe_le: Option<DateTime<Utc>>,
+    pub(crate) silence_explique_le: Option<DateTime<Utc>>,
 }
 
-const COLONNES_PROC: &str = "id, numero, eleve_id, cadre, instance, etat, faits_reproches, engagement_obligatoire, \
+pub(crate) const COLONNES_PROC: &str = "id, numero, eleve_id, cadre, instance, etat, faits_reproches, engagement_obligatoire, \
     saisine_obligatoire, delai_defense_jours, jours_mode, engagee_par, engagee_le, information_emise_le, \
     notification_effective_le, decision_possible_le, etat_motif, referent_pps_informe_le, silence_explique_le";
 
 impl ProcRow {
-    fn etat(&self) -> EtatProcedure {
+    pub(crate) fn etat(&self) -> EtatProcedure {
         EtatProcedure::parse(&self.etat).unwrap_or(EtatProcedure::Engagee)
     }
-    fn cadre(&self) -> CadreProcedure {
+    pub(crate) fn cadre(&self) -> CadreProcedure {
         CadreProcedure::parse(&self.cadre).unwrap_or(CadreProcedure::Eple)
     }
 }
@@ -183,7 +183,7 @@ pub struct ExemplaireVue {
     pub emise_le: DateTime<Utc>,
 }
 
-const SELECT_EXEMPLAIRE: &str = "SELECT x.id, x.piece_id, p.nature, x.destinataire_id, d.qualite,
+pub(crate) const SELECT_EXEMPLAIRE: &str = "SELECT x.id, x.piece_id, p.nature, x.destinataire_id, d.qualite,
         coalesce(d.libelle, u.display_name, CASE WHEN d.qualite = 'eleve' THEN e.prenom || ' ' || e.nom END) AS nom,
         x.mode, x.etat, x.numero_envoi, x.presentee_le, x.distribuee_le, x.date_retenue, x.date_declaree,
         x.bordereau_id, x.protegee, x.emise_le
@@ -256,7 +256,7 @@ pub struct SanctionVue {
     pub efface_prevu_le: Option<NaiveDate>,
 }
 
-const COLONNES_SANCTION: &str = "id, numero, eleve_id, procedure_id, categorie, service, duree_jours, debut, fin, \
+pub(crate) const COLONNES_SANCTION: &str = "id, numero, eleve_id, procedure_id, categorie, service, duree_jours, debut, fin, \
     heures_responsabilisation, sursis, sursis_jours, revocable_jusqu_au, alternative_proposee, decision_le, motivation, \
     notifiee_le, recours_jusqu_au, etat, efface_regle, efface_prevu_le";
 
@@ -484,13 +484,15 @@ pub struct RapportEffacementD3 {
     pub effacees: Vec<Uuid>,
     pub rejouees: Vec<Uuid>,
     pub reportees: usize,
+    /// Lot D7 : sanctions échues dont l'effacement est reporté parce qu'un gel tient (CD-48, CD-53).
+    pub gelees: usize,
 }
 
 // ---------------------------------------------------------------------------------------------------------------
 // Aides internes
 // ---------------------------------------------------------------------------------------------------------------
 
-async fn lire_procedure(conn: &mut PgConnection, etab: Uuid, id: Uuid, verrou: bool) -> Result<ProcRow, EntDbError> {
+pub(crate) async fn lire_procedure(conn: &mut PgConnection, etab: Uuid, id: Uuid, verrou: bool) -> Result<ProcRow, EntDbError> {
     let sql = format!(
         "SELECT {COLONNES_PROC} FROM ent_dis_procedure WHERE etablissement_id = $1 AND id = $2{}",
         if verrou { " FOR UPDATE" } else { "" }
@@ -504,7 +506,7 @@ async fn lire_procedure(conn: &mut PgConnection, etab: Uuid, id: Uuid, verrou: b
         .ok_or_else(introuvable)
 }
 
-async fn changer_etat(
+pub(crate) async fn changer_etat(
     conn: &mut PgConnection,
     etab: Uuid,
     p: &ProcRow,
@@ -528,7 +530,7 @@ async fn changer_etat(
 }
 
 /// Jour de l'établissement d'un instant (fuseau du paramètre d'établissement).
-async fn jour_local(conn: &mut PgConnection, etab: Uuid, t: DateTime<Utc>) -> Result<NaiveDate, EntDbError> {
+pub(crate) async fn jour_local(conn: &mut PgConnection, etab: Uuid, t: DateTime<Utc>) -> Result<NaiveDate, EntDbError> {
     sqlx::query_scalar(
         "SELECT ($2::timestamptz AT TIME ZONE coalesce((SELECT fuseau FROM ent_etablissement_parametre
                                                          WHERE etablissement_id = $1), 'Europe/Paris'))::date",
@@ -541,7 +543,7 @@ async fn jour_local(conn: &mut PgConnection, etab: Uuid, t: DateTime<Utc>) -> Re
 }
 
 /// Calendrier du délai de défense figé par la procédure : jours ouvrables (lundi–samedi hors fériés) ou ouvrés.
-fn calendrier(jours_mode: &str) -> fn(NaiveDate) -> bool {
+pub(crate) fn calendrier(jours_mode: &str) -> fn(NaiveDate) -> bool {
     if jours_mode == "ouvres" {
         crate::discipline_d2::est_ouvre
     } else {
@@ -550,7 +552,7 @@ fn calendrier(jours_mode: &str) -> fn(NaiveDate) -> bool {
 }
 
 /// Profil figé à l'engagement : cadre, délai, calendrier (préréglage public tant que le profil n'est pas défini).
-async fn profil(conn: &mut PgConnection, etab: Uuid) -> Result<(String, i16, String), EntDbError> {
+pub(crate) async fn profil(conn: &mut PgConnection, etab: Uuid) -> Result<(String, i16, String), EntDbError> {
     let p: Option<(String, i16, String)> = sqlx::query_as(
         "SELECT cadre, delai_defense_jours, jours_mode FROM ent_dis_profil WHERE etablissement_id = $1",
     )
@@ -580,7 +582,7 @@ async fn codes_des_faits(conn: &mut PgConnection, etab: Uuid, incidents: &[Uuid]
 }
 
 /// Contrôle bloquant d'un texte lu par l'élève et sa famille (faits reprochés, motivation, R-DS6, R-DS29).
-async fn controler_texte_famille(
+pub(crate) async fn controler_texte_famille(
     conn: &mut PgConnection,
     etab: Uuid,
     eleve: Uuid,
@@ -597,7 +599,7 @@ async fn controler_texte_famille(
     contenu::exiger_texte_famille(texte, &noms).map_err(refus)
 }
 
-async fn incidents_de(conn: &mut PgConnection, etab: Uuid, procedure: Uuid) -> Result<Vec<Uuid>, EntDbError> {
+pub(crate) async fn incidents_de(conn: &mut PgConnection, etab: Uuid, procedure: Uuid) -> Result<Vec<Uuid>, EntDbError> {
     sqlx::query_scalar(
         "SELECT incident_id FROM ent_dis_procedure_incident WHERE etablissement_id = $1 AND procedure_id = $2 AND active
           ORDER BY cree_le",
@@ -612,7 +614,7 @@ async fn incidents_de(conn: &mut PgConnection, etab: Uuid, procedure: Uuid) -> R
 /// Destinataires **dus** d'un élève au jour donné (R-DS12, R-DS44) : l'élève (avec son compte s'il en a un) ; les
 /// titulaires de l'autorité parentale d'un mineur (liens actifs : jamais un lien suspendu) ; ceux d'un majeur
 /// seulement s'il a choisi de les informer, en simple information.
-async fn destinataires_dus(
+pub(crate) async fn destinataires_dus(
     conn: &mut PgConnection,
     etab: Uuid,
     eleve: Uuid,
@@ -662,7 +664,7 @@ async fn choix_informer_parents(conn: &mut PgConnection, etab: Uuid, eleve: Uuid
     Ok(c.unwrap_or(false))
 }
 
-async fn destinataires(conn: &mut PgConnection, etab: Uuid, procedure: Uuid) -> Result<Vec<DestinataireVue>, EntDbError> {
+pub(crate) async fn destinataires(conn: &mut PgConnection, etab: Uuid, procedure: Uuid) -> Result<Vec<DestinataireVue>, EntDbError> {
     sqlx::query_as(
         "SELECT d.id, d.qualite, d.user_id,
                 coalesce(d.libelle, u.display_name, CASE WHEN d.qualite = 'eleve' THEN e.prenom || ' ' || e.nom END) AS nom,
@@ -681,7 +683,7 @@ async fn destinataires(conn: &mut PgConnection, etab: Uuid, procedure: Uuid) -> 
     .map_err(db)
 }
 
-async fn inserer_destinataire(
+pub(crate) async fn inserer_destinataire(
     conn: &mut PgConnection,
     etab: Uuid,
     procedure: Uuid,
@@ -730,7 +732,7 @@ fn qualites_de(nature: NaturePieceProcedure) -> &'static [&'static str] {
 
 /// Insère une pièce au contenu figé et un exemplaire par destinataire ; les modes sont contrôlés (R-DS33).
 #[allow(clippy::too_many_arguments)]
-async fn emettre_tx(
+pub(crate) async fn emettre_tx(
     tx: &mut TenantTx<'_>,
     etab: Uuid,
     p: &ProcRow,
@@ -743,6 +745,28 @@ async fn emettre_tx(
     exclusion: bool,
     sanction_id: Option<Uuid>,
     mesure_id: Option<Uuid>,
+    acteur: Uuid,
+) -> Result<Uuid, EntDbError> {
+    emettre_tx_seance(tx, etab, p, nature, contenu_rendu, cible, mode_defaut, modes, proteges, exclusion, sanction_id,
+                      mesure_id, None, acteur).await
+}
+
+/// Comme [`emettre_tx`], pour une convocation devant le conseil (lot D5) : la pièce porte sa séance.
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn emettre_tx_seance(
+    tx: &mut TenantTx<'_>,
+    etab: Uuid,
+    p: &ProcRow,
+    nature: NaturePieceProcedure,
+    contenu_rendu: &str,
+    cible: &[Uuid],
+    mode_defaut: ModeRemise,
+    modes: &[(Uuid, ModeRemise)],
+    proteges: &[Uuid],
+    exclusion: bool,
+    sanction_id: Option<Uuid>,
+    mesure_id: Option<Uuid>,
+    seance_id: Option<Uuid>,
     acteur: Uuid,
 ) -> Result<Uuid, EntDbError> {
     rp::mentions_obligatoires(nature, contenu_rendu).map_err(refus)?;
@@ -761,8 +785,9 @@ async fn emettre_tx(
     rp::mode_admis(nature, mode_defaut, exclusion).map_err(refus)?;
     let piece = Uuid::new_v4();
     sqlx::query(
-        "INSERT INTO ent_dis_piece (id, etablissement_id, procedure_id, nature, contenu, sanction_id, mesure_id, emise_par)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
+        "INSERT INTO ent_dis_piece (id, etablissement_id, procedure_id, nature, contenu, sanction_id, mesure_id, emise_par,
+                                    seance_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
     )
     .bind(piece)
     .bind(etab)
@@ -772,6 +797,7 @@ async fn emettre_tx(
     .bind(sanction_id)
     .bind(mesure_id)
     .bind(acteur)
+    .bind(seance_id)
     .execute(&mut **tx)
     .await
     .map_err(db)?;
@@ -843,7 +869,7 @@ async fn dates_par_destinataire(
 
 /// Recalcule, après une remise, la notification effective de l'information préalable (délai de défense, R-DS10) et
 /// celle de la sanction (recours, entrée au dossier de la famille). Le calendrier est figé dès qu'il est posé (R-DS34).
-async fn recalculer(tx: &mut TenantTx<'_>, etab: Uuid, procedure: Uuid, acteur: Uuid) -> Result<(), EntDbError> {
+pub(crate) async fn recalculer(tx: &mut TenantTx<'_>, etab: Uuid, procedure: Uuid, acteur: Uuid) -> Result<(), EntDbError> {
     let p = lire_procedure(tx, etab, procedure, true).await?;
     if p.notification_effective_le.is_none() && p.information_emise_le.is_some() {
         let dates = dates_par_destinataire(tx, etab, p.id, NaturePieceProcedure::InformationPrealable, None).await?;
@@ -876,7 +902,8 @@ async fn recalculer(tx: &mut TenantTx<'_>, etab: Uuid, procedure: Uuid, acteur: 
         }
     }
     let s: Option<(Uuid, Option<DateTime<Utc>>, String)> = sqlx::query_as(
-        "SELECT id, notifiee_le, etat FROM ent_dis_sanction WHERE etablissement_id = $1 AND procedure_id = $2 FOR UPDATE",
+        "SELECT id, notifiee_le, etat FROM ent_dis_sanction WHERE etablissement_id = $1 AND procedure_id = $2
+            AND etat <> 'annulee' ORDER BY cree_le DESC LIMIT 1 FOR UPDATE",
     )
     .bind(etab)
     .bind(p.id)
@@ -891,7 +918,12 @@ async fn recalculer(tx: &mut TenantTx<'_>, etab: Uuid, procedure: Uuid, acteur: 
             dates_par_destinataire(tx, etab, p.id, NaturePieceProcedure::NotificationSanction, Some(sid)).await?;
         if let Some(eff) = rp::notification_effective(&dates) {
             let jour = jour_local(tx, etab, eff).await?;
-            let recours = rp::recours_jusqu_au(p.cadre(), jour);
+            // Lot D5 : une décision du conseil s'attaque par l'appel au recteur, dans les huit jours (RG-31).
+            let recours = if p.instance == "chef" {
+                rp::recours_jusqu_au(p.cadre(), jour)
+            } else {
+                rp::appel_conseil_jusqu_au(p.cadre(), jour)
+            };
             sqlx::query(
                 "UPDATE ent_dis_sanction SET notifiee_le = $3, recours_jusqu_au = $4, etat = 'notifiee'
                   WHERE etablissement_id = $1 AND id = $2",
@@ -940,9 +972,10 @@ fn frise(p: &ProcRow, mesure: Option<&MesureVue>, s: Option<&SanctionVue>) -> Fr
     }
 }
 
-async fn sanction_de(conn: &mut PgConnection, etab: Uuid, procedure: Uuid) -> Result<Option<SanctionVue>, EntDbError> {
+pub(crate) async fn sanction_de(conn: &mut PgConnection, etab: Uuid, procedure: Uuid) -> Result<Option<SanctionVue>, EntDbError> {
     sqlx::query_as(&format!(
-        "SELECT {COLONNES_SANCTION} FROM ent_dis_sanction WHERE etablissement_id = $1 AND procedure_id = $2"
+        "SELECT {COLONNES_SANCTION} FROM ent_dis_sanction WHERE etablissement_id = $1 AND procedure_id = $2
+          ORDER BY (etat = 'annulee'), cree_le DESC LIMIT 1"
     ))
     .bind(etab)
     .bind(procedure)
@@ -966,7 +999,7 @@ async fn mesures_de(conn: &mut PgConnection, etab: Uuid, procedure: Uuid) -> Res
 /// Alertes non bloquantes au décideur (§8.7) : punition déjà donnée pour les mêmes faits (non bis in idem, R-DS3),
 /// sursis en cours, élève avec PPS sans enseignant référent informé (R-DS43), exclusion d'un élève soumis à
 /// l'obligation scolaire... seulement celles qui ont une donnée dans l'ENT.
-async fn alertes(
+pub(crate) async fn alertes(
     conn: &mut PgConnection,
     etab: Uuid,
     p: &ProcRow,
@@ -1085,6 +1118,21 @@ async fn acces_famille(
     Ok(lignes)
 }
 
+/// Lot D7 (DIS-316) : la famille ou l'élève qui accède à la procédure (mêmes règles que la vue famille) ; rend l'élève
+/// et l'état de la procédure.
+pub(crate) async fn acces_famille_procedure(
+    conn: &mut PgConnection,
+    etab: Uuid,
+    acteur: Uuid,
+    role: &str,
+    procedure_id: Uuid,
+    jour: NaiveDate,
+) -> Result<(Uuid, String), EntDbError> {
+    let p = lire_procedure(conn, etab, procedure_id, false).await.map_err(|_| interdit())?;
+    acces_famille(conn, etab, acteur, role, &p, jour).await?;
+    Ok((p.eleve_id, p.etat))
+}
+
 fn titre_piece(n: &str) -> &'static str {
     NaturePieceProcedure::parse(n).map(|n| n.libelle()).unwrap_or("Pièce")
 }
@@ -1094,7 +1142,7 @@ fn titre_piece(n: &str) -> &'static str {
 // ---------------------------------------------------------------------------------------------------------------
 
 impl PgEnt {
-    async fn d3_staff(&self, role: &str) -> Result<(), EntDbError> {
+    pub(crate) async fn d3_staff(&self, role: &str) -> Result<(), EntDbError> {
         if Role::parse(role).is_some_and(|r| r.is_staff()) {
             Ok(())
         } else {
@@ -1102,7 +1150,7 @@ impl PgEnt {
         }
     }
 
-    async fn d3_a(&self, etab: Uuid, acteur: Uuid, role: &str, action: Action) -> Result<bool, EntDbError> {
+    pub(crate) async fn d3_a(&self, etab: Uuid, acteur: Uuid, role: &str, action: Action) -> Result<bool, EntDbError> {
         if !Role::parse(role).is_some_and(|r| r.is_staff()) {
             return Ok(false);
         }
@@ -1110,7 +1158,7 @@ impl PgEnt {
     }
 
     /// Conduire la procédure : direction (`discipline.procedures.engager`).
-    async fn d3_conduire(&self, etab: Uuid, acteur: Uuid, role: &str) -> Result<(), EntDbError> {
+    pub(crate) async fn d3_conduire(&self, etab: Uuid, acteur: Uuid, role: &str) -> Result<(), EntDbError> {
         self.d3_staff(role).await?;
         self.exiger_action_etab(etab, acteur, role, Action::DisciplineProceduresEngager).await
     }
@@ -1734,14 +1782,17 @@ impl PgEnt {
                     decision_le: s.decision_le,
                     efface_le: s.efface_prevu_le,
                     cadre: p.cadre(),
+                    conseil: p.instance != "chef" && p.cadre() == CadreProcedure::Eple,
+                    apres_avis: None,
                     protegee,
                 };
                 if !cmd.proteges.is_empty() {
                     let texte_p = rp::texte_notification(&n(true));
                     emettre_tx(&mut tx, etab, &p, cmd.nature, &texte_p, &cmd.proteges, cmd.mode, &filtrer(&cmd.modes, &cmd.proteges, true),
-                               &cmd.proteges, cat.exclusion(), Some(s.id), None, acteur).await?;
+                               &cmd.proteges, cat.exclusion() || p.instance != "chef", Some(s.id), None, acteur).await?;
                 }
-                (rp::texte_notification(&n(false)), cat.exclusion(), Some(s.id))
+                // Décision du conseil : notifiée par remise ou recommandé, jamais par le coffre seul (D511-42).
+                (rp::texte_notification(&n(false)), cat.exclusion() || p.instance != "chef", Some(s.id))
             }
             NaturePieceProcedure::Classement => {
                 if p.etat() != EtatProcedure::Classee || p.information_emise_le.is_none() {
@@ -3058,8 +3109,8 @@ impl PgEnt {
         acteur: Option<Uuid>,
     ) -> Result<RapportEffacementD3, EntDbError> {
         let mut rapport = RapportEffacementD3::default();
-        let dues: Vec<(Uuid, NaiveDate)> = sqlx::query_as(
-            "SELECT id, efface_prevu_le FROM ent_dis_sanction
+        let dues: Vec<(Uuid, NaiveDate, bool)> = sqlx::query_as(
+            "SELECT id, efface_prevu_le, public.ent_dis_eleve_gele(etablissement_id, eleve_id) FROM ent_dis_sanction
               WHERE etablissement_id = $1 AND etat IN ('prononcee', 'notifiee', 'annulee') AND efface_prevu_le <= $2
                 AND efface_le IS NULL
               ORDER BY efface_prevu_le, id",
@@ -3069,7 +3120,12 @@ impl PgEnt {
         .fetch_all(&mut *TenantTx::begin(self.pool(), etab).await.map_err(db)?)
         .await
         .map_err(db)?;
-        for (id, due) in dues {
+        for (id, due, gele) in dues {
+            // Lot D7 : un gel (recours, contentieux, réquisition) reporte l'effacement jusqu'à sa levée.
+            if gele {
+                rapport.gelees += 1;
+                continue;
+            }
             if (rapport.effacees.len() as i64) >= crate::discipline_d0::EFFACEMENTS_PAR_PASSAGE {
                 rapport.reportees += 1;
                 continue;
@@ -3096,12 +3152,17 @@ impl PgEnt {
         Ok(rapport)
     }
 
-    async fn d3_effacer(&self, etab: Uuid, sanction_id: Uuid, echeance: NaiveDate, motif: &str, acteur: Option<Uuid>)
+    /// Efface une sanction de la brique en profondeur (une transaction) : textes **archivés chiffrés** (lot D7) puis
+    /// remplacés, registre, journal, événement. Rend `false` si elle l'était déjà.
+    pub(crate) async fn d3_effacer(&self, etab: Uuid, sanction_id: Uuid, echeance: NaiveDate, motif: &str, acteur: Option<Uuid>)
         -> Result<bool, EntDbError> {
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
+        // Lot D7 : les textes retirés sont d'abord déplacés dans l'archive chiffrée (§25), avant toute réécriture.
+        crate::discipline_d7::archiver_textes_tx(&mut tx, self.infirmerie_repo().champs(), etab, sanction_id).await?;
         let ligne: Option<(Uuid, Uuid)> = sqlx::query_as(
             "UPDATE ent_dis_sanction SET etat = 'effacee', efface_le = now(),
-                    motivation = CASE WHEN motivation IS NULL THEN NULL ELSE public.ent_dis_texte_efface() END
+                    motivation = CASE WHEN motivation IS NULL THEN NULL ELSE public.ent_dis_texte_efface() END,
+                    annulee_motif = CASE WHEN annulee_motif IS NULL THEN NULL ELSE public.ent_dis_texte_efface() END
               WHERE etablissement_id = $1 AND id = $2 AND efface_le IS NULL
               RETURNING eleve_id, procedure_id",
         )
@@ -3156,6 +3217,27 @@ impl PgEnt {
         .map_err(db)?;
         // Lot D4 : textes de l'exécution (révocation, responsabilisation, alternative) vidés aussi (R-DS25).
         crate::discipline_d4::effacer_tx(&mut tx, etab, sanction_id).await?;
+        // Lot D5 : résumés d'audition devant le conseil (archivés par D7 juste avant), vidés avec la procédure.
+        sqlx::query(
+            "UPDATE ent_dis_audition SET resume = CASE WHEN resume IS NULL THEN NULL ELSE public.ent_dis_texte_efface() END,
+                    efface_le = now()
+              WHERE etablissement_id = $1 AND procedure_id = $2 AND efface_le IS NULL",
+        )
+        .bind(etab)
+        .bind(procedure)
+        .execute(&mut *tx)
+        .await
+        .map_err(db)?;
+        // Lot D7 : contestations des faits jointes à la procédure (DIS-316), vidées avec elle.
+        sqlx::query(
+            "UPDATE ent_dis_contestation_faits SET texte = public.ent_dis_texte_efface(), efface_le = now()
+              WHERE etablissement_id = $1 AND procedure_id = $2 AND efface_le IS NULL",
+        )
+        .bind(etab)
+        .bind(procedure)
+        .execute(&mut *tx)
+        .await
+        .map_err(db)?;
         sqlx::query(
             "INSERT INTO ent_dis_effacement (id, etablissement_id, sanction_id, echeance, motif, efface_par_user_id)
              VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (etablissement_id, sanction_id) DO NOTHING",

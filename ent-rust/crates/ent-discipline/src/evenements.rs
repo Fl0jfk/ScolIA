@@ -138,6 +138,125 @@ pub const RETOUR_ANTICIPE: &str = "discipline.retour_anticipe";
 /// Lecture de la liste du jour par l'accueil (DIS-279, DIS-323) : journal, sans contenu.
 pub const LISTE_ACCUEIL_LUE: &str = "discipline.liste_accueil_lue";
 
+// ── Lot D7 : effacement, gel, archives, droits (§19.7, §22) ──
+/// Dossier gelé (recours, contentieux, réquisition) : l'effacement est reporté. Charge : `gel_id`, `motif`.
+pub const GEL_POSE: &str = "discipline.gel_pose";
+pub const GEL_REVU: &str = "discipline.gel_revu";
+pub const GEL_LEVE: &str = "discipline.gel_leve";
+/// Demande d'effacement au changement d'établissement enregistrée ; avis de réception à la famille (`famille: true`).
+pub const DEMANDE_EFFACEMENT: &str = "discipline.demande_effacement";
+/// Demande décidée (acceptée, refusée motivée, acceptée par le silence). Charge : `demande_id`, `decision`.
+pub const DEMANDE_EFFACEMENT_DECIDEE: &str = "discipline.demande_effacement_decidee";
+/// Terme de la scolarité dans le second degré constaté : toutes les sanctions s'effacent (sauf gel).
+pub const FIN_SCOLARITE_CONSTATEE: &str = "discipline.fin_scolarite_constatee";
+/// Consultation de l'archive des textes effacés : motif codé, jamais le texte.
+pub const ARCHIVE_CONSULTEE: &str = "discipline.archive_consultee";
+/// Extraction du dossier disciplinaire pour un droit d'accès (RGPD 15), sans les tiers.
+pub const DOSSIER_EXTRAIT: &str = "discipline.dossier_extrait";
+/// Contestation des faits jointe par la famille ou l'élève majeur (DIS-316) : annexée, les faits ne changent pas.
+pub const CONTESTATION_JOINTE: &str = "discipline.contestation_jointe";
+/// Purge à durée (observations, punitions) : événement agrégé par établissement, sans élève.
+pub const PURGE_EFFECTUEE: &str = "discipline.purge_effectuee";
+
+// ── Lot D5 : conseil de discipline (§12, §19.6, §22) ──
+/// Procédure portée devant le conseil de discipline (DIS-200). Charge : `procedure_id`.
+pub const CONSEIL_SAISI: &str = "discipline.conseil_saisi";
+/// Séance planifiée (date, lieu, président). Charge : `seance_id`, `instance`.
+pub const CONSEIL_PLANIFIE: &str = "discipline.conseil_planifie";
+/// Séance délocalisée ou portée au conseil départemental (DIS-205).
+pub const CONSEIL_DELOCALISE: &str = "discipline.conseil_delocalise";
+/// Composition arrêtée pour une séance (sièges, suppléants, déports ; DIS-201).
+pub const COMPOSITION_ARRETEE: &str = "discipline.composition_arretee";
+/// Convocations émises pour une procédure (DIS-202). Charge : `seance_id`, `procedure_id`, `piece_id`.
+pub const CONVOCATION_EMISE: &str = "discipline.convocation_emise";
+/// Séance ouverte, quorum constaté (DIS-206).
+pub const SEANCE_OUVERTE: &str = "discipline.seance_ouverte";
+/// Séance reportée (quorum non atteint, demande de la famille ; DIS-210). Charge : `seance_id`, `vers`.
+pub const SEANCE_REPORTEE: &str = "discipline.seance_reportee";
+pub const SEANCE_ANNULEE: &str = "discipline.seance_annulee";
+pub const SEANCE_TENUE: &str = "discipline.seance_tenue";
+/// Résultat d'un vote enregistré (comptes seulement, jamais nominatif ; DIS-207).
+pub const CONSEIL_VOTE: &str = "discipline.conseil_vote";
+/// Décision du conseil (sanction ou aucune sanction). Charge : `procedure_id`, `sanction_id`.
+pub const CONSEIL_DECIDE: &str = "discipline.conseil_decide";
+/// Procès-verbal signé par le président et le secrétaire de séance (DIS-208).
+pub const PV_SIGNE: &str = "discipline.pv_signe";
+/// Copie du procès-verbal adressée au recteur (D511-42, sous cinq jours).
+pub const COPIE_RECTEUR: &str = "discipline.copie_recteur";
+/// Exclusion définitive prononcée (DIS-191) : l'autorité est informée le jour même si l'élève est soumis à
+/// l'obligation scolaire. Charge : `sanction_id`, `obligation_scolaire`.
+pub const EXCLUSION_DEFINITIVE_PRONONCEE: &str = "discipline.exclusion_definitive_prononcee";
+/// Dossier d'une procédure consulté par un membre du conseil (accès temporaire, DIS-204).
+pub const DOSSIER_MEMBRE_CONSULTE: &str = "discipline.dossier_membre_consulte";
+/// Recours enregistré (DIS-187) ; le dossier est gelé tant qu'il court. Charge : `recours_id`, `nature`.
+pub const RECOURS_FORME: &str = "discipline.recours_forme";
+/// Recours tranché (DIS-189). Charge : `recours_id`, `issue`.
+pub const RECOURS_TRANCHE: &str = "discipline.recours_tranche";
+/// Sanction réformée sur recours : l'ancienne est annulée, la nouvelle notifiée à la date de la décision.
+pub const SANCTION_REFORMEE: &str = "discipline.sanction_reformee";
+/// Lot D6 : avis du conseil de discipline du privé (consultatif, §27.1). Charge : `procedure_id`, `seance_id`,
+/// `avec_sanction` ; jamais le sens nominatif des voix.
+pub const CONSEIL_AVIS: &str = "discipline.conseil_avis_rendu";
+/// Dossier d'appel exporté (DIS-188).
+pub const DOSSIER_APPEL_EXPORTE: &str = "discipline.dossier_appel_exporte";
+
+// ── Lot D8 : suivi éducatif, mesures, commission éducative (§10, §11, §13.1) ──
+/// Suivi éducatif ouvert (DIS-230). Charge : `suivi_id`, `motif`, `referent_id`.
+pub const SUIVI_OUVERT: &str = "discipline.suivi_ouvert";
+/// Entrée ajoutée à un suivi ; `famille: true` seulement pour une entrée rédigée pour elle (DIS-231).
+pub const SUIVI_ENTREE: &str = "discipline.suivi_entree";
+/// Engagement signé par l'élève ou un représentant (DIS-232).
+pub const ENGAGEMENT_SIGNE: &str = "discipline.engagement_signe";
+/// Suivi clos avec son bilan (DIS-233).
+pub const SUIVI_CLOS: &str = "discipline.suivi_clos";
+/// Mesure éducative prévue (§10). Charge : `mesure_id`, `origine`.
+pub const MESURE_PREVUE: &str = "discipline.mesure_prevue";
+/// Mesure éducative réalisée ou abandonnée (DIS-237).
+pub const MESURE_TERMINEE: &str = "discipline.mesure_terminee";
+/// Cas proposé à la commission éducative (CPE, professeur par la CPE).
+pub const COMMISSION_PROPOSEE: &str = "discipline.commission_proposee";
+/// Commission éducative saisie pour un élève par la direction (DIS-235) ; elle ne sanctionne pas (R-DS17).
+pub const COMMISSION_SAISIE: &str = "discipline.commission_saisie";
+/// Séance de commission planifiée.
+pub const COMMISSION_PLANIFIEE: &str = "discipline.commission_planifiee";
+/// Invitation de la famille à son horaire (convocation simple, §11).
+pub const COMMISSION_INVITATION: &str = "discipline.commission_invitation";
+/// Cas examiné : présents, propositions, mesures (DIS-236).
+pub const COMMISSION_CAS_EXAMINE: &str = "discipline.commission_cas_examine";
+/// Séance de commission tenue (DIS-236).
+pub const COMMISSION_TENUE: &str = "discipline.commission_tenue";
+/// Dossier de l'ancienne commission « vie scolaire » requalifié (DV-10), sans reprendre de sanction ni de points.
+pub const ANCIEN_DOSSIER_REQUALIFIE: &str = "discipline.ancien_dossier_requalifie";
+
+// Lot D9 : harcèlement (§22). Charges sans nom ni récit ; destinataires : référents (8) et, pour une transmission, 36.
+/// Signalement reçu (recueil R470-1) : accusé de réception, rien d'autre.
+pub const SITUATION_SIGNALEE: &str = "discipline.situation_signalee";
+/// Situation ouverte.
+pub const SITUATION_OUVERTE: &str = "discipline.situation_ouverte";
+/// Étape du protocole faite.
+pub const SITUATION_ETAPE: &str = "discipline.situation_etape";
+/// Faits établis : la tâche « engager contre chaque auteur » s'ouvre (R-DS36).
+pub const SITUATION_FAITS_ETABLIS: &str = "discipline.situation_faits_etablis";
+/// Éloignement posé ou levé, publié sans motif aux socles 5, 10, 16, 41, 42.
+pub const ELOIGNEMENT_POSE: &str = "discipline.eloignement_pose";
+pub const ELOIGNEMENT_LEVE: &str = "discipline.eloignement_leve";
+/// Mesure de protection de l'élève cible.
+pub const PROTECTION_POSEE: &str = "discipline.protection_posee";
+/// Transmission tracée (information préoccupante, procureur) : jamais envoyée par ScolIA.
+pub const SITUATION_TRANSMISE: &str = "discipline.situation_transmise";
+/// Situation close.
+pub const SITUATION_CLOSE: &str = "discipline.situation_close";
+/// Lot D10 : alerte de vigilance constatée (avis interne au référent, jamais à la famille ; R-DS14).
+pub const VIGILANCE_ALERTE: &str = "discipline.vigilance_alerte";
+/// Alerte de vigilance close.
+pub const VIGILANCE_ALERTE_CLOSE: &str = "discipline.vigilance_alerte_close";
+/// Signalement externe tracé (Faits établissement, procureur…) : ScolIA n'envoie rien.
+pub const SIGNALEMENT_EXTERNE: &str = "discipline.signalement_externe";
+/// Lot D13 : sanction prononcée hors ScolIA, enregistrée (DIS-274) ; aucun courrier.
+pub const SANCTION_ENREGISTREE: &str = "discipline.sanction_enregistree";
+/// Reprise de l'ancienne génération exécutée (comptes seulement).
+pub const REPRISE_EXECUTEE: &str = "discipline.reprise_executee";
+
 /// Événements de l'ancienne génération S2-4 (`vs.*`), désormais consommés par la chronologie (DV-21).
 pub mod vs {
     pub const PUNITION_DONNEE: &str = "vs.punition_donnee";
@@ -165,6 +284,7 @@ pub fn titre_chronologie(type_name: &str) -> Option<&'static str> {
         vs::PROCEDURE_ENGAGEE => "Procédure disciplinaire engagée",
         vs::PROCEDURE_DECIDEE => "Décision disciplinaire",
         vs::CONSEIL_DISCIPLINE_DECIDE => "Décision du conseil de discipline",
+        SANCTION_REFORMEE => "Décision disciplinaire réformée",
         _ => return None,
     })
 }
@@ -210,5 +330,18 @@ mod tests {
             assert_eq!(titre_chronologie(t), None, "{t}");
         }
         assert_eq!(titre_chronologie(SURSIS_REVOQUE), Some("Décision disciplinaire"));
+        // Lot D5 : le travail du conseil (séance, votes, PV) n'entre pas au dossier ; la décision y entre par sa
+        // notification, et une réforme sur recours aussi.
+        for t in [CONSEIL_SAISI, CONSEIL_PLANIFIE, CONVOCATION_EMISE, CONSEIL_VOTE, CONSEIL_DECIDE, PV_SIGNE,
+                  RECOURS_FORME, DOSSIER_MEMBRE_CONSULTE, CONSEIL_AVIS,
+                  SUIVI_OUVERT, SUIVI_ENTREE, ENGAGEMENT_SIGNE, SUIVI_CLOS, MESURE_PREVUE, MESURE_TERMINEE,
+                  COMMISSION_PROPOSEE, COMMISSION_SAISIE, COMMISSION_PLANIFIEE, COMMISSION_INVITATION,
+                  COMMISSION_CAS_EXAMINE, COMMISSION_TENUE, ANCIEN_DOSSIER_REQUALIFIE,
+                  SITUATION_SIGNALEE, SITUATION_OUVERTE, SITUATION_ETAPE, SITUATION_FAITS_ETABLIS, ELOIGNEMENT_POSE,
+                  ELOIGNEMENT_LEVE, PROTECTION_POSEE, SITUATION_TRANSMISE, SITUATION_CLOSE, VIGILANCE_ALERTE,
+                  VIGILANCE_ALERTE_CLOSE, SIGNALEMENT_EXTERNE, SANCTION_ENREGISTREE, REPRISE_EXECUTEE] {
+            assert_eq!(titre_chronologie(t), None, "{t}");
+        }
+        assert!(titre_chronologie(SANCTION_REFORMEE).is_some());
     }
 }

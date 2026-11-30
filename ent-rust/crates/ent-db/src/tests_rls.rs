@@ -406,7 +406,18 @@ async fn rls_politiques_presentes_et_forcees() {
     //   d'un majeur, demandes de saisine).
     // + 10 du socle 13, lot D4 (migrations 2266 : structures, alternatives, responsabilisations et leurs heures,
     //   révocations de sursis, états attendus ; 2276 : jours d'exclusion, suspensions d'accès, accueils, remises).
-    assert_eq!(n, 22 + 17 + 6 + 2 + 15 + 2 + 5 + 6 + 9 + 7 + 11 + 5 + 5 + 2 + 2 + 18 + 17 + 1 + 1 + 4 + 4 + 150 + 2 + 9 + 5 + 10 + 11 + 4 + 1 + 9 + 9 + 6 + 10 + 9 + 3 + 13 + 41 + 7 + 4 + 2 + 5 + 1 + 4 + 4 + 9 + 4 + 2 + 7 + 5 + 8 + 8 + 6 + 1 + 6 + 3 + 1 + 14 + 3 + 8 + 4 + 1 + 1 + 2 + 7 + 3 + 2 + 14 + 3 + 2 + 2 + 2 + 1 + 7 + 15 + 6 + 4 + 3 + 4 + 2 + 5 + 6 + 9 + 5 + 16 + 18 + 5 + 1 + 1 + 7 + 14 + 3 + 31 + 13 + 5 + 2 + 2 + 4 + 8 + 1 + 6 + 8 + 6 + 10 + 5 + 3 + 1 + 1 + 2 + 5 + 1 + 6 + 3 + 3 + 1 + 2 + 5 + 2 + 2 + 6 + 7 + 11 + 5 + 1 + 9 + 6 + 1 + 8 + 3 + 1 + 9 + 2 + 12 + 8 + 13 + 10, "tables avec RLS activée et forcée");
+    // + 5 du socle 13, lot D7 (migration 2269 : gels, demandes d'effacement, termes de scolarité, archive chiffrée,
+    //   contestations des faits).
+    // + 7 du socle 13, lot D5 (migration 2267 : membres de l'instance, séances, procédures inscrites, sièges,
+    //   auditions, votes, recours).
+    // + 9 du socle 13, lot D8 (migration 2270 : compteur éducatif, types de mesure, suivis, équipes, entrées, mesures, membres,
+    //   séances et cas de commission éducative).
+    // + 9 du socle 13, lot D9 (migration 2271 : signalements, situations, personnes, référents, étapes, mesures de
+    //   protection, éloignements, liens vers les suites, transmissions).
+    // + 5 du socle 13, lot D10 (migration 2272 : règles de vigilance, alertes et leurs faits, suivi d'un élève par un
+    //   adulte, signalements externes).
+    // + 1 du socle 13, lot D13 (migration 2273 : correspondance de reprise).
+    assert_eq!(n, 22 + 17 + 6 + 2 + 15 + 2 + 5 + 6 + 9 + 7 + 11 + 5 + 5 + 2 + 2 + 18 + 17 + 1 + 1 + 4 + 4 + 150 + 2 + 9 + 5 + 10 + 11 + 4 + 1 + 9 + 9 + 6 + 10 + 9 + 3 + 13 + 41 + 7 + 4 + 2 + 5 + 1 + 4 + 4 + 9 + 4 + 2 + 7 + 5 + 8 + 8 + 6 + 1 + 6 + 3 + 1 + 14 + 3 + 8 + 4 + 1 + 1 + 2 + 7 + 3 + 2 + 14 + 3 + 2 + 2 + 2 + 1 + 7 + 15 + 6 + 4 + 3 + 4 + 2 + 5 + 6 + 9 + 5 + 16 + 18 + 5 + 1 + 1 + 7 + 14 + 3 + 31 + 13 + 5 + 2 + 2 + 4 + 8 + 1 + 6 + 8 + 6 + 10 + 5 + 3 + 1 + 1 + 2 + 5 + 1 + 6 + 3 + 3 + 1 + 2 + 5 + 2 + 2 + 6 + 7 + 11 + 5 + 1 + 9 + 6 + 1 + 8 + 3 + 1 + 9 + 2 + 12 + 8 + 13 + 10 + 5 + 7 + 9 + 9 + 5 + 1, "tables avec RLS activée et forcée");
     // Le rôle de test n'est ni propriétaire ni contournement.
     let (bypass, sup): (bool, bool) = sqlx::query_as("SELECT rolbypassrls, rolsuper FROM pg_roles WHERE rolname = $1")
         .bind(ROLE).fetch_one(&e.admin).await.unwrap();
