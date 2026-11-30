@@ -262,8 +262,6 @@ pub struct ActionFiche {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ResumeSections {
     pub notes: usize,
-    pub sanctions: usize,
-    pub incidents: usize,
     pub carnet: usize,
     pub documents: usize,
     pub options: usize,
@@ -904,8 +902,6 @@ impl PgEnt {
         };
         let resume = ResumeSections {
             notes: dossier.notes.len(),
-            sanctions: dossier.sanctions.len(),
-            incidents: dossier.incidents.len(),
             carnet: dossier.carnet.len(),
             documents: dossier.documents.len(),
             options: dossier.options.len(),
@@ -955,25 +951,13 @@ impl PgEnt {
         let limite = limite.clamp(1, 500);
         let mut out: Vec<EntreeChronologie> = Vec::new();
         let evenements: Vec<(DateTime<Utc>, String)> = sqlx::query_as(
-            // Socle 13, lot D0 (DV-04, DV-14) : une sanction effacée disparaît de la chronologie ; une sanction
-            // annulée n'est pas montrée aux familles.
             "SELECT e.created_at, e.type FROM ent_metier_event e
               WHERE e.etablissement_id = $1 AND e.eleve_id = $2
-                AND NOT (e.aggregate = 'sanction' AND EXISTS (
-                        SELECT 1 FROM ent_sanction s
-                         WHERE s.etablissement_id = e.etablissement_id AND s.id = e.aggregate_id
-                           AND (s.effacee_at IS NOT NULL OR ($3 AND s.statut = 'annulee'))))
                 -- Socle 13, lot D1 (DV-21) : un événement de la brique n'est montré à la famille que s'il le dit ;
                 -- une observation retirée disparaît ; un élève retiré d'un incident, ou un incident absorbé par
                 -- une fusion, ne laisse pas d'entrée (le fait reste sous l'incident qui l'a absorbé).
                 AND NOT (e.aggregate = 'discipline' AND $3
                          AND COALESCE(e.payload->>'famille', 'false') <> 'true')
-                AND NOT (e.type IN ('vs.procedure_engagee', 'vs.procedure_decidee', 'vs.conseil_discipline_decide')
-                         AND EXISTS (
-                        SELECT 1 FROM ent_procedure_disciplinaire p
-                          JOIN ent_sanction s ON s.etablissement_id = p.etablissement_id AND s.id = p.sanction_id
-                         WHERE p.etablissement_id = e.etablissement_id AND p.id = e.aggregate_id
-                           AND s.effacee_at IS NOT NULL))
                 AND NOT (e.type = 'discipline.observation_faite' AND EXISTS (
                         SELECT 1 FROM ent_dis_observation o
                          WHERE o.etablissement_id = e.etablissement_id AND o.id = e.aggregate_id

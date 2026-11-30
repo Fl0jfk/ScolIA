@@ -361,32 +361,4 @@ async fn d8_commission_educative() {
     assert_eq!(ent.discipline_cas_commission_eleve_for_actor(etab, dir.0, dir.1, tom).await.unwrap()[0].etat, "saisi");
     ent.discipline_retirer_cas_commission_for_actor(etab, dir.0, dir.1, c2.id, "La famille a déménagé.").await.expect("retiré");
 
-    // Ancienne commission : un dossier décidé (D0 a gelé sanctions et points) se requalifie en cas tenu, sans rien en reprendre.
-    let ancienne = Uuid::new_v4();
-    let dossier = Uuid::new_v4();
-    sqlx::query("INSERT INTO ent_vs_commission (id, etablissement_id, jour, heure, objet, lieu, statut, created_by_user_id)
-                 VALUES ($1, $2, $3, '17:00', 'Commission', 'Salle 4', 'tenue', $4)")
-        .bind(ancienne).bind(etab).bind(jour - Duration::days(90)).bind(dir.0)
-        .execute(ent.pool_verif()).await.unwrap();
-    sqlx::query("INSERT INTO ent_vs_commission_dossier (id, etablissement_id, commission_id, eleve_id, motifs, decision,
-                                                       points_retires, created_by_user_id)
-                 VALUES ($1, $2, $3, $4, 'Motifs anciens', 'autre', 0, $5)")
-        .bind(dossier).bind(etab).bind(ancienne).bind(tom).bind(dir.0)
-        .execute(ent.pool_verif()).await.unwrap();
-    assert!(interdit(ent.discipline_anciens_dossiers_commission_for_actor(etab, cpe.0, cpe.1).await), "direction seule");
-    let a = ent.discipline_anciens_dossiers_commission_for_actor(etab, dir.0, dir.1).await.unwrap();
-    let a: Vec<_> = a.into_iter().filter(|x| x.id == dossier).collect();
-    assert_eq!(a.len(), 1, "le jeu de démonstration peut porter d'autres dossiers");
-    assert!(a[0].avait_une_decision && !a[0].avait_des_points, "D0 gèle déjà sanctions et points");
-    let reprises = "SELECT count(*) FROM ent_dis_commission_seance WHERE etablissement_id = $1 AND reprise";
-    let reprises_avant = compter(&ent, reprises, etab).await;
-    let r = ent.discipline_requalifier_ancien_dossier_for_actor(etab, dir.0, dir.1, dossier).await.expect("requalifié");
-    assert_eq!(r.etat, "examine");
-    assert_eq!(r.repris_de, Some(dossier));
-    let json = serde_json::to_string(&r).unwrap();
-    assert!(!json.contains("\"decision\"") && !json.contains("Motifs anciens"), "{json}");
-    assert!(refuse(ent.discipline_requalifier_ancien_dossier_for_actor(etab, dir.0, dir.1, dossier).await), "une fois");
-    assert!(!ent.discipline_anciens_dossiers_commission_for_actor(etab, dir.0, dir.1).await.unwrap().iter().any(|x| x.id == dossier));
-    assert_eq!(compter(&ent, "SELECT count(*) FROM ent_dis_sanction WHERE eleve_id = $1", tom).await, 0);
-    assert_eq!(compter(&ent, reprises, etab).await, reprises_avant + 1);
 }

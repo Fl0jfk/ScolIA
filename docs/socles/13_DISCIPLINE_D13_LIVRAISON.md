@@ -1,5 +1,7 @@
 # Socle 13, lot D13 : reprise de l'ancienne génération et sanctions hors ScolIA (livraison)
 
+> **Mise à jour du 2026-11-30 (lot D14)** : la reprise de l'ancienne génération (correspondance, rapport, requalification, classement, action `discipline.reprise.conduire`) est **retirée** avec les anciennes tables, sur décision de Florian ; seul l'enregistrement d'une sanction prononcée hors ScolIA reste. Voir `13_DISCIPLINE_D14_LIVRAISON.md`.
+
 **Date :** 2026-11-30. **Branche :** `claude/project-thread-15wjyk`, à la suite des lots D7, D5, D6, D8, D9 et D10 (même PR 196, empilée sur D4, PR 195). **Statut :** implémenté et testé en local (labo PostgreSQL 16), à relire par Florian ; **pas prêt pilote** (aucun écran Leptos ; la reprise n'a jamais tourné sur des données réelles, ce qui reste hors de notre accès).
 **Conception de référence :** `13_DISCIPLINE.md` (ligne D13 du tableau des lots §27.1 ; §26 ; §32 n° 2 ; DIS-274 ; E6, E8 ; Q-DS1 ; R511-14 ; RG-03, DV-02).
 **Migration :** **2273** (réservée à D13 par §27.2, vérifiée libre sur les 373 branches distantes le 2026-11-30), ajoutée en fin de `MIGRATIONS` (règle 38, après 2272) ; `MIGRATION_TAG` inchangé.
