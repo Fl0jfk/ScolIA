@@ -5503,6 +5503,15 @@ Ce dernier lien reste valable {} h après cette date. Une connexion réussie par
             )
             .await?;
         if !allowed {
+            // Constat PM-01 (socle 11, parité MB2) : l'absence d'un enfant d'une autre famille, ou d'un camarade, est
+            // hors de la portée de la personne : même réponse qu'un identifiant inexistant (pas d'oracle d'existence).
+            // Le refus reste un 403 quand l'élève est le sien (lien sans droit de justifier, élève mineur).
+            if self
+                .absence_hors_portee_famille(etablissement_id, actor_user_id, role, current.eleve_id)
+                .await?
+            {
+                return Err(DomainError::NotFound.into());
+            }
             return Err(EntDbError::Forbidden);
         }
         self.justifier_absence(JustifierAbsence {
@@ -5571,6 +5580,30 @@ Ce dernier lien reste valable {} h après cette date. Une connexion réussie par
     /// Justifier une absence (socle 1, B3) : vie scolaire (`can_trancher_justificatif`),
     /// responsable lié avec le droit de justifier, ou l'élève **majeur** lui-même.
     /// Un professeur constate l'absence (appel) mais ne la justifie pas.
+    /// Constat PM-01 : une famille (parent ou élève) vise-t-elle un élève qui n'est pas le sien ? Le personnel n'est
+    /// jamais « hors portée » ici (son refus reste un 403).
+    async fn absence_hors_portee_famille(
+        &self,
+        etablissement_id: Uuid,
+        actor_user_id: Uuid,
+        role: &str,
+        eleve_id: Uuid,
+    ) -> Result<bool, EntDbError> {
+        Ok(match Role::parse(role) {
+            Some(Role::Parent) => self
+                .lien_parent_eleve(etablissement_id, actor_user_id, eleve_id)
+                .await?
+                .is_none(),
+            Some(Role::Eleve) => {
+                self.eleve_comptes
+                    .eleve_id_for_user(etablissement_id, actor_user_id)
+                    .await?
+                    != Some(eleve_id)
+            }
+            _ => false,
+        })
+    }
+
     pub async fn actor_can_justifier_absence(
         &self,
         etablissement_id: Uuid,
