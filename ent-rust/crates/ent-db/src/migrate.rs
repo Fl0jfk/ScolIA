@@ -627,6 +627,11 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // corrections de la direction après la fenêtre ; 3 tables avec RLS. 465 et 700 sont versées et ne changent pas
     // (règle 25) ; ses fonctions portent leur `search_path`. Sous 3808 : `MIGRATION_TAG` inchangé.
     m!("702_eva_v6_appreciations"),
+    // Socle 21, lot V7 « famille et élève » (703, plage d'extension 701–719 du socle 21 ; **fin de tableau**, règle 38) :
+    // demandes de révision tenues (rôle du demandeur, auteur de la réponse, retrait, une demande ouverte par résultat et
+    // par demandeur, garde d'immuabilité). 466 est versée et ne change pas (règle 25) ; sa fonction porte son
+    // `search_path`. Aucune table. Sous 3808 : `MIGRATION_TAG` inchangé.
+    m!("703_eva_v7_famille_eleve"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un

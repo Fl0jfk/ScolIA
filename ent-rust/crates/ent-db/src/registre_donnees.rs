@@ -1348,7 +1348,10 @@ pub const REGISTRE: &[ClasseTable] = &[
         .export_si("EXISTS (SELECT 1 FROM eva_resultat r JOIN eva_evaluation e ON e.etablissement_id = r.etablissement_id AND e.id = r.evaluation_id WHERE r.etablissement_id = x.etablissement_id AND r.id = x.resultat_id AND e.publiee_le IS NOT NULL AND e.etat IN ('ouverte', 'annulee'))"),
     // Demande de revue de la famille et réponse qui lui a été faite (`reponse` n'existe que si l'état est « repondue »).
     t("eva_revision_demande", "evaluations_pedagogie", Portee::Etablissement).perso().export()
-        .tout_exportable("message de la famille et réponse qui lui a été adressée : aucun champ interne dans la table"),
+        // V7 (703) : rôle du demandeur et instant du retrait communiqués ; l'auteur de la réponse est interne (comme
+        // `decide_par` de `eva_correction_demande`).
+        .hors_export(&["repondue_par"])
+        .tout_exportable("message de la famille et réponse qui lui a été adressée ; seul l'auteur de la réponse reste interne"),
     // Socle 21, lot V14 (migration 701) : bulletins du logiciel tiers (dépôt, rapprochement, distribution), destinataires
     // figés, journaux en ajout seul, exports d'assiduité, bandeau « où sont les notes ». Le PDF est au magasin d'objets
     // (`storage_key` + empreinte) ; neutralisation à la restauration : aucune (un bulletin distribué l'a bien été).

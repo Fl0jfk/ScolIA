@@ -84,6 +84,7 @@ mod evaluations_v4;
 mod evaluations_v14;
 mod evaluations_v5;
 mod evaluations_v6;
+mod evaluations_v7;
 mod agenda;
 mod communication_s28;
 mod accords_s18;
