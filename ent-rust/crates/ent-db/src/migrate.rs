@@ -672,6 +672,12 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // changent pas (règle 25) ; ses fonctions portent leur `search_path` et qualifient leurs relations `public.`.
     // `MIGRATION_TAG` inchangé.
     m!("715_rgpd_g9_aipd_questionnaire"),
+    // Socle 41, palier I8 « Rentrée et installation » (711–712, numéros confiés par le coordinateur ; **fin de tableau**,
+    // règle 38) : campagne d'installation et réservations (711), vœux de cohabitation, séparations demandées, clôture
+    // d'année (712). Référencent `ent_annee_scolaire (etablissement_id, id)` (3040) et `ent_eleve`. Aucune fonction
+    // nouvelle. `MIGRATION_TAG` inchangé (sous 3808).
+    m!("711_internat_i8_installation"),
+    m!("712_internat_i8_rentree"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un

@@ -406,6 +406,15 @@ pub mod types {
     /// Exercice de nuit à faire (mois de la rentrée, deux de nuit par an) : bâtiment, motif, échéance. Avis aux
     /// responsables de l'internat (consommateur `i4.internat_alertes`).
     pub const INTERNAT_EXERCICE_A_FAIRE: &str = "internat.exercice_a_faire";
+    // Socle 41, palier I8 : rentrée et installation. Identifiants, codes, dates et compteurs ; jamais de nom.
+    /// Campagne d'installation configurée (année, nombre de jours et de créneaux, capacité, fenêtre).
+    pub const INTERNAT_INSTALLATION_CONFIGUREE: &str = "internat.installation_configuree";
+    /// Créneau d'installation réservé (ou déplacé) pour un élève : campagne, jour, heure ; par la famille ou l'internat.
+    pub const INTERNAT_INSTALLATION_RESERVEE: &str = "internat.installation_reservee";
+    /// Réservation d'installation annulée.
+    pub const INTERNAT_INSTALLATION_ANNULEE: &str = "internat.installation_annulee";
+    /// Année de l'internat close : date de fin posée, compteurs.
+    pub const INTERNAT_ANNEE_CLOSE: &str = "internat.annee_close";
     pub const DISPENSE_VS: &str = "vs.dispense";
     pub const DISPENSE_VS_CLOTURE: &str = "vs.dispense_cloture";
     pub const JOURNAL_ENTREE: &str = "journal.entree";

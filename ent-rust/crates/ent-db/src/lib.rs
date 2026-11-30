@@ -298,6 +298,7 @@ mod internat_cas;
 mod internat_hebergement;
 mod internat_nuit;
 mod internat_reactions;
+mod internat_rentree;
 mod internat_repo;
 mod internat_securite;
 mod internat_sorties;
@@ -857,6 +858,8 @@ mod tests_internat_i3;
 mod tests_internat_i4;
 #[cfg(all(test, feature = "labo"))]
 mod tests_internat_i5;
+#[cfg(all(test, feature = "labo"))]
+mod tests_internat_i8;
 #[cfg(all(test, feature = "labo"))]
 mod tests_internat_i4_correctifs;
 #[cfg(all(test, feature = "labo"))]

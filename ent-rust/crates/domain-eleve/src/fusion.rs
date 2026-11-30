@@ -202,6 +202,7 @@ pub const TABLES_ELEVE: &[TableEleve] = &[
     r("ent_internat_derogation", &["id"], "dérogation de la direction en ajout seul : décision datée qui reste sur la fiche pour laquelle elle a été prise"),
     r("ent_internat_evenement_participant", &["id"], "élève participant à un événement de nuit (auteur présumé, victime, témoin) : fait daté en ajout seul, il reste sur la fiche concernée"),
     r("ent_internat_i3_fait", &["id"], "faits d'absence, de sortie, de correspondant et de requalification de contact en ajout seul : historique daté qui reste sur la fiche concernée"),
+    r("ent_internat_installation_reservation", &["id"], "réservation d'un créneau d'installation (une confirmée par élève et par campagne, annulation datée) : rendez-vous pris pour cette fiche, il y reste ; la famille réserve à nouveau pour la fiche gardée"),
     r("ent_internat_lecture_sensible", &["id"], "journal des lectures sensibles de l'internat en ajout seul : trace d'accès, elle reste sur la fiche lue"),
     r("ent_internat_liaison", &["id"], "fait de liaison jour / nuit codé (jamais supprimé, masquage tracé) : il reste sur la fiche concernée"),
     r("ent_internat_nuit_exceptionnelle", &["id"], "nuit exceptionnelle datée (élève accueilli une nuit de plus) : décision qui reste sur la fiche pour laquelle elle a été prise"),
@@ -223,6 +224,7 @@ pub const TABLES_ELEVE: &[TableEleve] = &[
     r("ent_internat_tiers_autorise", &["id"], "tiers autorisé à récupérer l'élève (posé par le personnel à la demande écrite d'un titulaire, daté, révocable) : décision tracée qui reste sur la fiche pour laquelle elle a été prise"),
     // M5 : une vigilance ACTIVE (non levée, non échue) suit l'élève conservé ; les vigilances terminées restent sur la fiche concernée.
     dc("ent_internat_vigilance", &["id"], "t.au IS NULL OR t.au >= (now() AT TIME ZONE ent_internat_fuseau(t.etablissement_id))::date"),
+    r("ent_internat_voeu_cohabitation", &["id"], "vœu de cohabitation d'une année (retrait daté) : saisi pour cette fiche, il y reste ; le responsable le ressaisit pour la fiche gardée"),
     r("ent_journal_modif", &["id"], "journal d'audit en ajout seul : l'historique reste sur la fiche où il a été écrit"),
     d("ent_lien_attente", &["id"]),
     r("ent_mail_outbox", &["id"], "file d'envoi : messages déjà adressés"),
