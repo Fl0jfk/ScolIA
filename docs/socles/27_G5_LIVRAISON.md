@@ -76,8 +76,8 @@ sécurité, close).
   information **confirmée par le nombre** de destinataires ; les destinataires sont **recalculés à l'envoi** (lien
   suspendu, accès fermé, élève devenu majeur) : s'ils ont changé, rien ne part (409, recalculer). Message en langage
   clair, contact du DPO ajouté, envoi par le socle 8 (courriel et notification). **Une seule fois** ; le calcul est
-  alors figé **par le service** (la base fige la date et le nombre de l'information ; elle ne protège les lignes
-  des personnes et les mesures qu'à la clôture).
+  alors figé : la base fige la date et le nombre de l'information, et les lignes des personnes concernées dès
+  l'information faite ; les mesures sont en ajout seul (contre-revue G5, M2).
 * Risque élevé : information **ou** exception motivée (art. 34.3) exigée pour clore.
 
 ### 2.6 Mesures, clôture, registre (RGP-253, RGP-256 à RGP-259)
@@ -157,6 +157,22 @@ Rien de critique. Corrigé, avec un test quand c'est testable :
 | Rappel d'échéance perdu sans destinataire | l'étape de dédoublonnage n'est posée que si quelqu'un est prévenu |
 | Rappels en double entre instances | verrou par (violation, palier) |
 | Test de numérotation fragile (1er janvier, tests parallèles) | croissance dans la même année, sans contiguïté |
+
+## 6 bis. Contre-revue indépendante (`revues/27_G5_REGISTRE_VIOLATIONS_CONTRE_REVUE.md`, dossier du projet)
+
+Verdict de la revue : versable après un correctif (un élevé, six moyens). Correctifs dans `5ac44deab`, M2 dans le
+commit suivant (2547 non versée, modifiée).
+
+| Réf. | Sort | Preuve |
+|---|---|---|
+| **E1** `violations.gerer` seul range en « incident de sécurité » et clôt | **corrigé** : requalification et saisie directe en incident exigent `violations.decider` ★ | `g5_gerer_seul_ne_range_pas_en_incident_de_securite` ; HTTP `tests_rgpd_g5_http.rs` |
+| M1 avis du DPO réécrit après la décision, possible par celui qui décide | **décision** (choix de conception selon la revue) : non modifié. Refuser un nouvel avis après la décision bloquerait l'avis préalable à une nouvelle décision ; garder chaque avis demande une table. À trancher (une ligne par avis, ou refus après décision sauf nouvelle décision) | `violations.rs` (`violations_avis_dpo`) |
+| M2 preuves annoncées figées, pas figées en base | **corrigé** : `rgp_violation_fille_garde` refuse `UPDATE`/`DELETE` des mesures toujours, et des personnes concernées dès `personnes_informees_le` | `2547_*.sql` ; assertions `pool_verif` dans le cycle de décision et dans `g5_personnes_calculees_puis_informees_une_fois` |
+| M3 information envoyée aux destinataires du calcul même périmés | **corrigé** : destinataires recalculés à l'envoi (409 s'ils ont changé), accès ouvert exigé | `g5_information_refusee_si_destinataires_changes`, `g5_acces_ferme_n_est_pas_destinataire` |
+| M4 horloge de 72 h de la couche compte absente | **décision / dette** (modification de schéma) : notée §2.7, à traiter avant la console plateforme | §2.7 |
+| M5 `violations.decider` attribuable par l'administrateur, y compris à lui-même | **commentaire corrigé** ; l'interdiction dans le moteur de rôles reste hors palier (défaut général) | `ent-auth/src/actions.rs` |
+| M6 gardes ★ sans test pour `gerer` seul | **corrigé** | `g5_gerer_seul_refuse_aux_gardes_etoile` ; HTTP (rôle DPO : 403 sur les routes ★) |
+| F1 nombre de mineurs | corrigé | `g5_*` (F1) |
 
 ## 7. Compteurs et conflits attendus à la fusion
 

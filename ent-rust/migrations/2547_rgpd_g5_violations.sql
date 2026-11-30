@@ -407,7 +407,8 @@ CREATE TRIGGER rgp_violation_garde_trg
     BEFORE UPDATE OR DELETE ON rgp_violation
     FOR EACH ROW EXECUTE FUNCTION rgp_violation_garde();
 
--- Les lignes filles d'une violation close ne bougent plus (catégories, mesures, personnes concernées).
+-- Les lignes filles d'une violation close ne bougent plus (catégories, mesures, personnes concernées) ; les mesures
+-- sont en ajout seul et les personnes concernées figées dès l'information (contre-revue G5, M2).
 CREATE OR REPLACE FUNCTION rgp_violation_fille_garde() RETURNS trigger
 LANGUAGE plpgsql
 SET search_path = pg_catalog, public, pg_temp AS $$
@@ -421,6 +422,18 @@ BEGIN
     ELSE
         v_etab := NEW.etablissement_id;
         v_violation := NEW.violation_id;
+    END IF;
+    -- Contre-revue G5, M2 : les preuves du registre (art. 33.5) sont figées par la base, pas seulement par le service.
+    -- Une mesure consignée ne se modifie ni ne s'efface ; le calcul des personnes concernées est figé dès que
+    -- l'information est faite (`personnes_informees_le`, posée après le marquage `informee_le` des lignes).
+    IF TG_TABLE_NAME = 'rgp_violation_mesure' AND TG_OP <> 'INSERT' THEN
+        RAISE EXCEPTION 'rgp_violation_mesure est en ajout seul' USING ERRCODE = '42501';
+    END IF;
+    IF TG_TABLE_NAME = 'rgp_violation_personne' AND TG_OP <> 'INSERT'
+       AND EXISTS (SELECT 1 FROM public.rgp_violation v
+                    WHERE v.etablissement_id = v_etab AND v.id = v_violation
+                      AND v.personnes_informees_le IS NOT NULL) THEN
+        RAISE EXCEPTION 'rgp_violation_personne : information faite, calcul figé' USING ERRCODE = '42501';
     END IF;
     IF EXISTS (SELECT 1 FROM public.rgp_violation v
                 WHERE v.etablissement_id = v_etab AND v.id = v_violation AND v.etat = 'close') THEN
