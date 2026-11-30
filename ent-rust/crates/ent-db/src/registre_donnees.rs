@@ -1392,11 +1392,11 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("eva_reglage_historique", "evaluations_pedagogie", Portee::Etablissement),
     // V8 (704) : relances et rappels aux professeurs (des nombres, jamais un nom d'élève) : donnée du professeur, interne.
     t("eva_relance", "evaluations_pedagogie", Portee::Etablissement).perso(),
-    // V8 (704) : journal des réouvertures motivées (classe, motif, durée, auteur) : décision interne de la direction.
-    t("eva_reouverture", "evaluations_pedagogie", Portee::Etablissement),
     // V16 (709) : trace d'une relance de l'organisme externe (canal, message envoyé au tiers, auteur) : fait interne
     // d'organisation du secrétariat, jamais remis à la famille ; la moyenne obtenue est dans `eva_moyenne_externe`.
     t("eva_relance_externe", "evaluations_pedagogie", Portee::Etablissement).perso(),
+    // V8 (704) : journal des réouvertures motivées (classe, motif, durée, auteur) : décision interne de la direction.
+    t("eva_reouverture", "evaluations_pedagogie", Portee::Etablissement),
     t("eva_reprise_compte", "evaluations_pedagogie", Portee::Etablissement),
     t("eva_reprise_execution", "evaluations_pedagogie", Portee::Etablissement),
     t("eva_reprise_ligne", "evaluations_pedagogie", Portee::Etablissement),
@@ -1423,6 +1423,12 @@ pub const REGISTRE: &[ClasseTable] = &[
         // `decide_par` de `eva_correction_demande`).
         .hors_export(&["repondue_par"])
         .tout_exportable("message de la famille et réponse qui lui a été adressée ; seul l'auteur de la réponse reste interne"),
+    // V4b (708) : sujet déposé par le professeur (objet hors base) : document pédagogique, pas une donnée de l'élève.
+    t("eva_sujet", "evaluations_pedagogie", Portee::Etablissement).perso().fichiers(Fichiers::Objet),
+    // V4b (708) : élèves destinataires d'un sujet adapté : révèle un aménagement (donnée d'accompagnement), interne.
+    t("eva_sujet_eleve", "evaluations_pedagogie", Portee::Etablissement).perso(),
+    // V4b (708) : sujet partagé avec l'AESH d'un élève : donnée d'accompagnement, interne.
+    t("eva_sujet_partage", "evaluations_pedagogie", Portee::Etablissement).perso(),
     // Socle 21, lot V14 (migration 701) : bulletins du logiciel tiers (dépôt, rapprochement, distribution), destinataires
     // figés, journaux en ajout seul, exports d'assiduité, bandeau « où sont les notes ». Le PDF est au magasin d'objets
     // (`storage_key` + empreinte) ; neutralisation à la restauration : aucune (un bulletin distribué l'a bien été).
@@ -1431,12 +1437,6 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("eva_tiers_export", "evaluations_pedagogie", Portee::Etablissement),
     t("eva_tiers_journal", "evaluations_pedagogie", Portee::Etablissement).perso(),
     t("eva_tiers_lot", "evaluations_pedagogie", Portee::Etablissement),
-    // V4b (708) : sujet déposé par le professeur (objet hors base) : document pédagogique, pas une donnée de l'élève.
-    t("eva_sujet", "evaluations_pedagogie", Portee::Etablissement).perso().fichiers(Fichiers::Objet),
-    // V4b (708) : élèves destinataires d'un sujet adapté : révèle un aménagement (donnée d'accompagnement), interne.
-    t("eva_sujet_eleve", "evaluations_pedagogie", Portee::Etablissement).perso(),
-    // V4b (708) : sujet partagé avec l'AESH d'un élève : donnée d'accompagnement, interne.
-    t("eva_sujet_partage", "evaluations_pedagogie", Portee::Etablissement).perso(),
     // V15 (717) : secrétariat des bulletins. Les bulletins eux-mêmes (`ent_bulletin`) portent ce que la famille a reçu et
     // sont dans l'extrait ; ces tables sont des journaux internes de production et d'envoi (codes, nombres, empreintes).
     t("eva_v15_archive_recherche", "evaluations_pedagogie", Portee::Etablissement).perso(),
@@ -1506,13 +1506,13 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("rgp_gouvernance", "conformite", Portee::Etablissement).perso(),
     t("rgp_mention", "conformite", Portee::Etablissement),
     t("rgp_questionnaire_reponse", "conformite", Portee::Etablissement).perso(),
-    t("rgp_revue_annuelle", "conformite", Portee::Etablissement).perso(),
-    t("rgp_revue_annuelle_point", "conformite", Portee::Etablissement),
     t("rgp_redirection", "conformite", Portee::Etablissement).perso(),
     // Réglages RGPD de l'établissement : valeurs numériques, aucune donnée personnelle ; leur journal garde seulement qui a changé quoi.
     t("rgp_reglage", "conformite", Portee::Etablissement),
     t("rgp_reglage_journal", "conformite", Portee::Etablissement).perso(),
     t("rgp_remise", "conformite", Portee::Etablissement).perso(),
+    t("rgp_revue_annuelle", "conformite", Portee::Etablissement).perso(),
+    t("rgp_revue_annuelle_point", "conformite", Portee::Etablissement),
     t("rgp_soustraitant", "conformite", Portee::Technique),
     t("rgp_soustraitant_annonce", "conformite", Portee::Technique),
     t("rgp_soustraitant_donnee", "conformite", Portee::Technique).exc(Exception::SansHorodatage, "table de liaison de plateforme (clé composite) : l'horodatage est porté par `rgp_soustraitant`"),
