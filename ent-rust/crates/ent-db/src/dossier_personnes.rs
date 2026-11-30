@@ -996,6 +996,14 @@ impl PgEnt {
                         SELECT 1 FROM ent_dis_punition p
                          WHERE p.etablissement_id = e.etablissement_id AND p.id = e.aggregate_id
                            AND p.etat = 'annulee'))
+                -- Socle 13, lot D3 : une procédure dont la sanction est effacée ne laisse plus de trace dans la
+                -- chronologie (R511-13 IV) ; une sanction annulée (retrait, recours) n'a pas existé pour la famille.
+                AND NOT (e.aggregate = 'discipline' AND EXISTS (
+                        SELECT 1 FROM ent_dis_sanction s
+                         WHERE s.etablissement_id = e.etablissement_id
+                           AND (s.procedure_id = e.aggregate_id OR s.id = e.aggregate_id
+                                OR s.procedure_id::text = e.payload->>'procedure_id')
+                           AND (s.etat = 'effacee' OR ($3 AND s.etat = 'annulee'))))
               ORDER BY e.created_at DESC
               LIMIT 2000",
         )

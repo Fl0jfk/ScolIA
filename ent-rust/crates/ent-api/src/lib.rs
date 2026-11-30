@@ -79,6 +79,7 @@ mod assiduite;
 mod assiduite_familles;
 mod discipline;
 mod discipline_d2;
+mod discipline_d3;
 mod espaces;
 mod assiduite_tableau;
 mod assiduite_verification;

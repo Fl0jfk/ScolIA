@@ -61,6 +61,52 @@ pub const PUNITION_CONTESTEE: &str = "discipline.punition_contestee";
 pub const CONTESTATION_REPONDUE: &str = "discipline.contestation_repondue";
 pub const TYPE_PUNITION_MODIFIE: &str = "discipline.type_punition_modifie";
 
+// ── Lot D3 : procédure du chef d'établissement et sanctions (§22) ──
+/// La vie scolaire demande l'engagement d'une procédure (DIS-160) : tâche pour la direction.
+pub const PROCEDURE_DEMANDEE: &str = "discipline.procedure_demandee";
+/// La direction renonce motivément à engager (DIS-162).
+pub const ENGAGEMENT_RENONCE: &str = "discipline.engagement_renonce";
+/// Procédure engagée (DIS-161). Charge : `procedure_id`, `instance`, `engagement_obligatoire`, `saisine_obligatoire`.
+/// N'entre pas dans la chronologie de la famille : la famille l'apprend par l'information préalable.
+pub const PROCEDURE_ENGAGEE: &str = "discipline.procedure_engagee";
+/// Information préalable émise (DIS-163) : la famille est informée. Charge : `procedure_id`, `piece_id`.
+pub const INFORMATION_EMISE: &str = "discipline.information_emise";
+/// Une pièce de procédure est émise (toute nature). Charge : `procedure_id`, `piece_id`, `nature`.
+pub const PIECE_EMISE: &str = "discipline.piece_emise";
+/// Un exemplaire change d'état de remise (R-DS35). Charge : `procedure_id`, `exemplaire_id`, `etat`.
+pub const PIECE_REMISE: &str = "discipline.piece_remise";
+/// Tous les destinataires dus ont reçu l'information : le délai de défense court (R-DS10).
+pub const NOTIFICATION_EFFECTIVE: &str = "discipline.notification_effective";
+pub const DESTINATAIRE_AJOUTE: &str = "discipline.destinataire_ajoute";
+/// Élément de défense reçu ou enregistré (DIS-165). Charge : `procedure_id`, `nature`, `famille` (dépôt par elle).
+pub const DEFENSE_RECUE: &str = "discipline.defense_recue";
+/// Mesure conservatoire prononcée (DIS-167). Charge : `procedure_id`, `mesure_id`, `debut`, `fin` (socles 12, 14, 40, 41).
+pub const MESURE_CONSERVATOIRE: &str = "discipline.mesure_conservatoire";
+pub const MESURE_CONSERVATOIRE_LEVEE: &str = "discipline.mesure_conservatoire_levee";
+/// Sanction prononcée (DIS-168). Charge : `sanction_id`, `procedure_id`, `categorie`, `debut`, `fin`.
+pub const SANCTION_PRONONCEE: &str = "discipline.sanction_prononcee";
+/// Sanction notifiée à tous ses destinataires dus (DIS-171) : la sanction entre au dossier de la famille.
+pub const SANCTION_NOTIFIEE: &str = "discipline.sanction_notifiee";
+pub const SANCTION_ANNULEE: &str = "discipline.sanction_annulee";
+pub const SANCTION_EFFACEE: &str = "discipline.sanction_effacee";
+pub const PROCEDURE_CLASSEE: &str = "discipline.procedure_classee";
+pub const PROCEDURE_ABANDONNEE: &str = "discipline.procedure_abandonnee";
+pub const PROCEDURE_SUSPENDUE: &str = "discipline.procedure_suspendue";
+pub const PROCEDURE_REPRISE: &str = "discipline.procedure_reprise";
+/// Demande écrite de saisine du conseil (D511-30, DIS-321) et sa réponse.
+pub const SAISINE_DEMANDEE: &str = "discipline.saisine_demandee";
+pub const SAISINE_REPONDUE: &str = "discipline.saisine_repondue";
+/// Élève avec PPS : enseignant référent informé, ESS proposée (R-DS43, DIS-309).
+pub const REFERENT_PPS_INFORME: &str = "discipline.referent_pps_informe";
+/// Droit de se taire expliqué oralement (DIS-310).
+pub const SILENCE_EXPLIQUE: &str = "discipline.silence_explique";
+/// Protection fonctionnelle proposée à un personnel victime (DIS-285) : tâche pour le socle 6, sans contenu.
+pub const PROTECTION_FONCTIONNELLE_PROPOSEE: &str = "discipline.protection_fonctionnelle_proposee";
+/// Choix de l'élève majeur d'informer (ou non) ses parents (R-DS44, DIS-311).
+pub const CHOIX_PARENTS_MAJEUR: &str = "discipline.choix_parents_majeur";
+pub const PIECE_OCCULTEE: &str = "discipline.piece_occultee";
+pub const BORDEREAU_DEPOSE: &str = "discipline.bordereau_depose";
+
 /// Événements de l'ancienne génération S2-4 (`vs.*`), désormais consommés par la chronologie (DV-21).
 pub mod vs {
     pub const PUNITION_DONNEE: &str = "vs.punition_donnee";
@@ -79,6 +125,10 @@ pub fn titre_chronologie(type_name: &str) -> Option<&'static str> {
         vs::PUNITION_DONNEE | PUNITION_DONNEE => "Punition",
         PUNITION_EFFECTUEE => "Punition faite",
         RETENUE_PLANIFIEE => "Retenue prévue",
+        INFORMATION_EMISE => "Procédure disciplinaire engagée",
+        MESURE_CONSERVATOIRE => "Mesure conservatoire",
+        SANCTION_NOTIFIEE => "Décision disciplinaire",
+        PROCEDURE_CLASSEE => "Procédure disciplinaire close sans sanction",
         vs::PROCEDURE_ENGAGEE => "Procédure disciplinaire engagée",
         vs::PROCEDURE_DECIDEE => "Décision disciplinaire",
         vs::CONSEIL_DISCIPLINE_DECIDE => "Décision du conseil de discipline",
@@ -113,6 +163,11 @@ mod tests {
         // Lot D2 : la punition entre au dossier, son annulation non (elle n'a jamais existé pour la famille) ; une
         // retenue manquée, une confiscation ou une contestation ne s'y affichent pas.
         assert_eq!(titre_chronologie(PUNITION_DONNEE), Some("Punition"));
+        // Lot D3 : l'engagement et la décision non notifiée n'y entrent pas ; l'information préalable et la notification oui.
+        assert_eq!(titre_chronologie(SANCTION_NOTIFIEE), Some("Décision disciplinaire"));
+        for t in [PROCEDURE_ENGAGEE, SANCTION_PRONONCEE, PROCEDURE_DEMANDEE, DEFENSE_RECUE, PIECE_REMISE] {
+            assert_eq!(titre_chronologie(t), None, "{t}");
+        }
         for t in [PUNITION_ANNULEE, RETENUE_MANQUEE, OBJET_CONFISQUE, PUNITION_CONTESTEE, EXCLUSION_COURS] {
             assert_eq!(titre_chronologie(t), None, "{t}");
         }

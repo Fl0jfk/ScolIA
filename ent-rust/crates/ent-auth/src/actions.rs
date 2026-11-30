@@ -163,6 +163,15 @@ pub enum Action {
     /// Socle 13, lot D2 : gérer les retenues (gabarits, séances, affectations, appel de retenue, report), suivre les
     /// exclusions de cours, lever une punition (DIS-106, DIS-142 à DIS-149).
     DisciplineRetenuesGerer,
+    /// Socle 13, lot D3 : engager et conduire une procédure disciplinaire devant le chef d'établissement (faits
+    /// reprochés, information préalable, défense, classement, abandon ; DIS-161 à DIS-173), répondre aux demandes
+    /// d'engagement et aux demandes écrites de saisine. Direction (chef, adjoint par délégation).
+    DisciplineProceduresEngager,
+    /// Socle 13, lot D3 : prononcer et lever une mesure conservatoire (interdiction d'accès, RG-15, DIS-167).
+    DisciplineMesuresConservatoires,
+    /// Socle 13, lot D3 : tenir la remise des pièces de procédure (bordereau des recommandés, avis de réception, remise
+    /// contre signature, refus avec témoin ; DIS-203, DIS-301, DIS-302), sans lire les faits.
+    DisciplinePiecesRemettre,
     /// Consulter le journal d'audit de l'établissement (dont les consultations sensibles).
     AuditLire,
     // ── R2 (D-017) : domaines de gestion — actions d'établissement entier ──
@@ -742,7 +751,7 @@ pub enum Portee {
 }
 
 impl Action {
-    pub const TOUTES: [Action; 302] = [
+    pub const TOUTES: [Action; 305] = [
         Action::NotesLire,
         Action::NotesSaisir,
         Action::CompetencesEvaluer,
@@ -1072,6 +1081,10 @@ impl Action {
         Action::DisciplineProceduresLire,
         // Socle 13, lot D2 (punitions et retenues).
         Action::DisciplineRetenuesGerer,
+        // Socle 13, lot D3 (procédure du chef d'établissement et sanctions).
+        Action::DisciplineProceduresEngager,
+        Action::DisciplineMesuresConservatoires,
+        Action::DisciplinePiecesRemettre,
     ];
 
     pub fn code(self) -> &'static str {
@@ -1147,6 +1160,9 @@ impl Action {
             Self::DisciplineIncidentsLire => "discipline.incidents.lire",
             Self::DisciplineProceduresLire => "discipline.procedures.lire",
             Self::DisciplineRetenuesGerer => "discipline.retenues.gerer",
+            Self::DisciplineProceduresEngager => "discipline.procedures.engager",
+            Self::DisciplineMesuresConservatoires => "discipline.mesures_conservatoires",
+            Self::DisciplinePiecesRemettre => "discipline.pieces.remettre",
             Self::AuditLire => "audit.lire",
             Self::FacturationGerer => "facturation.gerer",
             Self::FacturationLire => "facturation.lire",
@@ -1455,6 +1471,9 @@ impl Action {
             Self::DisciplineIncidentsLire => "Lire les incidents des élèves",
             Self::DisciplineProceduresLire => "Lire les procédures disciplinaires sans les conduire",
             Self::DisciplineRetenuesGerer => "Gérer les retenues et le suivi des exclusions de cours",
+            Self::DisciplineProceduresEngager => "Engager et conduire les procédures disciplinaires (chef d'établissement)",
+            Self::DisciplineMesuresConservatoires => "Prononcer et lever les mesures conservatoires",
+            Self::DisciplinePiecesRemettre => "Tenir la remise des pièces de procédure (recommandés, remises contre signature)",
             Self::AuditLire => "Consulter le journal d'audit et des consultations sensibles",
             Self::FacturationGerer => "Facturation : créer, émettre, encaisser",
             Self::FacturationLire => "Facturation : consulter sans émettre",
@@ -1745,7 +1764,10 @@ impl Action {
             Self::DisciplineParametrer
             | Self::DisciplineIncidentsTraiter
             | Self::DisciplineProceduresLire
-            | Self::DisciplineRetenuesGerer => {
+            | Self::DisciplineRetenuesGerer
+            | Self::DisciplineProceduresEngager
+            | Self::DisciplineMesuresConservatoires
+            | Self::DisciplinePiecesRemettre => {
                 &[Portee::Etablissement]
             }
             Self::RolesGerer
@@ -2359,6 +2381,16 @@ pub fn modele_par_defaut(role: Role) -> Vec<(Action, Portee)> {
     // droit par un rôle paramétrable au-dessus du profil « personnel » (RP1-06).
     if matches!(role, Role::Admin | Role::Direction | Role::Cpe) {
         d.push(etab(DisciplineRetenuesGerer));
+    }
+    // Socle 13, lot D3 (§21.1) : la procédure et la mesure conservatoire relèvent du chef d'établissement (et de son
+    // adjoint, R421-13) ; la CPE propose, elle n'engage pas (Q-DS5). La remise des pièces est tenue par la direction,
+    // le secrétariat et l'accueil (remise contre signature), sans accès aux faits.
+    if matches!(role, Role::Admin | Role::Direction) {
+        d.push(etab(DisciplineProceduresEngager));
+        d.push(etab(DisciplineMesuresConservatoires));
+    }
+    if matches!(role, Role::Admin | Role::Direction | Role::Administratif | Role::Accueil) {
+        d.push(etab(DisciplinePiecesRemettre));
     }
     if role.can_declarer_incident() {
         d.push(etab(IncidentsDeclarer));
@@ -4471,8 +4503,10 @@ mod f1_droits_fins {
         // `cahier.exporter`) sont ajoutés après eux.
         // Socle 13, lot D0 : deux droits de la discipline ajoutés en fin de catalogue après eux ; puis cinq du lot D1,
         // puis un du lot D2.
-        let fin = Action::TOUTES.len() - 6;
+        // puis trois du lot D3.
+        let fin = Action::TOUTES.len() - 9;
         assert_eq!(Action::TOUTES[fin + 5], Action::DisciplineRetenuesGerer);
+        assert_eq!(Action::TOUTES[fin + 8], Action::DisciplinePiecesRemettre);
         assert_eq!(Action::TOUTES[fin], Action::DisciplineParametrer);
         assert_eq!(Action::TOUTES[fin + 4], Action::DisciplineProceduresLire);
         assert_eq!(Action::TOUTES[fin - 2], Action::DisciplineCommissionGerer);
