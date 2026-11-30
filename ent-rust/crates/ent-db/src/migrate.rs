@@ -622,6 +622,11 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // avec RLS. 700 est versée et ne change pas (règle 25) ; ses fonctions portent leur `search_path` et ne lisent
     // aucune relation. Sous 3808 : `MIGRATION_TAG` inchangé.
     m!("701_eva_v14_cohabitation"),
+    // Socle 21, lot V6 « appréciations » (702, plage d'extension 701–719 du socle 21 ; **fin de tableau**, règle 38) :
+    // mots interdits de l'établissement (S-117), remarques de relecture adressées aux auteurs (EVA-204), journal des
+    // corrections de la direction après la fenêtre ; 3 tables avec RLS. 465 et 700 sont versées et ne changent pas
+    // (règle 25) ; ses fonctions portent leur `search_path`. Sous 3808 : `MIGRATION_TAG` inchangé.
+    m!("702_eva_v6_appreciations"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
