@@ -3708,20 +3708,9 @@ mod tests {
         assert_eq!(d["sections"]["notes"], false);
         assert_eq!(d["sections"]["vs"], false);
 
-        // journal / points-vs : parent sans peut_voir_vs (Draco) refusé ; avec (Harry),
-        // le journal est servi mais le solde de points reste réservé au personnel
-        // (socle 13 D0, DV-10).
-        assert_eq!(
-            statut(get_bearer(
-                &format!("/eleves/{}/points-vs", cast.eleve_lea_id),
-                &cast.parent_lea.token
-            ))
-            .await
-            .status(),
-            StatusCode::FORBIDDEN,
-            "points-vs famille"
-        );
-        for chemin in ["journal", "points-vs"] {
+        // journal : parent sans peut_voir_vs refusé ; avec, servi. Le solde de points
+        // (`/points-vs`, socle 13 D0) est retiré par D14 avec l'ancienne génération.
+        for chemin in ["journal"] {
             assert_eq!(
                 statut(get_bearer(
                     &format!("/eleves/{}/{chemin}", cast.eleve_tom_id),
