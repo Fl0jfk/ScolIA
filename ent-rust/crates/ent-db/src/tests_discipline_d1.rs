@@ -384,6 +384,17 @@ async fn d1_fusion_un_seul_fait_pour_la_famille() {
     ent.discipline_fusionner_incidents_for_actor(etab, cpe.0, cpe.1, b.id, a.id)
         .await
         .expect("fusion");
+    // Contre-revue D1-D2 (E1) : la famille ne voit le fait qu'une fois un texte rédigé pour elle.
+    ent.discipline_rediger_texte_famille_for_actor(
+        etab,
+        cpe.0,
+        cpe.1,
+        a.id,
+        None,
+        "Un incident est survenu à la récréation ; la vie scolaire vous en informe.",
+    )
+    .await
+    .expect("texte famille commun");
     let vue = ent
         .discipline_incident_for_actor(etab, cpe.0, cpe.1, b.id)
         .await
@@ -416,6 +427,99 @@ async fn d1_fusion_un_seul_fait_pour_la_famille() {
         1,
         "{titres:?}"
     );
+}
+
+// ─── T2 bis. Contre-revue D1-D2 (E1) : rien ne part vers la famille à la déclaration ─────────────────────────
+
+/// Un fait déclaré (ici avec la catégorie « harcèlement », dont la famille de l'auteur présumé ne doit rien savoir
+/// avant l'information prévue, §15) n'apparaît ni dans la vue famille ni dans la chronologie lue par la famille tant
+/// que la vie scolaire n'a pas rédigé de texte pour elle (§8.1 : « rien vers les familles » à la saisie). Le
+/// personnel, lui, le voit dès la déclaration.
+#[tokio::test]
+async fn d1_famille_ne_voit_le_fait_qu_apres_un_texte_redige_pour_elle() {
+    let Some(ent) = labo().await else {
+        return eprintln!("skip: ENT_DATABASE_URL");
+    };
+    let cast = crate::tests_rls_stricte::seed_supplementaire(&ent).await;
+    let etab = cast.etablissement_id;
+    let (lea, tom) = (cast.eleve_lea_id, cast.eleve_tom_id);
+    let cpe = (cast.cpe.user_id, "cpe");
+    let parent = cast.parent_lea.user_id;
+    let harcelement = ent
+        .discipline_categories_for_actor(etab, cpe.0, cpe.1)
+        .await
+        .unwrap()
+        .into_iter()
+        .find(|c| c.code_scolia == "harcelement")
+        .expect("catégorie harcèlement amorcée")
+        .id;
+    async fn chrono_famille(ent: &PgEnt, cast: &LaboCast, parent: Uuid, lea: Uuid) -> usize {
+        ent.chronologie_eleve_for_actor(cast.etablissement_id, parent, "parent", lea, 500)
+            .await
+            .expect("chronologie lue par la famille")
+            .iter()
+            .filter(|e| e.titre == "Fait de vie scolaire")
+            .count()
+    }
+    let avant = chrono_famille(&ent, &cast, parent, lea).await;
+    let mut d = declaration(
+        &cast,
+        vec![
+            eleve(lea, RoleImplique::AuteurPresume),
+            eleve(tom, RoleImplique::Victime),
+        ],
+    );
+    d.categories = vec![harcelement];
+    let inc = ent
+        .discipline_declarer_incident_for_actor(cpe.0, cpe.1, d)
+        .await
+        .expect("déclaration");
+    // Le personnel voit le fait tout de suite.
+    let titres = titres_chronologie(&ent, &cast, cpe.0, cpe.1, lea).await;
+    assert!(
+        titres.iter().any(|t| t == "Fait de vie scolaire"),
+        "{titres:?}"
+    );
+    // La famille, rien : ni vue, ni chronologie.
+    let faits = ent
+        .discipline_faits_famille_for_actor(etab, parent, "parent", lea)
+        .await
+        .expect("vue famille");
+    assert!(
+        faits.iter().all(|f| f.incident_id != inc.id),
+        "fait montré à la famille dès la déclaration"
+    );
+    assert_eq!(
+        chrono_famille(&ent, &cast, parent, lea).await,
+        avant,
+        "fait dans la chronologie de la famille dès la déclaration"
+    );
+    // La vie scolaire rédige le texte de Léa : le fait apparaît, avec ce texte.
+    let vue = ent
+        .discipline_incident_for_actor(etab, cpe.0, cpe.1, inc.id)
+        .await
+        .unwrap();
+    let iid = vue
+        .impliques
+        .iter()
+        .find(|m| m.eleve_id == Some(lea))
+        .unwrap()
+        .id;
+    let texte =
+        "Votre enfant est mis en cause dans un fait signalé à la vie scolaire, qui vous recevra.";
+    ent.discipline_rediger_texte_famille_for_actor(etab, cpe.0, cpe.1, inc.id, Some(iid), texte)
+        .await
+        .expect("texte famille");
+    let faits = ent
+        .discipline_faits_famille_for_actor(etab, parent, "parent", lea)
+        .await
+        .unwrap();
+    let f = faits
+        .iter()
+        .find(|f| f.incident_id == inc.id)
+        .expect("fait visible après le texte");
+    assert_eq!(f.texte.as_deref(), Some(texte));
+    assert_eq!(chrono_famille(&ent, &cast, parent, lea).await, avant + 1);
 }
 
 // ─── T3. Observations : portée du professeur, retrait ──────────────────────────────────────────────────

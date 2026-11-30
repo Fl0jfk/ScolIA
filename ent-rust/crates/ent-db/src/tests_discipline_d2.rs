@@ -9,7 +9,7 @@
 
 use super::*;
 use crate::discipline_d2::{DonnerPunitions, ExclureDuCours, NouvelleSeance, Pointage};
-use chrono::{Datelike, Duration, NaiveDate, NaiveTime, Weekday};
+use chrono::{Datelike, Duration, NaiveDate, NaiveTime, Utc, Weekday};
 use ent_discipline::{
     Accompagnement, IssueContestation, NaturePunition, ObjetConfisque, Origine, PresenceRetenue,
     RemisePrevue,
@@ -1028,6 +1028,119 @@ async fn d2_exclusion_de_cours_depuis_l_appel() {
         .any(|f| f.id == p.id && f.nature == "exclusion_cours"));
 }
 
+// ─── T5 bis. Contre-revue D1-D2 (M2) : exclusion annulée, aucune alerte « non arrivé » ───────────────────────
+
+/// Le professeur annule une exclusion saisie par erreur (élève resté en classe) : le passage de vérification du
+/// socle 12 n'alerte pas la vie scolaire d'un « non arrivé ». Témoin : une exclusion maintenue, elle, alerte.
+#[tokio::test]
+async fn d2_exclusion_annulee_sans_alerte_de_non_arrivee() {
+    let Some(ent) = labo().await else {
+        return eprintln!("skip: ENT_DATABASE_URL");
+    };
+    let cast = crate::tests_rls_stricte::seed_supplementaire(&ent).await;
+    let etab = cast.etablissement_id;
+    let lea = cast.eleve_lea_id;
+    let prof = cast.prof.user_id;
+    let jour = ent.aujourdhui_etablissement(etab).await.unwrap();
+    let mut appels = Vec::new();
+    for (debut, fin) in [((8, 0), (9, 0)), ((9, 0), (10, 0))] {
+        let c = ent
+            .seed_creneau_du_jour(
+                etab,
+                "4B",
+                "D2M2",
+                prof,
+                jour,
+                t(debut.0, debut.1),
+                t(fin.0, fin.1),
+                None,
+            )
+            .await
+            .expect("créneau")
+            .id;
+        appels.push(
+            ent.ouvrir_appel(etab, c, jour, prof, "prof")
+                .await
+                .expect("appel")
+                .0
+                .id,
+        );
+    }
+    let exclure = |appel: Uuid| ExclureDuCours {
+        etablissement_id: etab,
+        appel_id: appel,
+        eleve_id: lea,
+        type_id: None,
+        motif_famille: "Refus répété de se mettre au travail.".into(),
+        motif_interne: None,
+        travail: "Exercices 1 à 3.".into(),
+        accompagne_par: Accompagnement::Delegue,
+        canal: "web".into(),
+        origine: Origine::Ecran,
+    };
+    let erreur = ent
+        .discipline_exclure_du_cours_for_actor(prof, "prof", exclure(appels[0]))
+        .await
+        .expect("exclusion saisie par erreur");
+    ent.discipline_exclure_du_cours_for_actor(prof, "prof", exclure(appels[1]))
+        .await
+        .expect("exclusion maintenue");
+    ent.discipline_annuler_ou_lever_punition_for_actor(
+        etab,
+        prof,
+        "prof",
+        erreur.id,
+        false,
+        "Erreur de saisie : mauvais élève sélectionné.",
+    )
+    .await
+    .expect("annulation par le donneur");
+    // Instant fixé (règle 33, comme `as6_eleve_exclu_de_cours_non_arrive_alerte_a_dix_minutes`) : les deux
+    // exclusions sont datées à 10 h le même jour ; le passage a lieu 11 minutes après (délai par défaut : 10).
+    let t0: chrono::DateTime<Utc> = sqlx::query_scalar("SELECT ent_cdt_instant_local($1, $2, $3)")
+        .bind(etab)
+        .bind(jour)
+        .bind(t(10, 0))
+        .fetch_one(ent.pool_verif())
+        .await
+        .unwrap();
+    for a in &appels {
+        sqlx::query(
+            "UPDATE ent_appel_ligne SET exclusion_cours_le = $4 WHERE etablissement_id = $1 AND appel_id = $2 AND eleve_id = $3",
+        )
+        .bind(etab)
+        .bind(a)
+        .bind(lea)
+        .bind(t0)
+        .execute(ent.pool_verif())
+        .await
+        .unwrap();
+    }
+    ent.verifier_jour_systeme(etab, t0 + Duration::minutes(11))
+        .await
+        .unwrap();
+    let alertes = |appel: Uuid| {
+        sqlx::query_scalar::<_, i64>(
+            "SELECT count(*) FROM ent_asd_alerte
+              WHERE etablissement_id = $1 AND eleve_id = $2 AND kind = 'non_arrivee' AND appel_id = $3",
+        )
+        .bind(etab)
+        .bind(lea)
+        .bind(appel)
+        .fetch_one(ent.pool_verif())
+    };
+    assert_eq!(
+        alertes(appels[1]).await.unwrap(),
+        1,
+        "témoin : l'exclusion maintenue alerte"
+    );
+    assert_eq!(
+        alertes(appels[0]).await.unwrap(),
+        0,
+        "alerte « non arrivé » pour une exclusion annulée"
+    );
+}
+
 // ─── T6. Confiscation et contestation ────────────────────────────────────────────────────────────────────────
 
 #[tokio::test]
@@ -1197,6 +1310,35 @@ async fn d2_confiscation_et_contestation_par_la_famille() {
         .discipline_contestation_famille_for_actor(etab, cast.parent_tom.user_id, "parent", k.id)
         .await
         .is_err());
+    // Contre-revue D1-D2 (M1) : le droit se vérifie à chaque lecture. Le lien perd la vie scolaire (ou le parent
+    // passe sous interdiction de communication) après la contestation : la réponse ne se lit plus, comme une
+    // contestation inexistante.
+    let poser_vs = |v: bool| {
+        sqlx::query(
+            "UPDATE ent_eleve_lien SET peut_voir_vs = $4 WHERE etablissement_id = $1 AND eleve_id = $2 AND user_id = $3",
+        )
+        .bind(etab)
+        .bind(lea)
+        .bind(cast.parent_lea.user_id)
+        .bind(v)
+        .execute(ent.pool_verif())
+    };
+    poser_vs(false).await.unwrap();
+    assert!(matches!(
+        ent.discipline_contestation_famille_for_actor(
+            etab,
+            cast.parent_lea.user_id,
+            "parent",
+            k.id
+        )
+        .await,
+        Err(EntDbError::Domain(domain_eleve::DomainError::NotFound))
+    ));
+    poser_vs(true).await.unwrap();
+    assert!(ent
+        .discipline_contestation_famille_for_actor(etab, cast.parent_lea.user_id, "parent", k.id)
+        .await
+        .is_ok());
 }
 
 // ─── T7. Gardes de la base et RLS stricte ────────────────────────────────────────────────────────────────────

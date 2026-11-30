@@ -3161,6 +3161,16 @@ impl PgEnt {
             .d2_lire_contestation(&mut tx, etab, contestation_id)
             .await?;
         tx.commit().await.map_err(db)?;
+        // Contre-revue D1-D2 (M1) : le droit se vérifie à chaque lecture, comme pour toute vue famille (lien
+        // communicant et `peut_voir_vs`) ; un parent sous interdiction de communication posée après la
+        // contestation ne lit plus la réponse. Même réponse qu'une contestation inexistante (pas d'oracle).
+        if !self
+            .dossier_sections_for_actor(etab, acteur, role, c.eleve_id)
+            .await?
+            .vs
+        {
+            return Err(introuvable());
+        }
         Ok(c)
     }
 }

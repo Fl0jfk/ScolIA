@@ -50,3 +50,13 @@ Les suites voisines relancées sont listées dans la PR.
 4. Les **tables S2-4** (`ent_punition` et routes anciennes) restent en place ; leur reprise vers les nouvelles tables est un lot à part.
 5. **Téléphone pour raison médicale (CD-15)** non traité : aucune donnée du socle 34 n'est disponible.
 6. Un professeur lit seulement « retenue prévue » des punitions de ses collègues, champs masqués.
+
+## Contre-revue (2026-11-30)
+
+Contre-revue indépendante des lots D1 et D2 : `/mnt/project-files/revues/13_D1_D2_DISCIPLINE_CONTRE_REVUE.md`. Aucune migration modifiée.
+
+| Constat | Sort |
+|---|---|
+| **M1** La contestation (avec la réponse de la direction) restait lisible par le parent qui l'avait formée après la perte de la vie scolaire ou une interdiction de communication (seul `formee_par` était vérifié). | **Corrigé** : droit famille revérifié à chaque lecture (lien communicant et `peut_voir_vs`), 404 sinon. Test ajouté à T6. |
+| **M2** Une exclusion de cours **annulée** (erreur de saisie) déclenchait quand même l'alerte « non arrivé » du socle 12 à la vie scolaire. | **Corrigé** : l'alerte ignore une exclusion dont la punition est annulée. Test `d2_exclusion_annulee_sans_alerte_de_non_arrivee` (avec un témoin qui, lui, alerte). La ligne d'appel reste « localisée, vie scolaire » : le professeur la corrige dans l'appel (F9). |
+| F6 à F12 (faux positifs des interdits R-DS2, « Retenue prévue » d'une séance annulée resté en chronologie, oracle d'annulation à la contestation, ligne d'appel après annulation, journal des lectures, report qui échoue en bloc, disponibilité non verrouillée par élève) | Notés, non corrigés (faibles). |

@@ -71,3 +71,15 @@ Suites voisines relancées, vertes : `tests_discipline` (D0 + D1, 10), `tests_vi
 - La reprise par la vie scolaire d'un fait constaté de l'**ancienne** table (`ent_incident.fait_constate`, M6 de D0) n'est pas faite : les nouveaux faits constatés passent par la brique.
 - Les anciennes tables (`ent_incident`, `ent_sanction`) ne sont pas migrées vers la brique ; pas d'export RGPD des nouvelles tables (DPO).
 - DV-19 (retenue) : lot D2 ; DV-22 (carnet) : socle 16.
+
+## Contre-revue (2026-11-30)
+
+Contre-revue indépendante des lots D1 et D2 : `/mnt/project-files/revues/13_D1_D2_DISCIPLINE_CONTRE_REVUE.md`. Correctifs portés sur la branche du lot D2 (`claude/project-thread-2nzkz9`, PR 193), la PR 192 étant versée avec elle. Aucune migration modifiée.
+
+| Constat | Sort |
+|---|---|
+| **E1** La famille voyait le fait (« mis en cause », catégories dont « harcèlement », état) et l'entrée « Fait de vie scolaire » de la chronologie **dès la déclaration**, avant tout traitement ni texte rédigé pour elle (§8.1 « rien vers les familles », §15). | **Corrigé** (défaut prudent, D-069) : un fait n'est montré à la famille, dans sa vue et dans sa chronologie, qu'une fois un texte rédigé pour elle (pour l'enfant ou pour tout l'incident). Test `d1_famille_ne_voit_le_fait_qu_apres_un_texte_redige_pour_elle` ; T2 rédige le texte commun avant de vérifier la vue famille. |
+| F1 Suite décidée sur un rôle clos en même temps (lecture du rôle sans verrou). | **Corrigé** : rôle lu `FOR UPDATE` (ordre rôle puis incident, comme la clôture d'un rôle). |
+| F2 à F6, F13 (agent du rapport sans lecture de l'incident, R-DS27 après départ de l'élève, faits des cours du professeur, fusion sans report des suites, pièce par simple référence, consignation de 2262-2263 absente de `MIGRATIONS.md`) | F13 **corrigé** (consignation ajoutée) ; les autres sont des limites notées pour les lots à venir. |
+
+**Choix prudent ajouté, à confirmer par Florian :** 7. La famille ne voit un fait de la brique (vue des faits et chronologie) qu'après qu'un texte lui a été rédigé par la vie scolaire ; tant qu'aucun texte n'existe, le fait n'existe pas pour elle (y compris pour la victime). Si Florian préfère une autre porte (prise en charge, clôture), seul ce filtre change.
