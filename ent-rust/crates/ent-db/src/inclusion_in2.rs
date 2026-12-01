@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::PgConnection;
 use uuid::Uuid;
 
+use crate::inclusion_in2b::VersionResume;
 use crate::inclusion_in1::{evenement, inc_tracer, inc_tracer_lecture};
 use crate::ref_commun::db;
 use crate::sante_s1::{introuvable, refus};
@@ -111,6 +112,8 @@ pub struct DossierVue {
     pub etapes: Vec<EtapeVue>,
     #[sqlx(skip)]
     pub avis: Vec<AvisVue>,
+    #[sqlx(skip)]
+    pub versions: Vec<VersionResume>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -135,16 +138,16 @@ pub struct AvisARendre {
 
 const COLONNES_DOSSIER: &str = "d.id, d.eleve_id, e.nom, e.prenom, d.piste, d.etape, d.echeance, d.ouvert_le, d.clos_le, d.motif_fin";
 
-async fn ajouter_etape(conn: &mut PgConnection, etab: Uuid, dossier: Uuid, etape: &str, par: Uuid) -> Result<(), EntDbError> {
+pub(crate) async fn ajouter_etape(conn: &mut PgConnection, etab: Uuid, dossier: Uuid, etape: &str, par: Uuid) -> Result<(), EntDbError> {
     sqlx::query("UPDATE ent_inc_dossier SET etape = $3, version = version + 1 WHERE etablissement_id = $1 AND id = $2")
         .bind(etab).bind(dossier).bind(etape).execute(&mut *conn).await.map_err(db)?;
-    sqlx::query("INSERT INTO ent_inc_dossier_etape (id, etablissement_id, dossier_id, etape, par) VALUES ($1, $2, $3, $4, $5)")
+    sqlx::query("INSERT INTO ent_inc_dossier_etape (id, etablissement_id, dossier_id, etape, par, le) VALUES ($1, $2, $3, $4, $5, clock_timestamp())")
         .bind(Uuid::new_v4()).bind(etab).bind(dossier).bind(etape).bind(par).execute(conn).await.map_err(db)?;
     Ok(())
 }
 
 /// Dossier verrouillé, non clos : `(eleve_id, piste, etape)`.
-async fn dossier_ouvert(conn: &mut PgConnection, etab: Uuid, id: Uuid) -> Result<(Uuid, String, String), EntDbError> {
+pub(crate) async fn dossier_ouvert(conn: &mut PgConnection, etab: Uuid, id: Uuid) -> Result<(Uuid, String, String), EntDbError> {
     let d: Option<(Uuid, String, String)> = sqlx::query_as(
         "SELECT eleve_id, piste, etape FROM ent_inc_dossier WHERE etablissement_id = $1 AND id = $2 FOR UPDATE")
         .bind(etab).bind(id).fetch_optional(conn).await.map_err(db)?;
@@ -231,7 +234,7 @@ impl PgEnt {
     }
 
     /// Une ligne « lister » par élève dont une liste sert le nom ou un besoin : le journal d'un élève montre ces lectures.
-    async fn in2_tracer_lot(conn: &mut PgConnection, etab: Uuid, acteur: Uuid, role: &str, eleves: &[Uuid]) -> Result<(), EntDbError> {
+    pub(crate) async fn in2_tracer_lot(conn: &mut PgConnection, etab: Uuid, acteur: Uuid, role: &str, eleves: &[Uuid]) -> Result<(), EntDbError> {
         let mut distincts = eleves.to_vec();
         distincts.sort();
         distincts.dedup();
@@ -308,6 +311,10 @@ impl PgEnt {
         v.etapes = sqlx::query_as("SELECT etape, le FROM ent_inc_dossier_etape WHERE etablissement_id = $1 AND dossier_id = $2 ORDER BY le, id")
             .bind(etab).bind(id).fetch_all(&mut *conn).await.map_err(db)?;
         v.avis = sqlx::query_as("SELECT demande_le, sens, rendu_le FROM ent_inc_avis WHERE etablissement_id = $1 AND dossier_id = $2 ORDER BY demande_le")
+            .bind(etab).bind(id).fetch_all(&mut *conn).await.map_err(db)?;
+        v.versions = sqlx::query_as(
+            "SELECT id, numero, cree_le, soumise_le, abandonnee_le, en_vigueur_du, en_vigueur_au FROM ent_inc_version
+              WHERE etablissement_id = $1 AND dossier_id = $2 ORDER BY numero")
             .bind(etab).bind(id).fetch_all(conn).await.map_err(db)?;
         Ok(v)
     }
@@ -368,6 +375,14 @@ impl PgEnt {
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
         self.in1_gestionnaire(&mut tx, etab, acteur, role).await?;
         let (eleve, _, _) = dossier_ouvert(&mut tx, etab, id).await?;
+        // Les mesures cessent à la date de clôture (INC-128) ; une version non encore en vigueur est abandonnée.
+        let jour = jour_etab(&mut tx, etab).await?;
+        sqlx::query("UPDATE ent_inc_version SET en_vigueur_au = $3 WHERE etablissement_id = $1 AND dossier_id = $2
+                      AND en_vigueur_du IS NOT NULL AND en_vigueur_au IS NULL")
+            .bind(etab).bind(id).bind(jour).execute(&mut *tx).await.map_err(db)?;
+        sqlx::query("UPDATE ent_inc_version SET abandonnee_le = now() WHERE etablissement_id = $1 AND dossier_id = $2
+                      AND en_vigueur_du IS NULL AND abandonnee_le IS NULL")
+            .bind(etab).bind(id).execute(&mut *tx).await.map_err(db)?;
         sqlx::query("UPDATE ent_inc_dossier SET etape = 'clos', clos_le = now(), clos_par = $3, motif_fin = $4, version = version + 1
                       WHERE etablissement_id = $1 AND id = $2")
             .bind(etab).bind(id).bind(acteur).bind(&c.motif).execute(&mut *tx).await.map_err(db)?;

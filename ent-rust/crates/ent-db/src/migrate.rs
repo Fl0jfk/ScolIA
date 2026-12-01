@@ -824,13 +824,16 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // Socle 35 inclusion, lot IN2a (6418) : besoins signalés, dossiers en préparation, avis du médecin. Ajoutée **à la
     // fin** ; `MIGRATION_TAG` **passe à 6418**.
     m!("6418_inclusion_in2a_dossiers"),
+    // Socle 35 inclusion, lot IN2b (6419) : versions figées, mesures de version, signatures. Ajoutée **à la fin** ;
+    // `MIGRATION_TAG` **passe à 6419**.
+    m!("6419_inclusion_in2b_versions_signatures"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
 /// appelant (orchestrateur, PRA, support) sache quel schéma tourne réellement.
 /// Le test `migration_tag_suit_la_derniere_migration` échoue si on ajoute un
 /// fichier sans mettre à jour cette constante.
-pub const MIGRATION_TAG: &str = "6418_inclusion_in2a_dossiers";
+pub const MIGRATION_TAG: &str = "6419_inclusion_in2b_versions_signatures";
 
 /// Clé advisory dédiée au chantier ENT (évite les courses CREATE TABLE en tests parallèles).
 const ENT_MIGRATE_LOCK: i64 = 0x454E_545F_4D49_4752; // "ENT_MIGR"
