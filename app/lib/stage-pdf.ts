@@ -1,3 +1,4 @@
+import { maskEmailAddress } from "@/app/lib/stage-identity-otp";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage, type RGB } from "pdf-lib";
 import {
   formatDaySlotDayLabel,
@@ -1165,7 +1166,11 @@ export async function renderStageConventionPdf(
       value: `${convention.student.lastName} ${convention.student.firstName}`.trim(),
     },
     { label: "Classe", value: `${convention.student.className} — ${convention.student.level}` },
-    { label: "E-mail", value: convention.student.email || "" },
+    // Document diffusé à tous les signataires : adresse de l'élève masquée, comme à l'écran.
+    {
+      label: "E-mail",
+      value: convention.student.email?.trim() ? maskEmailAddress(convention.student.email) : "",
+    },
     { label: "Type", value: kindLabel },
   ]);
   drawPartyCard(ctx, ctx.margin + cardW + cardGap, yCards2, cardW, cardH, "Établissement", [

@@ -117,6 +117,20 @@ export async function generateAndStoreConventionPdf(
   return next;
 }
 
+/** Même document que le téléchargement, sans rien écrire (consultation par une famille). */
+export async function readConventionPdf(
+  convention: StageConvention,
+): Promise<{ bytes: Uint8Array; fileName: string }> {
+  if (isScoliaGeneratedConventionPdf(convention)) {
+    return {
+      bytes: await withAppendedPaperCopies(convention, await buildStageConventionPdf(convention)),
+      fileName: conventionPdfFilename(convention),
+    };
+  }
+  // Document papier ou déposé : le téléchargement ne fait déjà que lire.
+  return buildFreshConventionPdfDownload(convention);
+}
+
 /**
  * Téléchargement :
  * - PDF ScolIA (préconvention) : régénéré depuis les données + maj S3
