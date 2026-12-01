@@ -492,6 +492,18 @@ pub struct FicheUrgenceV2 {
     pub filigrane: String,
 }
 
+/// Fusion d'élèves dont l'ancienne fiche porte encore des consignes ou des trousses (alerte de l'infirmerie).
+#[derive(Debug, Clone, Serialize, sqlx::FromRow)]
+pub struct FusionAReprendre {
+    pub ancien_eleve_id: Uuid,
+    pub conserve_id: Uuid,
+    pub nom: String,
+    pub prenom: String,
+    pub classe: Option<String>,
+    pub consignes: i64,
+    pub trousses: i64,
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct InventaireVue {
     pub fait_le: DateTime<Utc>,
@@ -606,6 +618,22 @@ async fn eleves_aesh(conn: &mut PgConnection, etab: Uuid, user: Uuid, jour: Naiv
     .bind(etab)
     .bind(user)
     .bind(jour)
+    .fetch_all(conn)
+    .await
+    .map_err(db)
+}
+
+/// L'élève et les fiches fusionnées dans la sienne (chaîne comprise) : la santé ne **suit** pas une fusion (SD-16,
+/// rien n'est réécrit), mais elle se **lit** depuis la fiche conservée tant que l'infirmerie n'a pas republié.
+async fn dossiers_de(conn: &mut PgConnection, etab: Uuid, eleve_id: Uuid) -> Result<Vec<Uuid>, EntDbError> {
+    sqlx::query_scalar(
+        "WITH RECURSIVE d(id) AS (SELECT $2::uuid
+                                  UNION SELECT x.id FROM ent_eleve x JOIN d ON x.fusionne_dans = d.id
+                                         WHERE x.etablissement_id = $1)
+         SELECT id FROM d",
+    )
+    .bind(etab)
+    .bind(eleve_id)
     .fetch_all(conn)
     .await
     .map_err(db)
@@ -905,10 +933,11 @@ impl PgEnt {
         self.s2c_eleve_existe(&mut tx, etab, eleve_id).await?;
         self.exiger_eleve_visible_conn(&mut tx, etab, acteur, role, eleve_id).await?;
         let tout = l.cercle || l.aesh;
+        let dossiers = dossiers_de(&mut tx, etab, eleve_id).await?;
         let audiences: Vec<&str> = l.audiences.iter().map(|a| a.as_str()).collect();
         let lignes: Vec<ConsigneLigne> = sqlx::query_as(&format!(
             "SELECT {COLONNES_CONSIGNE} FROM ent_san_consigne c
-              WHERE c.etablissement_id = $1 AND c.eleve_id = $2
+              WHERE c.etablissement_id = $1 AND c.eleve_id = ANY ($7)
                 AND ($3 OR ({}))
                 AND ($4 OR EXISTS (SELECT 1 FROM ent_san_consigne_audience a
                                     WHERE a.etablissement_id = c.etablissement_id AND a.consigne_id = c.id
@@ -922,10 +951,11 @@ impl PgEnt {
         .bind(tout)
         .bind(jour)
         .bind(&audiences)
+        .bind(&dossiers)
         .fetch_all(&mut *tx)
         .await
         .map_err(db)?;
-        let trousses = trousses_eleves(&mut tx, etab, &[eleve_id], l.cercle).await?;
+        let trousses = trousses_eleves(&mut tx, etab, &dossiers, l.cercle).await?;
         tx.commit().await.map_err(db)?;
         self.tracer_acces_sante(etab, acteur, role, Some(eleve_id), "consignes").await?;
         Ok(ConsignesEleve {
@@ -1079,7 +1109,11 @@ impl PgEnt {
         }
         let v: bool = sqlx::query_scalar(
             &format!("SELECT EXISTS (SELECT 1 FROM ent_san_consigne c
-                                      WHERE c.etablissement_id = $1 AND c.eleve_id = $2 AND c.code = $3 AND {})",
+                                      WHERE c.etablissement_id = $1 AND c.code = $3 AND {}
+                                        AND c.eleve_id IN (WITH RECURSIVE d(id) AS (
+                                              SELECT $2::uuid UNION SELECT x.id FROM ent_eleve x JOIN d
+                                                ON x.fusionne_dans = d.id WHERE x.etablissement_id = $1)
+                                            SELECT id FROM d))",
                      en_vigueur("ent_aujourdhui_etab($1)")),
         )
         .bind(etab)
@@ -1090,6 +1124,39 @@ impl PgEnt {
         .map_err(db)?;
         tx.commit().await.map_err(db)?;
         Ok(v)
+    }
+
+    /// Alerte de l'infirmerie : fiches fusionnées dans une autre qui portent encore des consignes en vigueur ou des
+    /// trousses. Elles restent lues depuis la fiche conservée ; l'infirmière les republie (ou les retire) sur la fiche
+    /// conservée, puis retire l'ancienne. Cercle seulement ; lecture tracée.
+    pub async fn sante_fusions_a_reprendre_for_actor(&self, etab: Uuid, acteur: Uuid, role: &str)
+        -> Result<Vec<FusionAReprendre>, EntDbError> {
+        let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
+        if !Role::parse(role).is_some_and(|r| r.is_staff()) || !soignant_du_cercle(&mut tx, etab, acteur, &SOIGNANTS).await? {
+            return Err(EntDbError::Forbidden);
+        }
+        exiger_n1(&mut tx, etab).await?;
+        let l: Vec<FusionAReprendre> = sqlx::query_as(&format!(
+            "SELECT a.id AS ancien_eleve_id, k.id AS conserve_id, k.nom, k.prenom, k.classe,
+                    (SELECT count(*) FROM ent_san_consigne c
+                      WHERE c.etablissement_id = a.etablissement_id AND c.eleve_id = a.id
+                        AND {}) AS consignes,
+                    (SELECT count(*) FROM ent_san_trousse t
+                      WHERE t.etablissement_id = a.etablissement_id AND t.eleve_id = a.id AND t.etat <> 'retiree') AS trousses
+               FROM ent_eleve a
+               JOIN ent_eleve k ON k.etablissement_id = a.etablissement_id AND k.id = a.fusionne_dans
+              WHERE a.etablissement_id = $1 AND a.fusionne_dans IS NOT NULL
+              ORDER BY k.nom, k.prenom, k.id",
+            en_vigueur("ent_aujourdhui_etab($1)")
+        ))
+        .bind(etab)
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(db)?;
+        tx.commit().await.map_err(db)?;
+        let l: Vec<FusionAReprendre> = l.into_iter().filter(|f| f.consignes + f.trousses > 0).collect();
+        self.tracer_acces_sante(etab, acteur, role, None, "consignes").await?;
+        Ok(l)
     }
 
     // ── Fiche d'urgence v2 ─────────────────────────────────────────────────────────────────────────────────
@@ -1131,9 +1198,10 @@ impl PgEnt {
         .fetch_one(&mut *tx)
         .await
         .map_err(db)?;
+        let dossiers = dossiers_de(&mut tx, etab, eleve_id).await?;
         let consignes: Vec<ConsigneLigne> = sqlx::query_as(&format!(
             "SELECT {COLONNES_CONSIGNE} FROM ent_san_consigne c
-              WHERE c.etablissement_id = $1 AND c.eleve_id = $2 AND {}
+              WHERE c.etablissement_id = $1 AND c.eleve_id = ANY ($5) AND {}
                 AND ($4::text IS NULL OR EXISTS (SELECT 1 FROM ent_san_consigne_audience a
                                                   WHERE a.etablissement_id = c.etablissement_id
                                                     AND a.consigne_id = c.id AND a.audience = $4))
@@ -1144,10 +1212,11 @@ impl PgEnt {
         .bind(eleve_id)
         .bind(jour)
         .bind(filtre.map(AudienceConsigne::as_str))
+        .bind(&dossiers)
         .fetch_all(&mut *tx)
         .await
         .map_err(db)?;
-        let trousses = trousses_eleves(&mut tx, etab, &[eleve_id], l.cercle).await?;
+        let trousses = trousses_eleves(&mut tx, etab, &dossiers, l.cercle).await?;
         let (interdites, sans_cible) = crate::sante_s2b::interdictions(&mut tx, etab, eleve_id, jour).await?;
         let filigrane: String = sqlx::query_scalar(&format!(
             "SELECT 'Fiche confidentielle, ' || COALESCE((SELECT u.display_name FROM ent_user u WHERE u.id = $2), 'lecteur')

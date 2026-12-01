@@ -11,7 +11,7 @@ use axum::response::IntoResponse;
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use ent_db::sante_s2c::{ConsigneVue, ConsignesEleve, EcrireProtocole, EnregistrerTrousse, FicheUrgenceV2, Inventaire,
-                        ListeDuJour, ModifierTrousse, ProtocoleVue, PublierConsigne, TrousseVue, CATALOGUE};
+                        FusionAReprendre, ListeDuJour, ModifierTrousse, ProtocoleVue, PublierConsigne, TrousseVue, CATALOGUE};
 use ent_db::EntDbError;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -31,6 +31,7 @@ pub fn routes() -> Router<AppState> {
         .route("/sante/consignes/export-restauration", get(export))
         .route("/sante/eleves/{id}/consignes", get(consignes_eleve))
         .route("/sante/eleves/{id}/fiche-urgence", get(fiche_urgence))
+        .route("/sante/fusions-a-reprendre", get(fusions_a_reprendre))
         .route("/sante/trousses", get(trousses).post(enregistrer_trousse))
         .route("/sante/trousses/{id}", post(modifier_trousse))
         .route("/sante/trousses/{id}/inventaire", post(inventaire))
@@ -118,6 +119,11 @@ async fn fiche_urgence(State(st): State<AppState>, s: EntSession, Path(id): Path
         .await
         .map_err(map_db)?;
     Ok(Json(f))
+}
+
+/// Alerte de l'infirmerie : fiches fusionnées qui portent encore des consignes ou des trousses.
+async fn fusions_a_reprendre(State(st): State<AppState>, s: EntSession) -> Res<Json<Vec<FusionAReprendre>>> {
+    json(st.ent.sante_fusions_a_reprendre_for_actor(s.etablissement_id, s.user_id, &s.role).await)
 }
 
 #[derive(Deserialize)]

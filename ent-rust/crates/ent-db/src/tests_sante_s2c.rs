@@ -339,3 +339,35 @@ async fn s2c_fiche_urgence_trousses_et_protocoles() {
     ent.sante_protocole_archiver_for_actor(etab, inf, INF, p.id).await.unwrap();
     assert!(ent.sante_protocoles_for_actor(etab, inf, INF).await.unwrap().is_empty());
 }
+
+/// Fusion d'élèves (SD-16) : les consignes restent sur l'ancienne fiche, se lisent depuis la fiche conservée, et
+/// l'infirmerie est alertée tant qu'elle ne les a pas reprises.
+#[tokio::test]
+async fn s2c_fusion_alerte_et_lecture_depuis_la_fiche_conservee() {
+    let Some((ent, cast)) = labo().await else { return eprintln!("skip: ENT_DATABASE_URL") };
+    let etab = cast.etablissement_id;
+    let (lea, tom) = (cast.eleve_lea_id, cast.eleve_tom_id);
+    let jour = ent.aujourdhui_etablissement(etab).await.unwrap();
+    let inf = n1_avec_infirmiere(&ent, &cast).await;
+    let c = ent.sante_consigne_publier_for_actor(etab, inf, INF,
+        manuelle(lea, "repas_sans_arachide", vec![A::Restauration], jour + Duration::days(30))).await.unwrap();
+    assert!(ent.sante_fusions_a_reprendre_for_actor(etab, inf, INF).await.unwrap().is_empty());
+
+    // Léa est fusionnée dans Tom (fiche conservée).
+    sqlx::query("UPDATE ent_eleve SET fusionne_dans = $2 WHERE id = $1").bind(lea).bind(tom)
+        .execute(ent.pool_verif()).await.unwrap();
+    let a = ent.sante_fusions_a_reprendre_for_actor(etab, inf, INF).await.unwrap();
+    assert_eq!(a.len(), 1);
+    assert_eq!((a[0].ancien_eleve_id, a[0].conserve_id, a[0].consignes, a[0].trousses), (lea, tom, 1, 0));
+    assert!(interdit(ent.sante_fusions_a_reprendre_for_actor(etab, cast.cpe.user_id, "cpe").await));
+    // La consigne reste lue depuis la fiche conservée (restauration, port de la discipline).
+    let vue = ent.sante_consignes_eleve_for_actor(etab, cast.compta.user_id, "compta", tom).await.unwrap();
+    assert!(vue.consignes.iter().any(|x| x.id == c.id && x.eleve_id == lea));
+    assert!(ent.sante_consigne_active(etab, tom, "repas_sans_arachide").await.unwrap());
+
+    // Reprise : publiée sur la fiche conservée, retirée de l'ancienne ; l'alerte s'éteint.
+    ent.sante_consigne_publier_for_actor(etab, inf, INF,
+        manuelle(tom, "repas_sans_arachide", vec![A::Restauration], jour + Duration::days(30))).await.unwrap();
+    ent.sante_consigne_retirer_for_actor(etab, inf, INF, c.id).await.unwrap();
+    assert!(ent.sante_fusions_a_reprendre_for_actor(etab, inf, INF).await.unwrap().is_empty());
+}
