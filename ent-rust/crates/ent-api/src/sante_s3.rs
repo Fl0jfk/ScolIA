@@ -8,7 +8,8 @@ use axum::extract::{Path, Query, State};
 use axum::http::{header, StatusCode};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use ent_db::sante_s3::{CreerPai, EnregistrerOrdonnance, LigneRegistre, NouvelleVersion, Opposer, PaiVue, SignerPai};
+use ent_db::sante_s3::{AjouterFormation, CreerPai, EnregistrerOrdonnance, LigneAChef, LigneRegistre, LigneReleve,
+                       LigneRentree, NouvelleVersion, Opposer, PaiVue, Reconduire, ResultatSerie, SerieItem, SignerPai};
 use ent_db::EntDbError;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -30,6 +31,16 @@ pub fn routes() -> Router<AppState> {
         .route("/sante/pai-v2/{id}/oppositions/{opposition}/decision", post(decider))
         .route("/sante/pai-v2/{id}/ordonnances", post(ordonnance))
         .route("/sante/pai-v2/{id}/retrait", post(retirer))
+        // S3b : renouvellement, reconduction, adultes formés, tableau de rentrée, vue du chef.
+        .route("/sante/pai-v2/rentree", get(rentree))
+        .route("/sante/pai-v2/releve", get(releve))
+        .route("/sante/pai-v2/a-signer-chef", get(a_signer_chef))
+        .route("/sante/pai-v2/signatures-chef", post(signer_serie))
+        .route("/sante/pai-v2/{id}/versions/recopie", post(recopier))
+        .route("/sante/pai-v2/{id}/reconduction", post(reconduire))
+        .route("/sante/pai-v2/{id}/reconduction/revue", post(revoir))
+        .route("/sante/pai-v2/{id}/formations", post(former))
+        .route("/sante/pai-v2/{id}/formations/{formation}/retrait", post(retirer_formation))
         // Réponses nominatives de santé : jamais mises en cache (navigateur, proxy).
         .layer(axum::middleware::map_response(sans_cache))
 }
@@ -110,4 +121,49 @@ struct Retrait {
 async fn retirer(State(st): State<AppState>, s: EntSession, Path(id): Path<Uuid>, Json(r): Json<Retrait>)
     -> Res<Json<PaiVue>> {
     json(st.ent.sante_pai_retirer_for_actor(s.etablissement_id, s.user_id, &s.role, id, &r.motif).await)
+}
+
+async fn rentree(State(st): State<AppState>, s: EntSession) -> Res<Json<Vec<LigneRentree>>> {
+    json(st.ent.sante_pai_rentree_for_actor(s.etablissement_id, s.user_id, &s.role).await)
+}
+
+async fn releve(State(st): State<AppState>, s: EntSession) -> Res<Json<Vec<LigneReleve>>> {
+    json(st.ent.sante_pai_releve_for_actor(s.etablissement_id, s.user_id, &s.role).await)
+}
+
+async fn a_signer_chef(State(st): State<AppState>, s: EntSession) -> Res<Json<Vec<LigneAChef>>> {
+    json(st.ent.sante_pai_a_signer_chef_for_actor(s.etablissement_id, s.user_id, &s.role).await)
+}
+
+async fn signer_serie(State(st): State<AppState>, s: EntSession, Json(items): Json<Vec<SerieItem>>)
+    -> Res<Json<Vec<ResultatSerie>>> {
+    json(st.ent.sante_pai_signer_chef_serie_for_actor(s.etablissement_id, s.user_id, &s.role, items).await)
+}
+
+async fn recopier(State(st): State<AppState>, s: EntSession, Path(id): Path<Uuid>)
+    -> Res<(StatusCode, Json<PaiVue>)> {
+    st.ent
+        .sante_pai_recopier_for_actor(s.etablissement_id, s.user_id, &s.role, id)
+        .await
+        .map(|v| (StatusCode::CREATED, Json(v)))
+        .map_err(map_db)
+}
+
+async fn reconduire(State(st): State<AppState>, s: EntSession, Path(id): Path<Uuid>, Json(r): Json<Reconduire>)
+    -> Res<Json<PaiVue>> {
+    json(st.ent.sante_pai_reconduire_for_actor(s.etablissement_id, s.user_id, &s.role, id, r).await)
+}
+
+async fn revoir(State(st): State<AppState>, s: EntSession, Path(id): Path<Uuid>) -> Res<Json<PaiVue>> {
+    json(st.ent.sante_pai_reconduction_revoir_for_actor(s.etablissement_id, s.user_id, &s.role, id).await)
+}
+
+async fn former(State(st): State<AppState>, s: EntSession, Path(id): Path<Uuid>, Json(f): Json<AjouterFormation>)
+    -> Res<Json<PaiVue>> {
+    json(st.ent.sante_pai_formation_ajouter_for_actor(s.etablissement_id, s.user_id, &s.role, id, f).await)
+}
+
+async fn retirer_formation(State(st): State<AppState>, s: EntSession, Path((id, formation)): Path<(Uuid, Uuid)>)
+    -> Res<Json<PaiVue>> {
+    json(st.ent.sante_pai_formation_retirer_for_actor(s.etablissement_id, s.user_id, &s.role, id, formation).await)
 }

@@ -222,6 +222,39 @@ pub const PAI_A_SIGNER: NatureAvisDecl = NatureAvisDecl {
     brique_u3_autorisee: false,
 };
 
+/// Socle 34, lot S3b (SAN-185) : PAI ou ordonnance à renouveler (J-30), une fois par date.
+pub const PAI_A_RENOUVELER: NatureAvisDecl = NatureAvisDecl {
+    code: "sante.pai_a_renouveler",
+    version: 1,
+    brique: "sante",
+    categorie: Categorie::Sante,
+    sujet: TypeSujet::Eleve,
+    eleve_destinataire: EleveDest::SiMajeur,
+    droit_requis: DroitRequis::Sante,
+    urgence: Urgence::U0,
+    sensibilite: Sensibilite::C1,
+    plancher: Plancher::InApp,
+    canaux_defaut: &[Canal::InApp],
+    escalade: None,
+    delai_confirmation_min: None,
+    regroupement: Regroupement::Aucun,
+    gabarit: Gabarit {
+        id: "sante.pai_a_renouveler",
+        titre: "PAI de {prenom} à renouveler",
+        corps: "Le PAI de {prenom} arrive à échéance le {jour}. Merci de contacter l'infirmerie pour le renouveler et, \
+                s'il y en a une, de lui remettre l'ordonnance à jour.",
+        sms: "ScolIA : une information concernant {prenom} vous attend.",
+        variables: &[PRENOM, JOUR],
+    },
+    annulee_par: &[],
+    correction_si_remis: false,
+    conservation_preuve: true,
+    confidentiel_famille: false,
+    texte_libre: TexteLibre::Interdit,
+    actions_emission: &[],
+    brique_u3_autorisee: false,
+};
+
 /// Socle 34, lot S3a (SAN-187, CS-22, R-S22) : ordonnance du PAI échue, volet soins suspendu.
 pub const PAI_ORDONNANCE_ECHUE: NatureAvisDecl = NatureAvisDecl {
     code: "sante.pai_ordonnance_echue",
@@ -710,6 +743,7 @@ pub const NATURES: &[&NatureAvisDecl] = &[
     // Socle 34, lot S3a.
     &PAI_A_SIGNER,
     &PAI_ORDONNANCE_ECHUE,
+    &PAI_A_RENOUVELER,
     &ABSENCE_JUSTIFIEE,
     // Socle 12, lot AS5 (§14.5).
     &ABSENCE_DEMENTI,

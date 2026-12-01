@@ -7,7 +7,7 @@ use crate::sante_s1::AjoutMembre;
 use crate::sante_s2c::{AudienceConsigne as A, PublierConsigne};
 use crate::sante_s3::{ConsigneDeVersion, CreerPai, EnregistrerOrdonnance, NouvelleVersion, Opposer, PaiVue,
                       SignerPai, SOINS_SUSPENDUS};
-use chrono::Duration;
+use chrono::{Duration, NaiveDate};
 use uuid::Uuid;
 
 async fn labo() -> Option<(PgEnt, LaboCast)> {
@@ -340,4 +340,150 @@ async fn s3a_reprise_de_l_existant() {
     assert!(lc.consignes.iter().any(|x| x.id == c.id && x.retire_le.is_some()), "retirée avec le PAI");
     let actif: bool = sqlx::query_scalar("SELECT actif FROM ent_pai WHERE id = $1").bind(ancien).fetch_one(pool).await.unwrap();
     assert!(actif, "l'ancienne ligne n'est pas réécrite");
+}
+
+#[tokio::test]
+async fn s3b_reconduction_renouvellement_formation_rentree_serie() {
+    use crate::sante_s3::{AjouterFormation, Reconduire, SerieItem};
+    let Some((ent, cast)) = labo().await else { return eprintln!("skip: ENT_DATABASE_URL") };
+    let etab = cast.etablissement_id;
+    // Un autre élève que Léa et Tom : les scénarios S3a tournent en parallèle sur les leurs.
+    let el = cast.eleves.iter().find(|e| e.id != cast.eleve_lea_id && e.id != cast.eleve_tom_id).unwrap().clone();
+    let (dir, parent) = (cast.direction.user_id, el.parent.user_id);
+    let (inf, med) = cercle(&ent, &cast).await;
+    let jour = ent.aujourdhui_etablissement(etab).await.unwrap();
+    let pool = ent.pool_verif();
+    sqlx::query("UPDATE ent_pai SET actif = false WHERE etablissement_id = $1 AND eleve_id = $2")
+        .bind(etab).bind(el.id).execute(pool).await.unwrap();
+
+    let p = ent.sante_pai_creer_for_actor(etab, inf, INF,
+        CreerPai { eleve_id: el.id, origine: "autre_etablissement".into(), echeance: None }).await.unwrap();
+    // Rien à reconduire tant qu'aucune version n'est en vigueur ; le tableau de rentrée dit « à rédiger ».
+    let r = Reconduire { jusqu_au: jour + Duration::days(30), motif: "rentree".into() };
+    assert!(refus(ent.sante_pai_reconduire_for_actor(etab, inf, INF, p.id, r.clone()).await));
+    let t = ent.sante_pai_rentree_for_actor(etab, inf, INF).await.unwrap();
+    assert!(t.iter().any(|l| l.id == p.id && l.a_rediger && !l.a_signer));
+    for (u, role) in [(cast.cpe.user_id, "cpe"), (cast.prof.user_id, "prof"), (parent, "parent")] {
+        assert!(interdit(ent.sante_pai_rentree_for_actor(etab, u, role).await));
+        assert!(interdit(ent.sante_pai_a_signer_chef_for_actor(etab, u, role).await));
+        assert!(interdit(ent.sante_pai_releve_for_actor(etab, u, role).await));
+    }
+    assert!(interdit(ent.sante_pai_rentree_for_actor(etab, dir, "direction").await));
+
+    let v1 = NouvelleVersion { sorties: "avec_conditions".into(), ordonnance_requise: true, medecin_externe: false,
+        consignes: vec![cv("pas_de_piscine", vec![A::Professeurs]), cv("trousse_urgence", vec![A::Professeurs, A::Sorties])] };
+    let p = ent.sante_pai_version_for_actor(etab, inf, INF, p.id, v1).await.unwrap();
+    let t = ent.sante_pai_rentree_for_actor(etab, inf, INF).await.unwrap();
+    assert!(t.iter().any(|l| l.id == p.id && l.a_signer && !l.a_rediger));
+
+    // Vue du chef : rien avant la signature du médecin ; puis la version, avec son empreinte ; jamais le contenu.
+    assert!(ent.sante_pai_a_signer_chef_for_actor(etab, dir, "direction").await.unwrap().iter().all(|l| l.pai_id != p.id));
+    ent.sante_pai_signer_for_actor(etab, med, INF, p.id, signer(&p, 1, "medecin")).await.unwrap();
+    let a = ent.sante_pai_a_signer_chef_for_actor(etab, dir, "direction").await.unwrap();
+    let ligne = a.iter().find(|l| l.pai_id == p.id).expect("version à signer par le chef");
+    assert_eq!((ligne.version, ligne.signatures.clone()), (1, vec!["medecin".to_string()]));
+    ent.sante_pai_signer_for_actor(etab, parent, "parent", p.id, signer(&p, 1, "titulaire")).await.unwrap();
+
+    // Signature en série : une confirmation par PAI, résultat de chacune ; l'infirmière n'est pas le chef.
+    let item = |pai_id: Uuid, empreinte: &str| SerieItem { pai_id, version: 1, empreinte: empreinte.into() };
+    assert!(interdit(ent.sante_pai_signer_chef_serie_for_actor(etab, inf, INF, vec![item(p.id, &ligne.empreinte)]).await));
+    assert!(refus(ent.sante_pai_signer_chef_serie_for_actor(etab, dir, "direction", vec![]).await));
+    let res = ent.sante_pai_signer_chef_serie_for_actor(etab, dir, "direction", vec![
+        item(Uuid::new_v4(), &ligne.empreinte), item(p.id, &"0".repeat(64)), item(p.id, &ligne.empreinte),
+        item(p.id, &ligne.empreinte)]).await.unwrap();
+    assert_eq!(res.iter().map(|r| r.ok).collect::<Vec<_>>(), vec![false, false, true, false]);
+    assert!(res[0].erreur.is_some() && res[1].erreur.as_deref().unwrap().contains("relisez"));
+    let p = ent.sante_pai_v2_for_actor(etab, inf, INF, el.id).await.unwrap().unwrap();
+    assert_eq!((p.etat.as_str(), p.version_en_vigueur), ("en_vigueur", Some(1)));
+    assert!(ent.sante_pai_a_signer_chef_for_actor(etab, dir, "direction").await.unwrap().iter().all(|l| l.pai_id != p.id));
+
+    // Ordonnance requise et absente : suspendu. Reconduction provisoire : motif et durée contrôlés, soins couverts.
+    assert!(p.soins_suspendus);
+    assert!(t.iter().all(|l| l.id != p.id || !l.ordonnance_attendue));
+    assert!(ent.sante_pai_rentree_for_actor(etab, inf, INF).await.unwrap().iter()
+        .any(|l| l.id == p.id && l.ordonnance_attendue));
+    assert!(refus(ent.sante_pai_reconduire_for_actor(etab, inf, INF, p.id,
+        Reconduire { motif: "autre".into(), ..r.clone() }).await));
+    assert!(refus(ent.sante_pai_reconduire_for_actor(etab, inf, INF, p.id,
+        Reconduire { jusqu_au: jour + Duration::days(90), ..r.clone() }).await));
+    assert!(refus(ent.sante_pai_reconduire_for_actor(etab, inf, INF, p.id,
+        Reconduire { jusqu_au: jour, ..r.clone() }).await));
+    assert!(interdit(ent.sante_pai_reconduire_for_actor(etab, parent, "parent", p.id, r.clone()).await));
+    assert!(interdit(ent.sante_pai_reconduire_for_actor(etab, dir, "direction", p.id, r.clone()).await));
+    let p = ent.sante_pai_reconduire_for_actor(etab, inf, INF, p.id, r.clone()).await.unwrap();
+    assert!(!p.soins_suspendus);
+    assert_eq!(p.reconductions.as_ref().map(Vec::len), Some(1));
+    let f = ent.sante_fiche_urgence_v2_for_actor(etab, inf, INF, el.id, "classe").await.unwrap();
+    assert_eq!(f.soins_suspendus, None);
+    let t = ent.sante_pai_rentree_for_actor(etab, inf, INF).await.unwrap();
+    assert!(t.iter().any(|l| l.id == p.id && l.reconduction_a_revoir && !l.ordonnance_attendue && l.a_renouveler));
+    // Revue du médecin : lui seul, une fois.
+    assert!(interdit(ent.sante_pai_reconduction_revoir_for_actor(etab, inf, INF, p.id).await));
+    ent.sante_pai_reconduction_revoir_for_actor(etab, med, INF, p.id).await.unwrap();
+    assert!(refus(ent.sante_pai_reconduction_revoir_for_actor(etab, med, INF, p.id).await));
+    // Journal en base : une reconduction ne se réécrit pas.
+    assert!(sqlx::query("UPDATE ent_san_pai_reconduction SET jusqu_au = jusqu_au + 1 WHERE pai_id = $1")
+        .bind(p.id).execute(pool).await.is_err());
+
+    // Renouvellement (SAN-185) : couverture à J-30, un avis par date ; la fin de couverture suspend les soins.
+    assert_eq!(ent.sante_pai_renouvellements_au(etab, jour).await.unwrap(), 1);
+    assert_eq!(ent.sante_pai_renouvellements_au(etab, jour).await.unwrap(), 0);
+    let avis: i64 = sqlx::query_scalar("SELECT count(*) FROM ent_ntf_avis WHERE etablissement_id = $1
+                                         AND nature = 'sante.pai_a_renouveler'").bind(etab).fetch_one(pool).await.unwrap();
+    assert_eq!(avis, 1);
+    assert_eq!(ent.sante_pai_ordonnances_echues_au(etab, jour + Duration::days(31)).await.unwrap(), 1);
+
+    // Adultes formés (SAN-321) : membres du personnel, lus par la fiche d'urgence, retrait daté.
+    sqlx::query("UPDATE ent_user SET display_name = 'Prof Secouriste' WHERE id = $1").bind(cast.prof.user_id)
+        .execute(pool).await.unwrap();
+    let formation = AjouterFormation { adulte_user_id: cast.prof.user_id, formee_le: jour, valable_jusqu: None };
+    assert!(interdit(ent.sante_pai_formation_ajouter_for_actor(etab, dir, "direction", p.id, formation.clone()).await));
+    assert!(refus(ent.sante_pai_formation_ajouter_for_actor(etab, inf, INF, p.id,
+        AjouterFormation { adulte_user_id: parent, ..formation.clone() }).await), "un parent n'est pas du personnel");
+    assert!(refus(ent.sante_pai_formation_ajouter_for_actor(etab, inf, INF, p.id,
+        AjouterFormation { formee_le: jour + Duration::days(1), ..formation.clone() }).await));
+    let p = ent.sante_pai_formation_ajouter_for_actor(etab, inf, INF, p.id, formation.clone()).await.unwrap();
+    assert!(refus(ent.sante_pai_formation_ajouter_for_actor(etab, inf, INF, p.id, formation.clone()).await));
+    let fid = p.formations.as_ref().unwrap()[0].id;
+    let f = ent.sante_fiche_urgence_v2_for_actor(etab, inf, INF, el.id, "classe").await.unwrap();
+    assert_eq!(f.adultes_formes, vec!["Prof Secouriste".to_string()]);
+    let vp = ent.sante_pai_v2_for_actor(etab, parent, "parent", el.id).await.unwrap().unwrap();
+    assert!(vp.formations.is_none() && vp.reconductions.is_none(), "cercle seulement");
+    ent.sante_pai_formation_retirer_for_actor(etab, inf, INF, p.id, fid).await.unwrap();
+    assert!(refus(ent.sante_pai_formation_retirer_for_actor(etab, inf, INF, p.id, fid).await));
+    let f = ent.sante_fiche_urgence_v2_for_actor(etab, inf, INF, el.id, "classe").await.unwrap();
+    assert!(f.adultes_formes.is_empty());
+
+    // Relevé de conformité (SAN-313) : sans contenu ; cercle et direction ; événement à chaque production.
+    let avant = evenements(&ent, etab, "sante.releve_produit").await;
+    let r1 = ent.sante_pai_releve_for_actor(etab, inf, INF).await.unwrap();
+    let l = r1.iter().find(|l| l.id == p.id).unwrap();
+    assert_eq!((l.consignes_publiees, l.trousse_presente, l.adultes_formes), (2, false, 0));
+    assert_eq!(l.parties_signees, vec!["chef".to_string(), "medecin".to_string(), "titulaire".to_string()]);
+    let r2 = ent.sante_pai_releve_for_actor(etab, dir, "direction").await.unwrap();
+    assert!(r2.iter().any(|l| l.id == p.id));
+    assert_eq!(evenements(&ent, etab, "sante.releve_produit").await, avant + 2);
+
+    // Recopie (renouvellement sans changement, signature de l'élève majeur) : nouvelle version à signer.
+    let p = ent.sante_pai_recopier_for_actor(etab, inf, INF, p.id).await.unwrap();
+    assert_eq!(p.versions.iter().map(|v| (v.version, v.statut)).collect::<Vec<_>>(),
+               vec![(1, "en_vigueur"), (2, "a_signer")]);
+    assert_eq!(p.versions[1].consignes.len(), 2);
+    assert_eq!(p.versions[1].sorties, "avec_conditions");
+    assert!(interdit(ent.sante_pai_recopier_for_actor(etab, dir, "direction", p.id).await));
+
+    // Élève majeur sans signature sur la version en vigueur : signalé au tableau de rentrée (CS-05).
+    let naissance: Option<NaiveDate> = sqlx::query_scalar("SELECT date_naissance FROM ent_eleve WHERE id = $1")
+        .bind(el.id).fetch_one(pool).await.unwrap();
+    let ecrire = |d: Option<NaiveDate>| async move {
+        let mut tx = pool.begin().await.unwrap();
+        sqlx::query("SELECT set_config('ent.identite_projection', 'on', true)").execute(&mut *tx).await.unwrap();
+        sqlx::query("UPDATE ent_eleve SET date_naissance = $2 WHERE id = $1").bind(el.id).bind(d)
+            .execute(&mut *tx).await.unwrap();
+        tx.commit().await.unwrap();
+    };
+    ecrire(Some(jour - Duration::days(365 * 20))).await;
+    let t = ent.sante_pai_rentree_for_actor(etab, inf, INF).await.unwrap();
+    ecrire(naissance).await;
+    assert!(t.iter().any(|l| l.id == p.id && l.majeur_a_signer));
 }
