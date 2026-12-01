@@ -810,6 +810,9 @@ export function stageSignatureStatusLines(sig: StageSignature): string[] {
     lines.push(`Preuve ${stageSignatureProofRef(sig)}`);
   } else if (sig.signMethod === "touch") {
     lines.push("Signature manuscrite électronique");
+  } else if (sig.signMethod === "paper_upload" && sig.paperAppended) {
+    lines.push("Signature sur papier");
+    lines.push("Voir l'exemplaire signé joint à la suite");
   } else if (sig.signMethod === "paper_upload") {
     lines.push("Signature manuscrite sur le document");
     lines.push("Scan papier archivé");

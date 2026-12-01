@@ -1,4 +1,5 @@
 import { safeCurrentUser } from "@/app/lib/intranet-session";
+import { STAGE_SIGNER_ROLE_LABELS } from "@/app/lib/stage-types";
 import { NextResponse } from "next/server";
 
 import { intranetRolesFromMetadata } from "@/app/lib/intranet-roles";
@@ -513,6 +514,32 @@ export async function GET() {
         }),
       ),
       signaturesPending: signaturesPending.map((c) => mapBoardCard(c, photoByConventionId, secteurByConventionId)),
+      paperReviews: canReviewPreconvention(roles)
+        ? signaturesPending.flatMap((c) =>
+            c.signatures.flatMap((s) =>
+              s.paperSubmission && s.status !== "signe"
+                ? [
+                    {
+                      conventionId: c.id,
+                      signatureId: s.id,
+                      submissionId: s.paperSubmission.id,
+                      studentName: `${c.student.firstName} ${c.student.lastName}`.trim(),
+                      className: c.student.className,
+                      companyName: c.company.name,
+                      roleLabel: STAGE_SIGNER_ROLE_LABELS[s.role],
+                      signerName:
+                        s.role === "tuteur_entreprise" ? c.company.tutorName : s.paperSubmission.signerName,
+                      expectedEmail: s.signEmail,
+                      fromEmail: s.paperSubmission.fromEmail,
+                      channel: s.paperSubmission.channel,
+                      receivedAt: s.paperSubmission.receivedAt,
+                      versionCode: s.paperSubmission.versionCode,
+                    },
+                  ]
+                : [],
+            ),
+          )
+        : [],
       conventions: visibleIndex.slice(0, 100).map((e) => ({
         id: e.id,
         studentName: e.studentName,

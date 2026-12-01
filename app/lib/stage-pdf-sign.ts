@@ -3,6 +3,7 @@ import { PDFDocument, StandardFonts, rgb, type PDFPage } from "pdf-lib";
 import { loadReferentSignatureBytes, parsePngBase64 } from "@/app/lib/stage-signature-store";
 import { getTenantDataS3Client } from "@/app/lib/s3-clients";
 import { getBucketName } from "@/app/lib/s3-storage";
+import { isPaperCopyPage } from "@/app/lib/stage-paper-scan";
 import {
   STAGE_ESIGN_ANNEX_SUBJECT,
   STAGE_ESIGN_PAGE_TITLE,
@@ -139,7 +140,8 @@ async function ensureElectronicSignatureAnnex(
   roles: StageSignerRole[],
 ): Promise<PDFPage> {
   if (hasElectronicAnnex(pdfDoc)) {
-    const pages = pdfDoc.getPages();
+    // Les exemplaires papier ajoutés à la suite ne sont jamais la page des signatures.
+    const pages = pdfDoc.getPages().filter((p) => !isPaperCopyPage(p));
     return pages[pages.length - 1]!;
   }
   const page = pdfDoc.addPage([PAGE_W, PAGE_H]);

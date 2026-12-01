@@ -10,7 +10,8 @@ import {
 import { normalizeEleveDateNaissance } from "@/app/lib/eleves-config";
 import { sanitizeElevePersonalEmail } from "@/app/lib/eleve-direction-email";
 import { findEleveByIne } from "@/app/lib/eleves-registry";
-import { generateAndStoreConventionPdf, isPaperBasedConventionPdf, isScoliaGeneratedConventionPdf } from "@/app/lib/stage-pdf-store";
+import { generateAndStoreConventionPdf, isPaperBasedConventionPdf, isScoliaGeneratedConventionPdf, rewriteStoredPaperCopies } from "@/app/lib/stage-pdf-store";
+import { paperSubmissionBlocker, submitPaperSignature } from "@/app/lib/stage-paper-submission";
 import {
   stampSignatureOnConventionPdf,
   annotateSignatureStatusOnConventionPdf,
@@ -575,6 +576,7 @@ export async function updateTutorEmailAndResend(params: {
                 ...s,
                 signEmail: email,
                 signToken: token,
+                paperSubmission: undefined,
                 signSecureCode: undefined,
                 signConfirmCode: undefined,
                 signConfirmCodeSentAt: undefined,
@@ -646,6 +648,8 @@ async function clearSignatureDepositFields(sig: StageSignature): Promise<StageSi
     signaturePngS3Key: undefined,
     paperUploadS3Key: undefined,
     paperUploadFileName: undefined,
+    paperSubmission: undefined,
+    paperAppended: undefined,
     reviewStatus: undefined,
     reviewNote: undefined,
     reviewedAt: undefined,
@@ -1516,6 +1520,8 @@ async function resetAllSignaturesForResign(
       signaturePngS3Key: undefined,
       paperUploadS3Key: undefined,
       paperUploadFileName: undefined,
+      paperSubmission: undefined,
+      paperAppended: undefined,
       reviewStatus: undefined,
       reviewNote: undefined,
       reviewedAt: undefined,
@@ -1797,6 +1803,9 @@ export async function applyConventionSignature(params: {
 
   const sig = convention.signatures.find((s) => s.id === ref.signatureId);
   if (!sig) return { ok: false, error: "Signature introuvable." };
+  if (sig.signToken !== params.token) {
+    return { ok: false, error: "Ce lien n'est plus valable. Utilisez le dernier e-mail reçu." };
+  }
   if (convention.companyChangeRequest) {
     return { ok: false, error: COMPANY_CHANGE_PENDING_ERROR };
   }
@@ -1814,6 +1823,10 @@ export async function applyConventionSignature(params: {
   const signMethod: StageSignMethod =
     params.signMethod ??
     (params.paperPdfBase64 ? "paper_upload" : params.signaturePngBase64 ? "touch" : "code_confirm");
+  // La valeur vient du navigateur : un mode inconnu sauterait toutes les vérifications.
+  if (!["code_confirm", "touch", "paper_upload"].includes(signMethod)) {
+    return { ok: false, error: "Mode de signature invalide." };
+  }
 
   if (signMethod === "paper_upload" && !canStageSignerUsePaperUpload(sig.role)) {
     return {
@@ -1850,34 +1863,27 @@ export async function applyConventionSignature(params: {
     }
   }
 
+  // Document papier : ne compte qu'après vérification par l'établissement.
+  if (signMethod === "paper_upload") {
+    const blocker = paperSubmissionBlocker(convention, sig);
+    if (blocker) return { ok: false, error: blocker };
+    const raw = parsePaperUploadBase64(params.paperPdfBase64 ?? "");
+    if (!raw) return { ok: false, error: "Fichier PDF ou image invalide." };
+    return submitPaperSignature({
+      conventionId: convention.id,
+      signatureId: sig.id,
+      files: [{ name: params.paperFileName?.trim() || "convention-signee.pdf", bytes: raw }],
+      channel: "web",
+      signerName: params.signerName?.trim() || sig.label,
+    });
+  }
+
   let signaturePngS3Key = sig.signaturePngS3Key;
-  let paperUploadS3Key = sig.paperUploadS3Key;
-  let paperUploadFileName = sig.paperUploadFileName;
-  let paperPdfNormalized: Uint8Array | null = null;
 
   if (signMethod === "touch" && params.signaturePngBase64) {
     const png = parseExternalSignaturePng(params.signaturePngBase64);
     if (!png) return { ok: false, error: "Image de signature invalide." };
     signaturePngS3Key = await saveExternalSignaturePng(convention.id, sig.id, png);
-  }
-
-  if (signMethod === "paper_upload" && params.paperPdfBase64) {
-    const raw = parsePaperUploadBase64(params.paperPdfBase64);
-    if (!raw) return { ok: false, error: "Fichier PDF ou image invalide." };
-    paperPdfNormalized = await normalizePaperUploadToPdf(raw);
-    if (!paperPdfNormalized) {
-      return {
-        ok: false,
-        error: "Fichier non accepté : PDF, JPG ou PNG uniquement.",
-      };
-    }
-    paperUploadS3Key = await savePaperSignedPdf(
-      convention.id,
-      sig.id,
-      params.paperFileName?.trim() || "convention-signee.pdf",
-      Buffer.from(paperPdfNormalized),
-    );
-    paperUploadFileName = params.paperFileName?.trim() || "convention-signee.pdf";
   }
 
   // Signature déposée = acceptée d'office (pas de validation admin).
@@ -1891,8 +1897,11 @@ export async function applyConventionSignature(params: {
     signedBy: params.signerName?.trim() || sig.label,
     signMethod,
     signaturePngS3Key,
-    paperUploadS3Key,
-    paperUploadFileName,
+    // Un document resté en attente est abandonné si la personne signe autrement.
+    paperSubmission: undefined,
+    paperAppended: undefined,
+    paperUploadS3Key: undefined,
+    paperUploadFileName: undefined,
     reviewStatus,
     reviewNote: undefined,
     reviewedAt: now,
@@ -1911,21 +1920,7 @@ export async function applyConventionSignature(params: {
   };
   next = pushHistory(next, params.signerName || sig.label, "SIGNATURE", `${sig.role}:${signMethod}`);
 
-  if (signMethod === "paper_upload" && paperPdfNormalized) {
-    const adopted = await adoptPaperSignedPdfAsConventionBase({
-      convention: next,
-      paperPdfBytes: paperPdfNormalized,
-      fileName: params.paperFileName?.trim() || "convention-signee.pdf",
-    });
-    if (!adopted.ok) return { ok: false, error: adopted.error };
-    next = pushHistory(
-      adopted.convention,
-      params.signerName || sig.label,
-      "PDF_PAPIER_ADOPTE",
-      "Document principal = scan papier + annexe signatures",
-    );
-    await syncElectronicSignaturesOntoConventionPdf(next);
-  } else if (isScoliaGeneratedConventionPdf(next)) {
+  if (isScoliaGeneratedConventionPdf(next)) {
     // Préconvention en ligne : régénère les cases (preuve code e-mail, plus d'« En attente » figé).
     next = await generateAndStoreConventionPdf(next);
   } else if (roleStampsPdf(sig.role) && signMethod === "touch") {
@@ -2007,6 +2002,9 @@ export async function requestSignConfirmCode(
 
   const sig = convention.signatures.find((s) => s.id === ref.signatureId);
   if (!sig) return { ok: false, error: "Signature introuvable." };
+  if (sig.signToken !== token) {
+    return { ok: false, error: "Ce lien n'est plus valable. Utilisez le dernier e-mail reçu." };
+  }
   if (convention.companyChangeRequest) {
     return { ok: false, error: COMPANY_CHANGE_PENDING_ERROR };
   }
@@ -2358,6 +2356,8 @@ export async function markConventionSignatureManual(params: {
         signMethod: "paper_upload",
         paperUploadS3Key: paperUploadS3Key ?? s.paperUploadS3Key,
         paperUploadFileName: paperPdf ? paperFileName : s.paperUploadFileName,
+        paperSubmission: undefined,
+        paperAppended: undefined,
         reviewStatus: "accepted",
         reviewNote: params.note?.trim() || "Validée manuellement (papier / hors plateforme)",
         reviewedAt: now,
@@ -2376,6 +2376,8 @@ export async function markConventionSignatureManual(params: {
         signMethod: "paper_upload",
         paperUploadS3Key,
         paperUploadFileName: paperFileName,
+        paperSubmission: undefined,
+        paperAppended: undefined,
         reviewStatus: "accepted",
         reviewNote: `Signature présente sur le document papier déposé par ${params.byName}`,
         reviewedAt: now,
@@ -2432,6 +2434,8 @@ export async function markConventionSignatureManual(params: {
         : "Document principal = papier rendu (toutes les signatures présentes)",
     );
     if (needsAnnex) await syncElectronicSignaturesOntoConventionPdf(next);
+    // Exemplaires déjà validés avant ce remplacement : ils restent à la suite.
+    await rewriteStoredPaperCopies(next);
   } else if (isScoliaGeneratedConventionPdf(next)) {
     next = await generateAndStoreConventionPdf(next);
   } else {
@@ -2582,6 +2586,8 @@ export async function revokeConventionSignature(params: {
     signaturePngS3Key: undefined,
     paperUploadS3Key: undefined,
     paperUploadFileName: undefined,
+    paperSubmission: undefined,
+    paperAppended: undefined,
     reviewStatus: undefined,
     reviewNote: undefined,
     reviewedAt: undefined,
@@ -2622,6 +2628,7 @@ async function rebuildConventionPdfAfterSignatureRevoke(
     (s) =>
       s.status === "signe" &&
       s.signMethod === "paper_upload" &&
+      !s.paperAppended &&
       Boolean(s.paperUploadS3Key),
   );
 
@@ -2648,6 +2655,7 @@ async function rebuildConventionPdfAfterSignatureRevoke(
           });
           if (adopted.ok) {
             await syncElectronicSignaturesOntoConventionPdf(adopted.convention);
+            await rewriteStoredPaperCopies(adopted.convention);
             return adopted.convention;
           }
         }
@@ -2671,6 +2679,8 @@ async function rebuildConventionPdfAfterSignatureRevoke(
     }
   }
 
+  // Document déposé : on retire l'exemplaire révoqué en refaisant les pages ajoutées.
+  if (revoked.paperAppended) await rewriteStoredPaperCopies(convention);
   return convention;
 }
 
@@ -3393,6 +3403,8 @@ function neutralizeSignaturesForCancel(list: StageConvention["signatures"]): Sta
     signaturePngS3Key: undefined,
     paperUploadS3Key: undefined,
     paperUploadFileName: undefined,
+    paperSubmission: undefined,
+    paperAppended: undefined,
     reviewStatus: undefined,
     reviewNote: undefined,
     reviewedAt: undefined,

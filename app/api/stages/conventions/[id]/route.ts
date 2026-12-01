@@ -41,6 +41,7 @@ import {
 import { resolveOneDriveProfileForUserServer } from "@/app/lib/onedrive-user-profiles.server";
 import { assessConventionPeriodAlignment } from "@/app/lib/stage-period-alignment-server";
 
+import { reviewPaperSubmission } from "@/app/lib/stage-paper-submission";
 import { stageActorFirstName } from "@/app/lib/stage-actor-name";
 
 function displayName(user: Awaited<ReturnType<typeof safeCurrentUser>>) {
@@ -404,6 +405,22 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
       });
       if (!result.ok) return NextResponse.json({ error: result.error }, { status: 400 });
       return NextResponse.json({ success: true, convention: result.convention });
+    }
+
+    if (action === "review_paper_submission") {
+      if (!canReviewPreconvention(roles)) {
+        return NextResponse.json({ error: "Réservé à l'administratif / direction." }, { status: 403 });
+      }
+      const result = await reviewPaperSubmission({
+        conventionId: convention.id,
+        signatureId: String(body.signatureId ?? ""),
+        submissionId: String(body.submissionId ?? ""),
+        approved: body.approved === true,
+        reason: String(body.reason ?? ""),
+        byName: displayName(user),
+      });
+      if (!result.ok) return NextResponse.json({ error: result.error }, { status: 400 });
+      return NextResponse.json({ success: true, message: result.message });
     }
 
     if (action === "update_company_details" || action === "review_company_change") {

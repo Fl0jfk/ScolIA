@@ -153,6 +153,7 @@ export function redactConventionForPublicStudent<T extends StageConvention>(conv
       signToken: undefined,
       signSecureCode: undefined,
       signConfirmCode: undefined,
+      paperSubmission: undefined,
     })),
   };
 }

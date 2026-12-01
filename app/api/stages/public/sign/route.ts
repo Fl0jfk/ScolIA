@@ -226,6 +226,7 @@ export async function GET(req: Request) {
         signedBy: signature.signedBy,
         reviewStatus: signature.reviewStatus,
         signMethod: signature.signMethod,
+        paperPendingSince: signature.paperSubmission?.receivedAt ?? null,
       },
       isExternalSigner: isExternal,
       stampsPdf,
@@ -396,6 +397,9 @@ export async function POST(req: Request) {
     if (!result.ok) return NextResponse.json({ error: result.error }, { status: 400 });
     return NextResponse.json({
       success: true,
+      paperPending: Boolean(
+        result.convention.signatures.find((s) => s.signToken === token)?.paperSubmission,
+      ),
       status: result.convention.status,
       reviewStatus: result.convention.signatures.find((s) => s.signToken === token)?.reviewStatus,
     });

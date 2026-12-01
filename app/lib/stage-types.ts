@@ -181,6 +181,25 @@ export const STAGE_AMENDMENT_LINK_ROLES: StageSignerRole[] = [
 /** Validation administrative d'une signature soumise. */
 export type StageSignatureReviewStatus = "pending" | "accepted" | "rejected";
 
+/** Document signé sur papier reçu et en attente de vérification par l'établissement. */
+export type StagePaperSubmission = {
+  id: string;
+  /** PDF assemblé (et allégé) à vérifier puis à ajouter à la convention. */
+  s3Key: string;
+  /** Fichiers conservés tels que reçus. */
+  originalS3Keys: string[];
+  /** E-mail brut, pour une réponse par e-mail. */
+  emailS3Key?: string;
+  emailMessageId?: string;
+  fileName: string;
+  receivedAt: string;
+  channel: "web" | "email";
+  signerName?: string;
+  fromEmail?: string;
+  /** Version de la convention en cours à la réception (référence du lien de signature). */
+  versionCode: string;
+};
+
 export type StageSignature = {
   id: string;
   role: StageSignerRole;
@@ -205,6 +224,9 @@ export type StageSignature = {
   /** PDF signé papier déposé par le signataire. */
   paperUploadS3Key?: string;
   paperUploadFileName?: string;
+  paperSubmission?: StagePaperSubmission;
+  /** Exemplaire papier validé, ajouté à la suite de la convention. */
+  paperAppended?: boolean;
   reviewStatus?: StageSignatureReviewStatus;
   reviewNote?: string;
   reviewedAt?: string;

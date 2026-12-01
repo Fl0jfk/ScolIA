@@ -1271,6 +1271,10 @@ function StagesContent() {
       {tab === "board" && board && (
         <StagesBoardPanel
           board={board}
+          onPaperReviewed={async () => {
+            await load();
+            setClasseRefreshToken((n) => n + 1);
+          }}
           permissions={permissions}
           onLoadDetail={(id) => void loadDetail(id)}
           onOpenSignaturesPanel={(card) => void openSignaturesPanel(card)}

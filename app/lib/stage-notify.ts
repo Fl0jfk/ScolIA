@@ -7,8 +7,10 @@ import { GetObjectCommand } from "@aws-sdk/client-s3";
 import {
   STAGE_SIGNER_ROLE_LABELS,
   type StageConvention,
+  type StagePaperSubmission,
   type StageSignature,
 } from "@/app/lib/stage-types";
+import { prepareStageSignMailReply } from "@/app/lib/stage-mail-reply";
 import { describeCompanyDetailsChanges } from "@/app/lib/stage-company-details";
 import { tenantAbsolutePath } from "@/app/lib/tenant-context";
 import { loadAppConfig } from "@/app/lib/app-config";
@@ -473,7 +475,9 @@ async function notifyStageSignatureRequest(
       : null;
   const signerName = signature.label?.trim() || roleLabel;
 
-  const text = [
+  let reply = await prepareStageSignMailReply(convention, signature);
+
+  const buildText = () => [
     `Bonjour ${signerName},`,
     "",
     options?.notice || null,
@@ -488,19 +492,33 @@ async function notifyStageSignatureRequest(
     "Sur ce même lien, vous pouvez aussi demander un avenant (changement de dates ou d'horaires)",
     "et échanger avec la direction, le responsable légal, le tuteur et le professeur référent.",
     "",
+    ...(reply ? [...reply.instructions, ""] : []),
     "Cordialement,",
     school,
   ]
     .filter((line) => line !== null)
     .join("\n");
 
-  try {
-    await m.transporter.sendMail({
+  const send = () =>
+    m.transporter.sendMail({
       from: `"Stages ${school}" <${m.smtp.user}>`,
       to,
-      subject: `[Stages] Convention validée — signature requise (${roleLabel}) — ${studentLabel(convention)}`,
-      text,
+      subject: `[Stages] Convention validée — signature requise (${roleLabel}) — ${studentLabel(convention)}${reply ? ` ${reply.subjectTag}` : ""}`,
+      text: buildText(),
+      ...(reply
+        ? { replyTo: reply.replyTo, messageId: reply.messageId, attachments: reply.attachments }
+        : {}),
     });
+
+  try {
+    try {
+      await send();
+    } catch (err) {
+      if (!reply) throw err;
+      console.warn("[stages] envoi avec convention jointe refusé, nouvel essai avec le seul lien:", err);
+      reply = null;
+      await send();
+    }
     return { sent: true };
   } catch (err) {
     console.error("[stages] send signature mail failed:", to, err);
@@ -513,6 +531,142 @@ async function notifyStageSignatureRequest(
 }
 
 export { notifyStageSignatureRequest };
+
+/** Alerte secrétariat : un document signé sur papier attend vérification. */
+export async function notifyStagePaperToReview(
+  convention: StageConvention,
+  signature: StageSignature,
+  submission: StagePaperSubmission,
+) {
+  const m = await mailer(convention);
+  if (!m) return { sent: false };
+  const recipients = await resolveStagesAdminEmails(
+    convention.student.level,
+    convention.student.className,
+  );
+  if (!recipients.length) return { sent: false };
+  const bundle = await loadAppConfig();
+  const school = bundle.identity.shortName || bundle.identity.name;
+  const text = [
+    "Bonjour,",
+    "",
+    "Un document signé sur papier attend votre vérification. La signature ne compte pas avant votre validation.",
+    "",
+    `Élève : ${studentLabel(convention)} (${convention.student.className})`,
+    `Entreprise : ${convention.company.name}`,
+    `Signataire : ${STAGE_SIGNER_ROLE_LABELS[signature.role]} (${signature.signEmail || "—"})`,
+    submission.channel === "email"
+      ? `Reçu par e-mail de : ${submission.fromEmail || "—"}`
+      : "Déposé sur la page de signature.",
+    "",
+    "Intranet → Stages & conventions → « Signatures du tuteur à vérifier ».",
+    "",
+    "Cordialement,",
+    school,
+  ].join("\n");
+  for (const to of recipients) {
+    await m.transporter.sendMail({
+      from: `"Stages ${school}" <${m.smtp.user}>`,
+      to,
+      subject: `[Stages] Signature à vérifier — ${studentLabel(convention)}`,
+      text,
+    });
+  }
+  return { sent: true };
+}
+
+/** Le document est refusé : on redemande la signature, avec le motif. */
+export async function notifyStagePaperRefused(
+  convention: StageConvention,
+  signature: StageSignature,
+  reason: string,
+) {
+  return notifyStageSignatureRequest(convention, signature, {
+    notice: `Le document signé que vous avez envoyé n'a pas pu être accepté.\nMotif : ${reason}\nMerci de le renvoyer ou de signer en ligne.`,
+  });
+}
+
+/** Accusé de réception, ou explication, envoyé à la personne qui a répondu par e-mail. */
+export async function notifyStageReplyOutcome(params: {
+  convention: StageConvention;
+  to: string;
+  subject: string;
+  lines: string[];
+}) {
+  const m = await mailer(params.convention);
+  if (!m || !EMAIL_RE.test(params.to)) return { sent: false };
+  const bundle = await loadAppConfig();
+  const school = bundle.identity.shortName || bundle.identity.name;
+  await m.transporter.sendMail({
+    from: `"Stages ${school}" <${m.smtp.user}>`,
+    to: params.to,
+    subject: `[Stages] ${params.subject} — ${studentLabel(params.convention)}`,
+    text: ["Bonjour,", "", ...params.lines, "", "Cordialement,", school].join("\n"),
+    headers: { "Auto-Submitted": "auto-replied" },
+  });
+  return { sent: true };
+}
+
+/**
+ * Transmet au secrétariat une réponse que ScolIA ne traite pas seul (question, format non
+ * lu, ancienne version…). Lève si rien ne part : l'e-mail reste alors à relever.
+ */
+export async function forwardStageReplyToSchool(params: {
+  convention: StageConvention;
+  reason: string;
+  fromEmail: string;
+  subject: string;
+  body: string;
+  rawEmail: Buffer;
+}) {
+  const m = await mailer(params.convention);
+  if (!m) throw new Error("SMTP indisponible");
+  const recipients = (
+    await resolveStagesAdminEmails(
+      params.convention.student.level,
+      params.convention.student.className,
+    )
+  ).filter((to) => to.trim().toLowerCase() !== m.smtp.user.trim().toLowerCase());
+  if (!recipients.length) throw new Error("Aucune adresse de secrétariat stages");
+  const bundle = await loadAppConfig();
+  const school = bundle.identity.shortName || bundle.identity.name;
+  const attach = params.rawEmail.length <= 15 * 1024 * 1024;
+  const mail = (withAttachment: boolean) => ({
+    from: `"Stages ${school}" <${m.smtp.user}>`,
+    to: recipients.join(", "),
+    ...(EMAIL_RE.test(params.fromEmail) ? { replyTo: params.fromEmail } : {}),
+    subject: `[Stages] Réponse à traiter — ${studentLabel(params.convention)}`,
+    text: [
+      params.reason,
+      "",
+      `Élève : ${studentLabel(params.convention)} (${params.convention.student.className})`,
+      `Entreprise : ${params.convention.company.name}`,
+      `Expéditeur : ${params.fromEmail || "—"}`,
+      `Objet : ${params.subject || "—"}`,
+      "",
+      "--- Message reçu ---",
+      params.body.slice(0, 4000) || "(vide)",
+      "",
+      withAttachment
+        ? "L'e-mail d'origine est joint, avec ses pièces jointes."
+        : "L'e-mail d'origine n'a pas pu être joint : consultez la boîte de réception de la plateforme.",
+    ].join("\n"),
+    ...(withAttachment
+      ? { attachments: [{ filename: "reponse.eml", content: params.rawEmail, contentType: "message/rfc822" }] }
+      : {}),
+  });
+  if (!attach) {
+    await m.transporter.sendMail(mail(false));
+    return;
+  }
+  try {
+    await m.transporter.sendMail(mail(true));
+  } catch (err) {
+    // Pièce refusée par le relais : mieux vaut prévenir sans elle que bloquer la relève.
+    console.warn("[stages] transfert avec pièce jointe refusé:", err);
+    await m.transporter.sendMail(mail(false));
+  }
+}
 
 /** OTP envoyé uniquement quand le signataire choisit « Code e-mail » puis Valider. */
 export async function notifyStageSignConfirmCode(params: {
@@ -764,7 +918,8 @@ export async function notifyAllStageSignatureRequests(
 ) {
   const results: Array<{ role: string; sent: boolean; reason?: string; error?: string }> = [];
   for (const sig of convention.signatures) {
-    if (sig.status !== "en_attente") continue;
+    // Document déjà reçu et en cours de vérification : pas de relance.
+    if (sig.status !== "en_attente" || sig.paperSubmission) continue;
     const r = await notifyStageSignatureRequest(convention, sig, options);
     results.push({
       role: sig.role,

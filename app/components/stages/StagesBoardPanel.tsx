@@ -1,5 +1,7 @@
 "use client";
 
+import StagePaperReviewPanel from "@/app/components/stages/StagePaperReviewPanel";
+
 import { useEffect, useMemo, useState } from "react";
 import {
   STAGE_CONVENTION_STATUS_LABELS,
@@ -543,6 +545,7 @@ export default function StagesBoardPanel({
   onCreatePlatform,
   onBulkResendSignatures,
   bulkResendBusy,
+  onPaperReviewed,
 }: {
   board: StagesHubBoard;
   permissions: StagesHubPermissions | undefined;
@@ -562,6 +565,8 @@ export default function StagesBoardPanel({
     pendingConventionCount: number;
   }) => void;
   bulkResendBusy?: boolean;
+  /** Après validation ou refus d'un document signé sur papier. */
+  onPaperReviewed?: () => void | Promise<void>;
 }) {
   const seeDeposits = Boolean(permissions?.canSeeAdminDepositQueue);
   const canQuickReview = Boolean(
@@ -766,6 +771,9 @@ export default function StagesBoardPanel({
       </div>
 
       <div className="space-y-5">
+        {onPaperReviewed ? (
+          <StagePaperReviewPanel items={board.paperReviews ?? []} onDone={onPaperReviewed} />
+        ) : null}
         {seeDeposits && (
           <BoardList
             title="Dépôts à valider — stages & conventions"

@@ -53,6 +53,8 @@ type SignView = {
     signedBy?: string;
     reviewStatus?: string;
     signMethod?: string;
+    /** Document papier reçu, pas encore vérifié par l'établissement. */
+    paperPendingSince?: string | null;
   };
   /** Présent uniquement pour le tuteur de stage. */
   emergencyContacts?: {
@@ -375,7 +377,9 @@ export default function StagePublicSignerClient() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || "Erreur");
-      setDone(true);
+      // Un document papier ne vaut signature qu'après vérification.
+      if (!data.paperPending) setDone(true);
+      else setPaperFile(null);
       await load(token);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Erreur");
@@ -591,6 +595,17 @@ export default function StagePublicSignerClient() {
             {view.scheduleChangeRequest.note ? (
               <p className="text-xs text-amber-800">Motif : {view.scheduleChangeRequest.note}</p>
             ) : null}
+          </div>
+        )}
+
+        {view.signature.paperPendingSince && !done && (
+          <div className="mt-4 rounded-xl border border-violet-300 bg-violet-50 p-4">
+            <p className="text-sm font-bold text-violet-950">Document signé bien reçu</p>
+            <p className="mt-1 text-xs leading-relaxed text-violet-900">
+              Reçu le {new Date(view.signature.paperPendingSince).toLocaleString("fr-FR")}.
+              L&apos;établissement va le vérifier avant de prendre votre signature en compte. En cas
+              d&apos;erreur, vous pouvez envoyer un nouveau document : il remplacera le précédent.
+            </p>
           </div>
         )}
 
