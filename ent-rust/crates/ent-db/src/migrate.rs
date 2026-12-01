@@ -818,13 +818,16 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // Socle 34 santé, lot S7-min (6416, réserve 6410–6489 du socle 34) : trousses emportées et rendues, fiches
     // d'urgence hors ligne, clôture du volet santé d'une sortie. Ajoutée **à la fin** ; `MIGRATION_TAG` **passe à 6416**.
     m!("6416_sante_s7min_sorties"),
+    // Socle 35 inclusion, lot IN1 (6417) : paramètres, référents, invités extérieurs, journal des accès. Ajoutée **à la
+    // fin** ; `MIGRATION_TAG` **passe à 6417**.
+    m!("6417_inclusion_in1_cercles_journal"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
 /// appelant (orchestrateur, PRA, support) sache quel schéma tourne réellement.
 /// Le test `migration_tag_suit_la_derniere_migration` échoue si on ajoute un
 /// fichier sans mettre à jour cette constante.
-pub const MIGRATION_TAG: &str = "6416_sante_s7min_sorties";
+pub const MIGRATION_TAG: &str = "6417_inclusion_in1_cercles_journal";
 
 /// Clé advisory dédiée au chantier ENT (évite les courses CREATE TABLE en tests parallèles).
 const ENT_MIGRATE_LOCK: i64 = 0x454E_545F_4D49_4752; // "ENT_MIGR"
