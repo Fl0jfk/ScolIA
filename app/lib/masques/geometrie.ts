@@ -4,6 +4,8 @@ export const PAGE = { largeur: 21, hauteur: 29.7 } as const;
 export const BLOC = { largeur: 36, hauteur: 26 } as const;
 export const ENCOCHE = { largeur: 8, hauteur: 1 } as const;
 export const ECART = { horizontal: 0.8, vertical: 1 } as const;
+/** Ce qu’on découpe dans le carton : un peu plus grand que l’encoche de mousse, pour passer le téléphone sans gêne. */
+export const OUVERTURE = { largeur: 8.2, hauteur: 1.1 } as const;
 export const COLONNES = 4;
 export const RANGEES = 12;
 export const CAPACITE = COLONNES * RANGEES;
@@ -41,5 +43,16 @@ export function positionEncoche(rang: number): Position {
     feuille,
     x: DECOUPE.x + xBloc - feuille * DECOUPE.largeur,
     y: DECOUPE.y + MARGE_HAUTE + rangee * (ENCOCHE.hauteur + ECART.vertical),
+  };
+}
+
+/** Rectangle à découper, centré sur l’encoche de mousse : les centres ne bougent pas. */
+export function ouverture(rang: number): Position & { largeur: number; hauteur: number } {
+  const { feuille, x, y } = positionEncoche(rang);
+  return {
+    feuille,
+    x: x - (OUVERTURE.largeur - ENCOCHE.largeur) / 2,
+    y: y - (OUVERTURE.hauteur - ENCOCHE.hauteur) / 2,
+    ...OUVERTURE,
   };
 }

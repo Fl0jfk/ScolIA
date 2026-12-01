@@ -1,7 +1,7 @@
 /** PDF des masques : 2 pages A4 portrait par classe. Généré dans le navigateur. */
 import { jsPDF } from "jspdf";
 import type { Classe, Eleve } from "./liste";
-import { CAPACITE, DECOUPE, ENCOCHE, PAGE, PAR_FEUILLE, positionEncoche } from "./geometrie";
+import { CAPACITE, DECOUPE, ENCOCHE, PAGE, PAR_FEUILLE, ouverture, positionEncoche } from "./geometrie";
 
 export const TAILLE_MAX_PT = 11;
 export const TAILLE_MIN_PT = 6;
@@ -147,7 +147,8 @@ export function genererMasques(classes: Classe[]): { doc: jsPDF; retouches: Reto
         doc.setLineWidth(0.02);
         doc.setDrawColor(eleve ? 0 : 190);
         doc.setLineDashPattern(eleve ? [0.2, 0.12] : [], 0);
-        doc.rect(x, y, ENCOCHE.largeur, ENCOCHE.hauteur);
+        const trou = ouverture(rang);
+        doc.rect(trou.x, trou.y, trou.largeur, trou.hauteur);
         doc.setLineDashPattern([], 0);
         doc.setDrawColor(0);
         if (!eleve) continue;

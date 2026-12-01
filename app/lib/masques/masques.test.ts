@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as XLSX from "xlsx";
 import { lireListe } from "@/app/lib/masques/liste";
-import { DECOUPE, ENCOCHE, positionEncoche } from "@/app/lib/masques/geometrie";
+import { DECOUPE, ENCOCHE, ouverture, positionEncoche } from "@/app/lib/masques/geometrie";
 import { ajusterEtiquette, genererMasques, texteImprimable, LARGEUR_MAX_TEXTE } from "@/app/lib/masques/pdf";
 import { canAccessIntranetPath } from "@/app/lib/intranet-modules";
 
@@ -59,6 +59,18 @@ test("géométrie : 48 encoches aux cotes du bac", () => {
   proche(DECOUPE.hauteur - (rel(47).y + ENCOCHE.hauteur), 1.5);
   proche(DECOUPE.largeur - (rel(47).x + ENCOCHE.largeur), 0.8);
   assert.throws(() => positionEncoche(48), RangeError);
+});
+
+test("découpes un peu plus grandes que la mousse, mêmes centres, dans la feuille", () => {
+  for (let rang = 0; rang < 48; rang++) {
+    const mousse = positionEncoche(rang);
+    const trou = ouverture(rang);
+    proche(trou.largeur, 8.2);
+    proche(trou.hauteur, 1.1);
+    proche(trou.x + trou.largeur / 2, mousse.x + ENCOCHE.largeur / 2);
+    proche(trou.y + trou.hauteur / 2, mousse.y + ENCOCHE.hauteur / 2);
+    assert.ok(trou.x > DECOUPE.x && trou.x + trou.largeur < DECOUPE.x + DECOUPE.largeur);
+  }
 });
 
 test("étiquettes : rétrécissement, deux lignes, puis coupure signalée", () => {
