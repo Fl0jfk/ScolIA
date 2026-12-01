@@ -1271,6 +1271,8 @@ pub const REGISTRE: &[ClasseTable] = &[
     // Socle 34, lot S2a (6410) : fermetures de l'infirmerie, registre des mouvements (sans motif ni soin),
     // corrections en ajout seul, mesures de premiers secours.
     t("ent_san_fermeture", "sante", Portee::Etablissement).perso(),
+    // Socle 34, lot S4 (6415) : inaptitudes à l'EPS.
+    t("ent_san_inaptitude", "sante", Portee::Etablissement).perso().sante().export(),
     t("ent_san_mouvement", "sante", Portee::Etablissement).perso().sante().export(),
     t("ent_san_mouvement_correction", "sante", Portee::Etablissement).perso().sante().export(),
     t("ent_san_mouvement_mesure", "sante", Portee::Etablissement).perso().sante().export(),

@@ -204,7 +204,7 @@ const TROUSSE: &str = "EXISTS (SELECT 1 FROM ent_san_trousse t WHERE t.etablisse
 impl PgEnt {
     /// Lecteur d'une liste de PAI sans contenu : le cercle (tout) ou la direction qui gère l'accompagnement (ses
     /// élèves). Niveau N-1 exigé.
-    async fn s3b_lecteur(&self, conn: &mut PgConnection, etab: Uuid, acteur: Uuid, role: &str, direction_seule: bool)
+    pub(super) async fn s3b_lecteur(&self, conn: &mut PgConnection, etab: Uuid, acteur: Uuid, role: &str, direction_seule: bool)
         -> Result<(bool, Option<HashSet<Uuid>>), EntDbError> {
         let cercle = self.s3_soignant(conn, etab, acteur, role, &SOIGNANTS).await?;
         exiger_n1(conn, etab).await?;
@@ -221,7 +221,7 @@ impl PgEnt {
     }
 
     /// Retire des lignes les élèves hors portée de la direction ou à fiche protégée (E6).
-    async fn s3b_filtrer<T>(&self, conn: &mut PgConnection, etab: Uuid, acteur: Uuid, role: &str, cercle: bool,
+    pub(super) async fn s3b_filtrer<T>(&self, conn: &mut PgConnection, etab: Uuid, acteur: Uuid, role: &str, cercle: bool,
                             autorises: &Option<HashSet<Uuid>>, mut lignes: Vec<T>, eleve: impl Fn(&T) -> Uuid)
         -> Result<Vec<T>, EntDbError> {
         if cercle {

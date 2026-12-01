@@ -56,12 +56,19 @@ pub mod types {
     pub const PAI_RECONDUIT: &str = "sante.pai_reconduit";
     pub const PAI_RECONDUCTION_REVUE: &str = "sante.pai_reconduction_revue";
     pub const PAI_FORMATION: &str = "sante.pai_formation";
+    // Lot S4 : inaptitudes à l'EPS (SAN-240, SAN-245, SAN-237).
+    pub const INAPTITUDE_ENREGISTREE: &str = "sante.inaptitude_enregistree";
+    pub const INAPTITUDE_MODIFIEE: &str = "sante.inaptitude_modifiee";
+    pub const AVIS_DEMANDE: &str = "sante.avis_demande";
+    pub const AVIS_DONNE: &str = "sante.avis_donne";
     pub const RELEVE_PRODUIT: &str = "sante.releve_produit";
 }
 
 mod renouvellement;
 pub use renouvellement::{AjouterFormation, LigneAChef, LigneReleve, LigneRentree, Reconduire, ResultatSerie, SerieItem};
 pub(crate) use renouvellement::adultes_formes_de;
+mod inaptitudes;
+pub use inaptitudes::{EnregistrerInaptitude, InaptitudeVue, ResultatInaptitude, StatutInaptitude, INCAPACITES};
 
 /// Texte de la fiche d'urgence quand le volet soins est suspendu (R-S22), pour le cercle de soins.
 pub const SOINS_SUSPENDUS: &str = "Soins prévus au PAI suspendus (ordonnance échue) : en cas de besoin, appeler le 15.";

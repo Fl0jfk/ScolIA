@@ -293,6 +293,7 @@ pub const TABLES_ELEVE: &[TableEleve] = &[
     r("ent_san_acces", &["id"], "journal des accès santé en ajout seul (R-S8) : reste sur la fiche lue"),
     r("ent_san_acces_majeur", &["id"], "accès rouvert par l'élève majeur (R-S13) : à rouvrir par lui sur la fiche conservée"),
     r("ent_san_consigne", &["id"], "consigne de santé publiée par le cercle de soins, sans réécriture : la santé ne suit pas une fusion (SD-16), le cercle republie sur la fiche conservée"),
+    r("ent_san_inaptitude", &["id"], "inaptitude à l'EPS d'après certificat, sans réécriture : la santé ne suit pas une fusion (SD-16), l'infirmerie la reprend sur la fiche conservée"),
     r("ent_san_mouvement", &["id"], "registre des mouvements de l'infirmerie en ajout seul (R-S9) : un fait daté, il reste sur la fiche où le passage a eu lieu"),
     r("ent_san_pai", &["id"], "PAI v2 du registre de l'infirmerie, versions figées et signées : la santé ne suit pas une fusion (SD-16), l'infirmerie le reprend sur la fiche conservée"),
     r("ent_san_remise", &["id"], "remise contrôlée d'un élève par l'infirmerie, en ajout seul : un fait daté, il reste sur la fiche où il a eu lieu"),
