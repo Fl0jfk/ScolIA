@@ -222,6 +222,8 @@ pub const TABLES_ELEVE: &[TableEleve] = &[
     r("ent_frm_soumission", &["id"], "réponse envoyée à un formulaire du socle 18 : ajout seul (déclencheur), preuve de ce qu'un répondant a envoyé pour cet élève, elle reste sur la fiche pour laquelle elle a été donnée"),
     d("ent_import_ligne", &["id"]),
     r("ent_inc_acces", &["id"], "journal des accès du socle 35 en ajout seul, sans contenu (R-INC11) : reste sur la fiche lue"),
+    r("ent_inc_besoin_signale", &["id"], "besoin signalé sur un élève, texte scellé : jamais déplacé automatiquement (CINC-27, R-INC18), le référent revoit après une fusion"),
+    r("ent_inc_dossier", &["id"], "dossier d'inclusion en préparation : jamais fusionné automatiquement (CINC-27, R-INC18), le référent revoit après une fusion"),
     r("ent_inc_invite_eleve", &["id"], "élève désigné à un invité extérieur : jamais déplacé automatiquement (CINC-27, R-INC18), le référent revoit l'invitation après une fusion"),
     d("ent_infirmerie_passage", &["id"]),
     r("ent_infirmerie_passage_correction", &["id"], "correction d'un passage à l'infirmerie en ajout seul (socle 34 S0) : trace de preuve, reste sur la fiche où la correction a eu lieu"),
