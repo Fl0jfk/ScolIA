@@ -119,6 +119,7 @@ pub mod sante_s3;
 pub mod sante_s7;
 pub mod inclusion_in1;
 pub mod inclusion_in2;
+pub mod inclusion_in2b;
 #[cfg(all(test, feature = "labo"))]
 mod tests_evaluations;
 #[cfg(all(test, feature = "labo"))]
@@ -917,6 +918,8 @@ mod tests_sante_s7;
 mod tests_inclusion_in1;
 #[cfg(all(test, feature = "labo"))]
 mod tests_inclusion_in2;
+#[cfg(all(test, feature = "labo"))]
+mod tests_inclusion_in2b;
 #[cfg(all(test, feature = "labo"))]
 mod tests_eleve_socle;
 #[cfg(all(test, feature = "labo"))]

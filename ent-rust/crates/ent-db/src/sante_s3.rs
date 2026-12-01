@@ -512,7 +512,7 @@ pub(crate) async fn nom_compte(conn: &mut PgConnection, user: Uuid) -> Result<St
 }
 
 /// Titulaire de l'autorité parentale (lien actif), non visé par une interdiction en cours.
-async fn est_titulaire(conn: &mut PgConnection, etab: Uuid, eleve_id: Uuid, personne_id: Uuid)
+pub(crate) async fn est_titulaire(conn: &mut PgConnection, etab: Uuid, eleve_id: Uuid, personne_id: Uuid)
     -> Result<bool, EntDbError> {
     sqlx::query_scalar(
         "SELECT EXISTS (SELECT 1 FROM ent_eleve_lien_actif l
