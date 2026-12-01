@@ -803,13 +803,17 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // journal et inventaires, protocoles génériques versionnés et validés, catégories du journal des accès. Règle 38 :
     // en fin de tableau ; fonctions à `search_path` fixé. **`MIGRATION_TAG` passe à 6412**.
     m!("6412_sante_s2c_consignes_trousses"),
+    // Socle 34 santé, lot S3a (6413, réserve 6410–6489 du socle 34) : registre des PAI v2, versions figées, signatures
+    // par partie et par titulaire, oppositions, ordonnances ; reprise de `ent_pai` (rejouable). Règle 38 : en fin de
+    // tableau ; fonctions à `search_path` fixé. **`MIGRATION_TAG` passe à 6413**.
+    m!("6413_sante_s3a_pai_registre"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
 /// appelant (orchestrateur, PRA, support) sache quel schéma tourne réellement.
 /// Le test `migration_tag_suit_la_derniere_migration` échoue si on ajoute un
 /// fichier sans mettre à jour cette constante.
-pub const MIGRATION_TAG: &str = "6412_sante_s2c_consignes_trousses";
+pub const MIGRATION_TAG: &str = "6413_sante_s3a_pai_registre";
 
 /// Clé advisory dédiée au chantier ENT (évite les courses CREATE TABLE en tests parallèles).
 const ENT_MIGRATE_LOCK: i64 = 0x454E_545F_4D49_4752; // "ENT_MIGR"

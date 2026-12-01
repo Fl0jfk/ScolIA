@@ -507,7 +507,7 @@ impl PgEnt {
 
     /// Socle 34 S0 (SD-01) : la direction qui gère l'accompagnement de l'élève (`accompagnement.gerer`) lit la vue
     /// d'organisation du PAI et signe sa partie ; ni motif, ni note interne, ni pièce.
-    async fn vue_organisation_pai(
+    pub(crate) async fn vue_organisation_pai(
         &self,
         etab: Uuid,
         acteur: Uuid,

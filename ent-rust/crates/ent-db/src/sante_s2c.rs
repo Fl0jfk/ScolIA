@@ -486,6 +486,8 @@ pub struct FicheUrgenceV2 {
     pub conduite_a_tenir: Option<&'static str>,
     /// Interdiction sans personne identifiée : ne remettre l'élève à personne sans la direction (règle du socle 4).
     pub consigne_direction: Option<&'static str>,
+    /// S3a (R-S22, CS-22) : ordonnance du PAI échue, volet soins suspendu : « appeler le 15 ».
+    pub soins_suspendus: Option<&'static str>,
     pub numeros: &'static [NumeroUrgence],
     pub consigne_generale: &'static str,
     /// Filigrane nominatif d'impression (lecteur, date et heure locales).
@@ -584,7 +586,7 @@ impl Lecteur {
 }
 
 /// Soignant actif du cercle (infirmier, remplaçante ou médecin).
-async fn soignant_du_cercle(conn: &mut PgConnection, etab: Uuid, user: Uuid, fonctions: &[&str])
+pub(crate) async fn soignant_du_cercle(conn: &mut PgConnection, etab: Uuid, user: Uuid, fonctions: &[&str])
     -> Result<bool, EntDbError> {
     let f: Vec<String> = fonctions.iter().map(|s| s.to_string()).collect();
     sqlx::query_scalar(
@@ -603,8 +605,8 @@ async fn soignant_du_cercle(conn: &mut PgConnection, etab: Uuid, user: Uuid, fon
     .map_err(db)
 }
 
-const SOIGNANTS: [&str; 3] = ["infirmier", "remplacant", "medecin"];
-const INFIRMERIE: [&str; 2] = ["infirmier", "remplacant"];
+pub(crate) const SOIGNANTS: [&str; 3] = ["infirmier", "remplacant", "medecin"];
+pub(crate) const INFIRMERIE: [&str; 2] = ["infirmier", "remplacant"];
 
 /// Élèves accompagnés ce jour par l'AESH `user` (CS-37).
 async fn eleves_aesh(conn: &mut PgConnection, etab: Uuid, user: Uuid, jour: NaiveDate) -> Result<Vec<Uuid>, EntDbError> {
@@ -625,7 +627,7 @@ async fn eleves_aesh(conn: &mut PgConnection, etab: Uuid, user: Uuid, jour: Naiv
 
 /// L'élève et les fiches fusionnées dans la sienne (chaîne comprise) : la santé ne **suit** pas une fusion (SD-16,
 /// rien n'est réécrit), mais elle se **lit** depuis la fiche conservée tant que l'infirmerie n'a pas republié.
-async fn dossiers_de(conn: &mut PgConnection, etab: Uuid, eleve_id: Uuid) -> Result<Vec<Uuid>, EntDbError> {
+pub(crate) async fn dossiers_de(conn: &mut PgConnection, etab: Uuid, eleve_id: Uuid) -> Result<Vec<Uuid>, EntDbError> {
     sqlx::query_scalar(
         "WITH RECURSIVE d(id) AS (SELECT $2::uuid
                                   UNION SELECT x.id FROM ent_eleve x JOIN d ON x.fusionne_dans = d.id
@@ -649,13 +651,24 @@ const COLONNES_CONSIGNE: &str = "c.id, c.eleve_id, c.code,
     c.du, c.au, c.source, c.motif_manuelle, c.retire_le";
 
 /// Consigne en vigueur au jour `$J` (paramètre substitué) : non retirée, dans ses dates, et, tirée d'un PAI, tant que
-/// ce PAI est actif et non terminé (contre-revue S2c, constat 5 : la fin du PAI éteint ses consignes).
+/// ce PAI est en vigueur (contre-revue S2c, constat 5 : la fin du PAI éteint ses consignes). S3a : le registre v2
+/// (`ent_san_pai`) fait foi dès qu'il connaît le PAI (la reprise garde l'identifiant) ; sinon l'ancien `ent_pai`.
 fn en_vigueur(j: &str) -> String {
+    format!("c.retire_le IS NULL AND c.du <= {j} AND (c.au IS NULL OR c.au >= {j})
+         AND (c.source <> 'pai' OR {})", pai_en_vigueur("c.etablissement_id", "c.source_ref", j))
+}
+
+/// Le PAI `id` (registre v2, ou ancien PAI pas encore repris) est-il en vigueur au jour `j` ?
+pub(crate) fn pai_en_vigueur(etab: &str, id: &str, j: &str) -> String {
     format!(
-        "c.retire_le IS NULL AND c.du <= {j} AND (c.au IS NULL OR c.au >= {j})
-         AND (c.source <> 'pai' OR EXISTS (SELECT 1 FROM ent_pai p
-                                            WHERE p.etablissement_id = c.etablissement_id AND p.id = c.source_ref
-                                              AND p.actif AND (p.date_fin IS NULL OR p.date_fin >= {j})))"
+        "((EXISTS (SELECT 1 FROM ent_san_pai s WHERE s.etablissement_id = {etab} AND s.id = {id}
+                    AND s.etat = 'en_vigueur' AND s.du <= {j} AND (s.au IS NULL OR s.au >= {j}))
+           -- Transition (contre-revue S3a, constat 2) : un PAI repris que l'ancien flux éteint s'éteint aussi.
+           AND NOT EXISTS (SELECT 1 FROM ent_pai p WHERE p.etablissement_id = {etab} AND p.id = {id}
+                             AND NOT (p.actif AND (p.date_fin IS NULL OR p.date_fin >= {j}))))
+          OR (NOT EXISTS (SELECT 1 FROM ent_san_pai s WHERE s.etablissement_id = {etab} AND s.id = {id})
+              AND EXISTS (SELECT 1 FROM ent_pai p WHERE p.etablissement_id = {etab} AND p.id = {id}
+                            AND p.actif AND (p.date_fin IS NULL OR p.date_fin >= {j}))))"
     )
 }
 
@@ -682,7 +695,7 @@ async fn trousses_eleves(conn: &mut PgConnection, etab: Uuid, eleves: &[Uuid], c
     Ok(l)
 }
 
-async fn evenement(conn: &mut PgConnection, etab: Uuid, type_name: &str, id: Uuid, eleve_id: Option<Uuid>,
+pub(crate) async fn evenement(conn: &mut PgConnection, etab: Uuid, type_name: &str, id: Uuid, eleve_id: Option<Uuid>,
                    acteur: Option<Uuid>) -> Result<(), EntDbError> {
     conn.publier(MetierEventDraft {
         etablissement_id: etab,
@@ -797,6 +810,21 @@ impl PgEnt {
         let du = p.du.unwrap_or(jour);
         let mut au = p.au;
         if p.source == "pai" {
+            // S3a (contre-revue, constat 3) : les consignes d'un PAI du registre v2 se publient par sa version signée,
+            // jamais à la main (sinon une mesure non signée ou contestée passerait).
+            let v2: bool = sqlx::query_scalar(
+                "SELECT EXISTS (SELECT 1 FROM ent_san_pai WHERE etablissement_id = $1 AND id = $2)",
+            )
+            .bind(etab)
+            .bind(p.source_ref)
+            .fetch_one(&mut *tx)
+            .await
+            .map_err(db)?;
+            if v2 {
+                return Err(refus(RefusMetier::Conflit,
+                                 "Les consignes de ce PAI se publient par sa version signée : créez une nouvelle version."));
+            }
+            // Ancien PAI pas encore repris.
             let pai: Option<Option<NaiveDate>> = sqlx::query_scalar(
                 "SELECT date_fin FROM ent_pai WHERE etablissement_id = $1 AND id = $2 AND eleve_id = $3 AND actif",
             )
@@ -1217,6 +1245,7 @@ impl PgEnt {
         .await
         .map_err(db)?;
         let trousses = trousses_eleves(&mut tx, etab, &dossiers, l.cercle).await?;
+        let soins_suspendus = crate::sante_s3::soins_suspendus_de(&mut tx, etab, &dossiers, jour).await?;
         let (interdites, sans_cible) = crate::sante_s2b::interdictions(&mut tx, etab, eleve_id, jour).await?;
         let filigrane: String = sqlx::query_scalar(&format!(
             "SELECT 'Fiche confidentielle, ' || COALESCE((SELECT u.display_name FROM ent_user u WHERE u.id = $2), 'lecteur')
@@ -1247,6 +1276,8 @@ impl PgEnt {
             trousses,
             conduite_a_tenir: conduite,
             consigne_direction: sans_cible.then_some(CONSIGNE_SANS_CIBLE),
+            soins_suspendus: soins_suspendus
+                .then_some(if l.cercle { crate::sante_s3::SOINS_SUSPENDUS } else { crate::sante_s3::APPELER_LE_15 }),
             numeros: &NUMEROS_URGENCE,
             consigne_generale: CONSIGNE_GENERALE,
             filigrane,
