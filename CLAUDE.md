@@ -10,10 +10,11 @@ Tu travailles sur la nouvelle ENT ScolIA, dont le cœur cible est en Rust. Le d�
 - Aucun déploiement ou release en production.
 - Aucun commit/push/merge/PR vers main/master ou branche de production sans autorisation explicite.
 - **Branche Rust autorisée : `ENT`** (confirmée le 2026-11-02, D-001). `main` = production Next.js, `dev` = intégration/labo Next.js : ne pas y développer l'ENT Rust.
+- `AGENTS.md` décrit l'application Next.js de production. Sur `ENT`, ses consignes propres à Next.js (travail sur `dev`, auth Better-Auth, commandes npm, bloc « This is NOT the Next.js you know ») ne s'appliquent pas au code Rust ; ses interdictions de production restent valables.
 Si une action risque de franchir une limite, arrête-toi et demande validation.
 
 ## Décisions de référence
-L'audit initial (`docs/INITIAL_MISSION.md`) est terminé (2026-11-02). Les décisions validées sont dans `docs/DECISIONS.md` (D-001 à D-007) et font foi ; les erreurs passées dans `docs/DECISIONS_AND_FAILURES.md`. Lis-les avant toute décision d'architecture.
+L'audit initial (`docs/INITIAL_MISSION.md`) est terminé (2026-11-02). Les décisions validées sont dans `docs/DECISIONS.md` (D-001 et suivantes) et font foi ; les erreurs passées dans `docs/DECISIONS_AND_FAILURES.md`. Lis-les avant toute décision d'architecture.
 
 ## Orientations techniques
 - **Tout l'ENT en Rust, frontend compris** (D-002). Backend : axum + sqlx (existant dans `ent-rust/`). Frontend : **Leptos 0.8** (D-008, D-010 : socle validé par le prototype d'appel, `ent-rust/web/`), rendu serveur + hydratation / îlots, intégré au serveur axum. Versions épinglées : `leptos` 0.8.23, `leptos_router` 0.8.17, `leptos_meta` 0.8.7, `leptos_axum` 0.8.10, `cargo-leptos` 0.3.11, `wasm-bindgen` 0.2.130 ; ne pas produire de code d'anciennes API Leptos. **Lire `docs/FRONTEND_LEPTOS.md` (conventions et pièges) avant tout développement frontend.** Pas de migration générale : un module à la fois, après les préalables de D-010. L'UI JavaScript actuelle (`ent-rust/crates/ent-api/src/ui.rs`) est une erreur de départ (F-001) : ne pas l'étendre, la remplacer module par module, sans migration massive.
@@ -35,14 +36,14 @@ Données d'élèves/familles : sécurité par conception, cloisonnement établis
 Pour toute autre brique : vérifier identité exacte, activité, licence, dépendances, sécurité et réalité du port WASM. Ne pas adopter une dépendance/API cloud comme solution finale par défaut. Toute reprise de code nécessite analyse de licence et validation. Ne propose pas d'alternatives non demandées sans expliquer et demander accord.
 
 ## Agents et modèles
-Sonnet = agent principal par défaut pour le développement courant. Haiku = exploration, recherche ciblée, petites tâches déterministes/doc légère. Opus = seulement architecture difficile, décisions structurantes ou audits approfondis, jamais par défaut. Déléguer seulement si le gain est réel.
+Répartition décidée par Florian (2026-12-01) : Opus pilote le projet (coordination, conception, architecture, audits) ; Sonnet code par défaut ; Haiku pour l'accès direct au dépôt (exploration, recherche ciblée, petites tâches déterministes). Le modèle d'une session est fixé à son lancement ; cette répartition guide le choix au moment de lancer un fil ou un sous-agent. Déléguer seulement si le gain est réel.
 - `explore-haiku` : lecture seule.
 - `chores-haiku` : tâche très limitée, max. deux fichiers, jamais sécurité/DB/migrations.
 - `review-sonnet` : revue indépendante ciblée selon le risque.
 Pas d'orchestration complexe permanente. Éviter de relire tout le dépôt inutilement. `/compact` et `/clear` gèrent le contexte, pas le quota.
 
 ## Qualité
-**Exigence « masterclass » (Florian, 2026-11-06)** : chaque domaine métier est pensé de A à Z, en autonomie et avec bon sens, jamais un écran minimal. Florian ne liste pas les actions : c'est à nous de les déduire des besoins réels de chaque acteur (établissement, direction, secrétariat, profs, CPE/vie scolaire, accueil, familles, élèves mineurs et majeurs) — ce qui leur fait perdre du temps, ce qu'ils redoutent, ce qui les ravirait — jusqu'à des dizaines ou centaines d'actions utiles, avec cas limites et liens vers les autres domaines. Ce n'est pas une exhaustivité mécanique. Méthode (D-021) : on avance **socle par socle** (carte `docs/SOCLES.md` ; élève, puis inscriptions, puis dossier administratif…), **conception sur Opus** (`docs/socles/`) avant tout code, **code sur Sonnet**, puis relecture de Florian.
+**Exigence « masterclass » (Florian, 2026-11-06)** : chaque domaine métier est pensé de A à Z, en autonomie et avec bon sens, jamais un écran minimal. Florian ne liste pas les actions : c'est à nous de les déduire des besoins réels de chaque acteur (établissement, direction, secrétariat, profs, CPE/vie scolaire, accueil, familles, élèves mineurs et majeurs) — ce qui leur fait perdre du temps, ce qu'ils redoutent, ce qui les ravirait — jusqu'à des dizaines ou centaines d'actions utiles, avec cas limites et liens vers les autres domaines. Ce n'est pas une exhaustivité mécanique. Méthode (D-021) : on avance **socle par socle** (carte `docs/SOCLES.md` ; élève, puis inscriptions, puis dossier administratif…), **conception sur Opus** (`docs/socles/`) avant tout code, **code sur Sonnet**, puis contre-revue par un autre fil et versement dans `ENT` une fois la CI verte. Florian ne relit pas le code : il jugera sur la partie métier, à la première démo.
 Une fonctionnalité terminée couvre, selon le périmètre : UI, logique métier, API, DB, validation, permissions, erreurs/cas limites, historique, tests, sécurité et documentation. Distinguer découvert / proposé / implémenté / testé / validé / prêt pilote / prêt production. Vérifications déterministes (format, build, tests, lint, diff) quand elles sont sûres. Après trois tentatives infructueuses, arrêter et revoir le plan.
 
 ## Documentation
