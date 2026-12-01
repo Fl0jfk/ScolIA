@@ -46,7 +46,7 @@ pub const ELEVES_MAX_PAR_INVITE: usize = 50;
 pub const JOURNAL_LIMITE_MAX: i64 = 200;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum Gest {
+pub(crate) enum Gest {
     Direction,
     Referent,
 }
@@ -153,7 +153,7 @@ fn etat_invite(du: NaiveDate, au: NaiveDate, revoque: Option<DateTime<Utc>>, jou
     }
 }
 
-async fn evenement(conn: &mut PgConnection, etab: Uuid, type_name: &str, id: Uuid, eleve_id: Option<Uuid>, acteur: Uuid)
+pub(crate) async fn evenement(conn: &mut PgConnection, etab: Uuid, type_name: &str, id: Uuid, eleve_id: Option<Uuid>, acteur: Uuid)
     -> Result<(), EntDbError> {
     conn.publier(MetierEventDraft {
         etablissement_id: etab,
@@ -224,7 +224,7 @@ pub(crate) async fn inc_tracer_lecture(conn: &mut PgConnection, etab: Uuid, acte
 
 impl PgEnt {
     /// Direction (`accompagnement.gerer`) ou référent inclusion en fonction. Tout autre : interdit.
-    async fn in1_gestionnaire(&self, conn: &mut PgConnection, etab: Uuid, acteur: Uuid, role: &str) -> Result<Gest, EntDbError> {
+    pub(crate) async fn in1_gestionnaire(&self, conn: &mut PgConnection, etab: Uuid, acteur: Uuid, role: &str) -> Result<Gest, EntDbError> {
         if !Role::parse(role).is_some_and(|r| r.is_staff()) {
             return Err(EntDbError::Forbidden);
         }

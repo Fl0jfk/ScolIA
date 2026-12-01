@@ -939,6 +939,10 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_import_lot", "dossier_eleve", Portee::Etablissement).perso().fichiers(Fichiers::Reference).export(),
     // Socle 35, lot IN1 (6417) : réglages, référents, invités extérieurs, journal des accès (sans contenu).
     t("ent_inc_acces", "dossier_eleve", Portee::Etablissement).perso().export(),
+    t("ent_inc_avis", "dossier_eleve", Portee::Etablissement).perso().sante().export(),
+    t("ent_inc_besoin_signale", "dossier_eleve", Portee::Etablissement).perso().sante().export(),
+    t("ent_inc_dossier", "dossier_eleve", Portee::Etablissement).perso().sante().export(),
+    t("ent_inc_dossier_etape", "dossier_eleve", Portee::Etablissement).perso().sante().export(),
     t("ent_inc_invite", "dossier_eleve", Portee::Etablissement).perso().export(),
     t("ent_inc_invite_eleve", "dossier_eleve", Portee::Etablissement).perso().export(),
     t("ent_inc_parametre", "dossier_eleve", Portee::Etablissement),
