@@ -380,9 +380,10 @@ impl PgEnt {
         sqlx::query("UPDATE ent_inc_version SET en_vigueur_au = $3 WHERE etablissement_id = $1 AND dossier_id = $2
                       AND en_vigueur_du IS NOT NULL AND en_vigueur_au IS NULL")
             .bind(etab).bind(id).bind(jour).execute(&mut *tx).await.map_err(db)?;
-        sqlx::query("UPDATE ent_inc_version SET abandonnee_le = now() WHERE etablissement_id = $1 AND dossier_id = $2
+                sqlx::query("UPDATE ent_inc_version SET abandonnee_le = now() WHERE etablissement_id = $1 AND dossier_id = $2
                       AND en_vigueur_du IS NULL AND abandonnee_le IS NULL")
             .bind(etab).bind(id).execute(&mut *tx).await.map_err(db)?;
+        crate::inclusion_in2b::diffuser_mesures(&mut tx, etab, eleve).await?;
         sqlx::query("UPDATE ent_inc_dossier SET etape = 'clos', clos_le = now(), clos_par = $3, motif_fin = $4, version = version + 1
                       WHERE etablissement_id = $1 AND id = $2")
             .bind(etab).bind(id).bind(acteur).bind(&c.motif).execute(&mut *tx).await.map_err(db)?;
