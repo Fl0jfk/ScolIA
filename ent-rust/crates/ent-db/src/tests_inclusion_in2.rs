@@ -91,7 +91,7 @@ async fn in2_besoin_dossier_et_avis_du_medecin() {
     assert!(refus(ent.inclusion_avis_demander_for_actor(etab, dir, "direction", pap.id).await));
     let pool = ent.pool_verif();
     assert!(sqlx::query("DELETE FROM ent_inc_dossier WHERE id = $1").bind(pap.id).execute(pool).await.is_err());
-    assert!(sqlx::query("UPDATE ent_inc_dossier SET echeance = now()::date WHERE id = $1").bind(pap.id).execute(pool).await.is_err());
+    assert!(sqlx::query("UPDATE ent_inc_dossier SET echeance = DATE '2030-01-01' WHERE id = $1").bind(pap.id).execute(pool).await.is_err());
     assert!(sqlx::query("DELETE FROM ent_inc_dossier_etape WHERE dossier_id = $1").bind(pap.id).execute(pool).await.is_err());
     assert!(sqlx::query("UPDATE ent_inc_avis SET sens = 'favorable' WHERE dossier_id = $1").bind(pap.id).execute(pool).await.is_err());
     // Après la clôture, une nouvelle ouverture sur la même piste est permise ; les clos se listent à la demande.
