@@ -529,6 +529,20 @@ export const INTRANET_MODULES: IntranetModule[] = [
     },
   },
   {
+    id: "masques-telephones",
+    pathPrefixes: ["/masques"],
+    // Tout le personnel. La liste d’élèves est traitée dans le navigateur, sans API.
+    allowedRoles: [...ROLES_EXCEPT_PARENT].filter((r) => r !== "eleve"),
+    dashboard: {
+      id: 505,
+      name: "Masques téléphones",
+      img: "",
+      link: "/masques",
+      external: false,
+      description: "Imprimer les masques nominatifs des boîtes à téléphones.",
+    },
+  },
+  {
     id: "demandes-hse",
     pathPrefixes: ["/demandes-hse", "/api/demandes-hse"],
     allowedRoles: [...DIRECTIONS, "professeur"],
@@ -1177,6 +1191,7 @@ const MODULES_IGNORE_ACCESS_OVERRIDES = new Set([
   // Nouveau module absent des matrices déjà enregistrées : le rôle métier (prof, direction) fait foi.
   "sorties-classe",
   "secret-santa",
+  "masques-telephones",
   "dashboard-week-sheet",
   "legacy-hub-redirects",
   "scolia-ai",
@@ -1342,6 +1357,7 @@ const PILLAR_HUB_CHILD_MODULES: Record<string, string[]> = {
     "domain-planning",
     "documents",
     "qrcreator",
+    "masques-telephones",
     "assistance",
     "photocopies-couleur",
   ],
