@@ -488,6 +488,8 @@ pub struct FicheUrgenceV2 {
     pub consigne_direction: Option<&'static str>,
     /// S3a (R-S22, CS-22) : ordonnance du PAI échue, volet soins suspendu : « appeler le 15 ».
     pub soins_suspendus: Option<&'static str>,
+    /// S3b (SAN-321) : adultes de l'établissement formés au geste du PAI de l'élève (noms seulement).
+    pub adultes_formes: Vec<String>,
     pub numeros: &'static [NumeroUrgence],
     pub consigne_generale: &'static str,
     /// Filigrane nominatif d'impression (lecteur, date et heure locales).
@@ -1246,6 +1248,7 @@ impl PgEnt {
         .map_err(db)?;
         let trousses = trousses_eleves(&mut tx, etab, &dossiers, l.cercle).await?;
         let soins_suspendus = crate::sante_s3::soins_suspendus_de(&mut tx, etab, &dossiers, jour).await?;
+        let adultes_formes = crate::sante_s3::adultes_formes_de(&mut tx, etab, &dossiers, jour).await?;
         let (interdites, sans_cible) = crate::sante_s2b::interdictions(&mut tx, etab, eleve_id, jour).await?;
         let filigrane: String = sqlx::query_scalar(&format!(
             "SELECT 'Fiche confidentielle, ' || COALESCE((SELECT u.display_name FROM ent_user u WHERE u.id = $2), 'lecteur')
@@ -1276,6 +1279,7 @@ impl PgEnt {
             trousses,
             conduite_a_tenir: conduite,
             consigne_direction: sans_cible.then_some(CONSIGNE_SANS_CIBLE),
+            adultes_formes,
             soins_suspendus: soins_suspendus
                 .then_some(if l.cercle { crate::sante_s3::SOINS_SUSPENDUS } else { crate::sante_s3::APPELER_LE_15 }),
             numeros: &NUMEROS_URGENCE,

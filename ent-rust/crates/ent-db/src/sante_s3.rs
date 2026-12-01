@@ -53,7 +53,15 @@ pub mod types {
     pub const PAI_RETIRE: &str = "sante.pai_retire";
     pub const ORDONNANCE_ENREGISTREE: &str = "sante.ordonnance_enregistree";
     pub const PAI_SOINS_SUSPENDUS: &str = "sante.pai_soins_suspendus";
+    pub const PAI_RECONDUIT: &str = "sante.pai_reconduit";
+    pub const PAI_RECONDUCTION_REVUE: &str = "sante.pai_reconduction_revue";
+    pub const PAI_FORMATION: &str = "sante.pai_formation";
+    pub const RELEVE_PRODUIT: &str = "sante.releve_produit";
 }
+
+mod renouvellement;
+pub use renouvellement::{AjouterFormation, LigneAChef, LigneReleve, LigneRentree, Reconduire, ResultatSerie, SerieItem};
+pub(crate) use renouvellement::adultes_formes_de;
 
 /// Texte de la fiche d'urgence quand le volet soins est suspendu (R-S22), pour le cercle de soins.
 pub const SOINS_SUSPENDUS: &str = "Soins prévus au PAI suspendus (ordonnance échue) : en cas de besoin, appeler le 15.";
@@ -265,6 +273,24 @@ pub struct OppositionVue {
 }
 
 #[derive(Debug, Clone, Serialize)]
+pub struct FormationVue {
+    pub id: Uuid,
+    pub adulte_user_id: Uuid,
+    pub nom: String,
+    pub formee_le: NaiveDate,
+    pub valable_jusqu: Option<NaiveDate>,
+    pub valide: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ReconductionVue {
+    pub motif: String,
+    pub debut: NaiveDate,
+    pub jusqu_au: NaiveDate,
+    pub revue: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
 pub struct PaiVue {
     pub id: Uuid,
     pub eleve_id: Uuid,
@@ -277,10 +303,14 @@ pub struct PaiVue {
     /// `cercle`, `organisation` (direction), `titulaire`, `eleve`.
     pub lecture: &'static str,
     pub soins_suspendus: bool,
-    pub ordonnance_echeance: Option<NaiveDate>,
+    /// Jusqu'à quand le volet soins est couvert : dernière ordonnance ou reconduction provisoire.
+    pub couvert_jusqu: Option<NaiveDate>,
     pub versions: Vec<VersionVue>,
     /// Cercle et direction seulement (R-S49).
     pub oppositions: Option<Vec<OppositionVue>>,
+    /// Cercle seulement : adultes formés au geste du PAI (SAN-321) et reconductions provisoires (SAN-184).
+    pub formations: Option<Vec<FormationVue>>,
+    pub reconductions: Option<Vec<ReconductionVue>>,
 }
 
 #[derive(Debug, Clone, Serialize, sqlx::FromRow)]
@@ -298,7 +328,7 @@ pub struct LigneRegistre {
     pub au: Option<NaiveDate>,
     pub echeance: Option<NaiveDate>,
     pub ordonnance_requise: bool,
-    pub ordonnance_echeance: Option<NaiveDate>,
+    pub couvert_jusqu: Option<NaiveDate>,
     pub oppositions_ouvertes: i64,
     /// Repris de l'existant, sorties à préciser : une nouvelle version est à préparer (SAN-193).
     pub a_regulariser: bool,
@@ -309,7 +339,7 @@ pub struct LigneRegistre {
 // ── Lignes internes ────────────────────────────────────────────────────────────────────────────────────────
 
 #[derive(sqlx::FromRow)]
-struct PaiLigne {
+pub(crate) struct PaiLigne {
     id: Uuid,
     eleve_id: Uuid,
     etat: String,
@@ -321,7 +351,7 @@ struct PaiLigne {
 }
 
 #[derive(sqlx::FromRow)]
-struct VersionLigne {
+pub(crate) struct VersionLigne {
     id: Uuid,
     version: i32,
     sorties: String,
@@ -377,19 +407,19 @@ impl Lecture {
     }
 }
 
-fn conflit(m: &'static str) -> EntDbError {
+pub(crate) fn conflit(m: &'static str) -> EntDbError {
     refus(RefusMetier::Conflit, m)
 }
 
-fn invalide(m: &'static str) -> EntDbError {
+pub(crate) fn invalide(m: &'static str) -> EntDbError {
     refus(RefusMetier::Invalide, m)
 }
 
-async fn jour(conn: &mut PgConnection, etab: Uuid) -> Result<NaiveDate, EntDbError> {
+pub(crate) async fn jour(conn: &mut PgConnection, etab: Uuid) -> Result<NaiveDate, EntDbError> {
     sqlx::query_scalar("SELECT ent_aujourdhui_etab($1)").bind(etab).fetch_one(conn).await.map_err(db)
 }
 
-async fn pai_ligne(conn: &mut PgConnection, etab: Uuid, pai_id: Uuid, verrou: bool) -> Result<PaiLigne, EntDbError> {
+pub(crate) async fn pai_ligne(conn: &mut PgConnection, etab: Uuid, pai_id: Uuid, verrou: bool) -> Result<PaiLigne, EntDbError> {
     sqlx::query_as(&format!(
         "SELECT {COLONNES_PAI} FROM ent_san_pai WHERE etablissement_id = $1 AND id = $2{}",
         if verrou { " FOR UPDATE" } else { "" }
@@ -402,7 +432,7 @@ async fn pai_ligne(conn: &mut PgConnection, etab: Uuid, pai_id: Uuid, verrou: bo
     .ok_or_else(introuvable)
 }
 
-async fn versions(conn: &mut PgConnection, etab: Uuid, pai_id: Uuid) -> Result<Vec<VersionLigne>, EntDbError> {
+pub(crate) async fn versions(conn: &mut PgConnection, etab: Uuid, pai_id: Uuid) -> Result<Vec<VersionLigne>, EntDbError> {
     sqlx::query_as(&format!(
         "SELECT {COLONNES_VERSION} FROM ent_san_pai_version WHERE etablissement_id = $1 AND pai_id = $2 ORDER BY version"
     ))
@@ -413,7 +443,7 @@ async fn versions(conn: &mut PgConnection, etab: Uuid, pai_id: Uuid) -> Result<V
     .map_err(db)
 }
 
-async fn consignes_version(conn: &mut PgConnection, etab: Uuid, version_id: Uuid)
+pub(crate) async fn consignes_version(conn: &mut PgConnection, etab: Uuid, version_id: Uuid)
     -> Result<Vec<(String, Vec<String>)>, EntDbError> {
     sqlx::query_as(
         "SELECT code, audiences FROM ent_san_pai_version_consigne
@@ -444,8 +474,9 @@ async fn codes_suspendus(conn: &mut PgConnection, etab: Uuid, version_id: Uuid) 
     .map_err(db)
 }
 
-async fn derniere_ordonnance(conn: &mut PgConnection, etab: Uuid, pai_id: Uuid) -> Result<Option<NaiveDate>, EntDbError> {
-    sqlx::query_scalar("SELECT max(echeance) FROM ent_san_pai_ordonnance WHERE etablissement_id = $1 AND pai_id = $2")
+pub(crate) async fn derniere_ordonnance(conn: &mut PgConnection, etab: Uuid, pai_id: Uuid) -> Result<Option<NaiveDate>, EntDbError> {
+    // Dernière ordonnance ou reconduction provisoire : jusqu'à quand le volet soins est couvert (migration 6414).
+    sqlx::query_scalar("SELECT ent_san_pai_valide_jusqu($1, $2)")
         .bind(etab)
         .bind(pai_id)
         .fetch_one(conn)
@@ -453,7 +484,7 @@ async fn derniere_ordonnance(conn: &mut PgConnection, etab: Uuid, pai_id: Uuid) 
         .map_err(db)
 }
 
-async fn eleve_majeur(conn: &mut PgConnection, etab: Uuid, eleve_id: Uuid, j: NaiveDate) -> Result<bool, EntDbError> {
+pub(crate) async fn eleve_majeur(conn: &mut PgConnection, etab: Uuid, eleve_id: Uuid, j: NaiveDate) -> Result<bool, EntDbError> {
     sqlx::query_scalar("SELECT ent_internat_eleve_majeur($1, $2, $3)")
         .bind(etab)
         .bind(eleve_id)
@@ -463,7 +494,7 @@ async fn eleve_majeur(conn: &mut PgConnection, etab: Uuid, eleve_id: Uuid, j: Na
         .map_err(db)
 }
 
-async fn nom_compte(conn: &mut PgConnection, user: Uuid) -> Result<String, EntDbError> {
+pub(crate) async fn nom_compte(conn: &mut PgConnection, user: Uuid) -> Result<String, EntDbError> {
     let n: Option<Option<String>> = sqlx::query_scalar("SELECT display_name FROM ent_user WHERE id = $1")
         .bind(user)
         .fetch_optional(conn)
@@ -504,7 +535,7 @@ async fn reprendre(conn: &mut PgConnection, etab: Uuid) -> Result<(), EntDbError
     Ok(())
 }
 
-async fn medecin_a_signe(conn: &mut PgConnection, etab: Uuid, version_id: Uuid) -> Result<bool, EntDbError> {
+pub(crate) async fn medecin_a_signe(conn: &mut PgConnection, etab: Uuid, version_id: Uuid) -> Result<bool, EntDbError> {
     sqlx::query_scalar(
         "SELECT EXISTS (SELECT 1 FROM ent_san_pai_signature
                          WHERE etablissement_id = $1 AND version_id = $2 AND partie = 'medecin')",
@@ -525,9 +556,7 @@ pub(crate) async fn soins_suspendus_de(conn: &mut PgConnection, etab: Uuid, elev
                                                     AND v.version = p.version_en_vigueur
                          WHERE p.etablissement_id = $1 AND p.eleve_id = ANY ($2) AND p.etat = 'en_vigueur'
                            AND (p.au IS NULL OR p.au >= $3) AND v.ordonnance_requise
-                           AND NOT EXISTS (SELECT 1 FROM ent_san_pai_ordonnance o
-                                            WHERE o.etablissement_id = p.etablissement_id AND o.pai_id = p.id
-                                              AND o.echeance >= $3))",
+                           AND COALESCE(ent_san_pai_valide_jusqu(p.etablissement_id, p.id), '-infinity'::date) < $3)",
     )
     .bind(etab)
     .bind(eleves)
@@ -537,7 +566,7 @@ pub(crate) async fn soins_suspendus_de(conn: &mut PgConnection, etab: Uuid, elev
     .map_err(db)
 }
 
-async fn evenement(conn: &mut PgConnection, etab: Uuid, type_name: &str, pai_id: Uuid, eleve_id: Uuid,
+pub(crate) async fn evenement(conn: &mut PgConnection, etab: Uuid, type_name: &str, pai_id: Uuid, eleve_id: Uuid,
                    payload: serde_json::Value, acteur: Option<Uuid>) -> Result<(), EntDbError> {
     use crate::outbox::Publier;
     use ent_events::{AggregateKind, MetierEventDraft};
@@ -771,12 +800,12 @@ impl PgEnt {
         } else {
             None
         };
-        let ordonnance_echeance = derniere_ordonnance(conn, etab, pai_id).await?;
+        let couvert_jusqu = derniere_ordonnance(conn, etab, pai_id).await?;
         Ok(PaiVue {
             id: p.id,
             eleve_id: p.eleve_id,
             soins_suspendus: p.etat == "en_vigueur" && p.au.is_none_or(|a| a >= j)
-                && regles::soins_suspendus(ordonnance_requise, ordonnance_echeance, j),
+                && regles::soins_suspendus(ordonnance_requise, couvert_jusqu, j),
             etat: p.etat,
             origine: p.origine,
             version_en_vigueur: p.version_en_vigueur,
@@ -784,9 +813,11 @@ impl PgEnt {
             au: p.au,
             echeance: p.echeance,
             lecture: lecture.code(),
-            ordonnance_echeance,
+            couvert_jusqu,
             versions: vues,
             oppositions,
+            formations: if cercle { Some(renouvellement::formations_vue(conn, etab, pai_id, j).await?) } else { None },
+            reconductions: if cercle { Some(renouvellement::reconductions_vue(conn, etab, pai_id).await?) } else { None },
         })
     }
 
@@ -1336,8 +1367,7 @@ impl PgEnt {
                     COALESCE((SELECT v.ordonnance_requise FROM ent_san_pai_version v
                                WHERE v.etablissement_id = p.etablissement_id AND v.pai_id = p.id
                                  AND v.version = p.version_en_vigueur), false) AS ordonnance_requise,
-                    (SELECT max(o.echeance) FROM ent_san_pai_ordonnance o
-                      WHERE o.etablissement_id = p.etablissement_id AND o.pai_id = p.id) AS ordonnance_echeance,
+                    ent_san_pai_valide_jusqu(p.etablissement_id, p.id) AS couvert_jusqu,
                     (SELECT count(*) FROM ent_san_pai_opposition o
                        JOIN ent_san_pai_version v ON v.etablissement_id = o.etablissement_id AND v.id = o.version_id
                       WHERE o.etablissement_id = p.etablissement_id AND v.pai_id = p.id AND o.decision IS NULL
@@ -1358,7 +1388,7 @@ impl PgEnt {
         tx.commit().await.map_err(db)?;
         for x in &mut l {
             x.soins_suspendus = x.etat == "en_vigueur"
-                && regles::soins_suspendus(x.ordonnance_requise, x.ordonnance_echeance, j);
+                && regles::soins_suspendus(x.ordonnance_requise, x.couvert_jusqu, j);
         }
         self.tracer_acces_sante(etab, acteur, role, None, "pai").await?;
         Ok(l)
@@ -1375,8 +1405,7 @@ impl PgEnt {
         }
         let l: Vec<(Uuid, Uuid, NaiveDate, Option<NaiveDate>)> = sqlx::query_as(
             "SELECT p.id, p.eleve_id, p.du,
-                    (SELECT max(o.echeance) FROM ent_san_pai_ordonnance o
-                      WHERE o.etablissement_id = p.etablissement_id AND o.pai_id = p.id)
+                    ent_san_pai_valide_jusqu(p.etablissement_id, p.id)
                FROM ent_san_pai p
                JOIN ent_san_pai_version v ON v.etablissement_id = p.etablissement_id AND v.pai_id = p.id
                                          AND v.version = p.version_en_vigueur

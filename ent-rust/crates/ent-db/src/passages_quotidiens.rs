@@ -103,6 +103,8 @@ pub struct BilanPassagesQuotidiens {
     pub trousses_a_renouveler: usize,
     /// Volets soins de PAI suspendus (socle 34, lot S3a : ordonnance échue ou absente, une fois par échéance).
     pub pai_soins_suspendus: usize,
+    /// Avis « PAI à renouveler » émis (socle 34, lot S3b : échéance à J-30, une fois par date).
+    pub pai_a_renouveler: usize,
     /// Étapes en échec (journalisées ; l'étape suivante et l'établissement suivant sont traités).
     pub erreurs: usize,
 }
@@ -118,6 +120,7 @@ impl BilanPassagesQuotidiens {
         self.fin_de_periode += autre.fin_de_periode;
         self.trousses_a_renouveler += autre.trousses_a_renouveler;
         self.pai_soins_suspendus += autre.pai_soins_suspendus;
+        self.pai_a_renouveler += autre.pai_a_renouveler;
         self.erreurs += autre.erreurs;
     }
 }
@@ -300,6 +303,14 @@ impl PgEnt {
                     Err(e) => {
                         b.erreurs += 1;
                         tracing::warn!(%etab, erreur = classe_erreur(&e), "passage quotidien : ordonnances de PAI en échec");
+                    }
+                }
+                // Socle 34, lot S3b (SAN-185) : PAI et ordonnances à renouveler.
+                match self.sante_pai_renouvellements_au(etab, j).await {
+                    Ok(n) => b.pai_a_renouveler += n,
+                    Err(e) => {
+                        b.erreurs += 1;
+                        tracing::warn!(%etab, erreur = classe_erreur(&e), "passage quotidien : renouvellements de PAI en échec");
                     }
                 }
             }

@@ -1280,8 +1280,11 @@ pub const REGISTRE: &[ClasseTable] = &[
     // Socle 34, lot S3a (6413) : registre des PAI v2 (métadonnées N-1), versions figées, signatures, oppositions,
     // ordonnances.
     t("ent_san_pai", "sante", Portee::Etablissement).perso().sante().export(),
+    // Socle 34, lot S3b (6414) : adultes formés et reconductions provisoires.
+    t("ent_san_pai_formation", "sante", Portee::Etablissement).perso().sante().export(),
     t("ent_san_pai_opposition", "sante", Portee::Etablissement).perso().sante().export(),
     t("ent_san_pai_ordonnance", "sante", Portee::Etablissement).perso().sante().export(),
+    t("ent_san_pai_reconduction", "sante", Portee::Etablissement).perso().sante().export(),
     t("ent_san_pai_signature", "sante", Portee::Etablissement).perso().sante().export(),
     t("ent_san_pai_version", "sante", Portee::Etablissement).perso().sante().export(),
     t("ent_san_pai_version_consigne", "sante", Portee::Etablissement).perso().sante(),
