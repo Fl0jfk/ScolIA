@@ -487,3 +487,155 @@ async fn s3b_reconduction_renouvellement_formation_rentree_serie() {
     ecrire(naissance).await;
     assert!(t.iter().any(|l| l.id == p.id && l.majeur_a_signer));
 }
+
+/// Socle 34 santé, lot S4 : inaptitudes à l'EPS (SAN-237, SAN-240 à SAN-246 ; R-S21 ; CS-30, CS-31).
+#[tokio::test]
+async fn s4_inaptitudes_eps_non_retroactives_avis_lecteurs_reprise() {
+    use crate::sante_s3::EnregistrerInaptitude;
+    let Some((ent, cast)) = labo().await else { return eprintln!("skip: ENT_DATABASE_URL") };
+    let etab = cast.etablissement_id;
+    let el = cast.eleves.iter().rev().find(|e| e.id != cast.eleve_lea_id && e.id != cast.eleve_tom_id).unwrap().clone();
+    let el2 = cast.eleves.iter().rev().filter(|e| e.id != cast.eleve_lea_id && e.id != cast.eleve_tom_id).nth(1)
+        .unwrap().clone();
+    let (dir, parent) = (cast.direction.user_id, el.parent.user_id);
+    let prof_eps = cast.profs[0].user_id;
+    let (inf, med) = cercle(&ent, &cast).await;
+    let jour = ent.aujourdhui_etablissement(etab).await.unwrap();
+    let pool = ent.pool_verif();
+    let nouv = |eleve_id: Uuid, nature: &str, inc: &[&str], du: NaiveDate, au: NaiveDate| EnregistrerInaptitude {
+        eleve_id, nature: nature.into(), incapacites: inc.iter().map(|c| c.to_string()).collect(), du, au,
+        remise_le: None, remplace_id: None };
+
+    // Une année scolaire qui couvre la période, sans toucher aux autres.
+    let (annee, classe) = (Uuid::new_v4(), Uuid::new_v4());
+    let fin_annee = jour + Duration::days(400);
+    sqlx::query("INSERT INTO ent_annee_scolaire (id, etablissement_id, libelle, date_debut, date_fin, courante)
+                 VALUES ($1, $2, $3, $4, $5, false)")
+        .bind(annee).bind(etab).bind(format!("S4-{annee}")).bind(jour).bind(fin_annee).execute(pool).await.unwrap();
+    sqlx::query("INSERT INTO ent_classe (id, etablissement_id, annee_id, code, libelle) VALUES ($1, $2, $3, $4, 'S4')")
+        .bind(classe).bind(etab).bind(annee).bind(format!("S4-{classe}")).execute(pool).await.unwrap();
+
+    // Refus de forme : nature, incapacités (liste fermée, jamais une maladie), dates, remise.
+    for e in [nouv(el.id, "moyenne", &[], jour, jour + Duration::days(10)),
+              nouv(el.id, "partielle", &[], jour, jour + Duration::days(10)),
+              nouv(el.id, "partielle", &["asthme"], jour, jour + Duration::days(10)),
+              nouv(el.id, "totale", &["course"], jour, jour + Duration::days(10)),
+              nouv(el.id, "totale", &[], jour + Duration::days(10), jour),
+              nouv(el.id, "totale", &[], jour, fin_annee + Duration::days(1)),
+              EnregistrerInaptitude { remise_le: Some(jour + Duration::days(1)), ..nouv(el.id, "totale", &[], jour, jour + Duration::days(10)) },
+              // Remise antidatée : la non-rétroactivité ne se contourne pas.
+              EnregistrerInaptitude { remise_le: Some(jour - Duration::days(60)),
+                                      ..nouv(el.id, "totale", &[], jour - Duration::days(60), jour + Duration::days(10)) }] {
+        assert!(refus(ent.sante_inaptitude_enregistrer_for_actor(etab, inf, INF, e).await));
+    }
+    // Qui saisit : le cercle seulement.
+    for (u, role) in [(dir, "direction"), (cast.cpe.user_id, "cpe"), (prof_eps, "prof"), (parent, "parent")] {
+        assert!(interdit(ent.sante_inaptitude_enregistrer_for_actor(etab, u, role,
+            nouv(el.id, "totale", &[], jour, jour + Duration::days(10))).await));
+    }
+    // CS-30 : certificat d'un an daté d'avant la remise, refusé pour le passé, enregistré à partir de la remise.
+    let r1 = ent.sante_inaptitude_enregistrer_for_actor(etab, inf, INF,
+        nouv(el.id, "partielle", &["natation", "course", "course"], jour - Duration::days(60), jour + Duration::days(40)))
+        .await.unwrap();
+    assert!(r1.periode_passee_ecartee && !r1.avis_demande);
+    let i1 = r1.inaptitude;
+    assert_eq!((i1.du, i1.etat, i1.lecture), (jour, "en_cours", "cercle"));
+    assert_eq!(i1.incapacites, Some(vec!["course".to_string(), "natation".to_string()]));
+    // Entièrement périmé : refusé. Chevauchement : refusé, il se remplace.
+    assert!(refus(ent.sante_inaptitude_enregistrer_for_actor(etab, inf, INF,
+        nouv(el.id, "totale", &[], jour - Duration::days(90), jour - Duration::days(10))).await));
+    assert!(refus(ent.sante_inaptitude_enregistrer_for_actor(etab, inf, INF,
+        nouv(el.id, "totale", &[], jour + Duration::days(10), jour + Duration::days(20))).await));
+
+    // CS-31 : un nouveau certificat de plus de trois mois remplace l'ancien ; l'avis du médecin est demandé.
+    let (e_mod, e_avis) = (evenements(&ent, etab, "sante.inaptitude_modifiee").await,
+                           evenements(&ent, etab, "sante.avis_demande").await);
+    let r2 = ent.sante_inaptitude_enregistrer_for_actor(etab, inf, INF, EnregistrerInaptitude {
+        remplace_id: Some(i1.id), ..nouv(el.id, "totale", &[], jour, jour + Duration::days(130)) }).await.unwrap();
+    assert!(r2.avis_demande && !r2.periode_passee_ecartee);
+    let i2 = r2.inaptitude;
+    assert_eq!(evenements(&ent, etab, "sante.inaptitude_modifiee").await, e_mod + 1);
+    assert_eq!(evenements(&ent, etab, "sante.avis_demande").await, e_avis + 1);
+    assert!(refus(ent.sante_inaptitude_enregistrer_for_actor(etab, inf, INF, EnregistrerInaptitude {
+        remplace_id: Some(i1.id), ..nouv(el.id, "totale", &[], jour + Duration::days(200), jour + Duration::days(210)) }).await),
+        "une inaptitude levée ne se remplace pas");
+
+    // Lecteurs : le cercle lit tout ; la direction nature et dates sans incapacités ; le professeur d'EPS de l'élève ;
+    // personne d'autre.
+    let l = ent.sante_inaptitudes_eleve_for_actor(etab, inf, INF, el.id).await.unwrap();
+    assert_eq!(l.iter().map(|v| v.etat).collect::<Vec<_>>(), vec!["levee", "en_cours"]);
+    assert!(l.iter().all(|v| v.origine.as_deref() == Some("certificat") && v.a_regulariser == Some(false)));
+    let ld = ent.sante_inaptitudes_eleve_for_actor(etab, dir, "direction", el.id).await.unwrap();
+    assert_eq!((ld.len(), ld[0].lecture, ld[0].incapacites.is_none(), ld[0].origine.is_none()), (1, "direction", true, true));
+    assert!(interdit(ent.sante_inaptitudes_eleve_for_actor(etab, prof_eps, "prof", el.id).await),
+            "pas encore professeur d'EPS de cet élève");
+    sqlx::query("INSERT INTO ent_affectation (id, etablissement_id, annee_id, eleve_id, classe_id, date_debut)
+                 VALUES ($1, $2, $3, $4, $5, $6)")
+        .bind(Uuid::new_v4()).bind(etab).bind(annee).bind(el.id).bind(classe).bind(jour).execute(pool).await.unwrap();
+    sqlx::query("INSERT INTO ent_service_enseignement (id, etablissement_id, annee_id, prof_user_id, matiere_libelle, classe_id)
+                 VALUES ($1, $2, $3, $4, 'EPS', $5)")
+        .bind(Uuid::new_v4()).bind(etab).bind(annee).bind(prof_eps).bind(classe).execute(pool).await.unwrap();
+    let lp = ent.sante_inaptitudes_eleve_for_actor(etab, prof_eps, "prof", el.id).await.unwrap();
+    assert_eq!((lp.len(), lp[0].lecture, lp[0].nature.as_str(), lp[0].remise_le, lp[0].avis_demande), (1, "professeur", "totale", None, None));
+    for (u, role) in [(cast.cpe.user_id, "cpe"), (cast.compta.user_id, "compta"), (parent, "parent")] {
+        assert!(interdit(ent.sante_inaptitudes_eleve_for_actor(etab, u, role, el.id).await));
+    }
+    if let Some(autre) = cast.profs.get(1) {
+        assert!(interdit(ent.sante_inaptitudes_eleve_for_actor(etab, autre.user_id, "prof", el.id).await));
+    }
+
+    // Port vers 12, 21, 38 : « dispensé » sans motif ni incapacités ; rien après la fin.
+    let s = ent.sante_inaptitude_statuts_au(etab, &[el.id, el2.id], jour).await.unwrap();
+    assert_eq!(s.iter().map(|x| (x.eleve_id, x.nature.as_str())).collect::<Vec<_>>(), vec![(el.id, "totale")]);
+    assert!(ent.sante_inaptitude_statuts_au(etab, &[el.id], jour + Duration::days(131)).await.unwrap().is_empty());
+
+    // Avis du médecin (R312-3) : file du médecin, une fois.
+    assert!(interdit(ent.sante_inaptitudes_avis_a_donner_for_actor(etab, inf, INF).await));
+    assert!(ent.sante_inaptitudes_avis_a_donner_for_actor(etab, med, INF).await.unwrap().iter().any(|v| v.id == i2.id));
+    assert!(interdit(ent.sante_inaptitude_avis_donner_for_actor(etab, inf, INF, i2.id).await));
+    let a = ent.sante_inaptitude_avis_donner_for_actor(etab, med, INF, i2.id).await.unwrap();
+    assert_eq!(a.avis_donne, Some(true));
+    assert!(refus(ent.sante_inaptitude_avis_donner_for_actor(etab, med, INF, i2.id).await));
+    assert!(ent.sante_inaptitudes_avis_a_donner_for_actor(etab, med, INF).await.unwrap().iter().all(|v| v.id != i2.id));
+
+    // Levée (SAN-245) : datée, une fois ; plus de statut « dispensé ».
+    assert!(interdit(ent.sante_inaptitude_lever_for_actor(etab, dir, "direction", i2.id).await));
+    assert_eq!(ent.sante_inaptitude_lever_for_actor(etab, inf, INF, i2.id).await.unwrap().etat, "levee");
+    assert!(refus(ent.sante_inaptitude_lever_for_actor(etab, inf, INF, i2.id).await));
+    assert!(ent.sante_inaptitude_statuts_au(etab, &[el.id], jour).await.unwrap().is_empty());
+    assert!(ent.sante_inaptitudes_eleve_for_actor(etab, prof_eps, "prof", el.id).await.unwrap().is_empty());
+    // Une inaptitude à venir se lit de la direction dans la liste de l'année, sans incapacités.
+    let futur = ent.sante_inaptitude_enregistrer_for_actor(etab, inf, INF,
+        nouv(el.id, "partielle", &["saut"], jour + Duration::days(5), jour + Duration::days(20))).await.unwrap().inaptitude;
+    assert_eq!(futur.etat, "a_venir");
+    let an = ent.sante_inaptitudes_annee_for_actor(etab, dir, "direction").await.unwrap();
+    let ligne = an.iter().find(|v| v.id == futur.id).expect("liste de l'année");
+    assert_eq!((ligne.lecture, ligne.incapacites.is_none()), ("direction", true));
+    assert!(an.iter().all(|v| v.id != i2.id), "les inaptitudes levées n'y figurent pas");
+    assert!(ent.sante_inaptitudes_annee_for_actor(etab, inf, INF).await.unwrap().iter().any(|v| v.id == futur.id));
+    for (u, role) in [(cast.cpe.user_id, "cpe"), (prof_eps, "prof"), (parent, "parent")] {
+        assert!(interdit(ent.sante_inaptitudes_annee_for_actor(etab, u, role).await));
+    }
+
+    // Reprise d'une dispense « médicale » active de Vie scolaire : inaptitude totale à régulariser, sans commentaire.
+    sqlx::query("INSERT INTO ent_dispense_vs (id, etablissement_id, eleve_id, motif, debut, fin, commentaire, created_by_user_id)
+                 VALUES ($1, $2, $3, 'medical', $4, $5, 'texte en clair', $6)")
+        .bind(Uuid::new_v4()).bind(etab).bind(el2.id).bind(jour - Duration::days(5)).bind(jour + Duration::days(30))
+        .bind(inf).execute(pool).await.unwrap();
+    for _ in 0..2 {
+        let r = ent.sante_inaptitudes_eleve_for_actor(etab, inf, INF, el2.id).await.unwrap();
+        assert_eq!((r.len(), r[0].origine.as_deref(), r[0].a_regulariser, r[0].nature.as_str()),
+                   (1, Some("reprise"), Some(true), "totale"));
+    }
+    let reprise = ent.sante_inaptitudes_eleve_for_actor(etab, inf, INF, el2.id).await.unwrap()[0].id;
+    let rr = ent.sante_inaptitude_enregistrer_for_actor(etab, inf, INF, EnregistrerInaptitude {
+        remplace_id: Some(reprise), ..nouv(el2.id, "partielle", &["course"], jour, jour + Duration::days(60)) }).await.unwrap();
+    assert_eq!(rr.inaptitude.a_regulariser, Some(false));
+
+    // Défense en base : aucune suppression ni réécriture ; seuls la levée et l'avis s'écrivent, une fois.
+    assert!(sqlx::query("DELETE FROM ent_san_inaptitude WHERE id = $1").bind(i2.id).execute(pool).await.is_err());
+    assert!(sqlx::query("UPDATE ent_san_inaptitude SET nature = 'partielle' WHERE id = $1").bind(i2.id).execute(pool).await.is_err());
+    assert!(sqlx::query("UPDATE ent_san_inaptitude SET au = au + 1 WHERE id = $1").bind(futur.id).execute(pool).await.is_err());
+    assert!(sqlx::query("UPDATE ent_san_inaptitude SET levee_le = levee_le + 1 WHERE id = $1").bind(i2.id).execute(pool).await.is_err());
+    assert!(sqlx::query("UPDATE ent_san_inaptitude SET du = du - 5 WHERE id = $1").bind(futur.id).execute(pool).await.is_err());
+}
