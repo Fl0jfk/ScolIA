@@ -1053,9 +1053,20 @@ async fn as4_le_jour_metier_est_celui_de_l_etablissement_pour_l_arret() {
     let courant = crate::assiduite::bornes_mois(jour).0;
     assert!(ent.arreter_mois(etab, courant, None).await.is_err());
     let precedent = crate::assiduite::bornes_mois(courant - Duration::days(1)).0;
+    // Le 1er du mois, les absences que le labo pose la veille tombent dans le mois précédent : l'arrêté reprend
+    // exactement ce que le décompte calcule pour ce mois (vide quand le mois n'a aucune demi-journée comptée).
+    let comptees = ent
+        .calculer_demi_journees(etab, None, precedent, courant - Duration::days(1))
+        .await
+        .unwrap()
+        .into_iter()
+        .filter(|r| r.compte)
+        .count();
     let a = ent.arreter_mois(etab, precedent, None).await.unwrap();
-    assert!(
-        a.arrete_maintenant && a.eleves.is_empty(),
+    assert!(a.arrete_maintenant, "le mois précédent est arrêtable");
+    assert_eq!(
+        a.eleves.is_empty(),
+        comptees == 0,
         "mois sans absence : arrêté vide, 0 demi-journée"
     );
     let a = ent.arreter_mois(etab, precedent, None).await.unwrap();
