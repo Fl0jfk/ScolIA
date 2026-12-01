@@ -207,6 +207,33 @@ async fn charger_vue(conn: &mut PgConnection, etab: Uuid, vid: Uuid, acteur: Uui
     })
 }
 
+/// Diffusion (R-INC5) : resynchronise les aménagements de l'élève sur **toutes** ses versions en vigueur (un PAP et un
+/// PPRE peuvent coexister). Chaque code d'une version en vigueur est actif ; un aménagement saisi à la main du même code
+/// n'est jamais touché ; une ligne diffusée dont aucun dossier ne porte plus le code est retirée.
+pub(crate) async fn diffuser_mesures(conn: &mut PgConnection, etab: Uuid, eleve: Uuid) -> Result<(), EntDbError> {
+    let voulues: Vec<(String, Uuid, Uuid)> = sqlx::query_as(
+        "SELECT DISTINCT ON (m.code) m.code, v.id, v.soumise_par FROM ent_inc_version v
+           JOIN ent_inc_dossier d ON d.etablissement_id = v.etablissement_id AND d.id = v.dossier_id
+           JOIN ent_inc_version_mesure m ON m.etablissement_id = v.etablissement_id AND m.version_id = v.id
+          WHERE v.etablissement_id = $1 AND d.eleve_id = $2 AND v.en_vigueur_du IS NOT NULL AND v.en_vigueur_au IS NULL
+          ORDER BY m.code, v.numero DESC")
+        .bind(etab).bind(eleve).fetch_all(&mut *conn).await.map_err(db)?;
+    for (code, version, auteur) in &voulues {
+        sqlx::query(
+            "INSERT INTO ent_amenagement (id, etablissement_id, eleve_id, code, portee, date_debut, defini_par_user_id, inc_version_id)
+             VALUES ($1, $2, $3, $4, 'les_deux', ent_aujourdhui_etab($2), $5, $6)
+             ON CONFLICT (etablissement_id, eleve_id, code) WHERE actif DO UPDATE SET inc_version_id = EXCLUDED.inc_version_id
+               WHERE ent_amenagement.inc_version_id IS NOT NULL")
+            .bind(Uuid::new_v4()).bind(etab).bind(eleve).bind(code).bind(auteur).bind(version)
+            .execute(&mut *conn).await.map_err(db)?;
+    }
+    let codes: Vec<String> = voulues.into_iter().map(|v| v.0).collect();
+    sqlx::query("UPDATE ent_amenagement SET actif = false, retire_at = now()
+                  WHERE etablissement_id = $1 AND eleve_id = $2 AND actif AND inc_version_id IS NOT NULL AND code <> ALL($3)")
+        .bind(etab).bind(eleve).bind(&codes).execute(conn).await.map_err(db)?;
+    Ok(())
+}
+
 impl PgEnt {
     /// Familles et élève, hors transaction (leurs règles relationnelles ont leur propre lecture) ; `None` pour le personnel.
     async fn in2b_hors_tx(&self, etab: Uuid, acteur: Uuid, role: &str, eleve: Uuid) -> Result<Option<Qui>, EntDbError> {
@@ -495,6 +522,7 @@ impl PgEnt {
                 .bind(etab).bind(dossier).bind(jour).execute(&mut *tx).await.map_err(db)?;
             sqlx::query("UPDATE ent_inc_version SET en_vigueur_du = $3 WHERE etablissement_id = $1 AND id = $2")
                 .bind(etab).bind(version).bind(jour).execute(&mut *tx).await.map_err(db)?;
+            diffuser_mesures(&mut tx, etab, eleve).await?;
             ajouter_etape(&mut tx, etab, dossier, "en_vigueur", acteur).await?;
             evenement(&mut tx, etab, types::EN_VIGUEUR, version, Some(eleve), acteur).await?;
         }

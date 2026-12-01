@@ -505,6 +505,15 @@ impl PgEnt {
                 _ => return Err(invalide()),
             }
         }
+        // IN3a : une mesure diffusée par un dossier PAP/PPRE ne se modifie que par une nouvelle version.
+        let diffusee: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM ent_amenagement WHERE etablissement_id = $1 AND eleve_id = $2 AND code = $3
+                               AND actif AND inc_version_id IS NOT NULL)")
+            .bind(etab).bind(cmd.eleve_id).bind(&cmd.code).fetch_one(&mut *tx).await.map_err(db)?;
+        if diffusee {
+            return Err(crate::sante_s1::refus(crate::service::RefusMetier::Conflit,
+                "Cette mesure vient d'un dossier PAP ou PPRE en vigueur : elle se change par une nouvelle version."));
+        }
         let r: AmenagementRow = sqlx::query_as(
             "INSERT INTO ent_amenagement
                 (id, etablissement_id, eleve_id, dispositif_id, code, portee, date_debut, date_fin,
@@ -560,6 +569,12 @@ impl PgEnt {
         .await
         .map_err(db)?;
         let (eleve_id,) = l.ok_or_else(introuvable)?;
+        let diffusee: bool = sqlx::query_scalar("SELECT inc_version_id IS NOT NULL FROM ent_amenagement WHERE etablissement_id = $1 AND id = $2")
+            .bind(etab).bind(amenagement_id).fetch_one(&mut *tx).await.map_err(db)?;
+        if diffusee {
+            return Err(crate::sante_s1::refus(crate::service::RefusMetier::Conflit,
+                "Cette mesure vient d'un dossier PAP ou PPRE en vigueur : elle se retire par une nouvelle version ou la clôture du dossier."));
+        }
         if !self.peut_gerer_accompagnement(etab, acteur, role, eleve_id).await? {
             return Err(EntDbError::Forbidden);
         }
