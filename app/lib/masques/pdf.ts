@@ -99,6 +99,14 @@ function habillerPage(doc: jsPDF, classe: string, feuille: 0 | 1, nonPlaces: num
     doc.setTextColor(0);
   }
 
+  // Dans la zone découpée, au-dessus des premiers noms : chaque feuille reste identifiable après découpe.
+  doc.setFontSize(10);
+  doc.text(`Classe ${classe} — ${cote} (${feuille + 1}/2)`, PAGE.largeur / 2, DECOUPE.y + 0.32, {
+    align: "center",
+    baseline: "middle",
+    maxWidth: DECOUPE.largeur - 1,
+  });
+
   // Marge basse : témoin d’échelle
   const debut = (PAGE.largeur - 10) / 2;
   const y = DECOUPE.y + DECOUPE.hauteur + 0.55;
@@ -132,13 +140,16 @@ export function genererMasques(classes: Classe[]): { doc: jsPDF; retouches: Reto
       if (indice > 0 || feuille > 0) doc.addPage("a4", "portrait");
       habillerPage(doc, titre, feuille, classe.eleves.length - places.length);
 
-      // Les 24 encoches sont toujours tracées ; celles sans élève restent sans nom.
+      // Encoche attribuée : pointillés, à évider. Encoche libre : trait gris continu, à laisser fermée.
       for (let rang = feuille * PAR_FEUILLE; rang < (feuille + 1) * PAR_FEUILLE; rang++) {
         const { x, y } = positionEncoche(rang);
-        doc.setLineWidth(0.02);
-        doc.rect(x, y, ENCOCHE.largeur, ENCOCHE.hauteur);
-
         const eleve = places[rang];
+        doc.setLineWidth(0.02);
+        doc.setDrawColor(eleve ? 0 : 190);
+        doc.setLineDashPattern(eleve ? [0.2, 0.12] : [], 0);
+        doc.rect(x, y, ENCOCHE.largeur, ENCOCHE.hauteur);
+        doc.setLineDashPattern([], 0);
+        doc.setDrawColor(0);
         if (!eleve) continue;
         const imprime = { nom: texteImprimable(eleve.nom), prenom: texteImprimable(eleve.prenom) };
         const simplifiee = imprime.nom !== eleve.nom || imprime.prenom !== eleve.prenom;

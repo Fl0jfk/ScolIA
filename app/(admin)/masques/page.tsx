@@ -224,11 +224,12 @@ export default function MasquesPage() {
               <strong>10 cm</strong> et la zone en pointillés <strong>18 × 26 cm</strong>. Posez l’essai sur un bac.
             </li>
             <li>
-              Découpez le long des pointillés, puis évidez chaque rectangle au cutter, y compris ceux sans nom.
+              Découpez le contour en pointillés, puis évidez au cutter les rectangles en pointillés (ceux qui ont un
+              nom). Les rectangles gris sans nom restent fermés.
             </li>
             <li>
               Posez les deux feuilles côte à côte sur le bac : « gauche » (1/2) à gauche, « droite » (2/2) à droite.
-              La classe et le côté sont écrits hors de la zone découpée : notez-les au dos avant de couper.
+              La classe et le côté restent écrits en haut de chaque feuille après la découpe.
             </li>
             <li>
               Les noms sont classés par ordre alphabétique, colonne par colonne, de haut en bas. Chaque nom est écrit

@@ -24,9 +24,9 @@ Un bac a 48 encoches. Au-delà, les derniers élèves par ordre alphabétique ne
 
 ## 4. Découper et poser
 
-1. La classe et le côté sont écrits hors de la zone découpée : notez-les au dos.
-2. Découpez le long des pointillés.
-3. Évidez au cutter les 24 rectangles de chaque feuille, même ceux sans nom.
+1. Découpez le contour en pointillés. La classe et le côté restent écrits en haut de chaque feuille.
+2. Évidez au cutter les rectangles **en pointillés** (ceux qui ont un nom).
+3. Laissez fermés les rectangles gris sans nom.
 4. Posez les feuilles côte à côte : **gauche (1/2)** à gauche, **droite (2/2)** à droite.
 
 Les noms sont classés par ordre alphabétique, colonne par colonne, de haut en bas. Chaque nom est écrit au-dessus de son encoche.
