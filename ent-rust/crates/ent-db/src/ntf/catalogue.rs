@@ -189,6 +189,72 @@ pub const TROUSSE_A_RENOUVELER: NatureAvisDecl = NatureAvisDecl {
     brique_u3_autorisee: false,
 };
 
+/// Socle 34, lot S3a (SAN-175) : une version du PAI attend la signature des titulaires (CS-02 : chacun est avisé).
+pub const PAI_A_SIGNER: NatureAvisDecl = NatureAvisDecl {
+    code: "sante.pai_a_signer",
+    version: 1,
+    brique: "sante",
+    categorie: Categorie::Sante,
+    sujet: TypeSujet::Eleve,
+    eleve_destinataire: EleveDest::SiMajeur,
+    droit_requis: DroitRequis::Sante,
+    urgence: Urgence::U0,
+    sensibilite: Sensibilite::C1,
+    plancher: Plancher::InApp,
+    canaux_defaut: &[Canal::InApp],
+    escalade: None,
+    delai_confirmation_min: None,
+    regroupement: Regroupement::Aucun,
+    gabarit: Gabarit {
+        id: "sante.pai_a_signer",
+        titre: "PAI de {prenom} à signer",
+        corps: "Une version du PAI de {prenom}, signée par le médecin le {jour}, attend votre lecture et votre \
+                signature. Tant qu'elle n'est pas en vigueur, la version précédente, s'il y en a une, reste appliquée.",
+        sms: "ScolIA : une information concernant {prenom} vous attend.",
+        variables: &[PRENOM, JOUR],
+    },
+    annulee_par: &[],
+    correction_si_remis: false,
+    conservation_preuve: true,
+    confidentiel_famille: false,
+    texte_libre: TexteLibre::Interdit,
+    actions_emission: &[],
+    brique_u3_autorisee: false,
+};
+
+/// Socle 34, lot S3a (SAN-187, CS-22, R-S22) : ordonnance du PAI échue, volet soins suspendu.
+pub const PAI_ORDONNANCE_ECHUE: NatureAvisDecl = NatureAvisDecl {
+    code: "sante.pai_ordonnance_echue",
+    version: 1,
+    brique: "sante",
+    categorie: Categorie::Sante,
+    sujet: TypeSujet::Eleve,
+    eleve_destinataire: EleveDest::SiMajeur,
+    droit_requis: DroitRequis::Sante,
+    urgence: Urgence::U0,
+    sensibilite: Sensibilite::C1,
+    plancher: Plancher::InApp,
+    canaux_defaut: &[Canal::InApp],
+    escalade: None,
+    delai_confirmation_min: None,
+    regroupement: Regroupement::Aucun,
+    gabarit: Gabarit {
+        id: "sante.pai_ordonnance_echue",
+        titre: "Ordonnance du PAI de {prenom} à renouveler",
+        corps: "L'ordonnance du PAI de {prenom} n'est plus valide depuis le {jour} : les soins prévus sont suspendus et, en \
+                cas de besoin, l'établissement appellera le 15. Merci d'en déposer une nouvelle auprès de l'infirmerie.",
+        sms: "ScolIA : une information concernant {prenom} vous attend.",
+        variables: &[PRENOM, JOUR],
+    },
+    annulee_par: &[],
+    correction_si_remis: false,
+    conservation_preuve: true,
+    confidentiel_famille: false,
+    texte_libre: TexteLibre::Interdit,
+    actions_emission: &[],
+    brique_u3_autorisee: false,
+};
+
 /// Le justificatif d'absence est accepté : information (U0), la première à passer au résumé (budget de bruit).
 pub const ABSENCE_JUSTIFIEE: NatureAvisDecl = NatureAvisDecl {
     code: "vie_scolaire.absence_justifiee",
@@ -641,6 +707,9 @@ pub const NATURES: &[&NatureAvisDecl] = &[
     // Socle 34, lot S2b.
     &RAPPELER_INFIRMERIE,
     &TROUSSE_A_RENOUVELER,
+    // Socle 34, lot S3a.
+    &PAI_A_SIGNER,
+    &PAI_ORDONNANCE_ECHUE,
     &ABSENCE_JUSTIFIEE,
     // Socle 12, lot AS5 (§14.5).
     &ABSENCE_DEMENTI,

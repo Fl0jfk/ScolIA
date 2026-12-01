@@ -101,6 +101,8 @@ pub struct BilanPassagesQuotidiens {
     pub fin_de_periode: usize,
     /// Avis « trousse à renouveler » émis (socle 34, lot S2c : périmée ou à J-30, une fois par date de péremption).
     pub trousses_a_renouveler: usize,
+    /// Volets soins de PAI suspendus (socle 34, lot S3a : ordonnance échue ou absente, une fois par échéance).
+    pub pai_soins_suspendus: usize,
     /// Étapes en échec (journalisées ; l'étape suivante et l'établissement suivant sont traités).
     pub erreurs: usize,
 }
@@ -115,6 +117,7 @@ impl BilanPassagesQuotidiens {
         self.publications_automatiques += autre.publications_automatiques;
         self.fin_de_periode += autre.fin_de_periode;
         self.trousses_a_renouveler += autre.trousses_a_renouveler;
+        self.pai_soins_suspendus += autre.pai_soins_suspendus;
         self.erreurs += autre.erreurs;
     }
 }
@@ -283,13 +286,23 @@ impl PgEnt {
             None => self.aujourdhui_etablissement(etab).await,
         };
         match jour_trousses {
-            Ok(j) => match self.sante_trousses_peremptions_au(etab, j).await {
-                Ok(n) => b.trousses_a_renouveler += n,
-                Err(e) => {
-                    b.erreurs += 1;
-                    tracing::warn!(%etab, erreur = classe_erreur(&e), "passage quotidien : trousses à renouveler en échec");
+            Ok(j) => {
+                match self.sante_trousses_peremptions_au(etab, j).await {
+                    Ok(n) => b.trousses_a_renouveler += n,
+                    Err(e) => {
+                        b.erreurs += 1;
+                        tracing::warn!(%etab, erreur = classe_erreur(&e), "passage quotidien : trousses à renouveler en échec");
+                    }
                 }
-            },
+                // Socle 34, lot S3a (SAN-187, CS-22) : ordonnances de PAI échues, volet soins suspendu.
+                match self.sante_pai_ordonnances_echues_au(etab, j).await {
+                    Ok(n) => b.pai_soins_suspendus += n,
+                    Err(e) => {
+                        b.erreurs += 1;
+                        tracing::warn!(%etab, erreur = classe_erreur(&e), "passage quotidien : ordonnances de PAI en échec");
+                    }
+                }
+            }
             Err(e) => {
                 b.erreurs += 1;
                 tracing::warn!(%etab, erreur = classe_erreur(&e), "passage quotidien : jour de l'établissement illisible");

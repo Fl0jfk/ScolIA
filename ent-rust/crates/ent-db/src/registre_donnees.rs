@@ -1277,6 +1277,14 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_san_niveau", "sante", Portee::Etablissement),
     t("ent_san_niveau_journal", "sante", Portee::Etablissement).perso(),
     // Socle 34, lot S2b (6411) : présentations refusées et remises contrôlées (ajout seul).
+    // Socle 34, lot S3a (6413) : registre des PAI v2 (métadonnées N-1), versions figées, signatures, oppositions,
+    // ordonnances.
+    t("ent_san_pai", "sante", Portee::Etablissement).perso().sante().export(),
+    t("ent_san_pai_opposition", "sante", Portee::Etablissement).perso().sante().export(),
+    t("ent_san_pai_ordonnance", "sante", Portee::Etablissement).perso().sante().export(),
+    t("ent_san_pai_signature", "sante", Portee::Etablissement).perso().sante().export(),
+    t("ent_san_pai_version", "sante", Portee::Etablissement).perso().sante().export(),
+    t("ent_san_pai_version_consigne", "sante", Portee::Etablissement).perso().sante(),
     t("ent_san_presentation_refusee", "sante", Portee::Etablissement).perso().sante().export(),
     // Socle 34, lot S2c (6412) : protocoles génériques (aucun élève), versions figées et validées.
     t("ent_san_protocole", "sante", Portee::Etablissement),
