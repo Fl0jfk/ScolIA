@@ -10,7 +10,7 @@ use crate::sante_s3::{ConsigneDeVersion, CreerPai, EnregistrerOrdonnance, Nouvel
 use chrono::{Duration, NaiveDate};
 use uuid::Uuid;
 
-async fn labo() -> Option<(PgEnt, LaboCast)> {
+pub(super) async fn labo() -> Option<(PgEnt, LaboCast)> {
     let url = crate::url_guard::url_labo_ou_echec()?;
     let (ent, cast) = crate::tests_rls_stricte::labo_selon_mode(&url, |e| {
         e.install_brain_p0();
@@ -19,18 +19,18 @@ async fn labo() -> Option<(PgEnt, LaboCast)> {
     Some((ent, cast))
 }
 
-fn refus<T: std::fmt::Debug>(r: Result<T, EntDbError>) -> bool {
+pub(super) fn refus<T: std::fmt::Debug>(r: Result<T, EntDbError>) -> bool {
     matches!(r, Err(EntDbError::Refus(..)))
 }
 
-fn interdit<T: std::fmt::Debug>(r: Result<T, EntDbError>) -> bool {
+pub(super) fn interdit<T: std::fmt::Debug>(r: Result<T, EntDbError>) -> bool {
     matches!(r, Err(EntDbError::Forbidden))
 }
 
-const INF: &str = "infirmerie";
+pub(super) const INF: &str = "infirmerie";
 
 /// N-1, une infirmière et un médecin au cercle.
-async fn cercle(ent: &PgEnt, cast: &LaboCast) -> (Uuid, Uuid) {
+pub(super) async fn cercle(ent: &PgEnt, cast: &LaboCast) -> (Uuid, Uuid) {
     let etab = cast.etablissement_id;
     ent.sante_niveau_labo(etab, true).await.unwrap();
     let jour = ent.aujourdhui_etablissement(etab).await.unwrap();
@@ -42,11 +42,11 @@ async fn cercle(ent: &PgEnt, cast: &LaboCast) -> (Uuid, Uuid) {
     (inf, med)
 }
 
-fn cv(code: &str, audiences: Vec<A>) -> ConsigneDeVersion {
+pub(super) fn cv(code: &str, audiences: Vec<A>) -> ConsigneDeVersion {
     ConsigneDeVersion { code: code.into(), audiences }
 }
 
-fn signer(v: &PaiVue, version: i32, partie: &str) -> SignerPai {
+pub(super) fn signer(v: &PaiVue, version: i32, partie: &str) -> SignerPai {
     let e = v.versions.iter().find(|x| x.version == version).unwrap().empreinte.clone();
     SignerPai { version, empreinte: e, partie: partie.into(), date_document: None, signataire_nom: None,
                 personne_id: None }
@@ -58,7 +58,7 @@ async fn codes_publies(ent: &PgEnt, etab: Uuid, eleve: Uuid, pai: Uuid) -> Vec<S
         .bind(etab).bind(eleve).bind(pai).fetch_all(ent.pool_verif()).await.unwrap()
 }
 
-async fn evenements(ent: &PgEnt, etab: Uuid, t: &str) -> i64 {
+pub(super) async fn evenements(ent: &PgEnt, etab: Uuid, t: &str) -> i64 {
     sqlx::query_scalar("SELECT count(*) FROM ent_metier_event WHERE etablissement_id = $1 AND type = $2")
         .bind(etab).bind(t).fetch_one(ent.pool_verif()).await.unwrap()
 }

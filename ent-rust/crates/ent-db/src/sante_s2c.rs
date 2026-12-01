@@ -643,7 +643,7 @@ pub(crate) async fn dossiers_de(conn: &mut PgConnection, etab: Uuid, eleve_id: U
     .map_err(db)
 }
 
-async fn jour_etab(conn: &mut PgConnection, etab: Uuid) -> Result<NaiveDate, EntDbError> {
+pub(crate) async fn jour_etab(conn: &mut PgConnection, etab: Uuid) -> Result<NaiveDate, EntDbError> {
     sqlx::query_scalar("SELECT ent_aujourdhui_etab($1)").bind(etab).fetch_one(conn).await.map_err(db)
 }
 
@@ -655,7 +655,7 @@ const COLONNES_CONSIGNE: &str = "c.id, c.eleve_id, c.code,
 /// Consigne en vigueur au jour `$J` (paramètre substitué) : non retirée, dans ses dates, et, tirée d'un PAI, tant que
 /// ce PAI est en vigueur (contre-revue S2c, constat 5 : la fin du PAI éteint ses consignes). S3a : le registre v2
 /// (`ent_san_pai`) fait foi dès qu'il connaît le PAI (la reprise garde l'identifiant) ; sinon l'ancien `ent_pai`.
-fn en_vigueur(j: &str) -> String {
+pub(crate) fn en_vigueur(j: &str) -> String {
     format!("c.retire_le IS NULL AND c.du <= {j} AND (c.au IS NULL OR c.au >= {j})
          AND (c.source <> 'pai' OR {})", pai_en_vigueur("c.etablissement_id", "c.source_ref", j))
 }
@@ -1195,13 +1195,29 @@ impl PgEnt {
     /// Joignables autorisés seulement ; consignes de l'audience du contexte ; trousses ; numéros ; filigrane. Tracée.
     pub async fn sante_fiche_urgence_v2_for_actor(&self, etab: Uuid, acteur: Uuid, role: &str, eleve_id: Uuid,
                                                   contexte: &str) -> Result<FicheUrgenceV2, EntDbError> {
+        self.fiche_urgence_v2(etab, acteur, role, eleve_id, contexte, false).await
+    }
+
+    /// Fiche d'urgence minimale d'un participant de sortie pour son encadrant (S7-min) : l'appelant a déjà prouvé que
+    /// l'acteur encadre la sortie et que l'élève y participe ; le lecteur est limité à l'audience « sorties ».
+    pub(crate) async fn sante_fiche_urgence_sortie(&self, etab: Uuid, acteur: Uuid, role: &str, eleve_id: Uuid)
+        -> Result<FicheUrgenceV2, EntDbError> {
+        self.fiche_urgence_v2(etab, acteur, role, eleve_id, "sortie", true).await
+    }
+
+    async fn fiche_urgence_v2(&self, etab: Uuid, acteur: Uuid, role: &str, eleve_id: Uuid, contexte: &str,
+                              encadrant_de_sortie: bool) -> Result<FicheUrgenceV2, EntDbError> {
         let jour = self.s2c_n1(etab).await?;
         let audience_ctx = regles::audience_du_contexte(contexte)
             .ok_or(refus(RefusMetier::Invalide, "Contexte inconnu : classe, sortie, nuit ou accompagnement."))?;
-        let l = self.s2c_lecteur(etab, acteur, role, Some(eleve_id), jour).await?;
-        let encadrant = !l.cercle && !l.aesh
+        let l = if encadrant_de_sortie {
+            Lecteur { cercle: false, aesh: false, audiences: vec![AudienceConsigne::Sorties] }
+        } else {
+            self.s2c_lecteur(etab, acteur, role, Some(eleve_id), jour).await?
+        };
+        let encadrant = !encadrant_de_sortie && !l.cercle && !l.aesh
             && self.staff_eleve(etab, acteur, role, Action::SanteUrgenceLire, eleve_id).await?;
-        if !(l.cercle || l.aesh || encadrant) {
+        if !(l.cercle || l.aesh || encadrant || encadrant_de_sortie) {
             return Err(EntDbError::Forbidden);
         }
         // Le cercle et l'AESH de l'élève lisent toutes ses consignes ; les autres, l'audience du contexte seulement
@@ -1219,7 +1235,9 @@ impl PgEnt {
         };
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
         self.s2c_eleve_existe(&mut tx, etab, eleve_id).await?;
-        self.exiger_eleve_visible_conn(&mut tx, etab, acteur, role, eleve_id).await?;
+        if !encadrant_de_sortie {
+            self.exiger_eleve_visible_conn(&mut tx, etab, acteur, role, eleve_id).await?;
+        }
         let (nom, prenom, classe, naissance): (String, String, Option<String>, Option<NaiveDate>) = sqlx::query_as(
             "SELECT nom, prenom, classe, date_naissance FROM ent_eleve WHERE etablissement_id = $1 AND id = $2",
         )
@@ -1817,7 +1835,7 @@ impl PgEnt {
 }
 
 #[allow(clippy::too_many_arguments)]
-async fn trousse_journal(conn: &mut PgConnection, etab: Uuid, trousse_id: Uuid, nature: &str, etat: Option<&str>,
+pub(crate) async fn trousse_journal(conn: &mut PgConnection, etab: Uuid, trousse_id: Uuid, nature: &str, etat: Option<&str>,
                          lieu: Option<&str>, peremption: Option<NaiveDate>, par: Uuid) -> Result<(), EntDbError> {
     sqlx::query(
         "INSERT INTO ent_san_trousse_evenement (id, etablissement_id, trousse_id, nature, etat, lieu, peremption, par)
