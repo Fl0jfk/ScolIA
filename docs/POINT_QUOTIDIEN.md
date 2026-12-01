@@ -6,6 +6,31 @@ Légende des étapes d'un socle (D-021) : C = conception Opus, Pe = passe person
 
 ---
 
+## 2026-12-01 (mardi soir, 18 h 45 Paris) — point du jour
+
+Point court (consigne d'économie du quota). Pas de veille de la PR 93 : les verdicts viennent des runs d'ENT relevés ce soir.
+
+**Sur ENT.** ENT = **74981876** (fusion de la PR 211, 17 h 54 Paris), **CI en cours** (run 904). Dix PR versées depuis hier soir, une par une, par fusion GitHub (202 à 211) :
+- **Socle 34 santé** : S2, S2b, S2c, fusion des alertes, S3a, S3b, S4, S7 minimal (PR 202 à 206, 208 à 210) ;
+- **PR 207** (branche de fil, lot non précisé) ;
+- **Socle 35 inclusion** : IN1 (PR 211).
+
+Verdicts d'ENT relevés : le run 885 (`ef817f31`) est **vert**, ce qui lève le doute du run 880 ; **891 rouge** (`3e719fb3`, PR 204) puis **894, 896, 898, 900 et 902 verts**. Le run 891 est donc dépassé. Dernier vert : 902 sur `76fe30f4` (PR 210) ; la tête actuelle est en attente de verdict.
+
+**Prêt mais pas encore sur ENT** : **PR 212** (inclusion IN2a : besoins, dossiers, avis du médecin), ouverte, hors brouillon. Restent aussi ouvertes : 93 (veille) et, d'après la liste, plus les PR 158 et 102 : elles n'y figurent plus, à vérifier.
+
+**En cours** : aucun fil ne code ; le fil « palier suivant de la file » attend ta relecture. Le relevé du quota est en pause (limite d'usage).
+
+**Conçu mais pas codé** : la file écrite sur ent-mc0hoe n'a pas été remise à jour depuis le 26.
+
+**Décisions attendues de Florian** : relire la PR 212 ou laisser le coordinateur la verser après contre-revue.
+
+**À fournir par Florian plus tard** : vers le **5 décembre**, la liste exacte pour ScolIA chez Scaleway (F-08) ; **F-09** comptes Apple et Google Play avant mars 2027 ; exports anonymisés F-01 à F-07 au moment de la reprise.
+
+**Ce qui a coincé** : CI d'ENT rouge une fois (run 891, PR 204), dépassée par les runs suivants ; versements par fusion GitHub (commits de fusion) et non en avance rapide.
+
+---
+
 ## 2026-11-30 (lundi soir, 18 h 45 Paris) — point du jour
 
 Point court (consigne d'économie du quota : 29 % de la semaine consommés à 16 % de la semaine). La veille de la PR 93 est arrêtée depuis midi ; les fils qui versent suivent eux-mêmes la CI d'ENT.
