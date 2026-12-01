@@ -9,6 +9,7 @@ import {
   type StageConvention,
   type StageSignature,
 } from "@/app/lib/stage-types";
+import { describeCompanyDetailsChanges } from "@/app/lib/stage-company-details";
 import { tenantAbsolutePath } from "@/app/lib/tenant-context";
 import { loadAppConfig } from "@/app/lib/app-config";
 
@@ -150,6 +151,51 @@ export async function notifyStageScheduleChangeRequested(convention: StageConven
       from: `"Stages ${school}" <${m.smtp.user}>`,
       to,
       subject: `[Stages] Avenant dates/horaires — ${studentLabel(convention)}`,
+      text,
+    });
+  }
+  return { sent: true, recipients };
+}
+
+/** Alerte secrétariat : l'entreprise demande une correction de ses informations. */
+export async function notifyStageCompanyChangeRequested(convention: StageConvention) {
+  const m = await mailer(convention);
+  if (!m) return { sent: false, reason: "smtp" as const };
+
+  const req = convention.companyChangeRequest;
+  if (!req) return { sent: false, reason: "no_request" as const };
+  const recipients = await resolveStagesAdminEmails(
+    convention.student.level,
+    convention.student.className,
+  );
+  if (!recipients.length) return { sent: false, reason: "no_recipients" as const };
+
+  const bundle = await loadAppConfig();
+  const school = bundle.identity.shortName || bundle.identity.name;
+  const text = [
+    "Bonjour,",
+    "",
+    "L'entreprise demande une correction de ses informations sur une convention de stage.",
+    "",
+    `Élève : ${studentLabel(convention)} (${convention.student.className})`,
+    `Demandé par : ${req.requestedByLabel}`,
+    `Correction : ${describeCompanyDetailsChanges(req.previous, req.requested)}`,
+    req.note ? `Motif : ${req.note}` : null,
+    "",
+    "Les signatures sont suspendues jusqu'à votre décision. Si vous validez, elles repartent toutes à zéro.",
+    "Connectez-vous à l'intranet → module Stages & conventions pour traiter la demande.",
+    "",
+    "Cordialement,",
+    school,
+  ]
+    .filter((line) => line !== null)
+    .join("\n");
+
+  for (const to of recipients) {
+    await m.transporter.sendMail({
+      from: `"Stages ${school}" <${m.smtp.user}>`,
+      to,
+      subject: `[Stages] Correction entreprise à valider — ${studentLabel(convention)}`,
       text,
     });
   }
@@ -409,6 +455,7 @@ function uniqueContactEmails(...lists: Array<string | undefined | null>): string
 async function notifyStageSignatureRequest(
   convention: StageConvention,
   signature: StageSignature,
+  options?: { notice?: string },
 ): Promise<{ sent: boolean; reason?: string; error?: string }> {
   const m = await mailer(convention);
   if (!m) return { sent: false, reason: "smtp" };
@@ -429,6 +476,8 @@ async function notifyStageSignatureRequest(
   const text = [
     `Bonjour ${signerName},`,
     "",
+    options?.notice || null,
+    options?.notice ? "" : null,
     `La convention de stage de ${studentLabel(convention)} (classe ${convention.student.className}) a bien été validée par l'administration.`,
     `Votre signature est requise en tant que ${roleLabel}.`,
     period ? `Période du stage : ${period}.` : null,
@@ -442,7 +491,7 @@ async function notifyStageSignatureRequest(
     "Cordialement,",
     school,
   ]
-    .filter(Boolean)
+    .filter((line) => line !== null)
     .join("\n");
 
   try {
@@ -709,11 +758,14 @@ export async function notifyParentTutorEmailFailed(
     : { sent: false as const, reason: "smtp_error" as const };
 }
 
-export async function notifyAllStageSignatureRequests(convention: StageConvention) {
+export async function notifyAllStageSignatureRequests(
+  convention: StageConvention,
+  options?: { notice?: string },
+) {
   const results: Array<{ role: string; sent: boolean; reason?: string; error?: string }> = [];
   for (const sig of convention.signatures) {
     if (sig.status !== "en_attente") continue;
-    const r = await notifyStageSignatureRequest(convention, sig);
+    const r = await notifyStageSignatureRequest(convention, sig, options);
     results.push({
       role: sig.role,
       sent: r.sent,

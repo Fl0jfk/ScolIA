@@ -37,6 +37,8 @@ export type StagesHubBoardCard = {
   depositKind?: string | null;
   tutorEmailChangePending?: boolean;
   scheduleChangePending?: boolean;
+  /** Correction entreprise à valider (se traite dans la fiche, pas en validation rapide). */
+  companyChangePending?: boolean;
   /** Dates du stage (ISO). */
   periodStart?: string | null;
   periodEnd?: string | null;

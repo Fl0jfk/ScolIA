@@ -8,7 +8,12 @@ import StageOtpCodeInput from "@/app/components/stages/StageOtpCodeInput";
 import StageScheduleEditor from "@/app/components/stages/StageScheduleEditor";
 import StageOutOfPeriodAlert from "@/app/components/stages/StageOutOfPeriodAlert";
 import StageDiscussionChat from "@/app/components/stages/StageDiscussionChat";
-import type { StageDiscussionMessage, StageSchedule } from "@/app/lib/stage-types";
+import StageCompanyDetailsForm from "@/app/components/stages/StageCompanyDetailsForm";
+import type {
+  StageCompanyDetails,
+  StageDiscussionMessage,
+  StageSchedule,
+} from "@/app/lib/stage-types";
 import type { StagePeriodAlignment } from "@/app/lib/stage-period-alignment";
 import { STAGE_CANCELLED_PUBLIC_MESSAGE } from "@/app/lib/stage-types";
 
@@ -59,6 +64,10 @@ type SignView = {
   needsDrawnSignature: boolean;
   hasStoredReferentSignature: boolean;
   canRequestScheduleChange?: boolean;
+  canRequestCompanyChange?: boolean;
+  /** Présent uniquement pour le tuteur et le RH. */
+  companyDetails?: StageCompanyDetails | null;
+  companyChangeRequest?: { requestedByLabel: string; summary: string } | null;
   canDiscuss?: boolean;
   discussionMessages?: StageDiscussionMessage[];
   periodAlignment?: StagePeriodAlignment | null;
@@ -185,6 +194,7 @@ export default function StagePublicSignerClient() {
   const [codeSent, setCodeSent] = useState(false);
   const [codeHint, setCodeHint] = useState<string | null>(null);
   const [editSchedule, setEditSchedule] = useState(false);
+  const [editCompany, setEditCompany] = useState(false);
   const [draftSchedule, setDraftSchedule] = useState<StageSchedule | null>(null);
   const [scheduleNote, setScheduleNote] = useState("");
   const [scheduleMsg, setScheduleMsg] = useState<string | null>(null);
@@ -249,6 +259,34 @@ export default function StagePublicSignerClient() {
           "Demande envoyée à l'établissement. Les signatures sont suspendues jusqu'à validation.",
       );
       setEditSchedule(false);
+      await load(token);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : "Erreur");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submitCompanyChange(details: StageCompanyDetails, note: string) {
+    if (!token) return;
+    setBusy(true);
+    setError(null);
+    setScheduleMsg(null);
+    try {
+      const res = await fetch("/api/stages/public/sign", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "request_company_change",
+          token,
+          details,
+          note: note.trim() || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error || "Envoi impossible");
+      setScheduleMsg(data.message || "Correction envoyée à l'établissement.");
+      setEditCompany(false);
       await load(token);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Erreur");
@@ -556,6 +594,57 @@ export default function StagePublicSignerClient() {
           </div>
         )}
 
+        {view.companyChangeRequest && (
+          <div className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-4 space-y-2">
+            <p className="text-sm font-bold text-amber-950">Correction de l&apos;entreprise en attente</p>
+            <p className="text-xs text-amber-900 leading-relaxed">
+              {view.companyChangeRequest.requestedByLabel} : {view.companyChangeRequest.summary}
+            </p>
+            <p className="text-xs text-amber-900 leading-relaxed">
+              Si l&apos;établissement valide, tous les signataires recevront un nouveau lien pour
+              signer la convention corrigée.
+            </p>
+          </div>
+        )}
+
+        {view.canRequestCompanyChange && view.companyDetails && (
+          <div className="mt-4 rounded-xl border border-stone-200 bg-stone-50 p-4 space-y-2">
+            <p className="text-sm font-bold text-[#1F3D2B]">Une erreur sur l&apos;entreprise ?</p>
+            <p className="text-xs text-stone-600 leading-relaxed">
+              Raison sociale, adresse, SIRET ou activité : proposez la correction. L&apos;établissement
+              la validera ; toutes les signatures repartiront alors à zéro.
+            </p>
+            {editCompany ? (
+              <>
+                <StageCompanyDetailsForm
+                  initial={view.companyDetails}
+                  busy={busy}
+                  withNote
+                  submitLabel="Envoyer la correction"
+                  onCancel={() => {
+                    setEditCompany(false);
+                    setError(null);
+                  }}
+                  onSubmit={submitCompanyChange}
+                />
+                {error && <p className="text-sm text-rose-700">{error}</p>}
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setEditCompany(true);
+                  setError(null);
+                  setScheduleMsg(null);
+                }}
+                className="rounded-lg border border-amber-500 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900"
+              >
+                Corriger les informations de l&apos;entreprise
+              </button>
+            )}
+          </div>
+        )}
+
         {canEditSchedule && !editSchedule && (
           <div className="mt-4 rounded-xl border border-stone-200 bg-stone-50 p-4 space-y-2">
             <p className="text-sm font-bold text-[#1F3D2B]">Demander un avenant ?</p>
@@ -649,7 +738,7 @@ export default function StagePublicSignerClient() {
 
         {signingSuspended ? (
           <p className="mt-6 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
-            Signature temporairement suspendue : une demande d&apos;avenant attend la validation de
+            Signature temporairement suspendue : une demande de modification attend la validation de
             l&apos;établissement. Vous pouvez échanger dans le fil de discussion ci-dessus.
           </p>
         ) : done ? (

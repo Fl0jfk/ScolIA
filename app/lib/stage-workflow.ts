@@ -19,6 +19,12 @@ import {
   syncElectronicSignaturesOntoConventionPdf,
   roleStampsPdf,
 } from "@/app/lib/stage-pdf-sign";
+import {
+  canRequestCompanyDetailsChange,
+  describeCompanyDetailsChanges,
+  parseCompanyDetails,
+  pickCompanyDetails,
+} from "@/app/lib/stage-company-details";
 import { generateStageSecureCode, normalizeSignEmail } from "@/app/lib/stage-secure-code";
 import {
   saveExternalSignaturePng,
@@ -44,6 +50,7 @@ import {
   STAGE_DISCUSSION_LINK_ROLES,
   stageCompanyWantsRhSigner,
   stageUid,
+  type StageCompanyDetails,
   type StageConvention,
   type StageDiscussionMessage,
   type StageInternshipKind,
@@ -60,6 +67,7 @@ import {
   notifyStageAdminRefused,
   notifyStageAdminRejected,
   notifyStageAmendmentProposed,
+  notifyStageCompanyChangeRequested,
   notifyStageDiscussionMessage,
   notifyStageFullySigned,
   notifyStagePreconventionSubmitted,
@@ -594,6 +602,9 @@ export async function updateTutorEmailAndResend(params: {
   return { ok: true, convention: next };
 }
 
+const COMPANY_CHANGE_PENDING_ERROR =
+  "Une correction des informations de l'entreprise attend la validation de l'établissement. La signature est suspendue jusqu'à décision.";
+
 const COMPANY_CONTACTS_EDITABLE_STATUSES = [
   "signatures_pending",
   "signed",
@@ -695,6 +706,210 @@ export async function updateConventionCompanySiret(params: {
   }
   await saveStageConvention(next);
   return { ok: true, convention: next };
+}
+
+type CompanyDetailsResult =
+  | { ok: true; convention: StageConvention; message: string }
+  | { ok: false; error: string };
+
+/**
+ * La convention peut-elle être refaite avec de nouvelles informations entreprise ?
+ * Renvoie le motif de blocage, ou null.
+ */
+function companyDetailsEditBlocker(convention: StageConvention): string | null {
+  if (isStageConventionCancelled(convention)) return "Ce stage a été supprimé.";
+  if (convention.status === "admin_review") return null;
+  if (convention.status !== "signatures_pending" && convention.status !== "signed") {
+    return "Modification possible uniquement en validation, pendant les signatures ou après signature.";
+  }
+  // Après validation, on ne sait refaire que le document généré par ScolIA.
+  if (!convention.history.some((h) => h.action === "ADMIN_VALIDE")) {
+    return "Cette convention est un document déposé : ScolIA ne peut pas le réécrire. Il faut déposer une nouvelle version.";
+  }
+  return null;
+}
+
+/**
+ * Applique la correction : si les signatures étaient lancées, elles repartent toutes
+ * à zéro, le PDF est refait (l'ancien est copié à côté) et chacun est relancé.
+ */
+async function applyCompanyDetails(
+  convention: StageConvention,
+  details: StageCompanyDetails,
+  byName: string,
+  note?: string,
+): Promise<CompanyDetailsResult> {
+  const previous = pickCompanyDetails(convention.company);
+  let next: StageConvention = {
+    ...convention,
+    company: { ...convention.company, ...details },
+    companyChangeRequest: undefined,
+    updatedAt: new Date().toISOString(),
+  };
+  next = pushHistory(
+    next,
+    byName,
+    "ENTREPRISE_MODIFIEE",
+    [describeCompanyDetailsChanges(previous, details), note?.trim()].filter(Boolean).join(" · "),
+  );
+
+  const needsResign =
+    convention.status === "signatures_pending" || convention.status === "signed";
+  if (!needsResign) {
+    if (isScoliaGeneratedConventionPdf(next)) next = await generateAndStoreConventionPdf(next);
+    await saveStageConvention(next);
+    return { ok: true, convention: next, message: "Informations de l'entreprise mises à jour." };
+  }
+
+  const hadSignature = convention.signatures.some((s) => s.status === "signe");
+  if (hadSignature) {
+    const backupKey = await backupConventionPdf(convention, "avant-modification");
+    if (backupKey) {
+      next = pushHistory(next, "Système", "PDF_ARCHIVE_AVANT_MODIFICATION", backupKey);
+    }
+  }
+  next = await resetAllSignaturesForResign(next);
+  next = pushHistory(
+    next,
+    "Système",
+    "SIGNATURES_REINITIALISEES",
+    "Informations entreprise modifiées — tous les signataires doivent re-signer.",
+  );
+  // Un scan papier adopté contient les anciennes informations : on repart du PDF ScolIA.
+  next = await generateAndStoreConventionPdf(next);
+  await saveStageConvention(next);
+
+  const mails = await notifyAllStageSignatureRequests(next, {
+    notice:
+      "Les informations de l'entreprise ont été corrigées sur la convention. Les signatures précédentes sont annulées et les anciens liens ne fonctionnent plus : merci de signer cette nouvelle version.",
+  });
+  const failed = mails.total - mails.sentCount;
+  return {
+    ok: true,
+    convention: next,
+    message: [
+      "Informations mises à jour. Toutes les signatures repartent à zéro.",
+      `${mails.sentCount} demande(s) de signature envoyée(s).`,
+      failed > 0 ? `Attention : ${failed} envoi(s) en échec.` : "",
+    ]
+      .filter(Boolean)
+      .join(" "),
+  };
+}
+
+/** Admin / direction : correction immédiate des informations de l'entreprise. */
+export async function updateConventionCompanyDetails(params: {
+  convention: StageConvention;
+  details: unknown;
+  byName: string;
+}): Promise<CompanyDetailsResult> {
+  const { convention } = params;
+  const blocker = companyDetailsEditBlocker(convention);
+  if (blocker) return { ok: false, error: blocker };
+  if (convention.companyChangeRequest) {
+    return {
+      ok: false,
+      error: "Une correction demandée par l'entreprise attend votre décision : traitez-la d'abord.",
+    };
+  }
+  if (convention.scheduleChangeRequest) {
+    return { ok: false, error: "Une demande d'avenant est en attente : traitez-la d'abord." };
+  }
+  const parsed = parseCompanyDetails(params.details, convention.company);
+  if (!parsed.ok) return parsed;
+  return applyCompanyDetails(convention, parsed.details, params.byName);
+}
+
+/** Tuteur / RH : demande de correction via le lien de signature (sans application immédiate). */
+export async function requestCompanyDetailsChange(params: {
+  token: string;
+  details: unknown;
+  note?: string;
+}): Promise<{ ok: true; convention: StageConvention } | { ok: false; error: string }> {
+  const ref = await getSignTokenRef(params.token);
+  if (!ref) return { ok: false, error: "Lien invalide." };
+  const convention = await getStageConvention(ref.conventionId);
+  if (!convention) return { ok: false, error: "Convention introuvable." };
+  const signature = convention.signatures.find((s) => s.id === ref.signatureId);
+  if (!signature || signature.signToken !== params.token) {
+    return { ok: false, error: "Signature introuvable." };
+  }
+  if (!canRequestCompanyDetailsChange(convention, signature.role)) {
+    return {
+      ok: false,
+      error: "Seuls le tuteur et le RH peuvent corriger l'entreprise, pendant ou après les signatures.",
+    };
+  }
+  const blocker = companyDetailsEditBlocker(convention);
+  if (blocker) return { ok: false, error: blocker };
+  if (convention.companyChangeRequest || convention.scheduleChangeRequest) {
+    return { ok: false, error: "Une demande est déjà en attente de validation par l'établissement." };
+  }
+  const parsed = parseCompanyDetails(params.details, convention.company);
+  if (!parsed.ok) return parsed;
+
+  const now = new Date().toISOString();
+  const byLabel = signature.label || STAGE_SIGNER_ROLE_LABELS[signature.role];
+  const previous = pickCompanyDetails(convention.company);
+  let next: StageConvention = {
+    ...convention,
+    companyChangeRequest: {
+      requested: parsed.details,
+      previous,
+      requestedAt: now,
+      requestedByRole: signature.role,
+      requestedByLabel: byLabel,
+      note: params.note?.trim().slice(0, 1000) || undefined,
+    },
+    updatedAt: now,
+  };
+  next = pushHistory(
+    next,
+    byLabel,
+    "ENTREPRISE_MODIF_DEMANDEE",
+    describeCompanyDetailsChanges(previous, parsed.details),
+  );
+  await saveStageConvention(next);
+  void notifyStageCompanyChangeRequested(next).catch((e) =>
+    console.error("[stages] notify company change request:", e),
+  );
+  return { ok: true, convention: next };
+}
+
+/** Validation / refus administratif d'une correction demandée par l'entreprise. */
+export async function reviewCompanyDetailsChange(params: {
+  convention: StageConvention;
+  approved: boolean;
+  byName: string;
+  note?: string;
+}): Promise<CompanyDetailsResult> {
+  const { convention } = params;
+  const req = convention.companyChangeRequest;
+  if (!req?.requested) return { ok: false, error: "Aucune correction en attente." };
+
+  if (!params.approved) {
+    let next: StageConvention = {
+      ...convention,
+      companyChangeRequest: undefined,
+      updatedAt: new Date().toISOString(),
+    };
+    next = pushHistory(next, params.byName, "ENTREPRISE_MODIF_REFUSEE", params.note?.trim());
+    await saveStageConvention(next);
+    const requester = next.signatures.find(
+      (s) => s.role === req.requestedByRole && s.status === "en_attente",
+    );
+    if (requester) {
+      void notifyStageSignatureRequest(next, requester, {
+        notice:
+          "Votre demande de correction des informations de l'entreprise n'a pas été retenue par l'établissement. La convention reste inchangée.",
+      }).catch((e) => console.error("[stages] notify company change refused:", e));
+    }
+    return { ok: true, convention: next, message: "Correction refusée : la convention est inchangée." };
+  }
+
+  const blocker = companyDetailsEditBlocker(convention);
+  if (blocker) return { ok: false, error: blocker };
+  return applyCompanyDetails(convention, req.requested, params.byName, params.note);
 }
 
 /**
@@ -1094,6 +1309,9 @@ export async function requestScheduleChange(params: {
       error:
         "Vous ne pouvez pas demander un avenant pour cette convention (rôle ou statut non autorisé).",
     };
+  }
+  if (convention.companyChangeRequest) {
+    return { ok: false, error: COMPANY_CHANGE_PENDING_ERROR };
   }
   if (convention.scheduleChangeRequest) {
     return {
@@ -1579,6 +1797,9 @@ export async function applyConventionSignature(params: {
 
   const sig = convention.signatures.find((s) => s.id === ref.signatureId);
   if (!sig) return { ok: false, error: "Signature introuvable." };
+  if (convention.companyChangeRequest) {
+    return { ok: false, error: COMPANY_CHANGE_PENDING_ERROR };
+  }
   if (convention.scheduleChangeRequest) {
     return {
       ok: false,
@@ -1786,6 +2007,9 @@ export async function requestSignConfirmCode(
 
   const sig = convention.signatures.find((s) => s.id === ref.signatureId);
   if (!sig) return { ok: false, error: "Signature introuvable." };
+  if (convention.companyChangeRequest) {
+    return { ok: false, error: COMPANY_CHANGE_PENDING_ERROR };
+  }
   if (convention.scheduleChangeRequest) {
     return {
       ok: false,
@@ -3072,6 +3296,7 @@ export async function cancelStageConvention(params: {
     status: "cancelled",
     signatures: neutralizeSignaturesForCancel(convention.signatures),
     scheduleChangeRequest: undefined,
+    companyChangeRequest: undefined,
     tutorEmailChangeRequest: undefined,
     updatedAt: now,
   };
@@ -3126,6 +3351,7 @@ export async function refuseStageConvention(params: {
     status: "cancelled",
     signatures: neutralizeSignaturesForCancel(convention.signatures),
     scheduleChangeRequest: undefined,
+    companyChangeRequest: undefined,
     tutorEmailChangeRequest: undefined,
     updatedAt: now,
     adminReview: {
@@ -3276,6 +3502,7 @@ export function normalizeConventionInput(raw: unknown, base?: StageConvention): 
     })(),
     tutorEmailChangeRequest: base?.tutorEmailChangeRequest,
     scheduleChangeRequest: base?.scheduleChangeRequest,
+    companyChangeRequest: base?.companyChangeRequest,
     discussion: base?.discussion,
     adminReview: base?.adminReview,
     signatures: base?.signatures ?? [],

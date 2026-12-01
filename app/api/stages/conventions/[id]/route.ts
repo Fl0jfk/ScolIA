@@ -19,6 +19,8 @@ import {
   reviewTutorEmailChangeRequest,
   submitPreconvention,
   updateCompanyContactsAfterValidation,
+  updateConventionCompanyDetails,
+  reviewCompanyDetailsChange,
   updateConventionCompanySiret,
 } from "@/app/lib/stage-workflow";
 import { getStageConvention, saveStageConvention } from "@/app/lib/stage-storage";
@@ -402,6 +404,39 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
       });
       if (!result.ok) return NextResponse.json({ error: result.error }, { status: 400 });
       return NextResponse.json({ success: true, convention: result.convention });
+    }
+
+    if (action === "update_company_details" || action === "review_company_change") {
+      if (!canReviewPreconvention(roles)) {
+        return NextResponse.json({ error: "Réservé à l'administratif / direction." }, { status: 403 });
+      }
+      const result =
+        action === "update_company_details"
+          ? await updateConventionCompanyDetails({
+              convention,
+              details: body.details,
+              byName: displayName(user),
+            })
+          : await reviewCompanyDetailsChange({
+              convention,
+              approved: body.approved === true,
+              note: String(body.note ?? "").slice(0, 1000),
+              byName: displayName(user),
+            });
+      if (!result.ok) return NextResponse.json({ error: result.error }, { status: 400 });
+      return NextResponse.json({
+        success: true,
+        convention: result.convention,
+        message: result.message,
+        signLinks: result.convention.signatures
+          .filter((s) => s.signToken && s.status === "en_attente")
+          .map((s) => ({
+            role: s.role,
+            label: s.label,
+            email: s.signEmail,
+            link: `/stages/signer?token=${encodeURIComponent(s.signToken!)}`,
+          })),
+      });
     }
 
     if (action === "update_company_contacts") {

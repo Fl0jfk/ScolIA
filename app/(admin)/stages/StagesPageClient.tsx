@@ -740,6 +740,52 @@ function StagesContent() {
     }
   }
 
+  async function patchCompanyDetails(payload: Record<string, unknown>) {
+    if (!detail) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/stages/conventions/${detail.convention.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = (await res.json()) as {
+        error?: string;
+        message?: string;
+        convention?: typeof detail.convention;
+        signLinks?: StageConventionDetailData["signLinks"];
+      };
+      if (!res.ok || !data.convention) throw new Error(data?.error || "Erreur");
+      setDetail({
+        ...detail,
+        convention: data.convention,
+        signLinks: data.signLinks ?? detail.signLinks,
+      });
+      setMsg(data.message || "Informations de l'entreprise mises à jour.");
+      await load();
+      setClasseRefreshToken((n) => n + 1);
+    } catch (e: unknown) {
+      const message = e instanceof Error ? e.message : "Erreur";
+      setError(message);
+      throw e instanceof Error ? e : new Error(message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function reviewCompanyChange(approved: boolean) {
+    if (
+      approved &&
+      !window.confirm(
+        "Appliquer cette correction ? Toutes les signatures repartent à zéro et chaque signataire devra re-signer.",
+      )
+    ) {
+      return;
+    }
+    void patchCompanyDetails({ action: "review_company_change", approved }).catch(() => undefined);
+  }
+
   async function reviewScheduleChange(approved: boolean) {
     if (!detail) return;
     if (
@@ -1202,6 +1248,12 @@ function StagesContent() {
                     ? (contacts) => updateCompanyContacts(contacts)
                     : undefined
                 }
+                onUpdateCompanyDetails={
+                  permissions?.canReviewPreconvention
+                    ? (details) => patchCompanyDetails({ action: "update_company_details", details })
+                    : undefined
+                }
+                onReviewCompanyChange={reviewCompanyChange}
                 onUpdateCompanySiret={
                   permissions?.canReviewPreconvention ? updateCompanySiret : undefined
                 }

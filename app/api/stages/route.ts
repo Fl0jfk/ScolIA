@@ -92,8 +92,10 @@ function depositKindForConvention(c: {
   status: string;
   tutorEmailChangeRequest?: unknown;
   scheduleChangeRequest?: unknown;
+  companyChangeRequest?: unknown;
 }): string {
   if (c.scheduleChangeRequest) return "Avenant";
+  if (c.companyChangeRequest) return "Correction entreprise";
   if (c.tutorEmailChangeRequest) return "E-mail tuteur";
   if (c.status === "convention_deposited") return "Convention";
   return "Stage";
@@ -241,7 +243,8 @@ export async function GET() {
         c.status === "preconvention_submitted" ||
         c.status === "convention_deposited" ||
         Boolean(c.tutorEmailChangeRequest) ||
-        Boolean(c.scheduleChangeRequest),
+        Boolean(c.scheduleChangeRequest) ||
+        Boolean(c.companyChangeRequest),
     );
     // Toutes les signatures en cours, les plus récentes d'abord (plus de coupure à 30 :
     // un dossier pouvait disparaître de l'accueil sans aucun signal).
@@ -353,6 +356,7 @@ export async function GET() {
         depositKind: depositKindForConvention(c),
         tutorEmailChangePending: Boolean(c.tutorEmailChangeRequest),
         scheduleChangePending: Boolean(c.scheduleChangeRequest),
+        companyChangePending: Boolean(c.companyChangeRequest),
         periodStart,
         periodEnd,
         periodLabel,

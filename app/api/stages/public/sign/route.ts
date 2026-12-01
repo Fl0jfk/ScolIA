@@ -5,11 +5,17 @@ import {
   canRequestScheduleChange,
   isStageConventionCancelled,
   postStageDiscussionMessageViaToken,
+  requestCompanyDetailsChange,
   requestScheduleChange,
   requestSignConfirmCode,
   resolveSignTokenBySecureCode,
   STAGE_CANCELLED_PUBLIC_MESSAGE,
 } from "@/app/lib/stage-workflow";
+import {
+  canRequestCompanyDetailsChange,
+  describeCompanyDetailsChanges,
+  pickCompanyDetails,
+} from "@/app/lib/stage-company-details";
 import { roleStampsPdf } from "@/app/lib/stage-pdf-sign";
 import { loadReferentSignatureBytes } from "@/app/lib/stage-signature-store";
 import { getSignTokenRef, getStageConvention } from "@/app/lib/stage-storage";
@@ -125,8 +131,17 @@ export async function GET(req: Request) {
 
     const scheduleDays = mapScheduleDays(convention);
     const scheduleChangePending = Boolean(convention.scheduleChangeRequest);
+    const companyChange = convention.companyChangeRequest;
     const canRequestSchedule =
-      canRequestScheduleChange(convention, signature.role) && !scheduleChangePending;
+      canRequestScheduleChange(convention, signature.role) &&
+      !scheduleChangePending &&
+      !companyChange;
+    const isCompanySigner =
+      signature.role === "tuteur_entreprise" || signature.role === "rh_entreprise";
+    const canRequestCompanyChange =
+      canRequestCompanyDetailsChange(convention, signature.role) &&
+      !scheduleChangePending &&
+      !companyChange;
     const canDiscuss = canAccessStageDiscussionViaLink(signature.role);
     const constraints = await getStageConstraintsPublicContext({
       level: convention.student.level,
@@ -217,6 +232,14 @@ export async function GET(req: Request) {
       needsDrawnSignature,
       hasStoredReferentSignature,
       canRequestScheduleChange: canRequestSchedule,
+      canRequestCompanyChange,
+      companyDetails: isCompanySigner ? pickCompanyDetails(convention.company) : null,
+      companyChangeRequest: companyChange
+        ? {
+            requestedByLabel: companyChange.requestedByLabel,
+            summary: describeCompanyDetailsChanges(companyChange.previous, companyChange.requested),
+          }
+        : null,
       canDiscuss,
       discussionMessages: canDiscuss ? (convention.discussion?.messages ?? []) : [],
       scheduleChangeRequest: convention.scheduleChangeRequest
@@ -240,7 +263,7 @@ export async function GET(req: Request) {
             previousSchedule: convention.scheduleChangeRequest.previousSchedule,
           }
         : null,
-      signingSuspended: scheduleChangePending,
+      signingSuspended: scheduleChangePending || Boolean(companyChange),
       pdfUrl: convention.uploadedPdf?.s3Key
         ? `/api/stages/public/sign/pdf?token=${encodeURIComponent(token)}`
         : null,
@@ -312,6 +335,22 @@ export async function POST(req: Request) {
         message:
           "Demande d'avenant envoyée. Les signatures sont suspendues jusqu'à validation de l'établissement.",
         scheduleChangeRequest: result.convention.scheduleChangeRequest ?? null,
+      });
+    }
+
+    if (action === "request_company_change") {
+      const token = String(body.token ?? "").trim();
+      if (!token) return NextResponse.json({ error: "Jeton manquant." }, { status: 400 });
+      const result = await requestCompanyDetailsChange({
+        token,
+        details: body.details,
+        note: String(body.note ?? "").trim() || undefined,
+      });
+      if (!result.ok) return NextResponse.json({ error: result.error }, { status: 400 });
+      return NextResponse.json({
+        success: true,
+        message:
+          "Correction envoyée à l'établissement. Les signatures sont suspendues jusqu'à sa validation.",
       });
     }
 

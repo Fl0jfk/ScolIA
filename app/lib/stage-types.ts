@@ -263,6 +263,12 @@ export type StageCompanyInfo = {
   rhEmail?: string;
 };
 
+/** Informations « entreprise » corrigibles après validation (hors tuteur / RH). */
+export type StageCompanyDetails = Pick<
+  StageCompanyInfo,
+  "name" | "address" | "postalCode" | "city" | "siret" | "activity"
+>;
+
 /** Prénom + nom du RH supplémentaire (affichage PDF / fiche). */
 export function stageCompanyRhDisplayName(
   company: Pick<StageCompanyInfo, "rhFirstName" | "rhLastName">,
@@ -341,6 +347,18 @@ export type StageConvention = {
     note?: string;
     /** Origine de la demande (école vs partie via lien). */
     source?: "sign_link" | "staff";
+  };
+  /**
+   * Correction des informations entreprise demandée par le tuteur / RH via son lien.
+   * Appliquée après validation administrative — invalide alors toutes les signatures.
+   */
+  companyChangeRequest?: {
+    requested: StageCompanyDetails;
+    previous: StageCompanyDetails;
+    requestedAt: string;
+    requestedByRole: StageSignerRole;
+    requestedByLabel: string;
+    note?: string;
   };
   /**
    * Mini-fil de discussion (direction, RL, tuteur, prof référent, RH, secrétariat).

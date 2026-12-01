@@ -211,16 +211,19 @@ async function saveConventionPdfBytes(convention: StageConvention, pdfBytes: Uin
 }
 
 /**
- * Copie le PDF principal actuel à côté (…-avant-papier-<date>.pdf) avant qu'il soit remplacé.
+ * Copie le PDF principal actuel à côté (…-<motif>-<date>.pdf) avant qu'il soit remplacé.
  * Renvoie la clé de la copie, ou null s'il n'y avait pas de PDF.
  */
-export async function backupConventionPdf(convention: StageConvention): Promise<string | null> {
+export async function backupConventionPdf(
+  convention: StageConvention,
+  reason = "avant-papier",
+): Promise<string | null> {
   const key = convention.uploadedPdf?.s3Key;
   if (!key) return null;
   const bytes = await loadConventionPdfBytes(convention);
   if (!bytes) return null;
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-  const backupKey = `${key.replace(/\.pdf$/i, "")}-avant-papier-${stamp}.pdf`;
+  const backupKey = `${key.replace(/\.pdf$/i, "")}-${reason}-${stamp}.pdf`;
   const s3Client = await getTenantDataS3Client();
   await s3Client.send(
     new PutObjectCommand({

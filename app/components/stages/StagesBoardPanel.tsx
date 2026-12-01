@@ -444,7 +444,7 @@ function BoardList({
                           </p>
                         )}
                       </div>
-                      {canQuickReview && onQuickReview ? (
+                      {canQuickReview && onQuickReview && !c.companyChangePending ? (
                         <div className="flex shrink-0 flex-col gap-2 sm:items-end">
                           <div className="flex flex-wrap gap-2">
                             <button
@@ -783,7 +783,9 @@ export default function StagesBoardPanel({
             onQuickReview={onQuickReview}
             onQuickRefuse={onQuickRefuse}
             statusOverride={(c) =>
-              c.scheduleChangePending
+              c.companyChangePending
+                ? "Correction entreprise à valider"
+                : c.scheduleChangePending
                 ? "Avenant à valider"
                 : c.tutorEmailChangePending
                   ? "E-mail tuteur à valider"
