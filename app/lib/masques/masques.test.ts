@@ -66,7 +66,7 @@ test("découpes un peu plus grandes que la mousse, mêmes centres, dans la feuil
     const mousse = positionEncoche(rang);
     const trou = ouverture(rang);
     proche(trou.largeur, 8.2);
-    proche(trou.hauteur, 1.1);
+    proche(trou.hauteur, 1.3);
     proche(trou.x + trou.largeur / 2, mousse.x + ENCOCHE.largeur / 2);
     proche(trou.y + trou.hauteur / 2, mousse.y + ENCOCHE.hauteur / 2);
     assert.ok(trou.x > DECOUPE.x && trou.x + trou.largeur < DECOUPE.x + DECOUPE.largeur);

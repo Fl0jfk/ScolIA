@@ -5,7 +5,7 @@ export const BLOC = { largeur: 36, hauteur: 26 } as const;
 export const ENCOCHE = { largeur: 8, hauteur: 1 } as const;
 export const ECART = { horizontal: 0.8, vertical: 1 } as const;
 /** Ce qu’on découpe dans le carton : un peu plus grand que l’encoche de mousse, pour passer le téléphone sans gêne. */
-export const OUVERTURE = { largeur: 8.2, hauteur: 1.1 } as const;
+export const OUVERTURE = { largeur: 8.2, hauteur: 1.3 } as const;
 export const COLONNES = 4;
 export const RANGEES = 12;
 export const CAPACITE = COLONNES * RANGEES;
