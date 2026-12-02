@@ -620,6 +620,23 @@ export async function updateInscriptionSuivi(
   return mapInscription(row);
 }
 
+/** Familles des inscriptions validées, avec un e-mail (envoi groupé du lien du dossier). */
+export async function listValidatedRecipients(offreId: string): Promise<FamilyRecipient[]> {
+  const etabId = await requireEtabId();
+  const rows = await ensureDb()
+    .select()
+    .from(partenariatInscription)
+    .where(
+      and(
+        eq(partenariatInscription.etablissementId, etabId),
+        eq(partenariatInscription.offreId, offreId),
+        eq(partenariatInscription.status, "validee"),
+        ne(partenariatInscription.parentEmail, ""),
+      ),
+    );
+  return rows.map(recipientOf);
+}
+
 export async function getInscriptionRecipient(
   offreId: string,
   inscriptionId: string,

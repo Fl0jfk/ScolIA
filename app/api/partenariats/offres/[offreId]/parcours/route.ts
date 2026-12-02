@@ -11,6 +11,7 @@ import {
   issueFamilyLink,
   listCreneauxAdmin,
   listEtapes,
+  listValidatedRecipients,
   revokePartnerLink,
   setCurrentEtape,
   updateEtape,
@@ -55,6 +56,7 @@ const OtherActions = z.discriminatedUnion("action", [
   z.object({ action: z.literal("partner_link_revoke") }),
   z.object({ action: z.literal("family_link_send"), inscriptionId: z.string().uuid() }),
   z.object({ action: z.literal("family_link_copy"), inscriptionId: z.string().uuid() }),
+  z.object({ action: z.literal("family_link_send_all") }),
 ]);
 
 export async function POST(req: Request, ctx: Ctx) {
@@ -111,6 +113,14 @@ export async function POST(req: Request, ctx: Ctx) {
         const r = await notifyFamilies([recipient], offre.title, { kind: "lien" });
         if (!r.sent) return NextResponse.json({ error: "E-mail non envoyé." }, { status: 502 });
         return NextResponse.json({ ok: true, notified: r.sent });
+      }
+      case "family_link_send_all": {
+        const recipients = await listValidatedRecipients(offreId);
+        if (recipients.length === 0) {
+          return NextResponse.json({ error: "Aucune famille validée avec un e-mail." }, { status: 400 });
+        }
+        const r = await notifyFamilies(recipients, offre.title, { kind: "lien" });
+        return NextResponse.json({ ok: true, notified: r.sent, total: recipients.length });
       }
       case "family_link_copy": {
         const recipient = await getInscriptionRecipient(offreId, body.inscriptionId);

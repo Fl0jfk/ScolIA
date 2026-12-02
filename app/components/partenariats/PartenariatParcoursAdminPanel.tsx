@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import PartenariatAjoutEleves from "@/app/components/partenariats/PartenariatAjoutEleves";
 import {
   formatDeadline,
   PARTENARIAT_INSCRIPTION_STATUS_LABELS,
@@ -170,6 +171,33 @@ export default function PartenariatParcoursAdminPanel({ offreId, offre, inscript
             indiquez ici (paiement, remboursement, {creneauLabel.toLowerCase()}) y apparaît aussitôt.
           </p>
         </div>
+        <PartenariatAjoutEleves
+          offreId={offreId}
+          onAdded={(msg) => {
+            setInfo(msg);
+            onChanged();
+          }}
+        />
+        {validees.length > 0 ? (
+          <button
+            type="button"
+            disabled={busy}
+            className="ml-3 text-xs font-bold text-sky-700"
+            onClick={() => {
+              const n = validees.filter((i) => i.parentEmail).length;
+              if (
+                !window.confirm(
+                  `Envoyer par e-mail le lien du dossier à ${n} famille(s) validée(s) ? Chacune reçoit son lien personnel.`,
+                )
+              ) {
+                return;
+              }
+              void act({ action: "family_link_send_all" });
+            }}
+          >
+            Envoyer le lien du dossier à toutes les familles validées
+          </button>
+        ) : null}
         {suivies.length === 0 ? (
           <p className="text-sm text-slate-500">Aucune inscription pour l’instant.</p>
         ) : (
