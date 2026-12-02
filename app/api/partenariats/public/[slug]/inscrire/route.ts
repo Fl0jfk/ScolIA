@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { publicErrorMessage } from "@/app/lib/partenariats-parcours";
 import {
   getPartenariatOffreBySlug,
   submitPartenariatInscription,
 } from "@/app/lib/partenariats-db";
 import { notifyPartenariatInscription } from "@/app/lib/partenariats-mail";
+import { issueFamilyLink } from "@/app/lib/partenariats-parcours-db";
 
 const BodySchema = z.object({
   eleveFirstName: z.string().min(1).max(80),
@@ -47,10 +49,19 @@ export async function POST(req: Request, ctx: Ctx) {
     const body = BodySchema.parse(await req.json());
     const inscription = await submitPartenariatInscription(slug, body);
     const offre = await getPartenariatOffreBySlug(slug);
-    if (offre) {
-      void notifyPartenariatInscription({ offre, inscription });
+    let dossierLink: string | null = null;
+    try {
+      dossierLink = await issueFamilyLink(inscription.id);
+    } catch (e) {
+      console.error("[partenariats/inscrire] lien dossier", e);
     }
-    return NextResponse.json({ success: true, inscriptionId: inscription.id }, { status: 201 });
+    if (offre) {
+      void notifyPartenariatInscription({ offre, inscription, dossierLink });
+    }
+    return NextResponse.json(
+      { success: true, inscriptionId: inscription.id, dossierUrl: dossierLink },
+      { status: 201 },
+    );
   } catch (e) {
     if (e instanceof z.ZodError) {
       return NextResponse.json(
@@ -58,7 +69,8 @@ export async function POST(req: Request, ctx: Ctx) {
         { status: 400 },
       );
     }
-    const msg = e instanceof Error ? e.message : String(e);
+    console.error("[partenariats/public]", e);
+    const msg = publicErrorMessage(e);
     return NextResponse.json({ error: msg }, { status: 400 });
   }
 }

@@ -51,6 +51,10 @@ const PatchSchema = z.object({
   inscriptionClosesAt: z.string().nullable().optional(),
   enabled: z.boolean().optional(),
   sortOrder: z.number().int().optional(),
+  creneauxEnabled: z.boolean().optional(),
+  creneauxLabel: z.string().max(60).optional(),
+  creneauxChangeDeadlineHours: z.number().int().min(0).max(24 * 90).optional(),
+  partnerLabel: z.string().max(160).optional(),
 });
 
 type Ctx = { params: Promise<{ offreId: string }> };

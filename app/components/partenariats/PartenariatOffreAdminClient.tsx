@@ -6,10 +6,13 @@ import RequireModuleAccess from "@/app/components/RequireModuleAccess";
 import ModuleButton from "@/app/components/module-chrome/ModuleButton";
 import ModulePageHeader from "@/app/components/module-chrome/ModulePageHeader";
 import ModulePageShell from "@/app/components/module-chrome/ModulePageShell";
+import PartenariatParcoursAdminPanel from "@/app/components/partenariats/PartenariatParcoursAdminPanel";
 import {
   PARTENARIAT_CYCLES,
   PARTENARIAT_CYCLE_LABELS,
+  PARTENARIAT_INSCRIPTION_STATUS_LABELS,
   PARTENARIAT_NIVEAUX_BY_CYCLE,
+  isoToDateTimeLocal,
   type PartenariatCtaLink,
   type PartenariatCycle,
   type PartenariatEvenementRecord,
@@ -68,6 +71,10 @@ export default function PartenariatOffreAdminClient({ offreId }: Props) {
   const [enabled, setEnabled] = useState(false);
   const [sortOrder, setSortOrder] = useState("0");
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
+  const [creneauxEnabled, setCreneauxEnabled] = useState(false);
+  const [creneauxLabel, setCreneauxLabel] = useState("Créneau");
+  const [deadlineDays, setDeadlineDays] = useState("7");
+  const [partnerLabel, setPartnerLabel] = useState("");
 
   const [evTitle, setEvTitle] = useState("Réunion d’information");
   const [evStarts, setEvStarts] = useState("");
@@ -105,10 +112,14 @@ export default function PartenariatOffreAdminClient({ offreId }: Props) {
     setRequireSignature(o.requireSignature);
     setNotifyEmail(o.notifyEmail || "");
     setMaxPlaces(o.maxPlaces != null ? String(o.maxPlaces) : "");
-    setInscriptionOpensAt(o.inscriptionOpensAt ? o.inscriptionOpensAt.slice(0, 16) : "");
-    setInscriptionClosesAt(o.inscriptionClosesAt ? o.inscriptionClosesAt.slice(0, 16) : "");
+    setInscriptionOpensAt(isoToDateTimeLocal(o.inscriptionOpensAt));
+    setInscriptionClosesAt(isoToDateTimeLocal(o.inscriptionClosesAt));
     setEnabled(o.enabled);
     setSortOrder(String(o.sortOrder));
+    setCreneauxEnabled(o.creneauxEnabled);
+    setCreneauxLabel(o.creneauxLabel);
+    setDeadlineDays(String(Math.round((o.creneauxChangeDeadlineHours / 24) * 10) / 10));
+    setPartnerLabel(o.partnerLabel);
     setLogoUrl(o.logoUrl);
   }
 
@@ -187,6 +198,10 @@ export default function PartenariatOffreAdminClient({ offreId }: Props) {
             : null,
           enabled,
           sortOrder: Number(sortOrder) || 0,
+          creneauxEnabled,
+          creneauxLabel,
+          creneauxChangeDeadlineHours: Math.max(0, Math.round(Number(deadlineDays) * 24) || 0),
+          partnerLabel,
         }),
       });
       const data = (await res.json()) as { offre?: PartenariatOffreRecord; error?: string };
@@ -275,6 +290,12 @@ export default function PartenariatOffreAdminClient({ offreId }: Props) {
     inscriptionId: string,
     status: PartenariatInscriptionStatus,
   ) {
+    if (
+      status === "annulee" &&
+      !window.confirm("Annuler cette inscription ? Elle reste visible avec le statut « Annulée ».")
+    ) {
+      return;
+    }
     setError(null);
     try {
       const res = await fetch(`/api/partenariats/offres/${offreId}/inscriptions`, {
@@ -288,13 +309,9 @@ export default function PartenariatOffreAdminClient({ offreId }: Props) {
       };
       if (!res.ok) throw new Error(data.error || "Mise à jour impossible.");
       if (data.inscription) {
-        if (status === "annulee") {
-          setInscriptions((prev) => prev.filter((i) => i.id !== inscriptionId));
-        } else {
-          setInscriptions((prev) =>
-            prev.map((i) => (i.id === inscriptionId ? data.inscription! : i)),
-          );
-        }
+        setInscriptions((prev) =>
+          prev.map((i) => (i.id === inscriptionId ? data.inscription! : i)),
+        );
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -701,6 +718,50 @@ export default function PartenariatOffreAdminClient({ offreId }: Props) {
                 </label>
               </div>
 
+              <div className="space-y-3 rounded-xl bg-slate-50 p-3">
+                <label className="flex items-center gap-2 text-sm font-semibold text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={creneauxEnabled}
+                    onChange={(e) => setCreneauxEnabled(e.target.checked)}
+                  />
+                  Créneaux proposés par le partenaire (ex. vols), choisis par les familles
+                </label>
+                {creneauxEnabled ? (
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <label className={labelClass()}>
+                      Nom d’un créneau
+                      <input
+                        className={fieldClass()}
+                        value={creneauxLabel}
+                        onChange={(e) => setCreneauxLabel(e.target.value)}
+                        placeholder="Vol"
+                      />
+                    </label>
+                    <label className={labelClass()}>
+                      Changement possible jusqu’à (jours avant)
+                      <input
+                        type="number"
+                        min={0}
+                        step={0.5}
+                        className={fieldClass()}
+                        value={deadlineDays}
+                        onChange={(e) => setDeadlineDays(e.target.value)}
+                      />
+                    </label>
+                    <label className={labelClass()}>
+                      Nom du partenaire
+                      <input
+                        className={fieldClass()}
+                        value={partnerLabel}
+                        onChange={(e) => setPartnerLabel(e.target.value)}
+                        placeholder="Aéro-Club de Rouen Normandie"
+                      />
+                    </label>
+                  </div>
+                ) : null}
+              </div>
+
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <h3 className="text-xs font-black uppercase tracking-wide text-slate-500">
@@ -827,7 +888,7 @@ export default function PartenariatOffreAdminClient({ offreId }: Props) {
             <section className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-sm font-black text-slate-900">
-                  Inscriptions ({inscriptions.length})
+                  Inscriptions ({inscriptions.filter((i) => i.status !== "annulee").length})
                 </h2>
                 <a
                   href={`/api/partenariats/offres/${offreId}/export`}
@@ -866,8 +927,20 @@ export default function PartenariatOffreAdminClient({ offreId }: Props) {
                             </p>
                             <p className="text-slate-500">{ins.parentEmail}</p>
                             <p className="text-slate-500">{ins.parentPhone}</p>
+                            {ins.signatureS3Key ? (
+                              <a
+                                href={`/api/partenariats/offres/${offreId}/inscriptions/${ins.id}/signature`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="font-bold text-sky-700 hover:underline"
+                              >
+                                Voir la signature
+                              </a>
+                            ) : null}
                           </td>
-                          <td className="px-2 py-2 align-top capitalize">{ins.status}</td>
+                          <td className="px-2 py-2 align-top">
+                            {PARTENARIAT_INSCRIPTION_STATUS_LABELS[ins.status]}
+                          </td>
                           <td className="px-2 py-2 align-top space-x-2 whitespace-nowrap">
                             {ins.status !== "validee" ? (
                               <button
@@ -887,13 +960,15 @@ export default function PartenariatOffreAdminClient({ offreId }: Props) {
                                 Refuser
                               </button>
                             ) : null}
-                            <button
-                              type="button"
-                              className="font-bold text-rose-600"
-                              onClick={() => void setInscriptionStatus(ins.id, "annulee")}
-                            >
-                              Annuler
-                            </button>
+                            {ins.status !== "annulee" ? (
+                              <button
+                                type="button"
+                                className="font-bold text-rose-600"
+                                onClick={() => void setInscriptionStatus(ins.id, "annulee")}
+                              >
+                                Annuler
+                              </button>
+                            ) : null}
                           </td>
                         </tr>
                       ))}
@@ -903,6 +978,15 @@ export default function PartenariatOffreAdminClient({ offreId }: Props) {
               )}
             </section>
           </>
+        ) : null}
+
+        {offre && kind === "inscription" ? (
+          <PartenariatParcoursAdminPanel
+            offreId={offreId}
+            offre={offre}
+            inscriptions={inscriptions}
+            onChanged={() => void load()}
+          />
         ) : null}
 
         <div className="flex flex-wrap items-center justify-between gap-3 pt-2">

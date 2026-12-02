@@ -27,6 +27,7 @@ export default function PartenariatPublicDetailClient({ offre }: Props) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const [dossierUrl, setDossierUrl] = useState<string | null>(null);
   const [schoolLogoFailed, setSchoolLogoFailed] = useState(false);
 
   async function submit(e: React.FormEvent) {
@@ -51,8 +52,9 @@ export default function PartenariatPublicDetailClient({ offre }: Props) {
           signatureDataUrl,
         }),
       });
-      const data = (await res.json()) as { error?: string };
+      const data = (await res.json()) as { error?: string; dossierUrl?: string | null };
       if (!res.ok) throw new Error(data.error || "Inscription impossible.");
+      setDossierUrl(data.dossierUrl || null);
       setDone(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -274,10 +276,20 @@ export default function PartenariatPublicDetailClient({ offre }: Props) {
                 Les inscriptions sont actuellement fermées pour cette offre.
               </p>
             ) : done ? (
-              <p className="mt-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
-                Votre inscription a bien été enregistrée. Un e-mail de confirmation peut vous être
-                envoyé. L’établissement vous recontactera si besoin.
-              </p>
+              <div className="mt-4 space-y-3 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+                <p>
+                  Votre inscription a bien été enregistrée. Elle doit maintenant être validée par
+                  l’établissement. Un e-mail de confirmation vous est envoyé avec le lien de suivi.
+                </p>
+                {dossierUrl ? (
+                  <a
+                    href={dossierUrl}
+                    className="inline-block rounded-lg bg-emerald-700 px-3 py-2 font-bold text-white hover:bg-emerald-800"
+                  >
+                    Suivre le dossier de mon enfant
+                  </a>
+                ) : null}
+              </div>
             ) : (
               <form onSubmit={(e) => void submit(e)} className="mt-4 space-y-4">
                 <div className="grid gap-3 sm:grid-cols-2">

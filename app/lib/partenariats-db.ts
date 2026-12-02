@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, count, desc, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
 import { getDb, isDatabaseConfigured } from "@/db/index";
 import {
   partenariatEvenement,
@@ -15,6 +15,9 @@ import {
   isInscriptionWindowOpen,
   isPartenariatInscriptionStatus,
   isPartenariatKind,
+  isPaymentStatus,
+  isRefundStatus,
+  partenariatCsv,
   sanitizeCtaLinks,
   sanitizeCycles,
   sanitizeNiveaux,
@@ -32,13 +35,13 @@ import {
 } from "@/app/lib/partenariats-types";
 import { loadAppConfig } from "@/app/lib/app-config";
 
-async function requireEtabId(explicit?: string): Promise<string> {
+export async function requireEtabId(explicit?: string): Promise<string> {
   const id = explicit || (await resolveCurrentEtablissementId());
   if (!id) throw new Error("Établissement introuvable (tenant).");
   return id;
 }
 
-function toIso(d: Date | null | undefined): string | null {
+export function toIso(d: Date | null | undefined): string | null {
   if (!d) return null;
   return d.toISOString();
 }
@@ -50,7 +53,7 @@ function parseOptionalDate(raw: string | null | undefined): Date | null {
   return new Date(t);
 }
 
-async function logoUrlForKey(key: string | null | undefined): Promise<string | null> {
+export async function logoUrlForKey(key: string | null | undefined): Promise<string | null> {
   if (!key?.trim()) return null;
   try {
     return (await getSignedReadUrl(key, 3600)) || null;
@@ -59,7 +62,7 @@ async function logoUrlForKey(key: string | null | undefined): Promise<string | n
   }
 }
 
-function mapOffre(
+export function mapOffre(
   row: typeof partenariatOffre.$inferSelect,
   logoUrl: string | null = null,
 ): PartenariatOffreRecord {
@@ -96,6 +99,13 @@ function mapOffre(
     inscriptionClosesAt: toIso(row.inscriptionClosesAt),
     enabled: row.enabled === 1,
     sortOrder: row.sortOrder,
+    creneauxEnabled: row.creneauxEnabled === 1,
+    creneauxLabel: row.creneauxLabel || "Créneau",
+    creneauxChangeDeadlineHours: row.creneauxChangeDeadlineHours ?? 168,
+    partnerLabel: row.partnerLabel || "",
+    partnerLinkActive: Boolean(row.partnerTokenHash),
+    partnerLinkCreatedAt: toIso(row.partnerTokenCreatedAt),
+    currentEtapeId: row.currentEtapeId || null,
     publishedAt: toIso(row.publishedAt),
     createdAt: toIso(row.createdAt) || new Date().toISOString(),
     updatedAt: toIso(row.updatedAt) || new Date().toISOString(),
@@ -119,7 +129,7 @@ function mapEvenement(
   };
 }
 
-function mapInscription(
+export function mapInscription(
   row: typeof partenariatInscription.$inferSelect,
 ): PartenariatInscriptionRecord {
   const status: PartenariatInscriptionStatus = isPartenariatInscriptionStatus(row.status)
@@ -142,6 +152,17 @@ function mapInscription(
     signatureS3Key: row.signatureS3Key || null,
     status,
     adminNote: row.adminNote || "",
+    paymentStatus: isPaymentStatus(row.paymentStatus) ? row.paymentStatus : "en_attente",
+    refundStatus: isRefundStatus(row.refundStatus) ? row.refundStatus : "",
+    refundLabel: row.refundLabel || "",
+    creneauId: row.creneauId || null,
+    creneauSetBy:
+      row.creneauSetBy === "famille" ||
+      row.creneauSetBy === "partenaire" ||
+      row.creneauSetBy === "etablissement"
+        ? row.creneauSetBy
+        : null,
+    creneauSetAt: toIso(row.creneauSetAt),
     createdAt: toIso(row.createdAt) || new Date().toISOString(),
     updatedAt: toIso(row.updatedAt) || new Date().toISOString(),
   };
@@ -364,6 +385,10 @@ export type UpdatePartenariatOffreInput = {
   inscriptionClosesAt?: string | null;
   enabled?: boolean;
   sortOrder?: number;
+  creneauxEnabled?: boolean;
+  creneauxLabel?: string;
+  creneauxChangeDeadlineHours?: number;
+  partnerLabel?: string;
 };
 
 export async function updatePartenariatOffre(
@@ -438,6 +463,20 @@ export async function updatePartenariatOffre(
   if (input.inscriptionClosesAt !== undefined) {
     patch.inscriptionClosesAt = parseOptionalDate(input.inscriptionClosesAt);
   }
+  if (input.creneauxEnabled !== undefined) patch.creneauxEnabled = input.creneauxEnabled ? 1 : 0;
+  if (input.creneauxLabel !== undefined) {
+    patch.creneauxLabel = input.creneauxLabel.trim().slice(0, 60) || "Créneau";
+  }
+  if (
+    input.creneauxChangeDeadlineHours !== undefined &&
+    Number.isFinite(input.creneauxChangeDeadlineHours)
+  ) {
+    patch.creneauxChangeDeadlineHours = Math.min(
+      24 * 90,
+      Math.max(0, Math.round(input.creneauxChangeDeadlineHours)),
+    );
+  }
+  if (input.partnerLabel !== undefined) patch.partnerLabel = input.partnerLabel.trim().slice(0, 160);
   if (input.sortOrder !== undefined && Number.isFinite(input.sortOrder)) {
     patch.sortOrder = Math.round(input.sortOrder);
   }
@@ -597,7 +636,6 @@ export async function listPartenariatInscriptions(
       and(
         eq(partenariatInscription.etablissementId, etabId),
         eq(partenariatInscription.offreId, offreId),
-        ne(partenariatInscription.status, "annulee"),
       ),
     )
     .orderBy(desc(partenariatInscription.createdAt));
@@ -618,6 +656,12 @@ export async function updatePartenariatInscriptionStatus(
     updatedAt: new Date(),
   };
   if (adminNote !== undefined) patch.adminNote = adminNote.trim().slice(0, 2000);
+  // Une inscription refusée ou annulée libère sa place sur le créneau.
+  if (status === "refusee" || status === "annulee") {
+    patch.creneauId = null;
+    patch.creneauSetBy = null;
+    patch.creneauSetAt = null;
+  }
 
   const [row] = await db
     .update(partenariatInscription)
@@ -631,6 +675,29 @@ export async function updatePartenariatInscriptionStatus(
     .returning();
   if (!row) throw new Error("Inscription introuvable.");
   return mapInscription(row);
+}
+
+/** Lien court vers la signature d'une inscription de cet établissement et de cette offre. */
+export async function getPartenariatSignatureUrl(
+  offreId: string,
+  inscriptionId: string,
+): Promise<string | null> {
+  if (!isDatabaseConfigured()) return null;
+  const etabId = await requireEtabId();
+  const db = getDb();
+  const rows = await db
+    .select({ key: partenariatInscription.signatureS3Key })
+    .from(partenariatInscription)
+    .where(
+      and(
+        eq(partenariatInscription.id, inscriptionId),
+        eq(partenariatInscription.offreId, offreId),
+        eq(partenariatInscription.etablissementId, etabId),
+      ),
+    )
+    .limit(1);
+  const key = rows[0]?.key;
+  return key ? await getSignedReadUrl(key, 120) : null;
 }
 
 export async function savePartenariatLogo(
@@ -714,25 +781,49 @@ export async function submitPartenariatInscription(
   }
 
   const db = getDb();
-  const [row] = await db
-    .insert(partenariatInscription)
-    .values({
-      etablissementId: etabId,
-      offreId: offre.id,
-      eleveFirstName,
-      eleveLastName,
-      eleveNiveau: (input.eleveNiveau || "").trim().slice(0, 40),
-      eleveClasse: (input.eleveClasse || "").trim().slice(0, 40),
-      eleveBirthDate: input.eleveBirthDate?.trim().slice(0, 10) || null,
-      parentFirstName,
-      parentLastName,
-      parentEmail,
-      parentPhone: (input.parentPhone || "").trim().slice(0, 40),
-      engagementAcceptedAt: new Date(),
-      status: "soumise",
-      updatedAt: new Date(),
-    })
-    .returning();
+  const row = await db.transaction(async (tx) => {
+    // Verrou sur l'offre : deux envois simultanés ne peuvent pas prendre la même place.
+    const [locked] = await tx
+      .select({ maxPlaces: partenariatOffre.maxPlaces })
+      .from(partenariatOffre)
+      .where(eq(partenariatOffre.id, offre.id))
+      .for("update");
+    if (!locked) throw new Error("Offre introuvable.");
+    if (locked.maxPlaces != null) {
+      const [taken] = await tx
+        .select({ n: count() })
+        .from(partenariatInscription)
+        .where(
+          and(
+            eq(partenariatInscription.offreId, offre.id),
+            inArray(partenariatInscription.status, ["soumise", "validee"]),
+          ),
+        );
+      if (Number(taken?.n || 0) >= locked.maxPlaces) {
+        throw new Error("Il n’y a plus de place disponible pour cette offre.");
+      }
+    }
+    const [inserted] = await tx
+      .insert(partenariatInscription)
+      .values({
+        etablissementId: etabId,
+        offreId: offre.id,
+        eleveFirstName,
+        eleveLastName,
+        eleveNiveau: (input.eleveNiveau || "").trim().slice(0, 40),
+        eleveClasse: (input.eleveClasse || "").trim().slice(0, 40),
+        eleveBirthDate: input.eleveBirthDate?.trim().slice(0, 10) || null,
+        parentFirstName,
+        parentLastName,
+        parentEmail,
+        parentPhone: (input.parentPhone || "").trim().slice(0, 40),
+        engagementAcceptedAt: new Date(),
+        status: "soumise",
+        updatedAt: new Date(),
+      })
+      .returning();
+    return inserted;
+  });
 
   let signatureKey: string | null = null;
   if (input.signatureDataUrl?.trim()) {
@@ -743,10 +834,8 @@ export async function submitPartenariatInscription(
         .set({ signatureS3Key: signatureKey, updatedAt: new Date() })
         .where(eq(partenariatInscription.id, row.id));
     } catch (e) {
-      await db
-        .update(partenariatInscription)
-        .set({ status: "annulee", updatedAt: new Date() })
-        .where(eq(partenariatInscription.id, row.id));
+      // Envoi non abouti : on l'efface, pour ne pas l'afficher comme une annulation.
+      await db.delete(partenariatInscription).where(eq(partenariatInscription.id, row.id));
       throw e;
     }
   }
@@ -876,8 +965,7 @@ export function inscriptionsToCsv(rows: PartenariatInscriptionRecord[]): string 
     "created_at",
     "note_admin",
   ];
-  const escape = (v: string) => `"${v.replace(/"/g, '""')}"`;
-  const lines = [header.join(";")];
+  const lines: string[][] = [header];
   for (const r of rows) {
     lines.push(
       [
@@ -895,10 +983,8 @@ export function inscriptionsToCsv(rows: PartenariatInscriptionRecord[]): string 
         r.engagementAcceptedAt,
         r.createdAt,
         r.adminNote,
-      ]
-        .map((c) => escape(String(c)))
-        .join(";"),
+      ].map((c) => String(c)),
     );
   }
-  return lines.join("\n");
+  return partenariatCsv(lines);
 }
