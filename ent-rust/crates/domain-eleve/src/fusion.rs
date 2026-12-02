@@ -225,6 +225,7 @@ pub const TABLES_ELEVE: &[TableEleve] = &[
     r("ent_inc_accompagnement", &["id"], "accompagnement humain d'un élève : jamais déplacé automatiquement (R-INC18), le référent revoit l'affectation après une fusion"),
     r("ent_inc_application", &["id"], "application d'une mesure notée par un professeur en ajout seul (R-INC23) : preuve datée, reste sur la fiche concernée, le référent revoit après une fusion"),
     r("ent_inc_besoin_signale", &["id"], "besoin signalé sur un élève, texte scellé : jamais déplacé automatiquement (CINC-27, R-INC18), le référent revoit après une fusion"),
+    r("ent_inc_collectif_eleve", &["id"], "appartenance d'un élève à un dispositif collectif (ULIS, UPE2A, SEGPA) : jamais déplacée automatiquement (R-INC18), le coordonnateur revoit après une fusion"),
     r("ent_inc_dossier", &["id"], "dossier d'inclusion en préparation : jamais fusionné automatiquement (CINC-27, R-INC18), le référent revoit après une fusion"),
     r("ent_inc_invite_eleve", &["id"], "élève désigné à un invité extérieur : jamais déplacé automatiquement (CINC-27, R-INC18), le référent revoit l'invitation après une fusion"),
     r("ent_inc_reunion", &["id"], "réunion d'équipe autour d'un élève : jamais déplacée automatiquement (R-INC18), le référent revoit après une fusion"),
