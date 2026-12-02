@@ -247,7 +247,7 @@ impl PgEnt {
     }
 
     /// Le gestionnaire n'est jamais refusé en silence : on exige d'abord la gestion, puis la direction si l'acte l'exige.
-    async fn in1_direction(&self, conn: &mut PgConnection, etab: Uuid, acteur: Uuid, role: &str) -> Result<(), EntDbError> {
+    pub(crate) async fn in1_direction(&self, conn: &mut PgConnection, etab: Uuid, acteur: Uuid, role: &str) -> Result<(), EntDbError> {
         match self.in1_gestionnaire(conn, etab, acteur, role).await? {
             Gest::Direction => Ok(()),
             Gest::Referent => Err(EntDbError::Forbidden),
