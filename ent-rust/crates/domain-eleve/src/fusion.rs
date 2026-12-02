@@ -227,6 +227,7 @@ pub const TABLES_ELEVE: &[TableEleve] = &[
     r("ent_inc_besoin_signale", &["id"], "besoin signalé sur un élève, texte scellé : jamais déplacé automatiquement (CINC-27, R-INC18), le référent revoit après une fusion"),
     r("ent_inc_dossier", &["id"], "dossier d'inclusion en préparation : jamais fusionné automatiquement (CINC-27, R-INC18), le référent revoit après une fusion"),
     r("ent_inc_invite_eleve", &["id"], "élève désigné à un invité extérieur : jamais déplacé automatiquement (CINC-27, R-INC18), le référent revoit l'invitation après une fusion"),
+    r("ent_inc_reunion", &["id"], "réunion d'équipe autour d'un élève : jamais déplacée automatiquement (R-INC18), le référent revoit après une fusion"),
     r("ent_inc_signalement", &["id"], "non-application d'une mesure signalée par la famille ou l'élève : jamais déplacée automatiquement (CINC-27, R-INC18), le référent revoit après une fusion"),
     d("ent_infirmerie_passage", &["id"]),
     r("ent_infirmerie_passage_correction", &["id"], "correction d'un passage à l'infirmerie en ajout seul (socle 34 S0) : trace de preuve, reste sur la fiche où la correction a eu lieu"),
