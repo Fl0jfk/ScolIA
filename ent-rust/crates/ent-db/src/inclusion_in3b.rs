@@ -132,7 +132,7 @@ impl PgEnt {
     }
 
     /// Familles et élève, hors transaction : titulaire d'un élève mineur, ou l'élève lui-même.
-    async fn in3_famille(&self, etab: Uuid, acteur: Uuid, role: &str, eleve: Uuid) -> Result<&'static str, EntDbError> {
+    pub(crate) async fn in3_famille(&self, etab: Uuid, acteur: Uuid, role: &str, eleve: Uuid) -> Result<&'static str, EntDbError> {
         match Role::parse(role) {
             Some(Role::Parent) if self.parent_titulaire_eleve_mineur(etab, acteur, eleve).await? => Ok("famille"),
             Some(Role::Eleve) if self.eleve_id_for_compte(etab, acteur).await? == Some(eleve) => Ok("eleve"),
