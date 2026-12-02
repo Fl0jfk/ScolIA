@@ -961,6 +961,8 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_inc_reunion_participant", "dossier_eleve", Portee::Etablissement).perso().sante().export(),
     t("ent_inc_signalement", "dossier_eleve", Portee::Etablissement).perso().sante().export(),
     t("ent_inc_signature", "dossier_eleve", Portee::Etablissement).perso().sante().export(),
+    t("ent_inc_tutorat", "dossier_eleve", Portee::Etablissement).perso().export(),
+    t("ent_inc_tutorat_rencontre", "dossier_eleve", Portee::Etablissement).perso().export(),
     t("ent_inc_version", "dossier_eleve", Portee::Etablissement).perso().sante().export(),
     t("ent_inc_version_mesure", "dossier_eleve", Portee::Etablissement).perso().sante().export(),
     t("ent_individu_declaration", "dossier_personnes", Portee::Etablissement).perso().export(),

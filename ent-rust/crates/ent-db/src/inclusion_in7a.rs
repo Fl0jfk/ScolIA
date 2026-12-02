@@ -86,7 +86,7 @@ fn propre(s: &Option<String>, max: usize, msg: &'static str) -> Result<Option<St
 }
 
 /// Droit d'agir sur le PPRE d'un élève : référent, direction, ou professeur principal de sa classe. Sans droit : `None`.
-async fn peut_agir(ent: &PgEnt, conn: &mut PgConnection, etab: Uuid, acteur: Uuid, role: &str, eleve: Uuid) -> Result<bool, EntDbError> {
+pub(crate) async fn peut_agir(ent: &PgEnt, conn: &mut PgConnection, etab: Uuid, acteur: Uuid, role: &str, eleve: Uuid) -> Result<bool, EntDbError> {
     if !Role::parse(role).is_some_and(|r| r.is_staff()) {
         return Err(EntDbError::Forbidden);
     }
