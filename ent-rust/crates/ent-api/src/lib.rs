@@ -131,6 +131,7 @@ mod sante_s7;
 mod inclusion_in1;
 mod inclusion_in2;
 mod inclusion_in2b;
+mod inclusion_in3b;
 pub mod tenant;
 mod ui;
 
