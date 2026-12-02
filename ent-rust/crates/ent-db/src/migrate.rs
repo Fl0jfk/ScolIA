@@ -845,13 +845,15 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // Socle 35 inclusion, lot IN7a (6425) : PPRE (objectifs, bilan). Ajoutée **à la fin** ;
     // `MIGRATION_TAG` **passe à 6425**.
     m!("6425_inclusion_in7a_ppre"),
+    // Socle 35 inclusion, lot IN7b (6426) : tutorat. Ajoutée **à la fin** ; `MIGRATION_TAG` **passe à 6426**.
+    m!("6426_inclusion_in7b_tutorat"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
 /// appelant (orchestrateur, PRA, support) sache quel schéma tourne réellement.
 /// Le test `migration_tag_suit_la_derniere_migration` échoue si on ajoute un
 /// fichier sans mettre à jour cette constante.
-pub const MIGRATION_TAG: &str = "6425_inclusion_in7a_ppre";
+pub const MIGRATION_TAG: &str = "6426_inclusion_in7b_tutorat";
 
 /// Clé advisory dédiée au chantier ENT (évite les courses CREATE TABLE en tests parallèles).
 const ENT_MIGRATE_LOCK: i64 = 0x454E_545F_4D49_4752; // "ENT_MIGR"
@@ -1101,6 +1103,19 @@ const GARDES_DE_REJEU: &[(&str, &str)] = &[
         "DO $$ BEGIN
         IF to_regclass('public.ent_dis_commission_cas') IS NOT NULL THEN
             ALTER TABLE public.ent_dis_commission_cas ADD COLUMN IF NOT EXISTS repris_de UUID;
+        END IF;
+    END $$",
+    ),
+    // 6422 recrée le CHECK d'objet du journal des accès sans `reunion` que 6423 élargit : sur une base qui porte déjà des
+    // lignes `reunion` (tests des lots d'inclusion), l'ADD de 6422 échouerait au rejeu. On retire ces lignes de test (le
+    // journal est en ajout seul : le déclencheur est suspendu le temps du DELETE, 6417 le recrée plus loin dans le rejeu).
+    (
+        "6422_inclusion_in4a_accompagnement",
+        "DO $$ BEGIN
+        IF to_regclass('public.ent_inc_acces') IS NOT NULL THEN
+            ALTER TABLE public.ent_inc_acces DISABLE TRIGGER ent_inc_acces_ajout_seul_trg;
+            DELETE FROM public.ent_inc_acces WHERE objet NOT IN ('parametre', 'referent', 'invite', 'journal', 'dossier', 'mesure', 'accompagnement');
+            ALTER TABLE public.ent_inc_acces ENABLE TRIGGER ent_inc_acces_ajout_seul_trg;
         END IF;
     END $$",
     ),
