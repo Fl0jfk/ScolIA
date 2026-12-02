@@ -6,6 +6,33 @@ Légende des étapes d'un socle (D-021) : C = conception Opus, Pe = passe person
 
 ---
 
+## 2026-12-02 (mercredi soir, 18 h 45 Paris) — point du jour
+
+Point court (consigne d'économie du quota). Pas de veille de la PR 93 : les verdicts viennent des runs d'ENT relevés ce soir.
+
+**Sur ENT.** ENT = **0659533d** (PR 223, IN8a, 16 h 47 Paris). **Sa CI est rouge** (run 932) : les jobs « Backend — compilation des binaires de test (archives nextest) » et « Backend (clippy, compilation, tests) » ont échoué. La cause n'a pas pu être lue ce soir (journal du job indisponible) ; à confirmer par le fil qui verse avant tout nouveau versement. Dernier vert : run 930 sur `508e9990` (PR 222).
+
+Douze PR versées depuis hier soir, une par une (212 à 223), toutes du **socle 35 inclusion**, par fusion GitHub :
+- 212 IN2a (besoins, dossiers, avis du médecin), 213 IN2b, 214 IN3a, 215 IN3b, 217 IN4a, 218 IN5a ;
+- 219 IN11a (pilotage : tableau du cycle, statistiques anonymes, conformité), 220 IN5b (bilans des professeurs avant la réunion), 221 IN7a (PPRE), 222 IN7b (tutorat), 223 IN8a (dispositifs collectifs ULIS, UPE2A, SEGPA) ;
+- 216 : correctif de date (assiduité AS14e).
+
+Verdicts d'ENT relevés : verts sur 907, 909, 915, 917, 921, 923, 927 et 930 ; **rouges sur 911, 919, 925 et 932**. Les rouges de 911 et 932 sont à la compilation des binaires de test, celui de 919 à la tranche 13/20 des tests avec labo, celui de 925 au frontend et au backend. Les trois premiers ont été suivis d'un run vert ; **le dernier, 932, est celui de la tête actuelle**. Quatre rouges en douze runs : à regarder de près.
+
+**Prêt mais pas encore sur ENT** : PR 224 (inclusion IN11b : mesures expliquées et retour de l'élève), ouverte, hors brouillon.
+
+**En cours** : aucun fil ne code. Le relevé du quota est en pause.
+
+**Conçu mais pas codé** : la file écrite sur ent-mc0hoe n'a pas été remise à jour depuis le 26.
+
+**Décisions attendues de Florian** : relire la PR 224, ou laisser le coordinateur la verser après contre-revue ; faire regarder le rouge du run 932 avant de verser autre chose.
+
+**À fournir par Florian plus tard** : vers le **5 décembre**, la liste exacte pour ScolIA chez Scaleway (F-08) ; **F-09** comptes Apple et Google Play avant mars 2027 ; exports anonymisés F-01 à F-07 au moment de la reprise.
+
+**Ce qui a coincé** : quatre runs d'ENT rouges sur douze, dont celui de la tête ; versements par fusion GitHub (commits de fusion) et non en avance rapide, sans gel d'ENT entre deux versements.
+
+---
+
 ## 2026-12-01 (mardi soir, 18 h 45 Paris) — point du jour
 
 Point court (consigne d'économie du quota). Pas de veille de la PR 93 : les verdicts viennent des runs d'ENT relevés ce soir.
