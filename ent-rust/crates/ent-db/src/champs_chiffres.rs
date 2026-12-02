@@ -57,6 +57,7 @@ pub const CHAMPS_CHIFFRES: &[(&str, &[&str])] = &[
     ("ent_eleve_dispositif", &["libelle"]),
     ("ent_inc_besoin_signale", &["texte"]),
     ("ent_inc_note_accompagnement", &["texte"]),
+    ("ent_inc_reunion_bilan", &["texte"]),
     ("ent_inc_reunion_compte_rendu", &["texte"]),
     // Socle 2, lot E5 : valeurs actuelle et proposée d'une proposition (toujours scellées).
     ("ent_eleve_proposition_champ", &["actuel", "propose"]),

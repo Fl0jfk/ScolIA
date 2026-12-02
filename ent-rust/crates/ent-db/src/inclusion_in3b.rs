@@ -127,7 +127,7 @@ async fn mesure_diffusee(conn: &mut PgConnection, etab: Uuid, eleve: Uuid, code:
 
 impl PgEnt {
     /// Le personnel qui lit les aménagements de cet élève (professeur de l'élève, vie scolaire, infirmerie…).
-    async fn in3_personnel(&self, etab: Uuid, acteur: Uuid, role: &str, eleve: Uuid) -> Result<(), EntDbError> {
+    pub(crate) async fn in3_personnel(&self, etab: Uuid, acteur: Uuid, role: &str, eleve: Uuid) -> Result<(), EntDbError> {
         if self.staff_eleve(etab, acteur, role, Action::AmenagementsLire, eleve).await? { Ok(()) } else { Err(EntDbError::Forbidden) }
     }
 
