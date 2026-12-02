@@ -591,39 +591,50 @@ async fn as14e_seuil_proposition_decision_et_rectification() {
         .find(|e| e.eleve_id == hermione)
         .unwrap()
         .demi_journees_non_justifiees;
-    let ep = episode_du(&cpe, hermione, jours[0]).await;
-    let v = cpe.episode(ep.id).await.unwrap().episode;
-    let qualifie = if v.etat == "qualifie" {
-        v
-    } else {
-        let e = cpe
-            .qualifier_episode(
-                ep.id,
-                &QualifierEpisodeBody {
-                    qualification: "sans_motif".into(),
-                    version: v.version,
-                    nature_code: None,
-                    motif_id: None,
-                    libelle_famille_code: None,
-                    note_interne: None,
-                    proposition_id: None,
-                },
-            )
-            .await
-            .expect("qualification");
-        e
-    };
-    let saisie = SaisieRequalification {
-        qualification: "excuse_valable".into(),
-        motif_code: "nouvelle_piece".into(),
-        ..Default::default()
-    };
-    cpe.requalifier_episode(
-        ep.id,
-        &corps_requalification(&qualifie.qualification, &saisie, qualifie.version).unwrap(),
-    )
-    .await
-    .expect("requalification après arrêt du mois");
+    // Le jeu d'essai de labo place des absences d'Hermione relativement à la date du jour : en début de mois, certaines
+    // tombent dans le mois précédent et le décompte dépasse les quatre appels du test. On requalifie donc autant
+    // d'épisodes qu'il faut pour repasser **sous** le seuil, quel que soit ce surplus (le test ne dépend plus de la date).
+    let a_requalifier =
+        usize::try_from(avant - i64::from(regle.seuil_signalement) + 1).expect("seuil atteint");
+    assert!(
+        (1..=jours.len()).contains(&a_requalifier),
+        "le surplus d'absences du jeu d'essai ({avant}) dépasse ce que les quatre appels du test peuvent requalifier"
+    );
+    for jour in &jours[..a_requalifier] {
+        let ep = episode_du(&cpe, hermione, *jour).await;
+        let v = cpe.episode(ep.id).await.unwrap().episode;
+        let qualifie = if v.etat == "qualifie" {
+            v
+        } else {
+            let e = cpe
+                .qualifier_episode(
+                    ep.id,
+                    &QualifierEpisodeBody {
+                        qualification: "sans_motif".into(),
+                        version: v.version,
+                        nature_code: None,
+                        motif_id: None,
+                        libelle_famille_code: None,
+                        note_interne: None,
+                        proposition_id: None,
+                    },
+                )
+                .await
+                .expect("qualification");
+            e
+        };
+        let saisie = SaisieRequalification {
+            qualification: "excuse_valable".into(),
+            motif_code: "nouvelle_piece".into(),
+            ..Default::default()
+        };
+        cpe.requalifier_episode(
+            ep.id,
+            &corps_requalification(&qualifie.qualification, &saisie, qualifie.version).unwrap(),
+        )
+        .await
+        .expect("requalification après arrêt du mois");
+    }
     let apres = cpe.decompte_mensuel(mois).await.unwrap();
     assert_eq!(
         apres
