@@ -939,6 +939,7 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_import_lot", "dossier_eleve", Portee::Etablissement).perso().fichiers(Fichiers::Reference).export(),
     // Socle 35, lot IN1 (6417) : réglages, référents, invités extérieurs, journal des accès (sans contenu).
     t("ent_inc_acces", "dossier_eleve", Portee::Etablissement).perso().export(),
+    t("ent_inc_accompagnement", "dossier_eleve", Portee::Etablissement).perso().sante().export(),
     t("ent_inc_application", "dossier_eleve", Portee::Etablissement).perso().sante().export(),
     t("ent_inc_avis", "dossier_eleve", Portee::Etablissement).perso().sante().export(),
     t("ent_inc_besoin_signale", "dossier_eleve", Portee::Etablissement).perso().sante().export(),
@@ -947,7 +948,9 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_inc_invite", "dossier_eleve", Portee::Etablissement).perso().export(),
     t("ent_inc_invite_eleve", "dossier_eleve", Portee::Etablissement).perso().export(),
     t("ent_inc_lecture_mesures", "dossier_eleve", Portee::Etablissement).perso().sante().export(),
+    t("ent_inc_note_accompagnement", "dossier_eleve", Portee::Etablissement).perso().sante().export(),
     t("ent_inc_parametre", "dossier_eleve", Portee::Etablissement),
+    t("ent_inc_plage", "dossier_eleve", Portee::Etablissement).perso().sante().export(),
     t("ent_inc_referent", "dossier_eleve", Portee::Etablissement).perso().export(),
     t("ent_inc_signalement", "dossier_eleve", Portee::Etablissement).perso().sante().export(),
     t("ent_inc_signature", "dossier_eleve", Portee::Etablissement).perso().sante().export(),

@@ -56,6 +56,7 @@ pub const CHAMPS_CHIFFRES: &[(&str, &[&str])] = &[
     // héritées en clair restent lisibles et sont reprises par `rechiffrer_champs_sensibles`.
     ("ent_eleve_dispositif", &["libelle"]),
     ("ent_inc_besoin_signale", &["texte"]),
+    ("ent_inc_note_accompagnement", &["texte"]),
     // Socle 2, lot E5 : valeurs actuelle et proposée d'une proposition (toujours scellées).
     ("ent_eleve_proposition_champ", &["actuel", "propose"]),
     // Socle 4, lot A0 bis : adresse à protéger parquée, référence de la pièce de protection.
