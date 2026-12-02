@@ -123,8 +123,10 @@ export default function PartenariatOffreAdminClient({ offreId }: Props) {
     setLogoUrl(o.logoUrl);
   }
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  // `silent` : rafraîchit sans remplacer la page par « Chargement… » (sinon le panneau
+  // parcours est démonté et perd le lien partenaire affiché une seule fois).
+  const load = useCallback(async (opts?: { silent?: boolean }) => {
+    if (!opts?.silent) setLoading(true);
     setError(null);
     try {
       const res = await fetch(`/api/partenariats/offres/${offreId}`, { cache: "no-store" });
@@ -985,7 +987,7 @@ export default function PartenariatOffreAdminClient({ offreId }: Props) {
             offreId={offreId}
             offre={offre}
             inscriptions={inscriptions}
-            onChanged={() => void load()}
+            onChanged={() => void load({ silent: true })}
           />
         ) : null}
 
