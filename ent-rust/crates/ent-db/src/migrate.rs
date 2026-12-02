@@ -1106,6 +1106,19 @@ const GARDES_DE_REJEU: &[(&str, &str)] = &[
         END IF;
     END $$",
     ),
+    // 6422 recrée le CHECK d'objet du journal des accès sans `reunion` que 6423 élargit : sur une base qui porte déjà des
+    // lignes `reunion` (tests des lots d'inclusion), l'ADD de 6422 échouerait au rejeu. On retire ces lignes de test (le
+    // journal est en ajout seul : le déclencheur est suspendu le temps du DELETE, 6417 le recrée plus loin dans le rejeu).
+    (
+        "6422_inclusion_in4a_accompagnement",
+        "DO $$ BEGIN
+        IF to_regclass('public.ent_inc_acces') IS NOT NULL THEN
+            ALTER TABLE public.ent_inc_acces DISABLE TRIGGER ent_inc_acces_ajout_seul_trg;
+            DELETE FROM public.ent_inc_acces WHERE objet NOT IN ('parametre', 'referent', 'invite', 'journal', 'dossier', 'mesure', 'accompagnement');
+            ALTER TABLE public.ent_inc_acces ENABLE TRIGGER ent_inc_acces_ajout_seul_trg;
+        END IF;
+    END $$",
+    ),
     // 2412 rejoue la reprise de l'ancien cahier (`SELECT … FROM ent_cdt_reprise(NULL)`) ; en installation elle passe
     // avant 2407, mais au rejeu le gel des années closes (2407) existe déjà et refuserait, à raison, ses INSERT dans une
     // année figée : le gel n'a AUCUNE exception (une exception par pile d'appel ou par drapeau est contournable). On
