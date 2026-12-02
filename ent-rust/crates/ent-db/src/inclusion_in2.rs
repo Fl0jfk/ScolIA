@@ -158,7 +158,7 @@ pub(crate) async fn dossier_ouvert(conn: &mut PgConnection, etab: Uuid, id: Uuid
     Ok(d)
 }
 
-async fn eleve_actif(conn: &mut PgConnection, etab: Uuid, eleve: Uuid) -> Result<(), EntDbError> {
+pub(crate) async fn eleve_actif(conn: &mut PgConnection, etab: Uuid, eleve: Uuid) -> Result<(), EntDbError> {
     let ok: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM ent_eleve WHERE etablissement_id = $1 AND id = $2 AND status = 'actif')")
         .bind(etab).bind(eleve).fetch_one(conn).await.map_err(db)?;
     if ok { Ok(()) } else { Err(introuvable()) }
