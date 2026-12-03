@@ -7,7 +7,7 @@ use axum::extract::{Query, State};
 use axum::http::{header, StatusCode};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use ent_db::inclusion_in11b::{DonnerRetour, MaMesure, RetourMesure};
+use ent_db::inclusion_in11b::{DonnerRetour, EleveParMesure, MaMesure, RetourMesure};
 use ent_db::EntDbError;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -23,6 +23,7 @@ pub fn routes() -> Router<AppState> {
         .route("/inclusion/mes-mesures", get(mes_mesures))
         .route("/inclusion/mesures/retour", post(donner))
         .route("/inclusion/retours-eleve", get(retours))
+        .route("/inclusion/eleves-par-mesure", get(par_mesure))
         .layer(axum::middleware::map_response(sans_cache))
 }
 
@@ -57,4 +58,14 @@ async fn donner(State(st): State<AppState>, s: EntSession, Json(d): Json<DonnerR
 
 async fn retours(State(st): State<AppState>, s: EntSession, Query(f): Query<FiltreEleve>) -> Res<Json<Vec<RetourMesure>>> {
     json(st.ent.inclusion_retours_eleve_for_actor(s.etablissement_id, s.user_id, &s.role, f.eleve).await)
+}
+
+#[derive(Debug, Deserialize)]
+struct FiltreMesure {
+    code: String,
+}
+
+/// Élèves à qui une mesure est diffusée (INC-317) : référent et direction (contrôle côté `ent-db`).
+async fn par_mesure(State(st): State<AppState>, s: EntSession, Query(f): Query<FiltreMesure>) -> Res<Json<Vec<EleveParMesure>>> {
+    json(st.ent.inclusion_eleves_par_mesure_for_actor(s.etablissement_id, s.user_id, &s.role, &f.code).await)
 }
