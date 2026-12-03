@@ -32,6 +32,8 @@ import {
   type PartenariatOffrePublicDetail,
   type PartenariatOffreRecord,
   type PartenariatTarif,
+  joinNotifyEmails,
+  parseNotifyEmails,
 } from "@/app/lib/partenariats-types";
 import { loadAppConfig } from "@/app/lib/app-config";
 
@@ -451,7 +453,7 @@ export async function updatePartenariatOffre(
     patch.requireSignature = input.requireSignature ? 1 : 0;
   }
   if (input.notifyEmail !== undefined) {
-    patch.notifyEmail = input.notifyEmail?.trim().slice(0, 200) || null;
+    patch.notifyEmail = joinNotifyEmails(parseNotifyEmails(input.notifyEmail));
   }
   if (input.maxPlaces !== undefined) {
     patch.maxPlaces =

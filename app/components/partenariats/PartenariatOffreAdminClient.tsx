@@ -6,6 +6,7 @@ import RequireModuleAccess from "@/app/components/RequireModuleAccess";
 import ModuleButton from "@/app/components/module-chrome/ModuleButton";
 import ModulePageHeader from "@/app/components/module-chrome/ModulePageHeader";
 import ModulePageShell from "@/app/components/module-chrome/ModulePageShell";
+import PartenariatNotifyPicker from "@/app/components/partenariats/PartenariatNotifyPicker";
 import PartenariatParcoursAdminPanel from "@/app/components/partenariats/PartenariatParcoursAdminPanel";
 import {
   PARTENARIAT_CYCLES,
@@ -657,15 +658,13 @@ export default function PartenariatOffreAdminClient({ offreId }: Props) {
             <section className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
               <h2 className="text-sm font-black text-slate-900">Inscription (coupon numérique)</h2>
               <div className="grid gap-3 sm:grid-cols-2">
-                <label className={labelClass()}>
-                  E-mail de notification
-                  <input
-                    className={fieldClass()}
-                    value={notifyEmail}
-                    onChange={(e) => setNotifyEmail(e.target.value)}
-                    placeholder="referent@etablissement.fr"
-                  />
-                </label>
+                <div className={`${labelClass()} sm:col-span-2`}>
+                  <span>Personnes prévenues à chaque nouvelle inscription</span>
+                  <span className="text-[11px] font-medium text-slate-500">
+                    Elles reçoivent un e-mail avec le nom de l’élève et du parent. Les familles ne voient pas ces adresses.
+                  </span>
+                  <PartenariatNotifyPicker value={notifyEmail} onChange={setNotifyEmail} />
+                </div>
                 <label className={labelClass()}>
                   Places max (vide = illimité)
                   <input

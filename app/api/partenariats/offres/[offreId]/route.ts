@@ -45,7 +45,7 @@ const PatchSchema = z.object({
   demarche: z.string().max(8000).optional(),
   engagementText: z.string().max(2000).optional(),
   requireSignature: z.boolean().optional(),
-  notifyEmail: z.string().max(200).nullable().optional(),
+  notifyEmail: z.string().max(4000).nullable().optional(),
   maxPlaces: z.number().int().nullable().optional(),
   inscriptionOpensAt: z.string().nullable().optional(),
   inscriptionClosesAt: z.string().nullable().optional(),

@@ -505,3 +505,22 @@ export function formatTarifLine(t: PartenariatTarif): string {
   }
   return t.label;
 }
+
+/** Adresses de notification d’une offre : stockées dans un seul champ, séparées par des virgules. */
+export function parseNotifyEmails(raw: string | null | undefined): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const part of String(raw || "").split(/[,;\s]+/)) {
+    const email = part.trim();
+    const key = email.toLowerCase();
+    if (!email || seen.has(key) || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) continue;
+    seen.add(key);
+    out.push(email.slice(0, 200));
+  }
+  return out.slice(0, 20);
+}
+
+export function joinNotifyEmails(emails: string[]): string | null {
+  const list = parseNotifyEmails(emails.join(","));
+  return list.length ? list.join(", ") : null;
+}
