@@ -7,9 +7,26 @@ const BodySchema = z.object({ email: z.string().trim().max(200), code: z.string(
 
 type Ctx = { params: Promise<{ slug: string }> };
 
+/** Limite mémoire par IP, en plus des 5 essais par code. */
+const recent = new Map<string, number[]>();
+const WINDOW_MS = 10 * 60 * 1000;
+const MAX_PER_WINDOW = 20;
+
 export async function POST(req: Request, ctx: Ctx) {
   try {
     const { slug } = await ctx.params;
+    const ip =
+      req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("x-real-ip") || "unknown";
+    const now = Date.now();
+    const hits = (recent.get(ip) || []).filter((t) => now - t < WINDOW_MS);
+    if (hits.length >= MAX_PER_WINDOW) {
+      return NextResponse.json({ error: "Trop d’essais. Réessayez dans quelques minutes." }, { status: 429 });
+    }
+    hits.push(now);
+    recent.set(ip, hits);
+    if (recent.size > 5000) {
+      for (const [k, h] of recent) if (!h.some((t) => now - t < WINDOW_MS)) recent.delete(k);
+    }
     const body = BodySchema.parse(await req.json());
     const offre = await getPartenariatOffreBySlug(slug);
     if (!offre || !offre.enabled || offre.kind !== "inscription") {

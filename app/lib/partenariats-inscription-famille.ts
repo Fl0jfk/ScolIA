@@ -55,7 +55,10 @@ function contentMatchesType(buf: Buffer, type: string): boolean {
     case "image/webp":
       return head.subarray(0, 4).toString("latin1") === "RIFF" && head.subarray(8, 12).toString("latin1") === "WEBP";
     case "image/heic":
-      return head.subarray(4, 8).toString("latin1") === "ftyp";
+      return (
+        head.subarray(4, 8).toString("latin1") === "ftyp" &&
+        ["heic", "heix", "hevc", "mif1", "msf1"].includes(head.subarray(8, 12).toString("latin1"))
+      );
     default:
       return false;
   }
@@ -111,6 +114,10 @@ export async function submitFamilleInscriptions(
 
   if (!input.engagementAccepted) fail("Vous devez accepter l’engagement.");
   if (offre.requireSignature && !input.signatureDataUrl?.trim()) fail("La signature est obligatoire.");
+  if (input.signatureDataUrl?.trim()) {
+    const m = /^data:image\/(png|jpeg|jpg);base64,([A-Za-z0-9+/=]+)$/i.exec(input.signatureDataUrl.trim());
+    if (!m || Buffer.byteLength(m[2], "base64") > 2 * 1024 * 1024) fail("Signature invalide : recommencez-la.");
+  }
 
   const db = getDb();
   const now = new Date();

@@ -30,6 +30,9 @@ export async function POST(req: Request, ctx: Ctx) {
     }
     hits.push(now);
     recent.set(ip, hits);
+    if (recent.size > 5000) {
+      for (const [k, v] of recent) if (!v.some((t) => now - t < WINDOW_MS)) recent.delete(k);
+    }
 
     const { email } = BodySchema.parse(await req.json());
     const offre = await getPartenariatOffreBySlug(slug);
@@ -41,7 +44,8 @@ export async function POST(req: Request, ctx: Ctx) {
     }
     const r = await startFamilleAcces({ etabId: offre.etablissementId, offreId: offre.id, email });
     if (r.kind === "sent") {
-      await sendFamilleAccesCode({ email: r.email, code: r.code, offreTitle: offre.title });
+      // Envoi sans attendre : le temps de réponse ne révèle pas si l’adresse est connue.
+      void sendFamilleAccesCode({ email: r.email, code: r.code, offreTitle: offre.title });
     }
     return NextResponse.json({ ok: true, message: NEUTRAL });
   } catch (e) {

@@ -11,10 +11,9 @@ import "server-only";
  * L’e-mail prouvé par code sert aussi de preuve pour la signature du responsable légal.
  */
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
-import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, gt, gte, inArray, isNull, lt, sql } from "drizzle-orm";
 import { getDb } from "@/db/index";
 import {
-  eleve,
   eleveFoyerLink,
   foyerResponsable,
   partenariatAccesFamille,
@@ -64,45 +63,48 @@ export async function startFamilleAcces(opts: {
   const email = normalizeParentEmail(opts.email);
   if (!isValidParentEmail(email)) return { kind: "unknown" };
 
-  const db = getDb();
-  const since = new Date(Date.now() - 60 * 60 * 1000);
-  const recent = await db
-    .select({ createdAt: partenariatAccesFamille.createdAt })
-    .from(partenariatAccesFamille)
-    .where(
-      and(
-        eq(partenariatAccesFamille.offreId, opts.offreId),
-        eq(partenariatAccesFamille.email, email),
-        gte(partenariatAccesFamille.createdAt, since),
-      ),
-    )
-    .orderBy(desc(partenariatAccesFamille.createdAt));
-  if (recent.length >= MAX_CODES_PER_HOUR) return { kind: "cooldown" };
-  const last = recent[0]?.createdAt?.getTime() ?? 0;
-  if (Date.now() - last < RESEND_COOLDOWN_MS) return { kind: "cooldown" };
-
   const children = await listChildrenForVerifiedParentEmail({
     etablissementId: opts.etabId,
     parentEmail: email,
   });
-  if (children.length === 0) return { kind: "unknown" };
 
-  const code = String(randomInt(100_000, 1_000_000));
-  const [row] = await db
-    .insert(partenariatAccesFamille)
-    .values({
-      etablissementId: opts.etabId,
-      offreId: opts.offreId,
-      email,
-      codeHash: "pending",
-      codeExpiresAt: new Date(Date.now() + ACCES_CODE_TTL_MS),
-    })
-    .returning({ id: partenariatAccesFamille.id });
-  await db
-    .update(partenariatAccesFamille)
-    .set({ codeHash: hashCode(row.id, code) })
-    .where(eq(partenariatAccesFamille.id, row.id));
-  return { kind: "sent", code, email };
+  // Verrou par (offre, e-mail) : des demandes simultanées ne contournent pas les limites.
+  return getDb().transaction(async (db) => {
+    await db.execute(sql`select pg_advisory_xact_lock(hashtext(${`partenariat-acces:${opts.offreId}:${email}`}))`);
+    const since = new Date(Date.now() - 60 * 60 * 1000);
+    const recent = await db
+      .select({ createdAt: partenariatAccesFamille.createdAt })
+      .from(partenariatAccesFamille)
+      .where(
+        and(
+          eq(partenariatAccesFamille.offreId, opts.offreId),
+          eq(partenariatAccesFamille.email, email),
+          gte(partenariatAccesFamille.createdAt, since),
+        ),
+      )
+      .orderBy(desc(partenariatAccesFamille.createdAt));
+    if (recent.length >= MAX_CODES_PER_HOUR) return { kind: "cooldown" };
+    const last = recent[0]?.createdAt?.getTime() ?? 0;
+    if (Date.now() - last < RESEND_COOLDOWN_MS) return { kind: "cooldown" };
+    if (children.length === 0) return { kind: "unknown" };
+
+    const code = String(randomInt(100_000, 1_000_000));
+    const [row] = await db
+      .insert(partenariatAccesFamille)
+      .values({
+        etablissementId: opts.etabId,
+        offreId: opts.offreId,
+        email,
+        codeHash: "pending",
+        codeExpiresAt: new Date(Date.now() + ACCES_CODE_TTL_MS),
+      })
+      .returning({ id: partenariatAccesFamille.id });
+    await db
+      .update(partenariatAccesFamille)
+      .set({ codeHash: hashCode(row.id, code) })
+      .where(eq(partenariatAccesFamille.id, row.id));
+    return { kind: "sent" as const, code, email };
+  });
 }
 
 /** Vérifie le code ; renvoie le jeton de session (à garder par le navigateur) ou une erreur. */
@@ -130,27 +132,36 @@ export async function verifyFamilleAcces(opts: {
     )
     .orderBy(desc(partenariatAccesFamille.createdAt))
     .limit(1);
-  if (!row || row.verifiedAt || row.codeExpiresAt.getTime() < Date.now()) return invalid;
-  if (row.attempts >= ACCES_MAX_ATTEMPTS) return invalid;
+  if (!row) return invalid;
 
-  if (!safeEqualHex(row.codeHash, hashCode(row.id, code))) {
-    await db
-      .update(partenariatAccesFamille)
-      .set({ attempts: sql`${partenariatAccesFamille.attempts} + 1` })
-      .where(eq(partenariatAccesFamille.id, row.id));
-    return invalid;
-  }
+  // Chaque essai consomme une tentative AVANT la comparaison, de façon atomique :
+  // des requêtes simultanées ne peuvent pas dépasser la limite.
+  const [counted] = await db
+    .update(partenariatAccesFamille)
+    .set({ attempts: sql`${partenariatAccesFamille.attempts} + 1` })
+    .where(
+      and(
+        eq(partenariatAccesFamille.id, row.id),
+        lt(partenariatAccesFamille.attempts, ACCES_MAX_ATTEMPTS),
+        isNull(partenariatAccesFamille.verifiedAt),
+        gt(partenariatAccesFamille.codeExpiresAt, new Date()),
+      ),
+    )
+    .returning({ codeHash: partenariatAccesFamille.codeHash });
+  if (!counted || !safeEqualHex(counted.codeHash, hashCode(row.id, code))) return invalid;
 
   const secret = randomBytes(32).toString("base64url");
   const now = new Date();
-  await db
+  const [opened] = await db
     .update(partenariatAccesFamille)
     .set({
       verifiedAt: now,
       sessionHash: hashSession(secret),
       sessionExpiresAt: new Date(now.getTime() + ACCES_SESSION_TTL_MS),
     })
-    .where(eq(partenariatAccesFamille.id, row.id));
+    .where(and(eq(partenariatAccesFamille.id, row.id), isNull(partenariatAccesFamille.verifiedAt)))
+    .returning({ id: partenariatAccesFamille.id });
+  if (!opened) return invalid;
   return { ok: true, sessionToken: secret };
 }
 
@@ -217,7 +228,7 @@ export async function listFamilleForSession(
   });
   const ids = children.map((c) => c.id);
 
-  const [preRows, already, responsable, eleveRows] = await Promise.all([
+  const [preRows, already, responsable] = await Promise.all([
     ids.length
       ? db
           .select({ eleveId: preinscription.eleveId, niveauVise: preinscription.niveauVise })
@@ -240,12 +251,6 @@ export async function listFamilleForSession(
           )
       : Promise.resolve([]),
     findResponsableByEmail(session.etabId, session.email, ids),
-    ids.length
-      ? db
-          .select({ id: eleve.id, parentPhone: eleve.parent1Phone, parentPhone2: eleve.parentPhone })
-          .from(eleve)
-          .where(and(eq(eleve.etablissementId, session.etabId), inArray(eleve.id, ids)))
-      : Promise.resolve([]),
   ]);
   const niveauVise = new Map(preRows.map((r) => [r.eleveId, r.niveauVise || ""]));
   // Par élève, ou par nom pour les inscriptions plus anciennes saisies sans lien vers la fiche.
@@ -261,7 +266,9 @@ export async function listFamilleForSession(
     const niveau = niveauCodeFromLabel(label);
     let raison: string | null = null;
     if (inscrits.has(c.id) || inscritsNoms.has(nameKey(c.prenom, c.nom))) raison = "Déjà inscrit(e)";
-    else if (offreNiveaux.size > 0 && niveau && !offreNiveaux.has(niveau)) {
+    else if (offreNiveaux.size > 0 && !niveau) {
+      raison = "Niveau inconnu : contactez l’établissement";
+    } else if (offreNiveaux.size > 0 && niveau && !offreNiveaux.has(niveau)) {
       raison = `Niveau non concerné (${niveauLabel(niveau)})`;
     }
     return {
@@ -277,10 +284,8 @@ export async function listFamilleForSession(
     };
   });
 
-  const phone =
-    responsable?.telephone ||
-    eleveRows.map((r) => r.parentPhone || r.parentPhone2 || "").find(Boolean) ||
-    "";
+  // Seulement le téléphone du responsable dont c’est l’e-mail (jamais celui de l’autre parent).
+  const phone = responsable?.telephone || "";
   return {
     email: session.email,
     parent: {
