@@ -71,6 +71,14 @@ public struct CreeBody: Decodable, Equatable, Sendable {
 
 struct AccuserLectureBody: Encodable { let eleveId: String }
 
+/// `POST /inclusion/mesures/retour` : l'avis de l'élève sur une mesure (`aide`, `gene` ou `ne_sait_pas`).
+public struct DonnerRetourBody: Encodable, Equatable, Sendable {
+    public let eleveId: String
+    public let code: String
+    public let avis: String
+    public init(eleveId: String, code: String, avis: String) { self.eleveId = eleveId; self.code = code; self.avis = avis }
+}
+
 /// `GET /inclusion/mes-mesures?eleve=` : `avis` reste vide pour la famille (confidentialité de l'élève).
 public struct MaMesure: Decodable, Equatable, Sendable {
     public let code: String
@@ -110,6 +118,11 @@ public extension ApiClient {
         try decoder(try await envoyer("POST", "/inclusion/mesures/lecture", corps: try Self.encodeur.encode(AccuserLectureBody(eleveId: eleveId))))
     }
 
+    /// Élève seulement (le serveur refuse la famille). Un avis peut légitimement se répéter : une clé neuve à chaque envoi.
+    func donnerRetour(_ corps: DonnerRetourBody) async throws -> CreeBody {
+        try decoder(try await envoyer("POST", "/inclusion/mesures/retour", corps: try Self.encodeur.encode(corps)))
+    }
+
     func mesMesures(_ eleveId: String) async throws -> [MaMesure] { try await get("/inclusion/mes-mesures?eleve=\(q(eleveId))") }
 }
 
@@ -139,6 +152,19 @@ public enum Inclusion {
 
     public static func intentionNote(_ accompagnementId: String, _ corps: NouvelleNoteBody) -> String {
         "note-aesh:\(accompagnementId)\u{1F}\(corps.texte)"
+    }
+
+    /// Les trois avis que le serveur accepte, dans l'ordre d'affichage.
+    public static let avis = ["aide", "gene", "ne_sait_pas"]
+
+    /// Libellé d'un avis ; une valeur inconnue est rendue telle quelle (le serveur est la référence).
+    public static func libelleAvis(_ avis: String) -> String {
+        switch avis {
+        case "aide": return "Cette mesure m'aide"
+        case "gene": return "Cette mesure me gêne"
+        case "ne_sait_pas": return "Je ne sais pas"
+        default: return avis
+        }
     }
 
     public static func libelleJour(_ jour: Int) -> String {

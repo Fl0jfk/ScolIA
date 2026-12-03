@@ -20,3 +20,10 @@ Décisions par défaut prises sans la direction (réversibles, à confirmer au p
 - `GET /inclusion/modeles-traduits?code=&langue=` : dernière version de chaque modèle ; direction, référent, coordonnateur d'un dispositif UPE2A ouvert ; lecture tracée ; un modèle absent rend une liste vide (le document part dans la langue de l'établissement). Aucune traduction automatique, aucune IA.
 - Limites : le **branchement à l'envoi d'un document** (joindre la traduction à côté d'un document signé, avec la mention « seul le texte français fait foi ») n'est pas fait : aucun envoi de document d'inclusion n'existe encore ; les écrans web et mobiles ne sont pas faits.
 - Test : `tests_inclusion_in8d.rs::in8d_inc237_modeles_traduits_valides`.
+
+## Retour de l'élève sur mobile (lot optionnel 4, lève une limite de l'IN10a)
+- **Android et iOS** : sur « Mes aménagements » de l'élève, chaque mesure porte trois touches (« Cette mesure m'aide », « Cette mesure me gêne », « Je ne sais pas ») qui appellent `POST /inclusion/mesures/retour` ; la liste se recharge et affiche « Mon avis : … ». La famille n'a **ni les touches ni l'avis** (confidentialité de l'élève, déjà imposée par le serveur).
+- Chaque envoi prend une clé d'idempotence neuve (un avis peut se répéter : le dernier fait foi côté serveur). Erreur de transport : message sobre, l'élève peut réessayer. Une session perdue renvoie à la connexion.
+- Libellés et ordre des avis : `Inclusion.AVIS` / `libelleAvis` (Kotlin) et `Inclusion.avis` / `libelleAvis` (Swift) ; une valeur inconnue est rendue telle quelle.
+- Tests : `InclusionTest` (corps du retour, 201, libellés), `InclusionComposeTest` (l'élève touche « me gêne », le corps part), `InclusionTests` Swift. L'UI SwiftUI n'est pas compilée par la CI Linux ; le cœur Swift l'est.
+- Reste ailleurs : avis détaillé en texte libre (non prévu), lecture des avis par le référent sur mobile (reste sur le web).
