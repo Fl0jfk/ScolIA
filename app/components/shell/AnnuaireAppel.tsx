@@ -28,9 +28,6 @@ const LIBELLE_NUMERO: Record<AnnuaireNumero["type"], string> = {
   autre: "",
 };
 
-function telHref(numero: string) {
-  return `tel:${numero.replace(/[^\d+]/g, "")}`;
-}
 
 function IconeTete({ className = "" }: { className?: string }) {
   return (
@@ -418,24 +415,14 @@ function FenetreAppel({ onClose }: { onClose: () => void }) {
                   </div>
                   <div className="mt-2 flex flex-wrap gap-2">
                     {f.numeros.map((n) => (
-                      <div key={n.numero} className="flex items-center gap-1">
-                        <a
-                          href={telHref(n.numero)}
-                          className={`rounded-xl px-3 py-1.5 text-sm font-bold ${
-                            f.urgence ? "bg-red-600 text-white" : "bg-[var(--dash-ink)] text-white"
-                          }`}
-                        >
-                          📞 {LIBELLE_NUMERO[n.type] ? `${LIBELLE_NUMERO[n.type]} ` : ""}{n.numero}
-                        </a>
-                        <button
-                          type="button"
-                          onClick={() => void copier(n.numero)}
-                          className="rounded-lg px-1.5 py-1 text-xs text-[var(--dash-mid)] hover:bg-black/5"
-                          title="Copier le numéro"
-                        >
-                          {copie === n.numero ? "Copié" : "Copier"}
-                        </button>
-                      </div>
+                      <span
+                        key={n.numero}
+                        className={`rounded-xl px-3 py-1.5 text-sm font-bold ${
+                          f.urgence ? "bg-red-600 text-white" : "bg-[var(--dash-ink)] text-white"
+                        }`}
+                      >
+                        📞 {LIBELLE_NUMERO[n.type] ? `${LIBELLE_NUMERO[n.type]} ` : ""}{n.numero}
+                      </span>
                     ))}
                     {f.emails.map((email) => (
                       <div key={email} className="flex min-w-0 max-w-full items-center gap-1">
