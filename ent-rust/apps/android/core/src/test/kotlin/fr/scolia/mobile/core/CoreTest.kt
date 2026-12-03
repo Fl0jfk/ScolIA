@@ -163,7 +163,17 @@ class CapacitesTest {
     @Test
     fun sans_droit_le_personnel_n_a_que_le_socle() {
         val e = Capacites.espacePour(me("direction"), emptyList())
-        assertEquals(listOf(Module.ACCUEIL, Module.MESSAGERIE, Module.EDT, Module.PROFIL), e.modules)
+        assertEquals(listOf(Module.ACCUEIL, Module.MESSAGERIE, Module.EDT, Module.AESH, Module.PROFIL), e.modules)
+    }
+
+    @Test
+    fun inclusion_mes_amenagements_pour_l_eleve_et_la_famille_mes_eleves_pour_le_personnel_sans_appel() {
+        assertTrue(Capacites.espacePour(me("parent"), emptyList()).contient(Module.MES_AMENAGEMENTS))
+        assertTrue(Capacites.espacePour(me("eleve", "el1"), emptyList()).contient(Module.MES_AMENAGEMENTS))
+        assertFalse(Capacites.espacePour(me("prof"), droitsProf).contient(Module.AESH), "un professeur passe par l'appel")
+        assertFalse(Capacites.espacePour(me("cpe"), listOf(Droit("appel.verifier", "etablissement"))).contient(Module.AESH))
+        assertFalse(Capacites.espacePour(me("parent"), emptyList()).contient(Module.AESH))
+        assertTrue(Capacites.espacePour(me("aesh"), emptyList()).contient(Module.AESH))
     }
 
     @Test

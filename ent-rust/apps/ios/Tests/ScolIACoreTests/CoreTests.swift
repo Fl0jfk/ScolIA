@@ -109,7 +109,16 @@ final class CapacitesTests: XCTestCase {
 
     func testSansDroitLePersonnelAQueLeSocle() {
         let e = Capacites.espace(me: me("direction"), droits: [])
-        XCTAssertEqual(e.modules, [.accueil, .messagerie, .edt, .profil])
+        XCTAssertEqual(e.modules, [.accueil, .messagerie, .edt, .aesh, .profil])
+    }
+
+    func testInclusionMesAmenagementsEtMesEleves() {
+        XCTAssertTrue(Capacites.espace(me: me("parent"), droits: []).contient(.mesAmenagements))
+        XCTAssertTrue(Capacites.espace(me: me("eleve", eleve: "el1"), droits: []).contient(.mesAmenagements))
+        XCTAssertFalse(Capacites.espace(me: me("prof"), droits: droitsProf).contient(.aesh))
+        XCTAssertFalse(Capacites.espace(me: me("cpe"), droits: [Droit(action: "appel.verifier", portee: "etablissement")]).contient(.aesh))
+        XCTAssertFalse(Capacites.espace(me: me("parent"), droits: []).contient(.aesh))
+        XCTAssertTrue(Capacites.espace(me: me("aesh"), droits: []).contient(.aesh))
     }
 
     func testSaisieDeNotesParLaGrilleAvecLeDroit() {

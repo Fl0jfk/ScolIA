@@ -48,3 +48,9 @@ Les routes, verbes et DTO sont confirmés. Les points suivants **remplacent** le
 - **C4 Journal.** Une ligne par heure seulement pour `mes-accompagnes` ; `notes` et `mesures/lecture` tracent à chaque appel : **pas de rafraîchissement automatique** sur ces écrans.
 - **C5 Capture d'écran.** Android : `FLAG_SECURE` est déjà posé sur toute la fenêtre (rien à ajouter). iOS : masque de capture et de bascule en arrière-plan à créer.
 - **C6 Professeur.** Droits : `amenagements.lire` (relation revérifiée par `staff_eleve`), plus large que « professeur de l'élève ». Le bouton « Aménagements » de la fiche d'appel exige une **confirmation** avant ouverture : l'ouverture vaut accusé de lecture (INC-164) et une touche accidentelle ne doit pas l'accuser.
+
+## 8. Livraison IN10a (écrans)
+- Cœurs et sécurité : PR 237 (versée). Écrans : Android `ecrans/Inclusion.kt`, iOS `ScolIAUI/Inclusion.swift` ; modules `AESH` et `MES_AMENAGEMENTS` (`Capacites`, deux plateformes), bouton « Aménagements » avec confirmation sur la fiche d'appel.
+- Niveau : **implémenté**, cœurs et écrans Compose **testés** (CI Android) ; écrans SwiftUI **compilés seulement sur macOS** (non vérifiés par la CI Linux) ; **non validé sur appareil**.
+- iOS : masque pendant la recopie d'écran ajouté (le masque du sélecteur d'applis existait déjà) ; Android : `FLAG_SECURE` déjà posé sur toute la fenêtre.
+- Limites : pas de liste « mes élèves à aménagement » pour le professeur (R1, lot serveur à part) ; retour de l'élève sur ses mesures non porté sur mobile ; un rejeu de clé après coupure est refusé (409) : l'AESH vérifie la liste des notes avant de renvoyer.
