@@ -173,27 +173,38 @@ fn Detail(id: Uuid, version: RwSignal<u32>, ecriture: Ecriture) -> impl IntoView
     // Décision à confirmer (fermer un accès est la seule décision lourde).
     let a_fermer = RwSignal::new(None::<(Uuid, String)>);
     let ouvert_fermeture = RwSignal::new(false);
-    let decider = Callback::new(move |(ligne, decision, nom): (Uuid, &'static str, String)| {
-        if decision == "ferme" {
-            a_fermer.set(Some((ligne, nom)));
-            ouvert_fermeture.set(true);
-        } else {
-            ecriture.lancer(async move {
-                session::client().decider_ligne_revue(id, ligne, decision).await?;
-                Ok(format!("{nom} : {}.", libelle_decision(Some(decision)).to_lowercase()))
-            });
-        }
-    });
+    let decider = Callback::new(
+        move |(ligne, decision, nom): (Uuid, &'static str, String)| {
+            if decision == "ferme" {
+                a_fermer.set(Some((ligne, nom)));
+                ouvert_fermeture.set(true);
+            } else {
+                ecriture.lancer(async move {
+                    session::client()
+                        .decider_ligne_revue(id, ligne, decision)
+                        .await?;
+                    Ok(format!(
+                        "{nom} : {}.",
+                        libelle_decision(Some(decision)).to_lowercase()
+                    ))
+                });
+            }
+        },
+    );
     let confirmer_fermeture = Callback::new(move |_| {
         if let Some((ligne, nom)) = a_fermer.get_untracked() {
             ecriture.lancer(async move {
-                session::client().decider_ligne_revue(id, ligne, "ferme").await?;
+                session::client()
+                    .decider_ligne_revue(id, ligne, "ferme")
+                    .await?;
                 Ok(format!("Accès de {nom} fermé."))
             });
         }
     });
     let message = Signal::derive(move || match a_fermer.get() {
-        Some((_, nom)) => format!("Fermer l'accès de {nom} ? Ses sessions sont révoquées immédiatement."),
+        Some((_, nom)) => {
+            format!("Fermer l'accès de {nom} ? Ses sessions sont révoquées immédiatement.")
+        }
         None => String::new(),
     });
     let clore = move |_| {
@@ -259,11 +270,18 @@ fn LigneRevue(
     close: bool,
     decider: Callback<(Uuid, &'static str, String)>,
 ) -> impl IntoView {
-    let nom = ligne.nom.clone().unwrap_or_else(|| "Personne sans nom".into());
+    let nom = ligne
+        .nom
+        .clone()
+        .unwrap_or_else(|| "Personne sans nom".into());
     let phrase = phrase_ligne(&ligne);
     let id = ligne.id;
     let decision = ligne.decision.clone();
-    let proposees = if close { Vec::new() } else { decisions_proposees(&ligne) };
+    let proposees = if close {
+        Vec::new()
+    } else {
+        decisions_proposees(&ligne)
+    };
     view! {
         <li class="rva-ligne" aria-label=phrase>
             <div class="rva-ligne__tete">

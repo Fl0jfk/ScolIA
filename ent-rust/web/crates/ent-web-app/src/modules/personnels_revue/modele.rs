@@ -194,7 +194,10 @@ mod tests {
 
     #[test]
     fn corrige_n_est_propose_que_s_il_y_a_un_constat() {
-        assert_eq!(decisions_proposees(&ligne(&[], None)), ["conserve", "ferme"]);
+        assert_eq!(
+            decisions_proposees(&ligne(&[], None)),
+            ["conserve", "ferme"]
+        );
         assert_eq!(
             decisions_proposees(&ligne(&["sans_passkey"], None)),
             ["conserve", "ferme", "corrige"]

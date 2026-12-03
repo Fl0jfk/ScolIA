@@ -22,8 +22,12 @@ impl ApiClient {
 
     /// `GET /personnels/revues-acces/{id}`.
     pub async fn revue_acces(&self, id: Uuid) -> Result<RevueAccesDto, ApiError> {
-        self.appel(Methode::Get, &format!("/personnels/revues-acces/{id}"), None)
-            .await
+        self.appel(
+            Methode::Get,
+            &format!("/personnels/revues-acces/{id}"),
+            None,
+        )
+        .await
     }
 
     /// `POST /personnels/revues-acces` (201) : constats figés à l'ouverture ; une seule revue ouverte (409).
