@@ -412,7 +412,7 @@ impl PgEnt {
         .map_err(db)?
         .unwrap_or_default();
         let autres: Vec<(Uuid, String)> = match (cours, s.classe_id) {
-            (Some(c), _) => sqlx::query_scalar(
+            (Some(c), _) => sqlx::query_as(
                 "SELECT e.id, e.prenom FROM ent_public_cours_jour($1, $2, $3) p
                    JOIN ent_eleve e ON e.id = p.eleve_id AND e.etablissement_id = $1
                   WHERE p.eleve_id <> $4",
@@ -424,7 +424,7 @@ impl PgEnt {
             .fetch_all(&mut *tx)
             .await
             .map_err(db)?,
-            (None, Some(cl)) => sqlx::query_scalar(
+            (None, Some(cl)) => sqlx::query_as(
                 "SELECT DISTINCT e.id, e.prenom FROM ent_affectation a
                    JOIN ent_eleve e ON e.id = a.eleve_id AND e.etablissement_id = a.etablissement_id
                   WHERE a.etablissement_id = $1 AND a.classe_id = $2 AND a.eleve_id <> $3
