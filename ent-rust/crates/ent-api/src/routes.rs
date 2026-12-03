@@ -947,6 +947,8 @@ pub fn router() -> Router<AppState> {
     let r = r.merge(crate::personnels_delegations::routes());
     // Revue des accès du personnel et tableau de qualité (socle 6, lot P10 : `personnels_revue.rs`).
     let r = r.merge(crate::personnels_revue::routes());
+    // Départ guidé d'un agent (socle 6, lot P7 : `personnels_depart.rs`).
+    let r = r.merge(crate::personnels_depart::routes());
     // Stages (socle 39, lot ST1 (a) : `stages.rs`).
     let r = r.merge(crate::stages::routes());
     // Socle 7, lot D3 : vérification publique des documents (routes SANS session, liste fermée de la matrice).

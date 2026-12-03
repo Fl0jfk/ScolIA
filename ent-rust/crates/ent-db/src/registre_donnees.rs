@@ -420,6 +420,7 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_agenda_type_local", "emploi_du_temps_structure", Portee::Etablissement),
     t("ent_agent", "personnels", Portee::Etablissement).perso().export(),
     t("ent_agent_contact_urgence", "personnels", Portee::Etablissement).perso().export(),
+    t("ent_agent_depart", "personnels", Portee::Etablissement).perso().export(),
     t("ent_agent_discipline", "personnels", Portee::Etablissement).perso().export(),
     t("ent_agent_engagement", "personnels", Portee::Etablissement).perso().export(),
     t("ent_agent_engagement_suspension", "personnels", Portee::Etablissement).perso().export(),

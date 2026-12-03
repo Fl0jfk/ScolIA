@@ -1634,3 +1634,19 @@ Ordre recommandé : **P0** (indépendant, immédiatement utile) → P1 → (P2, 
 **Décisions par défaut.** (1) Le constat « rôle large » de la conception n'est pas calculé : il suppose un seuil de droits à décider avec le DPO. (2) « Inactif 90 jours » se lit sur la dernière **session ouverte** (pas sur la dernière requête). (3) Les constats sont une table (`ent_revue_acces_constat`), pas un tableau. (4) `corrige` est une déclaration contrôlée, pas une action : la correction se fait ailleurs (engagement, passkey, délégation).
 
 **Reste à faire** : PRS-104 (détection d'accès massifs : suppose le journal de lecture des socles), PRS-106 (qui a consulté ma fiche : même dépendance), tuiles restantes de PRS-100 (invitations non acceptées, services vacants, classes sans professeur principal, créneaux sans service, qualifications expirées, intervenants sans référent), écran `/web/personnels/qualite` et écran de revue (Leptos), accès du secrétariat au tableau de qualité (le droit `acces.revue` est réservé à l'administrateur et à la direction).
+
+## 30. État du lot P7 « départ guidé » (2026-12-03, branche `claude/personnels-p7`, partie d'`ENT`)
+
+**Niveau : implémenté + testé en local ; non validé par Florian ; pas prêt pilote ; aucun écran.** Migration **6433** (`6433_personnels_p7_depart.sql`) ; `MIGRATION_TAG` passe à 6433.
+
+| Besoin | Réalisation | Test (`ent-db/src/tests_personnels_p7.rs`) |
+|---|---|---|
+| **PRS-30** planifier | `POST /personnels/agents/{id}/departs` : date, motif codé (13 codes dont `deces`), engagement déterminé (unique engagement en cours à la date, sinon à préciser) ; un seul départ planifié par agent (409) | `planification_motif_unicite_et_droit` |
+| **PRS-30** récapitulatif | `GET /personnels/departs/{id}` : décomptes de ce qui reste ouvert (interventions, missions, responsabilités de groupe, équipes, délégations), services qui deviennent vacants, éléments qui **commencent après** le départ | `recap_execution_reprenable_et_acces_ferme` |
+| **PRS-31/32** exécuter | `POST …/execution` : réutilise les commandes existantes (terminer intervention, mission, responsabilité, membre d'équipe, révoquer délégation, terminer engagement avec motif) puis ferme l'accès (date ≤ aujourd'hui) ou programme sa fin (date future). **Reprenable** : chaque étape est sa propre transaction ; un nouvel appel reprend ce qui reste. Refusé (409) si des éléments commencent après la date | `recap_execution_reprenable_et_acces_ferme`, `depart_futur_programme_la_fin_d_acces_et_annulation`, `element_qui_commence_apres_le_depart_bloque` |
+| Annulation | `POST …/annulation` tant que le départ est planifié ; rien n'est touché | `depart_futur_programme_la_fin_d_acces_et_annulation` |
+| Droit, RLS, gardes, événements | action `PersonnelsGerer` (403 sinon) ; table `ent_agent_depart` sous RLS (+1) ; gardes SQL (contenu figé, une seule transition, pas de suppression) ; événements `personnel.depart_planifie`, `personnel.depart_annule`, `personnel.parti` ; **motif `deces` jamais dans l'événement** ; aucune communication émise | `deces_sans_motif_dans_l_evenement_et_gardes_sql`, `planification_motif_unicite_et_droit` |
+
+**Décisions par défaut.** (1) L'exécution n'est pas atomique (elle réutilise des commandes qui ont leur transaction) mais reprenable et idempotente. (2) Aucun message n'est envoyé automatiquement (confirmation humaine). (3) Le transfert des services vers un successeur reste une action distincte (P3) : le récapitulatif les compte seulement.
+
+**Reste à faire** : écran guidé (Leptos), proposition de successeur, restitution du matériel, rappel de la clôture des comptes tiers.
