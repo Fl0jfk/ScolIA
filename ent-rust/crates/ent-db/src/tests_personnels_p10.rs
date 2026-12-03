@@ -111,7 +111,7 @@ fn est_interdit(e: &EntDbError) -> bool {
     matches!(e, EntDbError::Forbidden)
 }
 
-fn ligne<'a>(r: &'a RevueAccesDto, user: Uuid) -> &'a LigneRevueDto {
+fn ligne(r: &RevueAccesDto, user: Uuid) -> &LigneRevueDto {
     r.lignes.iter().find(|l| l.user_id == user).expect("ligne de l'utilisateur")
 }
 

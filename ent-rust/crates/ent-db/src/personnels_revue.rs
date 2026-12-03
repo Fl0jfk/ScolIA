@@ -40,7 +40,6 @@ const NATURES_LIMITEES: [&str; 12] = [
 struct LigneCalculee {
     user_id: Uuid,
     role: String,
-    nom: Option<String>,
     n_eng: i64,
     n_courants: i64,
     a_passkey: bool,
@@ -81,8 +80,6 @@ async fn calculer_tx(
 ) -> Result<Vec<LigneCalculee>, EntDbError> {
     sqlx::query_as(
         "SELECT m.user_id, m.role,
-                (SELECT btrim(coalesce(p.prenom || ' ', '') || p.nom) FROM ent_personne p
-                  WHERE p.etablissement_id = m.etablissement_id AND p.user_id = m.user_id) AS nom,
                 (SELECT count(*) FROM ent_agent_engagement e
                    JOIN ent_agent a ON a.etablissement_id = e.etablissement_id AND a.id = e.agent_id
                    JOIN ent_personne p ON p.etablissement_id = a.etablissement_id AND p.id = a.personne_id
