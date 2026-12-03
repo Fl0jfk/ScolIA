@@ -1650,3 +1650,19 @@ Ordre recommandé : **P0** (indépendant, immédiatement utile) → P1 → (P2, 
 **Décisions par défaut.** (1) L'exécution n'est pas atomique (elle réutilise des commandes qui ont leur transaction) mais reprenable et idempotente. (2) Aucun message n'est envoyé automatiquement (confirmation humaine). (3) Le transfert des services vers un successeur reste une action distincte (P3) : le récapitulatif les compte seulement.
 
 **Reste à faire** : écran guidé (Leptos), proposition de successeur, restitution du matériel, rappel de la clôture des comptes tiers.
+
+## 31. État du lot P8 « préparation de la répartition de N+1 » (2026-12-03, branche `claude/personnels-p8`, partie d'`ENT`)
+
+**Niveau : implémenté + testé en local ; non validé par Florian ; pas prêt pilote ; aucun écran.** **Aucune migration** : tout repose sur les tables du lot P3 (`ent_service_enseignement`, `ent_service_intervenant`).
+
+| Besoin | Réalisation | Test (`ent-db/src/tests_personnels_p8.rs`) |
+|---|---|---|
+| **PRS-50** aperçu de la reconduction | `POST /personnels/repartition/reconduction/apercu` : pour chaque service de l'année source (ouvert ou clos), la classe ou le groupe de **même code** l'an prochain (celui que la reconduction des structures du socle 5 a créé), l'équivalent déjà présent, le titulaire encore disponible. Rien n'est écrit ; sélection possible d'un sous-ensemble | `apercu_sans_ecriture_et_decisions` |
+| **PRS-50** reconduction | `POST /personnels/repartition/reconduction` : une transaction ; services en état **`prevu`** (source `reconduction`), mêmes matière, modalité, code, heures ; titulaire reconduit **seulement s'il a un engagement en cours à la rentrée** (sinon service vacant, jamais de titulaire fantôme) ; rejouable (équivalent déjà présent = jamais dupliqué) ; un événement `service.cree` par service et un événement de lot `service.repartition_reconduite` (comptes seulement) | `reconduction_titulaires_vacants_rejouable_et_comparaison` |
+| **PRS-50** comparaison | `GET /personnels/repartition/comparaison?source=&cible=` : services et heures par agent (sans nom), vacants N+1, services non reconduits, services nouveaux | idem |
+| **PRS-52** ouvrir à la rentrée | `POST /personnels/repartition/ouverture` : `prevu` → `ouvert` en lot, **confirmation obligatoire**, année **courante** seulement, services vacants signalés ; les services ignorés sont comptés | `droits_cloisonnement_et_ouverture` |
+| Droits, cloisonnement | `services.gerer` pour tout, aperçu et comparaison compris (403 pour un professeur) ; autre établissement : 404 ; un service `prevu` n'ouvre aucun droit (test) | idem |
+
+**Décisions par défaut.** (1) La « classe montée » est la classe de même code créée par la reconduction des structures (socle 5) ; une correspondance explicite (changement de code) n'est pas encore proposée. (2) Aucun consommateur automatique de `referentiel.annee_ouverte` : l'ouverture se fait par la commande. (3) Les titulaires partis ou fusionnés ne sont pas reconduits : le service reste vacant et le récapitulatif le dit.
+
+**Reste à faire** : PRS-51 (scénarios : plusieurs brouillons, un seul retenu : demande un marquage des services par scénario), PRS-53 (export vers le logiciel d'emploi du temps, lot P9), PRS-55 (indisponibilités : transmises au socle 10), PRS-127 à 132 (vœux, état de service), correspondance de classes explicite, écran Leptos.

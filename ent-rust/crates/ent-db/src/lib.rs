@@ -408,6 +408,7 @@ pub mod personnels_depart;
 pub mod personnels_revue;
 pub mod personnels_equipes;
 pub mod personnels_missions;
+pub mod personnels_repartition;
 pub mod personnels_services;
 pub use acces::{AccesEtat, EtatAcces};
 pub use personnels_acces::{CtxSession, ErreurAcceptation, InvitationEmise};
@@ -857,6 +858,8 @@ mod tests_personnels_p6;
 mod tests_personnels_p10;
 #[cfg(all(test, feature = "labo"))]
 mod tests_personnels_p7;
+#[cfg(all(test, feature = "labo"))]
+mod tests_personnels_p8;
 #[cfg(all(test, feature = "labo"))]
 mod tests_administratif_a1;
 #[cfg(all(test, feature = "labo"))]
