@@ -572,7 +572,7 @@ pub(crate) fn canal_externe_neutre(kind: &str) -> bool {
     // élève ; l'avis externe reste neutre, le détail est dans l'ENT.
     matches!(
         kind,
-        "campagne" | "annonce" | "messagerie_famille" | "formulaire" | "internat_retour_demande"
+        "campagne" | "annonce" | "messagerie_famille" | "formulaire" | "internat_retour_demande" | "inclusion_accueil" | "inclusion_accueil_fin"
     )
 }
 const SUJET_NEUTRE_EMAIL: &str = "Message de l'établissement";
