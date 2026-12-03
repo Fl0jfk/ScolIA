@@ -83,6 +83,16 @@ pub struct RetourMesure {
     pub avis_donnes: i64,
 }
 
+/// Élève dont une mesure donnée est diffusée (INC-317) : nom seulement, jamais le contenu du dossier.
+#[derive(Debug, Clone, Serialize)]
+pub struct EleveParMesure {
+    pub eleve_id: Uuid,
+    pub nom: String,
+    pub prenom: String,
+}
+
+const ELEVES_PAR_MESURE_MAX: i64 = 300;
+
 async fn mesure_diffusee(conn: &mut PgConnection, etab: Uuid, eleve: Uuid, code: &str) -> Result<(), EntDbError> {
     let ok: bool = sqlx::query_scalar(
         "SELECT EXISTS (SELECT 1 FROM ent_amenagement WHERE etablissement_id = $1 AND eleve_id = $2 AND code = $3
@@ -110,6 +120,32 @@ impl PgEnt {
         Ok(l.into_iter().map(|(code, avis)| MaMesure {
             libelle: libelle(&code), explication: explication_eleve(&code).to_string(), code,
             avis: if lecteur == "eleve" { avis } else { None } }).collect())
+    }
+
+    /// Rechercher les élèves à qui une mesure du catalogue est diffusée (INC-317) : référent et direction seulement.
+    /// Chaque élève nommé est tracé (« lister ») ; les élèves que l'acteur ne voit pas (socle 2) sont omis.
+    pub async fn inclusion_eleves_par_mesure_for_actor(&self, etab: Uuid, acteur: Uuid, role: &str, code: &str) -> Result<Vec<EleveParMesure>, EntDbError> {
+        if amenagement_du_catalogue(code).is_none() {
+            return Err(refus(RefusMetier::Invalide, "Cette mesure n'existe pas au catalogue."));
+        }
+        let profil = self.profil_champs(etab, acteur, role).await?;
+        let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
+        self.in1_gestionnaire(&mut tx, etab, acteur, role).await?;
+        let l: Vec<(Uuid, String, String)> = sqlx::query_as(
+            "SELECT e.id, e.nom, e.prenom FROM ent_eleve e
+              WHERE e.etablissement_id = $1
+                AND EXISTS (SELECT 1 FROM ent_amenagement a WHERE a.etablissement_id = e.etablissement_id AND a.eleve_id = e.id
+                              AND a.code = $2 AND a.actif AND a.inc_version_id IS NOT NULL)
+              ORDER BY e.nom, e.prenom LIMIT $3")
+            .bind(etab).bind(code).bind(ELEVES_PAR_MESURE_MAX).fetch_all(&mut *tx).await.map_err(db)?;
+        let ids: Vec<Uuid> = l.iter().map(|r| r.0).collect();
+        let caches = self.proteges_caches_conn(&mut tx, etab, role, &profil, &ids).await?;
+        let vus: Vec<EleveParMesure> = l.into_iter().filter(|r| !caches.contains(&r.0))
+            .map(|(eleve_id, nom, prenom)| EleveParMesure { eleve_id, nom, prenom }).collect();
+        let traces: Vec<Uuid> = vus.iter().map(|v| v.eleve_id).collect();
+        Self::in2_tracer_lot(&mut tx, etab, acteur, role, &traces).await?;
+        tx.commit().await.map_err(db)?;
+        Ok(vus)
     }
 
     /// Donne un avis sur une mesure (INC-283) : seul l'élève, sur une mesure qui lui est appliquée.
