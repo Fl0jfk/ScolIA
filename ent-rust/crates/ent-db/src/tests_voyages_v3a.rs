@@ -1,0 +1,108 @@
+//! Socle 42, lot V3a (migration 732) : appel de départ et constat du retour.
+//! Contre la base locale de test (feature `labo`). Sans `ENT_DATABASE_URL` : ignorés en local et **en échec en CI**.
+
+use crate::tests_voyages_v2a::{suivi, Suivi};
+use crate::voyages_appel::{AppelDepartSaisie, RemiseSaisie};
+use ent_auth::Role;
+
+async fn rendre_pret(x: &Suivi) {
+    sqlx::query("UPDATE ent_sortie_participant SET etat = 'pret' WHERE etablissement_id = $1 AND sortie_id = $2 AND etat = 'inscrit'")
+        .bind(x.c.etab)
+        .bind(x.s.id)
+        .execute(x.c.ent.pool_verif())
+        .await
+        .unwrap();
+    sqlx::query("UPDATE ent_sortie SET etat = 'prete' WHERE etablissement_id = $1 AND id = $2")
+        .bind(x.c.etab)
+        .bind(x.s.id)
+        .execute(x.c.ent.pool_verif())
+        .await
+        .unwrap();
+}
+
+async fn etat(x: &Suivi, p: uuid::Uuid) -> String {
+    sqlx::query_scalar("SELECT etat FROM ent_sortie_participant WHERE etablissement_id = $1 AND id = $2")
+        .bind(x.c.etab)
+        .bind(p)
+        .fetch_one(x.c.ent.pool_verif())
+        .await
+        .unwrap()
+}
+
+async fn etat_sortie(x: &Suivi) -> String {
+    sqlx::query_scalar("SELECT etat FROM ent_sortie WHERE etablissement_id = $1 AND id = $2")
+        .bind(x.c.etab)
+        .bind(x.s.id)
+        .fetch_one(x.c.ent.pool_verif())
+        .await
+        .unwrap()
+}
+
+/// Appel de départ : présents → partis, absent → absent_depart, sortie en cours, un second appel refusé, un parent écarté.
+#[tokio::test]
+async fn appel_de_depart_distingue_partis_et_absents() {
+    let Some(x) = suivi().await else { return };
+    rendre_pret(&x).await;
+    let parent = x.c.a(x.c.parent, Role::Parent);
+    assert!(x.c.ent.voyage_appel_depart(&parent, x.s.id, AppelDepartSaisie { presents: vec![x.p0] }).await.is_err());
+    let prof = x.c.a(x.c.prof, Role::Prof);
+    // Identifiant étranger à la sortie : erreur de saisie, rien ne bouge.
+    assert!(x.c.ent.voyage_appel_depart(&prof, x.s.id, AppelDepartSaisie { presents: vec![uuid::Uuid::new_v4()] }).await.is_err());
+    assert_eq!(etat_sortie(&x).await, "prete");
+    let r = x.c.ent.voyage_appel_depart(&prof, x.s.id, AppelDepartSaisie { presents: vec![x.p0] }).await.unwrap();
+    assert_eq!((r.partis, r.absents), (1, 1));
+    assert_eq!(etat(&x, x.p0).await, "parti");
+    assert_eq!(etat(&x, x.p1).await, "absent_depart");
+    assert_eq!(etat_sortie(&x).await, "en_cours");
+    assert!(x.c.ent.voyage_appel_depart(&prof, x.s.id, AppelDepartSaisie { presents: vec![x.p0] }).await.is_err());
+}
+
+/// Retour : un participant non remis garde la sortie en cours ; tout remis la fait passer `rentree` ; trace sans nom ; ajout seul.
+#[tokio::test]
+async fn retour_termine_seulement_quand_chacun_est_remis() {
+    let Some(x) = suivi().await else { return };
+    rendre_pret(&x).await;
+    let prof = x.c.a(x.c.prof, Role::Prof);
+    x.c.ent.voyage_appel_depart(&prof, x.s.id, AppelDepartSaisie { presents: vec![x.p0, x.p1] }).await.unwrap();
+    let r = x.c.ent.voyage_retour(&prof, x.s.id, vec![RemiseSaisie { participant_id: x.p0, etat: "remis".into() }]).await.unwrap();
+    assert!(!r.terminee);
+    assert_eq!(r.restants, vec![x.p1]);
+    assert_eq!(etat_sortie(&x).await, "en_cours");
+    // « Parti seul » exige la direction ; un état inconnu est refusé.
+    assert!(x.c.ent.voyage_retour(&prof, x.s.id, vec![RemiseSaisie { participant_id: x.p1, etat: "parti_seul_autorise".into() }]).await.is_err());
+    assert!(x.c.ent.voyage_retour(&prof, x.s.id, vec![RemiseSaisie { participant_id: x.p1, etat: "n_importe_quoi".into() }]).await.is_err());
+    let dir = x.c.a(x.c.dir, Role::Direction);
+    let r = x.c.ent.voyage_retour(&dir, x.s.id, vec![RemiseSaisie { participant_id: x.p1, etat: "parti_seul_autorise".into() }]).await.unwrap();
+    assert!(r.terminee && r.restants.is_empty());
+    assert_eq!(etat_sortie(&x).await, "rentree");
+    assert_eq!(etat(&x, x.p1).await, "parti_seul_autorise");
+    let n: i64 = sqlx::query_scalar("SELECT count(*) FROM ent_sortie_appel WHERE etablissement_id = $1 AND sortie_id = $2")
+        .bind(x.c.etab)
+        .bind(x.s.id)
+        .fetch_one(x.c.ent.pool_verif())
+        .await
+        .unwrap();
+    assert_eq!(n, 2, "un appel de départ et un constat de retour");
+    let r = sqlx::query("DELETE FROM ent_sortie_appel WHERE etablissement_id = $1").bind(x.c.etab).execute(x.c.ent.pool_verif()).await;
+    assert!(r.is_err(), "ajout seul");
+    // Rien après la fin : un retour sur une sortie rentrée est refusé.
+    assert!(x.c.ent.voyage_retour(&dir, x.s.id, vec![RemiseSaisie { participant_id: x.p1, etat: "remis".into() }]).await.is_err());
+}
+
+/// Un participant absent au départ ne se remet pas ; un élève présent mais non prêt n'est pas embarqué en silence.
+#[tokio::test]
+async fn absent_au_depart_et_non_pret_presents() {
+    let Some(x) = suivi().await else { return };
+    rendre_pret(&x).await;
+    sqlx::query("UPDATE ent_sortie_participant SET etat = 'bloque' WHERE etablissement_id = $1 AND id = $2")
+        .bind(x.c.etab)
+        .bind(x.p1)
+        .execute(x.c.ent.pool_verif())
+        .await
+        .unwrap();
+    let prof = x.c.a(x.c.prof, Role::Prof);
+    let r = x.c.ent.voyage_appel_depart(&prof, x.s.id, AppelDepartSaisie { presents: vec![x.p0, x.p1] }).await.unwrap();
+    assert_eq!(r.non_prets_presents, vec![x.p1]);
+    assert_eq!(etat(&x, x.p1).await, "bloque", "non embarqué");
+    assert!(x.c.ent.voyage_retour(&prof, x.s.id, vec![RemiseSaisie { participant_id: x.p1, etat: "remis".into() }]).await.is_err());
+}

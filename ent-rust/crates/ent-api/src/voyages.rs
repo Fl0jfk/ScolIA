@@ -69,6 +69,9 @@ pub fn routes() -> Router<AppState> {
         .route("/voyages-programmation/{pid}/retrait", post(programmation_retirer))
         .route("/voyages-programmation/{pid}/sortie", post(programmation_relier))
         .route("/voyages-indicateurs", get(indicateurs))
+        // Lot V3a : appel de départ (prête → en cours) et constat du retour par lots (→ rentrée quand chacun est remis).
+        .route("/voyages/{id}/appel-depart", post(appel_depart))
+        .route("/voyages/{id}/retour", post(retour))
         .route("/voyages/{id}/encadrants", post(encadrant_ajouter))
         .route("/voyages/{id}/encadrants/{eid}", delete(encadrant_retirer))
         .route("/voyages/{id}/circulaire", post(circulaire))
@@ -535,6 +538,24 @@ async fn indicateurs(
     axum::extract::Query(q): axum::extract::Query<AnneeQuery>,
 ) -> Res<Json<ent_db::voyages_programmation::Indicateurs>> {
     Ok(Json(s.ent.voyage_indicateurs(&acteur(&session), q.annee_id).await.map_err(map_db)?))
+}
+
+async fn appel_depart(
+    State(s): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<ent_db::voyages_appel::AppelDepartSaisie>,
+) -> Res<Json<ent_db::voyages_appel::ResultatDepart>> {
+    Ok(Json(s.ent.voyage_appel_depart(&acteur(&session), id, b).await.map_err(map_db)?))
+}
+
+async fn retour(
+    State(s): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<Vec<ent_db::voyages_appel::RemiseSaisie>>,
+) -> Res<Json<ent_db::voyages_appel::ResultatRetour>> {
+    Ok(Json(s.ent.voyage_retour(&acteur(&session), id, b).await.map_err(map_db)?))
 }
 
 #[derive(Debug, Deserialize)]
