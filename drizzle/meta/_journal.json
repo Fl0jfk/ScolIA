@@ -631,6 +631,13 @@
       "when": 1787420919851,
       "tag": "0080_partenariats_parcours",
       "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "7",
+      "when": 1787420979851,
+      "tag": "0081_partenariats_inscription_famille",
+      "breakpoints": true
     }
   ]
 }

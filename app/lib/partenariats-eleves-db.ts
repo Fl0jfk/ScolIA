@@ -22,7 +22,7 @@ export type PartenariatEleveCandidat = {
   dejaInscrit: boolean;
 };
 
-const nameKey = (prenom: string, nom: string) =>
+export const nameKey = (prenom: string, nom: string) =>
   `${prenom}§${nom}`
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
@@ -149,6 +149,7 @@ export async function addElevesToOffre(
       .values({
         etablissementId: etabId,
         offreId,
+        eleveId: e.id,
         eleveFirstName: e.prenom.trim().slice(0, 80),
         eleveLastName: e.nom.trim().slice(0, 80),
         eleveNiveau: (niveauScolaireLabel(classe) || "").slice(0, 40),

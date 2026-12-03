@@ -34,6 +34,8 @@ import {
   type PartenariatTarif,
   joinNotifyEmails,
   parseNotifyEmails,
+  sanitizeFormDocuments,
+  sanitizeFormQuestions,
 } from "@/app/lib/partenariats-types";
 import { loadAppConfig } from "@/app/lib/app-config";
 
@@ -93,6 +95,8 @@ export function mapOffre(
     ctaLinks: sanitizeCtaLinks(row.ctaLinks),
     tarifs: sanitizeTarifs(row.tarifs),
     demarche: row.demarche || "",
+    formQuestions: sanitizeFormQuestions(row.formQuestions),
+    formDocuments: sanitizeFormDocuments(row.formDocuments),
     engagementText: row.engagementText || DEFAULT_ENGAGEMENT_TEXT,
     requireSignature: row.requireSignature === 1,
     notifyEmail: row.notifyEmail?.trim() || null,
@@ -152,6 +156,15 @@ export function mapInscription(
     parentPhone: row.parentPhone || "",
     engagementAcceptedAt: toIso(row.engagementAcceptedAt) || new Date().toISOString(),
     signatureS3Key: row.signatureS3Key || null,
+    eleveId: row.eleveId || null,
+    answers: row.answers && typeof row.answers === "object" ? (row.answers as Record<string, string>) : {},
+    documents: (Array.isArray(row.documents) ? row.documents : []).map((d) => ({
+      docId: d.docId,
+      label: d.label,
+      fileName: d.fileName,
+      size: d.size,
+    })),
+    emailVerifiedAt: toIso(row.emailVerifiedAt),
     status,
     adminNote: row.adminNote || "",
     paymentStatus: isPaymentStatus(row.paymentStatus) ? row.paymentStatus : "en_attente",
@@ -382,6 +395,8 @@ export type UpdatePartenariatOffreInput = {
   engagementText?: string;
   requireSignature?: boolean;
   notifyEmail?: string | null;
+  formQuestions?: unknown;
+  formDocuments?: unknown;
   maxPlaces?: number | null;
   inscriptionOpensAt?: string | null;
   inscriptionClosesAt?: string | null;
@@ -445,6 +460,8 @@ export async function updatePartenariatOffre(
   if (input.ctaLinks !== undefined) patch.ctaLinks = sanitizeCtaLinks(input.ctaLinks);
   if (input.tarifs !== undefined) patch.tarifs = sanitizeTarifs(input.tarifs);
   if (input.demarche !== undefined) patch.demarche = input.demarche.trim().slice(0, 8000);
+  if (input.formQuestions !== undefined) patch.formQuestions = sanitizeFormQuestions(input.formQuestions);
+  if (input.formDocuments !== undefined) patch.formDocuments = sanitizeFormDocuments(input.formDocuments);
   if (input.engagementText !== undefined) {
     patch.engagementText =
       input.engagementText.trim().slice(0, 2000) || DEFAULT_ENGAGEMENT_TEXT;
@@ -702,6 +719,30 @@ export async function getPartenariatSignatureUrl(
   return key ? await getSignedReadUrl(key, 120) : null;
 }
 
+/** Lien court vers un document déposé par une famille (contrôle établissement + offre). */
+export async function getPartenariatDocumentUrl(
+  offreId: string,
+  inscriptionId: string,
+  docId: string,
+): Promise<string | null> {
+  if (!isDatabaseConfigured()) return null;
+  const etabId = await requireEtabId();
+  const db = getDb();
+  const rows = await db
+    .select({ documents: partenariatInscription.documents })
+    .from(partenariatInscription)
+    .where(
+      and(
+        eq(partenariatInscription.id, inscriptionId),
+        eq(partenariatInscription.offreId, offreId),
+        eq(partenariatInscription.etablissementId, etabId),
+      ),
+    )
+    .limit(1);
+  const doc = (rows[0]?.documents || []).find((d) => d.docId === docId);
+  return doc?.s3Key ? await getSignedReadUrl(doc.s3Key, 120) : null;
+}
+
 export async function savePartenariatLogo(
   offreId: string,
   fileName: string,
@@ -733,116 +774,6 @@ export async function savePartenariatSignature(
   const key = `partenariats/signatures/${offreId}/${inscriptionId}.${ext}`;
   await putObject(key, buffer, contentType);
   return key;
-}
-
-export type SubmitPartenariatInscriptionInput = {
-  eleveFirstName: string;
-  eleveLastName: string;
-  eleveNiveau?: string;
-  eleveClasse?: string;
-  eleveBirthDate?: string | null;
-  parentFirstName: string;
-  parentLastName: string;
-  parentEmail: string;
-  parentPhone?: string;
-  engagementAccepted: boolean;
-  signatureDataUrl?: string | null;
-};
-
-export async function submitPartenariatInscription(
-  slug: string,
-  input: SubmitPartenariatInscriptionInput,
-): Promise<PartenariatInscriptionRecord> {
-  if (!isDatabaseConfigured()) throw new Error("Base de données non configurée.");
-  const etabId = await requireEtabId();
-  const offre = await getPartenariatOffreBySlug(slug, etabId);
-  if (!offre || !offre.enabled) throw new Error("Offre introuvable.");
-  if (offre.kind !== "inscription") {
-    throw new Error("Cette offre n’accepte pas d’inscription en ligne.");
-  }
-  if (!isInscriptionWindowOpen(offre)) {
-    throw new Error("Les inscriptions sont fermées pour cette offre.");
-  }
-  if (!input.engagementAccepted) {
-    throw new Error("Vous devez accepter l’engagement.");
-  }
-  if (offre.requireSignature && !input.signatureDataUrl?.trim()) {
-    throw new Error("La signature est obligatoire.");
-  }
-
-  const eleveFirstName = input.eleveFirstName.trim().slice(0, 80);
-  const eleveLastName = input.eleveLastName.trim().slice(0, 80);
-  const parentFirstName = input.parentFirstName.trim().slice(0, 80);
-  const parentLastName = input.parentLastName.trim().slice(0, 80);
-  const parentEmail = input.parentEmail.trim().toLowerCase().slice(0, 200);
-  if (!eleveFirstName || !eleveLastName || !parentFirstName || !parentLastName || !parentEmail) {
-    throw new Error("Champs obligatoires manquants.");
-  }
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(parentEmail)) {
-    throw new Error("E-mail parent invalide.");
-  }
-
-  const db = getDb();
-  const row = await db.transaction(async (tx) => {
-    // Verrou sur l'offre : deux envois simultanés ne peuvent pas prendre la même place.
-    const [locked] = await tx
-      .select({ maxPlaces: partenariatOffre.maxPlaces })
-      .from(partenariatOffre)
-      .where(eq(partenariatOffre.id, offre.id))
-      .for("update");
-    if (!locked) throw new Error("Offre introuvable.");
-    if (locked.maxPlaces != null) {
-      const [taken] = await tx
-        .select({ n: count() })
-        .from(partenariatInscription)
-        .where(
-          and(
-            eq(partenariatInscription.offreId, offre.id),
-            inArray(partenariatInscription.status, ["soumise", "validee"]),
-          ),
-        );
-      if (Number(taken?.n || 0) >= locked.maxPlaces) {
-        throw new Error("Il n’y a plus de place disponible pour cette offre.");
-      }
-    }
-    const [inserted] = await tx
-      .insert(partenariatInscription)
-      .values({
-        etablissementId: etabId,
-        offreId: offre.id,
-        eleveFirstName,
-        eleveLastName,
-        eleveNiveau: (input.eleveNiveau || "").trim().slice(0, 40),
-        eleveClasse: (input.eleveClasse || "").trim().slice(0, 40),
-        eleveBirthDate: input.eleveBirthDate?.trim().slice(0, 10) || null,
-        parentFirstName,
-        parentLastName,
-        parentEmail,
-        parentPhone: (input.parentPhone || "").trim().slice(0, 40),
-        engagementAcceptedAt: new Date(),
-        status: "soumise",
-        updatedAt: new Date(),
-      })
-      .returning();
-    return inserted;
-  });
-
-  let signatureKey: string | null = null;
-  if (input.signatureDataUrl?.trim()) {
-    try {
-      signatureKey = await savePartenariatSignature(offre.id, row.id, input.signatureDataUrl);
-      await db
-        .update(partenariatInscription)
-        .set({ signatureS3Key: signatureKey, updatedAt: new Date() })
-        .where(eq(partenariatInscription.id, row.id));
-    } catch (e) {
-      // Envoi non abouti : on l'efface, pour ne pas l'afficher comme une annulation.
-      await db.delete(partenariatInscription).where(eq(partenariatInscription.id, row.id));
-      throw e;
-    }
-  }
-
-  return mapInscription({ ...row, signatureS3Key: signatureKey });
 }
 
 export async function listPublicPartenariatCards(): Promise<{
@@ -927,6 +858,8 @@ export async function getPublicPartenariatDetail(
       ctaLinks: offre.ctaLinks,
       tarifs: offre.tarifs,
       demarche: offre.demarche,
+      formQuestions: offre.formQuestions,
+      formDocuments: offre.formDocuments,
       engagementText: offre.engagementText,
       requireSignature: offre.requireSignature,
       maxPlaces: offre.maxPlaces,

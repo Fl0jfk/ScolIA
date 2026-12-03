@@ -19,6 +19,35 @@ export type PartenariatCtaLink = {
   url: string;
 };
 
+/** Question posée aux familles lors de l’inscription en ligne. */
+export type PartenariatFormQuestion = {
+  id: string;
+  label: string;
+  help?: string;
+  /** texte | oui_non | choix */
+  type: string;
+  choices?: string[];
+  required: boolean;
+};
+
+/** Document demandé aux familles lors de l’inscription en ligne. */
+export type PartenariatFormDocument = {
+  id: string;
+  label: string;
+  help?: string;
+  required: boolean;
+};
+
+/** Pièce déposée par la famille (clé S3 privée, jamais exposée telle quelle). */
+export type PartenariatInscriptionDocument = {
+  docId: string;
+  label: string;
+  fileName: string;
+  contentType: string;
+  size: number;
+  s3Key: string;
+};
+
 export type PartenariatTarif = {
   label: string;
   amountCents?: number | null;
@@ -58,6 +87,8 @@ export const partenariatOffre = pgTable(
     ctaLinks: jsonb("cta_links").$type<PartenariatCtaLink[]>().notNull().default([]),
     tarifs: jsonb("tarifs").$type<PartenariatTarif[]>().notNull().default([]),
     demarche: text("demarche").notNull().default(""),
+    formQuestions: jsonb("form_questions").$type<PartenariatFormQuestion[]>().notNull().default([]),
+    formDocuments: jsonb("form_documents").$type<PartenariatFormDocument[]>().notNull().default([]),
     engagementText: text("engagement_text")
       .notNull()
       .default(
@@ -145,6 +176,13 @@ export const partenariatInscription = pgTable(
     parentPhone: text("parent_phone").notNull().default(""),
     engagementAcceptedAt: timestamp("engagement_accepted_at", { withTimezone: true }).notNull(),
     signatureS3Key: text("signature_s3_key"),
+    /** Élève de l’établissement (FK base : ON DELETE SET NULL). */
+    eleveId: uuid("eleve_id"),
+    /** Réponses aux questions de l’offre : id question → réponse. */
+    answers: jsonb("answers").$type<Record<string, string>>().notNull().default({}),
+    documents: jsonb("documents").$type<PartenariatInscriptionDocument[]>().notNull().default([]),
+    /** Moment où l’e-mail du parent a été prouvé par code (preuve de la signature). */
+    emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
     /** soumise | validee | refusee | annulee */
     status: text("status").notNull().default("soumise"),
     adminNote: text("admin_note").notNull().default(""),
@@ -170,6 +208,7 @@ export const partenariatInscription = pgTable(
     index("partenariat_inscription_status_idx").on(t.offreId, t.status),
     index("partenariat_inscription_email_idx").on(t.offreId, t.parentEmail),
     index("partenariat_inscription_creneau_idx").on(t.creneauId),
+    index("partenariat_inscription_eleve_idx").on(t.offreId, t.eleveId),
   ],
 );
 
@@ -222,7 +261,34 @@ export const partenariatCreneau = pgTable(
   (t) => [index("partenariat_creneau_offre_idx").on(t.etablissementId, t.offreId, t.startsAt)],
 );
 
+/** Accès d’une famille à l’inscription : code envoyé par e-mail, puis session courte. */
+export const partenariatAccesFamille = pgTable(
+  "partenariat_acces_famille",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    etablissementId: uuid("etablissement_id")
+      .notNull()
+      .references(() => etablissement.id, { onDelete: "cascade" }),
+    offreId: uuid("offre_id")
+      .notNull()
+      .references((): AnyPgColumn => partenariatOffre.id, { onDelete: "cascade" }),
+    email: text("email").notNull(),
+    codeHash: text("code_hash").notNull(),
+    attempts: integer("attempts").notNull().default(0),
+    codeExpiresAt: timestamp("code_expires_at", { withTimezone: true }).notNull(),
+    sessionHash: text("session_hash"),
+    sessionExpiresAt: timestamp("session_expires_at", { withTimezone: true }),
+    verifiedAt: timestamp("verified_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("partenariat_acces_famille_email_idx").on(t.offreId, t.email, t.createdAt),
+    uniqueIndex("partenariat_acces_famille_session_uidx").on(t.sessionHash),
+  ],
+);
+
 export const partenariatsSchema = {
+  partenariatAccesFamille,
   partenariatOffre,
   partenariatEvenement,
   partenariatInscription,

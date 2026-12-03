@@ -44,6 +44,8 @@ const PatchSchema = z.object({
   ctaLinks: z.array(CtaSchema).optional(),
   tarifs: z.array(TarifSchema).optional(),
   demarche: z.string().max(8000).optional(),
+  formQuestions: z.array(z.unknown()).max(30).optional(),
+  formDocuments: z.array(z.unknown()).max(15).optional(),
   engagementText: z.string().max(2000).optional(),
   requireSignature: z.boolean().optional(),
   notifyEmail: z.string().max(4000).nullable().optional(),

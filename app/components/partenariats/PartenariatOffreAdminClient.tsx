@@ -6,6 +6,8 @@ import RequireModuleAccess from "@/app/components/RequireModuleAccess";
 import ModuleButton from "@/app/components/module-chrome/ModuleButton";
 import ModulePageHeader from "@/app/components/module-chrome/ModulePageHeader";
 import ModulePageShell from "@/app/components/module-chrome/ModulePageShell";
+import PartenariatFormBuilder from "@/app/components/partenariats/PartenariatFormBuilder";
+import PartenariatStaffFill from "@/app/components/partenariats/PartenariatStaffFill";
 import PartenariatNotifyPicker from "@/app/components/partenariats/PartenariatNotifyPicker";
 import PartenariatParcoursAdminPanel from "@/app/components/partenariats/PartenariatParcoursAdminPanel";
 import {
@@ -17,6 +19,8 @@ import {
   type PartenariatCtaLink,
   type PartenariatCycle,
   type PartenariatEvenementRecord,
+  type PartenariatFormDocument,
+  type PartenariatFormQuestion,
   type PartenariatInscriptionRecord,
   type PartenariatInscriptionStatus,
   type PartenariatKind,
@@ -63,6 +67,8 @@ export default function PartenariatOffreAdminClient({ offreId }: Props) {
   const [ctaLinks, setCtaLinks] = useState<PartenariatCtaLink[]>([]);
   const [tarifs, setTarifs] = useState<PartenariatTarif[]>([]);
   const [demarche, setDemarche] = useState("");
+  const [formQuestions, setFormQuestions] = useState<PartenariatFormQuestion[]>([]);
+  const [formDocuments, setFormDocuments] = useState<PartenariatFormDocument[]>([]);
   const [engagementText, setEngagementText] = useState("");
   const [requireSignature, setRequireSignature] = useState(true);
   const [notifyEmail, setNotifyEmail] = useState("");
@@ -109,6 +115,8 @@ export default function PartenariatOffreAdminClient({ offreId }: Props) {
     setCtaLinks(o.ctaLinks.length ? o.ctaLinks : []);
     setTarifs(o.tarifs.length ? o.tarifs : []);
     setDemarche(o.demarche);
+    setFormQuestions(o.formQuestions);
+    setFormDocuments(o.formDocuments);
     setEngagementText(o.engagementText);
     setRequireSignature(o.requireSignature);
     setNotifyEmail(o.notifyEmail || "");
@@ -189,6 +197,8 @@ export default function PartenariatOffreAdminClient({ offreId }: Props) {
           ctaLinks: ctaLinks.filter((l) => l.label.trim() && l.url.trim()),
           tarifs: tarifs.filter((t) => t.label.trim()),
           demarche,
+          formQuestions,
+          formDocuments,
           engagementText,
           requireSignature,
           notifyEmail: notifyEmail.trim() || null,
@@ -546,6 +556,12 @@ export default function PartenariatOffreAdminClient({ offreId }: Props) {
               <h3 className="text-xs font-black uppercase tracking-wide text-slate-500">
                 Côté établissement
               </h3>
+              <PartenariatStaffFill
+                onPick={(p) => {
+                  setContactName(p.name);
+                  setContactEmail(p.email);
+                }}
+              />
               <label className={labelClass()}>
                 Nom
                 <input className={fieldClass()} value={contactName} onChange={(e) => setContactName(e.target.value)} />
@@ -565,7 +581,7 @@ export default function PartenariatOffreAdminClient({ offreId }: Props) {
             </div>
             <div className="space-y-3 rounded-xl bg-slate-50 p-4">
               <h3 className="text-xs font-black uppercase tracking-wide text-slate-500">
-                Côté partenaire (optionnel)
+                Côté partenaire (personne à joindre chez le partenaire)
               </h3>
               <label className={labelClass()}>
                 Nom
@@ -656,7 +672,14 @@ export default function PartenariatOffreAdminClient({ offreId }: Props) {
         {kind === "inscription" ? (
           <>
             <section className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
-              <h2 className="text-sm font-black text-slate-900">Inscription (coupon numérique)</h2>
+              <div>
+                <h2 className="text-sm font-black text-slate-900">Inscription en ligne</h2>
+                <p className="mt-1 text-xs text-slate-600">
+                  Réservée aux familles de l’établissement : le parent tape son e-mail, reçoit un code, puis
+                  choisit son ou ses enfants parmi ceux rattachés à son foyer (élèves inscrits ou préinscrits).
+                  Seuls les niveaux cochés dans « Ciblage » peuvent être inscrits.
+                </p>
+              </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className={`${labelClass()} sm:col-span-2`}>
                   <span>Personnes prévenues à chaque nouvelle inscription</span>
@@ -674,7 +697,7 @@ export default function PartenariatOffreAdminClient({ offreId }: Props) {
                   />
                 </label>
                 <label className={labelClass()}>
-                  Ouverture inscriptions
+                  Ouverture des inscriptions (vide = dès la publication)
                   <input
                     type="datetime-local"
                     className={fieldClass()}
@@ -683,7 +706,7 @@ export default function PartenariatOffreAdminClient({ offreId }: Props) {
                   />
                 </label>
                 <label className={labelClass()}>
-                  Fermeture inscriptions
+                  Fermeture des inscriptions (vide = jamais) — le formulaire se coupe tout seul
                   <input
                     type="datetime-local"
                     className={fieldClass()}
@@ -715,8 +738,17 @@ export default function PartenariatOffreAdminClient({ offreId }: Props) {
                     checked={requireSignature}
                     onChange={(e) => setRequireSignature(e.target.checked)}
                   />
-                  Exiger une signature manuscrite (pad)
+                  Signature du responsable légal (confirmée par le code reçu par e-mail)
                 </label>
+              </div>
+
+              <div className="rounded-xl border border-slate-200 p-4">
+                <PartenariatFormBuilder
+                  questions={formQuestions}
+                  documents={formDocuments}
+                  onQuestions={setFormQuestions}
+                  onDocuments={setFormDocuments}
+                />
               </div>
 
               <div className="space-y-3 rounded-xl bg-slate-50 p-3">
@@ -921,6 +953,40 @@ export default function PartenariatOffreAdminClient({ offreId }: Props) {
                             <p className="text-slate-500">
                               {ins.eleveNiveau || "—"} {ins.eleveClasse}
                             </p>
+                            {formQuestions.some((q) => ins.answers[q.id]) ? (
+                              <ul className="mt-1 space-y-0.5 text-slate-600">
+                                {formQuestions
+                                  .filter((q) => ins.answers[q.id])
+                                  .map((q) => (
+                                    <li key={q.id}>
+                                      <span className="text-slate-500">{q.label} : </span>
+                                      <span className="font-semibold">
+                                        {q.type === "oui_non"
+                                          ? ins.answers[q.id] === "oui"
+                                            ? "Oui"
+                                            : "Non"
+                                          : ins.answers[q.id]}
+                                      </span>
+                                    </li>
+                                  ))}
+                              </ul>
+                            ) : null}
+                            {ins.documents.length ? (
+                              <ul className="mt-1 space-y-0.5">
+                                {ins.documents.map((d) => (
+                                  <li key={d.docId}>
+                                    <a
+                                      href={`/api/partenariats/offres/${offreId}/inscriptions/${ins.id}/document?doc=${encodeURIComponent(d.docId)}`}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="font-bold text-sky-700 hover:underline"
+                                    >
+                                      📎 {d.label}
+                                    </a>
+                                  </li>
+                                ))}
+                              </ul>
+                            ) : null}
                           </td>
                           <td className="px-2 py-2 align-top">
                             <p className="font-semibold text-slate-900">
@@ -937,6 +1003,15 @@ export default function PartenariatOffreAdminClient({ offreId }: Props) {
                               >
                                 Voir la signature
                               </a>
+                            ) : null}
+                            {ins.emailVerifiedAt ? (
+                              <p className="text-emerald-700">
+                                ✓ E-mail vérifié par code le{" "}
+                                {new Date(ins.emailVerifiedAt).toLocaleString("fr-FR", {
+                                  dateStyle: "short",
+                                  timeStyle: "short",
+                                })}
+                              </p>
                             ) : null}
                           </td>
                           <td className="px-2 py-2 align-top">

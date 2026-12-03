@@ -184,3 +184,34 @@ function escapeHtml(s: string): string {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
 }
+
+/** Code d’accès à l’inscription en ligne. Renvoie false si l’envoi a échoué. */
+export async function sendFamilleAccesCode(params: {
+  email: string;
+  code: string;
+  offreTitle: string;
+}): Promise<boolean> {
+  try {
+    const ctx = await mailContext();
+    if (!ctx) return false;
+    const { transporter, school, from } = ctx;
+    const html = `
+      <p>Bonjour,</p>
+      <p>Voici votre code pour inscrire votre enfant à <strong>${escapeHtml(params.offreTitle)}</strong> :</p>
+      <p style="font-size:28px;font-weight:bold;letter-spacing:6px;margin:16px 0">${escapeHtml(params.code)}</p>
+      <p>Ce code est valable 15 minutes. Il confirme que c’est bien vous qui signez l’inscription.</p>
+      <p style="color:#64748b;font-size:12px">Si vous n’êtes pas à l’origine de cette demande, ignorez ce message.</p>
+      <p>Cordialement,<br/>${escapeHtml(school)}</p>
+    `;
+    await sendMailWithTimeout(transporter, {
+      from,
+      to: params.email,
+      subject: `[${school}] Votre code d’inscription — ${params.offreTitle}`,
+      html,
+    });
+    return true;
+  } catch (e) {
+    console.error("[partenariats-mail] code", e);
+    return false;
+  }
+}
