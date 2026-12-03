@@ -490,6 +490,8 @@ pub mod types {
     pub const SERVICE_OUVERT: &str = "service.ouvert";
     pub const SERVICE_VACANT: &str = "service.vacant";
     pub const SERVICE_POURVU: &str = "service.pourvu";
+    /// Socle 6, lot P8 : reconduction de la répartition vers l'année suivante (un événement par lot, comptes seulement).
+    pub const SERVICE_REPARTITION_RECONDUITE: &str = "service.repartition_reconduite";
     /// Socle 6, lot P4 : missions (agrégat `Referentiel`, identifiant = mission). Identifiants, codes, dates.
     pub const MISSION_ATTRIBUEE: &str = "mission.attribuee";
     pub const MISSION_TERMINEE: &str = "mission.terminee";
