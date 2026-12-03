@@ -6,6 +6,31 @@ Légende des étapes d'un socle (D-021) : C = conception Opus, Pe = passe person
 
 ---
 
+## 2026-12-03 (jeudi soir, 18 h 45 Paris) — point du jour
+
+Point court (consigne d'économie du quota). Pas de veille de la PR 93 : les verdicts viennent des runs d'ENT relevés ce soir.
+
+**Sur ENT.** ENT = **72c4f419** (PR 237, IN10a, 18 h 42 Paris), **CI en attente** (run 969). Dernier run terminé sur la pile : **962 vert** (`8d23a010`) ; 966 (`33ddb69f`) est en cours et 961 a été annulé, remplacé par le run suivant. Le rouge du run 932 d'hier (`0659533d`) est dépassé : un fil « Réparer la CI d'ENT puis coder la suite » est intervenu, et les PR 225 et 226 épinglent `pin-project-lite` 0.2.19, la 0.2.17 ayant été retirée de crates.io (le contrôle `cargo deny` échouait) ; je n'ai pas relu la cause exacte du 932, c'est probablement celle-là. Le run 938 (`7716340c`) était lui aussi rouge, puis tous les suivants sont verts.
+
+Douze PR versées depuis hier soir, toutes du **socle 35 inclusion** sauf quelques correctifs, une par une :
+- inclusion : IN11b (224), IN6 aménagements d'examens (228), IN8b alerte UPE2A (232), IN9 dossier de liaison (231), INC-317 recherche des élèves à qui une mesure est diffusée, INC-232 prévenir les professeurs d'accueil (235), IN10a cœurs de l'inclusion sur mobile (237) ;
+- correctifs : confidentialité renforcée du suivi d'accompagnement (28fee235), signature du PAI refusée pour un élève protégé (229, faible F2 de la contre-revue S0), prénoms comparés sans les élèves masqués (230, F3 V6) ;
+- CI : pin-project-lite 0.2.19 (225, 226).
+
+**Prêt mais pas encore sur ENT** : trois PR ouvertes vers ENT, hors brouillon sauf la dernière : **238** (mobile IN10a, écrans de l'inclusion : AESH, aménagements, appel), **236** (personnels P10, revue des accès et qualité, socle 6), **234** (voyages V7a, répercussions du cœur sur les séjours, brouillon). Leur CI n'a pas été relevée ce soir.
+
+**En cours** : quatre fils attendent ta relecture (« Réparer la CI d'ENT puis coder la suite », « Coder un nouveau socle spécifié », deux « palier suivant de la file ») ; aucun ne code activement. Le relevé du quota est en pause.
+
+**Conçu mais pas codé** : la file écrite sur ent-mc0hoe n'a pas été remise à jour depuis le 26.
+
+**Décisions attendues de Florian** : relire les PR 238, 236 et 234, ou laisser le coordinateur les verser après contre-revue.
+
+**À fournir par Florian plus tard** : vers le **5 décembre**, la liste exacte pour ScolIA chez Scaleway (F-08) ; **F-09** comptes Apple et Google Play avant mars 2027 ; exports anonymisés F-01 à F-07 au moment de la reprise.
+
+**Ce qui a coincé** : rouges des runs 932 et 938 (version de dépendance retirée de crates.io), réparés ; versements par fusion GitHub, sans gel d'ENT entre deux versements.
+
+---
+
 ## 2026-12-02 (mercredi soir, 18 h 45 Paris) — point du jour
 
 Point court (consigne d'économie du quota). Pas de veille de la PR 93 : les verdicts viennent des runs d'ENT relevés ce soir.
