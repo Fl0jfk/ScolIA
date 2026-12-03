@@ -8,7 +8,8 @@ import {
   listPartenariatInscriptions,
   updatePartenariatOffre,
 } from "@/app/lib/partenariats-db";
-import { PARTENARIAT_KINDS } from "@/app/lib/partenariats-types";
+import { PARTENARIAT_KINDS, parseNotifyEmails } from "@/app/lib/partenariats-types";
+import { keepStaffNotifyEmails } from "@/app/lib/partenariats-staff";
 
 const CtaSchema = z.object({
   label: z.string().min(1).max(120),
@@ -82,6 +83,17 @@ export async function PATCH(req: Request, ctx: Ctx) {
   try {
     const { offreId } = await ctx.params;
     const body = PatchSchema.parse(await req.json());
+    if (body.notifyEmail !== undefined) {
+      const wanted = parseNotifyEmails(body.notifyEmail);
+      const kept = await keepStaffNotifyEmails(body.notifyEmail);
+      if (kept.length < wanted.length) {
+        return NextResponse.json(
+          { error: "Seules les personnes de l’établissement ayant un compte ScolIA peuvent être prévenues." },
+          { status: 400 },
+        );
+      }
+      body.notifyEmail = kept.join(", ") || null;
+    }
     const offre = await updatePartenariatOffre(offreId, body);
     return NextResponse.json({ offre });
   } catch (e) {

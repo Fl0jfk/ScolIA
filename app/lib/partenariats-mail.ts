@@ -1,7 +1,7 @@
 import "server-only";
 
 import { loadAppConfig } from "@/app/lib/app-config";
-import { parseNotifyEmails } from "@/app/lib/partenariats-types";
+import { keepStaffNotifyEmails } from "@/app/lib/partenariats-staff";
 import type {
   PartenariatInscriptionRecord,
   PartenariatOffreRecord,
@@ -52,7 +52,7 @@ export async function notifyPartenariatInscription(params: {
       html: parentHtml,
     });
 
-    const notifyTo = parseNotifyEmails(offre.notifyEmail);
+    const notifyTo = await keepStaffNotifyEmails(offre.notifyEmail);
     if (notifyTo.length) {
       const adminHtml = `
         <p>Nouvelle inscription — <strong>${escapeHtml(offre.title)}</strong></p>
