@@ -593,6 +593,22 @@ export async function listJsonRecordsInDir<T extends Record<string, unknown>>(
   return listCollectionRecords<T>(etabId, collection);
 }
 
+/**
+ * Noms des documents d'un « dossier » JSON (ex. internat/roll-calls → « 2026-12-02 »),
+ * sans charger leur contenu. Remplace listPrefix (S3), qui ne voit pas les documents
+ * écrits par putJson depuis leur passage en Postgres.
+ */
+export async function listJsonRecordIdsInDir(relativeDir: string): Promise<string[]> {
+  const etabId = await collectionDbReady();
+  if (!etabId) return [];
+  const dir = relativeDir.replace(/^\/+/, "").replace(/\/+$/, "");
+  if (!dir) return [];
+  const { collection, singleton } = jsonPathToCollection(`${dir}/__probe__.json`);
+  if (singleton) return [];
+  const { listCollectionRecordIds } = await import("@/app/lib/ent-collection-db");
+  return (await listCollectionRecordIds(etabId, collection)).filter((id) => id !== "_");
+}
+
 export async function deleteJsonFromPostgres(relativePath: string): Promise<void> {
   const key = s3Key(relativePath);
   if (/^stages\//i.test(key)) {

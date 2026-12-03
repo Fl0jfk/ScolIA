@@ -1,4 +1,5 @@
-import { getJson, putJson, listPrefix } from "@/app/lib/s3-storage";
+import { getJson, putJson } from "@/app/lib/s3-storage";
+import { listJsonRecordIdsInDir } from "@/app/lib/ent-json-postgres";
 import { INTERNAT_ROSTER_KEY, type InternatRosterFile } from "@/app/lib/internat-import";
 import {
   INTERNAT_S3,
@@ -197,12 +198,10 @@ export async function saveInternatRollCall(rollCall: InternatRollCall) {
 }
 
 async function listInternatRollCallDates(): Promise<Array<{ date: string; period: InternatRollCallPeriod }>> {
-  const keys = await listPrefix(INTERNAT_S3.rollCallPrefix);
-  return keys
-    .map((k) => {
-      const name = k.split("/").pop() || "";
-      return parseRollCallKey(name);
-    })
+  // Les appels sont écrits en Postgres par putJson : les lister là, pas dans S3 (vide).
+  const names = await listJsonRecordIdsInDir(INTERNAT_S3.rollCallPrefix);
+  return names
+    .map((name) => parseRollCallKey(name))
     .filter((x): x is { date: string; period: InternatRollCallPeriod } => !!x)
     .sort((a, b) => b.date.localeCompare(a.date) || (a.period === "matin" ? 1 : 0) - (b.period === "matin" ? 1 : 0));
 }
@@ -293,15 +292,14 @@ export async function saveInternatAlert(alert: InternatAlert) {
 }
 
 export async function listInternatAlerts(limit = 50): Promise<InternatAlert[]> {
-  const keys = (await listPrefix(INTERNAT_S3.alertsPrefix))
-    .filter((k) => k.endsWith(".json"))
+  // Alertes écrites en Postgres par putJson : les lister là, pas dans S3.
+  const names = (await listJsonRecordIdsInDir(INTERNAT_S3.alertsPrefix))
     .sort()
     .reverse()
     .slice(0, limit);
   const out: InternatAlert[] = [];
-  for (const key of keys) {
-    const file = key.split("/").pop() || "";
-    const hit = await getJson<InternatAlert>(`${INTERNAT_S3.alertsPrefix}${file}`);
+  for (const name of names) {
+    const hit = await getJson<InternatAlert>(`${INTERNAT_S3.alertsPrefix}${name}.json`);
     if (hit?.data) out.push(hit.data);
   }
   return out;

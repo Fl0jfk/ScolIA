@@ -247,6 +247,24 @@ export async function replaceCollectionRecords(
   return records.length;
 }
 
+/** Identifiants des enregistrements d'une collection (sans charger leur contenu). */
+export async function listCollectionRecordIds(
+  etablissementId: string,
+  collection: CollectionName,
+): Promise<string[]> {
+  const db = getDb();
+  const rows = await db
+    .select({ id: entCollectionRecord.recordId })
+    .from(entCollectionRecord)
+    .where(
+      and(
+        eq(entCollectionRecord.etablissementId, etablissementId),
+        eq(entCollectionRecord.collection, collection),
+      ),
+    );
+  return rows.map((r) => r.id);
+}
+
 export async function countCollection(
   etablissementId: string,
   collection: CollectionName,
