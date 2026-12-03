@@ -922,6 +922,7 @@ pub fn router() -> Router<AppState> {
     let r = r.merge(crate::inclusion_in7a::routes());
     let r = r.merge(crate::inclusion_in7b::routes());
     let r = r.merge(crate::inclusion_in8a::routes());
+    let r = r.merge(crate::inclusion_in9::routes());
     let r = r.merge(crate::inclusion_in11a::routes());
     let r = r.merge(crate::inclusion_in11b::routes());
     // Personnels : agents, engagements, fonctions, annuaire (socle 6, lot P1 : `personnels.rs`).
