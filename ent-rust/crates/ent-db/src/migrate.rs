@@ -849,6 +849,8 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("6426_inclusion_in7b_tutorat"),
     // Socle 35 inclusion, lot IN8a (6427) : ULIS, UPE2A, SEGPA. Ajoutée **à la fin** ; `MIGRATION_TAG` **passe à 6427**.
     m!("6427_inclusion_in8a_collectifs"),
+    // Socle 35 inclusion, lot IN11b (6428) : retour de l'élève sur ses mesures. Ajoutée **à la fin** ; `MIGRATION_TAG` **passe à 6428**.
+    m!("6428_inclusion_in11b_retours"),
     // Socle 35 inclusion, lot IN6 (6429) : aménagements d'examens. Ajoutée **à la fin** ; `MIGRATION_TAG` **passe à 6429**.
     m!("6429_inclusion_in6_examens"),
 ];
