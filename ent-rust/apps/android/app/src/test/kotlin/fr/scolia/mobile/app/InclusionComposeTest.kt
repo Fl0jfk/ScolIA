@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import fr.scolia.mobile.app.ecrans.EcranMesAccompagnes
@@ -86,7 +87,7 @@ class InclusionComposeTest {
         attendreTexte("Tiers-temps")
         attendreTexte("lundi de 8 h à 9 h 30")
         rule.onNodeWithTag("note-texte").performTextInput("  Bonne journée  ")
-        rule.onNodeWithTag("note-envoyer").performClick()
+        rule.onNodeWithTag("note-envoyer").performScrollTo().performClick()
         rule.onNodeWithText("Enregistrer cette note ?").assertIsDisplayed()
         assertTrue(api.ecritures.isEmpty(), "rien n'est envoyé avant la confirmation")
         rule.onNodeWithTag("note-confirmer").performClick()
@@ -103,7 +104,7 @@ class InclusionComposeTest {
         attendreTexte("Léa Durand")
         rule.onNodeWithTag("accompagne-a1").performClick()
         attendreTexte("Ajouter une note")
-        rule.onNodeWithTag("note-envoyer").performClick()
+        rule.onNodeWithTag("note-envoyer").performScrollTo().performClick()
         attendreTexte("Écrivez la note.")
         assertTrue(api.ecritures.isEmpty())
     }
