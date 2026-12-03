@@ -970,6 +970,130 @@ export async function revertEleveToPreinscrit(
   return { scolarite, classe: enCours?.classe ?? null };
 }
 
+/**
+ * Sortie de l’établissement sans suppression : date de sortie + statut « ancien ».
+ * La scolarité en cours est terminée : l’élève quitte classes, appel, internat…
+ * Le dossier reste consultable (filtre « Ancien » de la liste des dossiers).
+ */
+export async function sortirEleveEtablissement(
+  opts: { etablissementId: string; eleveId: string; dateSortie: string; today: string },
+  write?: EleveCoreWriteOpts,
+): Promise<{ dateSortie: string; classe: string | null }> {
+  const dateSortie = opts.dateSortie.trim();
+  if (
+    !/^\d{4}-\d{2}-\d{2}$/.test(dateSortie) ||
+    Number.isNaN(Date.parse(dateSortie)) ||
+    dateSortie < "2000-01-01"
+  ) {
+    throw new EleveCoreError("INVALID_DATE", "Date de sortie invalide.");
+  }
+  if (dateSortie > opts.today) {
+    throw new EleveCoreError(
+      "DATE_SORTIE_FUTURE",
+      "La date de sortie ne peut pas être dans le futur : faites la sortie le jour du départ.",
+    );
+  }
+  const db = getDb();
+  const [before] = await db
+    .select({ status: eleve.status, classe: eleve.classe })
+    .from(eleve)
+    .where(and(eq(eleve.etablissementId, opts.etablissementId), eq(eleve.id, opts.eleveId)))
+    .limit(1);
+  if (!before) throw new EleveCoreError("ELEVE_NOT_FOUND", "Élève introuvable.");
+  if (before.status !== "inscrit") {
+    throw new EleveCoreError(
+      "ELEVE_NOT_INSCRIT",
+      "Seul un élève au statut « Inscrit » peut être sorti de l’établissement.",
+    );
+  }
+  // La date d’abord : les hooks du changement de statut (internat…) relisent la fiche.
+  await db
+    .update(eleve)
+    .set({ dateSortie, updatedAt: new Date() })
+    .where(and(eq(eleve.etablissementId, opts.etablissementId), eq(eleve.id, opts.eleveId)));
+  // Statut « ancien » : termine la scolarité en cours + journal + hooks.
+  await applyEleveStatus(
+    { etablissementId: opts.etablissementId, eleveId: opts.eleveId, status: "ancien" },
+    write,
+  );
+  return { dateSortie, classe: before.classe ?? null };
+}
+
+/** Annule une sortie faite par erreur : l’élève redevient inscrit dans sa classe. */
+export async function annulerSortieEleve(
+  opts: { etablissementId: string; eleveId: string },
+  write?: EleveCoreWriteOpts,
+): Promise<{ classe: string | null }> {
+  const db = getDb();
+  const [before] = await db
+    .select({ status: eleve.status, classe: eleve.classe, regime: eleve.regime })
+    .from(eleve)
+    .where(and(eq(eleve.etablissementId, opts.etablissementId), eq(eleve.id, opts.eleveId)))
+    .limit(1);
+  if (!before) throw new EleveCoreError("ELEVE_NOT_FOUND", "Élève introuvable.");
+  if (before.status !== "ancien") {
+    throw new EleveCoreError("ELEVE_NOT_SORTI", "Cet élève n’est pas sorti de l’établissement.");
+  }
+  const anneeId = await ensureCurrentAnneeId(opts.etablissementId);
+  const [terminee] = await db
+    .select({ id: eleveScolarite.id })
+    .from(eleveScolarite)
+    .where(
+      and(
+        eq(eleveScolarite.etablissementId, opts.etablissementId),
+        eq(eleveScolarite.eleveId, opts.eleveId),
+        eq(eleveScolarite.anneeScolaireId, anneeId),
+        eq(eleveScolarite.statut, "terminee"),
+      ),
+    )
+    .orderBy(desc(eleveScolarite.updatedAt))
+    .limit(1);
+  await db
+    .update(eleve)
+    .set({ dateSortie: null, updatedAt: new Date() })
+    .where(and(eq(eleve.etablissementId, opts.etablissementId), eq(eleve.id, opts.eleveId)));
+  const enCours = await findEnCours({
+    etablissementId: opts.etablissementId,
+    eleveId: opts.eleveId,
+  });
+  if (!enCours && terminee) {
+    // Rouvre la scolarité de l’année terminée par la sortie (classe, site, régime intacts).
+    await db
+      .update(eleveScolarite)
+      .set({ statut: "en_cours", updatedAt: new Date() })
+      .where(eq(eleveScolarite.id, terminee.id));
+    await emit(
+      {
+        etablissementId: opts.etablissementId,
+        type: METIER_EVENT_TYPES.SCOLARITE_OPENED,
+        aggregate: "scolarite",
+        aggregateId: terminee.id,
+        eleveId: opts.eleveId,
+        payload: { classe: before.classe, from: "annulation_sortie", anneeScolaireId: anneeId },
+        actorUserId: write?.actorUserId,
+      },
+      { ...write, skipHooks: true },
+    );
+  } else if (!enCours && before.classe?.trim()) {
+    await syncScolariteCouranteFromPlat(
+      {
+        etablissementId: opts.etablissementId,
+        eleveId: opts.eleveId,
+        classe: before.classe,
+        regime: before.regime,
+        status: "inscrit",
+      },
+      { ...write, skipHooks: true },
+    );
+  }
+  // Statut + journal + hooks (cache des listes, retour dans la liste internat).
+  await applyEleveStatus(
+    { etablissementId: opts.etablissementId, eleveId: opts.eleveId, status: "inscrit" },
+    write,
+  );
+  return { classe: before.classe ?? null };
+}
+
 export async function recordFoyerChanged(
   opts: {
     etablissementId: string;

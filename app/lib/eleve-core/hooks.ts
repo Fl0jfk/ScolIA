@@ -49,9 +49,15 @@ export async function runEleveCoreHooks(
 
   if (!event.eleveId) return;
 
+  // Sortie de l’établissement (→ ancien/archive) ou son annulation : la liste internat suit.
+  const statutSortie = (s: unknown) => s === "ancien" || s === "archive";
+  const sortieChanged =
+    event.type === METIER_EVENT_TYPES.ELEVE_STATUS_CHANGED &&
+    (statutSortie(event.payload?.before) || statutSortie(event.payload?.after));
   const syncRegime =
     event.type === METIER_EVENT_TYPES.ELEVE_REGIME_CHANGED ||
-    event.type === METIER_EVENT_TYPES.SCOLARITE_OPENED;
+    event.type === METIER_EVENT_TYPES.SCOLARITE_OPENED ||
+    sortieChanged;
   const syncClasse =
     event.type === METIER_EVENT_TYPES.SCOLARITE_CLASSE_CHANGED ||
     event.type === METIER_EVENT_TYPES.SCOLARITE_OPENED;

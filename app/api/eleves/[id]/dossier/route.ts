@@ -932,6 +932,8 @@ export async function GET(req: Request, ctx: Ctx) {
 
 type DossierBody = {
   action?: string;
+  /** Sortie de l’établissement : AAAA-MM-JJ. */
+  dateSortie?: string;
   title?: string;
   anneeLabel?: string;
   label?: string;
@@ -1953,6 +1955,46 @@ export async function POST(req: Request, ctx: Ctx) {
         eleveId: id,
         action: "revert_to_preinscrit",
         metadata: { statusAvant: row.status, ...result },
+      });
+      return NextResponse.json({ success: true, ...result });
+    } catch (error) {
+      if (error instanceof EleveCoreError) {
+        return NextResponse.json({ error: error.message, code: error.code }, { status: 400 });
+      }
+      throw error;
+    }
+  }
+
+  if (action === "sortie_etablissement" || action === "annuler_sortie") {
+    if (!sections.has("scolarite") || !canEditStructure(roles, { orgAdmin, platformAdmin })) {
+      return NextResponse.json({ error: "Non autorisé." }, { status: 403 });
+    }
+    const { sortirEleveEtablissement, annulerSortieEleve } = await import(
+      "@/app/lib/eleve-core/port"
+    );
+    const { EleveCoreError } = await import("@/app/lib/eleve-core/invariants");
+    const { parisDateKey } = await import("@/app/lib/paris-time");
+    try {
+      const result =
+        action === "sortie_etablissement"
+          ? await sortirEleveEtablissement(
+              {
+                etablissementId: etabId,
+                eleveId: id,
+                dateSortie: String(body.dateSortie ?? ""),
+                today: parisDateKey(new Date()),
+              },
+              { actorUserId: authUserId },
+            )
+          : await annulerSortieEleve({ etablissementId: etabId, eleveId: id }, { actorUserId: authUserId });
+      await recordEleveAccessAudit({
+        etablissementId: etabId,
+        actorUserId: authUserId,
+        resourceType: "fiche_eleve",
+        resourceId: id,
+        eleveId: id,
+        action,
+        metadata: { statusAvant: row.status, dateSortieAvant: row.dateSortie ?? null, ...result },
       });
       return NextResponse.json({ success: true, ...result });
     } catch (error) {

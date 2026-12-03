@@ -8,6 +8,8 @@ export {
   applyRegimeChange,
   applyEleveStatus,
   revertEleveToPreinscrit,
+  sortirEleveEtablissement,
+  annulerSortieEleve,
   openPrevueScolarite,
   syncScolariteCouranteFromPlat,
   recordFoyerChanged,

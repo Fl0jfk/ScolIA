@@ -28,6 +28,7 @@ import EleveFinancesPanel from "@/app/components/eleves/EleveFinancesPanel";
 import EleveDossierSidebar from "@/app/components/eleves/EleveDossierSidebar";
 import ElevePhotoLazy from "@/app/components/eleves/ElevePhotoLazy";
 import { scolariteStatutLabel } from "@/app/lib/eleve-dossier-labels";
+import { parisDateKey } from "@/app/lib/paris-time";
 import {
   grilleFromMealDays,
   toggleGrilleCell,
@@ -111,6 +112,8 @@ type DossierPayload = {
     dateNaissance: string | null;
     lieuNaissance: string | null;
     status: string;
+    /** AAAA-MM-JJ si l’élève est sorti de l’établissement. */
+    dateSortie?: string | null;
     secteur: string | null;
     ine?: string | null;
     mef?: string | null;
@@ -393,6 +396,8 @@ export default function EleveDossierClient({
   } | null>(null);
   const [dobDraft, setDobDraft] = useState("");
   const [lieuDraft, setLieuDraft] = useState("");
+  /** Formulaire « Sortie de l’établissement » : null = fermé, sinon date AAAA-MM-JJ. */
+  const [sortieDraft, setSortieDraft] = useState<string | null>(null);
   const [nomDraft, setNomDraft] = useState("");
   const [prenomDraft, setPrenomDraft] = useState("");
   const [regimeDraft, setRegimeDraft] = useState<"externe" | "demi_pension" | "interne">(
@@ -695,6 +700,26 @@ export default function EleveDossierClient({
     );
     if (!ok) return;
     await postAction({ action: "revert_to_preinscrit" });
+  }
+
+  async function confirmSortieEtablissement() {
+    if (!sortieDraft) return;
+    const ok = window.confirm(
+      `Sortir cet élève de l’établissement au ${formatDateNaissanceFr(sortieDraft)} ?\n\n` +
+        "Il disparaît des classes, de l’appel et de l’internat. Son dossier reste consultable " +
+        "(liste des dossiers, filtre « Ancien »). La sortie peut être annulée.",
+    );
+    if (!ok) return;
+    const done = await postAction({ action: "sortie_etablissement", dateSortie: sortieDraft });
+    if (done) setSortieDraft(null);
+  }
+
+  async function annulerSortie() {
+    const ok = window.confirm(
+      "Annuler la sortie de cet élève ?\n\nIl redevient inscrit dans sa classe et revient dans les listes.",
+    );
+    if (!ok) return;
+    await postAction({ action: "annuler_sortie" });
   }
 
   async function ensureFoyerFromContacts() {
@@ -1312,14 +1337,70 @@ export default function EleveDossierClient({
                     <dt className="text-slate-500">Statut</dt>
                     <dd className="flex flex-col items-end gap-1 text-right">
                       <span className="font-semibold text-slate-900">{statusLabel}</span>
-                      {canEdit && e.status === "inscrit" ? (
+                      {e.dateSortie ? (
+                        <span className="text-xs font-semibold text-amber-700">
+                          Sorti(e) de l’établissement le {formatDateNaissanceFr(e.dateSortie)}
+                        </span>
+                      ) : null}
+                      {canEdit && e.status === "inscrit" && sortieDraft === null ? (
+                        <div className="flex flex-wrap justify-end gap-1.5">
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => setSortieDraft(parisDateKey(new Date()))}
+                            className="rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-[11px] font-bold text-amber-800 hover:bg-amber-50 disabled:opacity-40"
+                          >
+                            Sortie de l’établissement
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => void revertToPreinscrit()}
+                            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40"
+                          >
+                            Repasser en préinscription
+                          </button>
+                        </div>
+                      ) : null}
+                      {canEdit && e.status === "inscrit" && sortieDraft !== null ? (
+                        <div className="flex flex-wrap items-end justify-end gap-1.5 rounded-lg border border-amber-200 bg-amber-50 p-2">
+                          <label className="flex flex-col items-start gap-1 text-[11px] font-semibold text-slate-600">
+                            Date de sortie
+                            <input
+                              type="date"
+                              value={sortieDraft}
+                              max={parisDateKey(new Date())}
+                              disabled={busy}
+                              onChange={(ev) => setSortieDraft(ev.target.value)}
+                              className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-sm font-semibold text-slate-900 disabled:opacity-50"
+                            />
+                          </label>
+                          <button
+                            type="button"
+                            disabled={busy || !sortieDraft}
+                            onClick={() => void confirmSortieEtablissement()}
+                            className="rounded-lg bg-amber-700 px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-amber-800 disabled:opacity-40"
+                          >
+                            Confirmer la sortie
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => setSortieDraft(null)}
+                            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40"
+                          >
+                            Annuler
+                          </button>
+                        </div>
+                      ) : null}
+                      {canEdit && e.status === "ancien" ? (
                         <button
                           type="button"
                           disabled={busy}
-                          onClick={() => void revertToPreinscrit()}
+                          onClick={() => void annulerSortie()}
                           className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40"
                         >
-                          Repasser en préinscription
+                          Annuler la sortie
                         </button>
                       ) : null}
                     </dd>
