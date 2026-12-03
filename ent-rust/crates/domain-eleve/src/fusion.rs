@@ -317,6 +317,7 @@ pub const TABLES_ELEVE: &[TableEleve] = &[
     d("ent_sortie_demande", &["id"]),
     d("ent_sortie_participant", &["id"]),
     d("ent_sortie_publication_photo_eleve", &["id"]),
+    r("ent_sortie_repercussion", &["id"], "journal des répercussions du cœur sur un séjour (source, effet, décision), historique daté qui reste sur la fiche concernée"),
     d("ent_sortie_reprise_participant", &["id"]),
     d("ent_stage_periode_public", &["id"]),
     d("ent_travail_eleve", &["travail_id", "eleve_id"]),

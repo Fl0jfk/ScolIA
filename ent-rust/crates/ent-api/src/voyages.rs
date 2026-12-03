@@ -56,6 +56,12 @@ pub fn routes() -> Router<AppState> {
             post(desistement),
         )
         .route("/voyages/{id}/participants/{pid}/retrait", post(retrait))
+        // Lot V7a : répercussions du cœur sur la sortie (liste, décision d'une tâche « garder ou retirer »).
+        .route("/voyages/{id}/repercussions", get(repercussions))
+        .route(
+            "/voyages/{id}/repercussions/{rid}/decision",
+            post(repercussion_decider),
+        )
         .route("/voyages/{id}/encadrants", post(encadrant_ajouter))
         .route("/voyages/{id}/encadrants/{eid}", delete(encadrant_retirer))
         .route("/voyages/{id}/circulaire", post(circulaire))
@@ -406,6 +412,38 @@ async fn retrait(
             &b.motif_code,
             b.motif_texte.as_deref(),
         )
+        .await
+        .map_err(map_db)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn repercussions(
+    State(s): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+) -> Res<Json<Vec<ent_db::voyages_repercussions::RepercussionVue>>> {
+    Ok(Json(
+        s.ent
+            .voyage_repercussions(&acteur(&session), id)
+            .await
+            .map_err(map_db)?,
+    ))
+}
+
+#[derive(Debug, Deserialize)]
+struct DecisionBody {
+    /// `garder`, `retirer` ou `ecarter`.
+    decision: String,
+}
+
+async fn repercussion_decider(
+    State(s): State<AppState>,
+    session: EntSession,
+    Path((id, rid)): Path<(Uuid, Uuid)>,
+    Json(b): Json<DecisionBody>,
+) -> Res<StatusCode> {
+    s.ent
+        .voyage_repercussion_decider(&acteur(&session), id, rid, &b.decision)
         .await
         .map_err(map_db)?;
     Ok(StatusCode::NO_CONTENT)
