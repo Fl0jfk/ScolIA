@@ -505,6 +505,10 @@ pub mod types {
     pub const SIGNATURE_HABILITATION_MODIFIEE: &str = "signature.habilitation_modifiee";
     pub const DELEGATION_EXPIRATION_PROCHE: &str = "delegation.expiration_proche";
     /// Socle 6, lot P10 : revue des accès (agrégat `Personne`, identifiant = revue ; aucun nom dans la charge).
+    /// Socle 6, lot P7 : départ d'un agent (agrégat `Agent` ; charge sans nom, sans motif en clair pour un décès).
+    pub const PERSONNEL_DEPART_PLANIFIE: &str = "personnel.depart_planifie";
+    pub const PERSONNEL_DEPART_ANNULE: &str = "personnel.depart_annule";
+    pub const PERSONNEL_PARTI: &str = "personnel.parti";
     pub const REVUE_ACCES_OUVERTE: &str = "acces.revue_ouverte";
     pub const REVUE_ACCES_CLOSE: &str = "acces.revue_close";
     /// Socle 5 (R-S23, R-P26) : noms que le socle 6 consomme (alignés, pas ceux de la première

@@ -72,6 +72,7 @@ pub mod internat_vie;
 pub mod palette;
 pub mod personnels;
 pub mod personnels_delegations;
+pub mod personnels_depart;
 pub mod personnels_equipes;
 pub mod personnels_missions;
 pub mod personnels_revue;
