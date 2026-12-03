@@ -951,6 +951,8 @@ pub fn router() -> Router<AppState> {
     let r = r.merge(crate::personnels_depart::routes());
     // Préparation de la répartition de N+1 (socle 6, lot P8 : `personnels_repartition.rs`).
     let r = r.merge(crate::personnels_repartition::routes());
+    // Exports CSV des personnels (socle 6, lot P9 : `personnels_export.rs`).
+    let r = r.merge(crate::personnels_export::routes());
     // Stages (socle 39, lot ST1 (a) : `stages.rs`).
     let r = r.merge(crate::stages::routes());
     // Socle 7, lot D3 : vérification publique des documents (routes SANS session, liste fermée de la matrice).

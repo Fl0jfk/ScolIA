@@ -12,6 +12,7 @@ mod dossier;
 mod personnels;
 mod personnels_delegations;
 mod personnels_depart;
+mod personnels_export;
 mod personnels_repartition;
 mod personnels_revue;
 mod personnels_equipes;
