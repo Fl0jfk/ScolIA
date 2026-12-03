@@ -68,13 +68,19 @@ async fn acteur_de(tx: &mut PgConnection, etab: Uuid, evt_actor: Option<&str>, s
     if let Some(u) = evt_actor.and_then(|a| Uuid::parse_str(a).ok()) {
         return Ok(Some(u));
     }
-    sqlx::query_scalar("SELECT cree_par_user_id FROM ent_sortie WHERE etablissement_id = $1 AND id = $2")
-        .bind(etab)
-        .bind(sortie)
-        .fetch_optional(&mut *tx)
-        .await
-        .map(Option::flatten)
-        .map_err(sql)
+    // Sans auteur exploitable (événement d'un import, identifiant non UUID) : le créateur de la sortie, puis le porteur.
+    sqlx::query_scalar(
+        "SELECT COALESCE(s.cree_par_user_id, p.user_id)
+           FROM ent_sortie s
+           LEFT JOIN ent_personne p ON p.etablissement_id = s.etablissement_id AND p.id = s.porteur_personne_id
+          WHERE s.etablissement_id = $1 AND s.id = $2",
+    )
+    .bind(etab)
+    .bind(sortie)
+    .fetch_optional(&mut *tx)
+    .await
+    .map(Option::flatten)
+    .map_err(sql)
 }
 
 async fn avis_porteur(
@@ -135,6 +141,8 @@ async fn retirer_des_sorties(
     motif_code: &'static str,
 ) -> Result<(), String> {
     let e = evt.event();
+    // R-E12 : un décès n'apparaît nulle part ; la trace et le journal portent toujours `eleve.sortie`.
+    let source_type = types::ELEVE_SORTIE;
     let cibles: Vec<Cible> = sqlx::query_as(&format!(
         "SELECT p.id AS participant_id, p.sortie_id
            FROM ent_sortie_participant p
@@ -184,7 +192,7 @@ async fn retirer_des_sorties(
         .bind(c.participant_id)
         .bind(eleve)
         .bind(e.id)
-        .bind(&e.type_name)
+        .bind(source_type)
         .execute(&mut *tx)
         .await
         .map_err(sql)?;
@@ -192,7 +200,7 @@ async fn retirer_des_sorties(
             continue;
         }
         let Some(user) = acteur_de(tx, etab, e.actor_user_id.as_deref(), c.sortie_id).await? else {
-            tracing::warn!(sortie = %c.sortie_id, "répercussion sans auteur connu : participant non retiré");
+            tracing::warn!(sortie = %c.sortie_id, "répercussion sans auteur connu : transaction annulée");
             return Err("auteur introuvable pour la trace de la répercussion".into());
         };
         let a = Acteur { etablissement_id: etab, user_id: user, role: "systeme" };
@@ -216,7 +224,7 @@ async fn retirer_des_sorties(
             tx,
             &a,
             c.sortie_id,
-            Fait { motif: Some(&e.type_name), ..Fait::simple("repercussion_participant_retire") },
+            Fait { motif: Some(source_type), ..Fait::simple("repercussion_participant_retire") },
         )
         .await
         .map_err(erreur)?;
@@ -409,7 +417,7 @@ impl PgEnt {
         let (participant, etat): (Uuid, String) = {
             let mut t = tx(self, a).await?;
             let (_s, acces) = charger_avec_acces(self, &mut t, a, id, false).await?;
-            if !acces.a(Action::VoyagesParticipants) {
+            if !acces.gere(Action::VoyagesParticipants) {
                 return Err(interdit());
             }
             let r: Option<(Uuid, String)> = sqlx::query_as(

@@ -149,6 +149,9 @@ async fn deces_retire_avec_le_motif_famille() {
     .await
     .unwrap();
     assert_eq!(motif.as_deref(), Some("famille"));
+    // R-E12 : le décès n'apparaît ni dans la trace ni dans le journal de la sortie.
+    assert_eq!(compte(&x, "SELECT count(*) FROM ent_sortie_repercussion WHERE etablissement_id = $1 AND sortie_id = $2 AND evenement_type <> 'eleve.sortie'").await, 0);
+    assert_eq!(compte(&x, "SELECT count(*) FROM ent_sortie_journal WHERE etablissement_id = $1 AND sortie_id = $2 AND motif LIKE '%decede%'").await, 0);
 }
 
 /// Un départ daté du futur n'a encore rien changé ; une sortie déjà partie n'est jamais modifiée par le cœur.
