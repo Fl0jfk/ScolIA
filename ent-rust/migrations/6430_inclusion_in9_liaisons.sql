@@ -130,8 +130,9 @@ LANGUAGE plpgsql
 SET search_path = pg_catalog, public, pg_temp
 AS $$
 BEGIN
+    -- Le verrou sur le dossier sérialise une réponse et une transmission concurrentes.
     IF NOT EXISTS (SELECT 1 FROM public.ent_inc_liaison l WHERE l.etablissement_id = NEW.etablissement_id
-                      AND l.id = NEW.liaison_id AND l.sens = 'depart' AND l.statut IN ('proposee', 'accordee')) THEN
+                      AND l.id = NEW.liaison_id AND l.sens = 'depart' AND l.statut IN ('proposee', 'accordee') FOR SHARE) THEN
         RAISE EXCEPTION 'ent_inc_liaison_reponse : on ne répond qu''à une proposition de départ en cours' USING ERRCODE = '23514';
     END IF;
     RETURN NEW;

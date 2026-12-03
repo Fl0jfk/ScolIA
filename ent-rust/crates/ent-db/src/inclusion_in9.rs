@@ -169,6 +169,12 @@ impl PgEnt {
         if codes.is_empty() {
             return Err(refus(RefusMetier::Conflit, "Aucune mesure en vigueur à transmettre pour cet élève."));
         }
+        // Une opposition reste : aucun nouveau dossier vers le même établissement pour ce même élève.
+        let opposee: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM ent_inc_liaison WHERE etablissement_id = $1 AND eleve_id = $2 AND sens = 'depart' AND statut = 'opposee' AND lower(correspondant) = lower($3))")
+            .bind(etab).bind(p.eleve_id).bind(&correspondant).fetch_one(&mut *tx).await.map_err(db)?;
+        if opposee {
+            return Err(refus(RefusMetier::Conflit, "Une opposition a déjà été enregistrée pour cet établissement."));
+        }
         let id = Uuid::new_v4();
         let emp = empreinte(&canonique(id, p.eleve_id, "depart", &correspondant, &codes));
         let ins = sqlx::query("INSERT INTO ent_inc_liaison (id, etablissement_id, eleve_id, sens, correspondant, empreinte, statut, cree_par) VALUES ($1, $2, $3, 'depart', $4, $5, 'proposee', $6)")
@@ -256,6 +262,13 @@ impl PgEnt {
             _ => return Err(refus(RefusMetier::Conflit, "Ce dossier est déjà transmis ou abandonné.")),
         }
         let jour = jour_etab(&mut tx, etab).await?;
+        // L'accord doit venir de la bonne partie à ce jour : un titulaire pour un mineur, l'élève s'il est devenu majeur.
+        let partie = if eleve_majeur(&mut tx, etab, eleve, jour).await? { "eleve" } else { "titulaire" };
+        let ok: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM ent_inc_liaison_reponse WHERE etablissement_id = $1 AND liaison_id = $2 AND partie = $3 AND reponse = 'accord')")
+            .bind(etab).bind(id).bind(partie).fetch_one(&mut *tx).await.map_err(db)?;
+        if !ok {
+            return Err(refus(RefusMetier::Conflit, "L'accord n'est plus celui de la bonne personne (majorité atteinte) : demandez-le de nouveau."));
+        }
         sqlx::query("UPDATE ent_inc_liaison SET statut = 'transmise', transmise_le = $3, transmise_par = $4, mode_transmission = $5 WHERE etablissement_id = $1 AND id = $2")
             .bind(etab).bind(id).bind(jour).bind(acteur).bind(&t.mode).execute(&mut *tx).await.map_err(db)?;
         inc_tracer(&mut tx, etab, acteur, role, Some(eleve), "liaison", "modifier").await?;

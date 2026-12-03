@@ -104,6 +104,7 @@ async fn in9_depart_avec_accord_opposition_arrivee_et_relecture() {
     assert!(refus(ent.inclusion_liaison_transmettre_for_actor(etab, dir, "direction", l2.id, mode("papier")).await));
     assert!(refus(ent.inclusion_liaison_abandonner_for_actor(etab, dir, "direction", l2.id).await));
     assert_eq!(evenements(&ent, etab, "inclusion.opposition").await, 1);
+    assert!(refus(ent.inclusion_liaison_proposer_for_actor(etab, dir, "direction", prop(lea, "lycée hugo")).await), "l'opposition vaut pour cet établissement");
     // Abandon d'une proposition en cours, puis nouvelle proposition.
     let l3 = ent.inclusion_liaison_proposer_for_actor(etab, dir, "direction", prop(lea, "Lycée Pasteur")).await.unwrap();
     assert!(introuvable(ent.inclusion_liaison_abandonner_for_actor(etab, cpe, "cpe", l3.id).await));

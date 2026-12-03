@@ -17,9 +17,13 @@ Jamais de santé, de suivi social ni de texte libre : des codes du catalogue seu
 ## Décisions prises par défaut (D-069)
 
 1. Seule la gestion (direction, référent en fonction) propose, transmet, reçoit et relit.
-2. Une opposition d'un titulaire est définitive pour ce dossier (un nouveau dossier peut être proposé) ; un accord suffit s'il n'y a aucune opposition.
+2. Une opposition d'un titulaire est définitive pour cet établissement de destination (un dossier vers un autre établissement peut être proposé) ; un accord de la bonne partie suffit s'il n'y a aucune opposition : un seul titulaire suffit, et l'élève devenu majeur avant la transmission doit redonner lui-même son accord.
 3. Le contenu transmis est limité aux mesures en vigueur (pas de dossier, de bilan ni d'historique).
 4. Un dossier reçu s'applique après relecture comme aménagements saisis ; la nouvelle signature se fait à la première révision (CINC-01).
+
+## Contre-revue (2026-12-03)
+
+Aucun élevé. Corrigés : accord de la bonne partie exigé à la transmission (majorité atteinte entre-temps) ; opposition durable pour un même établissement ; verrou du dossier dans la garde SQL des réponses. Restent : pas de FK des auteurs vers `ent_user`, interdictions non revérifiées à la lecture famille, pas d'événements pour la relecture et l'abandon, aménagements relus rattachés à aucune version.
 
 ## Limites connues
 
