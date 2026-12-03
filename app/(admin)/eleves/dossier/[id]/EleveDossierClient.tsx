@@ -687,6 +687,16 @@ export default function EleveDossierClient({
     });
   }
 
+  async function revertToPreinscrit() {
+    const ok = window.confirm(
+      "Repasser cet élève en préinscription ?\n\n" +
+        "Il ne sera plus considéré comme scolarisé cette année : il disparaît des classes " +
+        "(sorties, listes, appel). Sa classe est gardée comme classe prévue pour la rentrée prochaine.",
+    );
+    if (!ok) return;
+    await postAction({ action: "revert_to_preinscrit" });
+  }
+
   async function ensureFoyerFromContacts() {
     setBusy(true);
     setError(null);
@@ -1300,7 +1310,19 @@ export default function EleveDossierClient({
                   ) : null}
                   <div className="flex justify-between gap-3 rounded-xl bg-slate-50 px-3 py-2">
                     <dt className="text-slate-500">Statut</dt>
-                    <dd className="font-semibold text-slate-900">{statusLabel}</dd>
+                    <dd className="flex flex-col items-end gap-1 text-right">
+                      <span className="font-semibold text-slate-900">{statusLabel}</span>
+                      {canEdit && e.status === "inscrit" ? (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void revertToPreinscrit()}
+                          className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40"
+                        >
+                          Repasser en préinscription
+                        </button>
+                      ) : null}
+                    </dd>
                   </div>
                   <div className="flex flex-col gap-2 rounded-xl bg-slate-50 px-3 py-2 sm:col-span-2">
                     <div className="flex justify-between gap-3">

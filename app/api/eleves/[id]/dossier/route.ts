@@ -1934,6 +1934,35 @@ export async function POST(req: Request, ctx: Ctx) {
     });
   }
 
+  if (action === "revert_to_preinscrit") {
+    if (!sections.has("scolarite") || !canEditStructure(roles, { orgAdmin, platformAdmin })) {
+      return NextResponse.json({ error: "Non autorisé." }, { status: 403 });
+    }
+    const { revertEleveToPreinscrit } = await import("@/app/lib/eleve-core/port");
+    const { EleveCoreError } = await import("@/app/lib/eleve-core/invariants");
+    try {
+      const result = await revertEleveToPreinscrit(
+        { etablissementId: etabId, eleveId: id },
+        { actorUserId: authUserId },
+      );
+      await recordEleveAccessAudit({
+        etablissementId: etabId,
+        actorUserId: authUserId,
+        resourceType: "fiche_eleve",
+        resourceId: id,
+        eleveId: id,
+        action: "revert_to_preinscrit",
+        metadata: { statusAvant: row.status, ...result },
+      });
+      return NextResponse.json({ success: true, ...result });
+    } catch (error) {
+      if (error instanceof EleveCoreError) {
+        return NextResponse.json({ error: error.message, code: error.code }, { status: 400 });
+      }
+      throw error;
+    }
+  }
+
   if (action === "delete_eleve_permanent") {
     const {
       canDeleteElevePermanently,

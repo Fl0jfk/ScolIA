@@ -146,3 +146,69 @@ test("socle élève — tenant, régime daté, prevue (intégration)", async (t)
     await endTestDatabase(closeDb);
   }
 });
+
+test("socle élève — retour en préinscription d’un élève scolarisé par erreur", async (t) => {
+  if (!beginTestDatabase(t)) return;
+
+  const { getDb, closeDb } = await import("@/db/index");
+  const { applyClasseCourante, getEleve, revertEleveToPreinscrit } = await import(
+    "@/app/lib/eleve-core/port"
+  );
+  const { EleveCoreError } = await import("@/app/lib/eleve-core/invariants");
+  const { listElevesFromDb } = await import("@/app/lib/ent-core-db");
+
+  const db = getDb();
+  const [etab] = await db
+    .insert(etablissement)
+    .values({
+      slug: `test-preinscrit-${randomUUID().slice(0, 8)}`,
+      name: "Tenant retour préinscription",
+      dataBucket: "scola-dev",
+    })
+    .returning({ id: etablissement.id });
+  const [lea] = await db
+    .insert(eleve)
+    .values({
+      etablissementId: etab.id,
+      sourceKey: `test:${randomUUID()}`,
+      nom: "TESTPRE",
+      prenom: "Léa",
+      folderName: "TESTPRE Léa",
+      classe: "6E",
+      status: "inscrit",
+    })
+    .returning({ id: eleve.id });
+
+  try {
+    await applyClasseCourante(
+      { etablissementId: etab.id, eleveId: lea.id, classe: "6E" },
+      { skipHooks: true },
+    );
+    const avant = await listElevesFromDb(etab.id, { status: "inscrit" });
+    assert.ok(avant.some((e) => e.id === lea.id), "visible en 6E avant");
+
+    const res = await revertEleveToPreinscrit(
+      { etablissementId: etab.id, eleveId: lea.id },
+      { skipHooks: true },
+    );
+    assert.equal(res.scolarite, "prevue");
+    assert.equal(res.classe, "6E");
+
+    const apres = await getEleve({ etablissementId: etab.id, eleveId: lea.id });
+    assert.equal(apres?.status, "preinscrit");
+    assert.equal(apres?.scolariteId, null, "plus de scolarité en cours");
+    assert.ok(apres?.prevue, "classe gardée en scolarité prévue N+1");
+
+    const listes = await listElevesFromDb(etab.id, { status: "inscrit" });
+    assert.ok(!listes.some((e) => e.id === lea.id), "absente des listes de classe");
+
+    // Second appel : refus propre (déjà préinscrite).
+    await assert.rejects(
+      revertEleveToPreinscrit({ etablissementId: etab.id, eleveId: lea.id }, { skipHooks: true }),
+      (err: unknown) => err instanceof EleveCoreError && err.code === "ELEVE_NOT_INSCRIT",
+    );
+  } finally {
+    await db.delete(etablissement).where(eq(etablissement.id, etab.id));
+    await endTestDatabase(closeDb);
+  }
+});

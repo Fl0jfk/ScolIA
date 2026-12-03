@@ -7,6 +7,7 @@ export {
   applyClasseCourante,
   applyRegimeChange,
   applyEleveStatus,
+  revertEleveToPreinscrit,
   openPrevueScolarite,
   syncScolariteCouranteFromPlat,
   recordFoyerChanged,

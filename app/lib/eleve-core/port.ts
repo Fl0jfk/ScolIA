@@ -894,6 +894,82 @@ export async function applyEleveStatus(
   );
 }
 
+/**
+ * Annule une scolarisation posée par erreur : l’élève « inscrit » redevient « préinscrit ».
+ * Sa scolarité en cours devient la scolarité prévue de l’année suivante (même classe),
+ * ou est annulée si une scolarité prévue existe déjà. Il sort ainsi de toutes les listes
+ * de classe de l’année (sorties, appel, etc.).
+ */
+export async function revertEleveToPreinscrit(
+  opts: { etablissementId: string; eleveId: string },
+  write?: EleveCoreWriteOpts,
+): Promise<{ scolarite: "prevue" | "annulee" | "aucune"; classe: string | null }> {
+  const db = getDb();
+  const [before] = await db
+    .select({ status: eleve.status })
+    .from(eleve)
+    .where(and(eq(eleve.etablissementId, opts.etablissementId), eq(eleve.id, opts.eleveId)))
+    .limit(1);
+  if (!before) throw new EleveCoreError("ELEVE_NOT_FOUND", "Élève introuvable.");
+  if (before.status !== "inscrit") {
+    throw new EleveCoreError(
+      "ELEVE_NOT_INSCRIT",
+      "Seul un élève au statut « Inscrit » peut repasser en préinscription.",
+    );
+  }
+
+  const enCours = await findEnCours({
+    etablissementId: opts.etablissementId,
+    eleveId: opts.eleveId,
+  });
+  let scolarite: "prevue" | "annulee" | "aucune" = "aucune";
+  if (enCours) {
+    const nextAnneeId = await ensureNextAnneeId(opts.etablissementId);
+    // Une scolarité prévue l’an prochain existe déjà → on ne la double pas.
+    const dejaPrevue =
+      enCours.anneeScolaireId === nextAnneeId
+        ? null
+        : await findActiveSameYear({
+            etablissementId: opts.etablissementId,
+            eleveId: opts.eleveId,
+            anneeScolaireId: nextAnneeId,
+          });
+    scolarite = dejaPrevue ? "annulee" : "prevue";
+    await db
+      .update(eleveScolarite)
+      .set(
+        dejaPrevue
+          ? { statut: "annulee", updatedAt: new Date() }
+          : { statut: "prevue", anneeScolaireId: nextAnneeId, updatedAt: new Date() },
+      )
+      .where(eq(eleveScolarite.id, enCours.id));
+    await emit(
+      {
+        etablissementId: opts.etablissementId,
+        type: METIER_EVENT_TYPES.SCOLARITE_CLOSED,
+        aggregate: "scolarite",
+        aggregateId: enCours.id,
+        eleveId: opts.eleveId,
+        payload: {
+          reason: "retour_preinscription",
+          statut: scolarite,
+          classeAvant: enCours.classe,
+          anneeScolaireAvant: enCours.anneeScolaireId,
+        },
+        actorUserId: write?.actorUserId,
+      },
+      write,
+    );
+  }
+
+  // Statut + journal + invalidation du cache des listes de classes (hooks).
+  await applyEleveStatus(
+    { etablissementId: opts.etablissementId, eleveId: opts.eleveId, status: "preinscrit" },
+    write,
+  );
+  return { scolarite, classe: enCours?.classe ?? null };
+}
+
 export async function recordFoyerChanged(
   opts: {
     etablissementId: string;
