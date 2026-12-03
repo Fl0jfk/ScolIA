@@ -48,6 +48,7 @@ import {
 } from "@/app/components/travels/TravelsMonthRail";
 import { travelCardAnchorId, travelMonthRailKey } from "@/app/lib/travels-month-rail";
 import { useTravelsAssistanceCard } from "@/app/hooks/useTravelsAssistanceCard";
+import { useDashboardSignalsContext } from "@/app/components/shell/DashboardSignalsProvider";
 
 type TravelsMainTab = "dossiers" | "settings";
 
@@ -212,6 +213,30 @@ function TripDashboardContent() {
     return { tripCount, messageCount };
   }, [trips]);
 
+  const [markingAllRead, setMarkingAllRead] = useState(false);
+  const { refresh: refreshSignals } = useDashboardSignalsContext();
+  const markAllTripMessagesRead = useCallback(async () => {
+    setMarkingAllRead(true);
+    try {
+      const res = await fetch("/api/travels/internal-message", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ all: true }),
+      });
+      if (!res.ok) {
+        alert("Impossible de tout marquer comme lu.");
+        return;
+      }
+      setTrips((prev) => prev.map((t) => (t.unreadInternalCount ? { ...t, unreadInternalCount: 0 } : t)));
+      void refreshSignals();
+    } catch (err) {
+      console.error("[travels] tout marquer comme lu:", err);
+      alert("Impossible de tout marquer comme lu.");
+    } finally {
+      setMarkingAllRead(false);
+    }
+  }, [refreshSignals]);
+
   if (!isLoaded || !isSignedIn) return null;
 
   const formatDate = (trip: TravelsTrip, field: "created" | "travel") => {
@@ -249,6 +274,17 @@ function TripDashboardContent() {
                 {unreadSummary.messageCount > 1 ? "s" : ""}
                 {unreadSummary.tripCount > 1 ? ` · ${unreadSummary.tripCount} séjours` : ""}
               </span>
+            )}
+            {unreadSummary.messageCount > 0 && (
+              <button
+                type="button"
+                onClick={() => void markAllTripMessagesRead()}
+                disabled={markingAllRead}
+                className="ml-2 inline-flex items-center px-2 py-0.5 rounded-full border border-red-200 bg-white text-red-800 text-xs font-bold hover:bg-red-50 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-wait"
+                title="Marquer comme lus les messages de tous les séjours"
+              >
+                {markingAllRead ? "En cours…" : "Tout marquer comme lu"}
+              </button>
             )}
           </p>
         }
