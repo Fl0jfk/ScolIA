@@ -62,7 +62,7 @@ async fn in9_depart_avec_accord_opposition_arrivee_et_relecture() {
 
     // Rien ne part sans accord.
     assert!(refus(ent.inclusion_liaison_transmettre_for_actor(etab, dir, "direction", l.id, mode("papier")).await));
-    assert!(sqlx::query("UPDATE ent_inc_liaison SET statut = 'transmise', transmise_le = current_date, transmise_par = $2, mode_transmission = 'papier' WHERE id = $1")
+    assert!(sqlx::query("UPDATE ent_inc_liaison SET statut = 'transmise', transmise_le = ent_aujourdhui(), transmise_par = $2, mode_transmission = 'papier' WHERE id = $1")
         .bind(l.id).bind(dir).execute(pool).await.is_err(), "garde SQL : pas de transmission sans accord");
 
     // Famille : seul le titulaire du mineur répond, sur l'empreinte lue ; la gestion et un autre parent non.
