@@ -38,6 +38,19 @@ function IconeTete({ className = "" }: { className?: string }) {
   );
 }
 
+/** Bonhomme + combiné + enveloppe : « qui contacter (téléphone ou e-mail) ». */
+function IconeContact({ className = "" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 28 28" className={className} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <circle cx="10" cy="8" r="3.6" />
+      <path d="M3.5 21c0-3.9 2.9-6.6 6.5-6.6 1.5 0 2.8.4 3.9 1.2" />
+      <path d="M18.2 4.2c.5-.4 1.1-.3 1.4.2l.9 1.5c.3.5.2 1-.2 1.3l-.6.5c.4 1 1.1 1.8 2 2.3l.6-.4c.4-.3 1-.2 1.3.2l1 1.4c.3.5.2 1.1-.3 1.4l-.8.5c-.6.3-1.3.4-2 .1-2.4-1.1-4.2-3.1-5-5.6-.2-.7 0-1.4.5-1.9z" />
+      <rect x="15" y="17.2" width="10" height="7" rx="1.3" />
+      <path d="m15.5 18 4.5 3.3 4.5-3.3" />
+    </svg>
+  );
+}
+
 function IconeMicro({ className = "" }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
@@ -68,12 +81,13 @@ export default function AnnuaireAppel({ onOpen }: { onOpen?: () => void }) {
           onOpen?.();
           setOpen(true);
         }}
-        title="Trouver le téléphone ou l'e-mail d'un collègue, à la voix ou au clavier"
-        className="flex w-full items-center gap-2.5 rounded-2xl px-3 py-2 text-left text-sm font-semibold text-[var(--dash-ink)] transition hover:bg-white/70"
+        title="Qui contacter ? Téléphone et e-mail d'un collègue, à la voix ou au clavier"
+        aria-label="Qui contacter ?"
+        className="flex h-14 w-12 shrink-0 items-center justify-center rounded-xl transition hover:bg-white/60"
       >
-        <span aria-hidden>📇</span>
-        <span className="min-w-0 flex-1 truncate">Qui contacter ?</span>
-        <IconeMicro className="h-3.5 w-3.5 shrink-0 text-[var(--dash-mid)]" />
+        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--dash-lime)] text-[var(--dash-ink)] shadow-sm">
+          <IconeContact className="h-7 w-7" />
+        </span>
       </button>
       {open && typeof document !== "undefined"
         ? createPortal(<FenetreAppel onClose={() => setOpen(false)} />, document.body)

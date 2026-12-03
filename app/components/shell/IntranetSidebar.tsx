@@ -326,10 +326,7 @@ export default function IntranetSidebar({ mobileOpen, onCloseMobile }: Props) {
             </Link>
           ) : null}
 
-          {/* « Qui contacter ? » : annuaire vocal (personnel sauf professeurs). */}
-          {showAnnuaireAppel ? <AnnuaireAppel /> : null}
-
-          {(quickLinks.length > 0 || isOrgAdmin) && (
+          {(quickLinks.length > 0 || isOrgAdmin || showAnnuaireAppel) && (
             <div className="pt-3">
               <div className="mb-1.5 flex items-center justify-between gap-2 px-1">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--dash-mid)]">
@@ -346,9 +343,10 @@ export default function IntranetSidebar({ mobileOpen, onCloseMobile }: Props) {
                   </Link>
                 ) : null}
               </div>
+              <div className="flex items-center gap-1">
               {quickLinks.length > 0 ? (
                 <div
-                  className="grid w-full gap-0"
+                  className="grid min-w-0 flex-1 gap-0"
                   style={{
                     gridTemplateColumns: `repeat(${quickLinks.length}, minmax(0, 1fr))`,
                   }}
@@ -381,6 +379,13 @@ export default function IntranetSidebar({ mobileOpen, onCloseMobile }: Props) {
                   Ajouter…
                 </Link>
               ) : null}
+              {/* « Qui contacter ? » : annuaire vocal (personnel sauf professeurs). */}
+              {showAnnuaireAppel ? (
+                <div className="ml-auto border-l border-black/10 pl-1">
+                  <AnnuaireAppel />
+                </div>
+              ) : null}
+              </div>
             </div>
           )}
         </nav>
