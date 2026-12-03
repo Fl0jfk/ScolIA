@@ -9,7 +9,7 @@ use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use ent_db::inclusion_in8a::{
     BilanVue, CollectifVue, EcheanceUpe2a, EntreeCollectif, InclusionEleveVue, MembreVue, MonCollectif, NouveauBilan, NouveauCollectif,
-    NouveauPositionnement, NouvelleInclusion, PositionnementVue, SortieCollectif,
+    InclusionPlanifiee, NouveauPositionnement, NouvelleInclusion, PositionnementVue, SortieCollectif,
 };
 use ent_db::EntDbError;
 use serde::{Deserialize, Serialize};
@@ -99,9 +99,9 @@ async fn sortir(State(st): State<AppState>, s: EntSession, Path(id): Path<Uuid>,
     vide(st.ent.inclusion_collectif_sortir_for_actor(s.etablissement_id, s.user_id, &s.role, id, sortie).await)
 }
 
-async fn planifier(State(st): State<AppState>, s: EntSession, Path(id): Path<Uuid>, Json(n): Json<NouvelleInclusion>) -> Res<(StatusCode, Json<Cree>)> {
-    st.ent.inclusion_inclusion_planifier_for_actor(s.etablissement_id, s.user_id, &s.role, id, n).await
-        .map(|id| (StatusCode::CREATED, Json(Cree { id })))
+async fn planifier(State(st): State<AppState>, s: EntSession, Path(id): Path<Uuid>, Json(n): Json<NouvelleInclusion>) -> Res<(StatusCode, Json<InclusionPlanifiee>)> {
+    st.ent.inclusion_inclusion_planifier_prevenir_for_actor(s.etablissement_id, s.user_id, &s.role, id, n).await
+        .map(|p| (StatusCode::CREATED, Json(p)))
         .map_err(map_db)
 }
 
