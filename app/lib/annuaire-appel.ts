@@ -1,0 +1,383 @@
+/**
+ * Annuaire téléphonique interne (« Qui voulez-vous appeler ? »).
+ *
+ * Aucune donnée ici : la liste est saisie dans Paramètres → Annuaire téléphonique
+ * (stockée par établissement). Ce module ne contient que le modèle, la validation,
+ * l'import Excel et la recherche ; il est sans accès serveur (testable, importable
+ * par la page Paramètres).
+ */
+
+export type AnnuaireNiveau = "" | "ecole" | "college" | "lycee";
+
+export type AnnuaireEntree = {
+  id: string;
+  /** Vide pour un lieu ou un service (« CDI », « Cuisine »). */
+  prenom: string;
+  /** Nom de famille, ou nom du lieu / service. */
+  nom: string;
+  fonction: string;
+  groupe: string;
+  niveau: AnnuaireNiveau;
+  poste: string;
+  portable: string;
+  /** Ligne directe, portable externe, numéro d'urgence… */
+  autre: string;
+  email: string;
+  /** Mots qui doivent aussi faire trouver la fiche (surnom, ancien nom, lieu…). */
+  motsCles: string[];
+};
+
+export type AnnuaireNumero = { type: "poste" | "portable" | "autre"; numero: string };
+
+/** Fiche telle qu'affichée dans la fenêtre « Qui appeler ? ». */
+export type AnnuaireFiche = {
+  id: string;
+  nom: string;
+  fonction: string;
+  groupe: string;
+  urgence: boolean;
+  numeros: AnnuaireNumero[];
+  email: string;
+};
+
+export const NIVEAUX_LIBELLES: Record<Exclude<AnnuaireNiveau, "">, string> = {
+  ecole: "École",
+  college: "Collège",
+  lycee: "Lycée",
+};
+
+export const ANNUAIRE_MAX = 500;
+
+/** Minuscules, sans accents ni ponctuation. */
+export function normaliser(texte: string): string {
+  return texte
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function texte(v: unknown, max = 120): string {
+  if (typeof v === "number" && Number.isFinite(v)) return String(v);
+  return typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "";
+}
+
+function numero(v: unknown): string {
+  return texte(v, 30).replace(/[^\d+ .()-]/g, "").trim();
+}
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export function lireNiveau(v: unknown): AnnuaireNiveau {
+  const n = normaliser(texte(v));
+  if (!n) return "";
+  if (n.includes("lycee")) return "lycee";
+  if (n.includes("college")) return "college";
+  if (n.includes("ecole") || n.includes("primaire") || n.includes("maternelle")) return "ecole";
+  return "";
+}
+
+function lireMotsCles(v: unknown): string[] {
+  const brut = Array.isArray(v) ? v : typeof v === "string" ? v.split(/[,;\n]/) : [];
+  const out: string[] = [];
+  for (const m of brut) {
+    const t = texte(m, 60);
+    if (t && !out.includes(t)) out.push(t);
+    if (out.length >= 20) break;
+  }
+  return out;
+}
+
+export function nouvelIdAnnuaire(): string {
+  return `a${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+}
+
+/** Valide une fiche venue du navigateur ou d'un fichier. Renvoie null si inutilisable. */
+export function nettoyerEntree(v: unknown): AnnuaireEntree | null {
+  if (!v || typeof v !== "object") return null;
+  const o = v as Record<string, unknown>;
+  const id = typeof o.id === "string" && /^[\w-]{1,64}$/.test(o.id) ? o.id : nouvelIdAnnuaire();
+  const emailBrut = texte(o.email, 160).toLowerCase();
+  const entree: AnnuaireEntree = {
+    id,
+    prenom: texte(o.prenom),
+    nom: texte(o.nom),
+    fonction: texte(o.fonction),
+    groupe: texte(o.groupe),
+    niveau: lireNiveau(o.niveau),
+    poste: numero(o.poste),
+    portable: numero(o.portable),
+    autre: numero(o.autre),
+    email: EMAIL_RE.test(emailBrut) ? emailBrut : "",
+    motsCles: lireMotsCles(o.motsCles),
+  };
+  if (!entree.nom && !entree.prenom) return null;
+  return entree;
+}
+
+/** Liste complète : fiches valides, ids uniques, plafonnée. */
+export function nettoyerAnnuaire(v: unknown): AnnuaireEntree[] {
+  const brut = Array.isArray(v)
+    ? v
+    : v && typeof v === "object" && Array.isArray((v as { entrees?: unknown }).entrees)
+      ? (v as { entrees: unknown[] }).entrees
+      : [];
+  const vus = new Set<string>();
+  const out: AnnuaireEntree[] = [];
+  for (const item of brut) {
+    const e = nettoyerEntree(item);
+    if (!e) continue;
+    if (vus.has(e.id)) e.id = nouvelIdAnnuaire();
+    vus.add(e.id);
+    out.push(e);
+    if (out.length >= ANNUAIRE_MAX) break;
+  }
+  return out;
+}
+
+/** Colonnes du fichier Excel (import / export). */
+export const COLONNES_EXCEL = [
+  "Prénom",
+  "Nom",
+  "Fonction",
+  "Groupe",
+  "Niveau",
+  "Poste",
+  "Portable",
+  "Autre numéro",
+  "E-mail",
+  "Mots-clés",
+] as const;
+
+const CHAMP_PAR_COLONNE: Record<string, keyof AnnuaireEntree> = {
+  prenom: "prenom",
+  nom: "nom",
+  service: "nom",
+  fonction: "fonction",
+  groupe: "groupe",
+  niveau: "niveau",
+  poste: "poste",
+  portable: "portable",
+  "autre numero": "autre",
+  autre: "autre",
+  telephone: "autre",
+  "e mail": "email",
+  email: "email",
+  mail: "email",
+  "mots cles": "motsCles",
+};
+
+/** Lignes d'un tableur (objets « en-tête → valeur ») vers des fiches. */
+export function lignesVersAnnuaire(lignes: Array<Record<string, unknown>>): AnnuaireEntree[] {
+  const entrees = lignes.map((ligne) => {
+    const o: Record<string, unknown> = {};
+    for (const [entete, valeur] of Object.entries(ligne)) {
+      const champ = CHAMP_PAR_COLONNE[normaliser(entete)];
+      if (champ) o[champ] = valeur;
+    }
+    return o;
+  });
+  return nettoyerAnnuaire(entrees);
+}
+
+export function annuaireVersLignes(entrees: AnnuaireEntree[]): Array<Record<string, string>> {
+  return entrees.map((e) => ({
+    "Prénom": e.prenom,
+    Nom: e.nom,
+    Fonction: e.fonction,
+    Groupe: e.groupe,
+    Niveau: e.niveau ? NIVEAUX_LIBELLES[e.niveau] : "",
+    Poste: e.poste,
+    Portable: e.portable,
+    "Autre numéro": e.autre,
+    "E-mail": e.email,
+    "Mots-clés": e.motsCles.join(", "),
+  }));
+}
+
+export function nomAffiche(e: AnnuaireEntree): string {
+  return e.prenom ? `${e.nom.toUpperCase()} ${e.prenom}`.trim() : e.nom;
+}
+
+export function versFiche(e: AnnuaireEntree): AnnuaireFiche {
+  const numeros: AnnuaireNumero[] = [];
+  if (e.poste) numeros.push({ type: "poste", numero: e.poste });
+  if (e.portable) numeros.push({ type: "portable", numero: e.portable });
+  if (e.autre) numeros.push({ type: "autre", numero: e.autre });
+  const ajouterNiveau = e.niveau && !normaliser(e.fonction).includes(e.niveau);
+  const fonction = [e.fonction, ajouterNiveau ? NIVEAUX_LIBELLES[e.niveau as Exclude<AnnuaireNiveau, "">] : ""]
+    .filter(Boolean)
+    .join(" · ");
+  return {
+    id: e.id,
+    nom: nomAffiche(e),
+    fonction,
+    groupe: e.groupe,
+    urgence: normaliser(e.groupe).startsWith("urgence"),
+    numeros,
+    email: e.email,
+  };
+}
+
+// ——— Recherche ———
+
+const MOTS_VIDES = new Set([
+  "je", "voudrais", "veux", "souhaite", "aimerais", "appeler", "appelle", "joindre", "contacter",
+  "parler", "a", "au", "aux", "avec", "le", "la", "les", "l", "de", "du", "des", "d", "un", "une",
+  "madame", "monsieur", "mme", "mr", "m", "mademoiselle", "s", "il", "te", "plait", "vous", "svp",
+  "et", "ou", "en", "qui", "est", "c", "moi", "mon", "ma", "mes", "numero", "telephone", "poste",
+  "donc", "alors", "euh", "bonjour", "merci", "bien", "sur", "faut", "dois", "peux", "pour", "quel",
+  "quelle", "celle", "celui", "ci", "mail", "email", "adresse",
+]);
+
+/** Variantes ramenées à un même mot (masculin/féminin, métier/service). */
+const SYNONYMES: Record<string, string> = {
+  directeur: "direction", directrice: "direction", directeurs: "direction", directrices: "direction",
+  dirlo: "direction", chef: "direction",
+  secretaire: "secretariat", secretaires: "secretariat",
+  infirmier: "infirmerie", infirmiere: "infirmerie",
+  comptable: "comptabilite", comptables: "comptabilite", compta: "comptabilite",
+  surveillante: "surveillant", surveillants: "surveillant", surveillantes: "surveillant", pion: "surveillant",
+  psy: "psychologue",
+  primaire: "ecole",
+  cantine: "restauration", self: "restauration",
+  labo: "laboratoire",
+  profs: "professeurs", prof: "professeurs",
+  gymnase: "sport", sports: "sport",
+  informaticien: "informatique",
+};
+
+function mots(question: string): string[] {
+  return normaliser(question)
+    .split(" ")
+    .filter((w) => w && !MOTS_VIDES.has(w))
+    .map((w) => SYNONYMES[w] ?? w);
+}
+
+function distance(a: string, b: string): number {
+  if (a === b) return 0;
+  const prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i += 1) {
+    let diag = prev[0];
+    prev[0] = i;
+    for (let j = 1; j <= b.length; j += 1) {
+      const tmp = prev[j];
+      prev[j] = Math.min(prev[j] + 1, prev[j - 1] + 1, diag + (a[i - 1] === b[j - 1] ? 0 : 1));
+      diag = tmp;
+    }
+  }
+  return prev[b.length];
+}
+
+/** Mot proche (tolère une faute de dictée : « lakièvre » / « laquièvre »). */
+function motProche(mot: string, cible: string): boolean {
+  if (mot === cible) return true;
+  if (mot.length < 4 || cible.length < 4) return false;
+  const tolerance = cible.length >= 7 ? 2 : 1;
+  return distance(mot, cible) <= tolerance;
+}
+
+function motsNom(e: AnnuaireEntree): string[] {
+  if (!e.prenom) return [];
+  return normaliser(`${e.prenom} ${e.nom}`).split(" ").filter((w) => w.length >= 3);
+}
+
+function motsDescription(e: AnnuaireEntree): { mots: Set<string>; phrases: string[] } {
+  const sources = [e.fonction, e.groupe, ...e.motsCles];
+  if (!e.prenom) sources.push(e.nom);
+  if (e.niveau) sources.push(e.niveau);
+  const set = new Set<string>();
+  const phrases: string[] = [];
+  for (const s of sources) {
+    const toks = mots(s);
+    toks.forEach((t) => set.add(t));
+    if (toks.length > 1) phrases.push(toks.join(" "));
+  }
+  return { mots: set, phrases };
+}
+
+export type ResultatRecherche = {
+  /** Fiches retenues, meilleure d'abord. */
+  ids: string[];
+  /** Vrai si un nom de personne a été reconnu. */
+  parNom: boolean;
+};
+
+/**
+ * Recherche sans IA : nom ou prénom d'abord, sinon fonction, groupe, niveau, mots-clés.
+ * Si `parmi` est donné (réponse à « quelle directrice ? »), cherche seulement dans ces fiches.
+ */
+export function rechercherAnnuaire(
+  question: string,
+  entrees: AnnuaireEntree[],
+  parmi?: string[],
+): ResultatRecherche {
+  const q = mots(question);
+  if (q.length === 0) return { ids: [], parNom: false };
+  const pool = parmi?.length ? entrees.filter((e) => parmi.includes(e.id)) : entrees;
+
+  // 1. Prénoms et noms des personnes
+  const scoresNom = new Map<string, number>();
+  for (const e of pool) {
+    const n = motsNom(e);
+    if (n.length === 0) continue;
+    let score = 0;
+    for (const w of q) {
+      if (n.includes(w)) score += 2;
+      else if (n.some((x) => motProche(w, x))) score += 1;
+    }
+    if (score > 0) scoresNom.set(e.id, score);
+  }
+  if (scoresNom.size > 0) {
+    const max = Math.max(...scoresNom.values());
+    return { ids: [...scoresNom].filter(([, s]) => s === max).map(([id]) => id), parNom: true };
+  }
+
+  // 2. Fonction, groupe, niveau, mots-clés
+  const phraseQ = ` ${q.join(" ")} `;
+  const scores = new Map<string, number>();
+  for (const e of pool) {
+    const d = motsDescription(e);
+    let score = 0;
+    for (const w of q) {
+      if (d.mots.has(w)) score += 2;
+      else if (w.length >= 4 && [...d.mots].some((x) => motProche(w, x))) score += 1;
+    }
+    for (const p of d.phrases) if (phraseQ.includes(` ${p} `)) score += 1;
+    if (score > 0) scores.set(e.id, score);
+  }
+  if (scores.size === 0) return { ids: [], parNom: false };
+  const max = Math.max(...scores.values());
+  return { ids: [...scores].filter(([, s]) => s === max).map(([id]) => id), parNom: false };
+}
+
+/** Question de relance quand plusieurs fiches correspondent. */
+export function questionDeRelance(question: string, candidats: AnnuaireEntree[]): string {
+  const niveaux = candidats.map((c) => c.niveau).filter(Boolean) as Exclude<AnnuaireNiveau, "">[];
+  const uniques = [...new Set(niveaux)];
+  const quoi = normaliser(question)
+    .split(" ")
+    .filter((w) => w && !MOTS_VIDES.has(w))
+    .join(" ");
+  const debut = `J'ai ${candidats.length} réponses${quoi ? ` pour « ${quoi} »` : ""}.`;
+  if (uniques.length === candidats.length && uniques.length > 1) {
+    const libelles = uniques.map((n) => NIVEAUX_LIBELLES[n].toLowerCase());
+    const fin = `${libelles.slice(0, -1).join(", ")} ou ${libelles[libelles.length - 1]}`;
+    return `${debut} Laquelle : ${fin} ?`;
+  }
+  return `${debut} Laquelle voulez-vous ?`;
+}
+
+/** Annuaire réduit envoyé à Mistral : ni numéros ni e-mails. */
+export function annuairePourIa(entrees: AnnuaireEntree[]): string {
+  return entrees
+    .map((e) =>
+      [e.id, [e.prenom, e.nom].filter(Boolean).join(" "), e.fonction, e.groupe, e.niveau, e.motsCles.join(", ")].join(
+        " | ",
+      ),
+    )
+    .join("\n");
+}
+
+export { peutUtiliserAnnuaireAppel } from "@/app/lib/annuaire-appel-acces";

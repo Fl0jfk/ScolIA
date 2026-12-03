@@ -78,6 +78,10 @@ const DashboardQuickLinksPanel = dynamic(
   () => import("@/app/components/settings/DashboardQuickLinksPanel"),
   { ssr: false, loading: () => <ModuleTabFallback /> },
 );
+const AnnuaireTelephonesPanel = dynamic(
+  () => import("@/app/components/settings/AnnuaireTelephonesPanel"),
+  { ssr: false, loading: () => <ModuleTabFallback /> },
+);
 const MembresPanel = dynamic(
   () => import("@/app/components/settings/MembresPanel"),
   { ssr: false, loading: () => <ModuleTabFallback /> },
@@ -111,6 +115,7 @@ const SETTINGS_NAV_TABS: ModuleTabItem<Tab>[] = [
   { id: "groupes-edt", label: "Groupes EDT", icon: "🧩" },
   { id: "integrations", label: "Intégrations", icon: "🔌" },
   { id: "dashboard-links", label: "Raccourcis tableau de bord", icon: "🔗" },
+  { id: "annuaire-telephones", label: "Annuaire téléphonique", icon: "📞" },
 ];
 
 export default function ParametresPage() {
@@ -157,6 +162,7 @@ export default function ParametresPage() {
       t === "travels" ||
       t === "integrations" ||
       t === "dashboard-links" ||
+      t === "annuaire-telephones" ||
       t === "utilisateurs" ||
       t === "identite" ||
       t === "module-access" ||
@@ -662,6 +668,8 @@ export default function ParametresPage() {
         {tab === "siecle" && <NomenclatureImportPanel />}
 
         {tab === "dashboard-links" && <DashboardQuickLinksPanel />}
+
+        {tab === "annuaire-telephones" && <AnnuaireTelephonesPanel />}
 
         {tab === "utilisateurs" && <MembresPanel />}
 

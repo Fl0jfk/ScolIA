@@ -13,6 +13,8 @@ import AccountSecurityDialog from "@/app/components/Header/AccountSecurityDialog
 import GlobalEleveSearch from "@/app/components/shell/GlobalEleveSearch";
 import GlobalDocsDropZone from "@/app/components/shell/GlobalDocsDropZone";
 import SidebarScoliaBlock from "@/app/components/shell/SidebarScoliaBlock";
+import AnnuaireAppel from "@/app/components/shell/AnnuaireAppel";
+import { peutUtiliserAnnuaireAppel } from "@/app/lib/annuaire-appel-acces";
 import { useEleveDossierModal } from "@/app/components/shell/EleveDossierModalProvider";
 import { QuickLinkIcon } from "@/app/components/Dashboard/ExternalQuickLinks";
 import DashboardWeather from "@/app/components/Dashboard/DashboardWeather";
@@ -106,6 +108,10 @@ export default function IntranetSidebar({ mobileOpen, onCloseMobile }: Props) {
   const showMessagerie = !supervisionActive && canSeeModule("messagerie");
   const showChannels = !supervisionActive && canSeeModule("channels");
   const showOcr = canSeeModule("agent-ia-ocr");
+  // « Qui appeler ? » : personnel sauf professeurs (la route revérifie).
+  const showAnnuaireAppel = Boolean(
+    isLoaded && isSignedIn && !supervisionActive && peutUtiliserAnnuaireAppel(userRoles),
+  );
 
   const messagingEnabled = Boolean(
     isLoaded && isSignedIn && user && !supervisionActive && (showMessagerie || showChannels),
@@ -320,12 +326,14 @@ export default function IntranetSidebar({ mobileOpen, onCloseMobile }: Props) {
             </Link>
           ) : null}
 
-          {(quickLinks.length > 0 || isOrgAdmin) && (
+          {(quickLinks.length > 0 || isOrgAdmin || showAnnuaireAppel) && (
             <div className="pt-3">
               <div className="mb-1.5 flex items-center justify-between gap-2 px-1">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--dash-mid)]">
                   Raccourcis
                 </p>
+                <span className="flex-1" aria-hidden />
+                {showAnnuaireAppel ? <AnnuaireAppel /> : null}
                 {isOrgAdmin ? (
                   <Link
                     href="/parametres?tab=dashboard-links"

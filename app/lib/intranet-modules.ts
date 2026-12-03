@@ -116,6 +116,8 @@ const INTRANET_ALWAYS_ALLOWED_PREFIXES = [
   "/api/push",
   /** Photos de profil du personnel — la route vérifie session, personnel, établissement et droits. */
   "/api/avatars",
+  /** « Qui appeler ? » (barre de gauche) — la route vérifie session, rôle (pas prof seul), établissement. */
+  "/api/annuaire-appel",
   /** Retour OAuth MSAL (popup / redirect) — doit rester accessible hors module OCR. */
   "/agentIAOCR/msal-callback",
   "/onboarding",
