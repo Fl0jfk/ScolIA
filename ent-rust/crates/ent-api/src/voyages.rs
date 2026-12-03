@@ -62,6 +62,13 @@ pub fn routes() -> Router<AppState> {
             "/voyages/{id}/repercussions/{rid}/decision",
             post(repercussion_decider),
         )
+        // Lot V10a : programmation annuelle (projets, décision, rattachement à la sortie) et indicateurs de pilotage.
+        .route("/voyages-programmation", get(programmation_lister).post(programmation_proposer))
+        .route("/voyages-programmation/{pid}", post(programmation_modifier))
+        .route("/voyages-programmation/{pid}/decision", post(programmation_decider))
+        .route("/voyages-programmation/{pid}/retrait", post(programmation_retirer))
+        .route("/voyages-programmation/{pid}/sortie", post(programmation_relier))
+        .route("/voyages-indicateurs", get(indicateurs))
         .route("/voyages/{id}/encadrants", post(encadrant_ajouter))
         .route("/voyages/{id}/encadrants/{eid}", delete(encadrant_retirer))
         .route("/voyages/{id}/circulaire", post(circulaire))
@@ -447,6 +454,87 @@ async fn repercussion_decider(
         .await
         .map_err(map_db)?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+async fn programmation_lister(
+    State(s): State<AppState>,
+    session: EntSession,
+    axum::extract::Query(q): axum::extract::Query<AnneeQuery>,
+) -> Res<Json<ent_db::voyages_programmation::ProgrammationListe>> {
+    Ok(Json(
+        s.ent.voyage_programmation_lister(&acteur(&session), q.annee_id).await.map_err(map_db)?,
+    ))
+}
+
+async fn programmation_proposer(
+    State(s): State<AppState>,
+    session: EntSession,
+    Json(b): Json<ent_db::voyages_programmation::ProgrammationSaisie>,
+) -> Res<(StatusCode, Json<ent_db::voyages_programmation::ProgrammationVue>)> {
+    let v = s.ent.voyage_programmation_proposer(&acteur(&session), b).await.map_err(map_db)?;
+    Ok((StatusCode::CREATED, Json(v)))
+}
+
+#[derive(Debug, Deserialize)]
+struct ProgrammationModifBody {
+    version: i32,
+    #[serde(flatten)]
+    saisie: ent_db::voyages_programmation::ProgrammationSaisie,
+}
+
+async fn programmation_modifier(
+    State(s): State<AppState>,
+    session: EntSession,
+    Path(pid): Path<Uuid>,
+    Json(b): Json<ProgrammationModifBody>,
+) -> Res<Json<ent_db::voyages_programmation::ProgrammationVue>> {
+    Ok(Json(
+        s.ent
+            .voyage_programmation_modifier(&acteur(&session), pid, b.version, b.saisie)
+            .await
+            .map_err(map_db)?,
+    ))
+}
+
+async fn programmation_decider(
+    State(s): State<AppState>,
+    session: EntSession,
+    Path(pid): Path<Uuid>,
+    Json(b): Json<ent_db::voyages_programmation::DecisionProgrammation>,
+) -> Res<Json<ent_db::voyages_programmation::ProgrammationVue>> {
+    Ok(Json(s.ent.voyage_programmation_decider(&acteur(&session), pid, b).await.map_err(map_db)?))
+}
+
+async fn programmation_retirer(
+    State(s): State<AppState>,
+    session: EntSession,
+    Path(pid): Path<Uuid>,
+) -> Res<Json<ent_db::voyages_programmation::ProgrammationVue>> {
+    Ok(Json(s.ent.voyage_programmation_retirer(&acteur(&session), pid).await.map_err(map_db)?))
+}
+
+#[derive(Debug, Deserialize)]
+struct RelierBody {
+    sortie_id: Uuid,
+}
+
+async fn programmation_relier(
+    State(s): State<AppState>,
+    session: EntSession,
+    Path(pid): Path<Uuid>,
+    Json(b): Json<RelierBody>,
+) -> Res<Json<ent_db::voyages_programmation::ProgrammationVue>> {
+    Ok(Json(
+        s.ent.voyage_programmation_relier(&acteur(&session), pid, b.sortie_id).await.map_err(map_db)?,
+    ))
+}
+
+async fn indicateurs(
+    State(s): State<AppState>,
+    session: EntSession,
+    axum::extract::Query(q): axum::extract::Query<AnneeQuery>,
+) -> Res<Json<ent_db::voyages_programmation::Indicateurs>> {
+    Ok(Json(s.ent.voyage_indicateurs(&acteur(&session), q.annee_id).await.map_err(map_db)?))
 }
 
 #[derive(Debug, Deserialize)]

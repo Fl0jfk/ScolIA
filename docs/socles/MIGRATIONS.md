@@ -777,3 +777,5 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 
 ### Socle 42, lot V7a (2026-12-03)
 **730** `sortie_repercussions` : journal des répercussions du cœur sur les séjours (source, effet, mode, décision des tâches), ajout seul sauf la décision d'une tâche, RLS. Fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé.
+
+**731** `sortie_programmation` : projets de programmation annuelle des sorties et voyages (état, décision, délibération, lien vers la sortie réalisée) et leur historique en ajout seul, RLS sur les deux. Fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé.
