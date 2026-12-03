@@ -71,6 +71,22 @@ test("rôle + niveau en une phrase", () => {
   assert.deepEqual(rechercherAnnuaire("la secrétaire du collège", A).ids, ["sec-c"]);
 });
 
+test("même service, rôles différents : relance par fonction puis réponse", () => {
+  const C = nettoyerAnnuaire([
+    { id: "v", prenom: "Valérie", nom: "V", fonction: "Responsable de la comptabilité", groupe: "Comptabilité" },
+    { id: "b", prenom: "Anaïs", nom: "B", fonction: "Salaires et bulletins de paie", groupe: "Comptabilité" },
+    { id: "d", prenom: "Cécile", nom: "D", fonction: "Commandes", groupe: "Comptabilité" },
+  ]);
+  const r = rechercherAnnuaire("la comptabilité", C);
+  assert.deepEqual([...r.ids].sort(), ["b", "d", "v"]);
+  assert.match(questionDeRelance("la comptabilité", C), /Pour quoi : « Responsable de la comptabilité », « Salaires et bulletins de paie » ou « Commandes » \?/);
+  assert.deepEqual(rechercherAnnuaire("les bulletins de paie", C, r.ids).ids, ["b"]);
+  assert.deepEqual(rechercherAnnuaire("pour une commande", C, r.ids).ids, ["d"]);
+  assert.deepEqual(rechercherAnnuaire("mon salaire", C).ids, ["b"]);
+  // « salaire » ne doit pas attraper « vie scolaire » quand le mot existe tel quel.
+  assert.deepEqual(rechercherAnnuaire("mon salaire", [...C, ...A]).ids, ["b"]);
+});
+
 test("lieux et services", () => {
   assert.deepEqual(rechercherAnnuaire("infirmerie", A).ids, ["inf"]);
   assert.deepEqual(rechercherAnnuaire("le CDI", A).ids, ["cdi"]);

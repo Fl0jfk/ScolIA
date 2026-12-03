@@ -248,11 +248,21 @@ const SYNONYMES: Record<string, string> = {
   informaticien: "informatique",
 };
 
+/** Pluriel ramené au singulier (« salaires » = « salaire »). */
+function singulier(w: string): string {
+  return w.length > 3 && /[sx]$/.test(w) ? w.slice(0, -1) : w;
+}
+
+function canonique(w: string): string {
+  const s = singulier(w);
+  return singulier(SYNONYMES[w] ?? SYNONYMES[s] ?? s);
+}
+
 function mots(question: string): string[] {
   return normaliser(question)
     .split(" ")
     .filter((w) => w && !MOTS_VIDES.has(w))
-    .map((w) => SYNONYMES[w] ?? w);
+    .map(canonique);
 }
 
 function distance(a: string, b: string): number {
@@ -280,7 +290,10 @@ function motProche(mot: string, cible: string): boolean {
 
 function motsNom(e: AnnuaireEntree): string[] {
   if (!e.prenom) return [];
-  return normaliser(`${e.prenom} ${e.nom}`).split(" ").filter((w) => w.length >= 3);
+  return normaliser(`${e.prenom} ${e.nom}`)
+    .split(" ")
+    .filter((w) => w.length >= 3)
+    .map(singulier);
 }
 
 function motsDescription(e: AnnuaireEntree): { mots: Set<string>; phrases: string[] } {
@@ -336,13 +349,16 @@ export function rechercherAnnuaire(
 
   // 2. Fonction, groupe, niveau, mots-clés
   const phraseQ = ` ${q.join(" ")} `;
+  const descriptions = new Map(pool.map((e) => [e.id, motsDescription(e)]));
+  // Un mot présent tel quel quelque part n'est pas rapproché d'autres mots (« salaire » ≠ « scolaire »).
+  const exacts = new Set(q.filter((w) => [...descriptions.values()].some((d) => d.mots.has(w))));
   const scores = new Map<string, number>();
   for (const e of pool) {
-    const d = motsDescription(e);
+    const d = descriptions.get(e.id)!;
     let score = 0;
     for (const w of q) {
       if (d.mots.has(w)) score += 2;
-      else if (w.length >= 4 && [...d.mots].some((x) => motProche(w, x))) score += 1;
+      else if (!exacts.has(w) && w.length >= 4 && [...d.mots].some((x) => motProche(w, x))) score += 1;
     }
     for (const p of d.phrases) if (phraseQ.includes(` ${p} `)) score += 1;
     if (score > 0) scores.set(e.id, score);
@@ -365,6 +381,14 @@ export function questionDeRelance(question: string, candidats: AnnuaireEntree[])
     const libelles = uniques.map((n) => NIVEAUX_LIBELLES[n].toLowerCase());
     const fin = `${libelles.slice(0, -1).join(", ")} ou ${libelles[libelles.length - 1]}`;
     return `${debut} Laquelle : ${fin} ?`;
+  }
+  // Même service, rôles différents (comptabilité : responsable / paie / commandes ; accueil matin / après-midi).
+  const fonctions = candidats.map((c) => c.fonction.trim());
+  const fonctionsUniques = new Set(fonctions.map(normaliser));
+  if (candidats.length <= 6 && fonctions.every(Boolean) && fonctionsUniques.size === candidats.length) {
+    const libelles = fonctions.map((f) => `« ${f} »`);
+    const fin = `${libelles.slice(0, -1).join(", ")} ou ${libelles[libelles.length - 1]}`;
+    return `${debut} Pour quoi : ${fin} ?`;
   }
   return `${debut} Laquelle voulez-vous ?`;
 }
