@@ -151,7 +151,7 @@ async fn codes_de(conn: &mut PgConnection, etab: Uuid, version: Uuid) -> Result<
         .bind(etab).bind(version).fetch_all(conn).await.map_err(db)
 }
 
-fn codes_valides(codes: &[String]) -> Result<Vec<String>, EntDbError> {
+pub(crate) fn codes_valides(codes: &[String]) -> Result<Vec<String>, EntDbError> {
     if codes.is_empty() || codes.len() > MESURES_MAX {
         return Err(refus(RefusMetier::Invalide, "Une version compte de 1 à 30 mesures du catalogue."));
     }
