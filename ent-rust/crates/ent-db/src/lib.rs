@@ -951,6 +951,8 @@ mod tests_inclusion_in7b;
 #[cfg(all(test, feature = "labo"))]
 mod tests_inclusion_in8a;
 #[cfg(all(test, feature = "labo"))]
+mod tests_inclusion_in12;
+#[cfg(all(test, feature = "labo"))]
 mod tests_inclusion_in11b;
 #[cfg(all(test, feature = "labo"))]
 mod tests_inclusion_in9;
