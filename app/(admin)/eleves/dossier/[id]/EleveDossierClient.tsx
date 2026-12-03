@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import Link from "@/app/components/ui/AppLink";
 import FamilleFoyerCard from "@/app/(admin)/eleves/dossier/[id]/FamilleFoyerCard";
+import FoyerRattachementSuggestions from "@/app/(admin)/eleves/dossier/[id]/FoyerRattachementSuggestions";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import ModulePageHeader from "@/app/components/module-chrome/ModulePageHeader";
 import ModulePageShell from "@/app/components/module-chrome/ModulePageShell";
@@ -1868,6 +1869,13 @@ export default function EleveDossierClient({
 
       {tab === "famille" ? (
         <section className="space-y-4">
+          {canEdit && !data.meta.profRestrictedView ? (
+            <FoyerRattachementSuggestions
+              eleveId={e.id}
+              elevePrenom={e.prenom}
+              onLinked={() => void load({ silent: true })}
+            />
+          ) : null}
           {!data.meta.profRestrictedView &&
           data.foyers.length === 0 &&
           (e.parent1Email ||

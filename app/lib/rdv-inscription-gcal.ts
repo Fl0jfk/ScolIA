@@ -591,6 +591,8 @@ export async function confirmInscriptionCalendarEvent(opts: {
   papBringToRdv?: boolean;
   papUploaded?: boolean;
   etablissementOrigineLabel?: string | null;
+  /** Ligne « Fratrie chez nous : … » déjà formatée ; vide si aucune. */
+  fratrieLine?: string | null;
   accessToken?: string;
 }): Promise<BookCalendarEventResult> {
   const accessToken = opts.accessToken || (await getRdvInscriptionGoogleAccessToken());
@@ -666,6 +668,7 @@ export async function confirmInscriptionCalendarEvent(opts: {
       : opts.hasPap === "no"
         ? "PAP : non"
         : "",
+    opts.fratrieLine?.trim() || "",
     parentName ? `Parent : ${parentName}` : "",
     presentLabel ? `Présent au RDV : ${presentLabel}` : "",
     `E-mail parent : ${opts.parentEmail.trim()}`,

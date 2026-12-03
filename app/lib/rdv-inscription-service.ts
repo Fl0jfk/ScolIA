@@ -278,6 +278,31 @@ export function isValidRdvBookConfirmPhrase(value: string | undefined | null): b
   return normalizeRdvBookConfirmPhrase(value || "") === RDV_BOOK_CONFIRM_PHRASE;
 }
 
+/**
+ * Ligne « Fratrie chez nous : … » pour l'agenda direction (personnel seulement).
+ * Ne bloque jamais la réservation : en cas d'erreur, pas de ligne.
+ */
+async function rdvFratrieLine(opts: {
+  etablissementId: string;
+  eleveId: string | null;
+  parentEmail: string;
+}): Promise<string> {
+  try {
+    const { listFratrieSiblings } = await import("@/app/lib/foyer-fratrie");
+    const { formatFratrieAgendaLine } = await import("@/app/lib/foyer-fratrie-format");
+    const siblings = await listFratrieSiblings({
+      etablissementId: opts.etablissementId,
+      eleveId: opts.eleveId,
+      parentEmails: [opts.parentEmail],
+    });
+    return formatFratrieAgendaLine(siblings);
+  } catch (e) {
+    const code = (e as { code?: unknown } | null)?.code;
+    console.warn("[rdv-inscription] fratrie:", typeof code === "string" ? code : e instanceof Error ? e.name : "error");
+    return "";
+  }
+}
+
 function restoreTitleForDirection(eventTitlePattern: string): string {
   const first = splitRdvTitlePatterns(eventTitlePattern)[0]?.trim();
   return first || DEFAULT_RDV_INSCRIPTION_TITLE;
@@ -824,7 +849,14 @@ export async function changeRdvInscriptionSlotAsAdmin(opts: {
     }
   }
 
+  const fratrieLine = await rdvFratrieLine({
+    etablissementId: found.etablissementId,
+    eleveId: found.eleveId,
+    parentEmail: found.parentEmail,
+  });
+
   const gcal = await confirmInscriptionCalendarEvent({
+    fratrieLine,
     calendarId: found.googleCalendarId,
     eventId: newEventId,
     bookingId: found.id,
@@ -848,6 +880,7 @@ export async function changeRdvInscriptionSlotAsAdmin(opts: {
     if (!sameEvent && opts.googleMode === "update" && found.status === "confirmed") {
       try {
         await confirmInscriptionCalendarEvent({
+          fratrieLine,
           calendarId: found.googleCalendarId,
           eventId: found.googleEventId,
           bookingId: found.id,
@@ -1456,8 +1489,14 @@ async function finalizeRdvInscriptionBookingConfirmation(
     `/eleves/dossier/${encodeURIComponent(eleveId)}/inscription`,
   );
   const reconfirmToken = randomBytes(32).toString("hex");
+  const fratrieLine = await rdvFratrieLine({
+    etablissementId: found.etablissementId,
+    eleveId,
+    parentEmail: found.parentEmail,
+  });
 
   const gcal = await confirmInscriptionCalendarEvent({
+    fratrieLine,
     calendarId: found.googleCalendarId,
     eventId: found.googleEventId,
     bookingId: found.id,
