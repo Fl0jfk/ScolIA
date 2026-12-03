@@ -243,6 +243,8 @@ export async function listRollCallHistory(params: {
   studentId?: string;
   period?: InternatRollCallPeriod;
   limit?: number;
+  /** Inclut aussi les appels pointés mais pas encore validés (fiche d'un interne). */
+  includePending?: boolean;
 }) {
   const limit = params.limit ?? 60;
   const entries = await listInternatRollCallDates();
@@ -264,7 +266,7 @@ export async function listRollCallHistory(params: {
 
   for await (const { date, period, rc } of readRollCallsInOrder(filtered)) {
     if (out.length >= limit) break;
-    if (rc.status !== "validee") continue;
+    if (rc.status !== "validee" && !params.includePending) continue;
     const marks: Array<{ studentId: string; mark: string; note?: string }> = [];
     for (const section of [rc.boys, rc.girls]) {
       for (const [studentId, mark] of Object.entries(section.marks)) {
@@ -273,7 +275,7 @@ export async function listRollCallHistory(params: {
     }
     const scoped =
       params.studentId ? marks.filter((m) => m.studentId === params.studentId) : marks;
-    if (params.studentId && scoped.length === 0) continue;
+    if (scoped.length === 0 && (params.studentId || rc.status !== "validee")) continue;
     out.push({
       date,
       period,

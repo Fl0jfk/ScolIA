@@ -8,6 +8,7 @@ import {
 } from "./internat-famille-shared";
 import {
   filterAppels,
+  mergeAppelSources,
   filterIncidents,
   monthBounds,
   monthCells,
@@ -142,4 +143,15 @@ test("appels et incidents : filtres, recherche sans accents et tri", () => {
     filterIncidents(all, { kind: "sanction", schoolYear: "all", query: "", ascending: false }).map((i) => i.id),
     ["a"],
   );
+});
+
+test("mergeAppelSources : un pointage par date et période, le validé l'emporte", () => {
+  const merged = mergeAppelSources([
+    { date: "2026-12-01", period: "soir" as const, validated: false, source: "appel" as const, id: "a" },
+    { date: "2026-12-01", period: "soir" as const, validated: true, source: "appel-soir" as const, id: "b" },
+    { date: "2026-12-02", period: "soir" as const, validated: true, source: "appel-soir" as const, id: "c" },
+    { date: "2026-12-02", period: "soir" as const, validated: true, source: "appel" as const, id: "d" },
+    { date: "2026-12-02", period: "matin" as const, validated: false, source: "appel" as const, id: "e" },
+  ]);
+  assert.deepEqual(merged.map((e) => e.id).sort(), ["b", "d", "e"]);
 });

@@ -25,7 +25,7 @@ const PAGE_SIZE = 15;
 
 async function fetchMonth(studentId: string, month: string): Promise<InternatAppelEntry[]> {
   const { from, to } = monthBounds(month);
-  const params = new URLSearchParams({ studentId, from, to, limit: "120" });
+  const params = new URLSearchParams({ studentId, from, to, limit: "120", includePending: "1" });
   const res = await fetch(`/api/internat/roll-call/history?${params}`, { cache: "no-store" });
   const data = await res.json();
   if (!res.ok) throw new Error(data?.error || "Chargement des appels impossible.");
@@ -173,7 +173,7 @@ export default function InternatFicheAppels({ studentId }: { studentId: string }
         {range === "annee"
           ? `Totaux de l'année scolaire ${schoolYearOf(`${month}-01`)}-${schoolYearOf(`${month}-01`) + 1}`
           : "Totaux du mois affiché"}
-        {" — appels validés uniquement."}
+        {" — appels validés et pointages en attente de validation (pointillés)."}
         {loading && ` Chargement… (${loaded.length}/${wanted.length})`}
       </p>
 
@@ -213,7 +213,12 @@ export default function InternatFicheAppels({ studentId }: { studentId: string }
                   disabled={!items.length}
                   onClick={() => setDay(date)}
                   aria-label={`${longDay(date)} : ${
-                    items.map((e) => `${e.period} ${e.markLabel}`).join(", ") || "pas d'appel"
+                    items
+                      .map(
+                        (e) =>
+                          `${e.period} ${e.markLabel}${e.validated === false ? " (non validé)" : ""}`,
+                      )
+                      .join(", ") || "pas d'appel"
                   }`}
                   className={`min-h-[52px] rounded-lg border p-1 flex flex-col items-center gap-1 ${
                     day === date ? "border-slate-900 ring-1 ring-slate-900" : "border-slate-200"
@@ -230,7 +235,10 @@ export default function InternatFicheAppels({ studentId }: { studentId: string }
                     {items.map((e) => (
                       <span
                         key={e.period}
-                        className={`h-5 w-5 rounded-full text-xs font-black leading-5 ${MARKS[e.mark]?.tone}`}
+                        title={e.validated === false ? "Appel pas encore validé" : undefined}
+                        className={`h-5 w-5 rounded-full text-xs font-black leading-5 ${MARKS[e.mark]?.tone} ${
+                          e.validated === false ? "border border-dashed border-slate-500 opacity-70" : ""
+                        }`}
                       >
                         {MARKS[e.mark]?.symbol}
                       </span>
@@ -249,7 +257,7 @@ export default function InternatFicheAppels({ studentId }: { studentId: string }
           ) : (
             <p className="text-xs text-slate-400">
               {!loading && !error && !entries.length
-                ? "Aucun appel validé ce mois-ci."
+                ? "Aucun appel ce mois-ci (ni validé, ni pointé)."
                 : "Cliquez sur un jour pour voir le détail (matin en premier quand il y a deux appels)."}
             </p>
           )}
@@ -323,8 +331,14 @@ function AppelRow({ entry }: { entry: InternatAppelEntry }) {
         <p className="font-semibold text-slate-900">{longDay(entry.date)}</p>
         <p className="text-xs text-slate-500">
           Appel du {entry.period}
+          {entry.source === "appel-soir" ? " (page Appel du soir)" : ""}
           {entry.validatedBy ? ` · validé par ${entry.validatedBy}` : ""}
         </p>
+        {entry.validated === false && (
+          <p className="text-xs font-semibold text-amber-700">
+            Pointé, mais l&apos;appel n&apos;a pas encore été validé.
+          </p>
+        )}
         {entry.note && <p className="text-xs text-slate-600">{entry.note}</p>}
       </div>
       <span className={`shrink-0 text-xs font-bold px-2.5 py-1 rounded-lg ${MARKS[entry.mark]?.tone}`}>

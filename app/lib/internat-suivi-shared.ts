@@ -14,7 +14,28 @@ export type InternatAppelEntry = {
   note?: string;
   validatedBy?: string;
   validatedAt?: string;
+  /** false = élève pointé mais appel pas encore validé (« Valider l'appel » non cliqué). */
+  validated?: boolean;
+  /** « appel » = onglet Appel de la gestion internat ; « appel-soir » = page Appel du soir. */
+  source?: "appel" | "appel-soir";
 };
+
+/**
+ * Réunit les appels des deux pages (onglet Appel et page Appel du soir) :
+ * un seul pointage par date et période ; le validé l'emporte, puis l'onglet Appel.
+ */
+export function mergeAppelSources<
+  T extends Pick<InternatAppelEntry, "date" | "period" | "validated" | "source">,
+>(entries: T[]): T[] {
+  const rank = (e: T) => (e.validated === false ? 0 : 2) + (e.source === "appel-soir" ? 0 : 1);
+  const best = new Map<string, T>();
+  for (const e of entries) {
+    const key = `${e.date}|${e.period}`;
+    const prev = best.get(key);
+    if (!prev || rank(e) > rank(prev)) best.set(key, e);
+  }
+  return [...best.values()];
+}
 
 function searchKey(raw: string): string {
   return raw
