@@ -14,7 +14,7 @@ Conception : `35_INCLUSION_IN8B_SUITE_CONCEPTION.md` (avec ses corrections aprè
 - Sans `matiere_id` choisi dans une liste, l'appariement peut tomber à 0 professeur.
 - Corriger une erreur de classe = retirer puis recréer (deux avis).
 
-## INC-237 : modèles de documents traduits (migration 6433)
+## INC-237 : modèles de documents traduits (migration 6434)
 Décisions par défaut prises sans la direction (réversibles, à confirmer au pilote) : **validation à la création** (le créateur, direction ou référent, est le validateur ; pas de circuit de relecture à deux) ; langue = code ISO 639 en minuscules (2 ou 3 lettres) ; catalogue fermé de cinq documents (`convocation_reunion`, `invitation_ess`, `information_dispositif`, `accord_famille`, `compte_rendu_reunion`) ; texte générique **non scellé** (aucune donnée d'élève, 8000 caractères au plus).
 - `POST /inclusion/modeles-traduits` (direction ou référent) crée la version suivante ; ajout seul en SQL (le texte validé ne change jamais).
 - `GET /inclusion/modeles-traduits?code=&langue=` : dernière version de chaque modèle ; direction, référent, coordonnateur d'un dispositif UPE2A ouvert ; lecture tracée ; un modèle absent rend une liste vide (le document part dans la langue de l'établissement). Aucune traduction automatique, aucune IA.

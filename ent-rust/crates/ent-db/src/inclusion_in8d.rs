@@ -1,4 +1,4 @@
-//! Socle 35 inclusion, IN8b suite : modèles de documents traduits (INC-237). Migration 6433.
+//! Socle 35 inclusion, IN8b suite : modèles de documents traduits (INC-237). Migration 6434.
 //!
 //! - Un **modèle** est un texte générique (aucune donnée d'élève) pour un document du catalogue fermé et une langue ;
 //!   il est validé par la personne qui le crée (direction ou référent) ; ajout seul : une correction crée la version
