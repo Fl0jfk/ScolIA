@@ -112,6 +112,8 @@ struct EcranModule: View {
         case .edt: EcranEdt(modele: modele, me: me, espace: espace)
         case .messagerie: EcranMessagerie(modele: modele)
         case .signaler: EcranSignaler(modele: modele)
+        case .aesh: EcranMesAccompagnes(modele: modele)
+        case .mesAmenagements: EcranMesAmenagements(modele: modele, me: me, espace: espace)
         case .profil: EcranProfil(modele: modele, me: me)
         }
     }
@@ -221,6 +223,7 @@ struct EcranAppel: View {
             ForEach(a.lignes) { l in
                 VStack(alignment: .leading) {
                     Text(l.eleveLabel ?? "Élève")
+                    BoutonAmenagements(modele: modele, eleveId: l.eleveId, nom: l.eleveLabel ?? "l'élève")
                     Picker(l.eleveLabel ?? "Élève", selection: Binding<EtatAppel?>(
                         get: { EtatAppel(rawValue: l.etat) },
                         set: { nouvel in

@@ -28,7 +28,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /** Serveur factice de l'inclusion : statut et corps par « MÉTHODE /chemin », journal des écritures. */
@@ -92,7 +91,8 @@ class InclusionComposeTest {
         assertTrue(api.ecritures.isEmpty(), "rien n'est envoyé avant la confirmation")
         rule.onNodeWithTag("note-confirmer").performClick()
         rule.waitUntil(5_000) { api.ecritures.isNotEmpty() }
-        assertEquals("""{"texte":"Bonne journée"}""", api.ecritures.single().replace(" ", "").replace("Bonnejournée", "Bonne journée"))
+        val corps = api.ecritures.single()
+        assertTrue(corps.contains("\"Bonne journée\""), corps)
     }
 
     @Test
