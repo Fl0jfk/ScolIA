@@ -35,6 +35,7 @@ pub mod mes_files;
 pub mod messagerie;
 pub mod notifications;
 pub mod palette;
+pub mod personnels_revue;
 pub mod protections;
 pub mod recherche;
 pub mod recuperation;
