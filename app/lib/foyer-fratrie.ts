@@ -137,7 +137,13 @@ export type FoyerRattachementSuggestion = {
   label: string;
   /** E-mail commun qui a permis le rapprochement. */
   matchedEmails: string[];
-  responsables: Array<{ prenom: string; nom: string; email: string | null; emailEnCommun: boolean }>;
+  responsables: Array<{
+    prenom: string;
+    nom: string;
+    email: string | null;
+    telephone: string | null;
+    emailEnCommun: boolean;
+  }>;
   enfants: Array<{ id: string; prenom: string; nom: string; classe: string | null; status: string }>;
 };
 
@@ -187,24 +193,44 @@ export async function listFoyerRattachementSuggestions(opts: {
   etablissementId: string;
   eleveId: string;
 }): Promise<FoyerRattachementSuggestion[]> {
-  const etabId = opts.etablissementId;
-  const base = await emailsForEleve(etabId, opts.eleveId);
+  const base = await emailsForEleve(opts.etablissementId, opts.eleveId);
   if (!base || !base.emails.length) return [];
+  return describeFoyersByEmails(opts.etablissementId, base.emails, base.linkedFoyerIds);
+}
+
+/**
+ * Familles déjà connues pour des e-mails saisis (formulaire « Créer un dossier »).
+ * Personnel autorisé seulement (lecture).
+ */
+export async function findFoyersByParentEmails(opts: {
+  etablissementId: string;
+  emails: Array<string | null | undefined>;
+}): Promise<FoyerRattachementSuggestion[]> {
+  const emails = cleanEmails(opts.emails).slice(0, 4);
+  if (!emails.length) return [];
+  return describeFoyersByEmails(opts.etablissementId, emails, []);
+}
+
+async function describeFoyersByEmails(
+  etabId: string,
+  emails: string[],
+  excludeFoyerIds: string[],
+): Promise<FoyerRattachementSuggestion[]> {
   const db = getDb();
   const emailExpr = sql<string>`lower(trim(coalesce(${foyerResponsable.email}, '')))`;
   const matches = await db
     .select({ foyerId: foyerResponsable.foyerId, email: emailExpr })
     .from(foyerResponsable)
-    .where(and(eq(foyerResponsable.etablissementId, etabId), inArray(emailExpr, base.emails)));
-  const linked = new Set(base.linkedFoyerIds);
+    .where(and(eq(foyerResponsable.etablissementId, etabId), inArray(emailExpr, emails)));
+  const excluded = new Set(excludeFoyerIds);
   const emailsByFoyer = new Map<string, Set<string>>();
   for (const m of matches) {
-    if (linked.has(m.foyerId)) continue;
+    if (excluded.has(m.foyerId)) continue;
     const s = emailsByFoyer.get(m.foyerId) ?? new Set<string>();
     s.add(m.email);
     emailsByFoyer.set(m.foyerId, s);
   }
-  const foyerIds = [...emailsByFoyer.keys()].slice(0, 10);
+  const foyerIds = [...emailsByFoyer.keys()].sort().slice(0, 10);
   if (!foyerIds.length) return [];
 
   const [foyers, resps, kids] = await Promise.all([
@@ -216,8 +242,9 @@ export async function listFoyerRattachementSuggestions(opts: {
       .select({
         foyerId: foyerResponsable.foyerId,
         prenom: foyerResponsable.prenom,
-        email: foyerResponsable.email,
         nom: foyerResponsable.nom,
+        email: foyerResponsable.email,
+        telephone: foyerResponsable.telephone,
       })
       .from(foyerResponsable)
       .where(and(eq(foyerResponsable.etablissementId, etabId), inArray(foyerResponsable.foyerId, foyerIds)))
@@ -233,7 +260,13 @@ export async function listFoyerRattachementSuggestions(opts: {
       })
       .from(eleveFoyerLink)
       .innerJoin(eleve, eq(eleve.id, eleveFoyerLink.eleveId))
-      .where(and(eq(eleveFoyerLink.etablissementId, etabId), inArray(eleveFoyerLink.foyerId, foyerIds)))
+      .where(
+        and(
+          eq(eleveFoyerLink.etablissementId, etabId),
+          eq(eleve.etablissementId, etabId),
+          inArray(eleveFoyerLink.foyerId, foyerIds),
+        ),
+      )
       .orderBy(asc(eleve.nom), asc(eleve.prenom)),
   ]);
 
@@ -245,12 +278,44 @@ export async function listFoyerRattachementSuggestions(opts: {
       .filter((r) => r.foyerId === f.id)
       .map((r) => {
         const email = normalizeParentEmail(String(r.email || "")) || null;
-        return { prenom: r.prenom, nom: r.nom, email, emailEnCommun: Boolean(email && base.emails.includes(email)) };
+        return {
+          prenom: r.prenom,
+          nom: r.nom,
+          email,
+          telephone: r.telephone?.trim() || null,
+          emailEnCommun: Boolean(email && emails.includes(email)),
+        };
       }),
     enfants: kids
       .filter((k) => k.foyerId === f.id)
       .map(({ foyerId: _f, ...k }) => k),
   }));
+}
+
+/**
+ * À la création d'un dossier : rattacher le nouvel élève à un foyer choisi par le personnel.
+ * Le foyer doit partager un e-mail avec les parents saisis (contrôle serveur).
+ */
+export async function foyerMatchesParentEmails(opts: {
+  etablissementId: string;
+  foyerId: string;
+  emails: Array<string | null | undefined>;
+}): Promise<boolean> {
+  const emails = cleanEmails(opts.emails);
+  if (!emails.length) return false;
+  const db = getDb();
+  const rows = await db
+    .select({ x: sql`1` })
+    .from(foyerResponsable)
+    .where(
+      and(
+        eq(foyerResponsable.etablissementId, opts.etablissementId),
+        eq(foyerResponsable.foyerId, opts.foyerId),
+        inArray(sql<string>`lower(trim(coalesce(${foyerResponsable.email}, '')))`, emails),
+      ),
+    )
+    .limit(1);
+  return rows.length > 0;
 }
 
 type ReadDb = Pick<ReturnType<typeof getDb>, "select">;

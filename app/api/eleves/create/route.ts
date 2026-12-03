@@ -75,6 +75,23 @@ export async function POST(req: Request) {
   const body = (await req.json()) as Record<string, unknown>;
   try {
     const parents = parseParents(body);
+    const existingFoyerId = String(body.foyerId || "").trim() || null;
+    if (existingFoyerId) {
+      const { foyerMatchesParentEmails } = await import("@/app/lib/foyer-fratrie");
+      const ok =
+        /^[0-9a-f-]{36}$/i.test(existingFoyerId) &&
+        (await foyerMatchesParentEmails({
+          etablissementId: etabId,
+          foyerId: existingFoyerId,
+          emails: parents.map((p) => p.email),
+        }));
+      if (!ok) {
+        return NextResponse.json(
+          { error: "Ce foyer ne partage aucun e-mail avec les parents saisis." },
+          { status: 400 },
+        );
+      }
+    }
     const created = await createElevePreinscrit({
       etablissementId: etabId,
       nom: String(body.nom || ""),
@@ -83,6 +100,7 @@ export async function POST(req: Request) {
       classe: body.classe ? String(body.classe) : null,
       siteId: body.siteId ? String(body.siteId) : null,
       sourcePrefix: "manuel",
+      existingFoyerId,
     });
 
     await recordEleveAccessAudit({
@@ -95,6 +113,7 @@ export async function POST(req: Request) {
       metadata: {
         source: "manuel",
         status: "preinscrit",
+        foyerExistant: Boolean(existingFoyerId),
         parentCount: parents.filter(
           (p) =>
             String(p.email || "").trim() ||
