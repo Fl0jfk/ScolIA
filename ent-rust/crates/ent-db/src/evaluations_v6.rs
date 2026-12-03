@@ -390,6 +390,7 @@ impl PgEnt {
         &self,
         etab: Uuid,
         acteur: Uuid,
+        role: &str,
         eleve: Uuid,
         periode: Uuid,
         type_appreciation: &str,
@@ -397,6 +398,9 @@ impl PgEnt {
         texte: &str,
         s: &Situation,
     ) -> Result<ContexteControle, EntDbError> {
+        // F3 (contre-revue V6) : les prénoms comparés excluent les élèves que l'acteur ne voit pas (socle 2), sinon le
+        // message « prénom d'un autre élève » confirmerait la présence d'un élève masqué.
+        let profil = self.profil_champs(etab, acteur, role).await?;
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
         let prenom_eleve: String = sqlx::query_scalar(
             "SELECT prenom FROM ent_eleve WHERE etablissement_id = $1 AND id = $2",
@@ -407,9 +411,9 @@ impl PgEnt {
         .await
         .map_err(db)?
         .unwrap_or_default();
-        let autres_prenoms: Vec<String> = match (cours, s.classe_id) {
-            (Some(c), _) => sqlx::query_scalar(
-                "SELECT e.prenom FROM ent_public_cours_jour($1, $2, $3) p
+        let autres: Vec<(Uuid, String)> = match (cours, s.classe_id) {
+            (Some(c), _) => sqlx::query_as(
+                "SELECT e.id, e.prenom FROM ent_public_cours_jour($1, $2, $3) p
                    JOIN ent_eleve e ON e.id = p.eleve_id AND e.etablissement_id = $1
                   WHERE p.eleve_id <> $4",
             )
@@ -420,8 +424,8 @@ impl PgEnt {
             .fetch_all(&mut *tx)
             .await
             .map_err(db)?,
-            (None, Some(cl)) => sqlx::query_scalar(
-                "SELECT DISTINCT e.prenom FROM ent_affectation a
+            (None, Some(cl)) => sqlx::query_as(
+                "SELECT DISTINCT e.id, e.prenom FROM ent_affectation a
                    JOIN ent_eleve e ON e.id = a.eleve_id AND e.etablissement_id = a.etablissement_id
                   WHERE a.etablissement_id = $1 AND a.classe_id = $2 AND a.eleve_id <> $3
                     AND a.date_debut <= $5 AND (a.date_fin IS NULL OR a.date_fin >= $4)",
@@ -436,6 +440,15 @@ impl PgEnt {
             .map_err(db)?,
             (None, None) => Vec::new(),
         };
+        let ids: Vec<Uuid> = autres.iter().map(|(i, _)| *i).collect();
+        let caches = self
+            .proteges_caches_conn(&mut tx, etab, role, &profil, &ids)
+            .await?;
+        let autres_prenoms: Vec<String> = autres
+            .into_iter()
+            .filter(|(i, _)| !caches.contains(i))
+            .map(|(_, p)| p)
+            .collect();
         let voisins = sqlx::query(
             "SELECT a.texte, a.etat, COALESCE(a.modifie_par, a.auteur) AS editeur FROM eva_appreciation a
               WHERE a.etablissement_id = $1 AND a.periode_id = $2 AND a.type = $3
@@ -692,6 +705,7 @@ impl PgEnt {
             .eva_v6_contexte(
                 etab,
                 acteur,
+                role,
                 body.eleve_id,
                 body.periode_id,
                 t,

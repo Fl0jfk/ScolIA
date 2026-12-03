@@ -134,6 +134,20 @@ pub struct PositionnementVue {
     pub niveau: String,
 }
 
+/// Élève d'UPE2A dont la durée d'accueil arrive à échéance (INC-236, lot IN8b).
+#[derive(Debug, Clone, Serialize)]
+pub struct EcheanceUpe2a {
+    pub membre_id: Uuid,
+    pub eleve_id: Uuid,
+    pub nom: String,
+    pub prenom: String,
+    pub du: NaiveDate,
+    /// Date d'entrée + 12 mois : durée d'accueil usuelle en UPE2A, renouvelable [H] (à confirmer sur le texte officiel).
+    pub echeance: NaiveDate,
+    /// Négatif quand l'échéance est dépassée.
+    pub jours_restants: i64,
+}
+
 /// Inclusion d'un élève vue des personnels qui lisent ses aménagements (professeurs d'accueil).
 #[derive(Debug, Clone, Serialize)]
 pub struct InclusionEleveVue {
@@ -369,6 +383,45 @@ impl PgEnt {
         inc_tracer(&mut tx, etab, acteur, role, None, "collectif", "lister").await?;
         tx.commit().await.map_err(db)?;
         Ok(v)
+    }
+
+    /// Alerte à l'échéance de la durée d'accueil en UPE2A (INC-236, lot IN8b) : les élèves encore dans un dispositif
+    /// UPE2A dont l'entrée remonte à 12 mois moins `jours` jours ou plus (échéances dépassées comprises). La gestion voit
+    /// tous les dispositifs, le coordonnateur les siens ; les élèves que l'acteur ne voit pas (socle 2) sont omis.
+    pub async fn inclusion_upe2a_echeances_for_actor(&self, etab: Uuid, acteur: Uuid, role: &str, jours: i64) -> Result<Vec<EcheanceUpe2a>, EntDbError> {
+        if !Role::parse(role).is_some_and(|r| r.is_staff()) {
+            return Err(EntDbError::Forbidden);
+        }
+        if !(0..=366).contains(&jours) {
+            return Err(refus(RefusMetier::Invalide, "Le délai d'alerte est de 0 à 366 jours."));
+        }
+        let profil = self.profil_champs(etab, acteur, role).await?;
+        let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
+        let gestion = match self.in1_gestionnaire(&mut tx, etab, acteur, role).await {
+            Ok(_) => true,
+            Err(EntDbError::Forbidden) => false,
+            Err(e) => return Err(e),
+        };
+        let jour = jour_etab(&mut tx, etab).await?;
+        let l: Vec<(Uuid, Uuid, String, String, NaiveDate, NaiveDate)> = sqlx::query_as(
+            "SELECT m.id, m.eleve_id, e.nom, e.prenom, m.du, (m.du + interval '12 months')::date AS echeance
+               FROM ent_inc_collectif_eleve m
+               JOIN ent_inc_collectif c ON c.etablissement_id = m.etablissement_id AND c.id = m.collectif_id
+               JOIN ent_eleve e ON e.etablissement_id = m.etablissement_id AND e.id = m.eleve_id
+              WHERE m.etablissement_id = $1 AND c.nature = 'upe2a' AND m.au IS NULL
+                AND (m.du + interval '12 months')::date <= $2::date + $3::int
+                AND ($4 OR EXISTS (SELECT 1 FROM ent_agent a JOIN ent_personne p ON p.etablissement_id = a.etablissement_id AND p.id = a.personne_id
+                                    WHERE a.etablissement_id = c.etablissement_id AND a.id = c.coordonnateur_agent_id
+                                      AND a.fusionne_dans_agent_id IS NULL AND p.user_id = $5))
+              ORDER BY echeance, e.nom, e.prenom LIMIT $6")
+            .bind(etab).bind(jour).bind(jours as i32).bind(gestion).bind(acteur).bind(MEMBRES_MAX)
+            .fetch_all(&mut *tx).await.map_err(db)?;
+        let ids: Vec<Uuid> = l.iter().map(|r| r.1).collect();
+        let caches = self.proteges_caches_conn(&mut tx, etab, role, &profil, &ids).await?;
+        inc_tracer(&mut tx, etab, acteur, role, None, "collectif", "lister").await?;
+        tx.commit().await.map_err(db)?;
+        Ok(l.into_iter().filter(|r| !caches.contains(&r.1)).map(|(membre_id, eleve_id, nom, prenom, du, echeance)| EcheanceUpe2a {
+            membre_id, eleve_id, nom, prenom, du, echeance, jours_restants: (echeance - jour).num_days() }).collect())
     }
 
     /// Planifie l'inclusion de l'élève dans une matière (INC-235).
