@@ -348,6 +348,10 @@ function FenetreAppel({ onClose }: { onClose: () => void }) {
               {resultats.map((f) => (
                 <li key={f.id} className="rounded-2xl border border-black/10 p-3">
                   <div className="flex items-start gap-2">
+                    {f.photo ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={f.photo} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" />
+                    ) : null}
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-bold text-[var(--dash-ink)]">{f.nom}</p>
                       <p className="truncate text-xs text-[var(--dash-mid)]">{f.fonction}</p>
@@ -383,25 +387,25 @@ function FenetreAppel({ onClose }: { onClose: () => void }) {
                         </button>
                       </div>
                     ))}
-                    {f.email ? (
-                      <div className="flex min-w-0 items-center gap-1">
+                    {f.emails.map((email) => (
+                      <div key={email} className="flex min-w-0 max-w-full items-center gap-1">
                         <a
-                          href={`mailto:${f.email}`}
+                          href={`mailto:${email}`}
                           className="min-w-0 truncate rounded-xl bg-[var(--dash-surface)] px-3 py-1.5 text-sm font-semibold text-[var(--dash-ink)] hover:bg-black/10"
                           title="Écrire un e-mail"
                         >
-                          ✉️ {f.email}
+                          ✉️ {email}
                         </a>
                         <button
                           type="button"
-                          onClick={() => void copier(f.email)}
+                          onClick={() => void copier(email)}
                           className="rounded-lg px-1.5 py-1 text-xs text-[var(--dash-mid)] hover:bg-black/5"
                           title="Copier l'adresse"
                         >
-                          {copie === f.email ? "Copié" : "Copier"}
+                          {copie === email ? "Copié" : "Copier"}
                         </button>
                       </div>
-                    ) : null}
+                    ))}
                   </div>
                 </li>
               ))}

@@ -6,6 +6,9 @@ import {
   nettoyerAnnuaire,
   peutUtiliserAnnuaireAppel,
   questionDeRelance,
+  rapprocherComptes,
+  trouverCompte,
+  type CompteAnnuaire,
   rechercherAnnuaire,
   versFiche,
   type AnnuaireEntree,
@@ -31,11 +34,11 @@ const parId = (ids: string[]) => ids.map((id) => A.find((e) => e.id === id)!);
 
 test("nettoyage : e-mail, niveau, lignes sans nom", () => {
   assert.equal(A.length, 13);
-  assert.equal(A.find((e) => e.id === "dir-c")!.email, "s.bernard@exemple.fr");
+  assert.deepEqual(A.find((e) => e.id === "dir-c")!.emails, ["s.bernard@exemple.fr"]);
   assert.equal(A.find((e) => e.id === "dir-e")!.niveau, "ecole");
   const n = nettoyerAnnuaire([{ nom: "" }, { prenom: "X", email: "pas-un-mail" }, { id: "a", nom: "A" }, { id: "a", nom: "B" }]);
   assert.equal(n.length, 3);
-  assert.equal(n[0].email, "");
+  assert.deepEqual(n[0].emails, []);
   assert.notEqual(n[1].id, n[2].id);
 });
 
@@ -104,7 +107,7 @@ test("fiche affichée : numéros, e-mail, urgence", () => {
   assert.equal(f.nom, "DURAND Élise");
   assert.deepEqual(f.numeros.map((n) => n.type), ["poste", "portable"]);
   assert.equal(versFiche(A.find((e) => e.id === "samu")!).urgence, true);
-  assert.equal(versFiche(A.find((e) => e.id === "dir-c")!).email, "s.bernard@exemple.fr");
+  assert.deepEqual(versFiche(A.find((e) => e.id === "dir-c")!).emails, ["s.bernard@exemple.fr"]);
 });
 
 test("Excel : export puis import redonne la même liste", () => {
@@ -113,8 +116,8 @@ test("Excel : export puis import redonne la même liste", () => {
     retour.map(({ id: _id, ...r }) => r),
     A.map(({ id: _id, ...r }) => r),
   );
-  const imp = lignesVersAnnuaire([{ "Prénom": "Jean", NOM: "Test", "E-mail": "j@t.fr", "Mots-clés": "a, b" }]);
-  assert.equal(imp[0].email, "j@t.fr");
+  const imp = lignesVersAnnuaire([{ "Prénom": "Jean", NOM: "Test", "E-mail": "j@t.fr ; jean@autre.fr ; pas-un-mail", "Mots-clés": "a, b" }]);
+  assert.deepEqual(imp[0].emails, ["j@t.fr", "jean@autre.fr"]);
   assert.deepEqual(imp[0].motsCles, ["a", "b"]);
 });
 
@@ -127,4 +130,45 @@ test("accès : personnel oui, professeur seul non", () => {
     assert.equal(peutUtiliserAnnuaireAppel([r]), true, r);
   }
   assert.equal(peutUtiliserAnnuaireAppel(["professeur", "cpe"]), true);
+});
+
+test("plusieurs e-mails + e-mail du compte lié, sans doublon", () => {
+  const [e] = nettoyerAnnuaire([
+    { id: "x", prenom: "Anne", nom: "Martin", emails: ["Anne@Ecole.fr", "anne@ecole.fr", "a.martin@lycee.fr"], compteId: "u1" },
+  ]);
+  assert.deepEqual(e.emails, ["anne@ecole.fr", "a.martin@lycee.fr"]);
+  assert.equal(e.compteId, "u1");
+  const f = versFiche(e, { email: "a.martin@lycee.fr", photo: "/api/avatars/u1?v=1" });
+  assert.deepEqual(f.emails, ["a.martin@lycee.fr", "anne@ecole.fr"]);
+  assert.equal(f.photo, "/api/avatars/u1?v=1");
+  assert.equal(nettoyerAnnuaire([{ nom: "A", compteId: "../x" }])[0].compteId, "");
+});
+
+test("rapprochement avec les comptes ScolIA", () => {
+  const comptes: CompteAnnuaire[] = [
+    { id: "u-dona", prenom: "Anne-Marie", nom: "Dona", email: "am.dona@x.fr" },
+    { id: "u-hm", prenom: "Florian", nom: "Hacqueville-Mathif", email: "f.h@x.fr" },
+    { id: "u-bou", prenom: "Anaïs", nom: "Boutigny", email: "a.b@x.fr" },
+    { id: "u-p1", prenom: "Pauline", nom: "Leblond", email: "p1@x.fr" },
+    { id: "u-p2", prenom: "Pauline", nom: "Leblond", email: "p2@x.fr" },
+  ];
+  const E = nettoyerAnnuaire([
+    { id: "1", prenom: "Anne-Marie", nom: "DONA" },
+    { id: "2", prenom: "Florian", nom: "HACQUEVILLE-MATHI" },
+    { id: "3", prenom: "Anais", nom: "BOUTIGNY" },
+    { id: "4", prenom: "Pauline", nom: "LEBLOND" },
+    { id: "5", prenom: "Sarah", nom: "VILLIER" },
+    { id: "6", nom: "CDI" },
+    { id: "7", prenom: "Anne", nom: "DONA" },
+  ]);
+  assert.equal(trouverCompte(E[0], comptes)?.id, "u-dona");
+  assert.equal(trouverCompte(E[1], comptes)?.id, "u-hm");
+  assert.equal(trouverCompte(E[2], comptes)?.id, "u-bou");
+  assert.equal(trouverCompte(E[3], comptes), null); // deux comptes possibles : on ne choisit pas
+  assert.equal(trouverCompte(E[4], comptes), null);
+  assert.equal(trouverCompte(E[6], comptes)?.id, "u-dona"); // prénom partiel, un seul compte possible
+  const r = rapprocherComptes(E, comptes);
+  assert.equal(r.liees, 4);
+  assert.equal(r.sansCompte, 2);
+  assert.equal(r.entrees[5].compteId, "");
 });

@@ -22,10 +22,16 @@ export type AnnuaireEntree = {
   portable: string;
   /** Ligne directe, portable externe, numéro d'urgence… */
   autre: string;
-  email: string;
+  /** E-mails saisis à la main (une personne peut en avoir plusieurs). */
+  emails: string[];
   /** Mots qui doivent aussi faire trouver la fiche (surnom, ancien nom, lieu…). */
   motsCles: string[];
+  /** Compte ScolIA de la personne (vide si non lié) : e-mail et photo à jour. */
+  compteId: string;
 };
+
+/** Compte du personnel proposé au rapprochement. */
+export type CompteAnnuaire = { id: string; prenom: string; nom: string; email: string };
 
 export type AnnuaireNumero = { type: "poste" | "portable" | "autre"; numero: string };
 
@@ -37,7 +43,9 @@ export type AnnuaireFiche = {
   groupe: string;
   urgence: boolean;
   numeros: AnnuaireNumero[];
-  email: string;
+  emails: string[];
+  /** Photo de profil du compte lié, s'il y en a une. */
+  photo: string | null;
 };
 
 export const NIVEAUX_LIBELLES: Record<Exclude<AnnuaireNiveau, "">, string> = {
@@ -78,6 +86,22 @@ export function lireNiveau(v: unknown): AnnuaireNiveau {
   return "";
 }
 
+export const EMAILS_MAX = 5;
+
+/** Un ou plusieurs e-mails (« a@x.fr ; b@y.fr »), valides et sans doublon. */
+export function lireEmails(...valeurs: unknown[]): string[] {
+  const out: string[] = [];
+  for (const v of valeurs) {
+    const brut = Array.isArray(v) ? v : typeof v === "string" ? v.split(/[,;\s]+/) : [];
+    for (const m of brut) {
+      const e = texte(m, 160).toLowerCase();
+      if (EMAIL_RE.test(e) && !out.includes(e)) out.push(e);
+      if (out.length >= EMAILS_MAX) return out;
+    }
+  }
+  return out;
+}
+
 function lireMotsCles(v: unknown): string[] {
   const brut = Array.isArray(v) ? v : typeof v === "string" ? v.split(/[,;\n]/) : [];
   const out: string[] = [];
@@ -98,7 +122,6 @@ export function nettoyerEntree(v: unknown): AnnuaireEntree | null {
   if (!v || typeof v !== "object") return null;
   const o = v as Record<string, unknown>;
   const id = typeof o.id === "string" && /^[\w-]{1,64}$/.test(o.id) ? o.id : nouvelIdAnnuaire();
-  const emailBrut = texte(o.email, 160).toLowerCase();
   const entree: AnnuaireEntree = {
     id,
     prenom: texte(o.prenom),
@@ -109,8 +132,9 @@ export function nettoyerEntree(v: unknown): AnnuaireEntree | null {
     poste: numero(o.poste),
     portable: numero(o.portable),
     autre: numero(o.autre),
-    email: EMAIL_RE.test(emailBrut) ? emailBrut : "",
+    emails: lireEmails(o.emails, o.email),
     motsCles: lireMotsCles(o.motsCles),
+    compteId: typeof o.compteId === "string" && /^[\w-]{1,80}$/.test(o.compteId) ? o.compteId : "",
   };
   if (!entree.nom && !entree.prenom) return null;
   return entree;
@@ -162,9 +186,12 @@ const CHAMP_PAR_COLONNE: Record<string, keyof AnnuaireEntree> = {
   "autre numero": "autre",
   autre: "autre",
   telephone: "autre",
-  "e mail": "email",
-  email: "email",
-  mail: "email",
+  "e mail": "emails",
+  "e mails": "emails",
+  email: "emails",
+  emails: "emails",
+  mail: "emails",
+  mails: "emails",
   "mots cles": "motsCles",
 };
 
@@ -191,7 +218,7 @@ export function annuaireVersLignes(entrees: AnnuaireEntree[]): Array<Record<stri
     Poste: e.poste,
     Portable: e.portable,
     "Autre numéro": e.autre,
-    "E-mail": e.email,
+    "E-mail": e.emails.join("; "),
     "Mots-clés": e.motsCles.join(", "),
   }));
 }
@@ -200,7 +227,11 @@ export function nomAffiche(e: AnnuaireEntree): string {
   return e.prenom ? `${e.nom.toUpperCase()} ${e.prenom}`.trim() : e.nom;
 }
 
-export function versFiche(e: AnnuaireEntree): AnnuaireFiche {
+/** Fiche affichée ; `compte` = compte ScolIA lié (son e-mail s'ajoute, sa photo s'affiche). */
+export function versFiche(
+  e: AnnuaireEntree,
+  compte?: { email: string; photo: string | null } | null,
+): AnnuaireFiche {
   const numeros: AnnuaireNumero[] = [];
   if (e.poste) numeros.push({ type: "poste", numero: e.poste });
   if (e.portable) numeros.push({ type: "portable", numero: e.portable });
@@ -216,8 +247,62 @@ export function versFiche(e: AnnuaireEntree): AnnuaireFiche {
     groupe: e.groupe,
     urgence: normaliser(e.groupe).startsWith("urgence"),
     numeros,
-    email: e.email,
+    emails: lireEmails(compte?.email ? [compte.email] : [], e.emails),
+    photo: compte?.photo ?? null,
   };
+}
+
+// ——— Rapprochement avec les comptes ScolIA ———
+
+function motsPersonne(...parts: string[]): string[] {
+  return normaliser(parts.join(" ")).split(" ").filter((w) => w.length >= 2);
+}
+
+function memeMot(a: string, b: string): boolean {
+  if (a === b) return true;
+  return a.length >= 5 && b.length >= 5 && distance(a, b) <= 1;
+}
+
+/**
+ * Compte correspondant à une fiche : même prénom et même nom (accents, tirets et
+ * petites fautes tolérés ; nom composé : un mot du nom suffit s'il est long).
+ * Renvoie null si aucun compte ou plusieurs comptes possibles.
+ */
+export function trouverCompte(e: AnnuaireEntree, comptes: CompteAnnuaire[]): CompteAnnuaire | null {
+  if (!e.prenom || !e.nom) return null;
+  const prenomFiche = motsPersonne(e.prenom);
+  const nomFiche = motsPersonne(e.nom);
+  const candidats = comptes.filter((c) => {
+    const prenomC = motsPersonne(c.prenom);
+    const nomC = motsPersonne(c.nom);
+    if (prenomC.length === 0 || nomC.length === 0) return false;
+    const prenomOk = prenomFiche.every((w) => prenomC.some((x) => memeMot(w, x)));
+    const nomOk =
+      nomFiche.every((w) => nomC.some((x) => memeMot(w, x))) ||
+      nomFiche.some((w) => w.length >= 5 && nomC.some((x) => memeMot(w, x)));
+    return prenomOk && nomOk;
+  });
+  return candidats.length === 1 ? candidats[0] : null;
+}
+
+/** Lie automatiquement les fiches non liées dont le compte est sans ambiguïté. */
+export function rapprocherComptes(
+  entrees: AnnuaireEntree[],
+  comptes: CompteAnnuaire[],
+): { entrees: AnnuaireEntree[]; liees: number; sansCompte: number } {
+  let liees = 0;
+  let sansCompte = 0;
+  const out = entrees.map((e) => {
+    if (e.compteId || !e.prenom) return e;
+    const c = trouverCompte(e, comptes);
+    if (!c) {
+      sansCompte += 1;
+      return e;
+    }
+    liees += 1;
+    return { ...e, compteId: c.id };
+  });
+  return { entrees: out, liees, sansCompte };
 }
 
 // ——— Recherche ———

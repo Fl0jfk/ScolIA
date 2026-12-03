@@ -4,7 +4,7 @@ import { resolveActiveSupervision } from "@/app/lib/supervision";
 import { requireTenantId } from "@/app/lib/tenant-scope";
 import { createMemoryRateLimiter } from "@/app/lib/memory-rate-limit";
 import { MISTRAL_SMALL_MODEL, mistralMessageText } from "@/app/lib/mistral-models";
-import { chargerAnnuaire } from "@/app/lib/annuaire-appel-store";
+import { chargerAnnuaire, infosComptesLies } from "@/app/lib/annuaire-appel-store";
 import {
   annuairePourIa,
   peutUtiliserAnnuaireAppel,
@@ -196,10 +196,16 @@ export async function POST(request: Request) {
     if (resultats.length <= 1) relance = null;
     if (resultats.length === 0) relance = `Je n'ai trouvé personne pour « ${question} ». Essayez avec le nom ou la fonction.`;
 
+    // Fiches liées à un compte ScolIA : e-mail et photo du compte, toujours à jour.
+    const comptes = await infosComptesLies(
+      user.etablissementId,
+      resultats.map((e) => e.compteId),
+    ).catch(() => new Map<string, { email: string; photo: string | null }>());
+
     return NextResponse.json(
       {
         transcription: question,
-        resultats: resultats.map(versFiche),
+        resultats: resultats.map((e) => versFiche(e, comptes.get(e.compteId))),
         question: relance,
       },
       { headers },

@@ -12,10 +12,13 @@ import {
   NIVEAUX_LIBELLES,
   annuaireVersLignes,
   lignesVersAnnuaire,
+  lireEmails,
   nettoyerAnnuaire,
   normaliser,
   nouvelIdAnnuaire,
+  rapprocherComptes,
   type AnnuaireEntree,
+  type CompteAnnuaire,
   type AnnuaireNiveau,
 } from "@/app/lib/annuaire-appel";
 
@@ -34,8 +37,9 @@ function vide(): AnnuaireEntree {
     poste: "",
     portable: "",
     autre: "",
-    email: "",
+    emails: [],
     motsCles: [],
+    compteId: "",
   };
 }
 
@@ -43,6 +47,10 @@ export default function AnnuaireTelephonesPanel() {
   const [entrees, setEntrees] = useState<AnnuaireEntree[]>([]);
   /** Texte brut des mots-clés en cours de saisie (pour garder les virgules). */
   const [motsClesSaisis, setMotsClesSaisis] = useState<Record<string, string>>({});
+  /** Idem pour les e-mails (plusieurs par personne, séparés par « ; »). */
+  const [emailsSaisis, setEmailsSaisis] = useState<Record<string, string>>({});
+  /** Comptes du personnel (pour lier une fiche à une personne réelle). */
+  const [comptes, setComptes] = useState<CompteAnnuaire[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [modifie, setModifie] = useState(false);
@@ -58,6 +66,7 @@ export default function AnnuaireTelephonesPanel() {
         const j = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(j.error || "Chargement impossible.");
         setEntrees(nettoyerAnnuaire(j.entrees));
+        setComptes(Array.isArray(j.comptes) ? (j.comptes as CompteAnnuaire[]) : []);
       } catch (e) {
         setError(e instanceof Error ? e.message : "Chargement impossible.");
       } finally {
@@ -78,10 +87,34 @@ export default function AnnuaireTelephonesPanel() {
     if (!f) return entrees;
     return entrees.filter((e) =>
       normaliser(
-        [e.prenom, e.nom, e.fonction, e.groupe, e.poste, e.portable, e.autre, e.email, ...e.motsCles].join(" "),
+        [e.prenom, e.nom, e.fonction, e.groupe, e.poste, e.portable, e.autre, ...e.emails, ...e.motsCles].join(" "),
       ).includes(f),
     );
   }, [entrees, filtre]);
+
+  const compteParId = useMemo(() => new Map(comptes.map((c) => [c.id, c])), [comptes]);
+  const nbLiees = entrees.filter((e) => e.compteId && compteParId.has(e.compteId)).length;
+  const nbPersonnes = entrees.filter((e) => e.prenom).length;
+
+  /** Lie les fiches aux comptes ScolIA quand prénom et nom correspondent sans ambiguïté. */
+  function rapprocher(liste: AnnuaireEntree[], silencieux = false): AnnuaireEntree[] {
+    if (comptes.length === 0) {
+      if (!silencieux) setError("Aucun compte du personnel trouvé pour cet établissement.");
+      return liste;
+    }
+    const r = rapprocherComptes(liste, comptes);
+    if (!silencieux || r.liees > 0) {
+      setMsg(
+        `${r.liees} fiche${r.liees > 1 ? "s" : ""} liée${r.liees > 1 ? "s" : ""} à un compte ScolIA.` +
+          (r.sansCompte > 0
+            ? ` ${r.sansCompte} personne${r.sansCompte > 1 ? "s" : ""} sans compte trouvé (à lier à la main si besoin).`
+            : "") +
+          (r.liees > 0 ? " Cliquez sur « Enregistrer »." : ""),
+      );
+    }
+    if (r.liees > 0) setModifie(true);
+    return r.entrees;
+  }
 
   function changer(id: string, patch: Partial<AnnuaireEntree>) {
     setEntrees((prev) => prev.map((e) => (e.id === id ? { ...e, ...patch } : e)));
@@ -119,12 +152,15 @@ export default function AnnuaireTelephonesPanel() {
       if (!res.ok) throw new Error(j.error || "Enregistrement impossible.");
       const propres = nettoyerAnnuaire(j.entrees);
       const ignorees = entrees.length - propres.length;
+      const emailsRejetes = entrees.reduce((n, e) => n + (e.emails.length - lireEmails(e.emails).length), 0);
       setEntrees(propres);
       setMotsClesSaisis({});
+      setEmailsSaisis({});
       setModifie(false);
       setMsg(
         `Annuaire enregistré (${propres.length} fiche${propres.length > 1 ? "s" : ""}).` +
-          (ignorees > 0 ? ` ${ignorees} ligne${ignorees > 1 ? "s" : ""} sans nom ignorée${ignorees > 1 ? "s" : ""}.` : ""),
+          (ignorees > 0 ? ` ${ignorees} ligne${ignorees > 1 ? "s" : ""} sans nom ignorée${ignorees > 1 ? "s" : ""}.` : "") +
+          (emailsRejetes > 0 ? ` ${emailsRejetes} e-mail${emailsRejetes > 1 ? "s" : ""} invalide${emailsRejetes > 1 ? "s" : ""} retiré${emailsRejetes > 1 ? "s" : ""}.` : ""),
       );
     } catch (e) {
       setError(e instanceof Error ? e.message : "Enregistrement impossible.");
@@ -151,10 +187,11 @@ export default function AnnuaireTelephonesPanel() {
         window.confirm(
           `${nouvelles.length} fiches trouvées.\n\nOK : remplacer l'annuaire actuel (${entrees.length} fiches).\nAnnuler : les ajouter à la suite.`,
         );
-      setEntrees((prev) => (remplacer ? nouvelles : [...prev, ...nouvelles]));
+      setEntrees(rapprocher(remplacer ? nouvelles : [...entrees, ...nouvelles], true));
       setMotsClesSaisis({});
+      setEmailsSaisis({});
       setModifie(true);
-      setMsg(`${nouvelles.length} fiches importées. Vérifiez puis cliquez sur « Enregistrer ».`);
+      setMsg((m) => `${nouvelles.length} fiches importées.${m ? ` ${m}` : ""} Vérifiez puis cliquez sur « Enregistrer ».`);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Import impossible.");
     }
@@ -183,7 +220,9 @@ export default function AnnuaireTelephonesPanel() {
     >
       <p className="text-xs text-slate-500">
         Laissez le prénom vide pour un lieu ou un service (CDI, cuisine…). Le niveau sert à départager
-        (« Quelle directrice : école, collège ou lycée ? »). Les mots-clés, séparés par des virgules, aident la
+        (« Quelle directrice : école, collège ou lycée ? »). Liez chaque personne à son compte ScolIA : son
+        e-mail de connexion et sa photo s&apos;affichent alors automatiquement ; ajoutez d&apos;autres e-mails si
+        besoin (séparés par « ; »). Les mots-clés, séparés par des virgules, aident la
         recherche (ex. « secrétariat, standard »). Import / export Excel avec les colonnes :{" "}
         {COLONNES_EXCEL.join(", ")}.
       </p>
@@ -225,6 +264,18 @@ export default function AnnuaireTelephonesPanel() {
         >
           Exporter en Excel
         </button>
+        <button
+          type="button"
+          onClick={() => setEntrees((prev) => rapprocher(prev))}
+          disabled={entrees.length === 0}
+          title="Lier chaque personne à son compte ScolIA (même prénom et même nom)"
+          className="rounded-2xl border border-white/70 bg-white/70 px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm disabled:opacity-40"
+        >
+          Rapprocher avec les comptes ScolIA
+        </button>
+        <span className="text-xs text-slate-500">
+          {nbLiees} / {nbPersonnes} personne{nbPersonnes > 1 ? "s" : ""} liée{nbLiees > 1 ? "s" : ""}
+        </span>
         <span className="flex-1" />
         <input
           value={filtre}
@@ -241,7 +292,7 @@ export default function AnnuaireTelephonesPanel() {
         </p>
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-white/70 bg-white/45">
-          <table className="w-full min-w-[1200px] text-left text-sm">
+          <table className="w-full min-w-[1450px] text-left text-sm">
             <thead className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
               <tr>
                 <th className="px-2 py-2">Prénom</th>
@@ -252,7 +303,8 @@ export default function AnnuaireTelephonesPanel() {
                 <th className="px-2 py-2">Poste</th>
                 <th className="px-2 py-2">Portable</th>
                 <th className="px-2 py-2">Autre numéro</th>
-                <th className="px-2 py-2">E-mail</th>
+                <th className="px-2 py-2">Compte ScolIA</th>
+                <th className="px-2 py-2">E-mails</th>
                 <th className="px-2 py-2">Mots-clés</th>
                 <th className="px-2 py-2" />
               </tr>
@@ -298,8 +350,37 @@ export default function AnnuaireTelephonesPanel() {
                       onChange={(ev) => changer(e.id, { autre: ev.target.value })} />
                   </td>
                   <td className="px-1 py-1">
-                    <input className={`${cellule} w-52`} value={e.email} aria-label="E-mail" type="email"
-                      onChange={(ev) => changer(e.id, { email: ev.target.value })} />
+                    <select
+                      className={`${cellule} w-48`}
+                      aria-label="Compte ScolIA"
+                      value={compteParId.has(e.compteId) ? e.compteId : ""}
+                      onChange={(ev) => changer(e.id, { compteId: ev.target.value })}
+                    >
+                      <option value="">— Non lié —</option>
+                      {comptes.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {[c.nom.toUpperCase(), c.prenom].filter(Boolean).join(" ") || c.email}
+                        </option>
+                      ))}
+                    </select>
+                    {compteParId.get(e.compteId)?.email ? (
+                      <p className="mt-0.5 max-w-48 truncate px-1 text-[10px] text-slate-500" title="E-mail du compte, ajouté automatiquement">
+                        ✓ {compteParId.get(e.compteId)!.email}
+                      </p>
+                    ) : null}
+                  </td>
+                  <td className="px-1 py-1">
+                    <input
+                      className={`${cellule} w-56`}
+                      aria-label="E-mails (séparés par ;)"
+                      placeholder="a@… ; b@…"
+                      value={emailsSaisis[e.id] ?? e.emails.join(" ; ")}
+                      onChange={(ev) => {
+                        const v = ev.target.value;
+                        setEmailsSaisis((m) => ({ ...m, [e.id]: v }));
+                        changer(e.id, { emails: v.split(/[;,\s]+/).map((x) => x.trim()).filter(Boolean) });
+                      }}
+                    />
                   </td>
                   <td className="px-1 py-1">
                     <input
