@@ -468,3 +468,36 @@ async fn in0_contre_revue_emancipation_ferme_l_acces_des_parents() {
         .unwrap();
     assert!(ent.amenagements_eleve_for_actor(etab, p, "parent", lea).await.is_ok(), "mesure levée : l'accès revient");
 }
+
+/// F3 de la contre-revue IN0 : la fiche d'un élève sous confidentialité renforcée n'existe pas pour un tiers, y compris
+/// par le suivi d'accompagnement et la liste des aménagements (« introuvable », avant tout refus de droit).
+#[tokio::test]
+async fn in0_f3_eleve_protege_introuvable_pour_un_tiers() {
+    let Some((ent, cast)) = labo().await else {
+        return eprintln!("skip: ENT_DATABASE_URL");
+    };
+    let etab = cast.etablissement_id;
+    let (dir, compta) = (cast.direction.user_id, cast.compta.user_id);
+    let (lea, tom) = (cast.eleve_lea_id, cast.eleve_tom_id);
+    sqlx::query(
+        "INSERT INTO ent_eleve_confidentialite (id, etablissement_id, eleve_id, niveau, motif_scelle, du, decide_par)
+         VALUES ($1, $2, $3, 'renforcee', 'enc:v1:mesure', '2020-01-01', $4)",
+    )
+    .bind(Uuid::new_v4())
+    .bind(etab)
+    .bind(lea)
+    .bind(dir)
+    .execute(ent.pool_verif())
+    .await
+    .unwrap();
+    fn introuvable<T>(r: &Result<T, EntDbError>) -> bool {
+        matches!(r, Err(EntDbError::Domain(domain_eleve::DomainError::NotFound)))
+    }
+    let r = ent.amenagements_eleve_for_actor(etab, compta, "compta", lea).await;
+    assert!(introuvable(&r), "{:?}", r.as_ref().err());
+    let r = ent.dossier_accompagnement_for_actor(etab, compta, "compta", lea).await;
+    assert!(introuvable(&r), "{:?}", r.as_ref().err());
+    // Un élève non protégé reste un simple refus de droit ; la direction (accès aux protégés) lit l'élève protégé.
+    assert!(interdit(&ent.amenagements_eleve_for_actor(etab, compta, "compta", tom).await));
+    assert!(ent.amenagements_eleve_for_actor(etab, dir, "direction", lea).await.is_ok());
+}

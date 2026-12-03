@@ -769,6 +769,8 @@ impl PgEnt {
     ) -> Result<DossierAccompagnement, EntDbError> {
         self.exiger_module_sante(etab).await?;
         self.exiger_eleve_existe(etab, eleve_id).await?;
+        // Élève protégé (F3, contre-revue IN0) : sa fiche n'existe pas pour un tiers, avant toute autre réponse.
+        self.exiger_eleve_visible(etab, acteur, role, eleve_id).await?;
         let gestion = self.peut_gerer_accompagnement(etab, acteur, role, eleve_id).await?;
         // IN0 (DINC-01) : hors gestion, seule l'infirmerie (droit santé) lit le suivi ; un `sante.lire` porté par un
         // autre profil (administrateur technique) n'ouvre pas les besoins particuliers.
@@ -885,6 +887,8 @@ impl PgEnt {
     ) -> Result<Vec<Amenagement>, EntDbError> {
         self.exiger_module_sante(etab).await?;
         self.exiger_eleve_existe(etab, eleve_id).await?;
+        // Élève protégé (F3, contre-revue IN0) : sa fiche n'existe pas pour un tiers, avant toute autre réponse.
+        self.exiger_eleve_visible(etab, acteur, role, eleve_id).await?;
         let parsed = Role::parse(role).ok_or(EntDbError::Forbidden)?;
         let autorise = match parsed {
             Role::Parent => self.parent_titulaire_eleve_mineur(etab, acteur, eleve_id).await?,
