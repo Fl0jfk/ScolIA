@@ -11,6 +11,7 @@ pub mod flux_limite;
 mod dossier;
 mod personnels;
 mod personnels_delegations;
+mod personnels_revue;
 mod personnels_equipes;
 mod personnels_missions;
 mod absences_personnels;
