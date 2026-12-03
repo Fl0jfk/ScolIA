@@ -504,6 +504,9 @@ pub mod types {
     /// Socle 6, lot P6 : pouvoirs de signature, délégations (agrégat `Personne`, identifiant = délégation ou habilitation).
     pub const SIGNATURE_HABILITATION_MODIFIEE: &str = "signature.habilitation_modifiee";
     pub const DELEGATION_EXPIRATION_PROCHE: &str = "delegation.expiration_proche";
+    /// Socle 6, lot P10 : revue des accès (agrégat `Personne`, identifiant = revue ; aucun nom dans la charge).
+    pub const REVUE_ACCES_OUVERTE: &str = "acces.revue_ouverte";
+    pub const REVUE_ACCES_CLOSE: &str = "acces.revue_close";
     /// Socle 5 (R-S23, R-P26) : noms que le socle 6 consomme (alignés, pas ceux de la première
     /// conception `annee.ouverte`, `classe.archivee`…). Aucun consommateur dans le lot P1.
     pub const REFERENTIEL_ANNEE_OUVERTE: &str = "referentiel.annee_ouverte";

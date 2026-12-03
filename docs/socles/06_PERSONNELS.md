@@ -1618,3 +1618,19 @@ Ordre recommandé : **P0** (indépendant, immédiatement utile) → P1 → (P2, 
 5. **Les délégations sont entre comptes** : un délégataire ou un délégant **sans compte** est refusé (422) ; une délégation de mission ne se fait pas pour un agent sans compte.
 6. **Les droits de l'intérim ne suivent pas les droits propres du chef** (rôles libres attribués à lui) : seulement son profil de direction ; limite assumée de l'anti-escalade par le modèle.
 7. **Pas de sous-délégation de signature** ; durée plafonnée à 366 jours comme S2-5 ; début jamais dans le passé.
+
+## 29. État du lot P10 « revue des accès et qualité » (2026-12-03, branche `claude/personnels-p10`, partie d'`ENT`)
+
+**Niveau : implémenté + testé en local ; non validé par Florian ; pas prêt pilote ; aucun écran.** Migration **6432** (`6432_personnels_p10_revue_acces.sql`) ; `MIGRATION_TAG` passe à 6432.
+
+| Besoin | Réalisation | Test (`ent-db/src/tests_personnels_p10.rs`) |
+|---|---|---|
+| **PRS-103** ouvrir une revue | `POST /personnels/revues-acces` : une ligne par accès de personnel non fermé (ni parent ni élève) ; **constats figés à l'ouverture** (`sans_engagement`, `engagement_termine`, `sans_passkey`, `profil_admin`, `inactif_90_jours`, `delegation_ouverte`) ; une seule revue ouverte par établissement (409) | `revue_constats_figes_decisions_et_cloture` |
+| **PRS-103** décider | `POST …/{id}/lignes/{ligne}/decision` : `conserve` ; `ferme` ferme l'accès par la commande du lot P0 (hiérarchie, jamais soi-même, jamais le dernier administrateur, sessions révoquées) ; `corrige` n'est accepté que si le constat a réellement disparu. Une décision s'écrit une fois | idem |
+| **PRS-103** clore | `POST …/{id}/cloture` : refusée tant qu'une ligne n'est pas décidée ; une seule clôture ; revue close figée par des gardes SQL | idem, `revue_cloisonnee_et_garde_sql` |
+| **PRS-100** qualité | `GET /personnels/qualite` : cinq décomptes sans nom (partis avec accès ouvert, sans engagement, sans passkey, engagements limités sans fin, délégations ouvertes depuis plus de 60 jours) | `qualite_des_personnels_sans_nom` |
+| Droit, RLS, journal, événements | action existante `acces.revue` (administrateur, direction), 403 sinon ; 3 tables sous RLS (+3) ; événements `acces.revue_ouverte` et `acces.revue_close` (comptes de lignes seulement, aucun nom) ; journal du socle | `revue_cloisonnee_et_garde_sql` (autre établissement : 404) |
+
+**Décisions par défaut.** (1) Le constat « rôle large » de la conception n'est pas calculé : il suppose un seuil de droits à décider avec le DPO. (2) « Inactif 90 jours » se lit sur la dernière **session ouverte** (pas sur la dernière requête). (3) Les constats sont une table (`ent_revue_acces_constat`), pas un tableau. (4) `corrige` est une déclaration contrôlée, pas une action : la correction se fait ailleurs (engagement, passkey, délégation).
+
+**Reste à faire** : PRS-104 (détection d'accès massifs : suppose le journal de lecture des socles), PRS-106 (qui a consulté ma fiche : même dépendance), tuiles restantes de PRS-100 (invitations non acceptées, services vacants, classes sans professeur principal, créneaux sans service, qualifications expirées, intervenants sans référent), écran `/web/personnels/qualite` et écran de revue (Leptos), accès du secrétariat au tableau de qualité (le droit `acces.revue` est réservé à l'administrateur et à la direction).
