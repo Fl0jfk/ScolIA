@@ -46,3 +46,22 @@ Notifications créées pour les bons professeurs seulement (titulaire, co-enseig
 ## 7. Hypothèses à confirmer [H]
 
 La correspondance de matière se fait sur le libellé (insensible à la casse) tant que l'inclusion ne porte pas de `matiere_id` ; le lien vers les cours réels (EDT, socle 10) reste à faire. Les langues proposées (codes ISO 639) et le catalogue de documents (convocation d'équipe de suivi, notification de décision) sont à valider par la direction.
+
+## 8. Corrections après contre-revue (sous-agent indépendant, lecture seule, 2026-12-03)
+
+Le relecteur a vérifié la conception contre le code : réalisable, trois défauts bloquants corrigés ci-dessous (ces points **remplacent** les passages contraires des §2 à §6).
+
+- **B1 Dédoublonnage.** `ent_notification` est unique sur `(source_event_id, destinataire_user_id, kind)` : deux `kind` distincts, `inclusion_accueil` et `inclusion_accueil_fin`, sinon la notification de fin serait avalée. `source_event_id` = l'identifiant de l'inclusion (accueil) ou un UUID v5 dérivé de `{id}:fin` (fin).
+- **B2 Appariement.** Le libellé réel est dans `ent_matiere.libelle` (`matiere_libelle` est vide quand `matiere_id` est posé) et les services de groupe (`groupe_id`) comptent : jointure sur `ent_matiere`, comparaison insensible à la casse et aux accents, services de la classe **et** des groupes de la classe. La matière libre reste une limite : sans `matiere_id` choisi dans une liste, INC-232 peut tomber à 0 professeur ; l'écran dit « aucun professeur prévenu ».
+- **B3 Services retenus.** `etat = 'ouvert'` seulement (ni `prevu`, ni `clos`, ni `annule`), année de la classe non clôturée ; intervenants par `ent_service_intervenants_a(établissement, service, jour)` ; natures titulaire, co-enseignant, suppléant.
+- **C1** La sortie du dispositif (`inclusion_collectif_sortir_for_actor`, qui clôt les inclusions en masse) prévient aussi (fin), une notification par professeur et par inclusion close.
+- **C2** Déduplication par `user_id` ; agents fusionnés ignorés (`fusionne_dans_agent_id IS NULL`) ; agent sans compte ou sans appartenance à l'établissement ignoré en amont ; le compteur ne compte que les personnes réellement prévenues.
+- **C3** Un suppléant qui arrive après la planification n'est pas prévenu (limite actée ; lecture « mes élèves accueillis » à prévoir).
+- **C4** « Classe active » = classe de l'année scolaire non clôturée (`ent_classe` n'a pas d'état). Les inclusions antérieures à 6431 n'ont pas de classe d'accueil et ne notifient jamais. La colonne est gelée : corriger une erreur = retirer puis recréer (deux avis assumés).
+- **C5 (INC-237, reporté)** Une validation ne peut pas être un `UPDATE` sur une table en ajout seul : le modèle est **validé à la création** (le validateur est l'auteur de la ligne, un autre agent que le rédacteur du brouillon n'est pas modélisé), ou une table de validations séparée sera créée. Langue : `CHECK (langue ~ '^[a-z]{2,3}$')`. Catalogue de documents : `CHECK` SQL. Cette partie **n'est pas codée** dans ce lot : décision à prendre avec la direction avant migration.
+- **C6** La migration 6431 ajoute l'objet de journal nécessaire ; la prévenance est tracée (nombre de professeurs, aucun nom d'élève).
+- **C7** « Aucun professeur trouvé » n'est pas une erreur ; une erreur d'envoi annule l'inclusion (fail-closed, comme le journal). R-232-4 est reformulée ainsi.
+- **Fuite par le libellé.** Le champ libre `matiere` (80 caractères) peut contenir un nom ou un mot de santé : **il n'entre jamais dans le texte de la notification** ; seul le libellé du service d'enseignement trouvé (`ent_matiere.libelle`) et la classe y figurent. Titre neutre : « Nouvel accueil dans votre cours ».
+- **Canaux.** Le `kind` n'est pas dans `canal_externe_neutre` : les envois externes partiraient avec le texte réel. Décision : `canaux_voulus = ["push"]` seulement et ajout des deux `kind` à `canal_externe_neutre` ; aucun e-mail, aucun SMS.
+- **Migration.** 6431 ajoutée à la fin de `migrate.rs` après 6430, `MIGRATION_TAG` à jour, numéro revérifié juste avant le versement.
+- **Périmètre du premier lot codé** : INC-232 seulement (classe d'accueil, prévenance de début et de fin, sortie). INC-237 reste conception.
