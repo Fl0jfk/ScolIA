@@ -90,7 +90,7 @@ async fn in6_campagne_demande_signature_depot_decision_et_port() {
     assert!(af.iter().any(|x| x.session_id == s1 && x.eleve_id == lea && x.motif == "a_signer"));
     assert!(ent.inclusion_sessions_examen_for_actor(etab, dir, "direction").await.unwrap().iter().any(|x| x.id == s1 && x.demandes_vivantes == 1));
     // Aucune demande à signer ne se crée sans mesure, ni ne se décide sans réponse par mesure (gardes SQL).
-    assert!(sqlx::query("UPDATE ent_inc_demande_examen SET statut = 'deposee', depose_le = current_date, depose_par = $2 WHERE id = $1").bind(d.id).bind(dir).execute(pool).await.is_err(), "étape sautée");
+    assert!(sqlx::query("UPDATE ent_inc_demande_examen SET statut = 'deposee', depose_le = ent_aujourdhui(), depose_par = $2 WHERE id = $1").bind(d.id).bind(dir).execute(pool).await.is_err(), "étape sautée");
 
     // Famille (INC-218) : le titulaire du mineur voit et signe ; un autre parent n'a aucun accès ; la gestion ne signe pas.
     let vue = ent.inclusion_mes_demandes_examen_for_actor(etab, par, "parent", lea).await.unwrap();

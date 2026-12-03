@@ -674,6 +674,9 @@ impl PgEnt {
         if !PARTIES_PAI.contains(&partie) {
             return Err(invalide());
         }
+        // F2 (contre-revue S0) : un élève protégé est introuvable pour un tiers avant toute signature (sinon la
+        // signature serait validée puis la relecture refusée).
+        self.exiger_eleve_visible(etab, acteur, role, eleve_id).await?;
         let parsed = Role::parse(role).ok_or(EntDbError::Forbidden)?;
         let nom: String;
         if partie == "famille" {
