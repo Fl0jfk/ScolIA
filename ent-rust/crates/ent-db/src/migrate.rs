@@ -873,6 +873,8 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("732_sortie_appel"),
     // Socle 42 voyages, lot V8a (733, délibération du CA et délai exécutoire, ajout seul ; **fin de tableau**, règle 38). Sous 6429 : `MIGRATION_TAG` inchangé.
     m!("733_sortie_deliberation"),
+    // Socle 42 voyages, lot V9a (734, déclaration Ariane d'un voyage à l'étranger, ajout seul ; **fin de tableau**, règle 38). Sous 6429 : `MIGRATION_TAG` inchangé.
+    m!("734_sortie_ariane"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un

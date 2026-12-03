@@ -1910,6 +1910,10 @@ impl PgEnt {
                         extra.push(ev);
                     }
                 }
+                if s.liste_confirmee_le.is_some() {
+                    // V9a (R-SV10) : la liste déjà confirmée ferait passer la sortie « prête ».
+                    crate::voyages_ariane::exiger_declaration(&mut t, a, &s).await?;
+                }
                 etat = crate::voyages::apres_autorisation(s.liste_confirmee_le.is_some()).into();
                 evenement = "voyages.autorisee";
             }
@@ -1927,6 +1931,8 @@ impl PgEnt {
                 }
                 liste = (Some(Utc::now()), Some(a.user_id));
                 if s.etat == "ouverte" {
+                    // V9a (R-SV10) : à l'étranger, pas de « prête » sans déclaration Ariane.
+                    crate::voyages_ariane::exiger_declaration(&mut t, a, &s).await?;
                     etat = "prete".into();
                 }
                 evenement = "voyages.liste_confirmee";

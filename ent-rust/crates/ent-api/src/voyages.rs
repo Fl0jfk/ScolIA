@@ -71,6 +71,8 @@ pub fn routes() -> Router<AppState> {
         .route("/voyages-indicateurs", get(indicateurs))
         // Lot V3a : appel de départ (prête → en cours) et constat du retour par lots (→ rentrée quand chacun est remis).
         .route("/voyages/{id}/deliberation", get(deliberation).post(deliberation_enregistrer))
+        .route("/voyages/{id}/ariane", get(ariane).post(ariane_declarer))
+        .route("/voyages/{id}/ariane/retrait", post(ariane_retirer))
         .route("/voyages/{id}/appel-depart", post(appel_depart))
         .route("/voyages/{id}/retour", post(retour))
         .route("/voyages/{id}/encadrants", post(encadrant_ajouter))
@@ -557,6 +559,33 @@ async fn deliberation_enregistrer(
 ) -> Res<(StatusCode, Json<ent_db::voyages_deliberation::DeliberationEtat>)> {
     let v = s.ent.voyage_deliberation_enregistrer(&acteur(&session), id, b).await.map_err(map_db)?;
     Ok((StatusCode::CREATED, Json(v)))
+}
+
+async fn ariane(
+    State(s): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+) -> Res<Json<ent_db::voyages_ariane::ArianeEtat>> {
+    Ok(Json(s.ent.voyage_ariane(&acteur(&session), id).await.map_err(map_db)?))
+}
+
+async fn ariane_declarer(
+    State(s): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<ent_db::voyages_ariane::ArianeSaisie>,
+) -> Res<(StatusCode, Json<ent_db::voyages_ariane::ArianeEtat>)> {
+    let v = s.ent.voyage_ariane_declarer(&acteur(&session), id, b).await.map_err(map_db)?;
+    Ok((StatusCode::CREATED, Json(v)))
+}
+
+async fn ariane_retirer(
+    State(s): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<ent_db::voyages_ariane::ArianeRetrait>,
+) -> Res<Json<ent_db::voyages_ariane::ArianeEtat>> {
+    Ok(Json(s.ent.voyage_ariane_retirer(&acteur(&session), id, b).await.map_err(map_db)?))
 }
 
 async fn appel_depart(

@@ -783,3 +783,5 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 **732** `sortie_appel` : appel de départ et constat du retour d une sortie (nombres et auteur, ajout seul), RLS. Fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé.
 
 **733** `sortie_deliberation` : délibération du conseil d administration d une sortie (sens, date, référence, transmission, exécutoire = transmission + 15 jours), ajout seul, RLS. Fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé.
+
+**734** `sortie_ariane` : déclaration Ariane d une sortie à l étranger (date, référence, retrait motivé), ajout seul, RLS. Fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé.
