@@ -228,6 +228,7 @@ pub const TABLES_ELEVE: &[TableEleve] = &[
     r("ent_inc_collectif_eleve", &["id"], "appartenance d'un élève à un dispositif collectif (ULIS, UPE2A, SEGPA) : jamais déplacée automatiquement (R-INC18), le coordonnateur revoit après une fusion"),
     r("ent_inc_dossier", &["id"], "dossier d'inclusion en préparation : jamais fusionné automatiquement (CINC-27, R-INC18), le référent revoit après une fusion"),
     r("ent_inc_invite_eleve", &["id"], "élève désigné à un invité extérieur : jamais déplacé automatiquement (CINC-27, R-INC18), le référent revoit l'invitation après une fusion"),
+    r("ent_inc_retour_eleve", &["id"], "avis de l'élève sur une mesure (aide, gêne) : jamais déplacé automatiquement (R-INC18), le référent revoit après une fusion"),
     r("ent_inc_reunion", &["id"], "réunion d'équipe autour d'un élève : jamais déplacée automatiquement (R-INC18), le référent revoit après une fusion"),
     r("ent_inc_signalement", &["id"], "non-application d'une mesure signalée par la famille ou l'élève : jamais déplacée automatiquement (CINC-27, R-INC18), le référent revoit après une fusion"),
     r("ent_inc_tutorat", &["id"], "tutorat d'un élève (tuteur adulte ou pair) : jamais déplacé automatiquement (R-INC18), le référent revoit après une fusion"),
