@@ -326,14 +326,15 @@ export default function IntranetSidebar({ mobileOpen, onCloseMobile }: Props) {
             </Link>
           ) : null}
 
-          {(quickLinks.length > 0 || isOrgAdmin || showAnnuaireAppel) && (
+          {/* « Qui contacter ? » : annuaire vocal (personnel sauf professeurs). */}
+          {showAnnuaireAppel ? <AnnuaireAppel /> : null}
+
+          {(quickLinks.length > 0 || isOrgAdmin) && (
             <div className="pt-3">
               <div className="mb-1.5 flex items-center justify-between gap-2 px-1">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--dash-mid)]">
                   Raccourcis
                 </p>
-                <span className="flex-1" aria-hidden />
-                {showAnnuaireAppel ? <AnnuaireAppel /> : null}
                 {isOrgAdmin ? (
                   <Link
                     href="/parametres?tab=dashboard-links"

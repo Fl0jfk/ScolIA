@@ -6,7 +6,7 @@ import { useModalDialog } from "@/app/hooks/useModalDialog";
 import type { AnnuaireFiche, AnnuaireNumero } from "@/app/lib/annuaire-appel";
 
 /**
- * « Qui voulez-vous appeler ? » : bouton de la barre de gauche (personnel sauf profs).
+ * « Qui voulez-vous contacter ? » : ligne du menu de gauche (personnel sauf profs).
  * Le micro démarre à l'ouverture ; la voix part au serveur (Voxtral), qui cherche
  * dans l'annuaire interne et relance la question s'il y a plusieurs réponses.
  */
@@ -15,7 +15,7 @@ type Fiche = AnnuaireFiche;
 type Reponse = { transcription: string; resultats: Fiche[]; question: string | null; error?: string };
 type Ligne = { qui: "moi" | "scolia"; texte: string };
 
-const QUESTION_DEPART = "Qui voulez-vous appeler ?";
+const QUESTION_DEPART = "Qui voulez-vous contacter ?";
 const SILENCE_MS = 1300;
 const SANS_VOIX_MS = 7000;
 const MAX_MS = 12000;
@@ -59,18 +59,22 @@ function choisirFormat(): { mimeType: string; fichier: string } | null {
   return options.find((o) => MediaRecorder.isTypeSupported(o.mimeType)) ?? { mimeType: "", fichier: "appel.webm" };
 }
 
-export default function AnnuaireAppel() {
+export default function AnnuaireAppel({ onOpen }: { onOpen?: () => void }) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <button
         type="button"
-        onClick={() => setOpen(true)}
-        title="Qui appeler ? (annuaire téléphonique)"
-        aria-label="Qui appeler ? Annuaire téléphonique"
-        className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--dash-ink)] text-white transition hover:bg-[var(--dash-mid)]"
+        onClick={() => {
+          onOpen?.();
+          setOpen(true);
+        }}
+        title="Trouver le téléphone ou l'e-mail d'un collègue, à la voix ou au clavier"
+        className="flex w-full items-center gap-2.5 rounded-2xl px-3 py-2 text-left text-sm font-semibold text-[var(--dash-ink)] transition hover:bg-white/70"
       >
-        <IconeTete className="h-3.5 w-3.5" />
+        <span aria-hidden>📇</span>
+        <span className="min-w-0 flex-1 truncate">Qui contacter ?</span>
+        <IconeMicro className="h-3.5 w-3.5 shrink-0 text-[var(--dash-mid)]" />
       </button>
       {open && typeof document !== "undefined"
         ? createPortal(<FenetreAppel onClose={() => setOpen(false)} />, document.body)
@@ -181,7 +185,11 @@ function FenetreAppel({ onClose }: { onClose: () => void }) {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch {
       setMicroIndispo(true);
-      setLignes((l) => [...l, { qui: "scolia", texte: "Micro refusé : tapez le nom ci-dessous." }]);
+      setLignes((l) =>
+        l.some((x) => x.texte.startsWith("Micro refusé"))
+          ? l
+          : [...l, { qui: "scolia", texte: "Micro refusé : tapez le nom ci-dessous." }],
+      );
       return;
     }
     if (annuleRef.current) {
@@ -320,7 +328,7 @@ function FenetreAppel({ onClose }: { onClose: () => void }) {
             <IconeTete className="h-4 w-4" />
           </span>
           <h2 id="annuaire-appel-titre" data-modal-title tabIndex={-1} className="flex-1 text-base font-bold text-[var(--dash-ink)] outline-none">
-            Qui appeler ?
+            Qui contacter ?
           </h2>
           <button type="button" onClick={recommencer} className="rounded-full px-2.5 py-1 text-xs font-semibold text-[var(--dash-mid)] hover:bg-black/5">
             Recommencer
@@ -353,8 +361,8 @@ function FenetreAppel({ onClose }: { onClose: () => void }) {
                       <img src={f.photo} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" />
                     ) : null}
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-bold text-[var(--dash-ink)]">{f.nom}</p>
-                      <p className="truncate text-xs text-[var(--dash-mid)]">{f.fonction}</p>
+                      <p className="text-sm font-bold text-[var(--dash-ink)]">{f.nom}</p>
+                      <p className="text-xs text-[var(--dash-mid)]">{f.fonction}</p>
                     </div>
                     {plusieurs ? (
                       <button
@@ -391,7 +399,7 @@ function FenetreAppel({ onClose }: { onClose: () => void }) {
                       <div key={email} className="flex min-w-0 max-w-full items-center gap-1">
                         <a
                           href={`mailto:${email}`}
-                          className="min-w-0 truncate rounded-xl bg-[var(--dash-surface)] px-3 py-1.5 text-sm font-semibold text-[var(--dash-ink)] hover:bg-black/10"
+                          className="min-w-0 break-all rounded-xl bg-[var(--dash-surface)] px-3 py-1.5 text-sm font-semibold text-[var(--dash-ink)] hover:bg-black/10"
                           title="Écrire un e-mail"
                         >
                           ✉️ {email}

@@ -104,7 +104,7 @@ test("rien trouvé", () => {
 
 test("fiche affichée : numéros, e-mail, urgence", () => {
   const f = versFiche(A.find((e) => e.id === "dir-e")!);
-  assert.equal(f.nom, "DURAND Élise");
+  assert.equal(f.nom, "Élise DURAND");
   assert.deepEqual(f.numeros.map((n) => n.type), ["poste", "portable"]);
   assert.equal(versFiche(A.find((e) => e.id === "samu")!).urgence, true);
   assert.deepEqual(versFiche(A.find((e) => e.id === "dir-c")!).emails, ["s.bernard@exemple.fr"]);

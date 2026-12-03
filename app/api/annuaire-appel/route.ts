@@ -15,7 +15,7 @@ import {
 } from "@/app/lib/annuaire-appel";
 
 /**
- * « Qui voulez-vous appeler ? » — personnel sauf professeurs.
+ * « Qui voulez-vous contacter ? » — personnel sauf professeurs.
  * POST JSON { question, parmi? } ou multipart { audio, parmi? } (voix → Voxtral).
  * Réponse : { transcription, resultats, question } ; `question` = relance si plusieurs fiches.
  */
@@ -84,7 +84,7 @@ async function demanderMistral(
         {
           role: "system",
           content:
-            "Tu aides le personnel d'un établissement scolaire à trouver qui appeler dans l'annuaire " +
+            "Tu aides le personnel d'un établissement scolaire à trouver qui contacter (téléphone ou e-mail) dans l'annuaire " +
             "téléphonique interne ci-dessous (une fiche par ligne : id | nom | fonction | mots-clés). " +
             "La demande vient souvent d'une dictée vocale : les noms propres peuvent être mal écrits, " +
             "rapproche-les à l'oreille. Réponds uniquement en JSON : " +
@@ -167,7 +167,7 @@ export async function POST(request: Request) {
 
     if (!question) {
       return NextResponse.json(
-        { transcription: "", resultats: [], question: "Je n'ai rien entendu. Qui voulez-vous appeler ?" },
+        { transcription: "", resultats: [], question: "Je n'ai rien entendu. Qui voulez-vous contacter ?" },
         { headers },
       );
     }

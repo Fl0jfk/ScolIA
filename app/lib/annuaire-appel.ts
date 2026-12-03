@@ -224,7 +224,7 @@ export function annuaireVersLignes(entrees: AnnuaireEntree[]): Array<Record<stri
 }
 
 export function nomAffiche(e: AnnuaireEntree): string {
-  return e.prenom ? `${e.nom.toUpperCase()} ${e.prenom}`.trim() : e.nom;
+  return e.prenom ? `${e.prenom} ${e.nom.toUpperCase()}`.trim() : e.nom;
 }
 
 /** Fiche affichée ; `compte` = compte ScolIA lié (son e-mail s'ajoute, sa photo s'affiche). */
