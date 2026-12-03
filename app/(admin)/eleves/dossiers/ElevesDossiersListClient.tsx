@@ -660,7 +660,11 @@ export default function ElevesDossiersListClient() {
                   <p className="text-sm font-bold text-sky-900">
                     Parent / responsable {index + 1}
                     {index === 0 ? (
-                      <span className="ml-2 font-normal text-slate-500">(e-mail requis)</span>
+                      <span className="ml-2 font-normal text-slate-500">
+                        {createForm.foyerId
+                          ? "(repris du foyer)"
+                          : "(e-mail, prénom, nom et téléphone requis)"}
+                      </span>
                     ) : null}
                   </p>
                   {index > 0 && createForm.parents.length > 1 ? (
@@ -690,24 +694,28 @@ export default function ElevesDossiersListClient() {
                     <span className="font-semibold text-slate-800">Prénom</span>
                     <input
                       className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2"
+                      required={!createForm.foyerId && (index === 0 || parent.email.trim() !== "")}
                       value={parent.firstName}
                       onChange={(e) => updateParentSlot(index, { firstName: e.target.value })}
-                      placeholder="Optionnel"
+                      placeholder={index === 0 || parent.email.trim() ? "requis" : "si connu"}
                     />
                   </label>
                   <label className="block text-sm">
                     <span className="font-semibold text-slate-800">Nom</span>
                     <input
                       className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2"
+                      required={!createForm.foyerId && (index === 0 || parent.email.trim() !== "")}
                       value={parent.lastName}
                       onChange={(e) => updateParentSlot(index, { lastName: e.target.value })}
-                      placeholder="Si différent de l’élève"
+                      placeholder={index === 0 || parent.email.trim() ? "requis" : "si connu"}
                     />
                   </label>
                   <label className="block text-sm">
                     <span className="font-semibold text-slate-800">Téléphone</span>
                     <input
                       type="tel"
+                      required={!createForm.foyerId && index === 0}
+                      placeholder={index === 0 ? "requis" : "si connu"}
                       className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2"
                       value={parent.phone}
                       onChange={(e) => updateParentSlot(index, { phone: e.target.value })}
