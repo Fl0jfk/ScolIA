@@ -15,6 +15,10 @@ enum class Module(val titre: String) {
     EDT("Emploi du temps"),
     MESSAGERIE("Messages"),
     SIGNALER("Signaler un incident"),
+    /** Inclusion (IN10a) : élèves accompagnés par l'AESH connecté. */
+    AESH("Mes élèves"),
+    /** Inclusion (IN10a) : aménagements de l'élève, ou de l'enfant pour une famille. */
+    MES_AMENAGEMENTS("Mes aménagements"),
     PROFIL("Mon compte"),
 }
 
@@ -62,8 +66,8 @@ object Capacites {
         val m = linkedSetOf(Module.ACCUEIL)
         var enseigne = false
         when (profil) {
-            Profil.ELEVE -> m += listOf(Module.EDT, Module.AGENDA, Module.NOTES, Module.MESSAGERIE)
-            Profil.FAMILLE -> m += listOf(Module.ABSENCES, Module.NOTES, Module.AGENDA, Module.MESSAGERIE, Module.EDT)
+            Profil.ELEVE -> m += listOf(Module.EDT, Module.AGENDA, Module.NOTES, Module.MESSAGERIE, Module.MES_AMENAGEMENTS)
+            Profil.FAMILLE -> m += listOf(Module.ABSENCES, Module.NOTES, Module.AGENDA, Module.MESSAGERIE, Module.EDT, Module.MES_AMENAGEMENTS)
             Profil.PERSONNEL -> {
                 fun a(action: String, portee: (String) -> Boolean = { true }) =
                     droits.any { it.action == action && portee(it.portee) }
@@ -84,6 +88,9 @@ object Capacites {
                 // Registre des violations (socle 27) : tout personnel déclare en trente secondes ; le registre reste
                 // sur le web. Élèves et familles passent par le guichet des droits.
                 if (a("violations.declarer")) m += Module.SIGNALER
+                // Inclusion (IN10a) : aucun droit n'est émis pour l'AESH (le serveur juge sur l'affectation en cours) ;
+                // « Mes élèves » est proposé au personnel qui n'a ni appel, ni vie scolaire, ni saisie de notes.
+                if (Module.APPEL !in m && Module.VIE_SCOLAIRE !in m && !a("notes.saisir")) m += Module.AESH
             }
         }
         m += Module.PROFIL

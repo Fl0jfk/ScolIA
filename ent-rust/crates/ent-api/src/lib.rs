@@ -11,6 +11,9 @@ pub mod flux_limite;
 mod dossier;
 mod personnels;
 mod personnels_delegations;
+mod personnels_depart;
+mod personnels_repartition;
+mod personnels_revue;
 mod personnels_equipes;
 mod personnels_missions;
 mod absences_personnels;
@@ -141,6 +144,8 @@ mod inclusion_in6;
 mod inclusion_in7a;
 mod inclusion_in7b;
 mod inclusion_in8a;
+mod inclusion_in8d;
+mod inclusion_in9;
 pub mod tenant;
 mod ui;
 

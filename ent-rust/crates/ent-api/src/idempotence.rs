@@ -180,6 +180,8 @@ fn reponse_sensible(chemin: &str) -> bool {
         "/paiement",
         "/iban",
         "/fin/",
+        // Socle 35 (IN10a) : mesures d'aménagement et notes d'accompagnement = santé indirecte.
+        "/inclusion/",
     ]
     .iter()
     .any(|m| p.contains(m))
@@ -493,6 +495,8 @@ mod tests_pilote {
             "/finances/factures/1",
             "/documents/1/lien",
             "/familles/1/iban?x=1",
+            "/inclusion/mesures/lecture",
+            "/inclusion/accompagnements/1/notes",
         ] {
             assert!(reponse_sensible(p), "{p}");
         }

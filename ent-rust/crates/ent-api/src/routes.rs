@@ -922,6 +922,8 @@ pub fn router() -> Router<AppState> {
     let r = r.merge(crate::inclusion_in7a::routes());
     let r = r.merge(crate::inclusion_in7b::routes());
     let r = r.merge(crate::inclusion_in8a::routes());
+    let r = r.merge(crate::inclusion_in8d::routes());
+    let r = r.merge(crate::inclusion_in9::routes());
     let r = r.merge(crate::inclusion_in11a::routes());
     let r = r.merge(crate::inclusion_in11b::routes());
     // Personnels : agents, engagements, fonctions, annuaire (socle 6, lot P1 : `personnels.rs`).
@@ -944,6 +946,12 @@ pub fn router() -> Router<AppState> {
     let r = r.merge(crate::personnels_equipes::routes());
     // Délégations par objet, intérim, pouvoirs de signature (socle 6, lot P6 : `personnels_delegations.rs`).
     let r = r.merge(crate::personnels_delegations::routes());
+    // Revue des accès du personnel et tableau de qualité (socle 6, lot P10 : `personnels_revue.rs`).
+    let r = r.merge(crate::personnels_revue::routes());
+    // Départ guidé d'un agent (socle 6, lot P7 : `personnels_depart.rs`).
+    let r = r.merge(crate::personnels_depart::routes());
+    // Préparation de la répartition de N+1 (socle 6, lot P8 : `personnels_repartition.rs`).
+    let r = r.merge(crate::personnels_repartition::routes());
     // Stages (socle 39, lot ST1 (a) : `stages.rs`).
     let r = r.merge(crate::stages::routes());
     // Socle 7, lot D3 : vérification publique des documents (routes SANS session, liste fermée de la matrice).

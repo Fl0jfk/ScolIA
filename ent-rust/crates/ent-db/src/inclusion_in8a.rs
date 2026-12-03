@@ -46,6 +46,98 @@ const PERIODE_MAX: usize = 40;
 const TEXTE_MAX: usize = 4000;
 const INCLUSIONS_MAX: i64 = 20;
 const MEMBRES_MAX: i64 = 400;
+/// Genres de notification de la prévenance (INC-232) ; deux, car la clé d'unicité de `ent_notification` est (événement, personne, genre).
+const KIND_ACCUEIL: &str = "inclusion_accueil";
+const KIND_ACCUEIL_FIN: &str = "inclusion_accueil_fin";
+
+/// Minuscule et accents repliés : « Mathématiques » et « mathematiques » désignent la même matière.
+fn plier(s: &str) -> String {
+    crate::copilote::normaliser(s.trim())
+}
+
+/// Les utilisateurs à prévenir pour un cours : intervenants (titulaire, co-enseignant, suppléant) à `jour` des services
+/// ouverts de la classe et de ses groupes, dont la matière du référentiel porte ce libellé. Dédoublonné par compte ;
+/// agents fusionnés, sans compte ou sans appartenance à l'établissement ignorés. Retourne aussi le libellé du service.
+async fn professeurs_du_cours(conn: &mut PgConnection, etab: Uuid, classe: Uuid, matiere: &str, jour: NaiveDate) -> Result<(Vec<Uuid>, Option<String>), EntDbError> {
+    let l: Vec<(Uuid, String)> = sqlx::query_as(
+        "SELECT DISTINCT pe.user_id, m.libelle
+           FROM ent_service_enseignement s
+           JOIN ent_matiere m ON m.id = s.matiere_id AND m.etablissement_id = s.etablissement_id
+           JOIN ent_annee_scolaire y ON y.id = s.annee_id AND y.etablissement_id = s.etablissement_id AND y.cloturee_le IS NULL
+          CROSS JOIN LATERAL ent_service_intervenants_a(s.etablissement_id, s.id, $3) iv
+           JOIN ent_agent ag ON ag.etablissement_id = s.etablissement_id AND ag.id = iv.agent_id AND ag.fusionne_dans_agent_id IS NULL
+           JOIN ent_personne pe ON pe.etablissement_id = ag.etablissement_id AND pe.id = ag.personne_id AND pe.user_id IS NOT NULL
+           JOIN ent_membership mb ON mb.etablissement_id = s.etablissement_id AND mb.user_id = pe.user_id
+          WHERE s.etablissement_id = $1 AND s.etat = 'ouvert'
+            AND iv.nature IN ('titulaire', 'co_enseignant', 'suppleant')
+            AND (s.classe_id = $2 OR s.groupe_id IN (SELECT g.id FROM ent_groupe g WHERE g.etablissement_id = $1 AND g.classe_id = $2))
+          ORDER BY pe.user_id")
+        .bind(etab).bind(classe).bind(jour).fetch_all(&mut *conn).await.map_err(db)?;
+    let voulu = plier(matiere);
+    let mut users: Vec<Uuid> = Vec::new();
+    let mut libelle = None;
+    for (u, lib) in l {
+        if plier(&lib) == voulu {
+            if !users.contains(&u) {
+                users.push(u);
+            }
+            libelle.get_or_insert(lib);
+        }
+    }
+    Ok((users, libelle))
+}
+
+/// Prévient les professeurs d'un cours (INC-232). Le texte ne contient **ni nom d'élève, ni nature de dispositif, ni la
+/// matière saisie librement** (elle peut dire une difficulté) : seuls le libellé du référentiel et la classe y figurent.
+/// Canal push seulement ; une erreur d'envoi fait échouer l'opération (fail-closed). Retourne le nombre de personnes prévenues.
+async fn prevenir_professeurs(conn: &mut PgConnection, etab: Uuid, inclusion: Uuid, classe: Uuid, libelle_classe: &str, matiere: &str, jour: NaiveDate, kind: &'static str) -> Result<usize, EntDbError> {
+    let (users, libelle) = professeurs_du_cours(&mut *conn, etab, classe, matiere, jour).await?;
+    let Some(libelle) = libelle else { return Ok(0) };
+    let (titre, corps) = if kind == KIND_ACCUEIL {
+        ("Nouvel accueil dans votre cours".to_string(),
+         format!("Un élève est accueilli dans votre cours de {libelle} ({libelle_classe}). Consultez ses aménagements dans ScolIA."))
+    } else {
+        ("Fin d'un accueil dans votre cours".to_string(),
+         format!("L'accueil d'un élève dans votre cours de {libelle} ({libelle_classe}) prend fin."))
+    };
+    let fin = if kind == KIND_ACCUEIL { "debut" } else { "fin" };
+    let mut n = 0;
+    for u in users {
+        crate::notifications::notifier_personne(&mut *conn, crate::notifications::EnvoiAPlanifier {
+            etablissement_id: etab,
+            user_id: u,
+            kind,
+            titre: &titre,
+            corps: &corps,
+            eleve_id: None,
+            notification_id: None,
+            source_type: "systeme",
+            source_id: inclusion,
+            cle_dedup: format!("inc8:{inclusion}:{fin}"),
+            droit_requis: None,
+            regroupable: false,
+            canaux_voulus: &["push"],
+        }, inclusion, chrono::Utc::now()).await?;
+        n += 1;
+    }
+    Ok(n)
+}
+
+/// Prévient de la fin des inclusions données (retrait ou sortie du dispositif) ; sans effet pour celles sans classe d'accueil.
+async fn prevenir_fin(conn: &mut PgConnection, etab: Uuid, inclusions: &[Uuid], jour: NaiveDate) -> Result<(), EntDbError> {
+    if inclusions.is_empty() {
+        return Ok(());
+    }
+    let l: Vec<(Uuid, Uuid, String, String)> = sqlx::query_as(
+        "SELECT i.id, i.classe_accueil_id, c.libelle, i.matiere FROM ent_inc_inclusion i
+           JOIN ent_classe c ON c.etablissement_id = i.etablissement_id AND c.id = i.classe_accueil_id
+          WHERE i.etablissement_id = $1 AND i.id = ANY($2) AND i.classe_accueil_id IS NOT NULL")
+        .bind(etab).bind(inclusions).fetch_all(&mut *conn).await.map_err(db)?;
+    for (id, classe, lib_classe, matiere) in l {
+        prevenir_professeurs(&mut *conn, etab, id, classe, &lib_classe, &matiere, jour, KIND_ACCUEIL_FIN).await?;
+    }
+    Ok(())
+}
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct NouveauCollectif {
@@ -96,6 +188,16 @@ pub struct MembreVue {
 #[derive(Debug, Clone, Deserialize)]
 pub struct NouvelleInclusion {
     pub matiere: String,
+    /// Classe d'accueil (INC-232) : si elle est donnée, les professeurs du cours sont prévenus. Figée à la création.
+    #[serde(default)]
+    pub classe_accueil_id: Option<Uuid>,
+}
+
+/// Résultat d'une planification : l'inclusion et le nombre de professeurs réellement prévenus (0 = personne trouvé).
+#[derive(Debug, Clone, Serialize)]
+pub struct InclusionPlanifiee {
+    pub id: Uuid,
+    pub professeurs_prevenus: usize,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -132,6 +234,20 @@ pub struct PositionnementVue {
     pub langue_scolarisation: String,
     pub competence: String,
     pub niveau: String,
+}
+
+/// Élève d'UPE2A dont la durée d'accueil arrive à échéance (INC-236, lot IN8b).
+#[derive(Debug, Clone, Serialize)]
+pub struct EcheanceUpe2a {
+    pub membre_id: Uuid,
+    pub eleve_id: Uuid,
+    pub nom: String,
+    pub prenom: String,
+    pub du: NaiveDate,
+    /// Date d'entrée + 12 mois : durée d'accueil usuelle en UPE2A, renouvelable [H] (à confirmer sur le texte officiel).
+    pub echeance: NaiveDate,
+    /// Négatif quand l'échéance est dépassée.
+    pub jours_restants: i64,
 }
 
 /// Inclusion d'un élève vue des personnels qui lisent ses aménagements (professeurs d'accueil).
@@ -335,8 +451,11 @@ impl PgEnt {
             Some(t) => Some(self.infirmerie_repo().champs().sceller(T_MEMBRE, "bilan", membre, t)?),
             None => None,
         };
-        sqlx::query("UPDATE ent_inc_inclusion SET au = GREATEST($3::date, du) WHERE etablissement_id = $1 AND membre_id = $2 AND au IS NULL")
-            .bind(etab).bind(membre).bind(jour).execute(&mut *tx).await.map_err(db)?;
+        let closes: Vec<(Uuid,)> = sqlx::query_as(
+            "UPDATE ent_inc_inclusion SET au = GREATEST($3::date, du) WHERE etablissement_id = $1 AND membre_id = $2 AND au IS NULL RETURNING id")
+            .bind(etab).bind(membre).bind(jour).fetch_all(&mut *tx).await.map_err(db)?;
+        let closes: Vec<Uuid> = closes.into_iter().map(|c| c.0).collect();
+        prevenir_fin(&mut tx, etab, &closes, jour).await?;
         let n = sqlx::query("UPDATE ent_inc_collectif_eleve SET au = GREATEST($3::date, du), bilan = $4 WHERE etablissement_id = $1 AND id = $2 AND au IS NULL")
             .bind(etab).bind(membre).bind(jour).bind(scelle).execute(&mut *tx).await.map_err(db)?.rows_affected();
         if n == 0 {
@@ -371,8 +490,52 @@ impl PgEnt {
         Ok(v)
     }
 
+    /// Alerte à l'échéance de la durée d'accueil en UPE2A (INC-236, lot IN8b) : les élèves encore dans un dispositif
+    /// UPE2A dont l'entrée remonte à 12 mois moins `jours` jours ou plus (échéances dépassées comprises). La gestion voit
+    /// tous les dispositifs, le coordonnateur les siens ; les élèves que l'acteur ne voit pas (socle 2) sont omis.
+    pub async fn inclusion_upe2a_echeances_for_actor(&self, etab: Uuid, acteur: Uuid, role: &str, jours: i64) -> Result<Vec<EcheanceUpe2a>, EntDbError> {
+        if !Role::parse(role).is_some_and(|r| r.is_staff()) {
+            return Err(EntDbError::Forbidden);
+        }
+        if !(0..=366).contains(&jours) {
+            return Err(refus(RefusMetier::Invalide, "Le délai d'alerte est de 0 à 366 jours."));
+        }
+        let profil = self.profil_champs(etab, acteur, role).await?;
+        let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
+        let gestion = match self.in1_gestionnaire(&mut tx, etab, acteur, role).await {
+            Ok(_) => true,
+            Err(EntDbError::Forbidden) => false,
+            Err(e) => return Err(e),
+        };
+        let jour = jour_etab(&mut tx, etab).await?;
+        let l: Vec<(Uuid, Uuid, String, String, NaiveDate, NaiveDate)> = sqlx::query_as(
+            "SELECT m.id, m.eleve_id, e.nom, e.prenom, m.du, (m.du + interval '12 months')::date AS echeance
+               FROM ent_inc_collectif_eleve m
+               JOIN ent_inc_collectif c ON c.etablissement_id = m.etablissement_id AND c.id = m.collectif_id
+               JOIN ent_eleve e ON e.etablissement_id = m.etablissement_id AND e.id = m.eleve_id
+              WHERE m.etablissement_id = $1 AND c.nature = 'upe2a' AND m.au IS NULL
+                AND (m.du + interval '12 months')::date <= $2::date + $3::int
+                AND ($4 OR EXISTS (SELECT 1 FROM ent_agent a JOIN ent_personne p ON p.etablissement_id = a.etablissement_id AND p.id = a.personne_id
+                                    WHERE a.etablissement_id = c.etablissement_id AND a.id = c.coordonnateur_agent_id
+                                      AND a.fusionne_dans_agent_id IS NULL AND p.user_id = $5))
+              ORDER BY echeance, e.nom, e.prenom LIMIT $6")
+            .bind(etab).bind(jour).bind(jours as i32).bind(gestion).bind(acteur).bind(MEMBRES_MAX)
+            .fetch_all(&mut *tx).await.map_err(db)?;
+        let ids: Vec<Uuid> = l.iter().map(|r| r.1).collect();
+        let caches = self.proteges_caches_conn(&mut tx, etab, role, &profil, &ids).await?;
+        inc_tracer(&mut tx, etab, acteur, role, None, "collectif", "lister").await?;
+        tx.commit().await.map_err(db)?;
+        Ok(l.into_iter().filter(|r| !caches.contains(&r.1)).map(|(membre_id, eleve_id, nom, prenom, du, echeance)| EcheanceUpe2a {
+            membre_id, eleve_id, nom, prenom, du, echeance, jours_restants: (echeance - jour).num_days() }).collect())
+    }
+
     /// Planifie l'inclusion de l'élève dans une matière (INC-235).
     pub async fn inclusion_inclusion_planifier_for_actor(&self, etab: Uuid, acteur: Uuid, role: &str, membre: Uuid, n: NouvelleInclusion) -> Result<Uuid, EntDbError> {
+        self.inclusion_inclusion_planifier_prevenir_for_actor(etab, acteur, role, membre, n).await.map(|p| p.id)
+    }
+
+    /// Comme [`Self::inclusion_inclusion_planifier_for_actor`], avec la prévenance des professeurs d'accueil (INC-232).
+    pub async fn inclusion_inclusion_planifier_prevenir_for_actor(&self, etab: Uuid, acteur: Uuid, role: &str, membre: Uuid, n: NouvelleInclusion) -> Result<InclusionPlanifiee, EntDbError> {
         let matiere = n.matiere.trim().to_string();
         if matiere.is_empty() || matiere.chars().count() > MATIERE_MAX {
             return Err(refus(RefusMetier::Invalide, "La matière tient en 80 caractères au plus."));
@@ -383,6 +546,19 @@ impl PgEnt {
             return Err(refus(RefusMetier::Conflit, "Cet élève a quitté le dispositif."));
         }
         eleve_actif(&mut tx, etab, eleve).await?;
+        let classe = match n.classe_accueil_id {
+            None => None,
+            Some(c) => {
+                let ok: Option<(String,)> = sqlx::query_as(
+                    "SELECT c.libelle FROM ent_classe c JOIN ent_annee_scolaire y ON y.id = c.annee_id AND y.etablissement_id = c.etablissement_id
+                      WHERE c.etablissement_id = $1 AND c.id = $2 AND y.cloturee_le IS NULL")
+                    .bind(etab).bind(c).fetch_optional(&mut *tx).await.map_err(db)?;
+                match ok {
+                    Some((l,)) => Some((c, l)),
+                    None => return Err(refus(RefusMetier::Invalide, "Classe d'accueil inconnue ou d'une année clôturée.")),
+                }
+            }
+        };
         let nb: i64 = sqlx::query_scalar("SELECT count(*) FROM ent_inc_inclusion WHERE etablissement_id = $1 AND membre_id = $2 AND au IS NULL")
             .bind(etab).bind(membre).fetch_one(&mut *tx).await.map_err(db)?;
         if nb >= INCLUSIONS_MAX {
@@ -390,8 +566,8 @@ impl PgEnt {
         }
         let jour = jour_etab(&mut tx, etab).await?;
         let iid = Uuid::new_v4();
-        let ins = sqlx::query("INSERT INTO ent_inc_inclusion (id, etablissement_id, membre_id, matiere, du, cree_par) VALUES ($1, $2, $3, $4, $5, $6)")
-            .bind(iid).bind(etab).bind(membre).bind(&matiere).bind(jour).bind(acteur).execute(&mut *tx).await;
+        let ins = sqlx::query("INSERT INTO ent_inc_inclusion (id, etablissement_id, membre_id, matiere, du, cree_par, classe_accueil_id) VALUES ($1, $2, $3, $4, $5, $6, $7)")
+            .bind(iid).bind(etab).bind(membre).bind(&matiere).bind(jour).bind(acteur).bind(classe.as_ref().map(|c| c.0)).execute(&mut *tx).await;
         if let Err(sqlx::Error::Database(e)) = &ins {
             if e.is_unique_violation() {
                 return Err(refus(RefusMetier::Conflit, "Cet élève est déjà inclus dans cette matière."));
@@ -400,8 +576,12 @@ impl PgEnt {
         ins.map_err(db)?;
         inc_tracer(&mut tx, etab, acteur, role, Some(eleve), "collectif", "modifier").await?;
         evenement(&mut tx, etab, types::INCLUSION_PLANIFIEE, iid, Some(eleve), acteur).await?;
+        let mut prevenus = 0;
+        if let Some((cid, libelle_classe)) = &classe {
+            prevenus = prevenir_professeurs(&mut tx, etab, iid, *cid, libelle_classe, &matiere, jour, KIND_ACCUEIL).await?;
+        }
         tx.commit().await.map_err(db)?;
-        Ok(iid)
+        Ok(InclusionPlanifiee { id: iid, professeurs_prevenus: prevenus })
     }
 
     /// Met fin à une inclusion, une fois.
@@ -418,6 +598,7 @@ impl PgEnt {
         if n == 0 {
             return Err(refus(RefusMetier::Conflit, "Cette inclusion est déjà terminée."));
         }
+        prevenir_fin(&mut tx, etab, &[id], jour).await?;
         inc_tracer(&mut tx, etab, acteur, role, Some(eleve), "collectif", "modifier").await?;
         tx.commit().await.map_err(db)?;
         Ok(())

@@ -79,6 +79,8 @@ fun EcranModule(module: Module, modele: AppModele, c: EtatConnexion.Connecte, ou
         Module.EDT -> EcranEdt(modele, c)
         Module.MESSAGERIE -> EcranMessagerie(modele)
         Module.SIGNALER -> EcranSignaler(modele)
+        Module.AESH -> EcranMesAccompagnes(modele)
+        Module.MES_AMENAGEMENTS -> EcranMesAmenagements(modele, c)
         Module.PROFIL -> EcranProfil(modele, c)
     }
 }
@@ -182,6 +184,7 @@ private fun EcranAppel(modele: AppModele) {
         items(a.lignes, key = { it.eleveId }) { l ->
             Column(Modifier.padding(vertical = 6.dp)) {
                 Text(l.eleveLabel ?: "Élève", style = MaterialTheme.typography.bodyLarge)
+                BoutonAmenagements(modele, l.eleveId, l.eleveLabel ?: "l'élève")
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                     EtatAppel.entries.forEachIndexed { i, e ->
                         SegmentedButton(
@@ -238,7 +241,7 @@ private fun EcranVieScolaire(modele: AppModele) {
 // ---------- Famille : enfants, absences ----------
 
 @Composable
-private fun AvecEnfants(modele: AppModele, contenu: @Composable (EnfantFamille) -> Unit) {
+internal fun AvecEnfants(modele: AppModele, contenu: @Composable (EnfantFamille) -> Unit) {
     var choisi by rememberSaveable { mutableStateOf<String?>(null) }
     Chargeur("enfants", modele::sessionPerdue, { modele.lecteur!!.lire(Chemins.ENFANTS, Chemins.listeEnfants) }) { enfants, _ ->
         if (enfants.isEmpty()) {

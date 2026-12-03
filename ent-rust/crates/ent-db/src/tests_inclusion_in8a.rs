@@ -102,7 +102,7 @@ async fn in8a_collectifs_appartenances_inclusions_bilans_et_positionnement() {
     assert!(interdit(ent.inclusion_collectif_membres_for_actor(etab, par, "parent", ulis).await));
 
     // Inclusions par matière.
-    let incl = |m: &str| NouvelleInclusion { matiere: m.into() };
+    let incl = |m: &str| NouvelleInclusion { matiere: m.into(), classe_accueil_id: None };
     assert!(interdit(ent.inclusion_inclusion_planifier_for_actor(etab, par, "parent", m1, incl("Mathématiques")).await));
     assert!(introuvable(ent.inclusion_inclusion_planifier_for_actor(etab, compta, "compta", m1, incl("Mathématiques")).await));
     assert!(introuvable(ent.inclusion_inclusion_planifier_for_actor(etab, pp, "prof", m1, incl("Mathématiques")).await));
@@ -219,4 +219,118 @@ async fn in8a_collectifs_appartenances_inclusions_bilans_et_positionnement() {
     let tr: i64 = sqlx::query_scalar("SELECT count(*) FROM ent_inc_acces WHERE etablissement_id = $1 AND objet = 'collectif' AND acteur_user_id = $2")
         .bind(etab).bind(cpe).fetch_one(pool).await.unwrap();
     assert!(tr > 0);
+}
+
+/// Lot IN8b (INC-236) : alerte à l'échéance de la durée d'accueil en UPE2A.
+#[tokio::test]
+async fn in8b_echeances_upe2a_droits_et_fenetre() {
+    let Some((ent, cast)) = labo().await else { return eprintln!("skip: ENT_DATABASE_URL") };
+    let etab = cast.etablissement_id;
+    let (dir, cpe, compta, par) = (cast.direction.user_id, cast.cpe.user_id, cast.compta.user_id, cast.parent_lea.user_id);
+    let sel = Uuid::new_v4().simple().to_string();
+    let e1 = eleve_fictif(&ent, etab, "Echeance8b").await;
+    let agent_cpe = agent_de(&ent, etab, Some(cpe), "Coordonnateur8b").await;
+    let upe = ent.inclusion_collectif_creer_for_actor(etab, dir, "direction", collectif("upe2a", &format!("E-{sel}"), Some(agent_cpe))).await.unwrap();
+    let ulis = ent.inclusion_collectif_creer_for_actor(etab, dir, "direction", collectif("ulis", &format!("EU-{sel}"), None)).await.unwrap();
+    let e2 = eleve_fictif(&ent, etab, "Ulis8b").await;
+    let m1 = ent.inclusion_collectif_entrer_for_actor(etab, dir, "direction", upe, EntreeCollectif { eleve_id: e1 }).await.unwrap();
+    ent.inclusion_collectif_entrer_for_actor(etab, dir, "direction", ulis, EntreeCollectif { eleve_id: e2 }).await.unwrap();
+
+    // Droits : rôle non personnel « interdit » ; délai borné.
+    assert!(interdit(ent.inclusion_upe2a_echeances_for_actor(etab, par, "parent", 60).await));
+    assert!(refus(ent.inclusion_upe2a_echeances_for_actor(etab, dir, "direction", 367).await));
+    assert!(refus(ent.inclusion_upe2a_echeances_for_actor(etab, dir, "direction", -1).await));
+    // Entré aujourd'hui : l'échéance est à 12 mois, hors d'une fenêtre de 60 jours ; dans une fenêtre d'un an.
+    let proches = ent.inclusion_upe2a_echeances_for_actor(etab, dir, "direction", 60).await.unwrap();
+    assert!(proches.iter().all(|x| x.eleve_id != e1));
+    let tous = ent.inclusion_upe2a_echeances_for_actor(etab, dir, "direction", 366).await.unwrap();
+    let v = tous.iter().find(|x| x.eleve_id == e1).expect("élève d'UPE2A dans la fenêtre d'un an");
+    assert_eq!(v.membre_id, m1);
+    assert!(v.jours_restants >= 365 && v.jours_restants <= 366, "{}", v.jours_restants);
+    assert!(tous.iter().all(|x| x.eleve_id != e2), "un élève d'ULIS n'est pas concerné");
+    // Le coordonnateur voit son dispositif ; un personnel sans dispositif ne voit rien.
+    assert!(ent.inclusion_upe2a_echeances_for_actor(etab, cpe, "cpe", 366).await.unwrap().iter().any(|x| x.eleve_id == e1));
+    let _ = compta;
+    assert!(ent.inclusion_upe2a_echeances_for_actor(etab, cast.profs[0].user_id, "prof", 366).await.unwrap().is_empty());
+    // Une entrée ancienne (date reculée sous le verrou de la garde) serait en retard : couvert par la fenêtre négative.
+}
+
+async fn nb_avis(ent: &PgEnt, etab: Uuid, kind: &str, user: Uuid) -> i64 {
+    sqlx::query_scalar("SELECT count(*) FROM ent_notification WHERE etablissement_id = $1 AND kind = $2 AND destinataire_user_id = $3")
+        .bind(etab).bind(kind).bind(user).fetch_one(ent.pool_verif()).await.unwrap()
+}
+
+#[tokio::test]
+async fn in8b_inc232_les_professeurs_du_cours_sont_prevenus() {
+    let Some((ent, cast)) = labo().await else { return eprintln!("skip: ENT_DATABASE_URL") };
+    if cast.profs.len() < 2 {
+        return eprintln!("skip: deux professeurs requis");
+    }
+    let etab = cast.etablissement_id;
+    let (dir, par) = (cast.direction.user_id, cast.parent_lea.user_id);
+    let (prof_maths, prof_autre) = (cast.profs[0].user_id, cast.profs[1].user_id);
+    let pool = ent.pool_verif();
+    let sel = Uuid::new_v4().simple().to_string();
+    agent_de(&ent, etab, Some(prof_maths), "ProfMaths8b").await;
+    agent_de(&ent, etab, Some(prof_autre), "ProfAutre8b").await;
+    let jour = ent.aujourdhui_etablissement(etab).await.unwrap();
+
+    // Une année ouverte, deux classes, deux matières du référentiel, trois services ouverts.
+    let (annee, classe, autre_classe, maths, francais) = (Uuid::new_v4(), Uuid::new_v4(), Uuid::new_v4(), Uuid::new_v4(), Uuid::new_v4());
+    sqlx::query("INSERT INTO ent_annee_scolaire (id, etablissement_id, libelle, date_debut, date_fin, courante) VALUES ($1, $2, $3, $4, $5, false)")
+        .bind(annee).bind(etab).bind(format!("8b-{annee}")).bind(jour - Duration::days(30)).bind(jour + Duration::days(300)).execute(pool).await.unwrap();
+    for (c, code) in [(classe, "A"), (autre_classe, "B")] {
+        sqlx::query("INSERT INTO ent_classe (id, etablissement_id, annee_id, code, libelle) VALUES ($1, $2, $3, $4, $5)")
+            .bind(c).bind(etab).bind(annee).bind(format!("8b{code}-{sel}")).bind(format!("4e{code}")).execute(pool).await.unwrap();
+    }
+    for (m, code, lib) in [(maths, "MA", "Mathématiques"), (francais, "FR", "Français")] {
+        sqlx::query("INSERT INTO ent_matiere (id, etablissement_id, code, libelle) VALUES ($1, $2, $3, $4)")
+            .bind(m).bind(etab).bind(format!("{code}-{sel}")).bind(lib).execute(pool).await.unwrap();
+    }
+    for (u, c, m) in [(prof_maths, classe, maths), (prof_autre, classe, francais), (prof_autre, autre_classe, maths)] {
+        sqlx::query("INSERT INTO ent_service_enseignement (id, etablissement_id, annee_id, prof_user_id, matiere_id, classe_id) VALUES ($1, $2, $3, $4, $5, $6)")
+            .bind(Uuid::new_v4()).bind(etab).bind(annee).bind(u).bind(m).bind(c).execute(pool).await.unwrap();
+    }
+
+    let eleve = eleve_fictif(&ent, etab, "Accueilli8b").await;
+    let ulis = ent.inclusion_collectif_creer_for_actor(etab, dir, "direction", collectif("ulis", &format!("A8b-{sel}"), None)).await.unwrap();
+    let membre = ent.inclusion_collectif_entrer_for_actor(etab, dir, "direction", ulis, EntreeCollectif { eleve_id: eleve }).await.unwrap();
+    let avec = |m: &str, c: Option<Uuid>| NouvelleInclusion { matiere: m.into(), classe_accueil_id: c };
+
+    // Classe inconnue : refus net, rien n'est créé.
+    assert!(refus(ent.inclusion_inclusion_planifier_prevenir_for_actor(etab, dir, "direction", membre, avec("Mathématiques", Some(Uuid::new_v4()))).await));
+    assert!(interdit(ent.inclusion_inclusion_planifier_prevenir_for_actor(etab, par, "parent", membre, avec("Mathématiques", Some(classe))).await));
+
+    // Matière saisie sans accent et en minuscules : le professeur de mathématiques de la classe, lui seul, est prévenu.
+    let p = ent.inclusion_inclusion_planifier_prevenir_for_actor(etab, dir, "direction", membre, avec("mathematiques", Some(classe))).await.unwrap();
+    assert_eq!(p.professeurs_prevenus, 1);
+    assert_eq!(nb_avis(&ent, etab, "inclusion_accueil", prof_maths).await, 1);
+    assert_eq!(nb_avis(&ent, etab, "inclusion_accueil", prof_autre).await, 0, "ni l'autre matière ni l'autre classe");
+    let (titre, corps): (String, String) = sqlx::query_as(
+        "SELECT titre, corps FROM ent_notification WHERE etablissement_id = $1 AND kind = 'inclusion_accueil' AND destinataire_user_id = $2")
+        .bind(etab).bind(prof_maths).fetch_one(pool).await.unwrap();
+    assert_eq!(titre, "Nouvel accueil dans votre cours");
+    assert!(corps.contains("Mathématiques") && corps.contains("4eA"));
+    assert!(!corps.contains("Accueilli8b") && !corps.to_lowercase().contains("ulis") && !corps.contains("mathematiques"), "{corps}");
+
+    // Une matière sans professeur dans la classe : aucun avis, pas d'erreur.
+    let p2 = ent.inclusion_inclusion_planifier_prevenir_for_actor(etab, dir, "direction", membre, avec("Sport", Some(classe))).await.unwrap();
+    assert_eq!(p2.professeurs_prevenus, 0);
+    // Sans classe d'accueil (comportement d'avant) : aucun avis.
+    ent.inclusion_inclusion_planifier_prevenir_for_actor(etab, dir, "direction", membre, avec("Arts", None)).await.unwrap();
+
+    // La classe d'accueil est figée en SQL.
+    assert!(sqlx::query("UPDATE ent_inc_inclusion SET classe_accueil_id = $2 WHERE id = $1").bind(p.id).bind(autre_classe).execute(pool).await.is_err());
+
+    // Fin : le retrait prévient une fois ; un second retrait est refusé sans nouvel avis.
+    ent.inclusion_inclusion_retirer_for_actor(etab, dir, "direction", p.id).await.unwrap();
+    assert_eq!(nb_avis(&ent, etab, "inclusion_accueil_fin", prof_maths).await, 1);
+    assert!(refus(ent.inclusion_inclusion_retirer_for_actor(etab, dir, "direction", p.id).await));
+    assert_eq!(nb_avis(&ent, etab, "inclusion_accueil_fin", prof_maths).await, 1);
+
+    // Sortie du dispositif : les inclusions encore ouvertes avec classe prévenent aussi.
+    let p3 = ent.inclusion_inclusion_planifier_prevenir_for_actor(etab, dir, "direction", membre, avec("Français", Some(classe))).await.unwrap();
+    assert_eq!(p3.professeurs_prevenus, 1);
+    ent.inclusion_collectif_sortir_for_actor(etab, dir, "direction", membre, SortieCollectif::default()).await.unwrap();
+    assert_eq!(nb_avis(&ent, etab, "inclusion_accueil_fin", prof_autre).await, 1);
 }

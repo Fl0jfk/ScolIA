@@ -32,3 +32,7 @@ Les professeurs, la famille (y compris le titulaire d'un élève mineur : l'avis
 ## Tests
 
 `tests_inclusion_in11b.rs` : avant toute mesure, mesures expliquées (élève, titulaire, refus des autres familles, du professeur, de la comptabilité, d'un autre élève), explications sans mot de trouble, retour (rôles, avis inconnu, mesure non appliquée, plusieurs avis, dernier avis fait foi, événements), lecture du référent (rôles, élève inconnu, tri), ajout seul en SQL. Compteur RLS +1.
+
+## Suite : recherche d'un élève par mesure (INC-317)
+
+`GET /inclusion/eleves-par-mesure?code=…` : référent et direction seulement ; les élèves à qui la mesure du catalogue est diffusée par un dossier en vigueur (nom et prénom, aucun contenu). Chaque élève nommé est tracé (« lister »), les élèves protégés pour l'acteur (socle 2) sont omis, 300 résultats au plus, code hors catalogue refusé. Aucune migration. Test : `tests_inclusion_in11b.rs::in11b_inc317_eleves_par_mesure`.

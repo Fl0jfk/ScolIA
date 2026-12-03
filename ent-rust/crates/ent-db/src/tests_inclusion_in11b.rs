@@ -100,3 +100,31 @@ async fn in11b_mes_mesures_expliquees_et_retour_de_l_eleve() {
     assert!(sqlx::query("UPDATE ent_inc_retour_eleve SET avis = 'aide' WHERE eleve_id = $1").bind(lea).execute(pool).await.is_err());
     assert!(sqlx::query("DELETE FROM ent_inc_retour_eleve WHERE eleve_id = $1").bind(lea).execute(pool).await.is_err());
 }
+
+/// INC-317 : rechercher les élèves à qui une mesure est diffusée (référent et direction, tracé, sans contenu).
+#[tokio::test]
+async fn in11b_inc317_eleves_par_mesure() {
+    let Some((ent, cast)) = labo().await else { return eprintln!("skip: ENT_DATABASE_URL") };
+    let etab = cast.etablissement_id;
+    let (dir, prof, compta, par) = (cast.direction.user_id, cast.prof.user_id, cast.compta.user_id, cast.parent_lea.user_id);
+    let lea = cast.eleve_lea_id;
+
+    // Un PPRE en vigueur pour Léa : tiers-temps seulement.
+    let d = ent.inclusion_dossier_ouvrir_for_actor(etab, dir, "direction", OuvrirDossier { eleve_id: lea, piste: "ppre".into(), echeance: None, besoin_id: None }).await.unwrap();
+    ent.inclusion_dossier_redaction_for_actor(etab, dir, "direction", d.id).await.unwrap();
+    let v = ent.inclusion_version_creer_for_actor(etab, dir, "direction", d.id, CreerVersion { codes: vec!["tiers_temps".into()] }).await.unwrap();
+    ent.inclusion_version_soumettre_for_actor(etab, dir, "direction", v.id).await.unwrap();
+    let sg = |p: &str| SignerVersion { partie: p.into(), empreinte: v.empreinte.clone() };
+    ent.inclusion_version_signer_for_actor(etab, dir, "direction", v.id, sg("chef")).await.unwrap();
+    ent.inclusion_version_signer_for_actor(etab, par, "parent", v.id, sg("titulaire")).await.unwrap();
+
+    // Droits : ni famille, ni professeur, ni comptabilité ; un code hors catalogue est refusé.
+    assert!(interdit(ent.inclusion_eleves_par_mesure_for_actor(etab, par, "parent", "tiers_temps").await));
+    assert!(interdit(ent.inclusion_eleves_par_mesure_for_actor(etab, prof, "prof", "tiers_temps").await));
+    assert!(interdit(ent.inclusion_eleves_par_mesure_for_actor(etab, compta, "compta", "tiers_temps").await));
+    assert!(refus(ent.inclusion_eleves_par_mesure_for_actor(etab, dir, "direction", "mesure_inventee").await));
+    // La direction trouve Léa pour le tiers-temps, personne pour une mesure non diffusée.
+    let l = ent.inclusion_eleves_par_mesure_for_actor(etab, dir, "direction", "tiers_temps").await.unwrap();
+    assert!(l.iter().any(|x| x.eleve_id == lea));
+    assert!(ent.inclusion_eleves_par_mesure_for_actor(etab, dir, "direction", "calculatrice").await.unwrap().iter().all(|x| x.eleve_id != lea));
+}

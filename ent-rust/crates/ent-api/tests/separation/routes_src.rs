@@ -20,7 +20,7 @@ const METHODES: [(&str, &str); 5] = [
 /// Toutes les sources qui déclarent des routes (routeurs fusionnés par
 /// `routes.rs` : cahier, communication_s28, dossier, edt_s2, évaluations, finances, inscriptions, santé, référentiel, référentiel S2-2, rôles,
 /// vie scolaire, personnels, services d'enseignement). Une nouvelle source de routes doit être ajoutée ici (le test d'inventaire compare avec les fichiers de `src/`).
-pub const SOURCES: [&str; 123] = [
+pub const SOURCES: [&str; 128] = [
     include_str!("../../src/routes.rs"),
     include_str!("../../src/cahier.rs"),
     include_str!("../../src/cahier_c3.rs"),
@@ -82,6 +82,8 @@ pub const SOURCES: [&str; 123] = [
     include_str!("../../src/inclusion_in7a.rs"),
     include_str!("../../src/inclusion_in7b.rs"),
     include_str!("../../src/inclusion_in8a.rs"),
+    include_str!("../../src/inclusion_in8d.rs"),
+    include_str!("../../src/inclusion_in9.rs"),
     include_str!("../../src/inclusion_in11a.rs"),
     include_str!("../../src/inclusion_in11b.rs"),
     include_str!("../../src/eleve_propositions.rs"),
@@ -92,6 +94,9 @@ pub const SOURCES: [&str; 123] = [
     include_str!("../../src/personnels_missions.rs"),
     include_str!("../../src/personnels_equipes.rs"),
     include_str!("../../src/personnels_delegations.rs"),
+    include_str!("../../src/personnels_depart.rs"),
+    include_str!("../../src/personnels_repartition.rs"),
+    include_str!("../../src/personnels_revue.rs"),
     include_str!("../../src/absences_personnels.rs"),
     include_str!("../../src/absences_personnels_pieces.rs"),
     include_str!("../../src/absences_personnels_impact.rs"),
@@ -147,7 +152,7 @@ pub const SOURCES: [&str; 123] = [
 ];
 
 /// Fichiers de `src/` contenant `.route(` : doit être couvert par `SOURCES`.
-pub const NOMS_SOURCES: [&str; 123] = [
+pub const NOMS_SOURCES: [&str; 128] = [
     "routes.rs",
     "cahier.rs",
     "cahier_c3.rs",
@@ -209,6 +214,8 @@ pub const NOMS_SOURCES: [&str; 123] = [
     "inclusion_in7a.rs",
     "inclusion_in7b.rs",
     "inclusion_in8a.rs",
+    "inclusion_in8d.rs",
+    "inclusion_in9.rs",
     "inclusion_in11a.rs",
     "inclusion_in11b.rs",
     "eleve_propositions.rs",
@@ -219,6 +226,9 @@ pub const NOMS_SOURCES: [&str; 123] = [
     "personnels_missions.rs",
     "personnels_equipes.rs",
     "personnels_delegations.rs",
+    "personnels_depart.rs",
+    "personnels_repartition.rs",
+    "personnels_revue.rs",
     "absences_personnels.rs",
     "absences_personnels_pieces.rs",
     "absences_personnels_impact.rs",

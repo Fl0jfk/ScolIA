@@ -79,7 +79,7 @@ fn peut_saisir(nature: &str) -> bool {
 // Événements et journal
 // ---------------------------------------------------------------------------------------------
 
-async fn publier_service_tx(
+pub(crate) async fn publier_service_tx(
     conn: &mut PgConnection,
     etab: Uuid,
     type_name: &str,
@@ -393,7 +393,7 @@ async fn service_dto_tx(
 }
 
 /// Le service est-il vacant à cette date ? (ouvert, dans sa période, sans intervention en saisie)
-async fn vacant_tx(
+pub(crate) async fn vacant_tx(
     conn: &mut PgConnection,
     etab: Uuid,
     service_id: Uuid,
@@ -443,7 +443,7 @@ async fn signaler_vacance_tx(
 // ---------------------------------------------------------------------------------------------
 
 #[allow(clippy::too_many_arguments)]
-async fn inserer_intervention_tx(
+pub(crate) async fn inserer_intervention_tx(
     conn: &mut PgConnection,
     etab: Uuid,
     actor: Uuid,

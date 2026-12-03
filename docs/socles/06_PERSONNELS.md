@@ -1618,3 +1618,51 @@ Ordre recommandé : **P0** (indépendant, immédiatement utile) → P1 → (P2, 
 5. **Les délégations sont entre comptes** : un délégataire ou un délégant **sans compte** est refusé (422) ; une délégation de mission ne se fait pas pour un agent sans compte.
 6. **Les droits de l'intérim ne suivent pas les droits propres du chef** (rôles libres attribués à lui) : seulement son profil de direction ; limite assumée de l'anti-escalade par le modèle.
 7. **Pas de sous-délégation de signature** ; durée plafonnée à 366 jours comme S2-5 ; début jamais dans le passé.
+
+## 29. État du lot P10 « revue des accès et qualité » (2026-12-03, branche `claude/personnels-p10`, partie d'`ENT`)
+
+**Niveau : implémenté + testé en local ; non validé par Florian ; pas prêt pilote ; aucun écran.** Migration **6432** (`6432_personnels_p10_revue_acces.sql`) ; `MIGRATION_TAG` passe à 6432.
+
+| Besoin | Réalisation | Test (`ent-db/src/tests_personnels_p10.rs`) |
+|---|---|---|
+| **PRS-103** ouvrir une revue | `POST /personnels/revues-acces` : une ligne par accès de personnel non fermé (ni parent ni élève) ; **constats figés à l'ouverture** (`sans_engagement`, `engagement_termine`, `sans_passkey`, `profil_admin`, `inactif_90_jours`, `delegation_ouverte`) ; une seule revue ouverte par établissement (409) | `revue_constats_figes_decisions_et_cloture` |
+| **PRS-103** décider | `POST …/{id}/lignes/{ligne}/decision` : `conserve` ; `ferme` ferme l'accès par la commande du lot P0 (hiérarchie, jamais soi-même, jamais le dernier administrateur, sessions révoquées) ; `corrige` n'est accepté que si le constat a réellement disparu. Une décision s'écrit une fois | idem |
+| **PRS-103** clore | `POST …/{id}/cloture` : refusée tant qu'une ligne n'est pas décidée ; une seule clôture ; revue close figée par des gardes SQL | idem, `revue_cloisonnee_et_garde_sql` |
+| **PRS-100** qualité | `GET /personnels/qualite` : cinq décomptes sans nom (partis avec accès ouvert, sans engagement, sans passkey, engagements limités sans fin, délégations ouvertes depuis plus de 60 jours) | `qualite_des_personnels_sans_nom` |
+| Droit, RLS, journal, événements | action existante `acces.revue` (administrateur, direction), 403 sinon ; 3 tables sous RLS (+3) ; événements `acces.revue_ouverte` et `acces.revue_close` (comptes de lignes seulement, aucun nom) ; journal du socle | `revue_cloisonnee_et_garde_sql` (autre établissement : 404) |
+
+**Décisions par défaut.** (1) Le constat « rôle large » de la conception n'est pas calculé : il suppose un seuil de droits à décider avec le DPO. (2) « Inactif 90 jours » se lit sur la dernière **session ouverte** (pas sur la dernière requête). (3) Les constats sont une table (`ent_revue_acces_constat`), pas un tableau. (4) `corrige` est une déclaration contrôlée, pas une action : la correction se fait ailleurs (engagement, passkey, délégation).
+
+**Reste à faire** : PRS-104 (détection d'accès massifs : suppose le journal de lecture des socles), PRS-106 (qui a consulté ma fiche : même dépendance), tuiles restantes de PRS-100 (invitations non acceptées, services vacants, classes sans professeur principal, créneaux sans service, qualifications expirées, intervenants sans référent), écran `/web/personnels/qualite` et écran de revue (Leptos), accès du secrétariat au tableau de qualité (le droit `acces.revue` est réservé à l'administrateur et à la direction).
+
+## 30. État du lot P7 « départ guidé » (2026-12-03, branche `claude/personnels-p7`, partie d'`ENT`)
+
+**Niveau : implémenté + testé en local ; non validé par Florian ; pas prêt pilote ; aucun écran.** Migration **6433** (`6433_personnels_p7_depart.sql`) ; `MIGRATION_TAG` passe à 6433.
+
+| Besoin | Réalisation | Test (`ent-db/src/tests_personnels_p7.rs`) |
+|---|---|---|
+| **PRS-30** planifier | `POST /personnels/agents/{id}/departs` : date, motif codé (13 codes dont `deces`), engagement déterminé (unique engagement en cours à la date, sinon à préciser) ; un seul départ planifié par agent (409) | `planification_motif_unicite_et_droit` |
+| **PRS-30** récapitulatif | `GET /personnels/departs/{id}` : décomptes de ce qui reste ouvert (interventions, missions, responsabilités de groupe, équipes, délégations), services qui deviennent vacants, éléments qui **commencent après** le départ | `recap_execution_reprenable_et_acces_ferme` |
+| **PRS-31/32** exécuter | `POST …/execution` : réutilise les commandes existantes (terminer intervention, mission, responsabilité, membre d'équipe, révoquer délégation, terminer engagement avec motif) puis ferme l'accès (date ≤ aujourd'hui) ou programme sa fin (date future). **Reprenable** : chaque étape est sa propre transaction ; un nouvel appel reprend ce qui reste. Refusé (409) si des éléments commencent après la date | `recap_execution_reprenable_et_acces_ferme`, `depart_futur_programme_la_fin_d_acces_et_annulation`, `element_qui_commence_apres_le_depart_bloque` |
+| Annulation | `POST …/annulation` tant que le départ est planifié ; rien n'est touché | `depart_futur_programme_la_fin_d_acces_et_annulation` |
+| Droit, RLS, gardes, événements | action `PersonnelsGerer` (403 sinon) ; table `ent_agent_depart` sous RLS (+1) ; gardes SQL (contenu figé, une seule transition, pas de suppression) ; événements `personnel.depart_planifie`, `personnel.depart_annule`, `personnel.parti` ; **motif `deces` jamais dans l'événement** ; aucune communication émise | `deces_sans_motif_dans_l_evenement_et_gardes_sql`, `planification_motif_unicite_et_droit` |
+
+**Décisions par défaut.** (1) L'exécution n'est pas atomique (elle réutilise des commandes qui ont leur transaction) mais reprenable et idempotente. (2) Aucun message n'est envoyé automatiquement (confirmation humaine). (3) Le transfert des services vers un successeur reste une action distincte (P3) : le récapitulatif les compte seulement.
+
+**Reste à faire** : écran guidé (Leptos), proposition de successeur, restitution du matériel, rappel de la clôture des comptes tiers.
+
+## 31. État du lot P8 « préparation de la répartition de N+1 » (2026-12-03, branche `claude/personnels-p8`, partie d'`ENT`)
+
+**Niveau : implémenté + testé en local ; non validé par Florian ; pas prêt pilote ; aucun écran.** **Aucune migration** : tout repose sur les tables du lot P3 (`ent_service_enseignement`, `ent_service_intervenant`).
+
+| Besoin | Réalisation | Test (`ent-db/src/tests_personnels_p8.rs`) |
+|---|---|---|
+| **PRS-50** aperçu de la reconduction | `POST /personnels/repartition/reconduction/apercu` : pour chaque service de l'année source (ouvert ou clos), la classe ou le groupe de **même code** l'an prochain (celui que la reconduction des structures du socle 5 a créé), l'équivalent déjà présent, le titulaire encore disponible. Rien n'est écrit ; sélection possible d'un sous-ensemble | `apercu_sans_ecriture_et_decisions` |
+| **PRS-50** reconduction | `POST /personnels/repartition/reconduction` : une transaction ; services en état **`prevu`** (source `reconduction`), mêmes matière, modalité, code, heures ; titulaire reconduit **seulement s'il a un engagement en cours à la rentrée** (sinon service vacant, jamais de titulaire fantôme) ; rejouable (équivalent déjà présent = jamais dupliqué) ; un événement `service.cree` par service et un événement de lot `service.repartition_reconduite` (comptes seulement) | `reconduction_titulaires_vacants_rejouable_et_comparaison` |
+| **PRS-50** comparaison | `GET /personnels/repartition/comparaison?source=&cible=` : services et heures par agent (sans nom), vacants N+1, services non reconduits, services nouveaux | idem |
+| **PRS-52** ouvrir à la rentrée | `POST /personnels/repartition/ouverture` : `prevu` → `ouvert` en lot, **confirmation obligatoire**, année **courante** seulement, services vacants signalés ; les services ignorés sont comptés | `droits_cloisonnement_et_ouverture` |
+| Droits, cloisonnement | `services.gerer` pour tout, aperçu et comparaison compris (403 pour un professeur) ; autre établissement : 404 ; un service `prevu` n'ouvre aucun droit (test) | idem |
+
+**Décisions par défaut.** (1) La « classe montée » est la classe de même code créée par la reconduction des structures (socle 5) ; une correspondance explicite (changement de code) n'est pas encore proposée. (2) Aucun consommateur automatique de `referentiel.annee_ouverte` : l'ouverture se fait par la commande. (3) Les titulaires partis ou fusionnés ne sont pas reconduits : le service reste vacant et le récapitulatif le dit.
+
+**Reste à faire** : PRS-51 (scénarios : plusieurs brouillons, un seul retenu : demande un marquage des services par scénario), PRS-53 (export vers le logiciel d'emploi du temps, lot P9), PRS-55 (indisponibilités : transmises au socle 10), PRS-127 à 132 (vœux, état de service), correspondance de classes explicite, écran Leptos.
