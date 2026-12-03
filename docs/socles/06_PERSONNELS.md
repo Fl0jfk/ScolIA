@@ -1621,7 +1621,7 @@ Ordre recommandé : **P0** (indépendant, immédiatement utile) → P1 → (P2, 
 
 ## 29. État du lot P10 « revue des accès et qualité » (2026-12-03, branche `claude/personnels-p10`, partie d'`ENT`)
 
-**Niveau : implémenté + testé en local ; non validé par Florian ; pas prêt pilote ; aucun écran.** Migration **6431** (`6431_personnels_p10_revue_acces.sql`) ; `MIGRATION_TAG` passe à 6431.
+**Niveau : implémenté + testé en local ; non validé par Florian ; pas prêt pilote ; aucun écran.** Migration **6432** (`6432_personnels_p10_revue_acces.sql`) ; `MIGRATION_TAG` passe à 6432.
 
 | Besoin | Réalisation | Test (`ent-db/src/tests_personnels_p10.rs`) |
 |---|---|---|

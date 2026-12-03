@@ -1,5 +1,5 @@
 //! Personnels, lot P10 : revue des accès du personnel (PRS-103) et tableau de qualité (PRS-100)
-//! (`06_PERSONNELS.md` §8.12, §10.9 ; migration 6431).
+//! (`06_PERSONNELS.md` §8.12, §10.9 ; migration 6432).
 //!
 //! | Commande / lecture                    | Effet                                                                        |
 //! |---------------------------------------|------------------------------------------------------------------------------|

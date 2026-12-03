@@ -1,4 +1,4 @@
--- 6431 — Socle 6, lot P10 « revue des accès » (`06_PERSONNELS.md` §8.12, PRS-103).
+-- 6432 — Socle 6, lot P10 « revue des accès » (`06_PERSONNELS.md` §8.12, PRS-103).
 --
 -- 1. `ent_revue_acces` : une revue des accès du personnel ; une seule ouverte à la fois par établissement ; seule la
 --    clôture s'écrit, une fois.

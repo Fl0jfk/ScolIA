@@ -1,4 +1,4 @@
-//! Socle 6, lot P10 : revue des accès du personnel (PRS-103) et tableau de qualité (PRS-100). Migration 6431.
+//! Socle 6, lot P10 : revue des accès du personnel (PRS-103) et tableau de qualité (PRS-100). Migration 6432.
 //! Sans `ENT_DATABASE_URL` : ignorés en local et **en échec en CI**.
 //!
 //! * constats calculés et figés à l'ouverture ; une seule revue ouverte à la fois ;
