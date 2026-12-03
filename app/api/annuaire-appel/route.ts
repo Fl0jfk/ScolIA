@@ -32,6 +32,13 @@ const limiter = createMemoryRateLimiter({
   name: "annuaire-appel",
 });
 
+// Aperçu en direct pendant qu'on parle : transcription seule, sans recherche (quelques appels par phrase).
+const limiterApercu = createMemoryRateLimiter({
+  windowMs: 10 * 60 * 1000,
+  max: 400,
+  name: "annuaire-appel-apercu",
+});
+
 function err(message: string, status: number) {
   return NextResponse.json({ error: message }, { status, headers });
 }
@@ -124,6 +131,23 @@ export async function POST(request: Request) {
     if (!tenant.ok) return tenant.response;
     if (tenant.ctx.etablissementId !== user.etablissementId) return err("Accès refusé.", 403);
 
+    const contentType = request.headers.get("content-type") || "";
+    const form = contentType.includes("multipart/form-data") ? await request.formData() : null;
+    const apiKey = process.env.MISTRAL_API_KEY?.trim() || "";
+
+    if (form?.get("apercu") === "1") {
+      const audio = form.get("audio");
+      if (!(audio instanceof Blob) || audio.size === 0 || audio.size > AUDIO_MAX || !apiKey) {
+        return NextResponse.json({ transcription: "" }, { headers });
+      }
+      if (!(await limiterApercu.allow(user.id))) return NextResponse.json({ transcription: "" }, { headers });
+      try {
+        return NextResponse.json({ transcription: (await transcrire(audio, apiKey)).slice(0, 300) }, { headers });
+      } catch {
+        return NextResponse.json({ transcription: "" }, { headers });
+      }
+    }
+
     if (!(await limiter.allow(user.id))) {
       return err("Trop de demandes. Réessayez dans quelques minutes.", 429);
     }
@@ -141,13 +165,10 @@ export async function POST(request: Request) {
     }
     const idsConnus = new Set(annuaire.map((e) => e.id));
 
-    const apiKey = process.env.MISTRAL_API_KEY?.trim() || "";
     let question = "";
     let parmi: string[] | undefined;
 
-    const contentType = request.headers.get("content-type") || "";
-    if (contentType.includes("multipart/form-data")) {
-      const form = await request.formData();
+    if (form) {
       parmi = lireParmi(form.get("parmi"), idsConnus);
       const audio = form.get("audio");
       if (!(audio instanceof Blob) || audio.size === 0) return err("Aucun son reçu.", 400);

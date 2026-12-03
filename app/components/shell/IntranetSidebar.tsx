@@ -234,7 +234,7 @@ export default function IntranetSidebar({ mobileOpen, onCloseMobile }: Props) {
           />
         </div>
 
-        <div className="space-y-2.5 px-2.5 pb-2.5">
+        <div className="space-y-2.5 px-2.5 pb-2">
           <GlobalEleveSearch
             onSelect={(id) => {
               openEleveModal(id);
@@ -245,7 +245,7 @@ export default function IntranetSidebar({ mobileOpen, onCloseMobile }: Props) {
         </div>
 
         <nav className="flex-1 space-y-1.5 overflow-y-auto px-2.5 pb-2">
-          <p className="px-3 pb-0.5 pt-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--dash-mid)]">
+          <p className="px-3 pb-0.5 pt-0 text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--dash-mid)]">
             Espaces
           </p>
           <Link

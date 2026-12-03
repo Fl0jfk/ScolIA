@@ -19,6 +19,8 @@ const QUESTION_DEPART = "Qui voulez-vous contacter ?";
 const SILENCE_MS = 1300;
 const SANS_VOIX_MS = 7000;
 const MAX_MS = 12000;
+/** Pendant qu'on parle, la phrase déjà dite s'affiche (transcription partielle). */
+const APERCU_MS = 1100;
 
 const LIBELLE_NUMERO: Record<AnnuaireNumero["type"], string> = {
   poste: "Poste",
@@ -93,6 +95,8 @@ function FenetreAppel({ onClose }: { onClose: () => void }) {
   const [texte, setTexte] = useState("");
   const [copie, setCopie] = useState<string | null>(null);
   const [microIndispo, setMicroIndispo] = useState(false);
+  const [parle, setParle] = useState(false);
+  const [apercu, setApercu] = useState("");
 
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -105,7 +109,7 @@ function FenetreAppel({ onClose }: { onClose: () => void }) {
 
   useEffect(() => {
     finRef.current?.scrollIntoView({ block: "nearest" });
-  }, [lignes, resultats]);
+  }, [lignes, resultats, apercu, parle]);
 
   const couperMicro = useCallback(() => {
     for (const t of timersRef.current) {
@@ -157,10 +161,12 @@ function FenetreAppel({ onClose }: { onClose: () => void }) {
         }
         // Le texte tapé est déjà affiché : on n'affiche pas deux fois la transcription.
         const relance = traiterReponse(corps.audio ? json : { ...json, transcription: "" });
+        setApercu("");
         if (relance && corps.audio && !annuleRef.current) demarrerEcouteRef.current();
       } catch {
         setLignes((l) => [...l, { qui: "scolia", texte: "Connexion impossible. Réessayez." }]);
       } finally {
+        setApercu("");
         setEnvoi(false);
       }
     },
@@ -201,11 +207,36 @@ function FenetreAppel({ onClose }: { onClose: () => void }) {
     const rec = new MediaRecorder(stream, format.mimeType ? { mimeType: format.mimeType } : undefined);
     recorderRef.current = rec;
     let voixEntendue = false;
+    let apercuEnCours = false;
+    let fini = false;
+    setParle(false);
+    setApercu("");
+
+    // Aperçu en direct : on envoie ce qui a déjà été dit, une requête à la fois.
+    const envoyerApercu = async () => {
+      if (!voixEntendue || apercuEnCours || fini || morceaux.length === 0) return;
+      apercuEnCours = true;
+      try {
+        const form = new FormData();
+        form.append("audio", new Blob(morceaux, { type: rec.mimeType || format.mimeType || "audio/webm" }), format.fichier);
+        form.append("apercu", "1");
+        const res = await fetch("/api/annuaire-appel", { method: "POST", body: form });
+        const json = (await res.json().catch(() => ({}))) as { transcription?: unknown };
+        const t = typeof json.transcription === "string" ? json.transcription.trim() : "";
+        if (t && !fini && !annuleRef.current) setApercu(t);
+      } catch {
+        /* l'aperçu est un confort : la transcription finale suit */
+      } finally {
+        apercuEnCours = false;
+      }
+    };
 
     rec.ondataavailable = (e) => {
       if (e.data.size > 0) morceaux.push(e.data);
     };
     rec.onstop = () => {
+      fini = true;
+      setParle(false);
       couperMicro();
       setEcoute(false);
       recorderRef.current = null;
@@ -235,6 +266,7 @@ function FenetreAppel({ onClose }: { onClose: () => void }) {
         const niveau = Math.sqrt(somme / buf.length);
         const maintenant = Date.now();
         if (niveau > 6) {
+          if (!voixEntendue) setParle(true);
           voixEntendue = true;
           dernierSon = maintenant;
         }
@@ -253,6 +285,7 @@ function FenetreAppel({ onClose }: { onClose: () => void }) {
       window.setTimeout(() => {
         if (rec.state !== "inactive") rec.stop();
       }, MAX_MS),
+      window.setInterval(() => void envoyerApercu(), APERCU_MS),
     );
 
     rec.start(250);
@@ -351,6 +384,15 @@ function FenetreAppel({ onClose }: { onClose: () => void }) {
             </div>
           ))}
 
+          {(ecoute && parle) || (envoi && apercu) ? (
+            <div className="flex justify-end">
+              <p className="max-w-[85%] rounded-2xl bg-[var(--dash-ink)]/70 px-3 py-1.5 text-sm italic text-white">
+                {apercu || "…"}
+                {ecoute ? <span className="ml-1 inline-block animate-pulse" aria-hidden>●</span> : null}
+              </p>
+            </div>
+          ) : null}
+
           {resultats.length > 0 ? (
             <ul className="space-y-2 pt-1">
               {resultats.map((f) => (
@@ -441,7 +483,7 @@ function FenetreAppel({ onClose }: { onClose: () => void }) {
           <input
             value={texte}
             onChange={(e) => setTexte(e.target.value)}
-            placeholder={ecoute ? "Je vous écoute…" : envoi ? "Je cherche…" : "Nom, prénom ou fonction"}
+            placeholder={ecoute ? (parle ? "Je vous entends… (pause = j'ai fini)" : "Je vous écoute…") : envoi ? "Je cherche…" : "Nom, prénom ou fonction"}
             className="min-w-0 flex-1 rounded-full border border-black/10 bg-[var(--dash-surface)] px-4 py-2 text-sm outline-none focus:border-[var(--dash-ink)]"
             aria-label="Nom, prénom ou fonction"
           />
