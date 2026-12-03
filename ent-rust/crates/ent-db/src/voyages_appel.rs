@@ -25,6 +25,9 @@ use crate::voyages_repo::{charger_avec_acces, fait_participant_a, interdit, jour
 pub struct AppelDepartSaisie {
     /// Participants (`participant_id`) présents au départ.
     pub presents: Vec<Uuid>,
+    /// Les trousses des présents non cochées « emportées » bloquent l'appel (VOY-191) ; `true` l'assume, avec trace au journal.
+    #[serde(default)]
+    pub trousses_absentes_confirmees: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -86,6 +89,24 @@ impl PgEnt {
         // Un identifiant étranger à la sortie est une erreur de saisie, pas un oubli silencieux.
         if saisie.presents.iter().any(|p| !lignes.iter().any(|(i, _)| i == p)) {
             return Err(invalide());
+        }
+        // VOY-191 : rappel bloquant, un nombre seulement (la santé reste au cercle de soins).
+        let eleves_presents: Vec<Uuid> = sqlx::query_scalar(
+            "SELECT eleve_id FROM ent_sortie_participant
+              WHERE etablissement_id = $1 AND sortie_id = $2 AND id = ANY ($3) AND etat = 'pret'",
+        )
+        .bind(a.etablissement_id)
+        .bind(id)
+        .bind(&saisie.presents)
+        .fetch_all(&mut *t)
+        .await
+        .map_err(db)?;
+        let trousses_manquantes = PgEnt::s7_trousses_non_emportees(&mut t, a.etablissement_id, id, &eleves_presents).await?;
+        if trousses_manquantes > 0 && !saisie.trousses_absentes_confirmees {
+            return Err(refus(
+                RefusMetier::Conflit,
+                "Des trousses des élèves présents ne sont pas cochées « emportées » : cochez-les, ou confirmez le départ sans elles.",
+            ));
         }
         let (mut partis, mut absents) = (0, 0);
         let mut non_prets_presents = Vec::new();
@@ -153,7 +174,11 @@ impl PgEnt {
                 etat_apres: Some("en_cours"),
                 champ: None,
                 avant: None,
-                apres: Some(format!("{partis} partis, {absents} absents")),
+                apres: Some(if trousses_manquantes > 0 {
+                    format!("{partis} partis, {absents} absents, {trousses_manquantes} trousse(s) non emportée(s) confirmée(s)")
+                } else {
+                    format!("{partis} partis, {absents} absents")
+                }),
                 motif: None,
             },
         )

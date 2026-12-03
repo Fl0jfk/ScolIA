@@ -44,17 +44,17 @@ async fn appel_de_depart_distingue_partis_et_absents() {
     let Some(x) = suivi().await else { return };
     rendre_pret(&x).await;
     let parent = x.c.a(x.c.parent, Role::Parent);
-    assert!(x.c.ent.voyage_appel_depart(&parent, x.s.id, AppelDepartSaisie { presents: vec![x.p0] }).await.is_err());
+    assert!(x.c.ent.voyage_appel_depart(&parent, x.s.id, AppelDepartSaisie { presents: vec![x.p0], trousses_absentes_confirmees: false }).await.is_err());
     let prof = x.c.a(x.c.prof, Role::Prof);
     // Identifiant étranger à la sortie : erreur de saisie, rien ne bouge.
-    assert!(x.c.ent.voyage_appel_depart(&prof, x.s.id, AppelDepartSaisie { presents: vec![uuid::Uuid::new_v4()] }).await.is_err());
+    assert!(x.c.ent.voyage_appel_depart(&prof, x.s.id, AppelDepartSaisie { presents: vec![uuid::Uuid::new_v4()], trousses_absentes_confirmees: false }).await.is_err());
     assert_eq!(etat_sortie(&x).await, "prete");
-    let r = x.c.ent.voyage_appel_depart(&prof, x.s.id, AppelDepartSaisie { presents: vec![x.p0] }).await.unwrap();
+    let r = x.c.ent.voyage_appel_depart(&prof, x.s.id, AppelDepartSaisie { presents: vec![x.p0], trousses_absentes_confirmees: false }).await.unwrap();
     assert_eq!((r.partis, r.absents), (1, 1));
     assert_eq!(etat(&x, x.p0).await, "parti");
     assert_eq!(etat(&x, x.p1).await, "absent_depart");
     assert_eq!(etat_sortie(&x).await, "en_cours");
-    assert!(x.c.ent.voyage_appel_depart(&prof, x.s.id, AppelDepartSaisie { presents: vec![x.p0] }).await.is_err());
+    assert!(x.c.ent.voyage_appel_depart(&prof, x.s.id, AppelDepartSaisie { presents: vec![x.p0], trousses_absentes_confirmees: false }).await.is_err());
 }
 
 /// Retour : un participant non remis garde la sortie en cours ; tout remis la fait passer `rentree` ; trace sans nom ; ajout seul.
@@ -63,7 +63,7 @@ async fn retour_termine_seulement_quand_chacun_est_remis() {
     let Some(x) = suivi().await else { return };
     rendre_pret(&x).await;
     let prof = x.c.a(x.c.prof, Role::Prof);
-    x.c.ent.voyage_appel_depart(&prof, x.s.id, AppelDepartSaisie { presents: vec![x.p0, x.p1] }).await.unwrap();
+    x.c.ent.voyage_appel_depart(&prof, x.s.id, AppelDepartSaisie { presents: vec![x.p0, x.p1], trousses_absentes_confirmees: false }).await.unwrap();
     let r = x.c.ent.voyage_retour(&prof, x.s.id, vec![RemiseSaisie { participant_id: x.p0, etat: "remis".into() }]).await.unwrap();
     assert!(!r.terminee);
     assert_eq!(r.restants, vec![x.p1]);
@@ -101,8 +101,47 @@ async fn absent_au_depart_et_non_pret_presents() {
         .await
         .unwrap();
     let prof = x.c.a(x.c.prof, Role::Prof);
-    let r = x.c.ent.voyage_appel_depart(&prof, x.s.id, AppelDepartSaisie { presents: vec![x.p0, x.p1] }).await.unwrap();
+    let r = x.c.ent.voyage_appel_depart(&prof, x.s.id, AppelDepartSaisie { presents: vec![x.p0, x.p1], trousses_absentes_confirmees: false }).await.unwrap();
     assert_eq!(r.non_prets_presents, vec![x.p1]);
     assert_eq!(etat(&x, x.p1).await, "bloque", "non embarqué");
     assert!(x.c.ent.voyage_retour(&prof, x.s.id, vec![RemiseSaisie { participant_id: x.p1, etat: "remis".into() }]).await.is_err());
+}
+
+/// VOY-191 : la trousse d'un élève présent non cochée « emportée » bloque l'appel (un nombre, jamais un nom) ; la confirmer le
+/// laisse partir, avec trace au journal ; un absent n'oblige pas à emporter sa trousse.
+#[tokio::test]
+async fn trousse_non_emportee_bloque_l_appel_sauf_confirmation() {
+    let Some(x) = suivi().await else { return };
+    rendre_pret(&x).await;
+    let eleve: uuid::Uuid = sqlx::query_scalar("SELECT eleve_id FROM ent_sortie_participant WHERE etablissement_id = $1 AND id = $2")
+        .bind(x.c.etab)
+        .bind(x.p0)
+        .fetch_one(x.c.ent.pool_verif())
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO ent_san_trousse (id, etablissement_id, nature, eleve_id, lieu, cree_par) VALUES ($1,$2,'eleve',$3,'Infirmerie',$4)")
+        .bind(uuid::Uuid::new_v4())
+        .bind(x.c.etab)
+        .bind(eleve)
+        .bind(x.c.sec)
+        .execute(x.c.ent.pool_verif())
+        .await
+        .unwrap();
+    let prof = x.c.a(x.c.prof, Role::Prof);
+    // Présent sans trousse cochée : bloqué ; la sortie ne bouge pas.
+    let bloque = x.c.ent.voyage_appel_depart(&prof, x.s.id, AppelDepartSaisie { presents: vec![x.p0], trousses_absentes_confirmees: false }).await;
+    assert!(bloque.is_err());
+    assert_eq!(etat_sortie(&x).await, "prete");
+    assert_eq!(etat(&x, x.p0).await, "pret");
+    // Confirmé : part, et le journal le dit sans nom.
+    x.c.ent.voyage_appel_depart(&prof, x.s.id, AppelDepartSaisie { presents: vec![x.p0], trousses_absentes_confirmees: true }).await.unwrap();
+    let apres: Option<String> = sqlx::query_scalar(
+        "SELECT apres FROM ent_sortie_journal WHERE etablissement_id = $1 AND sortie_id = $2 AND action = 'appel_depart'",
+    )
+    .bind(x.c.etab)
+    .bind(x.s.id)
+    .fetch_one(x.c.ent.pool_verif())
+    .await
+    .unwrap();
+    assert!(apres.unwrap().contains("1 trousse(s) non emportée(s)"));
 }

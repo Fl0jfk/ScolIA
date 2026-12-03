@@ -214,6 +214,25 @@ impl PgEnt {
             .map_err(db)
     }
 
+    /// V4 (VOY-191) : nombre de trousses des élèves **présents au départ** qui n'ont pas été cochées « emportée ». Un nombre,
+    /// jamais un nom ni un diagnostic : le service des voyages n'ouvre aucune table de santé (R-S42).
+    pub(crate) async fn s7_trousses_non_emportees(conn: &mut PgConnection, etab: Uuid, sortie_id: Uuid, presents: &[Uuid])
+        -> Result<i64, EntDbError> {
+        let dossiers = Self::s7_avec_dossiers(conn, etab, presents).await?;
+        sqlx::query_scalar(
+            "SELECT count(*) FROM ent_san_trousse t
+              WHERE t.etablissement_id = $1 AND t.nature = 'eleve' AND t.etat <> 'retiree' AND t.eleve_id = ANY ($2)
+                AND NOT EXISTS (SELECT 1 FROM ent_san_sortie_trousse x WHERE x.etablissement_id = t.etablissement_id
+                                   AND x.sortie_id = $3 AND x.trousse_id = t.id)",
+        )
+        .bind(etab)
+        .bind(&dossiers)
+        .bind(sortie_id)
+        .fetch_one(conn)
+        .await
+        .map_err(db)
+    }
+
     /// Récapitulatif santé d'une sortie (SAN-220, SAN-221) : trousses, consignes « sorties », alertes de PAI.
     pub async fn sante_sortie_recapitulatif_for_actor(&self, etab: Uuid, acteur: Uuid, role: &str, sortie_id: Uuid)
         -> Result<RecapSortie, EntDbError> {

@@ -11,6 +11,8 @@ Branche `claude/voyages-v3a` (empilée sur V10a, elle-même sur V7a). Conception
 - **Trace** : `ent_sortie_appel` (migration 732, ajout seul, RLS) : un appel de départ et un constat de retour par sortie, avec nombres et auteur, sans nom ; faits par participant dans `ent_sortie_participant_fait` ; journal de la sortie `appel_depart`, `retour_constate`.
 - **Droits** : porteur, encadrant de la sortie, `voyages.valider` ou `voyages.participants`. « Parti seul autorisé » exige `voyages.valider`.
 
+- **Trousses (VOY-191, V4)** : les trousses des élèves **présents** non cochées « emportée » (socle 34 S7) **bloquent** l'appel de départ ; le message ne porte qu'un rappel, la confirmation explicite (`trousses_absentes_confirmees`) laisse partir et laisse une trace au journal avec le nombre. Le décompte vit dans `sante_s7.rs` : le service des voyages n'ouvre aucune table de santé (R-S42).
+
 ## 2. Limites assumées
 
 Le contrôle de l'**autorisation** de départ seul relève du socle 14 (non branché) : le droit de validation en tient lieu. Aucun avis n'est envoyé (ni famille, R-SV3, ni vie scolaire : à brancher avec V5). Appel hors ligne, appels d'étape, neutralisation de l'emploi du temps, non-partants : lots V3 suivants et V6.
