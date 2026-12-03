@@ -8,7 +8,7 @@ use axum::http::{header, StatusCode};
 use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use ent_db::inclusion_in8a::{
-    BilanVue, CollectifVue, EntreeCollectif, InclusionEleveVue, MembreVue, MonCollectif, NouveauBilan, NouveauCollectif,
+    BilanVue, CollectifVue, EcheanceUpe2a, EntreeCollectif, InclusionEleveVue, MembreVue, MonCollectif, NouveauBilan, NouveauCollectif,
     NouveauPositionnement, NouvelleInclusion, PositionnementVue, SortieCollectif,
 };
 use ent_db::EntDbError;
@@ -34,6 +34,7 @@ pub fn routes() -> Router<AppState> {
         .route("/inclusion/inclusions/{id}/fin", post(retirer))
         .route("/inclusion/inclusions-eleve", get(inclusions_eleve))
         .route("/inclusion/mon-collectif", get(mon_collectif))
+        .route("/inclusion/upe2a/echeances", get(echeances_upe2a))
         .layer(axum::middleware::map_response(sans_cache))
 }
 
@@ -134,4 +135,14 @@ async fn positionnements(State(st): State<AppState>, s: EntSession, Path(id): Pa
 
 async fn mon_collectif(State(st): State<AppState>, s: EntSession, Query(f): Query<FiltreEleve>) -> Res<Json<Vec<MonCollectif>>> {
     json(st.ent.inclusion_mon_collectif_for_actor(s.etablissement_id, s.user_id, &s.role, f.eleve).await)
+}
+
+#[derive(Debug, Deserialize)]
+struct FiltreEcheance {
+    jours: Option<i64>,
+}
+
+/// Élèves d'UPE2A dont la durée d'accueil arrive à échéance (INC-236) ; 60 jours par défaut.
+async fn echeances_upe2a(State(st): State<AppState>, s: EntSession, Query(f): Query<FiltreEcheance>) -> Res<Json<Vec<EcheanceUpe2a>>> {
+    json(st.ent.inclusion_upe2a_echeances_for_actor(s.etablissement_id, s.user_id, &s.role, f.jours.unwrap_or(60)).await)
 }

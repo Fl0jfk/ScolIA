@@ -220,3 +220,37 @@ async fn in8a_collectifs_appartenances_inclusions_bilans_et_positionnement() {
         .bind(etab).bind(cpe).fetch_one(pool).await.unwrap();
     assert!(tr > 0);
 }
+
+/// Lot IN8b (INC-236) : alerte à l'échéance de la durée d'accueil en UPE2A.
+#[tokio::test]
+async fn in8b_echeances_upe2a_droits_et_fenetre() {
+    let Some((ent, cast)) = labo().await else { return eprintln!("skip: ENT_DATABASE_URL") };
+    let etab = cast.etablissement_id;
+    let (dir, cpe, compta, par) = (cast.direction.user_id, cast.cpe.user_id, cast.compta.user_id, cast.parent_lea.user_id);
+    let sel = Uuid::new_v4().simple().to_string();
+    let e1 = eleve_fictif(&ent, etab, "Echeance8b").await;
+    let agent_cpe = agent_de(&ent, etab, Some(cpe), "Coordonnateur8b").await;
+    let upe = ent.inclusion_collectif_creer_for_actor(etab, dir, "direction", collectif("upe2a", &format!("E-{sel}"), Some(agent_cpe))).await.unwrap();
+    let ulis = ent.inclusion_collectif_creer_for_actor(etab, dir, "direction", collectif("ulis", &format!("EU-{sel}"), None)).await.unwrap();
+    let e2 = eleve_fictif(&ent, etab, "Ulis8b").await;
+    let m1 = ent.inclusion_collectif_entrer_for_actor(etab, dir, "direction", upe, EntreeCollectif { eleve_id: e1 }).await.unwrap();
+    ent.inclusion_collectif_entrer_for_actor(etab, dir, "direction", ulis, EntreeCollectif { eleve_id: e2 }).await.unwrap();
+
+    // Droits : rôle non personnel « interdit » ; délai borné.
+    assert!(interdit(ent.inclusion_upe2a_echeances_for_actor(etab, par, "parent", 60).await));
+    assert!(refus(ent.inclusion_upe2a_echeances_for_actor(etab, dir, "direction", 367).await));
+    assert!(refus(ent.inclusion_upe2a_echeances_for_actor(etab, dir, "direction", -1).await));
+    // Entré aujourd'hui : l'échéance est à 12 mois, hors d'une fenêtre de 60 jours ; dans une fenêtre d'un an.
+    let proches = ent.inclusion_upe2a_echeances_for_actor(etab, dir, "direction", 60).await.unwrap();
+    assert!(proches.iter().all(|x| x.eleve_id != e1));
+    let tous = ent.inclusion_upe2a_echeances_for_actor(etab, dir, "direction", 366).await.unwrap();
+    let v = tous.iter().find(|x| x.eleve_id == e1).expect("élève d'UPE2A dans la fenêtre d'un an");
+    assert_eq!(v.membre_id, m1);
+    assert!(v.jours_restants >= 365 && v.jours_restants <= 366, "{}", v.jours_restants);
+    assert!(tous.iter().all(|x| x.eleve_id != e2), "un élève d'ULIS n'est pas concerné");
+    // Le coordonnateur voit son dispositif ; un personnel sans dispositif ne voit rien.
+    assert!(ent.inclusion_upe2a_echeances_for_actor(etab, cpe, "cpe", 366).await.unwrap().iter().any(|x| x.eleve_id == e1));
+    let _ = compta;
+    assert!(ent.inclusion_upe2a_echeances_for_actor(etab, cast.profs[0].user_id, "prof", 366).await.unwrap().is_empty());
+    // Une entrée ancienne (date reculée sous le verrou de la garde) serait en retard : couvert par la fenêtre négative.
+}
