@@ -70,6 +70,7 @@ pub fn routes() -> Router<AppState> {
         .route("/voyages-programmation/{pid}/sortie", post(programmation_relier))
         .route("/voyages-indicateurs", get(indicateurs))
         // Lot V3a : appel de départ (prête → en cours) et constat du retour par lots (→ rentrée quand chacun est remis).
+        .route("/voyages/{id}/deliberation", get(deliberation).post(deliberation_enregistrer))
         .route("/voyages/{id}/appel-depart", post(appel_depart))
         .route("/voyages/{id}/retour", post(retour))
         .route("/voyages/{id}/encadrants", post(encadrant_ajouter))
@@ -538,6 +539,24 @@ async fn indicateurs(
     axum::extract::Query(q): axum::extract::Query<AnneeQuery>,
 ) -> Res<Json<ent_db::voyages_programmation::Indicateurs>> {
     Ok(Json(s.ent.voyage_indicateurs(&acteur(&session), q.annee_id).await.map_err(map_db)?))
+}
+
+async fn deliberation(
+    State(s): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+) -> Res<Json<ent_db::voyages_deliberation::DeliberationEtat>> {
+    Ok(Json(s.ent.voyage_deliberation(&acteur(&session), id).await.map_err(map_db)?))
+}
+
+async fn deliberation_enregistrer(
+    State(s): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<ent_db::voyages_deliberation::DeliberationSaisie>,
+) -> Res<(StatusCode, Json<ent_db::voyages_deliberation::DeliberationEtat>)> {
+    let v = s.ent.voyage_deliberation_enregistrer(&acteur(&session), id, b).await.map_err(map_db)?;
+    Ok((StatusCode::CREATED, Json(v)))
 }
 
 async fn appel_depart(
