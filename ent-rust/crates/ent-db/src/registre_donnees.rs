@@ -552,6 +552,7 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_cdt_visa_element", "cahier_textes", Portee::Etablissement),
     t("ent_classe", "structure_scolaire", Portee::Etablissement),
     t("ent_competence_evaluation", "evaluations_pedagogie", Portee::Etablissement).perso().export(),
+    t("ent_competence_evaluation_journal", "evaluations_pedagogie", Portee::Etablissement).perso().export(),
     t("ent_competence_item", "evaluations_pedagogie", Portee::Etablissement),
     t("ent_conflit_interet", "identite_acces", Portee::Etablissement).perso().export(),
     t("ent_conseil_classe", "evaluations_pedagogie", Portee::Etablissement).perso().export(),

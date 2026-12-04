@@ -619,11 +619,6 @@ pub struct CreerNotePeriodeBody {
     pub date_fin: NaiveDate,
 }
 
-#[derive(Debug, Deserialize)]
-pub struct PublierBulletinBody {
-    pub periode_id: Uuid,
-}
-
 #[derive(Debug, Serialize)]
 pub struct NotePeriodeDto {
     pub id: Uuid,
