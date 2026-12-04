@@ -64,12 +64,14 @@ impl ApiClient {
         id: Uuid,
         p: &PersonneDeclareeBody,
     ) -> Result<(), ApiError> {
-        self.appel(
-            Methode::Post,
-            &format!("/discipline/incidents/{id}/personnes"),
-            corps(p)?,
-        )
-        .await
+        let _: serde_json::Value = self
+            .appel(
+                Methode::Post,
+                &format!("/discipline/incidents/{id}/personnes"),
+                corps(p)?,
+            )
+            .await?;
+        Ok(())
     }
 
     /// `POST /discipline/impliques/{id}/clore` : retire la personne, ou requalifie son rôle.
@@ -78,12 +80,14 @@ impl ApiClient {
         implique: Uuid,
         nouveau_role: Option<&str>,
     ) -> Result<(), ApiError> {
-        self.appel(
-            Methode::Post,
-            &format!("/discipline/impliques/{implique}/clore"),
-            Some(json!({ "nouveau_role": nouveau_role })),
-        )
-        .await
+        let _: serde_json::Value = self
+            .appel(
+                Methode::Post,
+                &format!("/discipline/impliques/{implique}/clore"),
+                Some(json!({ "nouveau_role": nouveau_role })),
+            )
+            .await?;
+        Ok(())
     }
 
     /// `POST /discipline/impliques/{id}/suites` : la suite décidée pour cette personne.
@@ -92,12 +96,14 @@ impl ApiClient {
         implique: Uuid,
         b: &SuiteBody,
     ) -> Result<(), ApiError> {
-        self.appel(
-            Methode::Post,
-            &format!("/discipline/impliques/{implique}/suites"),
-            corps(b)?,
-        )
-        .await
+        let _: serde_json::Value = self
+            .appel(
+                Methode::Post,
+                &format!("/discipline/impliques/{implique}/suites"),
+                corps(b)?,
+            )
+            .await?;
+        Ok(())
     }
 
     /// `POST /discipline/incidents/{id}/texte-famille` : texte validé pour les familles (commun si `implique` vide).
@@ -122,12 +128,14 @@ impl ApiClient {
         agent_user_id: Uuid,
         echeance: NaiveDate,
     ) -> Result<(), ApiError> {
-        self.appel(
-            Methode::Post,
-            &format!("/discipline/incidents/{id}/rapports"),
-            Some(json!({ "agent_user_id": agent_user_id, "echeance": echeance })),
-        )
-        .await
+        let _: serde_json::Value = self
+            .appel(
+                Methode::Post,
+                &format!("/discipline/incidents/{id}/rapports"),
+                Some(json!({ "agent_user_id": agent_user_id, "echeance": echeance })),
+            )
+            .await?;
+        Ok(())
     }
 
     /// `GET /discipline/rapports/a-rendre` : mes rapports attendus.
