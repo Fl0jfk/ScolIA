@@ -37,7 +37,7 @@ pub struct ProgrammationSaisie {
     pub objectifs: Option<String>,
     #[serde(default)]
     pub effectif_prevu: Option<i32>,
-    /// Budget prévisionnel global en euros (texte : « 12 500,50 »).
+    /// Budget prévisionnel global en euros (texte : « 12500,50 »).
     #[serde(default)]
     pub budget_previsionnel: Option<String>,
 }
