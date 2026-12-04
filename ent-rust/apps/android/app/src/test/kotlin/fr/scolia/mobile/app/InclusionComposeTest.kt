@@ -45,6 +45,10 @@ private class FauxInclusion(private val accompagnes: String, private val mesures
                 ecritures += requete.corps.orEmpty()
                 ReponseHttp(201, """{"id":"n1"}""")
             }
+            requete.methode == "POST" && chemin == "/inclusion/mesures/retour" -> {
+                ecritures += requete.corps.orEmpty()
+                ReponseHttp(201, """{"id":"r1"}""")
+            }
             requete.methode == "GET" && chemin.startsWith("/inclusion/mes-mesures") -> ReponseHttp(200, mesures)
             else -> ReponseHttp(404, """{"error":"inconnu"}""")
         }
@@ -124,5 +128,18 @@ class InclusionComposeTest {
         attendreTexte("Tiers-temps")
         attendreTexte("Mon avis : utile")
         assertTrue(api.lectures.any { it == "GET /inclusion/mes-mesures?eleve=e1" })
+    }
+
+    @Test
+    fun l_eleve_donne_son_avis() {
+        val mesure = """[{"code":"tiers_temps","libelle":"Tiers-temps","explication":"Plus de temps","avis":null}]"""
+        val api = FauxInclusion("[]", mesure)
+        val c = brancher(api, "eleve", "e1")
+        rule.setContent { ThemeScolIA { EcranMesAmenagements(modele, c) } }
+        attendreTexte("Tiers-temps")
+        rule.onNodeWithTag("avis-tiers_temps-gene").performScrollTo().performClick()
+        rule.waitUntil(5_000) { api.ecritures.isNotEmpty() }
+        val corps = api.ecritures.single()
+        assertTrue(corps.contains("\"gene\"") && corps.contains("\"eleve_id\":\"e1\""), corps)
     }
 }
