@@ -2776,7 +2776,7 @@ pub(crate) async fn fait_participant_a(
 }
 
 /// Une modification de la liste annule sa confirmation (NX-26) et rouvre une sortie `prete`.
-async fn rouvrir_liste(
+pub(crate) async fn rouvrir_liste(
     conn: &mut PgConnection,
     a: &Acteur<'_>,
     s: &SortieLigne,

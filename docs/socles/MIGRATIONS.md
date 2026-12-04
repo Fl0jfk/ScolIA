@@ -774,3 +774,6 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 
 **6434** `inclusion_in8b_modeles_traduits` (socle 35 inclusion, IN8b suite, INC-237), au-dessus de 6433 (socle 6, P7) pour que `MIGRATION_TAG` reste le plus haut numéro ; 6432 ayant été prise entre-temps par P10, le numéro a été revérifié le 2026-12-03. Ajoutée **à la fin** du tableau de `migrate.rs` (règle 38) ; **`MIGRATION_TAG` passe à 6433**. Une table avec RLS, `ent_inc_modele_traduit` : modèle générique (aucune donnée d'élève), catalogue fermé de cinq documents et langue ISO 639 en `CHECK`, ajout seul (garde `ent_inc_ajout_seul`), unique par document, langue et version.
 
+
+### Socle 42, lot V7a (2026-12-03)
+**730** `sortie_repercussions` : journal des répercussions du cœur sur les séjours (source, effet, mode, décision des tâches), ajout seul sauf la décision d'une tâche, RLS. Fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé.
