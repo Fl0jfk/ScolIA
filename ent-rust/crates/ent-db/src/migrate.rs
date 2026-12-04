@@ -866,6 +866,9 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // Socle 42 voyages, lot V7a (730, répercussions du cœur sur les séjours : journal avec source, tâches à décider ; **fin de
     // tableau**, règle 38). Sa fonction porte son `search_path`. Numéro sous 6429 : `MIGRATION_TAG` inchangé.
     m!("730_sortie_repercussions"),
+    // Socle 22, lot C0 (2440, correctifs urgents : journal en ajout seul des écrasements de positionnements, CD1 ;
+    // **fin de tableau**, règle 38). Ses fonctions portent leur `search_path`. Numéro sous 6429 : `MIGRATION_TAG` inchangé.
+    m!("2440_competences_c0_journal"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un

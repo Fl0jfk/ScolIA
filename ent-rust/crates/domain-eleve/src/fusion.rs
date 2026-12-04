@@ -120,6 +120,7 @@ pub const TABLES_ELEVE: &[TableEleve] = &[
     dc("ent_cdt_travail_cible", &["travail_id", "eleve_id"], "NOT public.ent_cdt_annee_gelee(t.etablissement_id, public.ent_cdt_annee_de_travail(t.etablissement_id, t.travail_id))"),
     dc("ent_cdt_variante_eleve", &["variante_id", "eleve_id"], "NOT public.ent_cdt_annee_gelee(t.etablissement_id, (SELECT public.ent_cdt_annee_de_travail(v.etablissement_id, v.travail_id) FROM public.ent_cdt_variante v WHERE v.etablissement_id = t.etablissement_id AND v.id = t.variante_id))"),
     d("ent_competence_evaluation", &["id"]),
+    r("ent_competence_evaluation_journal", &["id"], "journal en ajout seul des positionnements remplacés (socle 22, CD1) : preuve datée, reste sur la fiche concernée"),
     d("ent_conflit_interet", &["id"]),
     d("ent_conseil_classe_dossier", &["id"]),
     d("ent_contrainte_publiee", &["id"]),

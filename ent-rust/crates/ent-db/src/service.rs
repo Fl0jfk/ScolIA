@@ -184,7 +184,7 @@ use domain_eleve::{plan_declarer_retard, DeclarerRetard, NiveauIdentite, Retard}
 use domain_eleve::{
     plan_creer_competence_item, plan_evaluer_competence, render_livret_competences_pdf,
     CompetenceItem, CreerCompetenceItem, EvaluerCompetence, EvaluationCompetence,
-    LigneLivretCompetence, LivretCompetences, NiveauMaitrise,
+    LigneLivretCompetence, LivretCompetences,
 };
 use ent_auth::{
     generate_challenge_token, Action, Portee, generate_reset_token, generate_temp_password, hash_token, AuthError,
@@ -7033,6 +7033,10 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
 
     /// Seed le référentiel de compétences (socle commun) + évaluations T1 d'un élève.
     /// Défaut **éditable** (données établissement), pas une règle nationale figée.
+    ///
+    /// **Labo seulement** (socle 22, lot C0, CD5) : feature `labo`, absente d'un binaire de production. Le référentiel
+    /// et les niveaux sont fabriqués ; un établissement réel ne doit jamais en recevoir.
+    #[cfg(feature = "labo")]
     pub async fn seed_competences_socle(
         &self,
         etablissement_id: Uuid,
@@ -7065,9 +7069,9 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
         let items = self.competences.list_items(etablissement_id, false).await?;
         for (i, item) in items.iter().enumerate() {
             let niveau = match i % 4 {
-                0 => NiveauMaitrise::TresBonne,
-                1 | 2 => NiveauMaitrise::Satisfaisante,
-                _ => NiveauMaitrise::Fragile,
+                0 => domain_eleve::NiveauMaitrise::TresBonne,
+                1 | 2 => domain_eleve::NiveauMaitrise::Satisfaisante,
+                _ => domain_eleve::NiveauMaitrise::Fragile,
             };
             let evaluation = EvaluationCompetence {
                 id: Uuid::new_v4(),
@@ -7091,7 +7095,9 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
         role: &str,
         cmd: CreerCompetenceItem,
     ) -> Result<CompetenceItem, EntDbError> {
-        if !(Self::role_can_manage_matieres(role) || Self::role_can_manage_eleves(role)) {
+        // Socle 22, lot C0 (CD4) : action dédiée du catalogue (direction, administrateur). Un libellé modifié
+        // change la lecture de tout l'historique des positionnements ; ni `matieres.gerer` ni `eleves.gerer` n'y suffisent.
+        if !Self::peut_etablissement(role, Action::CompetencesReferentielsGerer) {
             return Err(EntDbError::Forbidden);
         }
         let item = plan_creer_competence_item(cmd)?;
@@ -7209,6 +7215,11 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
 
     /// Publie le **livret de compétences** (PDF) — déposé côté famille + notifié.
     /// Refuse un livret vide : on n'officialise pas un document sans évaluation.
+    ///
+    /// **Plus exposé** (socle 22, lot C0, CD3) : la route `POST /eleves/{id}/livret-competences` répond 410. Cette
+    /// fonction ne contrôle ni la période, ni la version, ni le droit du lien et notifie « tous les liens » à
+    /// chaque appel : elle ne sert plus qu'au labo et aux scénarios de reprise, jamais à un geste d'utilisateur.
+    /// Le livret revient avec le bilan périodique publié du socle 22 (lots C3 et C6).
     pub async fn publier_livret_competences_for_actor(
         &self,
         role: &str,

@@ -2214,7 +2214,7 @@ mod tests {
             .unwrap();
         assert_eq!(parent_lit.status(), StatusCode::FORBIDDEN);
 
-        // Livret publié comme document famille.
+        // Socle 22, lot C0 (CD3) : l'ancienne publication du livret est fermée (410), même pour le professeur habilité.
         let livret = app
             .clone()
             .oneshot(
@@ -2228,10 +2228,7 @@ mod tests {
             )
             .await
             .unwrap();
-        assert_eq!(livret.status(), StatusCode::CREATED);
-        let livret = json_body(livret).await;
-        assert_eq!(livret["tiroir"], "famille");
-        assert_eq!(livret["code"], "LIVRET_T1");
+        assert_eq!(livret.status(), StatusCode::GONE);
 
         // Isolation tenant : le référentiel d'un autre établissement est vide,
         // et l'élève d'un autre établissement est introuvable.
