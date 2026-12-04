@@ -112,6 +112,19 @@ pub struct MonSignalement {
     pub reponse: Option<String>,
 }
 
+/// Un élève de mes classes qui a des mesures en vigueur (diffusées par un dossier d'inclusion), pour la liste du professeur.
+#[derive(Debug, Clone, Serialize)]
+pub struct EleveAmenage {
+    pub eleve_id: Uuid,
+    pub nom: String,
+    pub prenom: String,
+    pub classe: Option<String>,
+    /// Libellés du catalogue seulement : ni dispositif, ni piste, ni diagnostic.
+    pub mesures: Vec<MesureServie>,
+    /// J'ai accusé lecture de toutes les versions en vigueur de cet élève.
+    pub lu: bool,
+}
+
 fn libelle(code: &str) -> String {
     amenagement_du_catalogue(code).map(|a| a.libelle.to_string()).unwrap_or_else(|| code.to_string())
 }
@@ -166,6 +179,45 @@ impl PgEnt {
             .bind(etab).bind(a.eleve_id).fetch_all(&mut *tx).await.map_err(db)?;
         tx.commit().await.map_err(db)?;
         Ok(codes.into_iter().map(|code| MesureServie { libelle: libelle(&code), code }).collect())
+    }
+
+    /// « Mes élèves à aménagement » : les élèves que l'acteur peut lire (`amenagements.lire`, selon sa portée) et qui ont une
+    /// mesure en vigueur ; ceux dont je n'ai pas encore accusé lecture passent en premier. Ne sert pas les mesures détaillées
+    /// d'un élève hors de ma portée ; la lecture est tracée par élève (comme les autres listes nominatives).
+    pub async fn inclusion_mes_eleves_amenages_for_actor(&self, etab: Uuid, acteur: Uuid, role: &str) -> Result<Vec<EleveAmenage>, EntDbError> {
+        if !self.a_action_quelconque(etab, acteur, role, Action::AmenagementsLire).await? {
+            return Err(EntDbError::Forbidden);
+        }
+        let limite = self.eleves_autorises(etab, acteur, role, Action::AmenagementsLire).await?;
+        let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
+        let lignes: Vec<(Uuid, String, String, Option<String>, String, bool)> = sqlx::query_as(
+            "SELECT a.eleve_id, e.nom, e.prenom, e.classe, a.code,
+                    EXISTS (SELECT 1 FROM ent_inc_lecture_mesures l WHERE l.etablissement_id = a.etablissement_id
+                               AND l.version_id = a.inc_version_id AND l.user_id = $2) AS lu
+               FROM ent_amenagement a JOIN ent_eleve e ON e.etablissement_id = a.etablissement_id AND e.id = a.eleve_id
+              WHERE a.etablissement_id = $1 AND a.actif AND a.inc_version_id IS NOT NULL
+              ORDER BY e.nom, e.prenom, a.eleve_id, a.code")
+            .bind(etab).bind(acteur).fetch_all(&mut *tx).await.map_err(db)?;
+        let mut v: Vec<EleveAmenage> = Vec::new();
+        for (eleve_id, nom, prenom, classe, code, lu) in lignes {
+            if limite.as_ref().is_some_and(|ens| !ens.contains(&eleve_id)) {
+                continue;
+            }
+            let m = MesureServie { libelle: libelle(&code), code };
+            match v.last_mut() {
+                Some(e) if e.eleve_id == eleve_id => {
+                    e.mesures.push(m);
+                    e.lu &= lu;
+                }
+                _ => v.push(EleveAmenage { eleve_id, nom, prenom, classe, mesures: vec![m], lu }),
+            }
+        }
+        v.truncate(500);
+        v.sort_by_key(|e| e.lu); // stable : les non lus d'abord, l'ordre alphabétique est conservé
+        let vus: Vec<Uuid> = v.iter().map(|e| e.eleve_id).collect();
+        Self::in2_tracer_lot(&mut tx, etab, acteur, role, &vus).await?;
+        tx.commit().await.map_err(db)?;
+        Ok(v)
     }
 
     /// Versions en vigueur sans aucune lecture (INC-167) : le référent relance après 7 jours.
