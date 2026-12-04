@@ -218,3 +218,33 @@ fn in1_porte_unique_et_journal_sans_contenu() {
         assert!(!table.contains(mot), "colonne de contenu dans le journal : {mot}");
     }
 }
+
+#[tokio::test]
+async fn in1_sonde_mes_acces_par_profil() {
+    let Some((ent, cast)) = labo().await else { return eprintln!("skip: ENT_DATABASE_URL") };
+    let etab = cast.etablissement_id;
+    let (dir, cpe, compta, prof, par) = (cast.direction.user_id, cast.cpe.user_id, cast.compta.user_id, cast.prof.user_id, cast.parent_lea.user_id);
+
+    // Direction : la gestion par le droit ; ni famille ni élève ; pas d'affectation d'accompagnant.
+    let d = ent.inclusion_mes_acces_for_actor(etab, dir, "direction").await.unwrap();
+    assert_eq!(d.gestion, Some("droit"));
+    assert!(!d.famille && !d.eleve && !d.accompagnant && !d.coordonnateur_upe2a);
+    // Un membre du personnel sans rôle d'inclusion : rien de géré ; la compta n'a pas la lecture des mesures.
+    assert_eq!(ent.inclusion_mes_acces_for_actor(etab, compta, "compta").await.unwrap().gestion, None);
+    assert!(!ent.inclusion_mes_acces_for_actor(etab, compta, "compta").await.unwrap().lecture_mesures);
+    assert_eq!(ent.inclusion_mes_acces_for_actor(etab, prof, "prof").await.unwrap().gestion, None);
+
+    // Le référent désigné devient « referent » ; retiré, il perd l'accès.
+    let (_, agent_cpe) = agent_de(&ent, etab, cpe, "Referent1").await;
+    assert_eq!(ent.inclusion_mes_acces_for_actor(etab, cpe, "cpe").await.unwrap().gestion, None);
+    let r = ent.inclusion_referent_designer_for_actor(etab, dir, "direction", DesignerReferent { agent_id: agent_cpe }).await.unwrap();
+    assert_eq!(ent.inclusion_mes_acces_for_actor(etab, cpe, "cpe").await.unwrap().gestion, Some("referent"));
+    ent.inclusion_referent_retirer_for_actor(etab, dir, "direction", r.id).await.unwrap();
+    assert_eq!(ent.inclusion_mes_acces_for_actor(etab, cpe, "cpe").await.unwrap().gestion, None);
+
+    // Famille : titulaire d'un mineur (Léa) ; jamais l'élève ni la gestion.
+    let f = ent.inclusion_mes_acces_for_actor(etab, par, "parent").await.unwrap();
+    assert!(f.famille && !f.eleve && f.gestion.is_none() && !f.lecture_mesures);
+    // Rôle inconnu : refusé.
+    assert!(interdit(ent.inclusion_mes_acces_for_actor(etab, par, "inconnu").await));
+}
