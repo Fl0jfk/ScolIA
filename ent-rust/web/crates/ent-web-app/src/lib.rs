@@ -176,6 +176,10 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("rgpd/violations") view=modules::rgpd_violations::PageRegistreViolations/>
                     <Route path=path!("rgpd/violations/saisir") view=modules::rgpd_violations::PageSaisirViolation/>
                     <Route path=path!("rgpd/violations/:id") view=modules::rgpd_violations::PageViolation/>
+                    // Socle 13, lot D1 : discipline (déclarer, file de traitement, fiche d'un incident).
+                    <Route path=path!("discipline") view=modules::discipline::PageFileDiscipline/>
+                    <Route path=path!("discipline/declarer") view=modules::discipline::PageDeclarerIncident/>
+                    <Route path=path!("discipline/incidents/:id") view=modules::discipline::PageIncident/>
                     <Route path=path!("signalements") view=modules::assiduite_vs::signalements::PageSignalements/>
                     <Route path=path!("evaluations") view=modules::evaluations::PageEvaluations/>
                     <Route path=path!("evaluations/grille") view=modules::evaluations::PageGrilleV3/>
