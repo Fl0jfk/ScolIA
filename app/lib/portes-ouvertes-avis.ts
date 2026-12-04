@@ -303,12 +303,16 @@ export function buildAvisMailHtml(params: {
       ? `<p style="margin:0 0 16px;font-size:15px;color:#334155;line-height:1.55;">Merci de l’intérêt que vous avez porté à nos <strong>${e(params.title)}</strong>. Votre avis nous aide à améliorer l’accueil des familles.</p>${noteBlock}`
       : `<p style="margin:0 0 16px;font-size:15px;color:#334155;line-height:1.55;">Vous étiez inscrits à nos <strong>${e(params.title)}</strong> mais n’avez peut-être pas pu venir. Ce n’est pas grave&nbsp;: nous restons à votre disposition pour vous présenter l’établissement et répondre à vos questions.</p>`;
 
+  // La préinscription ne concerne que les élèves venant de l'extérieur : un élève déjà scolarisé
+  // dans le groupe scolaire (ex. CM2 → 6e) passe par la réinscription.
+  const interne = `<p style="margin:10px 0 0;padding:10px 12px;border-radius:10px;background:#f8fafc;font-size:13px;color:#475569;line-height:1.5;"><strong>Votre enfant est déjà scolarisé dans notre groupe scolaire</strong> (par exemple passage du CM2 à la 6e)&nbsp;? Pas de préinscription&nbsp;: il suffit de faire sa <strong>réinscription</strong>, qui vous est déjà ouverte.</p>`;
   const preinscription = b.preinscriptionUrl
-    ? `<p style="margin:8px 0 6px;font-size:14px;color:#334155;text-align:center;">Envie de nous rejoindre&nbsp;?</p>
+    ? `<p style="margin:8px 0 6px;font-size:14px;color:#334155;text-align:center;">Votre enfant <strong>vient d’un autre établissement</strong>&nbsp;? Faites sa préinscription&nbsp;:</p>
        <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 auto 8px;"><tr><td style="border-radius:999px;background:${accent};">
          <a href="${e(b.preinscriptionUrl)}" style="display:inline-block;padding:13px 28px;font-size:15px;font-weight:700;color:#ffffff;text-decoration:none;font-family:Arial,sans-serif;">Faire ma préinscription</a>
-       </td></tr></table>`
-    : "";
+       </td></tr></table>
+       ${interne}`
+    : interne;
 
   const contact = b.contactPhone
     ? `<p style="margin:16px 0 0;font-size:13px;color:#64748b;text-align:center;">Une question&nbsp;? Répondez simplement à cet e-mail ou appelez-nous au ${e(b.contactPhone)}.</p>`

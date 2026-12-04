@@ -19,6 +19,17 @@ function scoreBg(n: number, selected: boolean): string {
   return "bg-emerald-50 hover:bg-emerald-100";
 }
 
+/** La préinscription ne concerne que les élèves de l'extérieur ; les élèves du groupe scolaire se réinscrivent. */
+function InterneNote() {
+  return (
+    <p className="rounded-xl bg-slate-50 px-3 py-2 text-left text-sm text-slate-600">
+      <strong>Votre enfant est déjà scolarisé dans notre groupe scolaire</strong> (par exemple
+      passage du CM2 à la 6e) ? Pas de préinscription : il suffit de faire sa{" "}
+      <strong>réinscription</strong>, qui vous est déjà ouverte.
+    </p>
+  );
+}
+
 /**
  * La note cliquée dans le mail est pré-choisie ; rien n'est enregistré avant le clic sur « Envoyer »
  * (certaines messageries ouvrent les liens toutes seules).
@@ -103,15 +114,22 @@ export default function PortesOuvertesAvisClient({
                 Votre avis a bien été enregistré. Il nous aide à améliorer l’accueil des familles.
               </p>
               {view.preinscriptionUrl ? (
-                <a
-                  href={view.preinscriptionUrl}
-                  rel="noreferrer noopener"
-                  className="inline-block rounded-full px-7 py-3 font-bold text-white"
-                  style={{ background: accent }}
-                >
-                  Faire ma préinscription
-                </a>
+                <>
+                  <p className="text-sm text-slate-700">
+                    Votre enfant <strong>vient d’un autre établissement</strong> ? Faites sa
+                    préinscription :
+                  </p>
+                  <a
+                    href={view.preinscriptionUrl}
+                    rel="noreferrer noopener"
+                    className="inline-block rounded-full px-7 py-3 font-bold text-white"
+                    style={{ background: accent }}
+                  >
+                    Faire ma préinscription
+                  </a>
+                </>
               ) : null}
+              <InterneNote />
               <p>
                 <button
                   type="button"
@@ -183,12 +201,13 @@ export default function PortesOuvertesAvisClient({
               </button>
               {view.preinscriptionUrl ? (
                 <p className="text-center text-sm text-slate-600">
-                  Envie de nous rejoindre ?{" "}
+                  Votre enfant vient d’un autre établissement ?{" "}
                   <a href={view.preinscriptionUrl} rel="noreferrer noopener" className="font-bold underline" style={{ color: accent }}>
-                    Faire ma préinscription
+                    Faire sa préinscription
                   </a>
                 </p>
               ) : null}
+              <InterneNote />
             </>
           ) : null}
         </div>
