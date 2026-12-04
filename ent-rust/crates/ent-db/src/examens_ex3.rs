@@ -246,27 +246,29 @@ impl PgEnt {
     ) -> Result<(Vec<CandidatPlacement>, Vec<SallePlacement>, Vec<(Uuid, Uuid)>), EntDbError> {
         let jour: chrono::NaiveDate = sqlx::query_scalar("SELECT ent_aujourdhui_etab($1, $2)").bind(etab).bind(debut).fetch_one(&mut *tx).await.map_err(db)?;
         // Candidats inscrits sans place verrouillée.
-        let c: Vec<(Uuid, Uuid, Option<Uuid>, String, String)> = sqlx::query_as(
+        let c: Vec<(Uuid, Uuid, Option<Uuid>, String, String, bool)> = sqlx::query_as(
             "SELECT c.id, c.eleve_id,
                     (SELECT a.classe_id FROM ent_affectation a WHERE a.etablissement_id = c.etablissement_id AND a.eleve_id = c.eleve_id AND a.classe_id IS NOT NULL
                         AND a.date_debut <= $3 AND (a.date_fin IS NULL OR a.date_fin >= $3) ORDER BY a.date_debut DESC, a.id LIMIT 1),
-                    e.nom, e.prenom
+                    e.nom, e.prenom,
+                    EXISTS (SELECT 1 FROM ent_exa_mesure_application m JOIN ent_exa_mesure_ref r ON r.etablissement_id = m.etablissement_id AND r.id = m.mesure_ref_id
+                             WHERE m.etablissement_id = c.etablissement_id AND m.candidat_id = c.id AND r.code = 'salle_separee')
                FROM ent_exa_candidat c JOIN ent_eleve e ON e.etablissement_id = c.etablissement_id AND e.id = c.eleve_id
               WHERE c.etablissement_id = $1 AND c.epreuve_id = $2 AND c.retire_le IS NULL AND c.statut = 'inscrit'
                 AND NOT EXISTS (SELECT 1 FROM ent_exa_place p WHERE p.etablissement_id = c.etablissement_id AND p.candidat_id = c.id AND p.verrouillee)
               ORDER BY c.id LIMIT 3000")
             .bind(etab).bind(epreuve).bind(jour).fetch_all(&mut *tx).await.map_err(db)?;
-        let candidats = c.into_iter().map(|(candidat_id, eleve_id, classe, nom, prenom)| CandidatPlacement { candidat_id, eleve_id, classe, nom, prenom }).collect();
-        // Salles remplies automatiquement : pas les salles « à part », dans l'ordre du libellé.
-        let s: Vec<(Uuid, i16)> = sqlx::query_as(
-            "SELECT s.id, s.capacite_utile FROM ent_exa_salle s JOIN ent_salle r ON r.etablissement_id = s.etablissement_id AND r.id = s.salle_id
-              WHERE s.etablissement_id = $1 AND s.epreuve_id = $2 AND NOT s.a_part ORDER BY r.libelle, s.id")
+        let candidats = c.into_iter().map(|(candidat_id, eleve_id, classe, nom, prenom, besoin_salle_a_part)| CandidatPlacement { candidat_id, eleve_id, classe, nom, prenom, besoin_salle_a_part }).collect();
+        // Salles dans l'ordre du libellé ; les salles à part ne reçoivent que les candidats qui en ont besoin (moteur).
+        let s: Vec<(Uuid, i16, bool)> = sqlx::query_as(
+            "SELECT s.id, s.capacite_utile, s.a_part FROM ent_exa_salle s JOIN ent_salle r ON r.etablissement_id = s.etablissement_id AND r.id = s.salle_id
+              WHERE s.etablissement_id = $1 AND s.epreuve_id = $2 ORDER BY r.libelle, s.id")
             .bind(etab).bind(epreuve).fetch_all(&mut *tx).await.map_err(db)?;
         let mut salles = Vec::new();
-        for (id, cap) in s {
+        for (id, cap, a_part) in s {
             let prises: Vec<i16> = sqlx::query_scalar("SELECT numero_table FROM ent_exa_place WHERE etablissement_id = $1 AND salle_epreuve_id = $2 AND verrouillee ORDER BY 1")
                 .bind(etab).bind(id).fetch_all(&mut *tx).await.map_err(db)?;
-            salles.push(SallePlacement { salle_epreuve_id: id, capacite_utile: cap as usize, tables_prises: prises.into_iter().map(|t| t as u16).collect() });
+            salles.push(SallePlacement { salle_epreuve_id: id, capacite_utile: cap as usize, a_part, tables_prises: prises.into_iter().map(|t| t as u16).collect() });
         }
         let v: Vec<(Uuid, Uuid)> = sqlx::query_as("SELECT eleve_a_id, eleve_b_id FROM ent_exa_voisin_separe WHERE etablissement_id = $1 AND session_id = $2")
             .bind(etab).bind(session).fetch_all(&mut *tx).await.map_err(db)?;
@@ -302,6 +304,7 @@ impl PgEnt {
                 .bind(Uuid::new_v4()).bind(etab).bind(x.candidat_id).bind(x.salle_epreuve_id).bind(x.numero_table as i16).bind(acteur)
                 .execute(&mut *tx).await.map_err(erreur_garde)?;
         }
+        recaler_fin_des_salles(&mut tx, etab, epreuve).await?;
         exa_evenement(&mut tx, etab, types::PLACEMENT_MAJ, epreuve, acteur).await?;
         tx.commit().await.map_err(db)?;
         Ok(PlanVue {
@@ -413,6 +416,24 @@ impl PgEnt {
               WHERE v.etablissement_id = $1 AND v.session_id = $3 ORDER BY 1, 2")
             .bind(etab).bind(epreuve).bind(session).fetch_all(&mut *tx).await.map_err(db)?;
         pb.extend(adj.into_iter().map(|(a, _)| Probleme { code: "voisins_adjacents".into(), candidat_id: Some(a), salle_epreuve_id: None }));
+        // Toute mesure est servie (R-EX8) : salle à part, majoration de temps. Les autres (personne, matériel, sujet) viennent avec EX4 et EX7.
+        let non_servies: Vec<(Uuid, String)> = sqlx::query_as(
+            "SELECT p.candidat_id, 'mesure_salle_non_servie' FROM ent_exa_place p
+               JOIN ent_exa_salle s ON s.etablissement_id = p.etablissement_id AND s.id = p.salle_epreuve_id AND s.epreuve_id = $2
+               JOIN ent_exa_mesure_application m ON m.etablissement_id = p.etablissement_id AND m.candidat_id = p.candidat_id
+               JOIN ent_exa_mesure_ref r ON r.etablissement_id = m.etablissement_id AND r.id = m.mesure_ref_id AND r.code = 'salle_separee'
+              WHERE p.etablissement_id = $1 AND NOT s.a_part
+             UNION ALL
+             SELECT p.candidat_id, 'mesure_temps_non_servie' FROM ent_exa_place p
+               JOIN ent_exa_salle s ON s.etablissement_id = p.etablissement_id AND s.id = p.salle_epreuve_id AND s.epreuve_id = $2
+               JOIN ent_exa_epreuve e ON e.etablissement_id = s.etablissement_id AND e.id = s.epreuve_id
+               JOIN ent_exa_mesure_application m ON m.etablissement_id = p.etablissement_id AND m.candidat_id = p.candidat_id
+               JOIN ent_exa_mesure_ref r ON r.etablissement_id = m.etablissement_id AND r.id = m.mesure_ref_id AND r.code = 'tiers_temps'
+              WHERE p.etablissement_id = $1
+                AND s.fin_prevue < e.debut + make_interval(mins => ceil(e.duree_minutes * (1 + COALESCE(m.valeur, 0)))::int)
+             ORDER BY 1, 2")
+            .bind(etab).bind(epreuve).fetch_all(&mut *tx).await.map_err(db)?;
+        pb.extend(non_servies.into_iter().map(|(c, code)| Probleme { code, candidat_id: Some(c), salle_epreuve_id: None }));
         tx.commit().await.map_err(db)?;
         Ok(Controle { pret: pb.is_empty(), problemes: pb })
     }
@@ -421,4 +442,19 @@ impl PgEnt {
 async fn epreuve_prevue_lecture(conn: &mut sqlx::PgConnection, etab: Uuid, id: Uuid) -> Result<(), EntDbError> {
     let ok: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM ent_exa_epreuve WHERE etablissement_id = $1 AND id = $2)").bind(etab).bind(id).fetch_one(conn).await.map_err(db)?;
     if ok { Ok(()) } else { Err(introuvable()) }
+}
+
+/// Heure de fin de la salle ≥ fin du dernier candidat (R-EX8) : la fin de l'épreuve, majorée de la plus forte majoration de
+/// temps des candidats placés. Ne raccourcit jamais une heure de fin posée à la main.
+pub(crate) async fn recaler_fin_des_salles(conn: &mut sqlx::PgConnection, etab: Uuid, epreuve: Uuid) -> Result<(), EntDbError> {
+    sqlx::query(
+        "UPDATE ent_exa_salle s SET fin_prevue = GREATEST(s.fin_prevue, e.debut + make_interval(mins => ceil(e.duree_minutes * (1 + COALESCE(
+                (SELECT max(m.valeur) FROM ent_exa_place p
+                   JOIN ent_exa_mesure_application m ON m.etablissement_id = p.etablissement_id AND m.candidat_id = p.candidat_id
+                   JOIN ent_exa_mesure_ref r ON r.etablissement_id = m.etablissement_id AND r.id = m.mesure_ref_id AND r.code = 'tiers_temps'
+                  WHERE p.etablissement_id = s.etablissement_id AND p.salle_epreuve_id = s.id), 0)))::int))
+           FROM ent_exa_epreuve e
+          WHERE s.etablissement_id = $1 AND s.epreuve_id = $2 AND e.etablissement_id = s.etablissement_id AND e.id = s.epreuve_id")
+        .bind(etab).bind(epreuve).execute(conn).await.map_err(db)?;
+    Ok(())
 }

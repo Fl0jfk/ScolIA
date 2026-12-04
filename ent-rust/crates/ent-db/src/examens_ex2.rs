@@ -226,7 +226,7 @@ fn valider_epreuve(libelle: &str, nature: &str, duree: i16, materiel: &Option<St
 }
 
 /// Jour local de l'établissement d'un instant (le début d'une épreuve se compare à la période de la session).
-async fn jour_local(conn: &mut PgConnection, etab: Uuid, instant: DateTime<Utc>) -> Result<NaiveDate, EntDbError> {
+pub(crate) async fn jour_local(conn: &mut PgConnection, etab: Uuid, instant: DateTime<Utc>) -> Result<NaiveDate, EntDbError> {
     sqlx::query_scalar("SELECT ent_aujourdhui_etab($1, $2)").bind(etab).bind(instant).fetch_one(conn).await.map_err(db)
 }
 

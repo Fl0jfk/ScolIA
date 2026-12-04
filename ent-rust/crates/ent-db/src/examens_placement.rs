@@ -20,12 +20,16 @@ pub struct CandidatPlacement {
     pub classe: Option<Uuid>,
     pub nom: String,
     pub prenom: String,
+    /// Le candidat a une mesure « salle à part » : il n'est placé que dans une salle à part.
+    pub besoin_salle_a_part: bool,
 }
 
 #[derive(Debug, Clone)]
 pub struct SallePlacement {
     pub salle_epreuve_id: Uuid,
     pub capacite_utile: usize,
+    /// Salle à part : réservée aux candidats qui en ont besoin, jamais remplie par les autres.
+    pub a_part: bool,
     /// Tables déjà occupées par des places verrouillées.
     pub tables_prises: Vec<u16>,
 }
@@ -75,8 +79,20 @@ fn melanger(candidats: &[CandidatPlacement]) -> Vec<&CandidatPlacement> {
     sortie
 }
 
-/// Calcule un plan. `voisins` : paires d'**élèves** à ne pas placer côte à côte.
+/// Calcule un plan. `voisins` : paires d'**élèves** à ne pas placer côte à côte. Les candidats qui ont besoin d'une salle à
+/// part n'entrent que dans les salles à part ; les autres n'y entrent jamais.
 pub fn proposer(candidats: &[CandidatPlacement], salles: &[SallePlacement], voisins: &[(Uuid, Uuid)]) -> Plan {
+    let (besoin, autres): (Vec<_>, Vec<_>) = candidats.iter().cloned().partition(|c| c.besoin_salle_a_part);
+    let (a_part, normales): (Vec<_>, Vec<_>) = salles.iter().cloned().partition(|s| s.a_part);
+    let mut plan = placer(&autres, &normales, voisins);
+    let p2 = placer(&besoin, &a_part, voisins);
+    plan.places.extend(p2.places);
+    plan.sans_place.extend(p2.sans_place);
+    plan.voisins_restants.extend(p2.voisins_restants);
+    plan
+}
+
+fn placer(candidats: &[CandidatPlacement], salles: &[SallePlacement], voisins: &[(Uuid, Uuid)]) -> Plan {
     let sequence = melanger(candidats);
     let mut restants = sequence.into_iter();
     let mut plan = Plan::default();
@@ -157,11 +173,11 @@ mod tests {
     }
 
     fn cand(i: u128, classe: u128, nom: &str) -> CandidatPlacement {
-        CandidatPlacement { candidat_id: u(i), eleve_id: u(1000 + i), classe: Some(u(classe)), nom: nom.into(), prenom: "X".into() }
+        CandidatPlacement { candidat_id: u(i), eleve_id: u(1000 + i), classe: Some(u(classe)), nom: nom.into(), prenom: "X".into(), besoin_salle_a_part: false }
     }
 
     fn salle(i: u128, cap: usize) -> SallePlacement {
-        SallePlacement { salle_epreuve_id: u(500 + i), capacite_utile: cap, tables_prises: vec![] }
+        SallePlacement { salle_epreuve_id: u(500 + i), capacite_utile: cap, a_part: false, tables_prises: vec![] }
     }
 
     #[test]
@@ -215,6 +231,21 @@ mod tests {
         assert!(a.voisins_restants.is_empty());
         let t = |id: u128| a.places.iter().find(|p| p.candidat_id == u(id)).unwrap().numero_table;
         assert!(t(1).abs_diff(t(2)) >= 2);
+    }
+
+    #[test]
+    fn salle_a_part_reservee_a_ceux_qui_en_ont_besoin() {
+        let mut c: Vec<_> = (1..=4).map(|i| cand(i, 1, &format!("N{i}"))).collect();
+        c[0].besoin_salle_a_part = true;
+        let mut part = salle(2, 3);
+        part.a_part = true;
+        let a = proposer(&c, &[salle(1, 5), part], &[]);
+        let dans = |salle_id: u128| -> Vec<Uuid> { a.places.iter().filter(|p| p.salle_epreuve_id == u(salle_id)).map(|p| p.candidat_id).collect() };
+        assert_eq!(dans(502), vec![u(1)], "seul le candidat qui en a besoin est en salle à part");
+        assert_eq!(dans(501).len(), 3);
+        // Sans salle à part, le candidat reste sans place : on ne le mêle pas aux autres.
+        let b = proposer(&c, &[salle(1, 5)], &[]);
+        assert_eq!(b.sans_place, vec![u(1)]);
     }
 
     #[test]

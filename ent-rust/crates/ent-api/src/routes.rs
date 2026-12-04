@@ -875,6 +875,7 @@ pub fn router() -> Router<AppState> {
     let r = r.merge(crate::examens_ex1::routes());
     let r = r.merge(crate::examens_ex2::routes());
     let r = r.merge(crate::examens_ex3::routes());
+    let r = r.merge(crate::examens_ex5::routes());
     // Socle 21, lot V15 : secrétariat des bulletins (`evaluations_v15.rs`).
     let r = r.merge(crate::evaluations_v15::routes());
     // Socle 2, lot E5 : propositions et paramétrage des champs (`eleve_propositions.rs`).

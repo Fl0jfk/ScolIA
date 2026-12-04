@@ -876,6 +876,8 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("2761_examens_ex2_sessions_epreuves"),
     // Socle 38 examens, lot EX3 (2762, salles d'épreuve, places, voisins séparés ; **fin de tableau**, règle 38). Numéro sous 6429 : `MIGRATION_TAG` inchangé.
     m!("2762_examens_ex3_salles_places"),
+    // Socle 38 examens, lot EX5 (2764, décisions d'aménagement et mesures appliquées ; **fin de tableau**, règle 38).
+    m!("2764_examens_ex5_amenagements"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
