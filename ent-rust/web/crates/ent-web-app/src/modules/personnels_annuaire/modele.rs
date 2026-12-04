@@ -3,7 +3,7 @@
 //! rendu, motif d'identité restreinte, contacts d'urgence réservés).
 
 use chrono::NaiveDate;
-use ent_types::personnels::{AgentResumeDto, EngagementDto, QualificationDto};
+use ent_types::personnels::{AgentResumeDto, EngagementDto, InvitationDto, QualificationDto};
 use ent_web_ui::TonEtat;
 
 /// Filtres d'état de l'annuaire : (valeur du `<select>`, états demandés au serveur, libellé).
@@ -157,6 +157,89 @@ pub fn sous_titre(a: &AgentResumeDto) -> String {
         .unwrap_or_else(|| "Fonction non renseignée".to_string())
 }
 
+/// Profils de base que l'accès peut recevoir à l'invitation (la hiérarchie des comptes reste jugée par le serveur).
+pub const PROFILS_INVITATION: [(&str, &str); 8] = [
+    ("prof", "Enseignant"),
+    ("cpe", "Vie scolaire (CPE)"),
+    ("accueil", "Accueil"),
+    ("infirmerie", "Infirmerie"),
+    ("psy", "Psychologue"),
+    ("administratif", "Administratif"),
+    ("direction", "Direction"),
+    ("admin", "Administration"),
+];
+
+pub fn options_profils() -> Vec<(String, String)> {
+    PROFILS_INVITATION
+        .iter()
+        .map(|(v, l)| (v.to_string(), l.to_string()))
+        .collect()
+}
+
+pub fn libelle_profil(code: &str) -> &'static str {
+    PROFILS_INVITATION
+        .iter()
+        .find(|(v, _)| *v == code)
+        .map(|(_, l)| *l)
+        .unwrap_or("Profil inconnu")
+}
+
+pub fn libelle_canal(code: &str) -> &'static str {
+    match code {
+        "email" => "Par e-mail",
+        "qr" => "Au guichet (QR code)",
+        _ => "Canal inconnu",
+    }
+}
+
+pub fn libelle_etat_invitation(etat: &str) -> &'static str {
+    match etat {
+        "en_attente" => "En attente",
+        "expiree" => "Expirée",
+        "utilisee" => "Acceptée",
+        "annulee" => "Annulée",
+        _ => "État inconnu",
+    }
+}
+
+pub fn ton_etat_invitation(etat: &str) -> TonEtat {
+    match etat {
+        "en_attente" => TonEtat::Info,
+        "utilisee" => TonEtat::Ok,
+        "expiree" => TonEtat::Avertissement,
+        _ => TonEtat::Neutre,
+    }
+}
+
+/// On annule une invitation encore en attente.
+pub fn peut_annuler(i: &InvitationDto) -> bool {
+    i.etat == "en_attente"
+}
+
+/// La relance renvoie un e-mail : seulement pour une invitation par e-mail, en attente ou expirée.
+pub fn peut_relancer(i: &InvitationDto) -> bool {
+    i.canal == "email" && matches!(i.etat.as_str(), "en_attente" | "expiree")
+}
+
+/// L'invitation par e-mail n'est possible que si une adresse est connue de la fiche.
+pub fn peut_inviter_par_email(email: Option<&str>) -> bool {
+    email.is_some_and(|m| !m.trim().is_empty())
+}
+
+pub fn phrase_invitation(i: &InvitationDto) -> String {
+    let adresse = i
+        .email_masque
+        .as_deref()
+        .map(|m| format!(" à {m}"))
+        .unwrap_or_default();
+    format!(
+        "{}{adresse} — profil {} — expire le {}",
+        libelle_canal(&i.canal),
+        libelle_profil(&i.profil).to_lowercase(),
+        i.expire_le.format("%d/%m/%Y")
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -275,5 +358,57 @@ mod tests {
         q.valable_jusqu_au = None;
         q.precision = None;
         assert_eq!(phrase_qualification(&q), "sst");
+    }
+
+    fn invitation(canal: &str, etat: &str) -> InvitationDto {
+        InvitationDto {
+            id: Uuid::nil(),
+            agent_id: Uuid::nil(),
+            canal: canal.into(),
+            profil: "prof".into(),
+            etat: etat.into(),
+            email_masque: Some("a***@ecole.fr".into()),
+            cree_le: chrono::Utc::now(),
+            expire_le: chrono::DateTime::parse_from_rfc3339("2026-12-11T10:00:00Z")
+                .unwrap()
+                .to_utc(),
+            utilisee_le: None,
+            annulee_le: None,
+            rattachement_identite_existante: false,
+        }
+    }
+
+    #[test]
+    fn une_invitation_s_annule_en_attente_et_se_relance_par_email() {
+        assert!(peut_annuler(&invitation("email", "en_attente")));
+        assert!(!peut_annuler(&invitation("email", "expiree")));
+        assert!(peut_relancer(&invitation("email", "expiree")));
+        assert!(peut_relancer(&invitation("email", "en_attente")));
+        assert!(!peut_relancer(&invitation("qr", "expiree")));
+        assert!(!peut_relancer(&invitation("email", "utilisee")));
+        assert!(!peut_relancer(&invitation("email", "annulee")));
+    }
+
+    #[test]
+    fn l_invitation_par_email_exige_une_adresse() {
+        assert!(peut_inviter_par_email(Some("a@ecole.fr")));
+        assert!(!peut_inviter_par_email(Some("  ")));
+        assert!(!peut_inviter_par_email(None));
+    }
+
+    #[test]
+    fn profils_canaux_et_etats_d_invitation_ont_un_libelle() {
+        assert_eq!(options_profils().len(), PROFILS_INVITATION.len());
+        assert_eq!(libelle_profil("accueil"), "Accueil");
+        assert_eq!(libelle_profil("x"), "Profil inconnu");
+        assert_eq!(libelle_canal("qr"), "Au guichet (QR code)");
+        for e in ["en_attente", "expiree", "utilisee", "annulee"] {
+            assert_ne!(libelle_etat_invitation(e), "État inconnu", "{e}");
+        }
+        assert_eq!(ton_etat_invitation("utilisee"), TonEtat::Ok);
+        assert_eq!(
+            phrase_invitation(&invitation("email", "en_attente")),
+            "Par e-mail à a***@ecole.fr — profil enseignant — expire le 11/12/2026"
+        );
     }
 }
