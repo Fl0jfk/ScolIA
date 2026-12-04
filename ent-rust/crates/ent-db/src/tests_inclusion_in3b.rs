@@ -46,6 +46,8 @@ async fn in3b_lecture_application_et_non_application_des_mesures() {
     assert!(interdit(ent.inclusion_mesures_non_lues_for_actor(etab, prof, "prof").await));
     let nl = ent.inclusion_mesures_non_lues_for_actor(etab, dir, "direction").await.unwrap();
     assert_eq!((nl.len(), nl[0].eleve_id, nl[0].a_relancer), (1, lea, false));
+    let avant = ent.inclusion_mes_eleves_amenages_for_actor(etab, prof, "prof").await.unwrap();
+    assert!(avant.iter().any(|e| e.eleve_id == lea && !e.lu), "pas encore lue par ce professeur");
     // Accusé de lecture : le personnel de l'élève seulement ; idempotent ; sert les libellés, sans dispositif.
     assert!(interdit(ent.inclusion_mesures_accuser_for_actor(etab, par, "parent", AccuserLecture { eleve_id: lea }).await));
     assert!(interdit(ent.inclusion_mesures_accuser_for_actor(etab, compta, "compta", AccuserLecture { eleve_id: lea }).await));
@@ -54,6 +56,11 @@ async fn in3b_lecture_application_et_non_application_des_mesures() {
     assert!(m.iter().all(|x| !x.libelle.is_empty()));
     assert_eq!(ent.inclusion_mesures_accuser_for_actor(etab, prof, "prof", AccuserLecture { eleve_id: lea }).await.unwrap().len(), 2);
     assert!(ent.inclusion_mesures_non_lues_for_actor(etab, dir, "direction").await.unwrap().is_empty());
+    // Liste du professeur : ses élèves à mesure en vigueur, lus ; la famille et la compta n'y ont pas accès.
+    let mes = ent.inclusion_mes_eleves_amenages_for_actor(etab, prof, "prof").await.unwrap();
+    assert!(mes.iter().any(|e| e.eleve_id == lea && e.lu && e.mesures.len() == 2), "Léa figure, lue, avec ses deux mesures");
+    assert!(interdit(ent.inclusion_mes_eleves_amenages_for_actor(etab, par, "parent").await));
+    assert!(interdit(ent.inclusion_mes_eleves_amenages_for_actor(etab, compta, "compta").await));
     assert_eq!(evenements(&ent, etab, "inclusion.mesures_lues").await, 2);
     assert!(sqlx::query("DELETE FROM ent_inc_lecture_mesures WHERE user_id = $1").bind(prof).execute(pool).await.is_err());
 

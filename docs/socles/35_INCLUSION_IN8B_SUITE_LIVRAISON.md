@@ -21,6 +21,11 @@ Décisions par défaut prises sans la direction (réversibles, à confirmer au p
 - Limites : le **branchement à l'envoi d'un document** (joindre la traduction à côté d'un document signé, avec la mention « seul le texte français fait foi ») n'est pas fait : aucun envoi de document d'inclusion n'existe encore ; les écrans web et mobiles ne sont pas faits.
 - Test : `tests_inclusion_in8d.rs::in8d_inc237_modeles_traduits_valides`.
 
+## Liste « mes élèves à aménagement » du professeur (lot optionnel 3, lève R1 de l'IN10a)
+- `GET /inclusion/mes-eleves-amenages` (`inclusion_mes_eleves_amenages_for_actor`, dans `inclusion_in3b.rs`) : les élèves que l'acteur peut lire (`amenagements.lire`, portée du moteur de droits) et qui ont au moins une mesure **en vigueur** diffusée par un dossier d'inclusion ; pour chacun : nom, prénom, classe, libellés de mesures du catalogue (ni dispositif, ni piste, ni diagnostic) et `lu` (accusé de lecture de l'acteur sur toutes les versions en vigueur). Les non lus passent en premier, puis l'ordre alphabétique. 500 élèves au plus.
+- Refus (403) sans le droit ; lecture tracée par élève (`in2_tracer_lot`). Différence avec `/sante/…` « mes aménagements » : pas besoin du module santé actif, et seules les mesures issues de l'inclusion y figurent.
+- Pas de nouvelle migration. Test : suite de `tests_inclusion_in3b.rs` (non lu puis lu, famille et compta refusées).
+
 ## Retour de l'élève sur mobile (lot optionnel 4, lève une limite de l'IN10a)
 - **Android et iOS** : sur « Mes aménagements » de l'élève, chaque mesure porte trois touches (« Cette mesure m'aide », « Cette mesure me gêne », « Je ne sais pas ») qui appellent `POST /inclusion/mesures/retour` ; la liste se recharge et affiche « Mon avis : … ». La famille n'a **ni les touches ni l'avis** (confidentialité de l'élève, déjà imposée par le serveur).
 - Chaque envoi prend une clé d'idempotence neuve (un avis peut se répéter : le dernier fait foi côté serveur). Erreur de transport : message sobre, l'élève peut réessayer. Une session perdue renvoie à la connexion.
