@@ -166,6 +166,10 @@ pub struct MaConvocation {
     pub statut: String,
     pub qualite: String,
     pub releve: Option<Vec<DecisionVue>>,
+    /// Texte générique validé de la convocation dans la langue demandée (INC-237), pour la famille et l'élève seulement ;
+    /// absent sans modèle validé : l'appli garde alors la langue de l'établissement. Jamais de donnée d'élève dedans.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub modele_traduit: Option<crate::inclusion_in8d::ModeleVue>,
 }
 
 #[derive(Debug, sqlx::FromRow)]
@@ -552,6 +556,12 @@ impl PgEnt {
 
     /// Mes convocations : réunions où je suis convoqué (pour moi seulement) ; le relevé codé une fois diffusé.
     pub async fn inclusion_mes_convocations_for_actor(&self, etab: Uuid, acteur: Uuid, role: &str) -> Result<Vec<MaConvocation>, EntDbError> {
+        self.inclusion_mes_convocations_langue_for_actor(etab, acteur, role, None).await
+    }
+
+    /// Comme `inclusion_mes_convocations_for_actor`, avec en plus le modèle validé de la convocation dans `langue`
+    /// (code ISO 639 en minuscules) pour la famille et l'élève ; une langue mal formée est ignorée, sans erreur.
+    pub async fn inclusion_mes_convocations_langue_for_actor(&self, etab: Uuid, acteur: Uuid, role: &str, langue: Option<&str>) -> Result<Vec<MaConvocation>, EntDbError> {
         let r = Role::parse(role).ok_or(EntDbError::Forbidden)?;
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
         let lignes: Vec<(Uuid, Uuid, String, String, String, NaiveDate, Option<NaiveTime>, Option<String>, String, String, Option<DateTime<Utc>>)> = sqlx::query_as(
@@ -569,6 +579,10 @@ impl PgEnt {
         let mut decisions = decisions_de(&mut tx, etab, &ids).await?;
         tx.commit().await.map_err(db)?;
         let mut tr = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
+        let modele = match langue {
+            Some(l) if crate::inclusion_in8d::langue_valide(l) => crate::inclusion_in8d::modele_valide(&mut tr, etab, "convocation_reunion", l).await?,
+            _ => None,
+        };
         let mut v = Vec::new();
         for (reunion_id, eleve_id, nom, prenom, nature, jour, heure, lieu, statut, qualite, diffuse_le) in lignes {
             // La famille et l'élève relisent leur autorité à chaque lecture : un titulaire qui l'a perdue ne voit plus rien.
@@ -589,7 +603,8 @@ impl PgEnt {
                 inc_tracer(&mut tr, etab, acteur, role, Some(eleve_id), "reunion", "lire").await?;
             }
             let releve = diffuse_le.map(|_| decisions.remove(&reunion_id).unwrap_or_default());
-            v.push(MaConvocation { reunion_id, eleve_id, nom, prenom, nature, jour, heure, lieu, statut, qualite, releve });
+            let modele_traduit = if matches!(qualite.as_str(), "famille" | "eleve") { modele.clone() } else { None };
+            v.push(MaConvocation { reunion_id, eleve_id, nom, prenom, nature, jour, heure, lieu, statut, qualite, releve, modele_traduit });
         }
         tr.commit().await.map_err(db)?;
         Ok(v)

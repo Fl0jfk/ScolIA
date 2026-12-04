@@ -107,6 +107,20 @@ async fn in5a_reunions_convocations_releve_compte_rendu_et_diffusion() {
     assert!(ent.inclusion_mes_convocations_for_actor(etab, par_tom, "parent").await.unwrap().is_empty());
     assert!(ent.inclusion_mes_convocations_for_actor(etab, prof, "prof").await.unwrap().is_empty());
 
+    // Modèle traduit (INC-237) : joint à la convocation de la famille dans la langue demandée, seulement s'il est validé.
+    let sans = ent.inclusion_mes_convocations_langue_for_actor(etab, par, "parent", Some("ar")).await.unwrap();
+    assert!(sans[0].modele_traduit.is_none(), "pas de modèle validé : langue de l'établissement");
+    let nouveau = |texte: &str| crate::inclusion_in8d::NouveauModele { code: "convocation_reunion".into(), langue: "ar".into(), texte: texte.into() };
+    ent.inclusion_modele_traduit_creer_for_actor(etab, dir, "direction", nouveau("v1")).await.unwrap();
+    ent.inclusion_modele_traduit_creer_for_actor(etab, dir, "direction", nouveau("v2")).await.unwrap();
+    let avec = ent.inclusion_mes_convocations_langue_for_actor(etab, par, "parent", Some("ar")).await.unwrap();
+    let m = avec[0].modele_traduit.as_ref().expect("modèle validé joint");
+    assert_eq!((m.version, m.texte.as_str()), (2, "v2"), "dernière version");
+    assert!(ent.inclusion_mes_convocations_langue_for_actor(etab, par, "parent", Some("zz")).await.unwrap()[0].modele_traduit.is_none());
+    assert!(ent.inclusion_mes_convocations_langue_for_actor(etab, par, "parent", Some("AR; DROP")).await.unwrap()[0].modele_traduit.is_none(), "langue mal formée ignorée");
+    assert!(ent.inclusion_mes_convocations_langue_for_actor(etab, cpe, "cpe", Some("ar")).await.unwrap()[0].modele_traduit.is_none(), "le personnel ne reçoit pas le modèle");
+    assert!(ent.inclusion_mes_convocations_for_actor(etab, par, "parent").await.unwrap()[0].modele_traduit.is_none());
+
     // Une réunion à venir ne se tient pas ; annulée, elle ne change plus.
     let futur = ent.inclusion_reunion_planifier_for_actor(etab, dir, "direction", plan(lea, demain)).await.unwrap();
     assert!(refus(ent.inclusion_reunion_tenir_for_actor(etab, dir, "direction", futur.id, TenirReunion { presences: vec![], decisions: vec![] }).await));

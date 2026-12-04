@@ -99,6 +99,11 @@ async fn diffuser(State(st): State<AppState>, s: EntSession, Path(id): Path<Uuid
         .map_err(map_db)
 }
 
-async fn mes_convocations(State(st): State<AppState>, s: EntSession) -> Res<Json<Vec<MaConvocation>>> {
-    json(st.ent.inclusion_mes_convocations_for_actor(s.etablissement_id, s.user_id, &s.role).await)
+#[derive(Deserialize)]
+struct LangueQuery {
+    langue: Option<String>,
+}
+
+async fn mes_convocations(State(st): State<AppState>, s: EntSession, Query(q): Query<LangueQuery>) -> Res<Json<Vec<MaConvocation>>> {
+    json(st.ent.inclusion_mes_convocations_langue_for_actor(s.etablissement_id, s.user_id, &s.role, q.langue.as_deref()).await)
 }
