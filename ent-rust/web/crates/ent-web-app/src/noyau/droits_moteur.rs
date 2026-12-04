@@ -90,6 +90,11 @@ impl DroitsMoteur {
         self.a("delegations.gerer")
     }
 
+    /// Fiche d'organisation d'un agent (`personnels.lire`, direction et secrétariat).
+    pub fn peut_lire_personnels(&self) -> bool {
+        self.a("personnels.lire")
+    }
+
     /// Préparer et ouvrir la répartition des services (`services.gerer`, direction et secrétariat).
     pub fn peut_gerer_services(&self) -> bool {
         self.a("services.gerer")

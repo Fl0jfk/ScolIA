@@ -16,8 +16,11 @@ pub const REMPLACEMENTS: &str = "/web/edt/remplacements";
 pub const CHANGEMENTS_EDT: &str = "/web/changements-edt";
 /// Délégations de droits (« mes délégations » pour le personnel, gestion avec `delegations.gerer`).
 pub const DELEGATIONS: &str = "/web/delegations";
-/// Revue des accès du personnel et qualité (socle 6, P11g) : réservée à `acces.revue`.
+/// Annuaire du personnel (socle 6, P11a) : ouvert à tout le personnel.
+pub const ANNUAIRE_PERSONNEL: &str = "/web/personnels/annuaire";
+/// Préparation de la répartition N+1 (socle 6, P11d) : réservée à `services.gerer`.
 pub const REPARTITION_PERSONNEL: &str = "/web/personnels/repartition";
+/// Revue des accès du personnel et qualité (socle 6, P11g) : réservée à `acces.revue`.
 pub const REVUE_ACCES_PERSONNEL: &str = "/web/personnels/revue-acces";
 pub const APPEL: &str = "/web/appel";
 pub const CLASSES: &str = "/web/classes";
@@ -284,6 +287,13 @@ pub fn entrees_avec_moteur(droits: Droits, moteur: &DroitsMoteur) -> Vec<EntreeN
     if droits.personnel {
         v.push(entree("Délégations", DELEGATIONS, NomIcone::Passkey));
     }
+    if droits.personnel {
+        v.push(entree(
+            "Annuaire du personnel",
+            ANNUAIRE_PERSONNEL,
+            NomIcone::Personne,
+        ));
+    }
     if droits.personnel && moteur.peut_gerer_services() {
         v.push(entree(
             "Répartition N+1",
@@ -457,6 +467,7 @@ mod tests {
                 PROGRESSIONS,
                 MES_CLASSES,
                 DELEGATIONS,
+                ANNUAIRE_PERSONNEL,
                 MES_ABSENCES_PERSONNEL,
                 MES_REMPLACEMENTS,
                 RENDEZ_VOUS,
@@ -484,6 +495,7 @@ mod tests {
                 VIE_SCOLAIRE,
                 JOURNEE,
                 DELEGATIONS,
+                ANNUAIRE_PERSONNEL,
                 MES_ABSENCES_PERSONNEL,
                 MES_REMPLACEMENTS,
                 MESSAGES,
@@ -507,6 +519,7 @@ mod tests {
                 EDT_SEMAINE,
                 CLASSES,
                 DELEGATIONS,
+                ANNUAIRE_PERSONNEL,
                 MES_ABSENCES_PERSONNEL,
                 MES_REMPLACEMENTS
             ],
@@ -560,6 +573,7 @@ mod tests {
                 VIE_SCOLAIRE,
                 JOURNEE,
                 DELEGATIONS,
+                ANNUAIRE_PERSONNEL,
                 MES_ABSENCES_PERSONNEL,
                 MES_REMPLACEMENTS,
                 MESSAGES
@@ -641,6 +655,18 @@ mod tests {
             !DroitsMoteur::new(vec![droit("personnels.lire", "etablissement")])
                 .peut_gerer_personnels()
         );
+    }
+
+    #[test]
+    fn l_annuaire_est_ouvert_a_tout_le_personnel_et_a_lui_seul() {
+        for role in ["admin", "direction", "prof", "administratif"] {
+            let v = adresses(droits_du_role(role), &DroitsMoteur::default());
+            assert!(v.contains(&ANNUAIRE_PERSONNEL.to_string()), "{role}");
+        }
+        for role in ["parent", "eleve"] {
+            let v = adresses(droits_du_role(role), &DroitsMoteur::default());
+            assert!(!v.contains(&ANNUAIRE_PERSONNEL.to_string()), "{role}");
+        }
     }
 
     #[test]
