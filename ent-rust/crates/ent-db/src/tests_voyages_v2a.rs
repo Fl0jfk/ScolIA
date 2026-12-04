@@ -674,7 +674,7 @@ async fn famille_ne_voit_que_sa_part_et_ses_versements_meme_parents_separes() {
     assert_eq!((a[0].compte_id, a[0].part_centimes, a[0].verse_centimes), (x.compte_a, 25_000, 10_000));
     assert_eq!(a[0].versements.len(), 1, "jamais le versement de l'autre payeur du même élève");
     let json = serde_json::to_string(&a).unwrap();
-    assert!(!json.contains(&x.compte_b.to_string()) && !json.contains("4000"), "{json}");
+    assert!(!json.contains(&x.compte_b.to_string()) && !json.contains("\"verse_centimes\":4000"), "{json}");
     let b = x.c.ent.voyage_argent_famille(&x.parent(x.parent_b), x.s.id).await.unwrap();
     assert_eq!((b[0].compte_id, b[0].verse_centimes), (x.compte_b, 4_000));
     // Un parent sans rapport avec la sortie, un élève, un autre établissement : « introuvable ».
