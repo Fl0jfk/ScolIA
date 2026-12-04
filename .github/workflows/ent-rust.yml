@@ -146,6 +146,13 @@ jobs:
         uses: taiki-e/install-action@v2
         with:
           tool: cargo-nextest@0.9.150
+      - name: Libérer du disque (archives, copie extraite pour l'inventaire et cache saturent les 14 Go libres)
+        # 4-12 : « No space left on device » sur les jobs d'archive nextest. Ces répertoires d'image du runner
+        # ne servent pas à la compilation Rust.
+        working-directory: /
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
       - name: Fichier d'échange de 8 Go (pointe mémoire de l'archive « avec labo »)
         # 19-11 : « runner lost communication » 4 fois en 24 h, toujours pendant l'archive « avec labo »
         # (même pointe mémoire qu'en novembre, ent-db a encore grossi). On ajoute de l'échange plutôt que
@@ -555,8 +562,8 @@ jobs:
       - name: Taille des fichiers envoyés au navigateur
         run: |
           ls -l target/site/pkg
-          ls target/site/pkg | grep -q '\.wasm\.br$' || { echo "::error::wasm précompressé (.br) absent"; exit 1; }
-          ls target/site/pkg | grep -q '\.wasm\.gz$' || { echo "::error::wasm précompressé (.gz) absent"; exit 1; }
+          compgen -G 'target/site/pkg/*.wasm.br' > /dev/null || { echo "::error::wasm précompressé (.br) absent"; exit 1; }
+          compgen -G 'target/site/pkg/*.wasm.gz' > /dev/null || { echo "::error::wasm précompressé (.gz) absent"; exit 1; }
 
   # Build de production du serveur natif (ent-api + pages Leptos rendues côté serveur), mêmes options qu'avant.
   frontend-build-serveur:
@@ -799,13 +806,21 @@ jobs:
           yes | "$sdk/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$sdk/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null
       - name: Cœur Kotlin (JVM)
-        run: ./gradlew --no-daemon --stacktrace $GRADLE_RESEAU :core:test
+        run: |
+          # shellcheck disable=SC2086
+          ./gradlew --no-daemon --stacktrace $GRADLE_RESEAU :core:test
       - name: Appli (tests Compose sans appareil, Robolectric)
-        run: ./gradlew --no-daemon --stacktrace $GRADLE_RESEAU :app:testDebugUnitTest
+        run: |
+          # shellcheck disable=SC2086
+          ./gradlew --no-daemon --stacktrace $GRADLE_RESEAU :app:testDebugUnitTest
       - name: Lint Android
-        run: ./gradlew --no-daemon --stacktrace $GRADLE_RESEAU :app:lintDebug
+        run: |
+          # shellcheck disable=SC2086
+          ./gradlew --no-daemon --stacktrace $GRADLE_RESEAU :app:lintDebug
       - name: Build release (R8, non signé)
-        run: ./gradlew --no-daemon --stacktrace $GRADLE_RESEAU :app:assembleRelease
+        run: |
+          # shellcheck disable=SC2086
+          ./gradlew --no-daemon --stacktrace $GRADLE_RESEAU :app:assembleRelease
       - name: Comptes de tests
         if: always()
         run: |
