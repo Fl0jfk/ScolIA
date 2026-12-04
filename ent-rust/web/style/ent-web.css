@@ -8,7 +8,9 @@
 @import "absences-personnels.css";
 @import "tableau-vs.css";
 @import "eleves.css";
+@import "personnels-annuaire.css";
 @import "personnels-depart.css";
+@import "personnels-repartition.css";
 @import "personnels-revue.css";
 @import "grille-notes.css";
 @import "rgpd-droits.css";
