@@ -82,4 +82,22 @@ class InclusionTest {
         assertTrue(Inclusion.intentionNote("a1", c) != Inclusion.intentionNote("a2", c))
         assertTrue(Inclusion.intentionNote("a1", c) != Inclusion.intentionNote("a1", Inclusion.corpsNote("y")))
     }
+
+    @Test
+    fun donner_un_retour_envoie_l_avis_et_lit_le_201() = runTest {
+        val s = FauxServeur(mapOf("POST /inclusion/mesures/retour" to ReponseHttp(201, """{"id":"r1"}""")))
+        val cree = client(s).donnerRetour(DonnerRetourBody("e1", "tiers_temps", "gene"))
+        assertEquals("r1", cree.id)
+        val c = Json.parseToJsonElement(s.recues.single().corps!!).jsonObject
+        assertEquals("e1", c["eleve_id"]!!.jsonPrimitive.content)
+        assertEquals("tiers_temps", c["code"]!!.jsonPrimitive.content)
+        assertEquals("gene", c["avis"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun les_avis_ont_un_libelle_et_l_inconnu_reste_tel_quel() {
+        assertEquals(listOf("aide", "gene", "ne_sait_pas"), Inclusion.AVIS)
+        assertTrue(Inclusion.AVIS.all { Inclusion.libelleAvis(it) != it })
+        assertEquals("utile", Inclusion.libelleAvis("utile"))
+    }
 }

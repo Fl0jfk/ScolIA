@@ -26,3 +26,10 @@ Décisions par défaut prises sans la direction (réversibles, à confirmer au p
 - Le texte est générique (aucune donnée d'élève) ; la convocation française reste la référence (l'appli affiche la mention « seul le texte français fait foi »). Pas de traduction automatique ni d'IA.
 - Choix : le branchement se fait à la **lecture** de la convocation, seul « envoi » de document de l'inclusion aujourd'hui (la notification effective des convoqués viendra avec le socle 8). Les quatre autres documents du catalogue seront branchés de la même façon quand leur envoi existera. La langue vient de l'appli (langue d'interface), faute de langue de la famille enregistrée dans l'ENT.
 - Test : suite du test `tests_inclusion_in5a.rs` (modèle absent, v2 prise, langue inconnue ou malformée, personnel exclu, appel sans langue).
+
+## Retour de l'élève sur mobile (lot optionnel 4, lève une limite de l'IN10a)
+- **Android et iOS** : sur « Mes aménagements » de l'élève, chaque mesure porte trois touches (« Cette mesure m'aide », « Cette mesure me gêne », « Je ne sais pas ») qui appellent `POST /inclusion/mesures/retour` ; la liste se recharge et affiche « Mon avis : … ». La famille n'a **ni les touches ni l'avis** (confidentialité de l'élève, déjà imposée par le serveur).
+- Chaque envoi prend une clé d'idempotence neuve (un avis peut se répéter : le dernier fait foi côté serveur). Erreur de transport : message sobre, l'élève peut réessayer. Une session perdue renvoie à la connexion.
+- Libellés et ordre des avis : `Inclusion.AVIS` / `libelleAvis` (Kotlin) et `Inclusion.avis` / `libelleAvis` (Swift) ; une valeur inconnue est rendue telle quelle.
+- Tests : `InclusionTest` (corps du retour, 201, libellés), `InclusionComposeTest` (l'élève touche « me gêne », le corps part), `InclusionTests` Swift. L'UI SwiftUI n'est pas compilée par la CI Linux ; le cœur Swift l'est.
+- Reste ailleurs : avis détaillé en texte libre (non prévu), lecture des avis par le référent sur mobile (reste sur le web).

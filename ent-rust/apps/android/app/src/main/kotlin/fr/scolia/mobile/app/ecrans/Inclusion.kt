@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import fr.scolia.mobile.app.AppModele
+import fr.scolia.mobile.core.DonnerRetourBody
 import fr.scolia.mobile.core.EtatConnexion
 import fr.scolia.mobile.app.ui.Chargeur
 import fr.scolia.mobile.app.ui.DIALOGUE_SECURISE
@@ -41,6 +42,7 @@ import fr.scolia.mobile.core.MaMesure
 import fr.scolia.mobile.core.MonAccompagne
 import fr.scolia.mobile.core.NoteAccompagnement
 import fr.scolia.mobile.core.Profil
+import fr.scolia.mobile.core.donnerRetour
 import fr.scolia.mobile.core.lireMesures
 import fr.scolia.mobile.core.mesAccompagnes
 import fr.scolia.mobile.core.mesMesures
@@ -207,15 +209,52 @@ fun EcranMesAmenagements(modele: AppModele, c: EtatConnexion.Connecte) {
 @Composable
 private fun ListeAmenagements(modele: AppModele, eleveId: String, famille: Boolean) {
     val client = modele.client!!
-    Chargeur(eleveId, modele::sessionPerdue, { direct(ouvertSinon<List<MaMesure>>(emptyList()) { client.mesMesures(eleveId) }) }) { liste, _ ->
+    Chargeur(eleveId, modele::sessionPerdue, { direct(ouvertSinon<List<MaMesure>>(emptyList()) { client.mesMesures(eleveId) }) }) { liste, recharger ->
         if (liste.isEmpty()) Text("Aucun aménagement à afficher.")
         liste.forEach { m ->
             Ligne(m.libelle, m.explication.ifBlank { null })
             // L'avis de l'élève n'est jamais rendu à sa famille (confidentialité de l'élève).
-            if (!famille && !m.avis.isNullOrBlank()) Text("Mon avis : ${m.avis}", style = MaterialTheme.typography.bodyMedium)
+            if (!famille && !m.avis.isNullOrBlank()) Text("Mon avis : ${Inclusion.libelleAvis(m.avis!!)}", style = MaterialTheme.typography.bodyMedium)
+            // Seul l'élève donne son avis (INC-283) ; le serveur refuse tout autre appelant.
+            if (!famille) AvisEleve(modele, eleveId, m, recharger)
             HorizontalDivider()
         }
     }
+}
+
+/** « Cette mesure m'aide / me gêne / je ne sais pas » : trois touches, le dernier avis fait foi côté serveur. */
+@Composable
+private fun AvisEleve(modele: AppModele, eleveId: String, m: MaMesure, recharger: () -> Unit) {
+    var envoi by remember(m.code) { mutableStateOf(false) }
+    var message by remember(m.code) { mutableStateOf<String?>(null) }
+    val portee = rememberCoroutineScope()
+    Text("Cette mesure, pour moi :", style = MaterialTheme.typography.bodySmall)
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Inclusion.AVIS.forEach { avis ->
+            OutlinedButton(
+                enabled = !envoi,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("avis-${m.code}-$avis"),
+                onClick = {
+                    envoi = true
+                    message = null
+                    portee.launch {
+                        try {
+                            modele.client!!.donnerRetour(DonnerRetourBody(eleveId, m.code, avis))
+                            recharger()
+                        } catch (e: ErreurApi.NonAuthentifie) {
+                            modele.sessionPerdue()
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            message = e.message ?: "Ton avis n'est pas parti. Réessaie."
+                        }
+                        envoi = false
+                    }
+                },
+            ) { Text(Inclusion.libelleAvis(avis)) }
+        }
+    }
+    message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 }
 
 // ---------- Professeur : aménagements d'un élève de la fiche d'appel ----------

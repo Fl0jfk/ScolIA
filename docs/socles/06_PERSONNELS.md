@@ -1666,3 +1666,18 @@ Ordre recommandé : **P0** (indépendant, immédiatement utile) → P1 → (P2, 
 **Décisions par défaut.** (1) La « classe montée » est la classe de même code créée par la reconduction des structures (socle 5) ; une correspondance explicite (changement de code) n'est pas encore proposée. (2) Aucun consommateur automatique de `referentiel.annee_ouverte` : l'ouverture se fait par la commande. (3) Les titulaires partis ou fusionnés ne sont pas reconduits : le service reste vacant et le récapitulatif le dit.
 
 **Reste à faire** : PRS-51 (scénarios : plusieurs brouillons, un seul retenu : demande un marquage des services par scénario), PRS-53 (export vers le logiciel d'emploi du temps, lot P9), PRS-55 (indisponibilités : transmises au socle 10), PRS-127 à 132 (vœux, état de service), correspondance de classes explicite, écran Leptos.
+
+## 32. État du lot P9 « exports » (2026-12-03, branche `claude/personnels-p9`, partie d'`ENT`)
+
+**Niveau : implémenté + testé en local ; non validé par Florian ; pas prêt pilote ; aucun écran.** **Aucune migration.** Seul **PRS-113** est livré ; les imports (PRS-110 à 112, 114) attendent le cadre d'import du socle 9 (voir « Reste à faire »).
+
+| Besoin | Réalisation | Test (`ent-db/src/tests_personnels_p9.rs`) |
+|---|---|---|
+| **PRS-113** liste des personnels | `GET /personnels/exports/agents?etats=` (droit `personnels.gerer`) : agent, civilité, nom, prénom, fonction principale, état du jour, dernier engagement (nature, début, fin) ; défaut : agents actifs | `exports_contenu_minimisation_trace_et_droits` |
+| **PRS-113** services | `GET /personnels/exports/services?annee_id=` (droit `services.gerer`) : un service par ligne, avec son titulaire du jour | idem |
+| **PRS-113** répartition | `GET /personnels/exports/repartition?annee_id=` : une intervention (toutes natures, non annulée) par ligne, triée par agent | idem |
+| Minimisation | ni courriel, ni téléphone, ni date de naissance, ni motif ; une **identité restreinte** ou un **personnel mineur** sort sous « Identité restreinte » (l'identifiant d'agent reste) ; formule de tableur neutralisée (`=`, `+`, `-`, `@`) ; UTF-8 avec BOM, CRLF ; plafond de 20 000 lignes | idem |
+| Traçabilité | journal `export_realise` et événement `personnel.export_realise` (nature et nombre de lignes, **jamais le contenu**) ; la spécification disait `export.realise` : nom distinct choisi pour ne pas heurter l'événement d'export des évaluations | idem |
+| Droits, cloisonnement | 403 pour un professeur ; l'année d'un autre établissement est introuvable (404) | idem |
+
+**Reste à faire** : PRS-112 (CSV de reprise des personnels, fonctions et services : suppose le cadre d'import du socle 9 avec aperçu, différences, rejets et annulation), PRS-110 (STS-web) et PRS-111 (AAF) après spécifications officielles, PRS-114 (GAR, sous convention), PRS-115 (paramétrage du domaine), export vers le logiciel d'emploi du temps (PRS-53), droit d'export distinct de la gestion (aujourd'hui `personnels.gerer` et `services.gerer`).
