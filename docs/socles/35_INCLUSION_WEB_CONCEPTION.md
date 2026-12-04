@@ -77,3 +77,8 @@ Mêmes règles que sur mobile (IN10a, IN8b suite) : l'ouverture des mesures d'un
 
 ## 8. Niveau et suite
 Conception : proposé. W0 à W2 : à implémenter et tester (natif + CI), non validés dans un navigateur. W3 à W5 : à concevoir.
+
+## Livraison W0 (2026-12-04)
+- Serveur : `GET /inclusion/mes-acces` (versé, PR 257). Web : `ent-types::inclusion::MesAccesInclusionDto`, `ent-web-api::inclusion`, `noyau/acces_inclusion.rs` (source unique de l'entrée de menu), `navigation::avec_inclusion`, page `/web/inclusion` (redemande la sonde à chaque ouverture, « Réessayer » en cas d'échec), tests natifs (7).
+- Écart assumé par rapport à la conception : la sonde est aussi lue **une fois au chargement de la coquille** pour poser l'entrée de menu (une requête de plus après l'identité) ; la page, elle, la relit à chaque ouverture.
+- Non vérifié ici : rendu navigateur (pas de wasm ni de navigateur en local), parcours clavier et lecteur d'écran ; compilation SSR et tests natifs seulement.
