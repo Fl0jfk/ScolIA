@@ -597,3 +597,64 @@ impl PgEnt {
         Ok(l)
     }
 }
+
+// ── Sonde d'accès du web (conception 35_INCLUSION_WEB_CONCEPTION.md §2.1) ──
+
+/// Ce que l'appelant peut ouvrir dans l'inclusion : une aide à l'affichage (menu, accueil), **jamais** une autorité.
+/// Chaque route reste juge et son refus se traite à l'écran. Ne concerne que l'appelant lui-même.
+#[derive(Debug, Clone, Serialize)]
+pub struct MesAcces {
+    /// `droit` (`accompagnement.gerer`), `referent` (référent en fonction) ou rien.
+    pub gestion: Option<&'static str>,
+    /// Coordonnateur d'un dispositif UPE2A ouvert.
+    pub coordonnateur_upe2a: bool,
+    /// Affectation d'accompagnant en cours (une affectation future n'ouvre rien).
+    pub accompagnant: bool,
+    /// Pré-filtre : `amenagements.lire` avec une portée quelconque ; la route juge élève par élève.
+    pub lecture_mesures: bool,
+    /// Au moins un élève mineur dont l'appelant est titulaire de l'autorité parentale (lien communicant).
+    pub famille: bool,
+    /// Compte d'élève lié à un élève.
+    pub eleve: bool,
+}
+
+impl PgEnt {
+    /// Sonde `GET /inclusion/mes-acces` : mêmes règles que les routes, sans verrou, sans trace nominative (aucun élève lu).
+    pub async fn inclusion_mes_acces_for_actor(&self, etab: Uuid, acteur: Uuid, role: &str) -> Result<MesAcces, EntDbError> {
+        let r = Role::parse(role).ok_or(EntDbError::Forbidden)?;
+        let mut acces = MesAcces { gestion: None, coordonnateur_upe2a: false, accompagnant: false, lecture_mesures: false, famille: false, eleve: false };
+        if r.is_staff() {
+            let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
+            acces.gestion = match self.in1_gestionnaire(&mut tx, etab, acteur, role).await {
+                Ok(Gest::Direction) => Some("droit"),
+                Ok(Gest::Referent) => Some("referent"),
+                Err(EntDbError::Forbidden) => None,
+                Err(e) => return Err(e),
+            };
+            acces.coordonnateur_upe2a = crate::inclusion_in8d::est_coordonnateur_upe2a(&mut tx, etab, acteur).await?;
+            let jour = jour_etab(&mut tx, etab).await?;
+            acces.accompagnant = sqlx::query_scalar(
+                "SELECT EXISTS (SELECT 1 FROM ent_inc_accompagnement a
+                                  JOIN ent_agent g ON g.etablissement_id = a.etablissement_id AND g.id = a.agent_id
+                                  JOIN ent_personne p ON p.etablissement_id = g.etablissement_id AND p.id = g.personne_id
+                                 WHERE a.etablissement_id = $1 AND a.au IS NULL AND a.du <= $3
+                                   AND g.fusionne_dans_agent_id IS NULL AND p.user_id = $2)")
+                .bind(etab).bind(acteur).bind(jour).fetch_one(&mut *tx).await.map_err(db)?;
+            tx.commit().await.map_err(db)?;
+            acces.lecture_mesures = self.a_action_quelconque(etab, acteur, role, Action::AmenagementsLire).await?;
+        }
+        match r {
+            Role::Parent => {
+                for eleve in self.eleves_lies(etab, acteur).await? {
+                    if self.parent_titulaire_eleve_mineur(etab, acteur, eleve).await? {
+                        acces.famille = true;
+                        break;
+                    }
+                }
+            }
+            Role::Eleve => acces.eleve = self.eleve_id_for_compte(etab, acteur).await?.is_some(),
+            _ => {}
+        }
+        Ok(acces)
+    }
+}
