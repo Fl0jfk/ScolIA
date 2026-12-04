@@ -33,6 +33,9 @@ pub const ASSIDUITE: &str = "/web/assiduite";
 pub const ACCUEIL_ELEVE: &str = "/web/assiduite/accueil";
 pub const REFERENTIEL: &str = "/web/referentiel";
 pub const SIGNALEMENTS: &str = "/web/signalements";
+/// Discipline (socle 13, D1) : file de traitement (`discipline.incidents.traiter`) et déclaration (`incidents.declarer`).
+pub const DISCIPLINE: &str = "/web/discipline";
+pub const DECLARER_INCIDENT: &str = "/web/discipline/declarer";
 /// Infirmerie (S2-11) : tableau du jour ; fiche d'un élève : `/web/infirmerie/eleves/{id}`.
 pub const INFIRMERIE: &str = "/web/infirmerie";
 /// Accompagnement (S2-11) : PAP, PPS, aménagements ; élève : `/web/accompagnement/eleves/{id}`.
@@ -261,6 +264,17 @@ pub fn entrees_avec_moteur(droits: Droits, moteur: &DroitsMoteur) -> Vec<EntreeN
     }
     if moteur.peut_signaler_assiduite() {
         v.push(entree("Signalements", SIGNALEMENTS, NomIcone::Annonce));
+    }
+    // Socle 13 (D1) : le serveur reste juge ; la file suit le droit de traitement, la déclaration celui de déclarer.
+    if droits.personnel && moteur.a("discipline.incidents.traiter") {
+        v.push(entree("Discipline", DISCIPLINE, NomIcone::Personne));
+    }
+    if droits.personnel && moteur.a("incidents.declarer") {
+        v.push(entree(
+            "Déclarer un incident",
+            DECLARER_INCIDENT,
+            NomIcone::Annonce,
+        ));
     }
     // Évaluations : personnel qui lit ou saisit des notes (moteur), familles, élèves.
     if (droits.personnel && (moteur.a("notes.saisir") || moteur.a("notes.lire")))

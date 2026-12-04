@@ -37,6 +37,7 @@ mod cahier_c9;
 mod communication;
 mod communication_s28;
 mod demandes;
+mod discipline_d1;
 mod discipline_vs;
 mod dossier;
 mod droits_moteur;
@@ -125,6 +126,7 @@ pub use ent_types::cahier_c6 as cahier_c6_types;
 pub use ent_types::cahier_c7 as cahier_c7_types;
 pub use ent_types::cahier_c8 as cahier_c8_types;
 pub use ent_types::cahier_c9 as cahier_c9_types;
+pub use ent_types::discipline_d1 as discipline_types;
 pub use ent_types::dossier::{
     ActionFicheDto, AdresseParqueeDto, AdresseProtegeeDto, AjoutResponsableBody,
     AlertesProtectionDto, ConfirmationGuichetDto, ContactBody, ContactUrgenceDto,
