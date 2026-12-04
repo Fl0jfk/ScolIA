@@ -58,6 +58,23 @@ final class InclusionTests: XCTestCase {
         XCTAssertNil(l[0].avis)
     }
 
+    func testDonnerUnRetourEnvoieL_avisEtLit201() async throws {
+        let s = FauxServeur(["POST /inclusion/mesures/retour": (201, #"{"id":"r1"}"#)])
+        let cree = try await client(s).donnerRetour(DonnerRetourBody(eleveId: "e1", code: "tiers_temps", avis: "gene"))
+        XCTAssertEqual(cree.id, "r1")
+        let r = try XCTUnwrap(s.recues.first)
+        let c = try corps(r)
+        XCTAssertEqual(c["eleve_id"] as? String, "e1")
+        XCTAssertEqual(c["code"] as? String, "tiers_temps")
+        XCTAssertEqual(c["avis"] as? String, "gene")
+    }
+
+    func testLesAvisOntUnLibelleEtL_inconnuResteTelQuel() {
+        XCTAssertEqual(Inclusion.avis, ["aide", "gene", "ne_sait_pas"])
+        XCTAssertTrue(Inclusion.avis.allSatisfy { Inclusion.libelleAvis($0) != $0 })
+        XCTAssertEqual(Inclusion.libelleAvis("utile"), "utile")
+    }
+
     func testLaNoteSeControleCommeLeServeur() {
         XCTAssertEqual(Inclusion.erreurNote("   "), "Écrivez la note.")
         XCTAssertNil(Inclusion.erreurNote(String(repeating: "a", count: 600)))

@@ -163,16 +163,58 @@ private struct ListeAmenagements: View {
 
     var body: some View {
         List {
-            Chargeur(modele: modele, cle: "mes-mesures-\(eleveId)", charger: { direct(try await ouvertSinon([MaMesure]()) { try await modele.client!.mesMesures(eleveId) }) }) { liste, _ in
+            Chargeur(modele: modele, cle: "mes-mesures-\(eleveId)", charger: { direct(try await ouvertSinon([MaMesure]()) { try await modele.client!.mesMesures(eleveId) }) }) { liste, recharger in
                 if liste.isEmpty { Text("Aucun aménagement à afficher.") }
                 ForEach(liste, id: \.code) { m in
                     VStack(alignment: .leading) {
                         Ligne(titre: m.libelle, detail: m.explication.isEmpty ? nil : m.explication)
                         // L'avis de l'élève n'est jamais rendu à sa famille (confidentialité de l'élève).
-                        if !famille, let avis = m.avis, !avis.isEmpty { Text("Mon avis : \(avis)").font(.subheadline) }
+                        if !famille, let avis = m.avis, !avis.isEmpty { Text("Mon avis : \(Inclusion.libelleAvis(avis))").font(.subheadline) }
+                        // Seul l'élève donne son avis (INC-283) ; le serveur refuse tout autre appelant.
+                        if !famille { AvisEleve(modele: modele, eleveId: eleveId, mesure: m, recharger: recharger) }
                     }
                 }
             }
+        }
+    }
+}
+
+/// « Cette mesure m'aide / me gêne / je ne sais pas » : trois touches, le dernier avis fait foi côté serveur.
+private struct AvisEleve: View {
+    let modele: AppModele
+    let eleveId: String
+    let mesure: MaMesure
+    let recharger: () -> Void
+    @State private var envoi = false
+    @State private var message: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Cette mesure, pour moi :").font(.caption)
+            ForEach(Inclusion.avis, id: \.self) { avis in
+                Button(Inclusion.libelleAvis(avis)) { donner(avis) }
+                    .buttonStyle(.bordered)
+                    .disabled(envoi)
+                    .accessibilityIdentifier("avis-\(mesure.code)-\(avis)")
+            }
+            if let message { Text(message).foregroundStyle(.red).font(.caption) }
+        }
+    }
+
+    private func donner(_ avis: String) {
+        envoi = true
+        message = nil
+        Task {
+            do {
+                _ = try await modele.client!.donnerRetour(DonnerRetourBody(eleveId: eleveId, code: mesure.code, avis: avis))
+                recharger()
+            } catch ErreurApi.nonAuthentifie {
+                modele.sessionPerdue()
+            } catch is CancellationError {
+            } catch {
+                message = "Ton avis n'est pas parti. Réessaie."
+            }
+            envoi = false
         }
     }
 }

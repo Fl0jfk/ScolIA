@@ -59,6 +59,14 @@ data class MaMesure(
     val avis: String? = null,
 )
 
+/** `POST /inclusion/mesures/retour` : l'avis de l'élève sur une mesure (`aide`, `gene` ou `ne_sait_pas`). */
+@Serializable
+data class DonnerRetourBody(
+    @SerialName("eleve_id") val eleveId: String,
+    val code: String,
+    val avis: String,
+)
+
 /** Logique d'écran pure (testée hors Android). Aucune règle métier : le serveur valide. */
 object Inclusion {
     const val NOTE_MAX = 600
@@ -88,6 +96,17 @@ object Inclusion {
 
     /** Intention d'écriture : le même texte pour le même accompagnement. */
     fun intentionNote(accompagnementId: String, corps: NouvelleNoteBody): String = "note-aesh:$accompagnementId\u001F${corps.texte}"
+
+    /** Les trois avis que le serveur accepte, dans l'ordre d'affichage. */
+    val AVIS = listOf("aide", "gene", "ne_sait_pas")
+
+    /** Libellé d'un avis ; une valeur inconnue est rendue telle quelle (le serveur est la référence). */
+    fun libelleAvis(avis: String): String = when (avis) {
+        "aide" -> "Cette mesure m'aide"
+        "gene" -> "Cette mesure me gêne"
+        "ne_sait_pas" -> "Je ne sais pas"
+        else -> avis
+    }
 
     fun libelleJour(jour: Int): String = when (jour) {
         1 -> "lundi"
@@ -144,3 +163,11 @@ suspend fun ApiClient.lireMesures(eleveId: String): List<MesureServie> =
 
 suspend fun ApiClient.mesMesures(eleveId: String): List<MaMesure> =
     get("/inclusion/mes-mesures?eleve=${ApiClient.q(eleveId)}", ListSerializer(MaMesure.serializer()))
+
+/** Élève seulement (le serveur refuse la famille). Un avis peut légitimement se répéter : une clé neuve à chaque envoi. */
+suspend fun ApiClient.donnerRetour(corps: DonnerRetourBody): CreeBody =
+    post(
+        "/inclusion/mesures/retour",
+        json.encodeToString(DonnerRetourBody.serializer(), corps),
+        CreeBody.serializer(),
+    )
