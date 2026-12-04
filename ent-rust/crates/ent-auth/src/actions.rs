@@ -792,6 +792,11 @@ pub enum Action {
     /// Socle 22, lot C0 (CD4) : créer et modifier les référentiels de compétences de l'établissement (items du socle
     /// commun, libellés). Un libellé modifié change la lecture de tout l'historique : réservé à la direction.
     CompetencesReferentielsGerer,
+    /// Socle 38, lot EX1 : sessions d'examens, calendrier national daté, mesures d'aménagement d'examen (EXA-101, 102, 120…).
+    /// Direction et secrétariat des examens (administratif).
+    ExamensSessionGerer,
+    /// Socle 38, lot EX1 : règles de l'établissement et certifications (EXA-104, 106). Direction.
+    ExamensParametrer,
 }
 
 /// Sur quoi une action s'applique.
@@ -816,7 +821,7 @@ pub enum Portee {
 }
 
 impl Action {
-    pub const TOUTES: [Action; 327] = [
+    pub const TOUTES: [Action; 329] = [
         Action::NotesLire,
         Action::NotesSaisir,
         Action::CompetencesEvaluer,
@@ -891,6 +896,9 @@ impl Action {
         Action::CahierViser,
         // Socle 22, lot C0 : hors des 53 historiques et hors de la fin du tableau (positions testées).
         Action::CompetencesReferentielsGerer,
+        // Socle 38, lot EX1.
+        Action::ExamensSessionGerer,
+        Action::ExamensParametrer,
         // Transverse « individu » (2026-11-27) : hors des 53 historiques et hors de la fin du tableau (positions testées).
         Action::PersonnesIndividuRelier,
         Action::PersonnesIndividuLever,
@@ -1187,6 +1195,8 @@ impl Action {
             Self::NotesSaisir => "notes.saisir",
             Self::CompetencesEvaluer => "competences.evaluer",
             Self::CompetencesReferentielsGerer => "competences.referentiels_gerer",
+            Self::ExamensSessionGerer => "examens.session_gerer",
+            Self::ExamensParametrer => "examens.parametrer",
             Self::AbsencesLire => "absences.lire",
             Self::AbsencesJustifier => "absences.justifier",
             Self::DossierLire => "dossier.lire",
@@ -1520,6 +1530,8 @@ impl Action {
             Self::NotesSaisir => "Saisir des notes",
             Self::CompetencesEvaluer => "Évaluer les compétences",
             Self::CompetencesReferentielsGerer => "Gérer les référentiels de compétences de l'établissement",
+            Self::ExamensSessionGerer => "Organiser les examens : sessions, calendrier national, mesures d'aménagement",
+            Self::ExamensParametrer => "Paramétrer les examens de l'établissement (règles, certifications)",
             Self::AbsencesLire => "Lire les absences et la vie scolaire",
             Self::AbsencesJustifier => "Traiter les justificatifs d'absence",
             Self::DossierLire => "Consulter le dossier de l'élève",
@@ -1997,6 +2009,8 @@ impl Action {
             | Self::CahierExporter
             | Self::CahierCloturer
             | Self::CompetencesReferentielsGerer
+            | Self::ExamensSessionGerer
+            | Self::ExamensParametrer
             | Self::SanteModuleLire
             | Self::SanteModuleGerer
             | Self::SanteModuleAttester
@@ -2335,6 +2349,7 @@ pub fn modele_par_defaut(role: Role) -> Vec<(Action, Portee)> {
     socle_07_documents(role, &mut d);
     socle_18_formulaires(role, &mut d);
     socle_22_competences(role, &mut d);
+    socle_38_examens(role, &mut d);
     socle_27_rgpd(role, &mut d);
     socle_34_sante_s1(role, &mut d);
     socle_34_sante_s2a(role, &mut d);
@@ -3425,6 +3440,17 @@ fn socle_32_espaces(role: Role, d: &mut Vec<(Action, Portee)>) {
 fn socle_22_competences(role: Role, d: &mut Vec<(Action, Portee)>) {
     if matches!(role, Role::Admin | Role::Direction) {
         d.push((Action::CompetencesReferentielsGerer, Portee::Etablissement));
+    }
+}
+
+/// Socle 38, lot EX1 : examens (`38_EXAMENS.md` §17.1). La direction organise et paramètre ; le secrétariat
+/// (administratif) organise. L'administrateur technique n'a aucun besoin des examens.
+fn socle_38_examens(role: Role, d: &mut Vec<(Action, Portee)>) {
+    if matches!(role, Role::Direction | Role::Administratif) {
+        d.push((Action::ExamensSessionGerer, Portee::Etablissement));
+    }
+    if role == Role::Direction {
+        d.push((Action::ExamensParametrer, Portee::Etablissement));
     }
 }
 

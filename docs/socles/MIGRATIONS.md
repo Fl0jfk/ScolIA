@@ -780,3 +780,6 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 
 ### Socle 22, lot C0 (2026-12-04)
 **2440** `competences_c0_journal` : journal en ajout seul des positionnements remplacés (`ent_competence_evaluation_journal`, déclencheur de copie de l'ancienne valeur, RLS). Plage 2440–2459 du socle 22 (`22_COMPETENCES.md` §23.2). Fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé.
+
+### Socle 38, lot EX1 (2026-12-04)
+**2760** `examens_ex1_referentiels` : `ent_exa_mesure_ref` (mesures d'aménagement d'examen, codes du catalogue d'accompagnement, archivage sans suppression), `ent_exa_calendrier_date` (dates nationales datées et sourcées, ajout seul : une correction retire l'ancienne ligne), `ent_exa_regle` (une ligne par établissement, préréglages S38-01 à S38-07, version), `ent_exa_certification_ref` ; gardes SQL, RLS. Plage 2760–2779 du socle 38 (`38_EXAMENS.md` §25). Fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé. Compteur RLS **+4** (`tests_rls.rs`).
