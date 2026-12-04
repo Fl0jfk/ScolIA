@@ -33,6 +33,7 @@ pub mod cahier_c9;
 pub mod communication;
 pub mod demandes;
 pub mod discipline;
+pub mod discipline_d1;
 pub mod dossier;
 pub mod edt;
 pub mod edt_s2;
