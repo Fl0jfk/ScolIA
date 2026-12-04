@@ -180,6 +180,8 @@ mod tests_competences_c2;
 #[cfg(all(test, feature = "labo"))]
 mod tests_competences_c3;
 #[cfg(all(test, feature = "labo"))]
+mod tests_bulletins_b0;
+#[cfg(all(test, feature = "labo"))]
 mod tests_documents_d0;
 pub mod campagnes;
 pub mod formulaires;
