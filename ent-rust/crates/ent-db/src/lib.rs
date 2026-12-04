@@ -70,6 +70,7 @@ pub mod evaluations_v10;
 pub mod evaluations_v11;
 pub mod evaluations_v16;
 pub mod examens_ex1;
+pub mod examens_ex2;
 mod evaluations_bulletin;
 pub mod evaluations_v15;
 mod enseignements;
@@ -962,6 +963,8 @@ mod tests_inclusion_in5b;
 mod tests_inclusion_in6;
 #[cfg(all(test, feature = "labo"))]
 mod tests_examens_ex1;
+#[cfg(all(test, feature = "labo"))]
+mod tests_examens_ex2;
 #[cfg(all(test, feature = "labo"))]
 mod tests_inclusion_in7a;
 #[cfg(all(test, feature = "labo"))]

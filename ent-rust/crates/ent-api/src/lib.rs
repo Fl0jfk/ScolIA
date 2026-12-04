@@ -109,6 +109,7 @@ mod evaluations_v11;
 mod evaluations_v3f;
 mod evaluations_v16;
 mod examens_ex1;
+mod examens_ex2;
 mod evaluations_v15;
 mod agenda;
 mod communication_s28;

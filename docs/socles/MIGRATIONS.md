@@ -783,3 +783,5 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 
 ### Socle 38, lot EX1 (2026-12-04)
 **2760** `examens_ex1_referentiels` : `ent_exa_mesure_ref` (mesures d'aménagement d'examen, codes du catalogue d'accompagnement, archivage sans suppression), `ent_exa_calendrier_date` (dates nationales datées et sourcées, ajout seul : une correction retire l'ancienne ligne), `ent_exa_regle` (une ligne par établissement, préréglages S38-01 à S38-07, version), `ent_exa_certification_ref` ; gardes SQL, RLS. Plage 2760–2779 du socle 38 (`38_EXAMENS.md` §25). Fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé. Compteur RLS **+4** (`tests_rls.rs`).
+
+**2761** `examens_ex2_sessions_epreuves` (socle 38, lot EX2) : `ent_exa_session` (états brouillon → planifiée, ou annulée ; ni suppression, ni modification d'une session annulée), `ent_exa_epreuve`, `ent_exa_epreuve_public` (une cible par ligne : niveau, classe, groupe ou élève), `ent_exa_candidat` (retiré ou exempté, jamais supprimé ; exemption figée), gardes SQL, RLS. Fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé. Compteur RLS **+4**.
