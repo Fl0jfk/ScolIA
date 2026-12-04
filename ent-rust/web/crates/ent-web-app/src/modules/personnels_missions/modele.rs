@@ -3,7 +3,8 @@
 
 use chrono::NaiveDate;
 use ent_types::personnels_missions::{
-    MissionDto, NommerMissionBody, PerimetreMissionDto, TypeMissionDto,
+    CandidatPpDto, ClassePpDto, MissionDto, NommerMissionBody, NommerPpLotBody,
+    PerimetreMissionDto, PpClasseBody, TypeMissionDto,
 };
 use ent_web_ui::TonEtat;
 use uuid::Uuid;
@@ -196,6 +197,61 @@ pub fn corps_nomination(
     })
 }
 
+/// « Alex Martin, Sam Roy » ou « Aucun » : les professeurs principaux en cours d'une classe.
+pub fn pp_en_cours(c: &ClassePpDto) -> String {
+    if c.professeurs_principaux.is_empty() {
+        "Aucun".to_string()
+    } else {
+        c.professeurs_principaux
+            .iter()
+            .map(|p| p.agent.as_str())
+            .collect::<Vec<_>>()
+            .join(", ")
+    }
+}
+
+/// Candidats d'une classe sans ceux qui sont déjà professeur principal ; le serveur les range (enseignants de la classe en tête).
+pub fn candidats_pp(c: &ClassePpDto) -> Vec<&CandidatPpDto> {
+    c.candidats
+        .iter()
+        .filter(|a| {
+            !c.professeurs_principaux
+                .iter()
+                .any(|p| p.agent_id == a.agent_id)
+        })
+        .collect()
+}
+
+/// Nominations du lot : une ligne par classe dont un choix est fait (valeur vide = pas de changement).
+pub fn nominations_pp(choix: &[(Uuid, String)]) -> Result<NommerPpLotBody, &'static str> {
+    let mut nominations = Vec::new();
+    for (classe_id, valeur) in choix {
+        if valeur.is_empty() {
+            continue;
+        }
+        let agent_id = Uuid::parse_str(valeur).map_err(|_| "Choix de professeur invalide.")?;
+        nominations.push(PpClasseBody {
+            classe_id: *classe_id,
+            agent_id,
+        });
+    }
+    if nominations.is_empty() {
+        return Err("Choisissez au moins un professeur principal.");
+    }
+    Ok(NommerPpLotBody {
+        nominations,
+        ..Default::default()
+    })
+}
+
+pub fn phrase_sans_pp(n: usize) -> String {
+    match n {
+        0 => "Toutes les classes ont un professeur principal.".to_string(),
+        1 => "1 classe n'a pas de professeur principal.".to_string(),
+        n => format!("{n} classes n'ont pas de professeur principal."),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -344,5 +400,52 @@ mod tests {
         assert!(c.perimetres[0].cible_id.is_some());
         let e = corps_nomination(&u, &u, "etablissement", "").unwrap();
         assert!(e.perimetres[0].cible_id.is_none());
+    }
+
+    fn cand(n: u128, nom: &str) -> CandidatPpDto {
+        CandidatPpDto {
+            agent_id: Uuid::from_u128(n),
+            agent: nom.into(),
+        }
+    }
+
+    #[test]
+    fn le_tableau_pp_se_lit_et_se_filtre() {
+        let c = ClassePpDto {
+            classe_id: Uuid::from_u128(1),
+            classe: "6A".into(),
+            professeurs_principaux: vec![cand(2, "Alex Martin")],
+            candidats: vec![cand(2, "Alex Martin"), cand(3, "Sam Roy")],
+        };
+        assert_eq!(pp_en_cours(&c), "Alex Martin");
+        let reste = candidats_pp(&c);
+        assert_eq!(reste.len(), 1);
+        assert_eq!(reste[0].agent, "Sam Roy");
+        let mut vide = c.clone();
+        vide.professeurs_principaux.clear();
+        assert_eq!(pp_en_cours(&vide), "Aucun");
+        assert_eq!(
+            phrase_sans_pp(0),
+            "Toutes les classes ont un professeur principal."
+        );
+        assert_eq!(
+            phrase_sans_pp(1),
+            "1 classe n'a pas de professeur principal."
+        );
+        assert_eq!(
+            phrase_sans_pp(3),
+            "3 classes n'ont pas de professeur principal."
+        );
+    }
+
+    #[test]
+    fn le_lot_ignore_les_classes_sans_choix() {
+        let a = Uuid::from_u128(9).to_string();
+        let choix = vec![(Uuid::from_u128(1), String::new()), (Uuid::from_u128(2), a)];
+        let l = nominations_pp(&choix).unwrap();
+        assert_eq!(l.nominations.len(), 1);
+        assert_eq!(l.nominations[0].classe_id, Uuid::from_u128(2));
+        assert!(nominations_pp(&[(Uuid::from_u128(1), String::new())]).is_err());
+        assert!(nominations_pp(&[(Uuid::from_u128(1), "x".into())]).is_err());
     }
 }
