@@ -100,6 +100,11 @@ impl DroitsMoteur {
         self.a("services.gerer")
     }
 
+    /// Terminer ou annuler une mission du personnel (`missions.gerer`, direction et secrétariat).
+    pub fn peut_gerer_missions(&self) -> bool {
+        self.a("missions.gerer")
+    }
+
     /// Créer et modifier les agents et leurs engagements, dont le départ guidé (`personnels.gerer`).
     pub fn peut_gerer_personnels(&self) -> bool {
         self.a("personnels.gerer")

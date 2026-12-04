@@ -19,6 +19,8 @@ pub const CHANGEMENTS_EDT: &str = "/web/changements-edt";
 pub const DELEGATIONS: &str = "/web/delegations";
 /// Annuaire du personnel (socle 6, P11a) : ouvert à tout le personnel.
 pub const ANNUAIRE_PERSONNEL: &str = "/web/personnels/annuaire";
+/// Missions du personnel (socle 6, P11e) : lecture pour tout le personnel, écriture selon `missions.gerer`.
+pub const MISSIONS_PERSONNEL: &str = "/web/personnels/missions";
 /// Préparation de la répartition N+1 (socle 6, P11d) : réservée à `services.gerer`.
 pub const REPARTITION_PERSONNEL: &str = "/web/personnels/repartition";
 /// Revue des accès du personnel et qualité (socle 6, P11g) : réservée à `acces.revue`.
@@ -36,6 +38,9 @@ pub const ASSIDUITE: &str = "/web/assiduite";
 pub const ACCUEIL_ELEVE: &str = "/web/assiduite/accueil";
 pub const REFERENTIEL: &str = "/web/referentiel";
 pub const SIGNALEMENTS: &str = "/web/signalements";
+/// Discipline (socle 13, D1) : file de traitement (`discipline.incidents.traiter`) et déclaration (`incidents.declarer`).
+pub const DISCIPLINE: &str = "/web/discipline";
+pub const DECLARER_INCIDENT: &str = "/web/discipline/declarer";
 /// Infirmerie (S2-11) : tableau du jour ; fiche d'un élève : `/web/infirmerie/eleves/{id}`.
 pub const INFIRMERIE: &str = "/web/infirmerie";
 /// Accompagnement (S2-11) : PAP, PPS, aménagements ; élève : `/web/accompagnement/eleves/{id}`.
@@ -274,6 +279,17 @@ pub fn entrees_avec_moteur(droits: Droits, moteur: &DroitsMoteur) -> Vec<EntreeN
     if moteur.peut_signaler_assiduite() {
         v.push(entree("Signalements", SIGNALEMENTS, NomIcone::Annonce));
     }
+    // Socle 13 (D1) : le serveur reste juge ; la file suit le droit de traitement, la déclaration celui de déclarer.
+    if droits.personnel && moteur.a("discipline.incidents.traiter") {
+        v.push(entree("Discipline", DISCIPLINE, NomIcone::Personne));
+    }
+    if droits.personnel && moteur.a("incidents.declarer") {
+        v.push(entree(
+            "Déclarer un incident",
+            DECLARER_INCIDENT,
+            NomIcone::Annonce,
+        ));
+    }
     // Évaluations : personnel qui lit ou saisit des notes (moteur), familles, élèves.
     if (droits.personnel && (moteur.a("notes.saisir") || moteur.a("notes.lire")))
         || droits.portail_famille
@@ -305,6 +321,7 @@ pub fn entrees_avec_moteur(droits: Droits, moteur: &DroitsMoteur) -> Vec<EntreeN
             ANNUAIRE_PERSONNEL,
             NomIcone::Personne,
         ));
+        v.push(entree("Missions", MISSIONS_PERSONNEL, NomIcone::Personne));
     }
     if droits.personnel && moteur.peut_gerer_services() {
         v.push(entree(
@@ -480,6 +497,7 @@ mod tests {
                 MES_CLASSES,
                 DELEGATIONS,
                 ANNUAIRE_PERSONNEL,
+                MISSIONS_PERSONNEL,
                 MES_ABSENCES_PERSONNEL,
                 MES_REMPLACEMENTS,
                 RENDEZ_VOUS,
@@ -508,6 +526,7 @@ mod tests {
                 JOURNEE,
                 DELEGATIONS,
                 ANNUAIRE_PERSONNEL,
+                MISSIONS_PERSONNEL,
                 MES_ABSENCES_PERSONNEL,
                 MES_REMPLACEMENTS,
                 MESSAGES,
@@ -532,6 +551,7 @@ mod tests {
                 CLASSES,
                 DELEGATIONS,
                 ANNUAIRE_PERSONNEL,
+                MISSIONS_PERSONNEL,
                 MES_ABSENCES_PERSONNEL,
                 MES_REMPLACEMENTS
             ],
@@ -586,6 +606,7 @@ mod tests {
                 JOURNEE,
                 DELEGATIONS,
                 ANNUAIRE_PERSONNEL,
+                MISSIONS_PERSONNEL,
                 MES_ABSENCES_PERSONNEL,
                 MES_REMPLACEMENTS,
                 MESSAGES
@@ -674,10 +695,12 @@ mod tests {
         for role in ["admin", "direction", "prof", "administratif"] {
             let v = adresses(droits_du_role(role), &DroitsMoteur::default());
             assert!(v.contains(&ANNUAIRE_PERSONNEL.to_string()), "{role}");
+            assert!(v.contains(&MISSIONS_PERSONNEL.to_string()), "{role}");
         }
         for role in ["parent", "eleve"] {
             let v = adresses(droits_du_role(role), &DroitsMoteur::default());
             assert!(!v.contains(&ANNUAIRE_PERSONNEL.to_string()), "{role}");
+            assert!(!v.contains(&MISSIONS_PERSONNEL.to_string()), "{role}");
         }
     }
 

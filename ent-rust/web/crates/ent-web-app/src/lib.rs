@@ -92,6 +92,7 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("personnels/agents/:id/depart") view=modules::personnels_depart::PageDepartAgent/>
                     <Route path=path!("personnels/annuaire") view=modules::personnels_annuaire::PageAnnuaire/>
                     <Route path=path!("personnels/agents/:id") view=modules::personnels_annuaire::PageFicheAgent/>
+                    <Route path=path!("personnels/missions") view=modules::personnels_missions::PageMissions/>
                     <Route path=path!("personnels/repartition") view=modules::personnels_repartition::PageRepartition/>
                     <Route path=path!("personnels/revue-acces") view=modules::personnels_revue::PageRevueAcces/>
                     <Route path=path!("appel") view=modules::appel::PageAppel/>
@@ -179,6 +180,10 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("rgpd/violations") view=modules::rgpd_violations::PageRegistreViolations/>
                     <Route path=path!("rgpd/violations/saisir") view=modules::rgpd_violations::PageSaisirViolation/>
                     <Route path=path!("rgpd/violations/:id") view=modules::rgpd_violations::PageViolation/>
+                    // Socle 13, lot D1 : discipline (déclarer, file de traitement, fiche d'un incident).
+                    <Route path=path!("discipline") view=modules::discipline::PageFileDiscipline/>
+                    <Route path=path!("discipline/declarer") view=modules::discipline::PageDeclarerIncident/>
+                    <Route path=path!("discipline/incidents/:id") view=modules::discipline::PageIncident/>
                     <Route path=path!("signalements") view=modules::assiduite_vs::signalements::PageSignalements/>
                     <Route path=path!("evaluations") view=modules::evaluations::PageEvaluations/>
                     <Route path=path!("evaluations/grille") view=modules::evaluations::PageGrilleV3/>
