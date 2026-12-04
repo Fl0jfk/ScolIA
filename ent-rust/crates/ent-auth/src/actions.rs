@@ -797,6 +797,11 @@ pub enum Action {
     ExamensSessionGerer,
     /// Socle 38, lot EX1 : règles de l'établissement et certifications (EXA-104, 106). Direction.
     ExamensParametrer,
+    /// Socle 37, lot OR1 : plan d'orientation, calendrier Affelnet et Parcoursup daté, catalogue des formations (ORI-100 à 109).
+    /// Direction et secrétariat.
+    OrientationGerer,
+    /// Socle 37, lot OR1 : paramètres de l'année, référentiels de la fiche Avenir et des avis du chef. Direction.
+    OrientationParametrer,
 }
 
 /// Sur quoi une action s'applique.
@@ -821,7 +826,7 @@ pub enum Portee {
 }
 
 impl Action {
-    pub const TOUTES: [Action; 329] = [
+    pub const TOUTES: [Action; 331] = [
         Action::NotesLire,
         Action::NotesSaisir,
         Action::CompetencesEvaluer,
@@ -899,6 +904,9 @@ impl Action {
         // Socle 38, lot EX1.
         Action::ExamensSessionGerer,
         Action::ExamensParametrer,
+        // Socle 37, lot OR1.
+        Action::OrientationGerer,
+        Action::OrientationParametrer,
         // Transverse « individu » (2026-11-27) : hors des 53 historiques et hors de la fin du tableau (positions testées).
         Action::PersonnesIndividuRelier,
         Action::PersonnesIndividuLever,
@@ -1197,6 +1205,8 @@ impl Action {
             Self::CompetencesReferentielsGerer => "competences.referentiels_gerer",
             Self::ExamensSessionGerer => "examens.session_gerer",
             Self::ExamensParametrer => "examens.parametrer",
+            Self::OrientationGerer => "orientation.gerer",
+            Self::OrientationParametrer => "orientation.parametrer",
             Self::AbsencesLire => "absences.lire",
             Self::AbsencesJustifier => "absences.justifier",
             Self::DossierLire => "dossier.lire",
@@ -1532,6 +1542,8 @@ impl Action {
             Self::CompetencesReferentielsGerer => "Gérer les référentiels de compétences de l'établissement",
             Self::ExamensSessionGerer => "Organiser les examens : sessions, calendrier national, mesures d'aménagement",
             Self::ExamensParametrer => "Paramétrer les examens de l'établissement (règles, certifications)",
+            Self::OrientationGerer => "Organiser l'orientation : calendrier, types d'activité, catalogue des formations",
+            Self::OrientationParametrer => "Paramétrer l'orientation de l'année (réglages, fiche Avenir, avis du chef)",
             Self::AbsencesLire => "Lire les absences et la vie scolaire",
             Self::AbsencesJustifier => "Traiter les justificatifs d'absence",
             Self::DossierLire => "Consulter le dossier de l'élève",
@@ -2011,6 +2023,8 @@ impl Action {
             | Self::CompetencesReferentielsGerer
             | Self::ExamensSessionGerer
             | Self::ExamensParametrer
+            | Self::OrientationGerer
+            | Self::OrientationParametrer
             | Self::SanteModuleLire
             | Self::SanteModuleGerer
             | Self::SanteModuleAttester
@@ -2350,6 +2364,7 @@ pub fn modele_par_defaut(role: Role) -> Vec<(Action, Portee)> {
     socle_18_formulaires(role, &mut d);
     socle_22_competences(role, &mut d);
     socle_38_examens(role, &mut d);
+    socle_37_orientation(role, &mut d);
     socle_27_rgpd(role, &mut d);
     socle_34_sante_s1(role, &mut d);
     socle_34_sante_s2a(role, &mut d);
@@ -3451,6 +3466,16 @@ fn socle_38_examens(role: Role, d: &mut Vec<(Action, Portee)>) {
     }
     if role == Role::Direction {
         d.push((Action::ExamensParametrer, Portee::Etablissement));
+    }
+}
+
+/// Socle 37, lot OR1 : orientation (`37_ORIENTATION.md` §17.1). La direction organise et paramètre ; le secrétariat organise.
+fn socle_37_orientation(role: Role, d: &mut Vec<(Action, Portee)>) {
+    if matches!(role, Role::Direction | Role::Administratif) {
+        d.push((Action::OrientationGerer, Portee::Etablissement));
+    }
+    if role == Role::Direction {
+        d.push((Action::OrientationParametrer, Portee::Etablissement));
     }
 }
 

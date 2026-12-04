@@ -880,6 +880,8 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("2764_examens_ex5_amenagements"),
     // Socle 38 examens, lot EX4 (2763, surveillances, indisponibilités ; **fin de tableau**, règle 38).
     m!("2763_examens_ex4_surveillances"),
+    // Socle 37 orientation, lot OR1 (2740, paramètres, calendrier daté, types d'activité, catalogue, fiche Avenir ; **fin de tableau**, règle 38).
+    m!("2740_orientation_or1_referentiels"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un

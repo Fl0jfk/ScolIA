@@ -764,6 +764,8 @@ pub enum AggregateKind {
     Discipline,
     /// Brique examens du socle 38 (lot EX1) : calendrier, règles, sessions. Charge utile : identifiants et codes seulement.
     Examen,
+    /// Brique orientation du socle 37 (lot OR1) : calendrier, référentiels. Charge utile : identifiants et codes seulement.
+    Orientation,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
