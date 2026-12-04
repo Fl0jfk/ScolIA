@@ -197,3 +197,27 @@ async fn droits_cloisonnement_et_gardes_sql() {
     .unwrap();
     assert_eq!(n, 0);
 }
+
+#[tokio::test]
+async fn gardes_sql_comptage_et_encaissement() {
+    let Some((ent, c)) = labo().await else { return };
+    let (etab, u) = (c.etablissement_id, c.compta.user_id);
+    let r = Role::Compta.as_str();
+    let (caisse, s) = caisse_ouverte(&ent, etab, u, "Garde").await;
+    let chq = reglement(&ent, etab, u, c.foyer_lea_id, "cheque", 1_000).await.unwrap();
+    let pool = ent.pool_verif();
+    // Un chèque n'entre pas en caisse, même par SQL direct.
+    assert!(sqlx::query(
+        "INSERT INTO ent_fin_caisse_mouvement (id, etablissement_id, session_id, nature, montant_centimes, reglement_id, cree_par)
+         VALUES ($1, $2, $3, 'encaissement', 1000, $4, $5)")
+        .bind(Uuid::new_v4()).bind(etab).bind(s.id).bind(chq).bind(u).execute(pool).await.is_err());
+    // Après clôture, plus aucun comptage ne s'insère.
+    ent.cloturer_session_for_actor(etab, u, r, s.id, &CloturerBody { comptage: vec![], second_comptage: None, motif_ecart: None })
+        .await
+        .unwrap();
+    assert!(sqlx::query(
+        "INSERT INTO ent_fin_caisse_comptage (id, etablissement_id, session_id, comptage, coupure_centimes, quantite)
+         VALUES ($1, $2, $3, 1, 500, 1)")
+        .bind(Uuid::new_v4()).bind(etab).bind(s.id).execute(pool).await.is_err());
+    let _ = caisse;
+}

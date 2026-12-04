@@ -171,6 +171,14 @@ BEGIN
        OR OLD.statut <> 'ouverte' OR NEW.statut <> 'close' THEN
         RAISE EXCEPTION 'ent_fin_caisse_session : seule la clôture d''une session ouverte s''écrit' USING ERRCODE = '23514';
     END IF;
+    -- La clôture fige le théorique (fond + mouvements) et le compté (premier comptage par coupures).
+    IF NEW.theorique_centimes <> NEW.fond_ouverture_centimes + COALESCE((SELECT sum(m.montant_centimes)
+            FROM public.ent_fin_caisse_mouvement m WHERE m.etablissement_id = NEW.etablissement_id AND m.session_id = NEW.id), 0)
+       OR NEW.compte_centimes <> COALESCE((SELECT sum(c.coupure_centimes::bigint * c.quantite)
+            FROM public.ent_fin_caisse_comptage c WHERE c.etablissement_id = NEW.etablissement_id AND c.session_id = NEW.id
+              AND c.comptage = 1), 0) THEN
+        RAISE EXCEPTION 'ent_fin_caisse_session : clôture incohérente avec les mouvements ou le comptage' USING ERRCODE = '23514';
+    END IF;
     RETURN NEW;
 END;
 $$;
@@ -187,17 +195,27 @@ AS $$
 DECLARE
     v_statut TEXT;
     v_orig RECORD;
+    v_reg RECORD;
 BEGIN
     IF TG_OP <> 'INSERT' THEN
         RAISE EXCEPTION '% : ajout seul', TG_TABLE_NAME USING ERRCODE = '23514';
     END IF;
     SELECT statut INTO v_statut FROM public.ent_fin_caisse_session
      WHERE etablissement_id = NEW.etablissement_id AND id = NEW.session_id;
+    IF v_statut IS DISTINCT FROM 'ouverte' THEN
+        RAISE EXCEPTION '% : la session n''est pas ouverte', TG_TABLE_NAME USING ERRCODE = '23514';
+    END IF;
     IF TG_TABLE_NAME = 'ent_fin_caisse_mouvement' THEN
-        IF v_statut IS DISTINCT FROM 'ouverte' THEN
-            RAISE EXCEPTION 'ent_fin_caisse_mouvement : la session n''est pas ouverte' USING ERRCODE = '23514';
-        END IF;
         -- NEW.nature n'existe pas sur les comptages : lue seulement ici, par `to_jsonb`.
+        IF to_jsonb(NEW) ->> 'nature' = 'encaissement' THEN
+            -- Seules des espèces, du montant exact du règlement, dans la limite de 1 000 € (R-P18), entrent en caisse.
+            SELECT moyen, montant_centimes INTO v_reg FROM public.ent_fin_reglement
+             WHERE etablissement_id = NEW.etablissement_id AND id = (to_jsonb(NEW) ->> 'reglement_id')::uuid;
+            IF NOT FOUND OR v_reg.moyen <> 'especes' OR v_reg.montant_centimes > 100000
+               OR (to_jsonb(NEW) ->> 'montant_centimes')::bigint <> v_reg.montant_centimes THEN
+                RAISE EXCEPTION 'ent_fin_caisse_mouvement : encaissement incohérent avec son règlement' USING ERRCODE = '23514';
+            END IF;
+        END IF;
         IF to_jsonb(NEW) ->> 'nature' = 'contre_passation' THEN
             SELECT session_id, montant_centimes, nature INTO v_orig FROM public.ent_fin_caisse_mouvement
              WHERE etablissement_id = NEW.etablissement_id AND id = (to_jsonb(NEW) ->> 'contre_passe_id')::uuid;

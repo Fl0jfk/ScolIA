@@ -402,7 +402,7 @@ impl PgEnt {
                 let rid = b.reglement_id.ok_or_else(|| invalide("Un encaissement porte sur un règlement."))?;
                 let r: Option<(String, i64, chrono::NaiveDate, Uuid)> = sqlx::query_as(
                     "SELECT moyen, montant_centimes, recu_le, foyer_id FROM ent_fin_reglement
-                      WHERE etablissement_id = $1 AND id = $2",
+                      WHERE etablissement_id = $1 AND id = $2 FOR SHARE",
                 )
                 .bind(etab)
                 .bind(rid)
@@ -410,6 +410,7 @@ impl PgEnt {
                 .await
                 .map_err(db)?;
                 let (moyen, montant, _recu, _foyer) = r.ok_or_else(introuvable)?;
+                // Un règlement contre-passé en caisse n'y revient pas : corriger = nouveau règlement (P1 suite).
                 if moyen != "especes" {
                     return Err(invalide("Seul un règlement en espèces entre en caisse."));
                 }
