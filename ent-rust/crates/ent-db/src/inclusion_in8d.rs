@@ -47,8 +47,18 @@ pub struct FiltreModeles {
     pub langue: Option<String>,
 }
 
-fn langue_valide(l: &str) -> bool {
+pub(crate) fn langue_valide(l: &str) -> bool {
     (2..=3).contains(&l.len()) && l.bytes().all(|b| b.is_ascii_lowercase())
+}
+
+/// Dernière version validée du modèle `code` dans `langue`, ou rien (l'appelant garde alors la langue de l'établissement).
+/// Pas de contrôle de rôle ici : l'appelant a déjà établi le droit de lecture du document auquel le modèle se joint.
+pub(crate) async fn modele_valide(conn: &mut sqlx::PgConnection, etab: Uuid, code: &str, langue: &str) -> Result<Option<ModeleVue>, EntDbError> {
+    let l: Option<(Uuid, String, String, i32, String, DateTime<Utc>)> = sqlx::query_as(
+        "SELECT id, code, langue, version, texte, valide_le FROM ent_inc_modele_traduit
+          WHERE etablissement_id = $1 AND code = $2 AND langue = $3 ORDER BY version DESC LIMIT 1")
+        .bind(etab).bind(code).bind(langue).fetch_optional(conn).await.map_err(db)?;
+    Ok(l.map(|(id, code, langue, version, texte, valide_le)| ModeleVue { id, code, langue, version, texte, valide_le }))
 }
 
 impl PgEnt {

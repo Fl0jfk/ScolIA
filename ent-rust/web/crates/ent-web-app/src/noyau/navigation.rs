@@ -16,8 +16,11 @@ pub const REMPLACEMENTS: &str = "/web/edt/remplacements";
 pub const CHANGEMENTS_EDT: &str = "/web/changements-edt";
 /// Délégations de droits (« mes délégations » pour le personnel, gestion avec `delegations.gerer`).
 pub const DELEGATIONS: &str = "/web/delegations";
-/// Revue des accès du personnel et qualité (socle 6, P11g) : réservée à `acces.revue`.
+/// Annuaire du personnel (socle 6, P11a) : ouvert à tout le personnel.
 pub const ANNUAIRE_PERSONNEL: &str = "/web/personnels/annuaire";
+/// Préparation de la répartition N+1 (socle 6, P11d) : réservée à `services.gerer`.
+pub const REPARTITION_PERSONNEL: &str = "/web/personnels/repartition";
+/// Revue des accès du personnel et qualité (socle 6, P11g) : réservée à `acces.revue`.
 pub const REVUE_ACCES_PERSONNEL: &str = "/web/personnels/revue-acces";
 pub const APPEL: &str = "/web/appel";
 pub const CLASSES: &str = "/web/classes";
@@ -289,6 +292,13 @@ pub fn entrees_avec_moteur(droits: Droits, moteur: &DroitsMoteur) -> Vec<EntreeN
             "Annuaire du personnel",
             ANNUAIRE_PERSONNEL,
             NomIcone::Personne,
+        ));
+    }
+    if droits.personnel && moteur.peut_gerer_services() {
+        v.push(entree(
+            "Répartition N+1",
+            REPARTITION_PERSONNEL,
+            NomIcone::Agenda,
         ));
     }
     if droits.personnel && moteur.peut_revoir_acces() {
@@ -656,6 +666,21 @@ mod tests {
         for role in ["parent", "eleve"] {
             let v = adresses(droits_du_role(role), &DroitsMoteur::default());
             assert!(!v.contains(&ANNUAIRE_PERSONNEL.to_string()), "{role}");
+        }
+    }
+
+    #[test]
+    fn la_repartition_suit_le_droit_de_gestion_des_services() {
+        let m = DroitsMoteur::new(vec![droit("services.gerer", "etablissement")]);
+        for role in ["admin", "direction"] {
+            let v = adresses(droits_du_role(role), &m);
+            assert!(v.contains(&REPARTITION_PERSONNEL.to_string()), "{role}");
+        }
+        let sans = adresses(droits_du_role("admin"), &DroitsMoteur::default());
+        assert!(!sans.contains(&REPARTITION_PERSONNEL.to_string()));
+        for role in ["parent", "eleve"] {
+            let v = adresses(droits_du_role(role), &m);
+            assert!(!v.contains(&REPARTITION_PERSONNEL.to_string()), "{role}");
         }
     }
 

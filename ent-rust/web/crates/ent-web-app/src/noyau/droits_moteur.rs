@@ -95,6 +95,11 @@ impl DroitsMoteur {
         self.a("personnels.lire")
     }
 
+    /// Préparer et ouvrir la répartition des services (`services.gerer`, direction et secrétariat).
+    pub fn peut_gerer_services(&self) -> bool {
+        self.a("services.gerer")
+    }
+
     /// Créer et modifier les agents et leurs engagements, dont le départ guidé (`personnels.gerer`).
     pub fn peut_gerer_personnels(&self) -> bool {
         self.a("personnels.gerer")
