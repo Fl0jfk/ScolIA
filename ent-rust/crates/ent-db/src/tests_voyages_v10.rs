@@ -14,7 +14,7 @@ fn saisie(titre: &str) -> ProgrammationSaisie {
         public_vise: Some("Les 4es".into()),
         objectifs: None,
         effectif_prevu: Some(30),
-        budget_previsionnel: Some("12 500,50".into()),
+        budget_previsionnel: Some("12500,50".into()),
     }
 }
 
