@@ -27,7 +27,7 @@ use uuid::Uuid;
 use crate::annonce_repo::PgAnnonceRepo;
 use crate::eleve_repo::PgEleveRepo;
 use crate::notifications::{notifier_personne, EnvoiAPlanifier};
-use crate::service::{EntDbError, PgEnt};
+use crate::service::{EntDbError, PgEnt, RefusMetier};
 use crate::tenant_tx::TenantTx;
 
 /// Options d'envoi d'un message (M0b, D24).
@@ -387,6 +387,13 @@ impl PgEnt {
         let (eleves, par_eleve) = self.destinataires_annonce(&a).await?;
         let responsables: BTreeSet<Uuid> = par_eleve.values().flatten().copied().collect();
         let sans = eleves.iter().filter(|e| par_eleve.get(e).is_none_or(|u| u.is_empty())).count();
+        // ANN-256 : une annonce aux familles qui n'atteindrait personne est refusée dès l'aperçu.
+        if a.audience.touche_parents() && (eleves.is_empty() || responsables.is_empty()) {
+            return Err(EntDbError::Refus(
+                RefusMetier::Invalide,
+                "aucun destinataire joignable pour cette annonce : vérifiez le public visé",
+            ));
+        }
         a.apercu_nb_eleves = Some(eleves.len() as i32);
         a.apercu_nb_responsables = Some(responsables.len() as i32);
         repo.insert(&a).await?;
@@ -418,6 +425,29 @@ impl PgEnt {
             .ok_or(DomainError::NotFound)?;
         if a.statut != StatutAnnonce::Apercu {
             return Err(EntDbError::ConflitDossier("annonce déjà confirmée ou retirée"));
+        }
+        // PD-06 : un aperçu périmé n'est plus confirmable.
+        if a.apercu_expire(chrono::Utc::now()) {
+            return Err(EntDbError::Refus(
+                RefusMetier::Conflit,
+                "l'aperçu a expiré (24 h) : refaites-le",
+            ));
+        }
+        // PD-06 / ANN-257 : le public a pu changer depuis l'aperçu (arrivées, départs, liens,
+        // interdictions) ; on recompte au moment de confirmer et on refuse un écart.
+        if a.audience.touche_parents() {
+            let (eleves, par_eleve) = self.destinataires_annonce(&a).await?;
+            let responsables: BTreeSet<Uuid> = par_eleve.values().flatten().copied().collect();
+            if eleves.is_empty()
+                || responsables.is_empty()
+                || Some(eleves.len() as i32) != a.apercu_nb_eleves
+                || Some(responsables.len() as i32) != a.apercu_nb_responsables
+            {
+                return Err(EntDbError::Refus(
+                    RefusMetier::Conflit,
+                    "le public visé a changé depuis l'aperçu : refaites-le",
+                ));
+            }
         }
         if !repo.confirmer(etablissement_id, annonce_id, actor_user_id).await? {
             return Err(EntDbError::ConflitDossier("annonce déjà confirmée ou retirée"));

@@ -5205,15 +5205,12 @@ async fn publier_annonce(
         cible_classe: body.cible_classe,
         actor_user_id: session.user_id,
     };
+    // PD-01 : la confirmation immédiate est retirée de la route — l'aperçu chiffré (D8) est
+    // le seul chemin ; `confirmer` n'est conservé que pour répondre clairement aux anciens clients.
     if body.confirmer {
-        let a = state
-            .ent
-            .publier_annonce_for_actor(&session.role, cmd)
-            .await
-            .map_err(map_db)?;
-        return Ok((
-            StatusCode::CREATED,
-            Json(serde_json::to_value(AnnonceDto::from(&a)).unwrap_or_default()),
+        return Err((
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "la publication directe n'existe plus : créez l'aperçu puis confirmez-le".to_string(),
         ));
     }
     let apercu = state
@@ -5267,7 +5264,7 @@ async fn list_annonces(
 ) -> Result<Json<Vec<AnnonceDto>>, (StatusCode, String)> {
     let list = state
         .ent
-        .list_annonces_for_actor(session.etablissement_id, &session.role, 100)
+        .list_annonces_for_actor(session.etablissement_id, session.user_id, &session.role, 100)
         .await
         .map_err(map_db)?;
     Ok(Json(list.iter().map(AnnonceDto::from).collect()))

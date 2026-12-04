@@ -174,6 +174,8 @@ mod tests_competences_c0;
 #[cfg(all(test, feature = "labo"))]
 mod tests_competences_c1;
 #[cfg(all(test, feature = "labo"))]
+mod tests_annonces_an0;
+#[cfg(all(test, feature = "labo"))]
 mod tests_restauration_r0;
 #[cfg(all(test, feature = "labo"))]
 mod tests_documents_d0;

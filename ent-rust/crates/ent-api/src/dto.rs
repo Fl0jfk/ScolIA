@@ -3576,8 +3576,8 @@ pub struct CreerAnnonceBody {
     pub audience: String,
     #[serde(default)]
     pub cible_classe: Option<String>,
-    /// M0b (D8) : `false` (défaut) = aperçu chiffré, rien n'est envoyé ; l'auteur confirme avec
-    /// `POST /annonces/{id}/confirmer`. `true` : confirmation immédiate (outils internes).
+    /// M0b (D8) : toujours l'aperçu chiffré ; l'auteur confirme avec `POST /annonces/{id}/confirmer`.
+    /// `true` est refusé (PD-01 : plus de publication sans aperçu).
     #[serde(default)]
     pub confirmer: bool,
 }
@@ -3704,6 +3704,8 @@ pub struct AnnonceDto {
     pub apercu_nb_eleves: Option<i32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub apercu_nb_responsables: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub apercu_expire_le: Option<chrono::DateTime<chrono::Utc>>,
 }
 
 impl From<&ent_db::Annonce> for AnnonceDto {
@@ -3719,6 +3721,7 @@ impl From<&ent_db::Annonce> for AnnonceDto {
             statut: a.statut.as_str(),
             apercu_nb_eleves: a.apercu_nb_eleves,
             apercu_nb_responsables: a.apercu_nb_responsables,
+            apercu_expire_le: a.apercu_expire_le,
         }
     }
 }
