@@ -8,7 +8,7 @@ use axum::extract::{Path, State};
 use axum::http::{header, StatusCode};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use ent_db::inclusion_in3b::{AccuserLecture, MesureServie, MonSignalement, NoterApplication, SignalementVue, SignalerNonApplication,
+use ent_db::inclusion_in3b::{AccuserLecture, EleveAmenage, MesureServie, MonSignalement, NoterApplication, SignalementVue, SignalerNonApplication,
                               SyntheseApplication, TraiterSignalement, VersionSansLecture};
 use ent_db::EntDbError;
 use serde::Serialize;
@@ -24,6 +24,7 @@ pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/inclusion/mesures/lecture", post(accuser))
         .route("/inclusion/mesures/non-lues", get(non_lues))
+        .route("/inclusion/mes-eleves-amenages", get(mes_eleves_amenages))
         .route("/inclusion/mesures/application", post(noter))
         .route("/inclusion/mesures/application/synthese", get(synthese))
         .route("/inclusion/mesures/signalements", get(signalements).post(signaler))
@@ -48,6 +49,10 @@ struct Cree {
 
 async fn accuser(State(st): State<AppState>, s: EntSession, Json(a): Json<AccuserLecture>) -> Res<Json<Vec<MesureServie>>> {
     json(st.ent.inclusion_mesures_accuser_for_actor(s.etablissement_id, s.user_id, &s.role, a).await)
+}
+
+async fn mes_eleves_amenages(State(st): State<AppState>, s: EntSession) -> Res<Json<Vec<EleveAmenage>>> {
+    json(st.ent.inclusion_mes_eleves_amenages_for_actor(s.etablissement_id, s.user_id, &s.role).await)
 }
 
 async fn non_lues(State(st): State<AppState>, s: EntSession) -> Res<Json<Vec<VersionSansLecture>>> {

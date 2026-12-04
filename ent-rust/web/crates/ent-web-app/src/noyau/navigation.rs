@@ -625,6 +625,17 @@ mod tests {
     }
 
     #[test]
+    fn le_depart_guide_suit_le_droit_de_gestion_des_personnels() {
+        let m = DroitsMoteur::new(vec![droit("personnels.gerer", "etablissement")]);
+        assert!(m.peut_gerer_personnels());
+        assert!(!DroitsMoteur::default().peut_gerer_personnels());
+        assert!(
+            !DroitsMoteur::new(vec![droit("personnels.lire", "etablissement")])
+                .peut_gerer_personnels()
+        );
+    }
+
+    #[test]
     fn la_revue_des_acces_suit_le_droit_du_moteur() {
         let revue = DroitsMoteur::new(vec![droit("acces.revue", "etablissement")]);
         for role in ["admin", "direction"] {
