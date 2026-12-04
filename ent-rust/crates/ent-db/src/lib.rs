@@ -169,6 +169,8 @@ mod tests_evaluations_v16;
 #[cfg(all(test, feature = "labo"))]
 mod tests_evaluations_v15;
 #[cfg(all(test, feature = "labo"))]
+mod tests_competences_c0;
+#[cfg(all(test, feature = "labo"))]
 mod tests_documents_d0;
 pub mod campagnes;
 pub mod formulaires;

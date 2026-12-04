@@ -5484,37 +5484,13 @@ async fn evaluer_competence(
     ))
 }
 
-async fn publier_livret_competences(
-    State(state): State<AppState>,
-    session: EntSession,
-    Path(id): Path<Uuid>,
-    Json(body): Json<PublierBulletinBody>,
-) -> Result<(StatusCode, Json<DocumentMetaDto>), (StatusCode, String)> {
-    let doc = state
-        .ent
-        .publier_livret_competences_for_actor(
-            &session.role,
-            session.etablissement_id,
-            id,
-            body.periode_id,
-            session.user_id,
-        )
-        .await
-        .map_err(map_db)?;
-    Ok((
-        StatusCode::CREATED,
-        Json(DocumentMetaDto {
-            id: doc.id,
-            eleve_id: doc.eleve_id,
-            titre: doc.titre,
-            tiroir: doc.tiroir.as_str().to_string(),
-            confidentialite: doc.confidentialite.as_str().to_string(),
-            source: doc.source,
-            code: doc.code,
-            accessible: true,
-            grant_etat: None,
-        }),
-    ))
+/// Route historique **fermée** (lot C0, socle 22, CD3) : 410 avec le chemin de remplacement. L'ancienne route publiait
+/// sans contrôle de période, de version ni de droit du lien, un dépôt et un courriel à chaque clic.
+async fn publier_livret_competences(_session: EntSession) -> (StatusCode, String) {
+    (
+        StatusCode::GONE,
+        "route historique fermée (socle 22, C0, CD3) : le livret de compétences est remplacé par le bilan périodique, publié avec le bulletin (conseil, socle 23)".into(),
+    )
 }
 
 async fn list_conseils_classe(

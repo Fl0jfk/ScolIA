@@ -777,3 +777,6 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 
 ### Socle 42, lot V7a (2026-12-03)
 **730** `sortie_repercussions` : journal des répercussions du cœur sur les séjours (source, effet, mode, décision des tâches), ajout seul sauf la décision d'une tâche, RLS. Fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé.
+
+### Socle 22, lot C0 (2026-12-04)
+**2440** `competences_c0_journal` : journal en ajout seul des positionnements remplacés (`ent_competence_evaluation_journal`, déclencheur de copie de l'ancienne valeur, RLS). Plage 2440–2459 du socle 22 (`22_COMPETENCES.md` §23.2). Fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé.
