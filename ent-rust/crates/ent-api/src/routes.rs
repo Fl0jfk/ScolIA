@@ -33,7 +33,7 @@ use crate::dto::{
     AffecterBourseBody, AppreciationDto, BourseTypeDto, CantineBadgeApercuDto,
     CantineBadgeFactureBody, CreerBourseTypeBody, CreerRepasActiviteBody, DeciderBourseBody,
     EleveBourseDto, GrilleRepasDto, PassageRepasDto, PoserGrilleRepasBody, RepasActiviteDto,
-    PublierBulletinBody, SaisirAppreciationBody,
+    SaisirAppreciationBody,
     ScolariteAnneeDto, ScanBadgeRepasBody, SignalAbsenceDto, SortirBody,
     VolumeRepasDto, CloreSignalBody, DispenseRepasDto,
     AutorisationSortieDto, ControleSortieBody, ControleSortieDto, DeciderSortieBody,
