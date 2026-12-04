@@ -50,6 +50,7 @@ mod individu;
 mod inscriptions;
 mod journee_vs;
 mod personnels_depart;
+mod personnels_repartition;
 mod personnels_revue;
 mod portail;
 mod referentiel;
