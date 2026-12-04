@@ -3,7 +3,7 @@
 //! serveur) ; types d'`ent-types::personnels_missions`.
 
 use chrono::NaiveDate;
-use ent_types::personnels_missions::MissionDto;
+use ent_types::personnels_missions::{MissionDto, NommerMissionBody, TypeMissionDto};
 use serde_json::json;
 use uuid::Uuid;
 
@@ -45,6 +45,22 @@ impl ApiClient {
             Methode::Post,
             &format!("/personnels/missions/{id}/annuler"),
             None,
+        )
+        .await
+    }
+
+    /// `GET /personnels/missions/types` : types de mission de l'établissement (fournis et propres).
+    pub async fn types_mission(&self) -> Result<Vec<TypeMissionDto>, ApiError> {
+        self.appel(Methode::Get, "/personnels/missions/types", None)
+            .await
+    }
+
+    /// `POST /personnels/missions` : nomination (`missions.gerer`). Éligibilité et rôle appliqué : décidés par le serveur.
+    pub async fn nommer_mission(&self, corps: &NommerMissionBody) -> Result<MissionDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            "/personnels/missions",
+            serde_json::to_value(corps).ok(),
         )
         .await
     }

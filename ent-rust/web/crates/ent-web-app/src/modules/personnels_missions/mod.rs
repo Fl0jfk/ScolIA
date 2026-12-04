@@ -4,10 +4,13 @@
 
 pub mod modele;
 
-use ent_types::personnels_missions::MissionDto;
+use ent_types::personnels::AgentResumeDto;
+use ent_types::personnels_missions::{MissionDto, TypeMissionDto};
+use ent_types::referentiel_admin::NiveauDto;
+use ent_web_api::{ApiError, ClasseApi};
 use ent_web_ui::{
-    AccesRefuse, Alerte, Badge, Bouton, Case, EnTetePage, EtatVide, Niveau, Squelette, TonEtat,
-    Variante,
+    AccesRefuse, Alerte, Badge, Bouton, Case, EnTetePage, EtatVide, Niveau, Selection, Squelette,
+    TonEtat, Variante,
 };
 use leptos::prelude::*;
 use leptos_meta::Title;
@@ -19,8 +22,9 @@ use crate::noyau::erreurs::ErreurChargement;
 use crate::noyau::session;
 use crate::noyau::temps::aujourdhui;
 use modele::{
-    libelle_avertissement, libelle_statut, periode, peut_annuler, peut_terminer, phrase_annuler,
-    phrase_terminer, resume_perimetre, statut, ton_statut,
+    corps_nomination, libelle_avertissement, libelle_statut, options_natures, periode,
+    peut_annuler, peut_terminer, phrase_annuler, phrase_terminer, resume_perimetre, statut,
+    ton_statut, types_nommables,
 };
 
 #[component]
@@ -104,6 +108,7 @@ fn Missions() -> impl IntoView {
     });
     view! {
         <RetourEcriture ecriture=ecriture/>
+        {move || moteur.get().peut_gerer_missions().then(|| view! { <Nomination ecriture=ecriture/> })}
         <section class="mis-section" aria-labelledby="mis-mes">
             <h2 id="mis-mes" class="vs-section-titre">"Mes missions"</h2>
             {move || match mes.get() {
@@ -197,5 +202,129 @@ fn ListeMissions(
                 }
             }).collect_view()}
         </ul>
+    }
+}
+
+type Referentiels = (
+    Vec<TypeMissionDto>,
+    Vec<AgentResumeDto>,
+    Vec<ClasseApi>,
+    Vec<NiveauDto>,
+);
+
+#[component]
+fn Nomination(ecriture: Ecriture) -> impl IntoView {
+    let donnees = LocalResource::new(|| async {
+        let c = session::client();
+        Ok::<Referentiels, ApiError>((
+            c.types_mission().await?,
+            c.annuaire_personnel("", "actif").await?,
+            c.classes(aujourdhui()).await?,
+            c.niveaux().await?,
+        ))
+    });
+    view! {
+        <section class="mis-section" aria-labelledby="mis-nommer">
+            <h2 id="mis-nommer" class="vs-section-titre">"Nommer"</h2>
+            {move || match donnees.get() {
+                None => view! { <Squelette lignes=2 libelle="Chargement du formulaire…"/> }.into_any(),
+                Some(Err(e)) => view! { <ErreurChargement erreur=e on_reessayer=Callback::new(move |_| donnees.refetch())/> }.into_any(),
+                Some(Ok(d)) => view! { <FormulaireNomination donnees=d ecriture=ecriture/> }.into_any(),
+            }}
+        </section>
+    }
+}
+
+#[component]
+fn FormulaireNomination(donnees: Referentiels, ecriture: Ecriture) -> impl IntoView {
+    let (types, agents, classes, niveaux) = donnees;
+    let type_id = RwSignal::new(String::new());
+    let agent_id = RwSignal::new(String::new());
+    let nature = RwSignal::new(String::new());
+    let cible = RwSignal::new(String::new());
+    let erreur = RwSignal::new(None::<String>);
+    let options_types: Vec<(String, String)> = std::iter::once((String::new(), "—".to_string()))
+        .chain(
+            types_nommables(&types)
+                .into_iter()
+                .map(|t| (t.id.to_string(), t.libelle.clone())),
+        )
+        .collect();
+    let options_agents: Vec<(String, String)> = std::iter::once((String::new(), "—".to_string()))
+        .chain(
+            agents
+                .iter()
+                .map(|a| (a.agent_id.to_string(), a.nom_affiche.clone())),
+        )
+        .collect();
+    let vide = || (String::new(), "—".to_string());
+    let options_classes: Vec<(String, String)> = std::iter::once(vide())
+        .chain(
+            classes
+                .iter()
+                .map(|c| (c.id.to_string(), c.libelle.clone())),
+        )
+        .collect();
+    let options_niveaux: Vec<(String, String)> = std::iter::once(vide())
+        .chain(
+            niveaux
+                .iter()
+                .map(|n| (n.id.to_string(), n.libelle.clone())),
+        )
+        .collect();
+    Effect::new(move |_| {
+        nature.track();
+        cible.set(String::new());
+    });
+    let types_pour_natures = types.clone();
+    let natures = move || {
+        let choisi = type_id.get();
+        let opts = types_pour_natures
+            .iter()
+            .find(|t| t.id.to_string() == choisi)
+            .map(options_natures)
+            .unwrap_or_default();
+        if !opts.iter().any(|(n, _)| *n == nature.get_untracked()) {
+            nature.set(opts.first().map(|(n, _)| n.clone()).unwrap_or_default());
+        }
+        opts
+    };
+    let soumettre = move |ev: leptos::ev::SubmitEvent| {
+        ev.prevent_default();
+        match corps_nomination(
+            &type_id.get_untracked(),
+            &agent_id.get_untracked(),
+            &nature.get_untracked(),
+            &cible.get_untracked(),
+        ) {
+            Err(raison) => erreur.set(Some(raison.to_string())),
+            Ok(corps) => {
+                erreur.set(None);
+                ecriture.lancer(async move {
+                    let m = session::client().nommer_mission(&corps).await?;
+                    Ok(format!("{} nommé(e) : {}.", m.agent, m.type_libelle))
+                });
+            }
+        }
+    };
+    view! {
+        <form class="mis-formulaire" on:submit=soumettre novalidate=true>
+            <Selection id="mis-type" libelle="Type de mission" valeur=type_id options=options_types requis=true/>
+            <Selection id="mis-agent" libelle="Personne à nommer" valeur=agent_id options=options_agents requis=true/>
+            {move || {
+                let opts = natures();
+                view! { <Selection id="mis-nature" libelle="Périmètre" valeur=nature options=opts requis=true/> }
+            }}
+            {move || match nature.get().as_str() {
+                "classe" => view! { <Selection id="mis-cible-classe" libelle="Classe" valeur=cible options=options_classes.clone() requis=true/> }.into_any(),
+                "niveau" => view! { <Selection id="mis-cible-niveau" libelle="Niveau" valeur=cible options=options_niveaux.clone() requis=true/> }.into_any(),
+                _ => ().into_any(),
+            }}
+            {move || erreur.get().map(|m| view! { <p class="mis-erreur" role="alert">{m}</p> })}
+            <p class="texte-attenue">"Les dates, l'éligibilité et les droits appliqués sont décidés par le serveur."</p>
+            <div class="mis-actions">
+                <Bouton variante=Variante::Primaire soumettre=true en_cours=ecriture.en_cours>"Nommer"</Bouton>
+            </div>
+        </form>
     }
 }
