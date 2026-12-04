@@ -31,7 +31,7 @@ CREATE TRIGGER ent_sortie_remise_immuable
 SELECT ent_rls_poser(ARRAY['ent_sortie_remise']);
 
 CREATE OR REPLACE FUNCTION ent_internat_remise_participant_garde() RETURNS trigger
-LANGUAGE plpgsql AS $$
+LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
     IF NEW.etat IN ('remis', 'parti_seul_autorise') AND (TG_OP = 'INSERT' OR NEW.etat IS DISTINCT FROM OLD.etat) THEN
         IF NOT EXISTS (
