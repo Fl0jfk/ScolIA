@@ -44,6 +44,9 @@ pub struct RemiseSaisie {
     pub participant_id: Uuid,
     /// `rentre`, `remis` ou `parti_seul_autorise`.
     pub etat: String,
+    /// La personne à qui l'élève est remis : obligatoire pour `remis` (contrôlée par la porte unique de l'internat, socle 4).
+    #[serde(default)]
+    pub personne_id: Option<Uuid>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -200,6 +203,10 @@ impl PgEnt {
         if remises.iter().any(|r| !matches!(r.etat.as_str(), "rentre" | "remis" | "parti_seul_autorise")) {
             return Err(invalide());
         }
+        // `remis` désigne qui reçoit l'élève ; les autres états n'en désignent personne.
+        if remises.iter().any(|r| (r.etat == "remis") != r.personne_id.is_some()) {
+            return Err(invalide());
+        }
         let maintenant = Utc::now();
         let mut t = tx(self, a).await?;
         let (s, acces) = charger_avec_acces(self, &mut t, a, id, true).await?;
@@ -212,17 +219,18 @@ impl PgEnt {
         if s.etat != "en_cours" {
             return Err(refus(RefusMetier::Conflit, "Le retour se constate sur une sortie en cours."));
         }
-        let lignes: Vec<(Uuid, String)> = sqlx::query_as(
-            "SELECT id, etat FROM ent_sortie_participant WHERE etablissement_id = $1 AND sortie_id = $2 FOR UPDATE",
+        let lignes: Vec<(Uuid, String, Uuid)> = sqlx::query_as(
+            "SELECT id, etat, eleve_id FROM ent_sortie_participant WHERE etablissement_id = $1 AND sortie_id = $2 FOR UPDATE",
         )
         .bind(a.etablissement_id)
         .bind(id)
         .fetch_all(&mut *t)
         .await
         .map_err(db)?;
+        let jour = self.jour_etablissement(a.etablissement_id).await?;
         let mut constates = 0;
         for r in &remises {
-            let Some((_, etat)) = lignes.iter().find(|(i, _)| *i == r.participant_id) else {
+            let Some((_, etat, eleve_id)) = lignes.iter().find(|(i, _, _)| *i == r.participant_id) else {
                 return Err(invalide());
             };
             // Seul un participant parti (ou rentré, pas encore remis) se constate ; rejouer un état déjà posé ne fait rien.
@@ -235,6 +243,31 @@ impl PgEnt {
             );
             if !transition_ok {
                 return Err(refus(RefusMetier::Conflit, "Ce participant n'est pas parti : il ne se remet pas."));
+            }
+            if matches!(r.etat.as_str(), "remis" | "parti_seul_autorise") {
+                // La remise passe par la porte unique de l'internat (titulaire, personne autorisée, tiers autorisé ; interdiction prioritaire).
+                if let Some(personne) = r.personne_id {
+                    if !crate::internat_sorties::personne_peut_prendre_l_eleve_tx(&mut t, a.etablissement_id, *eleve_id, personne, jour).await? {
+                        return Err(refus(
+                            RefusMetier::Conflit,
+                            "Cette personne n'est pas autorisée à reprendre l'élève : la remise est refusée.",
+                        ));
+                    }
+                }
+                sqlx::query(
+                    "INSERT INTO ent_sortie_remise (id, etablissement_id, participant_id, mode, personne_id, jour, fait_par_user_id)
+                     VALUES ($1,$2,$3,$4,$5,$6,$7)",
+                )
+                .bind(Uuid::new_v4())
+                .bind(a.etablissement_id)
+                .bind(r.participant_id)
+                .bind(&r.etat)
+                .bind(r.personne_id)
+                .bind(jour)
+                .bind(a.user_id)
+                .execute(&mut *t)
+                .await
+                .map_err(db)?;
             }
             sqlx::query(
                 "UPDATE ent_sortie_participant SET etat = $3, modifie_le = now() WHERE etablissement_id = $1 AND id = $2",
