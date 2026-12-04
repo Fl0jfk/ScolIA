@@ -777,3 +777,6 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 
 ### Socle 42, lot V7a (2026-12-03)
 **730** `sortie_repercussions` : journal des répercussions du cœur sur les séjours (source, effet, mode, décision des tâches), ajout seul sauf la décision d'une tâche, RLS. Fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé.
+
+### Socle 25, lot P1a (2026-12-04)
+**5500** `paiements_p1a_caisses` (plage 5500–5599 du socle 25, règle « 3000 + 100 × socle ») : caisses, sessions, mouvements en ajout seul, comptages par coupures (4 tables avec RLS, aucun JSON, aucun `CASCADE`), gardes SQL (une seule transition de session, ajout seul, contre-passation cohérente) et index d'appui `(etablissement_id, id)` sur `ent_fin_reglement`. Fin de tableau (règle 38) ; ses fonctions portent leur `search_path`. Numéro sous 6434 : `MIGRATION_TAG` inchangé.
