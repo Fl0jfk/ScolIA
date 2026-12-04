@@ -52,6 +52,7 @@ mod inscriptions;
 mod journee_vs;
 mod personnels_annuaire;
 mod personnels_depart;
+mod personnels_missions;
 mod personnels_repartition;
 mod personnels_revue;
 mod portail;

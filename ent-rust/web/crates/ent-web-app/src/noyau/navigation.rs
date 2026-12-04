@@ -18,6 +18,8 @@ pub const CHANGEMENTS_EDT: &str = "/web/changements-edt";
 pub const DELEGATIONS: &str = "/web/delegations";
 /// Annuaire du personnel (socle 6, P11a) : ouvert à tout le personnel.
 pub const ANNUAIRE_PERSONNEL: &str = "/web/personnels/annuaire";
+/// Missions du personnel (socle 6, P11e) : lecture pour tout le personnel, écriture selon `missions.gerer`.
+pub const MISSIONS_PERSONNEL: &str = "/web/personnels/missions";
 /// Préparation de la répartition N+1 (socle 6, P11d) : réservée à `services.gerer`.
 pub const REPARTITION_PERSONNEL: &str = "/web/personnels/repartition";
 /// Revue des accès du personnel et qualité (socle 6, P11g) : réservée à `acces.revue`.
@@ -307,6 +309,7 @@ pub fn entrees_avec_moteur(droits: Droits, moteur: &DroitsMoteur) -> Vec<EntreeN
             ANNUAIRE_PERSONNEL,
             NomIcone::Personne,
         ));
+        v.push(entree("Missions", MISSIONS_PERSONNEL, NomIcone::Personne));
     }
     if droits.personnel && moteur.peut_gerer_services() {
         v.push(entree(
@@ -482,6 +485,7 @@ mod tests {
                 MES_CLASSES,
                 DELEGATIONS,
                 ANNUAIRE_PERSONNEL,
+                MISSIONS_PERSONNEL,
                 MES_ABSENCES_PERSONNEL,
                 MES_REMPLACEMENTS,
                 RENDEZ_VOUS,
@@ -510,6 +514,7 @@ mod tests {
                 JOURNEE,
                 DELEGATIONS,
                 ANNUAIRE_PERSONNEL,
+                MISSIONS_PERSONNEL,
                 MES_ABSENCES_PERSONNEL,
                 MES_REMPLACEMENTS,
                 MESSAGES,
@@ -534,6 +539,7 @@ mod tests {
                 CLASSES,
                 DELEGATIONS,
                 ANNUAIRE_PERSONNEL,
+                MISSIONS_PERSONNEL,
                 MES_ABSENCES_PERSONNEL,
                 MES_REMPLACEMENTS
             ],
@@ -588,6 +594,7 @@ mod tests {
                 JOURNEE,
                 DELEGATIONS,
                 ANNUAIRE_PERSONNEL,
+                MISSIONS_PERSONNEL,
                 MES_ABSENCES_PERSONNEL,
                 MES_REMPLACEMENTS,
                 MESSAGES
@@ -676,10 +683,12 @@ mod tests {
         for role in ["admin", "direction", "prof", "administratif"] {
             let v = adresses(droits_du_role(role), &DroitsMoteur::default());
             assert!(v.contains(&ANNUAIRE_PERSONNEL.to_string()), "{role}");
+            assert!(v.contains(&MISSIONS_PERSONNEL.to_string()), "{role}");
         }
         for role in ["parent", "eleve"] {
             let v = adresses(droits_du_role(role), &DroitsMoteur::default());
             assert!(!v.contains(&ANNUAIRE_PERSONNEL.to_string()), "{role}");
+            assert!(!v.contains(&MISSIONS_PERSONNEL.to_string()), "{role}");
         }
     }
 

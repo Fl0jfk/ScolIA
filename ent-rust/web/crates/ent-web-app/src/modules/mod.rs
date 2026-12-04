@@ -38,6 +38,7 @@ pub mod notifications;
 pub mod palette;
 pub mod personnels_annuaire;
 pub mod personnels_depart;
+pub mod personnels_missions;
 pub mod personnels_repartition;
 pub mod personnels_revue;
 pub mod protections;
