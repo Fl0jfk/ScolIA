@@ -6,6 +6,34 @@ Légende des étapes d'un socle (D-021) : C = conception Opus, Pe = passe person
 
 ---
 
+## 2026-12-04 (vendredi soir, 18 h 45 Paris) — point du jour
+
+Point court (consigne d'économie du quota). Pas de veille de la PR 93 : les verdicts viennent des runs d'ENT relevés ce soir.
+
+**Sur ENT.** ENT = **dc4c97cc** (PR 264, socle 22 C0, 18 h 29 Paris). **Pas de verdict de CI sur cette tête** : son run « ENT Rust » (1054) est en attente. **Dernier run « ENT Rust » vert : 1039 sur `05d1a90b`** (12 h 59 UTC) ; depuis, six têtes ont été versées sans verdict complet, dont `18b82688` (run 1049 en cours). Beaucoup de runs d'ENT sont **annulés** (1053, 1046, 1037, 1024, 1020, 1013…) : les versements arrivent plus vite que la CI, et le run d'une tête est annulé par la suivante. La règle 29 (ENT gelé jusqu'au verdict) n'est plus tenue. Un second workflow, « CI », est **rouge sur les têtes récentes** (851 `dc4c97cc`, 849, 847, 845, 844) : je ne sais pas ce qu'il vérifie, je ne l'ai pas examiné.
+
+Vingt-quatre PR versées depuis hier soir (la liste est longue ; par famille) :
+- **Socle 6 personnels** : P7 départ guidé (migration 6433), P8 répartition de N+1, P9 exports CSV, P10 revue des accès, P13 RLS stricte ; écrans web P11a à P11g (annuaire, invitations, répartition, départ guidé, revue des accès, missions).
+- **Inclusion (socle 35)** : IN10a mobile, IN12 RLS stricte, INC-237 modèles traduits, avis de l'élève sur mobile, liste « mes élèves à aménagement », conception du module web Leptos (W0 à W5), sonde W0 serveur.
+- **Voyages** : V7a ; **discipline** : écrans web des incidents WD1 ; **socle 22** : C0, correctifs urgents des compétences.
+- **CI et tests** : séparation L4 à 128 sources, test voyages instable stabilisé, frontend `CARGO_BUILD_JOBS=2` et échange de 8 Go (runner perdu faute de mémoire).
+
+**Prêt mais pas encore sur ENT** : onze PR ouvertes vers ENT, dont six hors brouillon : 275 (mon espace du personnel P11f), 274 (CI : archive frontend, délai 120 min, disque libéré), 273 (évaluations WE1 : écrans web V10), 270 (socle 25 P1a : caisses et plafond des espèces, migration 5500), 269 (inclusion web W0 : accueil), 266 (socle 22 C1, empilé) ; et en brouillon cinq PR voyages : 254 (V9a), 246 (V8a), 241 (V3a), 240 (V10a), 239 (V7b). CI non relevée ce soir.
+
+**En cours** : trois fils attendent ta relecture (« Coder un nouveau socle spécifié », « fils 4 et 5 », « palier suivant »), et « Coder le socle suivant (fil 6) » code activement. Le relevé du quota est en pause.
+
+**Conçu mais pas codé** : la file écrite sur ent-mc0hoe n'a pas été remise à jour depuis le 26.
+
+**Décisions attendues de Florian**
+- **Cadence des versements** : décider si l'on rétablit le gel d'ENT jusqu'au verdict (règle 29), ou si l'on accepte de ne valider que par paquets. Aujourd'hui, un rouge ne peut plus être rattaché à un lot précis.
+- Relire les six PR ouvertes hors brouillon (266, 269, 270, 273, 274, 275).
+
+**À fournir par Florian plus tard** : **aujourd'hui, la liste exacte pour ScolIA chez Scaleway avant Noël (F-08) était annoncée pour vers le 5 décembre** : conteneur et base PostgreSQL séparés pour ScolIA, un sous-domaine, les sauvegardes, clés saisies par toi dans les secrets ; rien n'a été préparé pour cela ici. **F-09** : comptes développeur Apple et Google Play avant mars 2027. Exports anonymisés Charlemagne et SIECLE (F-01 à F-07) au moment de la reprise.
+
+**Ce qui a coincé** : runs d'ENT annulés en cascade et têtes sans verdict ; runner frontend perdu par manque de mémoire (corrigé par 2e4c737d) ; workflow « CI » rouge sur ENT, cause non examinée.
+
+---
+
 ## 2026-12-03 (jeudi soir, 18 h 45 Paris) — point du jour
 
 Point court (consigne d'économie du quota). Pas de veille de la PR 93 : les verdicts viennent des runs d'ENT relevés ce soir.
