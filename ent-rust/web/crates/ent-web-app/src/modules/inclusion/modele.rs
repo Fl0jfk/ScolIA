@@ -21,6 +21,18 @@ pub fn accueil(acces: &AccesInclusion) -> Accueil {
     }
 }
 
+/// Écrans ouverts depuis l'accueil, selon les capacités (aucun lien vers un écran qui n'existe pas encore).
+pub fn liens(acces: &AccesInclusion) -> Vec<(&'static str, &'static str)> {
+    let mut v = Vec::new();
+    if acces.gere() || acces.coordonnateur_upe2a() {
+        v.push((
+            "Modèles de documents traduits",
+            "/web/inclusion/modeles-traduits",
+        ));
+    }
+    v
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -42,5 +54,18 @@ mod tests {
             Accueil::Capacites(v) => assert_eq!(v.len(), 2),
             autre => panic!("{autre:?}"),
         }
+    }
+
+    #[test]
+    fn les_modeles_traduits_suivent_la_gestion_ou_la_coordination() {
+        let dto = |f: fn(&mut MesAccesInclusionDto)| {
+            let mut d = MesAccesInclusionDto::default();
+            f(&mut d);
+            AccesInclusion::new(d)
+        };
+        assert!(liens(&dto(|d| d.gestion = Some("referent".into()))).len() == 1);
+        assert!(liens(&dto(|d| d.coordonnateur_upe2a = true)).len() == 1);
+        assert!(liens(&dto(|d| d.famille = true)).is_empty());
+        assert!(liens(&AccesInclusion::default()).is_empty());
     }
 }
