@@ -97,6 +97,29 @@ impl PgFiliereRepo {
         Ok(rows.into_iter().map(FiliereRow::into_filiere).collect())
     }
 
+    /// Écrit un vœu **dans la transaction de l'appelant** (OD2 : le fait et son événement partent ensemble).
+    pub async fn upsert_voeu_conn(conn: &mut sqlx::PgConnection, v: &VoeuInscription) -> Result<VoeuInscription, DomainError> {
+        let row = sqlx::query_as::<_, VoeuRow>(
+            r#"
+            INSERT INTO ent_voeu_inscription (
+                id, etablissement_id, eleve_id, filiere_id, rang, annee_scolaire,
+                created_by_user_id, created_at
+            ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+            ON CONFLICT (etablissement_id, eleve_id, annee_scolaire, rang) DO UPDATE SET
+                filiere_id = EXCLUDED.filiere_id,
+                created_by_user_id = EXCLUDED.created_by_user_id,
+                created_at = EXCLUDED.created_at,
+                id = ent_voeu_inscription.id
+            RETURNING id, etablissement_id, eleve_id, filiere_id, rang, annee_scolaire,
+                      created_by_user_id, created_at
+            "#,
+        )
+        .bind(v.id).bind(v.etablissement_id).bind(v.eleve_id).bind(v.filiere_id).bind(v.rang).bind(&v.annee_scolaire)
+        .bind(v.created_by_user_id).bind(v.created_at)
+        .fetch_one(conn).await.map_err(map_sqlx)?;
+        Ok(row.into_voeu())
+    }
+
     pub async fn upsert_voeu(&self, v: &VoeuInscription) -> Result<VoeuInscription, DomainError> {
         let mut txw = TenantTx::begin(&self.pool, v.etablissement_id).await.map_err(map_sqlx)?;
         let row = sqlx::query_as::<_, VoeuRow>(

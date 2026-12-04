@@ -974,6 +974,8 @@ mod tests_examens_ex3;
 #[cfg(all(test, feature = "labo"))]
 mod tests_examens_ex4;
 #[cfg(all(test, feature = "labo"))]
+mod tests_orientation_or0;
+#[cfg(all(test, feature = "labo"))]
 mod tests_examens_ex5;
 #[cfg(all(test, feature = "labo"))]
 mod tests_inclusion_in7a;
