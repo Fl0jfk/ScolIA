@@ -185,6 +185,11 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("discipline") view=modules::discipline::PageFileDiscipline/>
                     <Route path=path!("discipline/declarer") view=modules::discipline::PageDeclarerIncident/>
                     <Route path=path!("discipline/incidents/:id") view=modules::discipline::PageIncident/>
+                    <Route path=path!("discipline/punitions/donner") view=modules::discipline::PageDonnerPunition/>
+                    <Route path=path!("discipline/punitions") view=modules::discipline::PageMesPunitions/>
+                    <Route path=path!("discipline/punitions/a-suivre") view=modules::discipline::PageASuivre/>
+                    <Route path=path!("discipline/retenues") view=modules::discipline::PagePlanningRetenues/>
+                    <Route path=path!("discipline/retenues/:id") view=modules::discipline::PageSeanceRetenue/>
                     <Route path=path!("signalements") view=modules::assiduite_vs::signalements::PageSignalements/>
                     <Route path=path!("evaluations") view=modules::evaluations::PageEvaluations/>
                     <Route path=path!("evaluations/grille") view=modules::evaluations::PageGrilleV3/>

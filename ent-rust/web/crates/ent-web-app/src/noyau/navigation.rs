@@ -41,6 +41,11 @@ pub const SIGNALEMENTS: &str = "/web/signalements";
 /// Discipline (socle 13, D1) : file de traitement (`discipline.incidents.traiter`) et déclaration (`incidents.declarer`).
 pub const DISCIPLINE: &str = "/web/discipline";
 pub const DECLARER_INCIDENT: &str = "/web/discipline/declarer";
+/// Discipline (D2) : punitions et retenues.
+pub const DONNER_PUNITION: &str = "/web/discipline/punitions/donner";
+pub const MES_PUNITIONS: &str = "/web/discipline/punitions";
+pub const PUNITIONS_A_SUIVRE: &str = "/web/discipline/punitions/a-suivre";
+pub const PLANNING_RETENUES: &str = "/web/discipline/retenues";
 /// Infirmerie (S2-11) : tableau du jour ; fiche d'un élève : `/web/infirmerie/eleves/{id}`.
 pub const INFIRMERIE: &str = "/web/infirmerie";
 /// Accompagnement (S2-11) : PAP, PPS, aménagements ; élève : `/web/accompagnement/eleves/{id}`.
@@ -292,6 +297,24 @@ pub fn entrees_avec_moteur(droits: Droits, moteur: &DroitsMoteur) -> Vec<EntreeN
             DECLARER_INCIDENT,
             NomIcone::Annonce,
         ));
+    }
+    if droits.personnel && moteur.a("punitions.donner") {
+        v.push(entree(
+            "Donner une punition",
+            DONNER_PUNITION,
+            NomIcone::Annonce,
+        ));
+        v.push(entree("Mes punitions", MES_PUNITIONS, NomIcone::Personne));
+    }
+    if droits.personnel && moteur.a("discipline.retenues.gerer") {
+        v.push(entree(
+            "Punitions à suivre",
+            PUNITIONS_A_SUIVRE,
+            NomIcone::Personne,
+        ));
+    }
+    if droits.personnel && moteur.a("discipline.retenues.gerer") {
+        v.push(entree("Retenues", PLANNING_RETENUES, NomIcone::Agenda));
     }
     // Évaluations : personnel qui lit ou saisit des notes (moteur), familles, élèves.
     if (droits.personnel && (moteur.a("notes.saisir") || moteur.a("notes.lire")))

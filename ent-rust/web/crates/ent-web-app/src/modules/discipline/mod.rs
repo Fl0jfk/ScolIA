@@ -14,6 +14,9 @@
 
 pub mod fiche;
 pub mod modele;
+pub mod modele_d2;
+pub mod punitions;
+pub mod retenues;
 
 use ent_web_api::discipline_types::{
     CategorieFaitDto, IncidentDeclareDto, LigneFileDto, RapportAttenduDto, RetourDeclarantDto,
@@ -40,6 +43,8 @@ use modele::{
 };
 
 pub use fiche::PageIncident;
+pub use punitions::{PageASuivre, PageDonnerPunition, PageMesPunitions};
+pub use retenues::{PagePlanningRetenues, PageSeanceRetenue};
 
 fn ton(code: &str) -> TonEtat {
     match ton_gravite(code) {
