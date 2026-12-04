@@ -16,6 +16,8 @@ pub const REMPLACEMENTS: &str = "/web/edt/remplacements";
 pub const CHANGEMENTS_EDT: &str = "/web/changements-edt";
 /// Délégations de droits (« mes délégations » pour le personnel, gestion avec `delegations.gerer`).
 pub const DELEGATIONS: &str = "/web/delegations";
+/// Revue des accès du personnel et qualité (socle 6, P11g) : réservée à `acces.revue`.
+pub const REVUE_ACCES_PERSONNEL: &str = "/web/personnels/revue-acces";
 pub const APPEL: &str = "/web/appel";
 pub const CLASSES: &str = "/web/classes";
 pub const MES_CLASSES: &str = "/web/mes-classes";
@@ -280,6 +282,13 @@ pub fn entrees_avec_moteur(droits: Droits, moteur: &DroitsMoteur) -> Vec<EntreeN
     }
     if droits.personnel {
         v.push(entree("Délégations", DELEGATIONS, NomIcone::Passkey));
+    }
+    if droits.personnel && moteur.peut_revoir_acces() {
+        v.push(entree(
+            "Revue des accès",
+            REVUE_ACCES_PERSONNEL,
+            NomIcone::Passkey,
+        ));
     }
     // Absences des personnels (socle 15, A11) : le serveur reste juge de chaque route.
     if droits.personnel {
@@ -613,6 +622,24 @@ mod tests {
         for absent in [REFERENTIEL, SIGNALEMENTS] {
             assert!(!seul.contains(&absent.to_string()));
         }
+    }
+
+    #[test]
+    fn la_revue_des_acces_suit_le_droit_du_moteur() {
+        let revue = DroitsMoteur::new(vec![droit("acces.revue", "etablissement")]);
+        for role in ["admin", "direction"] {
+            let v = adresses(droits_du_role(role), &revue);
+            assert!(v.contains(&REVUE_ACCES_PERSONNEL.to_string()), "{role}");
+        }
+        // Sans le droit, ou sans réponse du moteur : aucune entrée ; famille et élève : jamais.
+        let sans = adresses(droits_du_role("admin"), &DroitsMoteur::default());
+        assert!(!sans.contains(&REVUE_ACCES_PERSONNEL.to_string()));
+        for role in ["parent", "eleve"] {
+            let v = adresses(droits_du_role(role), &revue);
+            assert!(!v.contains(&REVUE_ACCES_PERSONNEL.to_string()), "{role}");
+        }
+        // Chemins disjoints : « Délégations » ne s'allume pas sur la revue.
+        assert!(!ent_web_ui::lien_actif(DELEGATIONS, REVUE_ACCES_PERSONNEL));
     }
 
     #[test]

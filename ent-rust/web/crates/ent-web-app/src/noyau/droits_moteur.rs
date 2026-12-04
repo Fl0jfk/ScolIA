@@ -90,6 +90,11 @@ impl DroitsMoteur {
         self.a("delegations.gerer")
     }
 
+    /// Revue des accès du personnel et tableau de qualité (`acces.revue`, administration et direction).
+    pub fn peut_revoir_acces(&self) -> bool {
+        self.a("acces.revue")
+    }
+
     /// Préparer et lancer des campagnes (quelle que soit la portée : le serveur borne le ciblage).
     pub fn peut_lancer_campagne(&self) -> bool {
         self.a("campagnes.lancer")
