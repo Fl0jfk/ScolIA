@@ -1053,7 +1053,8 @@ async fn professeur_hors_classe_et_familles_refuses() {
     assert!(ent.bilans_cycle_eleve_for_actor(etab, lea, "parent", m.eleves[0]).await.unwrap().is_empty(), "brouillon invisible des familles");
     let v = ent.valider_bilan_cycle_for_actor(etab, prof, "prof", b.id).await.unwrap();
     assert_eq!((v.statut.as_str(), v.composantes.len()), ("valide", 8));
-    assert_eq!(ent.bilans_cycle_eleve_for_actor(etab, lea, "parent", m.eleves[0]).await.unwrap().len(), 1);
+    // Socle 22, C0 (CD2) : validé ne suffit plus, le bilan reste masqué tant que le bulletin de la dernière période n'est pas publié.
+    assert!(ent.bilans_cycle_eleve_for_actor(etab, lea, "parent", m.eleves[0]).await.unwrap().is_empty());
     assert!(matches!(
         ent.saisir_bilan_cycle_for_actor(etab, prof, "prof", &BilanCycleBody { eleve_id: m.eleves[0], cycle: 4, composantes: vec![], synthese: String::new() }).await,
         Err(EntDbError::ConflitDossier(_))
