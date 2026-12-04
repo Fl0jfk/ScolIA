@@ -869,6 +869,11 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // Socle 22, lot C0 (2440, correctifs urgents : journal en ajout seul des écrasements de positionnements, CD1 ;
     // **fin de tableau**, règle 38). Ses fonctions portent leur `search_path`. Numéro sous 6429 : `MIGRATION_TAG` inchangé.
     m!("2440_competences_c0_journal"),
+    // Socle 22, lot C1 (2441 : référentiel national, 2442 : paramètres de l'année, 2443 : référentiels versionnés de l'établissement ;
+    // **fin de tableau**, règle 38). Leurs fonctions portent leur `search_path`. Numéros sous 6429 : `MIGRATION_TAG` inchangé.
+    m!("2441_competences_c1_national"),
+    m!("2442_competences_c1_parametres"),
+    m!("2443_competences_c1_referentiels"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
