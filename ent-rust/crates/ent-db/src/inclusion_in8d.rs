@@ -51,6 +51,18 @@ fn langue_valide(l: &str) -> bool {
     (2..=3).contains(&l.len()) && l.bytes().all(|b| b.is_ascii_lowercase())
 }
 
+/// L'acteur est coordonnateur d'un dispositif UPE2A ouvert (agent non fusionné) : la même règle pour la lecture des modèles
+/// et pour la sonde d'accès du web.
+pub(crate) async fn est_coordonnateur_upe2a(conn: &mut sqlx::PgConnection, etab: Uuid, user: Uuid) -> Result<bool, EntDbError> {
+    sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM ent_inc_collectif c
+                          JOIN ent_agent a ON a.etablissement_id = c.etablissement_id AND a.id = c.coordonnateur_agent_id
+                          JOIN ent_personne p ON p.etablissement_id = a.etablissement_id AND p.id = a.personne_id
+                         WHERE c.etablissement_id = $1 AND c.nature = 'upe2a' AND c.ferme_le IS NULL
+                           AND a.fusionne_dans_agent_id IS NULL AND p.user_id = $2)")
+        .bind(etab).bind(user).fetch_one(conn).await.map_err(db)
+}
+
 impl PgEnt {
     /// Crée et valide un modèle (version suivante pour le couple document et langue) : direction ou référent.
     pub async fn inclusion_modele_traduit_creer_for_actor(&self, etab: Uuid, acteur: Uuid, role: &str, n: NouveauModele) -> Result<ModeleVue, EntDbError> {
@@ -93,13 +105,7 @@ impl PgEnt {
             Err(e) => return Err(e),
         };
         if !gestion {
-            let coordonnateur: bool = sqlx::query_scalar(
-                "SELECT EXISTS (SELECT 1 FROM ent_inc_collectif c
-                                  JOIN ent_agent a ON a.etablissement_id = c.etablissement_id AND a.id = c.coordonnateur_agent_id
-                                  JOIN ent_personne p ON p.etablissement_id = a.etablissement_id AND p.id = a.personne_id
-                                 WHERE c.etablissement_id = $1 AND c.nature = 'upe2a' AND c.ferme_le IS NULL
-                                   AND a.fusionne_dans_agent_id IS NULL AND p.user_id = $2)")
-                .bind(etab).bind(acteur).fetch_one(&mut *tx).await.map_err(db)?;
+            let coordonnateur = est_coordonnateur_upe2a(&mut tx, etab, acteur).await?;
             if !coordonnateur {
                 return Err(EntDbError::Forbidden);
             }
