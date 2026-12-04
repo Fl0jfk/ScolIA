@@ -50,7 +50,8 @@ async fn appel_de_depart_distingue_partis_et_absents() {
     assert!(x.c.ent.voyage_appel_depart(&prof, x.s.id, AppelDepartSaisie { presents: vec![uuid::Uuid::new_v4()], trousses_absentes_confirmees: false }).await.is_err());
     assert_eq!(etat_sortie(&x).await, "prete");
     let r = x.c.ent.voyage_appel_depart(&prof, x.s.id, AppelDepartSaisie { presents: vec![x.p0], trousses_absentes_confirmees: false }).await.unwrap();
-    assert_eq!((r.partis, r.absents), (1, 1));
+    // Le cadre inscrit plus de deux élèves : p0 part, tous les autres prêts sont absents.
+    assert_eq!((r.partis, r.absents), (1, x.c.eleves.len() as i32 - 1));
     assert_eq!(etat(&x, x.p0).await, "parti");
     assert_eq!(etat(&x, x.p1).await, "absent_depart");
     assert_eq!(etat_sortie(&x).await, "en_cours");
