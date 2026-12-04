@@ -547,9 +547,10 @@ export const INTRANET_MODULES: IntranetModule[] = [
   {
     id: "demandes-hse",
     pathPrefixes: ["/demandes-hse", "/api/demandes-hse"],
-    allowedRoles: [...DIRECTIONS, "professeur"],
+    // administratif / comptabilité : dépôt « pour le compte d'un enseignant » (voir demandes-hse-access).
+    allowedRoles: [...DIRECTIONS, "professeur", "administratif", "comptabilite"],
     // Tuile dashboard retirée : module absorbé dans RH (`/rh?tab=hse`).
-    // Visibilité métier : soi (prof) + direction établissement uniquement.
+    // Visibilité métier : soi (prof) + déposant + direction établissement uniquement.
   },
   {
     id: "conformite-rgpd",
