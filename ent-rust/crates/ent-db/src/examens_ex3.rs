@@ -95,7 +95,7 @@ pub struct PaireVoisins {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct Probleme {
-    /// `candidat_sans_place`, `salle_sans_responsable`, `capacite_depassee`, `voisins_adjacents`, `aucune_salle`.
+    /// `candidat_sans_place`, `salle_sans_responsable`, `capacite_depassee`, `voisins_adjacents`, `aucune_salle`, `salle_sans_surveillant`.
     pub code: String,
     pub candidat_id: Option<Uuid>,
     pub salle_epreuve_id: Option<Uuid>,
@@ -400,6 +400,11 @@ impl PgEnt {
         let sans_resp: Vec<Uuid> = sqlx::query_scalar("SELECT id FROM ent_exa_salle WHERE etablissement_id = $1 AND epreuve_id = $2 AND responsable_user_id IS NULL ORDER BY id")
             .bind(etab).bind(epreuve).fetch_all(&mut *tx).await.map_err(db)?;
         pb.extend(sans_resp.into_iter().map(|s| Probleme { code: "salle_sans_responsable".into(), candidat_id: None, salle_epreuve_id: Some(s) }));
+        let sans_surv: Vec<Uuid> = sqlx::query_scalar(
+            "SELECT s.id FROM ent_exa_salle s WHERE s.etablissement_id = $1 AND s.epreuve_id = $2
+                AND NOT EXISTS (SELECT 1 FROM ent_exa_surveillance x WHERE x.etablissement_id = s.etablissement_id AND x.salle_epreuve_id = s.id AND x.role = 'surveillant') ORDER BY s.id")
+            .bind(etab).bind(epreuve).fetch_all(&mut *tx).await.map_err(db)?;
+        pb.extend(sans_surv.into_iter().map(|s| Probleme { code: "salle_sans_surveillant".into(), candidat_id: None, salle_epreuve_id: Some(s) }));
         let pleines: Vec<Uuid> = sqlx::query_scalar(
             "SELECT s.id FROM ent_exa_salle s WHERE s.etablissement_id = $1 AND s.epreuve_id = $2
                 AND (SELECT count(*) FROM ent_exa_place p WHERE p.etablissement_id = s.etablissement_id AND p.salle_epreuve_id = s.id) > s.capacite_utile ORDER BY s.id")

@@ -39,6 +39,7 @@ CREATE TABLE IF NOT EXISTS public.ent_exa_amenagement_mesure (
     mesure_ref_id UUID NOT NULL,
     valeur NUMERIC(6, 4) CHECK (valeur IS NULL OR valeur > 0),
     statut TEXT NOT NULL CHECK (statut IN ('accordee', 'refusee')),
+    cree_le TIMESTAMPTZ NOT NULL DEFAULT now(),
     CONSTRAINT ent_exa_mesure_decision_uq UNIQUE (etablissement_id, decision_id, mesure_ref_id),
     CONSTRAINT ent_exa_mesure_decision_fk FOREIGN KEY (etablissement_id, decision_id)
         REFERENCES public.ent_exa_amenagement_decision (etablissement_id, id) ON DELETE RESTRICT,

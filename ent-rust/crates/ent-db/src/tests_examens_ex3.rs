@@ -95,7 +95,8 @@ async fn ex3_salles_placement_controle() {
     assert!(!c1.problemes.iter().any(|p| p.code == "candidat_sans_place" || p.code == "capacite_depassee"));
     let fin = places.len();
     ent.examens_salle_modifier_for_actor(etab, adm, "administratif", s2, ModifSalle { capacite_utile: moitie, responsable_user_id: Some(cast.cpe.user_id), fin_prevue: None }).await.unwrap();
-    assert!(ent.examens_controle_for_actor(etab, dir, "direction", ep).await.unwrap().pret, "tout est prêt");
+    let c2 = ent.examens_controle_for_actor(etab, dir, "direction", ep).await.unwrap();
+    assert!(c2.problemes.iter().all(|p| p.code == "salle_sans_surveillant"), "seules les surveillances manquent (lot EX4)");
     // La salle ne ferme pas avant la fin de l'épreuve ; la capacité ne passe pas sous les places occupées.
     assert!(refus(ent.examens_salle_modifier_for_actor(etab, adm, "administratif", s1, ModifSalle { capacite_utile: moitie, responsable_user_id: None, fin_prevue: Some(midi) }).await));
     let occupees_s1 = places.iter().filter(|p| p.salle_epreuve_id == s1).count() as i16;
