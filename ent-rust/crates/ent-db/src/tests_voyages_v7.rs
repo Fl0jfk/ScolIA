@@ -262,7 +262,9 @@ async fn engagement_suspendu_previent_le_porteur_une_seule_fois() {
     let enc = crate::tests_voyages_v0a::compte(&x.c.ent, x.c.etab, "prof").await;
     let agent = crate::tests_voyages_v0a::agent_de(&x.c.ent, x.c.etab, enc).await;
     x.c.ent.voyage_encadrant_ajouter(&x.porteur(), x.s.id, agent, "encadrant").await.expect("encadrant");
-    let autre = crate::tests_voyages_v0a::agent_de(&x.c.ent, x.c.etab, x.c.prof2).await;
+    // Un agent qui n'encadre pas cette sortie (le second professeur du cadre en est le responsable).
+    let tiers = crate::tests_voyages_v0a::compte(&x.c.ent, x.c.etab, "prof").await;
+    let autre = crate::tests_voyages_v0a::agent_de(&x.c.ent, x.c.etab, tiers).await;
     let (debut, fin): (chrono::NaiveDate, chrono::NaiveDate) = sqlx::query_as(
         "SELECT (debut AT TIME ZONE 'Europe/Paris')::date, (fin AT TIME ZONE 'Europe/Paris')::date FROM ent_sortie WHERE etablissement_id = $1 AND id = $2",
     )
