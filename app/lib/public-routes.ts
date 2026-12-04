@@ -25,6 +25,7 @@ export const PROXY_PUBLIC_ROUTE_MATCHERS = [
   "/api/fournitures/file",
   "/api/portes-ouvertes/register",
   "/api/portes-ouvertes/follow-up",
+  "/api/portes-ouvertes/avis",
   "/api/accueil/portes-ouvertes/resend-confirmation",
   "/api/invitation/public/(.*)",
   "/api/invitation/lookup",

@@ -938,36 +938,21 @@ export default function EvenementsHubClient() {
                     onChange={(e) => patchPoLocal({ mapsUrl: e.target.value })}
                   />
                 </label>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <label className="block">
-                    <span className="text-xs font-bold text-slate-500 uppercase">
-                      Lien préinscription (mail de suivi)
-                    </span>
-                    <input
-                      className="mt-1 w-full rounded-xl border px-3 py-2 text-sm"
-                      value={po.preinscriptionUrl || ""}
-                      onChange={(e) => patchPoLocal({ preinscriptionUrl: e.target.value })}
-                      placeholder="https://…"
-                    />
-                  </label>
-                  <label className="block">
-                    <span className="text-xs font-bold text-slate-500 uppercase">
-                      Délai mail de suivi (min)
-                    </span>
-                    <input
-                      type="number"
-                      min={5}
-                      max={1440}
-                      className="mt-1 w-full rounded-xl border px-3 py-2 text-sm"
-                      value={po.followUpDelayMinutes}
-                      onChange={(e) =>
-                        patchPoLocal({
-                          followUpDelayMinutes: Math.max(5, Number(e.target.value) || 60),
-                        })
-                      }
-                    />
-                  </label>
-                </div>
+                <label className="block">
+                  <span className="text-xs font-bold text-slate-500 uppercase">
+                    Lien préinscription (mail de suivi)
+                  </span>
+                  <input
+                    className="mt-1 w-full rounded-xl border px-3 py-2 text-sm"
+                    value={po.preinscriptionUrl || ""}
+                    onChange={(e) => patchPoLocal({ preinscriptionUrl: e.target.value })}
+                    placeholder="https://…"
+                  />
+                  <span className="mt-1 block text-xs text-slate-500">
+                    Le mail de suivi (note de 0 à 10) s’envoie à la main depuis une session archivée,
+                    plus bas.
+                  </span>
+                </label>
 
                 <div className="rounded-xl border border-violet-100 bg-violet-50/60 p-4 space-y-2">
                   <p className="text-sm text-violet-950">
@@ -1282,11 +1267,236 @@ function PoArchiveDetail({ id }: { id: string }) {
   );
 }
 
+type PoAvisAudience = "venus" | "tous" | "absents";
+
+type PoAvisOverview = {
+  title: string;
+  families: Record<PoAvisAudience, number>;
+  toSend: Record<PoAvisAudience, number>;
+  sent: number;
+  answers: {
+    firstName: string;
+    lastName: string;
+    childLabel: string | null;
+    cycle: string | null;
+    score: number;
+    comment: string | null;
+    answeredAt: string;
+  }[];
+  average: number | null;
+  preinscriptionUrl: string | null;
+};
+
+const PO_AVIS_AUDIENCES: { id: PoAvisAudience; label: string; help: string }[] = [
+  { id: "venus", label: "Familles venues", help: "cochées « venues » à l’Accueil — mail avec note de 0 à 10" },
+  { id: "tous", label: "Toutes les familles inscrites", help: "mail avec note de 0 à 10" },
+  {
+    id: "absents",
+    label: "Familles non venues",
+    help: "mail « Vous n’avez pas pu venir ? », sans note",
+  },
+];
+
+/** Mail de suivi (note 0–10 + préinscription) envoyé à la main sur une session archivée, et avis reçus. */
+function PoArchiveAvis({ id }: { id: string }) {
+  const [data, setData] = useState<PoAvisOverview | null>(null);
+  const [audience, setAudience] = useState<PoAvisAudience>("venus");
+  const [preview, setPreview] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const res = await fetch(
+        `/api/toolbox/portes-ouvertes/archive/avis?id=${encodeURIComponent(id)}`,
+        { cache: "no-store" },
+      );
+      const j = (await res.json()) as { overview?: PoAvisOverview; error?: string };
+      if (!res.ok || !j.overview) throw new Error(j.error || "Lecture impossible.");
+      setData(j.overview);
+      setAudience((cur) =>
+        cur === "venus" && j.overview!.families.venus === 0 ? "tous" : cur,
+      );
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Lecture impossible.");
+    }
+  }, [id]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function showPreview() {
+    setErr(null);
+    try {
+      const kind = audience === "absents" ? "absent" : "note";
+      const res = await fetch(
+        `/api/toolbox/portes-ouvertes/archive/avis?id=${encodeURIComponent(id)}&preview=${kind}`,
+        { cache: "no-store" },
+      );
+      const j = (await res.json()) as { html?: string; error?: string };
+      if (!res.ok || !j.html) throw new Error(j.error || "Aperçu impossible.");
+      setPreview(j.html);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Aperçu impossible.");
+    }
+  }
+
+  async function send() {
+    if (!data) return;
+    const count = data.toSend[audience];
+    const label = PO_AVIS_AUDIENCES.find((a) => a.id === audience)?.label ?? "";
+    if (count === 0) {
+      setErr("Toutes ces familles ont déjà reçu le mail.");
+      return;
+    }
+    if (
+      !window.confirm(
+        `Envoyer le mail de suivi à ${count} famille(s) (${label.toLowerCase()}) ?\n\n` +
+          "Une famille ne le reçoit jamais deux fois.",
+      )
+    ) {
+      return;
+    }
+    setBusy(true);
+    setErr(null);
+    setNote(null);
+    try {
+      const res = await fetch("/api/toolbox/portes-ouvertes/archive/avis", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ archiveId: id, audience, confirm: true }),
+      });
+      const j = (await res.json()) as { sending?: number; error?: string };
+      if (!res.ok) throw new Error(j.error || "Envoi impossible.");
+      setNote(
+        j.sending
+          ? `Envoi lancé pour ${j.sending} famille(s). Les mails partent en arrière-plan (quelques minutes).`
+          : "Aucune famille à contacter (déjà envoyé ou envoi en cours).",
+      );
+      setTimeout(() => void load(), 20_000);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Envoi impossible.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!data) {
+    return err ? (
+      <p className="mt-2 text-red-700">{err}</p>
+    ) : (
+      <p className="mt-2">Chargement…</p>
+    );
+  }
+
+  const dist = Array.from({ length: 11 }, (_, n) => data.answers.filter((a) => a.score === n).length);
+  const maxDist = Math.max(1, ...dist);
+
+  return (
+    <div className="mt-2 space-y-4 rounded-lg border border-violet-200 bg-white p-3 text-sm text-slate-800">
+      <div className="space-y-2">
+        <p className="font-bold text-violet-950">Envoyer le mail de suivi</p>
+        {!data.preinscriptionUrl ? (
+          <p className="text-xs font-semibold text-amber-800">
+            Aucun lien de préinscription renseigné : le mail partira sans bouton « Faire ma
+            préinscription » (champ « Lien préinscription » plus haut).
+          </p>
+        ) : null}
+        <div className="space-y-1">
+          {PO_AVIS_AUDIENCES.map((a) => (
+            <label key={a.id} className="flex items-start gap-2">
+              <input
+                type="radio"
+                name={`po-avis-${id}`}
+                className="mt-1"
+                checked={audience === a.id}
+                onChange={() => {
+                  setAudience(a.id);
+                  setPreview(null);
+                }}
+              />
+              <span>
+                <span className="font-semibold">{a.label}</span> — {data.families[a.id]} famille(s),{" "}
+                <strong>{data.toSend[a.id]}</strong> pas encore contactée(s)
+                <span className="block text-xs text-slate-500">{a.help}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            className="rounded-xl border border-violet-300 px-3 py-1.5 text-xs font-bold text-violet-800"
+            onClick={() => (preview ? setPreview(null) : void showPreview())}
+          >
+            {preview ? "Masquer l’aperçu" : "Voir l’aperçu du mail"}
+          </button>
+          <ModuleButton onClick={() => void send()} disabled={busy || data.toSend[audience] === 0}>
+            {busy ? "Envoi…" : `Envoyer à ${data.toSend[audience]} famille(s)`}
+          </ModuleButton>
+        </div>
+        {preview ? (
+          <iframe
+            title="Aperçu du mail de suivi"
+            sandbox=""
+            srcDoc={preview}
+            className="h-[560px] w-full rounded-lg border border-slate-200"
+          />
+        ) : null}
+        {note ? <p className="text-xs font-semibold text-emerald-800">{note}</p> : null}
+        {err ? <p className="text-xs font-semibold text-red-700">{err}</p> : null}
+        <p className="text-xs text-slate-500">{data.sent} famille(s) déjà contactée(s) pour cette session.</p>
+      </div>
+
+      <div className="space-y-2 border-t border-slate-100 pt-3">
+        <p className="font-bold text-violet-950">
+          Avis reçus : {data.answers.length}
+          {data.average !== null ? ` — moyenne ${data.average.toLocaleString("fr-FR")}/10` : ""}
+        </p>
+        {data.answers.length > 0 ? (
+          <>
+            <div className="flex h-20 items-end gap-1">
+              {dist.map((c, n) => (
+                <div key={n} className="flex flex-1 flex-col items-center justify-end gap-0.5">
+                  {c > 0 ? <span className="text-[10px] text-slate-500">{c}</span> : null}
+                  <div
+                    className="w-full rounded-t bg-violet-500"
+                    style={{ height: `${(c / maxDist) * 52}px` }}
+                  />
+                  <span className="text-[10px] text-slate-500">{n}</span>
+                </div>
+              ))}
+            </div>
+            <ul className="space-y-1.5">
+              {data.answers.map((a, i) => (
+                <li key={i} className="rounded-lg bg-slate-50 px-2 py-1.5">
+                  <span className="font-bold">{a.score}/10</span> — {a.lastName} {a.firstName}
+                  {a.childLabel ? ` (${a.childLabel})` : ""}
+                  {a.comment ? (
+                    <span className="mt-0.5 block whitespace-pre-wrap text-slate-600">
+                      « {a.comment} »
+                    </span>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : (
+          <p className="text-xs text-slate-500">Aucun avis pour l’instant.</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /** Archive la session terminée (inscrits + équipes) et décale les créneaux sur une nouvelle date. */
 function PoArchivePanel({ onDone }: { onDone: () => Promise<void> }) {
   const [archives, setArchives] = useState<PoArchiveSummary[]>([]);
   const [newDay, setNewDay] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
+  const [avisId, setAvisId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -1392,8 +1602,24 @@ function PoArchivePanel({ onDone }: { onDone: () => Promise<void> }) {
                   onClick={() => setOpenId(openId === a.id ? null : a.id)}
                 >
                   {openId === a.id ? "Masquer" : "Voir le détail"}
+                </button>{" "}
+                ·{" "}
+                <a
+                  className="font-bold text-violet-800 underline"
+                  href={`/api/toolbox/portes-ouvertes/archive/export?id=${encodeURIComponent(a.id)}`}
+                >
+                  Excel
+                </a>{" "}
+                ·{" "}
+                <button
+                  type="button"
+                  className="font-bold text-violet-800 underline"
+                  onClick={() => setAvisId(avisId === a.id ? null : a.id)}
+                >
+                  {avisId === a.id ? "Fermer le suivi" : "Mail de suivi et avis"}
                 </button>
                 {openId === a.id ? <PoArchiveDetail id={a.id} /> : null}
+                {avisId === a.id ? <PoArchiveAvis id={a.id} /> : null}
               </li>
             ))}
           </ul>

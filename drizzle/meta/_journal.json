@@ -638,6 +638,13 @@
       "when": 1787420979851,
       "tag": "0081_partenariats_inscription_famille",
       "breakpoints": true
+    },
+    {
+      "idx": 91,
+      "version": "7",
+      "when": 1787421039851,
+      "tag": "0082_portes_ouvertes_avis",
+      "breakpoints": true
     }
   ]
 }

@@ -690,7 +690,7 @@ export async function deletePortesOuvertesStaff(
   return deleted.length > 0;
 }
 
-/** Check-in visite : programme le mail de suivi selon le délai config. */
+/** Check-in visite (le mail de suivi part à la main depuis la session archivée). */
 export async function markPortesOuvertesVisited(
   registrationId: string,
   visited: boolean,
@@ -698,7 +698,6 @@ export async function markPortesOuvertesVisited(
 ): Promise<PortesOuvertesRegistration | null> {
   const etabId = await requireEtabId(etablissementId);
   const db = getDb();
-  const config = await getPortesOuvertesConfig(etabId);
   const now = new Date();
 
   if (!visited) {
@@ -719,13 +718,12 @@ export async function markPortesOuvertesVisited(
     return rows[0] ? mapRegistration(rows[0]) : null;
   }
 
-  const followUpDueAt = new Date(now.getTime() + config.followUpDelayMinutes * 60 * 1000);
+  // Plus de mail de suivi automatique : il part à la main depuis la session archivée.
   const rows = await db
     .update(portesOuvertesRegistration)
     .set({
       visitedAt: now,
-      followUpDueAt,
-      followUpEmailSentAt: null,
+      followUpDueAt: null,
       updatedAt: now,
     })
     .where(

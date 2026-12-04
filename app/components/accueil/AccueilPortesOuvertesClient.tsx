@@ -454,12 +454,7 @@ export default function AccueilPortesOuvertesClient({
       });
       const data = (await res.json()) as { error?: string; followUpDelayMinutes?: number };
       if (!res.ok) throw new Error(data.error || "Check-in impossible");
-      const delay = data.followUpDelayMinutes ?? board?.followUpDelayMinutes ?? 60;
-      setMessage(
-        visited
-          ? `Visite enregistrée. Suivi prévu dans ~${delay} min.`
-          : "Visite décochée.",
-      );
+      setMessage(visited ? "Visite enregistrée." : "Visite décochée.");
       await load();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Erreur");
@@ -929,12 +924,6 @@ export default function AccueilPortesOuvertesClient({
               <div>
                 <dt className="text-xs font-bold uppercase text-slate-500">Titre</dt>
                 <dd className="font-semibold text-slate-900">{board.title}</dd>
-              </div>
-              <div>
-                <dt className="text-xs font-bold uppercase text-slate-500">Suivi après visite</dt>
-                <dd className="font-semibold text-slate-900">
-                  {board.followUpDelayMinutes} min
-                </dd>
               </div>
               <div className="sm:col-span-2">
                 <dt className="text-xs font-bold uppercase text-slate-500">Adresse</dt>
