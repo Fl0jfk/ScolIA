@@ -589,6 +589,7 @@ pub mod voyages_courrier_repo;
 pub mod voyages_journal_repo;
 pub mod voyages_rappels;
 pub mod voyages_reactions;
+pub mod voyages_repercussions;
 pub mod voyages_reprise;
 pub mod voyages_reprise_repo;
 pub mod voyages_restauration;
@@ -865,6 +866,8 @@ mod tests_personnels_p8;
 #[cfg(all(test, feature = "labo"))]
 mod tests_personnels_p9;
 #[cfg(all(test, feature = "labo"))]
+mod tests_personnels_p13;
+#[cfg(all(test, feature = "labo"))]
 mod tests_administratif_a1;
 #[cfg(all(test, feature = "labo"))]
 mod tests_administratif_a2;
@@ -1066,6 +1069,8 @@ mod tests_voyages_v1;
 mod tests_voyages_v2a;
 #[cfg(test)]
 mod tests_voyages_v3;
+#[cfg(test)]
+mod tests_voyages_v7;
 #[cfg(test)]
 mod tests_voyages_v0c;
 

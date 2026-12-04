@@ -1681,3 +1681,14 @@ Ordre recommandé : **P0** (indépendant, immédiatement utile) → P1 → (P2, 
 | Droits, cloisonnement | 403 pour un professeur ; l'année d'un autre établissement est introuvable (404) | idem |
 
 **Reste à faire** : PRS-112 (CSV de reprise des personnels, fonctions et services : suppose le cadre d'import du socle 9 avec aperçu, différences, rejets et annulation), PRS-110 (STS-web) et PRS-111 (AAF) après spécifications officielles, PRS-114 (GAR, sous convention), PRS-115 (paramétrage du domaine), export vers le logiciel d'emploi du temps (PRS-53), droit d'export distinct de la gestion (aujourd'hui `personnels.gerer` et `services.gerer`).
+
+## 33. État du lot P13 « RLS stricte » (2026-12-03, branche `claude/personnels-p13`, partie d'`ENT`)
+
+**Niveau : testé en local ; non validé par Florian.** **Aucune migration, aucun code de production** : deux tests (`ent-db/src/tests_personnels_p13.rs`) qui gardent l'isolation du domaine. Les **purges de conservation restent en attente de la décision du DPO** (aucune n'est écrite ; rien ne se supprime).
+
+| Garantie | Test |
+|---|---|
+| Toute table classée `personnels` dans le registre de données (22) porte RLS **activée et forcée** et la politique `ent_rls_etablissement` (les catalogues à `etablissement_id` nullable : au moins une politique) ; une table ajoutée plus tard sans `ent_rls_poser` fait échouer le test | `p13_toutes_les_tables_personnels_sont_sous_rls_forcee` |
+| Sous le rôle applicatif **strict** (non propriétaire, sans contournement) : l'annuaire et le départ planifié (écriture, déclencheur de garde compris) fonctionnent dans leur établissement ; sans contexte rien n'est visible ; depuis un autre établissement ni lecture, ni modification, ni suppression des agents, engagements et départs | `p13_commandes_personnels_et_isolation_stricte` |
+
+**Reste à faire** : conversion des suites P0 à P10 au harnais `labo_selon_mode` (elles passeraient alors dans les deux modes, `ENT_RLS_MODE=strict` compris) ; durées de conservation et purges (décision du DPO, politique à écrire dans le registre) ; les jeux de tests du socle 6 ne sont pas encore tous rejoués en mode strict.
