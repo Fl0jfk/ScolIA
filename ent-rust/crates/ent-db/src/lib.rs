@@ -867,6 +867,8 @@ mod tests_personnels_p8;
 #[cfg(all(test, feature = "labo"))]
 mod tests_personnels_p9;
 #[cfg(all(test, feature = "labo"))]
+mod tests_personnels_p13;
+#[cfg(all(test, feature = "labo"))]
 mod tests_administratif_a1;
 #[cfg(all(test, feature = "labo"))]
 mod tests_administratif_a2;

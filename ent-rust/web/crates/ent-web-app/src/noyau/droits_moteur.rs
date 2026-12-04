@@ -90,6 +90,11 @@ impl DroitsMoteur {
         self.a("delegations.gerer")
     }
 
+    /// Créer et modifier les agents et leurs engagements, dont le départ guidé (`personnels.gerer`).
+    pub fn peut_gerer_personnels(&self) -> bool {
+        self.a("personnels.gerer")
+    }
+
     /// Revue des accès du personnel et tableau de qualité (`acces.revue`, administration et direction).
     pub fn peut_revoir_acces(&self) -> bool {
         self.a("acces.revue")
