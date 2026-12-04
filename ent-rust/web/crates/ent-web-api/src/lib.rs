@@ -46,6 +46,7 @@ mod eleves;
 mod evaluations;
 mod evaluations_v3;
 mod finances;
+mod inclusion;
 mod individu;
 mod inscriptions;
 mod journee_vs;
