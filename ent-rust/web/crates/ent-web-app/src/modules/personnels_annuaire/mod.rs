@@ -7,22 +7,25 @@ pub mod modele;
 
 use ent_types::personnels::{AgentResumeDto, FicheAgentDto};
 use ent_web_ui::{
-    AccesRefuse, Badge, Bouton, ChampTexte, EnTetePage, EtatVide, LienBouton, Selection, Squelette,
-    Variante,
+    AccesRefuse, Alerte, Badge, Bouton, ChampTexte, EnTetePage, EtatVide, LienBouton, Niveau,
+    Selection, Squelette, Variante,
 };
 use leptos::prelude::*;
 use leptos_meta::Title;
 use leptos_router::hooks::use_params_map;
 use uuid::Uuid;
 
+use crate::composants_metier::confirmation_detaillee::ConfirmationDetaillee;
 use crate::noyau::coquille::{use_droits, use_droits_moteur};
+use crate::noyau::ecriture::{Ecriture, RetourEcriture};
 use crate::noyau::erreurs::ErreurChargement;
 use crate::noyau::session;
 use crate::noyau::temps::aujourdhui;
 use modele::{
-    engagement_en_cours, etats_du_filtre, libelle_alerte, libelle_etat, libelle_motif_fin,
-    libelle_systeme, options_filtres, periode, phrase_engagement, phrase_qualification, sous_titre,
-    ton_etat,
+    engagement_en_cours, etats_du_filtre, libelle_alerte, libelle_etat, libelle_etat_invitation,
+    libelle_motif_fin, libelle_systeme, options_filtres, options_profils, periode, peut_annuler,
+    peut_inviter_par_email, peut_relancer, phrase_engagement, phrase_invitation,
+    phrase_qualification, sous_titre, ton_etat, ton_etat_invitation,
 };
 
 #[component]
@@ -175,6 +178,8 @@ fn CorpsFiche(fiche: FicheAgentDto) -> impl IntoView {
         None => fiche.identite.nom.clone(),
     };
     let id = fiche.agent_id;
+    let email_fiche = fiche.identite.email.clone();
+    let nom_acces = nom.clone();
     let depart = format!("/web/personnels/agents/{id}/depart");
     view! {
         <section class="anp-section" aria-labelledby="anp-identite">
@@ -192,6 +197,9 @@ fn CorpsFiche(fiche: FicheAgentDto) -> impl IntoView {
                 view! { <div class="anp-actions"><LienBouton href=depart variante=Variante::Secondaire>"Planifier un départ"</LienBouton></div> }
             })}
         </section>
+        {move || moteur.get().peut_gerer_personnels().then(|| view! {
+            <Acces agent=id email=email_fiche.clone() nom=nom_acces.clone()/>
+        })}
         <section class="anp-section" aria-labelledby="anp-engagements">
             <h2 id="anp-engagements" class="vs-section-titre">"Engagements"</h2>
             {if fiche.engagements.is_empty() {
@@ -270,5 +278,95 @@ fn CorpsFiche(fiche: FicheAgentDto) -> impl IntoView {
                 <p class="texte-attenue">{format!("{} contact(s) déclaré(s) par l'agent.", c.len())}</p>
             </section>
         })}
+    }
+}
+
+/// Accès au compte (PRS-20, PRS-21) : invitations de l'agent, envoi par e-mail, relance, annulation. Le lien du
+/// canal QR ne s'affiche qu'au guichet et n'est pas proposé ici. Le serveur juge la hiérarchie des profils.
+#[component]
+fn Acces(agent: Uuid, email: Option<String>, nom: String) -> impl IntoView {
+    let version = RwSignal::new(0u32);
+    let liste = LocalResource::new(move || {
+        let _ = version.get();
+        async move { session::client().invitations_agent(agent).await }
+    });
+    let ecriture = Ecriture::nouveau(Callback::new(move |_| version.update(|v| *v += 1)));
+    let profil = RwSignal::new("prof".to_string());
+    let confirmer = RwSignal::new(false);
+    let adresse_connue = peut_inviter_par_email(email.as_deref());
+    let message = format!("Envoyer une invitation à {nom} ? Un lien personnel valable 7 jours est envoyé à l'adresse de la fiche.");
+    let envoyer = Callback::new(move |_| {
+        let p = profil.get_untracked();
+        ecriture.lancer(async move {
+            session::client().inviter_agent_par_email(agent, &p).await?;
+            Ok("Invitation envoyée.".to_string())
+        });
+    });
+    view! {
+        <RetourEcriture ecriture=ecriture/>
+        <section class="anp-section" aria-labelledby="anp-acces">
+            <h2 id="anp-acces" class="vs-section-titre">"Accès au compte"</h2>
+            {(!adresse_connue).then(|| view! {
+                <Alerte niveau=Niveau::Avertissement titre="Aucune adresse e-mail sur la fiche : renseignez-la avant d'inviter par e-mail."/>
+            })}
+            <div class="anp-recherche">
+                <Selection id="anp-profil" libelle="Profil de l'accès" valeur=profil options=options_profils()/>
+                <Bouton
+                    variante=Variante::Primaire
+                    desactive=!adresse_connue
+                    en_cours=ecriture.en_cours
+                    on_click=Callback::new(move |_| confirmer.set(true))
+                >
+                    "Inviter par e-mail"
+                </Bouton>
+            </div>
+            {move || match liste.get() {
+                None => view! { <Squelette lignes=2 libelle="Chargement des invitations…"/> }.into_any(),
+                Some(Err(e)) => view! { <ErreurChargement erreur=e on_reessayer=Callback::new(move |_| liste.refetch())/> }.into_any(),
+                Some(Ok(l)) if l.is_empty() => {
+                    view! { <EtatVide titre="Aucune invitation" message="Aucune invitation n'a été émise pour cet agent."/> }.into_any()
+                }
+                Some(Ok(l)) => view! {
+                    <ul class="anp-liste">
+                        {l.into_iter().map(|i| {
+                            let id = i.id;
+                            let annuler = peut_annuler(&i);
+                            let relancer = peut_relancer(&i);
+                            view! {
+                                <li class="anp-ligne">
+                                    <span>{phrase_invitation(&i)}</span>
+                                    <Badge libelle=libelle_etat_invitation(&i.etat) ton=ton_etat_invitation(&i.etat)/>
+                                    {i.rattachement_identite_existante.then(|| view! { <Badge libelle="Identité existante rattachée" ton=ent_web_ui::TonEtat::Info/> })}
+                                    {relancer.then(|| view! {
+                                        <Bouton variante=Variante::Secondaire en_cours=ecriture.en_cours on_click=Callback::new(move |_| {
+                                            ecriture.lancer(async move {
+                                                session::client().relancer_invitation(id).await?;
+                                                Ok("Invitation relancée.".to_string())
+                                            });
+                                        })>"Relancer"</Bouton>
+                                    })}
+                                    {annuler.then(|| view! {
+                                        <Bouton variante=Variante::Discret en_cours=ecriture.en_cours on_click=Callback::new(move |_| {
+                                            ecriture.lancer(async move {
+                                                session::client().annuler_invitation(id).await?;
+                                                Ok("Invitation annulée.".to_string())
+                                            });
+                                        })>"Annuler"</Bouton>
+                                    })}
+                                </li>
+                            }
+                        }).collect_view()}
+                    </ul>
+                }.into_any(),
+            }}
+        </section>
+        <ConfirmationDetaillee
+            ouvert=confirmer
+            id="anp-inviter"
+            titre="Inviter par e-mail"
+            message=Signal::derive(move || message.clone())
+            libelle_confirmer="Envoyer l'invitation"
+            on_confirmer=envoyer
+        />
     }
 }
