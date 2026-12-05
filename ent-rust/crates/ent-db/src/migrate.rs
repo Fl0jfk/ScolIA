@@ -895,6 +895,8 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // `MIGRATION_TAG` inchangé.
     m!("2920_instances_referentiel"),
     m!("2921_instances"),
+    // Socle 46, lot DEM1 : scrutin uninominal des délégués de classe, candidats, double saisie, attributions, tirage (2922).
+    m!("2922_elections_delegues"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un

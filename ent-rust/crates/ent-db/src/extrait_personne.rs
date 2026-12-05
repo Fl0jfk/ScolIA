@@ -103,8 +103,8 @@ pub fn hors_extrait(t: &ClasseTable) -> Option<&'static str> {
     if t.domaine == "mise_en_service" {
         return Some("transit de mise en service : résumés minimisés de la file de rapprochement, purgés avec la zone de reprise ; la personne retrouve ses données dans son dossier, pas dans la trace de reprise");
     }
-    if t.nom == "ent_mandat" {
-        return Some("mandats d'instance du socle 46 (lot DEM0) : saisis par la direction avec leur procès-verbal ; l'extrait des données des élus est livré avec le lot DEM13 (export des données personnelles, conception §24.1)");
+    if t.nom == "ent_mandat" || t.nom.starts_with("ent_scrutin_") {
+        return Some("mandats et candidatures d'instance du socle 46 (lots DEM0 et DEM1) : saisis par la direction avec leur procès-verbal ; l'extrait des données des élus est livré avec le lot DEM13 (export des données personnelles, conception §24.1)");
     }
     None
 }

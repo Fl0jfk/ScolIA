@@ -672,7 +672,7 @@ fn ouvrir_controle(fondement: &str, du: NaiveDate, au_prevu: Option<NaiveDate>, 
     Ok(())
 }
 
-async fn evenement(conn: &mut PgConnection, etab: Uuid, type_name: &str, id: Uuid, acteur: Uuid) -> Result<(), EntDbError> {
+pub(crate) async fn evenement(conn: &mut PgConnection, etab: Uuid, type_name: &str, id: Uuid, acteur: Uuid) -> Result<(), EntDbError> {
     conn.publier(MetierEventDraft {
         etablissement_id: etab,
         type_name: type_name.to_string(),
@@ -710,7 +710,7 @@ async fn instance_vue(conn: &mut PgConnection, etab: Uuid, id: Uuid) -> Result<I
 }
 
 /// L'instance existe et n'est pas close ; renvoie son état et son type.
-async fn instance_ouverte(conn: &mut PgConnection, etab: Uuid, id: Uuid) -> Result<(String, Option<Uuid>), EntDbError> {
+pub(crate) async fn instance_ouverte(conn: &mut PgConnection, etab: Uuid, id: Uuid) -> Result<(String, Option<Uuid>), EntDbError> {
     let r: Option<(String, Option<Uuid>)> = sqlx::query_as("SELECT etat, type_id FROM ent_instance WHERE etablissement_id = $1 AND id = $2 FOR UPDATE")
         .bind(etab)
         .bind(id)

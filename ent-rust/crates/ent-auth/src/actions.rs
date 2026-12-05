@@ -807,6 +807,12 @@ pub enum Action {
     /// Socle 46, lot DEM0 (IVD-104, IVD-105) : saisir et clore des mandats, **d'élèves seulement** sans `instances.gerer`
     /// (la CPE tient les délégués ; les mandats d'adultes restent à la direction).
     MandatsSaisir,
+    /// Socle 46, lot DEM1 (IVD-140 à IVD-157) : ouvrir un scrutin de délégués, déposer et retirer des candidatures, clore,
+    /// organiser un second tour, proclamer. Direction et vie scolaire.
+    ElectionsOrganiser,
+    /// Socle 46, lot DEM1 (IVD-148 à IVD-153) : saisir les résultats du bureau (deux saisies par deux personnes),
+    /// calculer les sièges, tirer au sort. Direction, secrétariat et vie scolaire.
+    ElectionsBureau,
 }
 
 /// Sur quoi une action s'applique.
@@ -831,7 +837,7 @@ pub enum Portee {
 }
 
 impl Action {
-    pub const TOUTES: [Action; 332] = [
+    pub const TOUTES: [Action; 334] = [
         Action::NotesLire,
         Action::NotesSaisir,
         Action::CompetencesEvaluer,
@@ -911,6 +917,8 @@ impl Action {
         Action::InstancesLire,
         Action::InstancesGerer,
         Action::MandatsSaisir,
+        Action::ElectionsOrganiser,
+        Action::ElectionsBureau,
         // Transverse « individu » (2026-11-27) : hors des 53 historiques et hors de la fin du tableau (positions testées).
         Action::PersonnesIndividuRelier,
         Action::PersonnesIndividuLever,
@@ -1212,6 +1220,8 @@ impl Action {
             Self::InstancesLire => "instances.lire",
             Self::InstancesGerer => "instances.gerer",
             Self::MandatsSaisir => "mandats.saisir",
+            Self::ElectionsOrganiser => "elections.organiser",
+            Self::ElectionsBureau => "elections.bureau",
             Self::AbsencesLire => "absences.lire",
             Self::AbsencesJustifier => "absences.justifier",
             Self::DossierLire => "dossier.lire",
@@ -1550,6 +1560,8 @@ impl Action {
             Self::InstancesLire => "Consulter les instances de l'établissement, leur composition et les mandats",
             Self::InstancesGerer => "Gérer les instances, leurs sièges et leurs mandats",
             Self::MandatsSaisir => "Saisir et clore des mandats (délégués élèves pour la vie scolaire)",
+            Self::ElectionsOrganiser => "Organiser les élections de délégués (ouvrir, candidatures, second tour, proclamation)",
+            Self::ElectionsBureau => "Tenir le bureau de vote (saisie des résultats, calcul des sièges, tirage au sort)",
             Self::AbsencesLire => "Lire les absences et la vie scolaire",
             Self::AbsencesJustifier => "Traiter les justificatifs d'absence",
             Self::DossierLire => "Consulter le dossier de l'élève",
@@ -2032,6 +2044,8 @@ impl Action {
             | Self::InstancesLire
             | Self::InstancesGerer
             | Self::MandatsSaisir
+            | Self::ElectionsOrganiser
+            | Self::ElectionsBureau
             | Self::SanteModuleLire
             | Self::SanteModuleGerer
             | Self::SanteModuleAttester
@@ -3480,6 +3494,12 @@ fn socle_46_instances(role: Role, d: &mut Vec<(Action, Portee)>) {
     }
     if matches!(role, Role::Cpe) {
         d.push((Action::MandatsSaisir, Portee::Etablissement));
+    }
+    if matches!(role, Role::Admin | Role::Direction | Role::Cpe) {
+        d.push((Action::ElectionsOrganiser, Portee::Etablissement));
+    }
+    if matches!(role, Role::Admin | Role::Direction | Role::Administratif | Role::Cpe) {
+        d.push((Action::ElectionsBureau, Portee::Etablissement));
     }
 }
 

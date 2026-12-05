@@ -149,6 +149,7 @@ mod inclusion_in8d;
 mod inclusion_in9;
 mod competences_c1;
 mod instances_dem0;
+mod elections_dem1;
 mod competences_c2;
 mod competences_c3;
 pub mod tenant;
