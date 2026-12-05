@@ -95,6 +95,7 @@ pub mod documents;
 pub mod documents_natures;
 /// Socle 7, lot D4 : coffre (responsable, élève, agent), accusés, export, bascule à la majorité, retrait sur suspension.
 pub mod documents_coffre;
+pub mod publications;
 /// Archive ZIP « stored » écrite à la main (export du coffre).
 pub mod documents_zip;
 /// Socle 7, lot D5 : pièces justificatives (catalogue, demandes, dépôt en quarantaine, contrôle, réutilisation).
@@ -175,6 +176,8 @@ mod tests_competences_c0;
 mod tests_competences_c1;
 #[cfg(all(test, feature = "labo"))]
 mod tests_annonces_an0;
+#[cfg(all(test, feature = "labo"))]
+mod tests_publications_an1a;
 #[cfg(all(test, feature = "labo"))]
 mod tests_restauration_r0;
 #[cfg(all(test, feature = "labo"))]

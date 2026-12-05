@@ -10,6 +10,7 @@
 mod absence;
 pub mod horloge;
 mod annonce;
+pub mod publication;
 mod carnet;
 mod champs;
 mod continuum;
