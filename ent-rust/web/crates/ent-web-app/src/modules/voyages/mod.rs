@@ -15,9 +15,11 @@ mod modele_bilan;
 mod modele_edition;
 mod modele_jour_j;
 mod modele_programme;
+mod modele_sante_sortie;
 mod modele_serie;
 mod modele_terrain;
 mod programme;
+mod sante_sortie;
 mod serie;
 mod terrain;
 
@@ -459,6 +461,7 @@ fn Fiche(d: SortieDetailDto, recharger: Callback<()>) -> impl IntoView {
         <Participants d=d.clone() ecriture=ecriture/>
         <jour_j::JourJ d=d.clone() ecriture=ecriture/>
         <terrain::Terrain d=d.clone() ecriture=ecriture/>
+        <sante_sortie::SanteSortie d=d.clone() ecriture=ecriture/>
         <bilan_sortie::Bilan d=d.clone() ecriture=ecriture/>
         <budget::Budget id=id etat=s.etat.clone() version=s.version recharger=recharger/>
         <Circulaire d=d.clone()/>
