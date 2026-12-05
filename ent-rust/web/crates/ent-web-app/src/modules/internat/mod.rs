@@ -8,10 +8,12 @@
 //! la marque « à l'infirmerie » ne dit rien du motif.
 
 pub mod modele;
+pub mod modele_rentree;
 pub mod modele_securite;
 pub mod modele_sorties;
 pub mod modele_temps;
 pub mod modele_vie;
+pub mod rentree;
 pub mod securite;
 pub mod sorties;
 pub mod temps;
@@ -118,6 +120,7 @@ pub fn PageInternatNuit() -> impl IntoView {
             <a class="ui-bouton ui-bouton--secondaire" href=navigation::INTERNAT_SECURITE>"Sécurité de nuit"</a>
             <a class="ui-bouton ui-bouton--secondaire" href=navigation::INTERNAT_VIE>"Liaison et événements"</a>
             <a class="ui-bouton ui-bouton--secondaire" href=navigation::INTERNAT_TEMPS>"Études et activités"</a>
+            <a class="ui-bouton ui-bouton--secondaire" href=navigation::INTERNAT_RENTREE>"Rentrée"</a>
         </div>
         <section class="ra-section" aria-labelledby="int-attendu">
             <h2 id="int-attendu" class="vs-section-titre">
