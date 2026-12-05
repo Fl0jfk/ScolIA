@@ -332,6 +332,8 @@ async fn rls_politiques_presentes_et_forcees() {
     // migration 646 = journal de voyage, délégués, publications, photos, marquage des élèves, liens nominatifs ; migration 647 = séjours repris,
     // participants de la reprise, écarts) + 6 du lot V1 (migration 648 = campagne, exigences, faits de signature, relances ; migration 649 = transmissions, champs).
     // + 3 du socle 10 (T5, migration 449 : journal des versions, versions individuelles et leurs lignes ; RLS en 455).
+    // + 3 du socle 10 (T13, migration 457 : demandes des professeurs, journal, réglage ; RLS posée dans le même fichier).
+    // + 4 du socle 10 (T6, migrations 450 et 451 : contraintes d'établissement, campagnes de vœux, vœux, journal des vœux ; RLS en 456).
     // + 5 du socle 28 (lot R2, migrations 2564–2565 : exécutions de reprise, comptes, refus, lignes à décider, correspondance).
     // + 6 du socle 28 (lot R3, migration 2567 : propositions, candidats, raisons, décisions, raisons de décision, synonymes).
     // + 18 du socle 18 (lots FO2 et FO3, migrations 2364–2367 : 11 tables du moteur de formulaires (formulaire, co-auteurs, version,
@@ -452,7 +454,7 @@ async fn rls_politiques_presentes_et_forcees() {
     // + 2 du socle 22, lot C2a (migration 2444 : positionnements, historique des valeurs remplacées).
     // + 2 du socle 22, lot C3a (migration 2446 : synthèses de période et leur historique).
     // + 3 du socle 40, lot R1 (migrations 2803 et 2804 : points de service, formules, non-repas).
-    assert_eq!(n, 22 + 17 + 6 + 2 + 15 + 2 + 5 + 6 + 9 + 7 + 11 + 5 + 5 + 2 + 2 + 18 + 17 + 1 + 1 + 4 + 4 + 150 + 2 + 9 + 5 + 10 + 11 + 4 + 1 + 9 + 9 + 6 + 10 + 9 + 3 + 13 + 41 + 7 + 4 + 2 + 5 + 1 + 4 + 4 + 9 + 4 + 2 + 7 + 5 + 8 + 8 + 6 + 1 + 6 + 3 + 1 + 14 + 3 + 8 + 4 + 1 + 1 + 2 + 7 + 3 + 2 + 14 + 3 + 2 + 2 + 2 + 1 + 7 + 15 + 6 + 4 + 3 + 4 + 2 + 5 + 6 + 9 + 5 + 16 + 18 + 5 + 1 + 1 + 7 + 14 + 3 + 31 + 13 + 5 + 2 + 2 + 4 + 8 + 1 + 6 + 8 + 6 + 10 + 5 + 3 + 1 + 1 + 2 + 5 + 1 + 6 + 3 + 3 + 1 + 2 + 5 + 2 + 2 + 6 + 7 + 11 + 5 + 1 + 9 + 6 + 1 + 8 + 3 + 1 + 9 + 2 + 12 + 8 + 13 + 10 + 5 + 7 + 9 + 9 + 5 + 1 - 14 + 6 + 4 + 3 + 8 + 6 + 2 + 1 + 3 + 5 + 4 + 3 + 3 + 3 + 4 + 2 + 1 + 2 + 5 + 1 + 3 + 3 + 3 + 1 + 1 + 1 + 1 + 1 + 7 + 2 + 2 + 3, "tables avec RLS activée et forcée");
+    assert_eq!(n, 22 + 17 + 6 + 2 + 15 + 2 + 5 + 6 + 9 + 7 + 11 + 5 + 5 + 2 + 2 + 18 + 17 + 1 + 1 + 4 + 4 + 150 + 2 + 9 + 5 + 10 + 11 + 4 + 1 + 9 + 9 + 6 + 10 + 9 + 3 + 13 + 41 + 7 + 4 + 2 + 5 + 1 + 4 + 4 + 9 + 4 + 2 + 7 + 5 + 8 + 8 + 6 + 1 + 6 + 3 + 1 + 14 + 3 + 8 + 4 + 1 + 1 + 2 + 7 + 3 + 2 + 14 + 3 + 2 + 2 + 2 + 1 + 7 + 15 + 6 + 4 + 3 + 4 + 2 + 5 + 6 + 9 + 5 + 16 + 18 + 5 + 1 + 1 + 7 + 14 + 3 + 31 + 13 + 5 + 2 + 2 + 4 + 8 + 1 + 6 + 8 + 6 + 10 + 5 + 3 + 1 + 1 + 2 + 5 + 1 + 6 + 3 + 3 + 1 + 2 + 5 + 2 + 2 + 6 + 7 + 11 + 5 + 1 + 9 + 6 + 1 + 8 + 3 + 1 + 9 + 2 + 12 + 8 + 13 + 10 + 5 + 7 + 9 + 9 + 5 + 1 - 14 + 6 + 4 + 3 + 8 + 6 + 2 + 1 + 3 + 5 + 4 + 3 + 3 + 3 + 4 + 2 + 1 + 2 + 5 + 1 + 3 + 3 + 3 + 1 + 1 + 1 + 1 + 1 + 7 + 2 + 2 + 3 + 4 + 3 + 1, "tables avec RLS activée et forcée");
     // Le rôle de test n'est ni propriétaire ni contournement.
     let (bypass, sup): (bool, bool) = sqlx::query_as("SELECT rolbypassrls, rolsuper FROM pg_roles WHERE rolname = $1")
         .bind(ROLE).fetch_one(&e.admin).await.unwrap();
