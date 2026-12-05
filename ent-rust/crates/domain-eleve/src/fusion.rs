@@ -67,6 +67,7 @@ const fn r(table: &'static str, cle: &'static [&'static str], raison: &'static s
 
 /// Registre de toutes les tables qui portent `eleve_id` (ordre alphabétique).
 pub const TABLES_ELEVE: &[TableEleve] = &[
+    r("cmp_positionnement", &["id"], "positionnement de compétence (socle 22 C2) : élève immuable (déclencheur de 2444), historique en ajout seul ; reste sur la fiche où il a été saisi, lisible via la fusion ; la synthèse par élève conservé est une suite du lot C3"),
     d("ent_absence", &["id"]),
     d("ent_absence_declaration", &["id"]),
     d("ent_absence_seance", &["id"]),
@@ -120,6 +121,7 @@ pub const TABLES_ELEVE: &[TableEleve] = &[
     dc("ent_cdt_travail_cible", &["travail_id", "eleve_id"], "NOT public.ent_cdt_annee_gelee(t.etablissement_id, public.ent_cdt_annee_de_travail(t.etablissement_id, t.travail_id))"),
     dc("ent_cdt_variante_eleve", &["variante_id", "eleve_id"], "NOT public.ent_cdt_annee_gelee(t.etablissement_id, (SELECT public.ent_cdt_annee_de_travail(v.etablissement_id, v.travail_id) FROM public.ent_cdt_variante v WHERE v.etablissement_id = t.etablissement_id AND v.id = t.variante_id))"),
     d("ent_competence_evaluation", &["id"]),
+    r("ent_competence_evaluation_journal", &["id"], "journal en ajout seul des positionnements remplacés (socle 22, CD1) : preuve datée, reste sur la fiche concernée"),
     d("ent_conflit_interet", &["id"]),
     d("ent_conseil_classe_dossier", &["id"]),
     d("ent_contrainte_publiee", &["id"]),
@@ -301,6 +303,7 @@ pub const TABLES_ELEVE: &[TableEleve] = &[
     d("ent_psy_rdv", &["id"]),
     r("ent_push_outbox", &["id"], "file d'envoi : notifications déjà adressées"),
     r("ent_rdv_fait", &["id"], "fil de faits d'un rendez-vous en ajout seul : reste sur la fiche où le fait a eu lieu"),
+    r("ent_repas_consigne_lecture", &["id"], "journal des lectures de consignes alimentaires en ajout seul (R-RS15) : reste sur la fiche lue"),
     d("ent_repas_passage", &["id"]),
     d("ent_retard", &["id"]),
     r("ent_san_acces", &["id"], "journal des accès santé en ajout seul (R-S8) : reste sur la fiche lue"),
@@ -372,6 +375,7 @@ pub fn domaine_fusion(table: &str) -> &'static str {
         ("ent_afaire", "Démarches à faire"),
         ("ent_note", "Évaluations"),
         ("eva_", "Évaluations"),
+        ("cmp_", "Évaluations"),
         ("ent_competence", "Évaluations"),
         ("ent_bulletin", "Évaluations"),
         ("ent_bilan", "Évaluations"),
