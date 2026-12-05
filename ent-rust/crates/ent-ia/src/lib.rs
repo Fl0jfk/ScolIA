@@ -9,8 +9,10 @@
 //! - [`registre`] : le registre statique des capacités (jamais étendu à l'exécution).
 //! - [`taches`] : le catalogue fermé des tâches et ce qu'elles ont le droit d'appeler.
 //! - [`politique`] : réglages de l'établissement, décision d'autorisation, coupe-circuit.
+//! - [`brouillon`] : empreinte canonique et valeurs typées des brouillons d'action.
 //! - [`garde`] : contrôles du registre (droit obligatoire, commande sans simulation refusée, sensibilité).
 
+pub mod brouillon;
 pub mod garde;
 pub mod politique;
 pub mod registre;

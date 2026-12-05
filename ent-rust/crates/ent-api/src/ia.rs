@@ -22,6 +22,10 @@ pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/ia/reglage", get(lire))
         .route("/ia/journal", get(journal))
+        .route("/ia/brouillons/{id}", get(brouillon_lire))
+        .route("/ia/brouillons/{id}/elements/{rang}", put(brouillon_element))
+        .route("/ia/brouillons/{id}/abandonner", post(brouillon_abandonner))
+        .route("/ia/brouillons/{id}/confirmer", post(brouillon_confirmer))
         .route("/ia/reglage/limites", put(limites))
         .route("/ia/reglage/aipd", put(aipd))
         .route("/ia/reglage/activer", post(activer))
@@ -101,4 +105,42 @@ async fn journal(
         refus_ou_alertes: q.refus_ou_alertes,
     };
     json(st.ent.ia_journal_lire(s.etablissement_id, s.user_id, &s.role, f).await)
+}
+
+async fn brouillon_lire(State(st): State<AppState>, s: EntSession, Path(id): Path<uuid::Uuid>) -> Res<Json<ent_db::brouillons::BrouillonVue>> {
+    json(st.ent.brouillon_lire(s.etablissement_id, s.user_id, id).await)
+}
+
+#[derive(Deserialize)]
+struct ElementBody {
+    retenu: bool,
+}
+
+async fn brouillon_element(
+    State(st): State<AppState>,
+    s: EntSession,
+    Path((id, rang)): Path<(uuid::Uuid, i16)>,
+    Json(b): Json<ElementBody>,
+) -> Res<Json<ent_db::brouillons::BrouillonVue>> {
+    json(st.ent.brouillon_retenir_element(s.etablissement_id, s.user_id, id, rang, b.retenu).await)
+}
+
+async fn brouillon_abandonner(State(st): State<AppState>, s: EntSession, Path(id): Path<uuid::Uuid>) -> Res<Json<ent_db::brouillons::BrouillonVue>> {
+    json(st.ent.brouillon_abandonner(s.etablissement_id, s.user_id, id).await)
+}
+
+#[derive(Deserialize)]
+struct ConfirmerBody {
+    empreinte: String,
+}
+
+/// Geste humain : exige la session de la personne. Le témoin de ré-authentification récente n'existe pas encore côté
+/// session : il reste à `false`, donc **aucune confirmation N3 n'est possible** tant qu'il n'est pas branché (sûr par défaut).
+async fn brouillon_confirmer(
+    State(st): State<AppState>,
+    s: EntSession,
+    Path(id): Path<uuid::Uuid>,
+    Json(b): Json<ConfirmerBody>,
+) -> Res<Json<ent_db::brouillons::BrouillonVue>> {
+    json(st.ent.brouillon_confirmer(s.etablissement_id, s.user_id, &s.role, id, &b.empreinte, false).await)
 }

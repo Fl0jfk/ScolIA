@@ -897,6 +897,9 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // Socle 30, lot CH2 : journal de l'assistant en ajout seul et sans contenu (+ filles : capacités, données, alertes) et
     // compteurs de consommation. Fin de tableau, règle 38 ; la fonction d'ajout seul porte son `search_path`.
     m!("2601_ia_journal"),
+    // Socle 30, lot CH3 : brouillons d'action partagés (assistant, palette, règles), paramètres typés, éléments décochables,
+    // événements en ajout seul ; machine d'états gardée par la base. Fin de tableau, règle 38 ; `search_path` fixé.
+    m!("2602_brouillons_action"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un

@@ -10,3 +10,4 @@ description = "Cœur IA de ScolIA (socle 30, lot CH1) : contrat des capacités, 
 # Un test de garde (`aucune_dependance_reseau`) vérifie ce fichier.
 [dependencies]
 ent-auth = { path = "../ent-auth" }
+sha2 = "0.10"

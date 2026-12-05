@@ -39,3 +39,12 @@ Le jour du copilote est le jour de l'établissement (`aujourdhui_etablissement`)
 - Tables `ent_ia_journal` (+ `_capacite`, `_donnee`, `_alerte`) en **ajout seul** (déclencheur, y compris pour le propriétaire) et **sans contenu** ; CHECK : sensibilités C3 et C4 refusées, décision et profil en listes fermées, `fournisseur` seulement avec modèle. `ent_ia_consommation` (jour × personne × tâche, mise à jour atomique dans la transaction du journal, reconstructible). La plage prévoyait 2604 pour la consommation : elle est créée ici, 2604 est libérée.
 - `PgEnt::ia_journaliser` (écrit entrée, filles et compteur) ; `GET /ia/journal` (`ia.journal.lire`, filtres personne, tâche, période, refus et alertes, 200 lignes). Tests `tests_ia_ch2` (non exécutés ici, voir plus haut).
 - Reste de CH2 : purge du détail nominatif à un an (AST-281) et marque `origine` du journal métier, qui dépendent des brouillons (CH3) et de la tâche planifiée du socle 31.
+
+## CH3 : brouillons d'action (livré, 2602)
+
+- Migration `2602_brouillons_action.sql` : brouillon, paramètres typés (D-036), éléments décochables, événements d'état (ajout seul).
+- `ent-ia::brouillon` : valeurs typées, empreinte SHA-256 de l'aperçu ; `ent-db::brouillons` : préparer (idempotent), lire, retenir un élément, abandonner, confirmer.
+- Confirmation : geste humain sur l'empreinte vue, une seule exécution, expiration paresseuse, re-vérification du droit, N3 exige une ré-authentification récente.
+- Routes : `GET /ia/brouillons/{id}`, `PUT …/elements/{rang}`, `POST …/abandonner`, `POST …/confirmer`. La confirmation N3 reste impossible côté route tant que le témoin de ré-authentification n'est pas branché (sûr par défaut).
+- Aucune commande métier branchée en CH3 (seule `essai.noop` en test) : les socles propriétaires brancheront leurs exécuteurs.
+- Non vérifié localement : exécution des tests labo (compilés seulement) ; à confirmer par la CI.

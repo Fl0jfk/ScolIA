@@ -636,6 +636,7 @@ name = "ent-ia"
 version = "0.1.0"
 dependencies = [
  "ent-auth",
+ "sha2",
 ]
 
 [[package]]

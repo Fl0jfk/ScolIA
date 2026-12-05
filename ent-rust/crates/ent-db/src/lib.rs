@@ -186,6 +186,8 @@ mod tests_ia_ch1;
 #[cfg(all(test, feature = "labo"))]
 mod tests_ia_ch2;
 #[cfg(all(test, feature = "labo"))]
+mod tests_ia_ch3;
+#[cfg(all(test, feature = "labo"))]
 mod tests_restauration_r1;
 #[cfg(all(test, feature = "labo"))]
 mod tests_documents_d0;
@@ -212,6 +214,7 @@ mod cahier_texte_repo;
 mod continuum_repo;
 mod copilote;
 mod copilote_garde;
+pub mod brouillons;
 pub mod ia_journal;
 pub mod ia_reglages;
 mod edt_repo;

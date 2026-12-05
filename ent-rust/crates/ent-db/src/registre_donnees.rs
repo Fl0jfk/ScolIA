@@ -225,6 +225,11 @@ impl ClasseTable {
 }
 
 const N_PURGE: Neutralisation = Neutralisation::Purge;
+/// Socle 30, CH3 (E9) : à la restauration, aucune carte proposée ne se rejoue ; elle expire.
+const N_BROUILLON: Neutralisation = Neutralisation::Maj {
+    set: "etat = 'expire'",
+    ou: "etat = 'propose'",
+};
 /// Échéances de demandes (N1) : une base restaurée ne doit déclencher ni relance ni escalade ; elles sont
 /// suspendues (jamais supprimées) et un humain les reprend (R-DM20 : une échéance suspendue ne court plus).
 const N_DEM_ECHEANCE: Neutralisation = Neutralisation::Maj {
@@ -952,6 +957,10 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_identite_journal", "dossier_eleve", Portee::Etablissement).perso(),
     // Socle 30, CH1 (2600) : réglages de l'assistant (aucune donnée d'élève ; pas de contenu d'échange).
     t("ent_ia_fournisseur_autorise", "autre", Portee::Etablissement),
+    t("ent_brouillon_action", "autre", Portee::Etablissement).perso().neutralise(N_BROUILLON),
+    t("ent_brouillon_element", "autre", Portee::Etablissement).perso(),
+    t("ent_brouillon_evenement", "autre", Portee::Etablissement).perso().exc(Exception::SansHorodatage, "journal en ajout seul : porte `instant`, jamais modifié"),
+    t("ent_brouillon_parametre", "autre", Portee::Etablissement).perso().exc(Exception::SansHorodatage, "ajout seul : porte `cree_le`, jamais modifié"),
     t("ent_ia_consommation", "autre", Portee::Etablissement).perso(),
     t("ent_ia_journal", "autre", Portee::Etablissement).perso(),
     t("ent_ia_journal_alerte", "autre", Portee::Etablissement),
