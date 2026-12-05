@@ -38,6 +38,7 @@ mod communication;
 mod communication_s28;
 mod demandes;
 mod discipline_d1;
+mod discipline_d2;
 mod discipline_vs;
 mod dossier;
 mod droits_moteur;
