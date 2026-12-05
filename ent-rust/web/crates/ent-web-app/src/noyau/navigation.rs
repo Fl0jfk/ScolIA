@@ -641,6 +641,7 @@ mod tests {
                 MON_CAHIER,
                 EVALUATIONS,
                 ABSENCES,
+                PROCEDURE_FAMILLE,
                 RENDEZ_VOUS,
                 FORMULAIRES,
                 SANTE_ENFANT,
@@ -699,6 +700,7 @@ mod tests {
                 MON_CAHIER,
                 EVALUATIONS,
                 ABSENCES,
+                PROCEDURE_FAMILLE,
                 FORMULAIRES,
                 VOYAGES,
                 MESSAGES
@@ -998,6 +1000,7 @@ mod tests {
                 MON_CAHIER,
                 EVALUATIONS,
                 ABSENCES,
+                PROCEDURE_FAMILLE,
                 RENDEZ_VOUS,
                 FORMULAIRES,
                 SANTE_ENFANT,
