@@ -880,6 +880,19 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("2441_competences_c1_national"),
     m!("2442_competences_c1_parametres"),
     m!("2443_competences_c1_referentiels"),
+    // Socle 42 voyages, lot V10a (731, programmation annuelle des sorties et voyages : projets soumis à validation, historique ajout seul ;
+    // **fin de tableau**, règle 38). Numéro sous 6429 : `MIGRATION_TAG` inchangé.
+    m!("731_sortie_programmation"),
+    // Socle 42 voyages, lot V3a (732, appel de départ et constat du retour, ajout seul ; **fin de tableau**, règle 38). Sous 6429 : `MIGRATION_TAG` inchangé.
+    m!("732_sortie_appel"),
+    // Socle 42 voyages, lot V3a suite (735, remise tracée au retour, garde de l'état remplacée ; **fin de tableau**, règle 38). `MIGRATION_TAG` inchangé.
+    m!("735_sortie_remise"),
+    // Socle 42 voyages, lot V8a (733, délibération du CA et délai exécutoire, ajout seul ; **fin de tableau**, règle 38). Sous 6429 : `MIGRATION_TAG` inchangé.
+    m!("733_sortie_deliberation"),
+    // Socle 42 voyages, lot V9a (734, déclaration Ariane d'un voyage à l'étranger, ajout seul ; **fin de tableau**, règle 38). Sous 6429 : `MIGRATION_TAG` inchangé.
+    m!("734_sortie_ariane"),
+    // Socle 42 voyages, lot V5a (736, événements de terrain en ajout seul et réunion des parents ; **fin de tableau**, règle 38). `MIGRATION_TAG` inchangé.
+    m!("736_sortie_terrain"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
