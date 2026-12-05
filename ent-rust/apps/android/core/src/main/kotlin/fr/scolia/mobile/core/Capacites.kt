@@ -44,6 +44,8 @@ data class Espace(
     val enrolementRequis: Boolean,
     /** Le personnel a une portée « mes classes / mes groupes » (cours, appel, cahier de textes). */
     val enseigne: Boolean = false,
+    /** Droit `discipline.observer` : « Noter un fait » depuis la fiche d'appel (affichage seulement, le serveur juge). */
+    val observe: Boolean = false,
 ) {
     /** Onglets de la barre du bas (4 au plus + « Plus »). */
     val onglets: List<Module> get() = modules.take(4)
@@ -73,6 +75,7 @@ object Capacites {
 
         val m = linkedSetOf(Module.ACCUEIL)
         var enseigne = false
+        var observe = false
         when (profil) {
             Profil.ELEVE -> m += listOf(Module.EDT, Module.AGENDA, Module.NOTES, Module.MESSAGERIE, Module.MES_AMENAGEMENTS)
             Profil.FAMILLE -> m += listOf(Module.ABSENCES, Module.NOTES, Module.AGENDA, Module.MESSAGERIE, Module.EDT, Module.MES_AMENAGEMENTS)
@@ -80,6 +83,7 @@ object Capacites {
                 fun a(action: String, portee: (String) -> Boolean = { true }) =
                     droits.any { it.action == action && portee(it.portee) }
                 enseigne = droits.any { it.portee in PORTEES_ENSEIGNANT }
+                observe = a("discipline.observer")
                 // Appel : porté par les cours du professeur (mes classes / groupes) ou par la
                 // déclaration d'absences. La liste de ses créneaux reste filtrée côté serveur.
                 if ((a("absences.lire") && enseigne) || a("absences.declarer")) m += Module.APPEL
@@ -113,7 +117,7 @@ object Capacites {
             }
         }
         m += Module.PROFIL
-        return Espace(profil, ordreNavigation(m.sortedBy { it.ordinal }), false, enseigne)
+        return Espace(profil, ordreNavigation(m.sortedBy { it.ordinal }), false, enseigne, observe)
     }
 
     /** Élève (compte lié à un élève) ou parent ; tout autre compte est du personnel. */

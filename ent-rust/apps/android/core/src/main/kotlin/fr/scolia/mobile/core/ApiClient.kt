@@ -422,6 +422,16 @@ class ApiClient(
             cle = cle,
         )
 
+    // ---------- Discipline : noter un fait (socle 13, lot D1) ----------
+
+    /** Catégories de faits de l'établissement (liste d'établissement, jamais saisie libre) ; inactives comprises. */
+    suspend fun categoriesDiscipline(): List<CategorieFait> =
+        get("/discipline/categories", ListSerializer(CategorieFait.serializer()))
+
+    /** Observation sur un ou plusieurs élèves (201 : une observation par élève). Le serveur juge portée et contenu. */
+    suspend fun noterFait(body: ObservationBody, cle: String? = null): List<ObservationFait> =
+        post("/discipline/observations", json.encodeToString(ObservationBody.serializer(), body), ListSerializer(ObservationFait.serializer()), cle = cle)
+
     // ---------- Annuaire et mon service (personnels, socle 6, lot P12) ----------
 
     /** Annuaire interne des agents en poste (`personnels.annuaire`) ; `q` : nom ou fonction, `limite` : 50 au plus côté écran. */

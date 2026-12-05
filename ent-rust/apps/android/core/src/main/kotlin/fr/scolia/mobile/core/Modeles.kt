@@ -566,3 +566,38 @@ data class MesServices(
     @SerialName("heures_dues") val heuresDues: Double? = null,
     val alertes: List<AlerteService> = emptyList(),
 )
+
+// ---------- Discipline : noter un fait (socle 13, lot D1) ----------
+// Source : `ent-types/src/discipline_d1.rs`, `ent-db::discipline_d1` (`CategorieFait`, `Observation`).
+
+/** Une catégorie de fait de l'établissement. Les drapeaux légaux (engagement, conseil) restent au serveur. */
+@Serializable
+data class CategorieFait(
+    val id: String,
+    @SerialName("code_scolia") val codeScolia: String,
+    val libelle: String,
+    val actif: Boolean = true,
+    val ordre: Int = 0,
+)
+
+/** Corps de `POST /discipline/observations` : `sens` = `positive` ou `negative` ; `visible_famille` absent = réglage de l'établissement. */
+@Serializable
+data class ObservationBody(
+    val eleves: List<String>,
+    val sens: String,
+    @SerialName("categorie_id") val categorieId: String? = null,
+    val texte: String,
+    @SerialName("visible_famille") val visibleFamille: Boolean? = null,
+)
+
+/** L'observation enregistrée pour un élève. */
+@Serializable
+data class ObservationFait(
+    val id: String,
+    @SerialName("eleve_id") val eleveId: String,
+    val sens: String,
+    @SerialName("categorie_id") val categorieId: String? = null,
+    val texte: String,
+    @SerialName("visible_famille") val visibleFamille: Boolean = false,
+    val etat: String = "",
+)

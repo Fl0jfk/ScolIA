@@ -60,16 +60,19 @@ public struct Espace: Equatable, Sendable {
     public let enrolementRequis: Bool
     /// Le personnel a une portée « mes classes / mes groupes » (cours, appel, cahier de textes).
     public let enseigne: Bool
+    /// Droit `discipline.observer` : « Noter un fait » depuis la fiche d'appel (affichage seulement, le serveur juge).
+    public let observe: Bool
     /// Onglets visibles (TabView : 4 + « Plus » géré par iOS au-delà de 5).
     public var onglets: [Module] { Array(modules.prefix(4)) }
     public var autres: [Module] { Array(modules.dropFirst(4)) }
     public func contient(_ m: Module) -> Bool { modules.contains(m) }
 
-    public init(profil: Profil, modules: [Module], enrolementRequis: Bool, enseigne: Bool = false) {
+    public init(profil: Profil, modules: [Module], enrolementRequis: Bool, enseigne: Bool = false, observe: Bool = false) {
         self.profil = profil
         self.modules = modules
         self.enrolementRequis = enrolementRequis
         self.enseigne = enseigne
+        self.observe = observe
     }
 }
 
@@ -90,6 +93,7 @@ public enum Capacites {
         if me.portee == "enrolement" { return Espace(profil: profil, modules: [.profil], enrolementRequis: true) }
         var m: [Module] = [.accueil]
         var enseigne = false
+        var observe = false
         switch profil {
         case .eleve: m += [.edt, .agenda, .notes, .messagerie, .mesAmenagements]
         case .famille: m += [.absences, .notes, .agenda, .messagerie, .edt, .mesAmenagements]
@@ -98,6 +102,7 @@ public enum Capacites {
                 droits.contains { $0.action == action && portee($0.portee) }
             }
             enseigne = droits.contains { portéesEnseignant.contains($0.portee) }
+            observe = a("discipline.observer")
             // Appel : cours du professeur (mes classes / groupes) ou déclaration d'absences ;
             // la liste de ses créneaux reste filtrée côté serveur.
             if (a("absences.lire") && enseigne) || a("absences.declarer") { m.append(.appel) }
@@ -130,7 +135,7 @@ public enum Capacites {
         }
         let ordre: [Module] = [.accueil, .appel, .vieScolaire, .absences, .messagerie, .notes, .edt, .agenda, .saisieNotes, .absencesEquipe, .signaler, .aesh, .mesAbsences, .annuaire, .monService]
         let tries = m.sorted { (ordre.firstIndex(of: $0) ?? 99) < (ordre.firstIndex(of: $1) ?? 99) }
-        return Espace(profil: profil, modules: tries + [.profil], enrolementRequis: false, enseigne: enseigne)
+        return Espace(profil: profil, modules: tries + [.profil], enrolementRequis: false, enseigne: enseigne, observe: observe)
     }
 
     /// Élève (compte lié à un élève) ou parent ; tout autre compte est du personnel.

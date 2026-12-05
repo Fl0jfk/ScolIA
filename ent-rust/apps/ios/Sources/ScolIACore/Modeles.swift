@@ -687,3 +687,60 @@ public struct MesServices: Codable, Equatable, Sendable {
         alertes = try c.decodeIfPresent([AlerteService].self, forKey: .alertes) ?? []
     }
 }
+
+// MARK: - Discipline : noter un fait (socle 13, lot D1)
+
+/// Une catégorie de fait de l'établissement. Les drapeaux légaux (engagement, conseil) restent au serveur.
+public struct CategorieFait: Codable, Identifiable, Equatable, Sendable {
+    public let id: String
+    public let codeScolia: String
+    public let libelle: String
+    public let actif: Bool
+    public let ordre: Int
+
+    public init(id: String, codeScolia: String, libelle: String, actif: Bool = true, ordre: Int = 0) {
+        self.id = id
+        self.codeScolia = codeScolia
+        self.libelle = libelle
+        self.actif = actif
+        self.ordre = ordre
+    }
+}
+
+/// Corps de `POST /discipline/observations` : `sens` = `positive` ou `negative` ; `visibleFamille` absent = réglage de l'établissement.
+public struct ObservationBody: Codable, Equatable, Sendable {
+    public let eleves: [String]
+    public let sens: String
+    public let categorieId: String?
+    public let texte: String
+    public let visibleFamille: Bool?
+
+    public init(eleves: [String], sens: String, categorieId: String? = nil, texte: String, visibleFamille: Bool? = nil) {
+        self.eleves = eleves
+        self.sens = sens
+        self.categorieId = categorieId
+        self.texte = texte
+        self.visibleFamille = visibleFamille
+    }
+}
+
+/// L'observation enregistrée pour un élève.
+public struct ObservationFait: Codable, Identifiable, Equatable, Sendable {
+    public let id: String
+    public let eleveId: String
+    public let sens: String
+    public let categorieId: String?
+    public let texte: String
+    public let visibleFamille: Bool
+    public let etat: String
+
+    public init(id: String, eleveId: String, sens: String, categorieId: String? = nil, texte: String, visibleFamille: Bool = false, etat: String = "") {
+        self.id = id
+        self.eleveId = eleveId
+        self.sens = sens
+        self.categorieId = categorieId
+        self.texte = texte
+        self.visibleFamille = visibleFamille
+        self.etat = etat
+    }
+}

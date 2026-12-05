@@ -348,6 +348,16 @@ public final class ApiClient: @unchecked Sendable {
         try decoder(try await envoyer("POST", "/personnels/absences/\(seg(id))/refuser", corps: try Self.encodeur.encode(DecisionAbsenceBody(note: note)), cle: cle))
     }
 
+    // MARK: Discipline : noter un fait (socle 13, lot D1)
+
+    /// Catégories de faits de l'établissement (liste d'établissement, jamais saisie libre) ; inactives comprises.
+    public func categoriesDiscipline() async throws -> [CategorieFait] { try await get("/discipline/categories") }
+
+    /// Observation sur un ou plusieurs élèves (201 : une observation par élève). Le serveur juge portée et contenu.
+    public func noterFait(_ body: ObservationBody, cle: String? = nil) async throws -> [ObservationFait] {
+        try decoder(try await envoyer("POST", "/discipline/observations", corps: try Self.encodeur.encode(body), cle: cle))
+    }
+
     // MARK: Annuaire et mon service (personnels, socle 6, lot P12)
 
     /// Annuaire interne des agents en poste (`personnels.annuaire`) ; `recherche` : nom ou fonction.

@@ -83,3 +83,8 @@ POST /personnels/absences/{id}/refuser
 # ses propres services et heures. L'organisation des services reste sur le web.
 GET /personnels/annuaire
 GET /personnels/moi/services
+
+# Noter un fait (discipline, socle 13, lot D1) : depuis la fiche d'appel, le professeur note une observation sur un élève
+# de sa portée. Incidents, punitions, sanctions, conseil de discipline et vigilance restent sur le web.
+GET /discipline/categories
+POST /discipline/observations

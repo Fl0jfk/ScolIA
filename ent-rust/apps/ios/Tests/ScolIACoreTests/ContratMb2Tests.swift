@@ -104,6 +104,8 @@ final class ContratMb2Tests: XCTestCase {
         "personnels_absences_refuser": { _ = try await $0.refuserAbsence("a1", note: "Dossier incomplet") },
         "personnels_annuaire": { _ = try await $0.annuaire(recherche: "") },
         "personnels_mes_services": { _ = try await $0.mesServices() },
+        "discipline_categories": { _ = try await $0.categoriesDiscipline() },
+        "discipline_observations": { _ = try await $0.noterFait(ObservationBody(eleves: ["e1"], sens: "positive", texte: "A aidé un camarade")) },
     ]
 
     static func gabaritVersRegex(_ route: String) -> NSRegularExpression {

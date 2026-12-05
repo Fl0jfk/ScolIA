@@ -98,6 +98,8 @@ class ContratClesTest {
         "personnels_absences_refuser" to AbsencePersonnel.serializer(),
         "personnels_annuaire" to ListSerializer(AgentResume.serializer()),
         "personnels_mes_services" to MesServices.serializer(),
+        "discipline_categories" to ListSerializer(CategorieFait.serializer()),
+        "discipline_observations" to ListSerializer(ObservationFait.serializer()),
     )
 
     /** Réponses sans corps (204) : rien à lire. */

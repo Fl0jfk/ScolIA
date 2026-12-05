@@ -1021,6 +1021,40 @@ async fn parcours() -> Option<(Banc, LaboCast, String)> {
     )
     .await;
 
+    // Noter un fait depuis la fiche d'appel : catégories de l'établissement, puis une observation sur Harry.
+    let categories = b
+        .jouer(
+            "discipline_categories",
+            "GET /discipline/categories",
+            "/discipline/categories",
+            Some(&prof),
+            None,
+        )
+        .await;
+    let categorie = categories
+        .as_array()
+        .and_then(|l| l.iter().find(|c| c["actif"] == true))
+        .map(|c| c["id"].clone());
+    let observations = b
+        .jouer(
+            "discipline_observations",
+            "POST /discipline/observations",
+            "/discipline/observations",
+            Some(&prof),
+            Some(json!({
+                "eleves": [lea],
+                "sens": "positive",
+                "categorie_id": categorie,
+                "texte": "A aidé un camarade en difficulté (banc MB2)",
+                "visible_famille": true
+            })),
+        )
+        .await;
+    assert!(
+        observations.as_array().is_some_and(|l| l.len() == 1),
+        "observation : {observations}"
+    );
+
     // Annonces : la direction en publie une pour tous et une pour les familles de la classe de Harry (sinon les
     // fixtures n'auraient que des listes vides, que tout modèle décode).
     for corps in [

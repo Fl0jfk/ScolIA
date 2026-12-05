@@ -105,6 +105,14 @@ const EXCLUES: &[(&str, &str)] = &[
         "propre à la session : l'enseignant relit ses propres services et heures (P12), aucun objet d'autrui visé",
     ),
     (
+        "GET /discipline/categories",
+        "droit `incidents.declarer`, `discipline.observer` ou `discipline.parametrer` (D1) : liste d'établissement, refus des autres rôles prouvé par les tests ent-db du socle 13",
+    ),
+    (
+        "POST /discipline/observations",
+        "droit `discipline.observer` et portée sur chaque élève (D1) : refus hors portée et contrôle du texte visible de la famille prouvés par les tests ent-db du socle 13",
+    ),
+    (
         "POST /eva/evaluations",
         "refus exacts déjà prouvés par le banc MB2 (autre professeur, parent, élève, autre établissement)",
     ),

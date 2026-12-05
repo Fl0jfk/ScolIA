@@ -70,7 +70,7 @@ private fun <T> direct(v: T): Lecture<T> = Lecture(v, false, System.currentTimeM
 fun EcranModule(module: Module, modele: AppModele, c: EtatConnexion.Connecte, ouvrir: (Module) -> Unit) {
     when (module) {
         Module.ACCUEIL -> Accueil(modele, c, ouvrir)
-        Module.APPEL -> EcranAppel(modele)
+        Module.APPEL -> EcranAppel(modele, c.espace.observe)
         Module.VIE_SCOLAIRE -> EcranVieScolaire(modele)
         Module.ABSENCES -> EcranAbsences(modele)
         Module.NOTES -> EcranNotes(modele, c)
@@ -134,7 +134,7 @@ private fun Annonces(modele: AppModele, cle: String, charger: suspend () -> List
 // ---------- Appel (professeur) ----------
 
 @Composable
-private fun EcranAppel(modele: AppModele) {
+private fun EcranAppel(modele: AppModele, observe: Boolean) {
     val client = modele.client!!
     var appel by remember { mutableStateOf<Appel?>(null) }
     var erreur by remember { mutableStateOf<String?>(null) }
@@ -189,6 +189,7 @@ private fun EcranAppel(modele: AppModele) {
             Column(Modifier.padding(vertical = 6.dp)) {
                 Text(l.eleveLabel ?: "Élève", style = MaterialTheme.typography.bodyLarge)
                 BoutonAmenagements(modele, l.eleveId, l.eleveLabel ?: "l'élève")
+                if (observe) BoutonObservation(modele, l.eleveId, l.eleveLabel ?: "l'élève")
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                     EtatAppel.entries.forEachIndexed { i, e ->
                         SegmentedButton(

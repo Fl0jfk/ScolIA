@@ -93,3 +93,9 @@ tous personnels_mes_services:services[].classe_id — rattachement à la classe 
 tous personnels_mes_services:services[].cours_id — rattachement au cours : organisation des services, reste sur le web
 tous personnels_mes_services:services[].intervenants — équipe du service (co-intervenants, droits, origine) : organisation des services, reste sur le web
 tous personnels_mes_services:services[].source — origine de la saisie du service : suivi de la direction, reste sur le web
+
+# Noter un fait (discipline, socle 13, D1).
+tous discipline_categories:[].engagement_obligatoire — drapeau légal déduit du code : le serveur décide, le traitement reste sur le web
+tous discipline_categories:[].saisine_conseil_obligatoire — drapeau légal déduit du code : le serveur décide, le traitement reste sur le web
+tous discipline_observations:[].auteur_user_id — l'auteur est le professeur connecté : rien à rappeler à l'écran
+tous discipline_observations:[].cree_le — horodatage de l'observation : l'écran confirme sans l'afficher
