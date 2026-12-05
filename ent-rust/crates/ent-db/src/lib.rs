@@ -495,6 +495,7 @@ pub mod conservation_moteur;
 pub mod conservation_sortie;
 pub mod conservation_effacement;
 pub mod conservation_lots;
+pub mod conservation_execution;
 pub mod droits_demandes;
 pub mod conformite_aipd;
 pub mod droits_extrait;
