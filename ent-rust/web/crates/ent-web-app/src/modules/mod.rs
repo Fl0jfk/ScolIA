@@ -22,6 +22,8 @@ pub mod demandes;
 pub mod discipline;
 pub mod dossier;
 pub mod edt;
+pub mod edt_abonnements;
+pub mod edt_demandes;
 pub mod edt_semaine;
 pub mod eleves;
 pub mod evaluations;
