@@ -861,10 +861,10 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("6432_personnels_p10_revue_acces"),
     // Socle 6, lot P7 (6433) : départ guidé. Ajoutée **à la fin** ; `MIGRATION_TAG` **passe à 6433**.
     m!("6433_personnels_p7_depart"),
-    // Socle 6, lot P15a (6450) : planning de service. Ajoutée **à la fin** ; `MIGRATION_TAG` **passe à 6450**.
-    m!("6450_personnels_p15_planning_service"),
     // Socle 35 inclusion, IN8b suite (6434) : modèles de documents traduits (INC-237). Ajoutée **à la fin** ; `MIGRATION_TAG` **passe à 6434**.
     m!("6434_inclusion_in8b_modeles_traduits"),
+    // Socle 6, lot P15a (6450) : planning de service. Ajoutée **à la fin** ; `MIGRATION_TAG` **passe à 6450**.
+    m!("6450_personnels_p15_planning_service"),
     // Socle 42 voyages, lot V7a (730, répercussions du cœur sur les séjours : journal avec source, tâches à décider ; **fin de
     // tableau**, règle 38). Sa fonction porte son `search_path`. Numéro sous 6429 : `MIGRATION_TAG` inchangé.
     m!("730_sortie_repercussions"),
@@ -898,7 +898,7 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
 /// appelant (orchestrateur, PRA, support) sache quel schéma tourne réellement.
 /// Le test `migration_tag_suit_la_derniere_migration` échoue si on ajoute un
 /// fichier sans mettre à jour cette constante.
-pub const MIGRATION_TAG: &str = "6434_inclusion_in8b_modeles_traduits";
+pub const MIGRATION_TAG: &str = "6450_personnels_p15_planning_service";
 
 /// Clé advisory dédiée au chantier ENT (évite les courses CREATE TABLE en tests parallèles).
 const ENT_MIGRATE_LOCK: i64 = 0x454E_545F_4D49_4752; // "ENT_MIGR"
