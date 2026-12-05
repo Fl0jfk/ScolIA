@@ -424,6 +424,7 @@ mod personnels_fiche;
 pub mod personnels_delegations;
 pub mod personnels_depart;
 pub mod personnels_planning;
+pub mod personnels_renouvellement;
 pub mod personnels_revue;
 pub mod personnels_equipes;
 pub mod personnels_missions;
@@ -883,6 +884,8 @@ mod tests_personnels_p10;
 mod tests_personnels_p7;
 #[cfg(all(test, feature = "labo"))]
 mod tests_personnels_p15;
+#[cfg(all(test, feature = "labo"))]
+mod tests_personnels_p16;
 #[cfg(all(test, feature = "labo"))]
 mod tests_personnels_p8;
 #[cfg(all(test, feature = "labo"))]
