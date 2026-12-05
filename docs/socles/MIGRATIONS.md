@@ -793,3 +793,7 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 **2444** `competences_c2_positionnements` (socle 22, lot C2a : positionnements d'observation, historique des valeurs remplacées par déclencheur, suppression refusée, RLS). Fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé. 2 tables d'établissement avec RLS (+2 au compteur du test RLS).
 
 **2446** `competences_c3_syntheses` (socle 22, lot C3a : synthèses de période et historique des valeurs remplacées, suppression refusée, RLS). Fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé. 2 tables d'établissement avec RLS (+2 au compteur du test RLS).
+
+## Mise à jour du 2026-12-05 (socle 16, lot M7a « mots du carnet et prise de connaissance signée », branche `claude/project-thread-whio6w`)
+
+**496** `msg_m7_mots_carnet` prise dans la plage 482–499 (482–495 versées et inchangées, règle 25 ; 497 reste libre pour M7b). **Fin de tableau** dans `migrate.rs` (règle 38). Contenu : `ent_msg_mot` (type, catégorie d'observation, signature demandée, « les deux », « aux responsables seulement ») et `ent_msg_mot_signature` (ajout seul : version et empreinte du texte signé), un déclencheur qui fige le corps d'un mot signé. **+2 tables** : compte RLS de `tests_rls.rs` +2, deux entrées au registre des données, deux tables ajoutées à la garde de lecture de la messagerie. `MIGRATION_TAG` **inchangé**. Aucun JSON, tableau ni BYTEA (D-036).

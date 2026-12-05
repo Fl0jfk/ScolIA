@@ -1175,6 +1175,8 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_msg_lot", "messagerie", Portee::Etablissement).perso(),
     t("ent_msg_lot_eleve", "messagerie", Portee::Etablissement).perso().exc(Exception::SansHorodatage, "liaison lot ↔ élève : la date est celle du lot (`ent_msg_lot.cree_le`)"),
     t("ent_msg_modele", "messagerie", Portee::Etablissement),
+    t("ent_msg_mot", "messagerie", Portee::Etablissement).perso(),
+    t("ent_msg_mot_signature", "messagerie", Portee::Etablissement).perso(),
     t("ent_msg_note_interne", "messagerie", Portee::Etablissement).perso(),
     t("ent_msg_participant", "messagerie", Portee::Etablissement).perso().export(),
     t("ent_msg_piece", "messagerie", Portee::Etablissement).perso().fichiers(Fichiers::ObjetAvecResidu).export(),

@@ -41,6 +41,10 @@ const FICHIERS_SQL_MESSAGERIE: &[(&str, &str)] = &[
         "msg_m6.rs",
         "lecture et avis M6 : chaque lecture par identifiant passe d'abord par `actor_can_access_fil` ; « lu jusqu'à » ne s'écrit que pour une participation active",
     ),
+    (
+        "msg_m7.rs",
+        "carnet M7a : lit les fils par le jugement groupé `actor_can_access_fils_lot` et la signature par `actor_can_access_fil` ; écriture bornée par `suivi.eleve`",
+    ),
     ("registre_donnees.rs", "catalogue statique des tables"),
     ("migrate.rs", "migrations (rôle propriétaire)"),
     ("pra.rs", "sauvegarde / restauration (rôle propriétaire)"),
@@ -91,6 +95,10 @@ const PONT_ROLES_RESERVES: &[&str] = &["fils_non_traites"];
 /// Fonctions du service qui appellent une lecture par identifiant **sans** appeler le contrôle de
 /// lecture, avec la raison.
 const EXCEPTIONS_SERVICE: &[(&str, &str)] = &[
+    (
+        "ecrire_mot_a",
+        "relit le fil qu'elle vient d'écrire pour l'avis ; droits relus avant l'écriture (`suivi.eleve`, `messagerie.eleve`)",
+    ),
     (
     "count_msg_non_lus_par_fils",
     "compteur sur des identifiants issus d'une liste déjà filtrée (`enrich_msg_fils`)",
@@ -177,6 +185,9 @@ const TABLES_CONTENU: &[&str] = &[
     "ent_msg_piece_acces",
     "ent_msg_lecture",
     "ent_msg_carte_document",
+    // M7a : mots du carnet et signatures.
+    "ent_msg_mot",
+    "ent_msg_mot_signature",
 ];
 
 /// Le texte d'une fonction **sans ses commentaires** (`//`, `///`, `/* … */`) : un nom de contrôle cité dans un

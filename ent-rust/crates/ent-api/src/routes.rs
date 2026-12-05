@@ -684,6 +684,11 @@ pub fn router() -> Router<AppState> {
         .route("/messages/cartes/{id}/document", get(ouvrir_carte_document))
         .route("/messages/fils/{id}/lecture", get(lecture_du_fil))
         .route("/messages/fils/{id}/lu", post(marquer_fil_lu))
+        // M7a : mots du carnet et prise de connaissance signée (§18).
+        .route("/messages/mots", post(ecrire_mot))
+        .route("/messages/mots/a-signer", get(mots_a_signer))
+        .route("/messages/mots/{id}/signer", post(signer_mot))
+        .route("/eleves/{id}/carnet-messagerie", get(carnet_messagerie))
         // M12 : flux « quelque chose a changé » (interrogation longue), identique pour le web et l'appli unique.
         .route("/messages/flux", get(flux_messagerie))
         .route(
@@ -9879,6 +9884,95 @@ async fn flux_messagerie(
     };
     place.marquer_rendu(flux.tronque, &flux.curseur);
     Json(flux).into_response()
+}
+
+#[derive(serde::Deserialize)]
+struct EcrireMotBody {
+    eleve_id: Uuid,
+    #[serde(rename = "type")]
+    type_mot: String,
+    categorie: Option<String>,
+    corps: String,
+    #[serde(default)]
+    signature_requise: bool,
+    #[serde(default)]
+    signature_des_deux: bool,
+    #[serde(default)]
+    responsables_seulement: bool,
+}
+
+/// MSG-241 : écrire un mot au carnet (un par foyer de l'élève). Droit « suivi.eleve » sur l'élève relu côté service.
+async fn ecrire_mot(
+    State(state): State<AppState>,
+    session: EntSession,
+    Json(b): Json<EcrireMotBody>,
+) -> Result<(StatusCode, Json<Vec<ent_db::MotEcrit>>), (StatusCode, String)> {
+    let ecrits = state
+        .ent
+        .ecrire_mot_for_actor(
+            &session.role,
+            ent_db::EcrireMot {
+                etablissement_id: session.etablissement_id,
+                eleve_id: b.eleve_id,
+                actor_user_id: session.user_id,
+                type_mot: b.type_mot,
+                categorie: b.categorie,
+                corps: b.corps,
+                signature_requise: b.signature_requise,
+                signature_des_deux: b.signature_des_deux,
+                responsables_seulement: b.responsables_seulement,
+            },
+        )
+        .await
+        .map_err(map_db)?;
+    Ok((StatusCode::CREATED, Json(ecrits)))
+}
+
+/// MSG-120, MSG-240 : le carnet d'un élève tel que ce compte le voit.
+async fn carnet_messagerie(
+    State(state): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+) -> Result<Json<Vec<ent_db::MotVue>>, (StatusCode, String)> {
+    let v = state
+        .ent
+        .carnet_de_l_eleve_for_actor(session.etablissement_id, session.user_id, &session.role, id)
+        .await
+        .map_err(map_db)?;
+    Ok(Json(v))
+}
+
+/// MSG-117 : signer la prise de connaissance d'un mot (titulaire, ou élève majeur).
+async fn signer_mot(
+    State(state): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+) -> Result<Json<ent_db::SignatureMot>, (StatusCode, String)> {
+    let s = state
+        .ent
+        .signer_mot_for_actor(session.etablissement_id, session.user_id, &session.role, id)
+        .await
+        .map_err(map_db)?;
+    Ok(Json(s))
+}
+
+#[derive(serde::Deserialize)]
+struct MotsASignerQuery {
+    eleve_id: Option<Uuid>,
+}
+
+/// MSG-243 : les mots dont la signature manque.
+async fn mots_a_signer(
+    State(state): State<AppState>,
+    session: EntSession,
+    axum::extract::Query(q): axum::extract::Query<MotsASignerQuery>,
+) -> Result<Json<Vec<ent_db::MotASigner>>, (StatusCode, String)> {
+    let v = state
+        .ent
+        .mots_a_signer_for_actor(session.etablissement_id, session.user_id, &session.role, q.eleve_id)
+        .await
+        .map_err(map_db)?;
+    Ok(Json(v))
 }
 
 async fn marquer_fil_lu(

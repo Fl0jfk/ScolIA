@@ -17323,7 +17323,7 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
     }
 
     /// Portées des fils à créer (M0b D22, D23) : voir [`Self::ouvrir_fils_for_actor`].
-    async fn portees_ouverture(
+    pub(crate) async fn portees_ouverture(
         &self,
         role: &str,
         cmd: &OuvrirFil,
@@ -17387,7 +17387,7 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
     /// Seul le message d'un **personnel** est différé (vers une famille ou un élève) ; la
     /// famille qui écrit est enregistrée tout de suite. La direction (`messagerie.urgence_hors_plage`)
     /// remet immédiatement avec un motif, tracé dans la ligne du message.
-    async fn remise_et_derogation(
+    pub(crate) async fn remise_et_derogation(
         &self,
         etablissement_id: Uuid,
         actor_user_id: Uuid,
@@ -17450,7 +17450,7 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
     /// Avis au responsable (M0b D24, D14) : immédiat, ou différé à la fin de la plage calme par
     /// la chaîne S2-8 (retries, statut, relecture du droit à l'envoi). Jamais bloquant ; les
     /// erreurs sont journalisées.
-    async fn avertir_famille_message(
+    pub(crate) async fn avertir_famille_message(
         &self,
         fil: &MsgFil,
         message_id: Uuid,

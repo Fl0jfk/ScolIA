@@ -890,6 +890,9 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // règle 38. Leurs fonctions portent leur `search_path`. Numéros sous 6434 : `MIGRATION_TAG` inchangé.
     m!("2803_resto_r1_services_formules"),
     m!("2804_resto_r1_non_repas"),
+    // Socle 16, lot M7a (496, plage 482–499 ; fin de tableau, règle 38) : mots du carnet et prises de connaissance signées.
+    // 482 à 495 sont versées et ne changent pas (règle 25). `MIGRATION_TAG` inchangé.
+    m!("496_msg_m7_mots_carnet"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
