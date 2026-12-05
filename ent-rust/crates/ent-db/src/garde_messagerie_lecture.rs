@@ -65,6 +65,10 @@ const FICHIERS_SQL_MESSAGERIE: &[(&str, &str)] = &[
         "msg_m10b.rs",
         "gel M10b : ne lit aucun contenu ; la CPE passe par `actor_can_access_fil`, la levée est réservée à la direction",
     ),
+    (
+        "msg_m10c.rs",
+        "signalements M10c : le signalement passe par `actor_can_access_fil` ; la liste et le traitement sont réservés à la direction et ne portent aucun contenu",
+    ),
     ("registre_donnees.rs", "catalogue statique des tables"),
     ("migrate.rs", "migrations (rôle propriétaire)"),
     ("pra.rs", "sauvegarde / restauration (rôle propriétaire)"),

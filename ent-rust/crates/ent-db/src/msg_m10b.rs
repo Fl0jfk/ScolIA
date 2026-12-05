@@ -48,6 +48,11 @@ impl PgEnt {
         if !direction && !self.actor_can_access_fil(etab, actor, role, &fil).await? {
             return Err(introuvable());
         }
+        self.poser_gel(etab, actor, fil_id, motif).await
+    }
+
+    /// Pose le gel sans contrôle de rôle : l'appelant a déjà contrôlé (geste de gel, signalement grave).
+    pub(crate) async fn poser_gel(&self, etab: Uuid, actor: Uuid, fil_id: Uuid, motif: &str) -> Result<bool, EntDbError> {
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
         let etat: Option<(String,)> = sqlx::query_as(
             "SELECT etat FROM ent_msg_fil WHERE etablissement_id = $1 AND id = $2 FOR UPDATE",

@@ -1188,6 +1188,7 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_msg_reglage", "messagerie", Portee::Etablissement),
     t("ent_msg_reglage_version", "messagerie", Portee::Etablissement),
     t("ent_msg_reprise_rapport", "messagerie", Portee::Etablissement),
+    t("ent_msg_signalement", "messagerie", Portee::Etablissement).perso(),
     t("ent_msg_telephone", "messagerie", Portee::Etablissement).perso().export(),
     t("ent_msg_traitement", "messagerie", Portee::Etablissement).perso(),
     t("ent_msg_traitement_etiquette", "messagerie", Portee::Etablissement).exc(Exception::SansHorodatage, "liaison traitement ↔ étiquette : la date est celle du traitement (`maj_le`)"),

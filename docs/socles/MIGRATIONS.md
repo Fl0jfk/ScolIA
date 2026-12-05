@@ -807,3 +807,6 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 
 ## 4615 — Socle 16, lot M10b (gel)
 `ent_msg_gel` : gels de fils (un gel vivant par fil, état d'avant gardé, motifs en codes, levée motivée), RLS par établissement. Réserve 4612–4689, fin de tableau (règle 38), `MIGRATION_TAG` inchangé. Compteur RLS : +1.
+
+## 4616 — Socle 16, lot M10c (signalements)
+`ent_msg_signalement` : signalements d'un fil ou d'un message (motif en code, état ouvert ou traité, décision), sans copie de contenu, RLS par établissement. Réserve 4612–4689, fin de tableau (règle 38), `MIGRATION_TAG` inchangé. Compteur RLS : +1.

@@ -256,6 +256,8 @@ mod msg_m8;
 mod msg_m9;
 pub use msg_m9::{BilanRedistribution, FilARedistribuer};
 mod msg_m10b;
+mod msg_m10c;
+pub use msg_m10c::{SignalementOuvert, SignalementPose};
 mod msg_m11;
 pub use msg_m11::{ExportMessagerie, FilExporte, LotElimination, MessageExporte};
 pub use msg_m8::{detecter_donnees_eleve, AlerteRedaction, Encadrement, MENTION_FIL_ENCADRE, NATURES_SORTIE_ELEVE};
@@ -364,6 +366,8 @@ mod tests_messagerie_m9;
 mod tests_messagerie_m11;
 #[cfg(all(test, feature = "labo"))]
 mod tests_messagerie_m10b;
+#[cfg(all(test, feature = "labo"))]
+mod tests_messagerie_m10c;
 #[cfg(all(test, feature = "labo"))]
 mod tests_messagerie_corr;
 #[cfg(all(test, feature = "labo"))]

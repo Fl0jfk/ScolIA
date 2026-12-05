@@ -689,6 +689,10 @@ pub fn router() -> Router<AppState> {
         // M9a : départ d'un personnel, redistribution de ses fils (MSG-182, direction).
         .route("/messagerie/departs/{user_id}/fils", get(proposer_redistribution_depart))
         .route("/messagerie/departs/{user_id}/redistribuer", post(redistribuer_fils_depart))
+        // M10c : signalements (MSG-220) et leur traitement par la direction (MSG-222).
+        .route("/messagerie/fils/{id}/signalements", post(signaler_fil))
+        .route("/messagerie/signalements", get(signalements_ouverts))
+        .route("/messagerie/signalements/{id}/traiter", post(traiter_signalement))
         // M10b : gel et levée du gel d'un fil (MSG-224, MSG-225).
         .route("/messagerie/fils/{id}/gel", post(geler_fil).delete(lever_gel_fil))
         // M11a : conservation (clôture au départ de l'élève, lots d'élimination visés) et droit d'accès (§15).
@@ -9985,6 +9989,57 @@ async fn redistribuer_fils_depart(
 #[derive(serde::Deserialize)]
 struct MotifBody {
     motif: String,
+}
+
+#[derive(serde::Deserialize)]
+struct SignalerBody {
+    message_id: Option<Uuid>,
+    motif: String,
+}
+
+async fn signaler_fil(
+    State(state): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<SignalerBody>,
+) -> Result<Json<ent_db::SignalementPose>, (StatusCode, String)> {
+    let v = state
+        .ent
+        .signaler_for_actor(session.etablissement_id, session.user_id, &session.role, id, b.message_id, &b.motif)
+        .await
+        .map_err(map_db)?;
+    Ok(Json(v))
+}
+
+async fn signalements_ouverts(
+    State(state): State<AppState>,
+    session: EntSession,
+) -> Result<Json<Vec<ent_db::SignalementOuvert>>, (StatusCode, String)> {
+    let v = state
+        .ent
+        .signalements_ouverts_for_actor(session.etablissement_id, session.user_id, &session.role)
+        .await
+        .map_err(map_db)?;
+    Ok(Json(v))
+}
+
+#[derive(serde::Deserialize)]
+struct DecisionBody {
+    decision: String,
+}
+
+async fn traiter_signalement(
+    State(state): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<DecisionBody>,
+) -> Result<StatusCode, (StatusCode, String)> {
+    state
+        .ent
+        .traiter_signalement_for_actor(session.etablissement_id, session.user_id, &session.role, id, &b.decision)
+        .await
+        .map_err(map_db)?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 async fn geler_fil(
