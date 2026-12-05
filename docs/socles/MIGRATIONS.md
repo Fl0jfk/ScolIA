@@ -786,3 +786,8 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 
 ### Socle 22, lot C1 (2026-12-04)
 **2441** `competences_c1_national` (référentiel national en lecture seule : versions, 8 composantes, échelles et niveaux, types d'attestation ; semis idempotent), **2442** `competences_c1_parametres` (paramètres de l'année par niveau, journal ; clé composée `ent_niveau (etablissement_id, id)` ajoutée), **2443** `competences_c1_referentiels` (référentiels, versions, éléments, niveaux concernés, journal ; gardes de version publiée). Fin de tableau (règle 38), numéros sous 6429 : `MIGRATION_TAG` inchangé. 7 tables d'établissement avec RLS (+7 au compteur du test RLS).
+**731** `sortie_programmation` : projets de programmation annuelle des sorties et voyages (état, décision, délibération, lien vers la sortie réalisée) et leur historique en ajout seul, RLS sur les deux. Fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé.
+
+**732** `sortie_appel` : appel de départ et constat du retour d une sortie (nombres et auteur, ajout seul), RLS. Fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé.
+
+**735** `sortie_remise` : remise tracée d'un participant au retour (personne qui reprend l'élève, via `ent_internat_remise`), ajout seul, RLS ; remplace la garde de l'état `remis` posée par 2827. Fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé.
