@@ -146,7 +146,7 @@ pub struct LotAvis {
 
 /// Qui lit.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Lecteur {
+pub(crate) enum Lecteur {
     Eleve,
     Equipe,
     Famille,
@@ -175,7 +175,7 @@ async fn date_atteinte(conn: &mut PgConnection, etab: Uuid, annee: Uuid, nature:
 
 impl PgEnt {
     /// Qui lit le dossier Parcoursup de `eleve` : l'élève lui-même, l'équipe habilitée, ou la famille d'un élève **mineur**.
-    async fn psup_lecteur(&self, conn: &mut PgConnection, etab: Uuid, acteur: Uuid, role: &str, eleve: Option<Uuid>) -> Result<(Uuid, Lecteur), EntDbError> {
+    pub(crate) async fn psup_lecteur(&self, conn: &mut PgConnection, etab: Uuid, acteur: Uuid, role: &str, eleve: Option<Uuid>) -> Result<(Uuid, Lecteur), EntDbError> {
         if Role::parse(role) == Some(Role::Eleve) {
             let propre: Uuid = sqlx::query_scalar("SELECT eleve_id FROM ent_eleve_compte WHERE etablissement_id = $1 AND user_id = $2").bind(etab).bind(acteur)
                 .fetch_optional(&mut *conn).await.map_err(db)?.ok_or(EntDbError::Forbidden)?;
@@ -196,7 +196,7 @@ impl PgEnt {
     }
 
     /// L'équipe qui rédige : gestionnaire ou professeur principal de l'élève (jamais la famille ni l'élève).
-    async fn psup_redacteur(&self, conn: &mut PgConnection, etab: Uuid, acteur: Uuid, role: &str, eleve: Uuid) -> Result<(), EntDbError> {
+    pub(crate) async fn psup_redacteur(&self, conn: &mut PgConnection, etab: Uuid, acteur: Uuid, role: &str, eleve: Uuid) -> Result<(), EntDbError> {
         if Role::parse(role) == Some(Role::Eleve) {
             return Err(EntDbError::Forbidden);
         }

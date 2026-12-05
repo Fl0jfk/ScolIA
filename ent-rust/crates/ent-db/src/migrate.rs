@@ -899,6 +899,8 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("2745_orientation_or4_carnet"),
     m!("2746_orientation_or5_affelnet"),
     m!("2748_orientation_or7_parcoursup"),
+    m!("2750_orientation_or8_admission_suivi"),
+    m!("2752_orientation_or9_devenir"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un

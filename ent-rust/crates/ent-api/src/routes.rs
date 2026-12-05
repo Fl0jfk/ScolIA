@@ -885,6 +885,8 @@ pub fn router() -> Router<AppState> {
     let r = r.merge(crate::orientation_or4::routes());
     let r = r.merge(crate::orientation_or5::routes());
     let r = r.merge(crate::orientation_or7::routes());
+    let r = r.merge(crate::orientation_or8::routes());
+    let r = r.merge(crate::orientation_or9::routes());
     // Socle 21, lot V15 : secrétariat des bulletins (`evaluations_v15.rs`).
     let r = r.merge(crate::evaluations_v15::routes());
     // Socle 2, lot E5 : propositions et paramétrage des champs (`eleve_propositions.rs`).

@@ -806,3 +806,7 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 
 ### Socle 22, lot C1 (2026-12-04)
 **2441** `competences_c1_national` (référentiel national en lecture seule : versions, 8 composantes, échelles et niveaux, types d'attestation ; semis idempotent), **2442** `competences_c1_parametres` (paramètres de l'année par niveau, journal ; clé composée `ent_niveau (etablissement_id, id)` ajoutée), **2443** `competences_c1_referentiels` (référentiels, versions, éléments, niveaux concernés, journal ; gardes de version publiée). Fin de tableau (règle 38), numéros sous 6429 : `MIGRATION_TAG` inchangé. 7 tables d'établissement avec RLS (+7 au compteur du test RLS).
+
+**2750** `orientation_or8_admission_suivi` (socle 37, lot OR8) : `ent_ori_admission` (situation déclarée par l'élève, vœux confirmés), `ent_ori_suivi` et `ent_ori_suivi_action` (élèves sans solution : un suivi ouvert par élève, année et origine, actions en ajout seul, clôture à motif codé), `ent_ori_reorientation` (demandée → instruite → procédure ouverte, refusée ou abandonnée) ; gardes SQL, RLS. Voir `37_ORIENTATION_OR8_LIVRAISON.md`.
+
+**2752** `orientation_or9_devenir` (socle 37, lot OR9) : `ent_ori_devenir` (situation codée, source, date ; effacement définitif par l'ancien élève) et `ent_ori_consentement_ancien` (recontact, questionnaire ; datés, révocables) ; gardes SQL, RLS. Voir `37_ORIENTATION_OR9_LIVRAISON.md`.
