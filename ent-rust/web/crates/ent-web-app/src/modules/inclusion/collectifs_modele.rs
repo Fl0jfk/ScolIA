@@ -96,17 +96,26 @@ pub fn verifier_collectif(
     })
 }
 
-/// Matière d'inclusion : trim, 1 à 80 points de code. La classe d'accueil n'est pas proposée (voir la conception).
-pub fn verifier_inclusion(matiere: &str) -> Result<NouvelleInclusionDto, String> {
+/// Matière d'inclusion : trim, 1 à 80 points de code ; classe d'accueil facultative (texte vide = aucune), qui doit
+/// être un identifiant valide (le serveur contrôle qu'elle existe et que l'année n'est pas clôturée).
+pub fn verifier_inclusion(matiere: &str, classe: &str) -> Result<NouvelleInclusionDto, String> {
     let m = matiere.trim();
     if m.is_empty() || m.chars().count() > MATIERE_INCLUSION_MAX {
         return Err(format!(
             "La matière compte de 1 à {MATIERE_INCLUSION_MAX} caractères."
         ));
     }
+    let classe = classe.trim();
+    let classe_accueil_id = if classe.is_empty() {
+        None
+    } else {
+        Some(classe.parse::<uuid::Uuid>().map_err(|_| {
+            "Classe d'accueil invalide : choisissez-en une dans la liste.".to_string()
+        })?)
+    };
     Ok(NouvelleInclusionDto {
         matiere: m.to_string(),
-        classe_accueil_id: None,
+        classe_accueil_id,
     })
 }
 
@@ -301,9 +310,21 @@ mod tests {
 
     #[test]
     fn inclusion_et_bilans() {
-        assert_eq!(verifier_inclusion(" EPS ").unwrap().matiere, "EPS");
-        assert!(verifier_inclusion(" ").is_err());
-        assert!(verifier_inclusion(&"m".repeat(81)).is_err());
+        assert_eq!(verifier_inclusion(" EPS ", "").unwrap().matiere, "EPS");
+        assert!(verifier_inclusion(" EPS ", "")
+            .unwrap()
+            .classe_accueil_id
+            .is_none());
+        assert!(verifier_inclusion(" ", "").is_err());
+        assert!(verifier_inclusion(&"m".repeat(81), "").is_err());
+        let c = uuid::Uuid::from_u128(5);
+        assert_eq!(
+            verifier_inclusion("EPS", &format!(" {c} "))
+                .unwrap()
+                .classe_accueil_id,
+            Some(c)
+        );
+        assert!(verifier_inclusion("EPS", "pas-un-id").is_err());
         assert!(verifier_bilan("Trimestre 1", "Bonne progression").is_ok());
         let (p, t) = verifier_bilan(&"p".repeat(41), "  ").unwrap_err();
         assert!(p.is_some() && t.as_deref() == Some("Le texte est vide."));

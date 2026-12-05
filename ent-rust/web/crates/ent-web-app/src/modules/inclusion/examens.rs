@@ -20,7 +20,8 @@ use uuid::Uuid;
 use super::examens_modele::{
     a_surveiller, construire_decision, est_ouverte, examens, gestes, libelle_examen,
     libelle_mesure, libelle_motif_a_faire, libelle_partie, libelle_procedure, libelle_statut,
-    nom_eleve_a_faire, nom_eleve_demande, phrase_limite, resume_decision, verifier_session,
+    nom_eleve_a_faire, nom_eleve_demande, phrase_limite, reconductibles, resume_decision,
+    verifier_session,
 };
 use super::modeles_modele::resultat_incertain;
 use crate::composants_metier::choix_enfant::{enfant_choisi, ChoixEnfant};
@@ -246,6 +247,57 @@ fn Campagne(session: SessionExamenDto, sessions: Sessions) -> impl IntoView {
     }
 }
 
+/// Reconduction d'une décision antérieure : charge à la demande les demandes des autres campagnes, propose celles de
+/// l'élève déjà décidées. Le serveur reste l'autorité (seules les mesures accordées et encore en place sont reprises).
+#[component]
+fn Reconduction(
+    eleve: Uuid,
+    nom: String,
+    courante: Uuid,
+    sessions: Sessions,
+    on_choisi: Callback<(Uuid, String)>,
+) -> impl IntoView {
+    let ouvert = RwSignal::new(false);
+    let anciennes = LocalResource::new(move || async move {
+        if !ouvert.get() {
+            return Ok(Vec::new());
+        }
+        let autres: Vec<SessionExamenDto> = sessions
+            .get_untracked()
+            .and_then(Result::ok)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|s| s.id != courante)
+            .collect();
+        let mut trouvees = Vec::new();
+        for s in autres {
+            let l = session::client().inclusion_demandes_examen(s.id).await?;
+            for d in reconductibles(&l, eleve) {
+                trouvees.push(d.clone());
+            }
+        }
+        Ok::<_, ent_web_api::ApiError>(trouvees)
+    });
+    let pour = nom.clone();
+    view! {
+        <Bouton variante=Variante::Secondaire taille=Taille::Compacte libelle_accessible=format!("Reconduire une décision antérieure de {pour}")
+            on_click=Callback::new(move |_| ouvert.update(|o| *o = !*o))>{move || if ouvert.get() { "Masquer les décisions" } else { "Reconduire…" }}</Bouton>
+        {move || ouvert.get().then(|| match anciennes.get() {
+            None => view! { <Squelette lignes=1 libelle="Recherche des décisions antérieures…"/> }.into_any(),
+            Some(Err(e)) => view! { <ErreurChargement erreur=e on_reessayer=Callback::new(move |_| anciennes.refetch())/> }.into_any(),
+            Some(Ok(l)) if l.is_empty() => view! { <p class="texte-attenue">"Aucune décision antérieure à reconduire pour cet élève."</p> }.into_any(),
+            Some(Ok(l)) => view! { <ul class="inc-liste">{l.into_iter().map(|d| {
+                let (src, n) = (d.id, nom.clone());
+                let titre = format!("{} — décidée{}", d.libelle, d.decision_le.map(|j| format!(" le {}", date_complete(j))).unwrap_or_default());
+                let pour = titre.clone();
+                view! { <li class="inc-ligne"><span>{titre}</span>
+                    <Bouton variante=Variante::Secondaire taille=Taille::Compacte libelle_accessible=format!("Reconduire : {pour}")
+                        on_click=Callback::new(move |_| on_choisi.run((src, n.clone())))>"Reconduire cette décision"</Bouton></li> }
+            }).collect_view()}</ul> }.into_any(),
+        })}
+    }
+}
+
 #[component]
 fn DetailCampagne(id: Uuid, ouverte: bool, sessions: Sessions) -> impl IntoView {
     let demandes: Demandes =
@@ -263,10 +315,10 @@ fn DetailCampagne(id: Uuid, ouverte: bool, sessions: Sessions) -> impl IntoView 
     });
     let ecriture = Ecriture::nouveau(recharger);
     let incertain = RwSignal::new(false);
-    let choix = RwSignal::new(None::<(Uuid, String)>);
+    let choix = RwSignal::new(None::<(Uuid, String, Option<Uuid>)>);
     let confirmer = RwSignal::new(false);
     let preparer = Callback::new(move |_| {
-        let Some((eleve, _)) = choix.get_untracked() else {
+        let Some((eleve, _, reconduire)) = choix.get_untracked() else {
             return;
         };
         incertain.set(false);
@@ -276,7 +328,7 @@ fn DetailCampagne(id: Uuid, ouverte: bool, sessions: Sessions) -> impl IntoView 
                     id,
                     &PreparerDemandeExamenDto {
                         eleve_id: eleve,
-                        reconduire_de: None,
+                        reconduire_de: reconduire,
                     },
                 )
                 .await
@@ -318,11 +370,12 @@ fn DetailCampagne(id: Uuid, ouverte: bool, sessions: Sessions) -> impl IntoView 
                     Some(Ok(l)) if l.is_empty() => view! { <p class="texte-attenue">"Aucun élève à proposer."</p> }.into_any(),
                     Some(Ok(l)) => view! { <ul class="inc-liste">{l.into_iter().map(|c| {
                         let nom = format!("{} {}", c.prenom.trim(), c.nom.trim());
-                        let (pour, eleve, n2) = (nom.clone(), c.eleve_id, nom.clone());
+                        let (pour, eleve, n2, pour_r) = (nom.clone(), c.eleve_id, nom.clone(), nom.clone());
                         view! { <li class="inc-ligne"><span>{format!("{nom} — {} mesure(s) d'examen en place", c.mesures)}</span>
                             <Bouton variante=Variante::Secondaire taille=Taille::Compacte desactive=Signal::derive(move || ecriture.en_cours.get())
                                 libelle_accessible=format!("Préparer la demande de {pour}")
-                                on_click=Callback::new(move |_| { choix.set(Some((eleve, n2.clone()))); confirmer.set(true); })>"Préparer la demande"</Bouton></li> }
+                                on_click=Callback::new(move |_| { choix.set(Some((eleve, n2.clone(), None))); confirmer.set(true); })>"Préparer la demande"</Bouton>
+                            <Reconduction eleve=eleve nom=pour_r courante=id sessions=sessions on_choisi=Callback::new(move |(src, n): (Uuid, String)| { choix.set(Some((eleve, n, Some(src)))); confirmer.set(true); })/></li> }
                     }).collect_view()}</ul> }.into_any(),
                 }}
             })}
@@ -330,7 +383,11 @@ fn DetailCampagne(id: Uuid, ouverte: bool, sessions: Sessions) -> impl IntoView 
             <Accordes id=id catalogue=cat/>
         </section>
         <ConfirmationDetaillee ouvert=confirmer id=format!("inc-x-prep-{id}") titre="Préparer cette demande ?"
-            message=Signal::derive(move || choix.get().map(|(_, n)| format!("Une demande pré-remplie des mesures en place sera préparée pour {n}. Son contenu est figé par une empreinte : la famille la lit puis la signe.")).unwrap_or_default())
+            message=Signal::derive(move || choix.get().map(|(_, n, r)| if r.is_some() {
+                format!("Une demande reconduite d'une décision antérieure sera préparée pour {n} : seules les mesures accordées et encore en place sont reprises. La famille la lit puis la signe.")
+            } else {
+                format!("Une demande pré-remplie des mesures en place sera préparée pour {n}. Son contenu est figé par une empreinte : la famille la lit puis la signe.")
+            }).unwrap_or_default())
             libelle_confirmer="Préparer" on_confirmer=preparer/>
     }
 }

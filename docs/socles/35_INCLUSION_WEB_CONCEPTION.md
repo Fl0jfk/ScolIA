@@ -198,3 +198,9 @@ W5 regroupe cinq familles de routes très différentes ; elle est livrée en tra
 
 ## Bilan de W4 et W5 (2026-12-05)
 Livrés dans l'ordre : W4 réunions et bilans, W5a pilotage, W5b examens, W5c liaisons, W5d tutorat, W5e collectifs et UPE2A. Restes assumés : convocation de la famille et de l'élève aux réunions (route serveur `convocables` à créer), reconduction d'une demande d'examen, classe d'accueil des inclusions, retrait d'un convoqué, parité des listes fermées côté `ent-db`, tests contre le vrai backend, vérification en navigateur.
+
+## Restes traités (2026-12-05, suite)
+- **Convocation de la famille et de l'élève** : nouvelle route `GET /inclusion/reunions/{id}/convocables` (gestion seulement, réunion planifiée, lecture tracée). Elle ne propose que les titulaires de l'autorité parentale d'un élève mineur (même règle que `convoquer` : lien communicant, autorité, mineur) et le compte de l'élève, hors personnes déjà convoquées. L'écran `FormConvocation` affiche ces comptes avec un bouton « Convoquer » ; la liste est rechargée après chaque convocation. Le serveur reste l'autorité : `convoquer` revérifie. Test DB ajouté dans `tests_inclusion_in5a.rs` (non exécuté localement : pas de Postgres ; la CI le joue).
+- **Reconduction d'une demande d'examen** : sur chaque élève proposé d'une campagne ouverte, « Reconduire… » charge à la demande les demandes des autres campagnes et propose les décisions de cet élève (`reconductibles`) ; le choix envoie `reconduire_de`. Le serveur ne reprend que les mesures accordées et encore en place, et refuse sinon.
+- **Classe d'accueil des inclusions** : sélecteur facultatif des classes de l'année en cours dans « Inclure dans une matière » ; `verifier_inclusion(matiere, classe)` valide l'identifiant. Le serveur refuse une classe inconnue ou d'une année clôturée.
+- Restes : parité des listes fermées côté `ent-db`, tests contre le vrai backend, vérification en navigateur (R1).

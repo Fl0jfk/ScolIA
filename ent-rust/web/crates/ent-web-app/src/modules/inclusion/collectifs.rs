@@ -357,13 +357,15 @@ fn Membre(m: MembreCollectifDto, nature: String, recharger: Callback<()>) -> imp
     let incertain = RwSignal::new(false);
     let panneau = RwSignal::new(None::<&'static str>);
     let matiere = RwSignal::new(String::new());
+    let classe_accueil = RwSignal::new(String::new());
     let err_mat = RwSignal::new(None::<String>);
     let confirmer_inclusion = RwSignal::new(false);
     let bilan_sortie = RwSignal::new(String::new());
     let err_sortie = RwSignal::new(None::<String>);
     let confirmer_sortie = RwSignal::new(false);
     let inclure = Callback::new(move |_| {
-        let Ok(n) = verifier_inclusion(&matiere.get_untracked()) else {
+        let Ok(n) = verifier_inclusion(&matiere.get_untracked(), &classe_accueil.get_untracked())
+        else {
             return;
         };
         incertain.set(false);
@@ -374,6 +376,7 @@ fn Membre(m: MembreCollectifDto, nature: String, recharger: Callback<()>) -> imp
             {
                 Ok(_) => {
                     matiere.set(String::new());
+                    classe_accueil.set(String::new());
                     Ok(format!("Inclusion en {} enregistrée.", n.matiere))
                 }
                 Err(e) => {
@@ -429,7 +432,8 @@ fn Membre(m: MembreCollectifDto, nature: String, recharger: Callback<()>) -> imp
             Some("inclure") => view! {
                 <section aria-label="Inclure dans une matière">
                     <ChampTexte id=format!("inc-c-mat-{id}") libelle="Matière" valeur=matiere aide="80 caractères au plus. Une inclusion par matière à la fois." requis=true erreur=err_mat/>
-                    <Bouton variante=Variante::Primaire desactive=Signal::derive(move || ecriture.en_cours.get()) on_click=Callback::new(move |_| match verifier_inclusion(&matiere.get_untracked()) {
+                    <ClasseAccueil id=format!("inc-c-cl-{id}") valeur=classe_accueil/>
+                    <Bouton variante=Variante::Primaire desactive=Signal::derive(move || ecriture.en_cours.get()) on_click=Callback::new(move |_| match verifier_inclusion(&matiere.get_untracked(), &classe_accueil.get_untracked()) {
                         Ok(_) => { err_mat.set(None); confirmer_inclusion.set(true); }
                         Err(m) => err_mat.set(Some(m)),
                     })>"Inclure"</Bouton>
@@ -699,6 +703,32 @@ fn CollectifChoisi(eleve: Signal<Option<Uuid>>) -> impl IntoView {
                     <p class="texte-attenue">{if c.matieres.is_empty() { "Aucune inclusion en classe pour l'instant.".to_string() } else { format!("Inclus en classe en : {}.", c.matieres.join(", ")) }}</p>
                 </li>
             }).collect_view()}</ul> }.into_any(),
+        }}
+    }
+}
+
+/// Choix facultatif de la classe d'accueil d'une inclusion (classes de l'année en cours, chargées à l'ouverture du
+/// panneau). Sans choix, l'inclusion n'est rattachée à aucune classe ; le serveur refuse une classe d'une année clôturée.
+#[component]
+fn ClasseAccueil(id: String, valeur: RwSignal<String>) -> impl IntoView {
+    let classes = LocalResource::new(|| async {
+        session::client()
+            .classes(crate::noyau::temps::aujourdhui())
+            .await
+    });
+    view! {
+        {move || match classes.get() {
+            None => view! { <Squelette lignes=1 libelle="Chargement des classes…"/> }.into_any(),
+            Some(Err(e)) => view! { <ErreurChargement erreur=e on_reessayer=Callback::new(move |_| classes.refetch())/> }.into_any(),
+            Some(Ok(l)) => {
+                let mut options = vec![(String::new(), "Aucune classe d'accueil".to_string())];
+                options.extend(
+                    crate::modules::classes::modele::trier_classes(l)
+                        .into_iter()
+                        .map(|c| (c.id.to_string(), c.libelle)),
+                );
+                view! { <Selection id=id.clone() libelle="Classe d'accueil (facultative)" valeur=valeur options=options aide="Classe qui accueille l'élève pour cette matière."/> }.into_any()
+            }
         }}
     }
 }

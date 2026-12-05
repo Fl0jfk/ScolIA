@@ -4,7 +4,7 @@ use ent_types::inclusion::{
     AFaireExamenDto, AccordeExamenDto, AjouterConvoqueDto, AnnulerReunionDto, AvisARendreDto,
     BesoinDto, BilanARedigerDto, BilanCollectifDto, BilanDemandeDto, BilansReunionDto,
     CandidatExamenDto, CelluleStatDto, ClorerDossierDto, CollectifDto, CompteRenduAjouteDto,
-    CompteRenduReunionDto, ConformiteEleveDto, CoordonnateurDto, CreerVersionDto,
+    CompteRenduReunionDto, ConformiteEleveDto, ConvocableDto, CoordonnateurDto, CreerVersionDto,
     DecisionDemandeExamenDto, DemandeExamenDto, DemanderBilansDto, DesignerReferentDto,
     DesignerTuteurDto, DonnerRetourDto, DossierDto, EcheanceUpe2aDto, EleveAmenageDto,
     EntreeCollectifDto, IdCreeDto, InclusionPlanifieeDto, InviteDto, LiaisonDto, LigneJournalDto,
@@ -506,6 +506,19 @@ impl ApiClient {
             Methode::Post,
             &format!("/inclusion/reunions/{id}/convoques"),
             Some(corps),
+        )
+        .await
+    }
+
+    /// `GET /inclusion/reunions/{id}/convocables` : comptes famille et élève encore convocables.
+    pub async fn inclusion_convocables(
+        &self,
+        id: uuid::Uuid,
+    ) -> Result<Vec<ConvocableDto>, ApiError> {
+        self.appel(
+            Methode::Get,
+            &format!("/inclusion/reunions/{id}/convocables"),
+            None,
         )
         .await
     }

@@ -87,7 +87,15 @@ async fn in5a_reunions_convocations_releve_compte_rendu_et_diffusion() {
     assert!(refus(ent.inclusion_reunion_convoquer_for_actor(etab, dir, "direction", r.id, conv("cpe", Some(agent_cpe), None, Some("X"))).await), "un seul des trois");
     assert!(refus(ent.inclusion_reunion_convoquer_for_actor(etab, dir, "direction", r.id, conv("cpe", Some(agent_sans_compte), None, None)).await));
     assert!(introuvable(ent.inclusion_reunion_convoquer_for_actor(etab, dir, "direction", r.id, conv("cpe", Some(Uuid::new_v4()), None, None)).await));
+    // Comptes convocables : la gestion seulement ; la famille titulaire est proposée tant qu'elle n'est pas convoquée.
+    assert!(interdit(ent.inclusion_reunion_convocables_for_actor(etab, prof, "prof", r.id).await));
+    assert!(introuvable(ent.inclusion_reunion_convocables_for_actor(etab, dir, "direction", Uuid::new_v4()).await));
+    let propose = ent.inclusion_reunion_convocables_for_actor(etab, dir, "direction", r.id).await.unwrap();
+    assert!(propose.iter().any(|c| c.user_id == par && c.qualite == "famille"));
+    assert!(!propose.iter().any(|c| c.user_id == par_tom), "pas titulaire de Léa");
     ent.inclusion_reunion_convoquer_for_actor(etab, dir, "direction", r.id, famille(par)).await.unwrap();
+    let propose = ent.inclusion_reunion_convocables_for_actor(etab, dir, "direction", r.id).await.unwrap();
+    assert!(!propose.iter().any(|c| c.user_id == par), "déjà convoquée : plus proposée");
     assert!(refus(ent.inclusion_reunion_convoquer_for_actor(etab, dir, "direction", r.id, famille(par)).await), "déjà convoquée");
     ent.inclusion_reunion_convoquer_for_actor(etab, dir, "direction", r.id, conv("cpe", Some(agent_cpe), None, None)).await.unwrap();
     ent.inclusion_reunion_convoquer_for_actor(etab, dir, "direction", r.id, conv("enseignant_referent", None, None, Some("Mme Durand"))).await.unwrap();

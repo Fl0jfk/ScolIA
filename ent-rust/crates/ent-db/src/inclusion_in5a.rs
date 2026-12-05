@@ -120,6 +120,15 @@ pub struct ConvoqueVue {
     pub present: Option<bool>,
 }
 
+/// Compte famille ou élève que l'on peut convoquer à une réunion planifiée (INC-201).
+#[derive(Debug, Clone, Serialize)]
+pub struct ConvocableVue {
+    pub user_id: Uuid,
+    /// `famille` ou `eleve`.
+    pub qualite: String,
+    pub libelle: Option<String>,
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct ReunionVue {
     pub id: Uuid,
@@ -390,6 +399,51 @@ impl PgEnt {
         inc_tracer(&mut tx, etab, acteur, role, Some(eleve), "reunion", "modifier").await?;
         evenement(&mut tx, etab, types::CONVOCATION, pid, Some(eleve), acteur).await?;
         let v = charger(&mut tx, etab, None, Some(id)).await?.pop().ok_or_else(introuvable)?;
+        tx.commit().await.map_err(db)?;
+        Ok(v)
+    }
+
+    /// Comptes que la gestion peut encore convoquer : titulaires de l'autorité parentale d'un élève mineur (mêmes règles
+    /// que `convoquer`) et compte de l'élève, hors déjà convoqués. Lecture tracée.
+    pub async fn inclusion_reunion_convocables_for_actor(&self, etab: Uuid, acteur: Uuid, role: &str, id: Uuid) -> Result<Vec<ConvocableVue>, EntDbError> {
+        let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
+        self.in1_gestionnaire(&mut tx, etab, acteur, role).await?;
+        let (eleve, statut, _) = verrouiller(&mut tx, etab, id).await?;
+        if statut != "planifiee" {
+            return Err(refus(RefusMetier::Conflit, "On ne convoque que pour une réunion planifiée."));
+        }
+        let candidats: Vec<(Uuid, Option<String>, Option<String>)> = sqlx::query_as(
+            "SELECT DISTINCT l.user_id, p.prenom, p.nom
+               FROM ent_eleve_lien_communicant l
+               LEFT JOIN ent_personne p ON p.etablissement_id = l.etablissement_id AND p.user_id = l.user_id
+              WHERE l.etablissement_id = $1 AND l.eleve_id = $2 AND l.user_id IS NOT NULL
+                AND NOT EXISTS (SELECT 1 FROM ent_inc_reunion_participant x
+                                 WHERE x.etablissement_id = l.etablissement_id AND x.reunion_id = $3
+                                   AND x.user_id = l.user_id AND x.retire_le IS NULL)")
+            .bind(etab).bind(eleve).bind(id).fetch_all(&mut *tx).await.map_err(db)?;
+        let compte_eleve: Option<(Uuid, Option<String>, Option<String>)> = sqlx::query_as(
+            "SELECT c.user_id, p.prenom, p.nom
+               FROM ent_eleve_compte c
+               LEFT JOIN ent_personne p ON p.etablissement_id = c.etablissement_id AND p.user_id = c.user_id
+              WHERE c.etablissement_id = $1 AND c.eleve_id = $2
+                AND NOT EXISTS (SELECT 1 FROM ent_inc_reunion_participant x
+                                 WHERE x.etablissement_id = c.etablissement_id AND x.reunion_id = $3
+                                   AND x.user_id = c.user_id AND x.retire_le IS NULL)")
+            .bind(etab).bind(eleve).bind(id).fetch_optional(&mut *tx).await.map_err(db)?;
+        let nom = |p: Option<String>, n: Option<String>| {
+            let t = [p, n].into_iter().flatten().collect::<Vec<_>>().join(" ");
+            (!t.trim().is_empty()).then_some(t)
+        };
+        let mut v = Vec::new();
+        for (u, p, n) in candidats {
+            if self.parent_titulaire_eleve_mineur(etab, u, eleve).await? {
+                v.push(ConvocableVue { user_id: u, qualite: "famille".into(), libelle: nom(p, n) });
+            }
+        }
+        if let Some((u, p, n)) = compte_eleve {
+            v.push(ConvocableVue { user_id: u, qualite: "eleve".into(), libelle: nom(p, n) });
+        }
+        inc_tracer(&mut tx, etab, acteur, role, Some(eleve), "reunion", "lister").await?;
         tx.commit().await.map_err(db)?;
         Ok(v)
     }

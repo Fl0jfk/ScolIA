@@ -393,7 +393,14 @@ fn FormDemandeBilans(id: Uuid, ecriture: Ecriture, on_fini: Callback<()>) -> imp
 #[component]
 fn FormConvocation(reunion: ReunionDto, liste: Liste, on_fini: Callback<()>) -> impl IntoView {
     let id = reunion.id;
-    let ecriture = Ecriture::nouveau(Callback::new(move |_| liste.refetch()));
+    let comptes =
+        LocalResource::new(
+            move || async move { session::client().inclusion_convocables(id).await },
+        );
+    let ecriture = Ecriture::nouveau(Callback::new(move |_| {
+        liste.refetch();
+        comptes.refetch();
+    }));
     let annuaire =
         LocalResource::new(|| async { session::client().annuaire_personnel("", "actif").await });
     let recherche = RwSignal::new(String::new());
@@ -417,7 +424,24 @@ fn FormConvocation(reunion: ReunionDto, liste: Liste, on_fini: Callback<()>) -> 
         <section aria-label="Convoquer">
             <h4>"Convoquer"</h4>
             <RetourEcriture ecriture=ecriture/>
-            <Alerte niveau=Niveau::Info titre="Famille et élève : à convoquer depuis leur compte, pas encore proposé ici."/>
+            <h5>"Famille et élève"</h5>
+            {move || match comptes.get() {
+                None => view! { <Squelette lignes=1 libelle="Chargement des comptes…"/> }.into_any(),
+                Some(Err(e)) => view! { <ErreurChargement erreur=e on_reessayer=Callback::new(move |_| comptes.refetch())/> }.into_any(),
+                Some(Ok(l)) if l.is_empty() => view! { <p class="texte-attenue">"Aucun compte famille ou élève à proposer (déjà convoqués, ou sans autorité parentale d'un mineur)."</p> }.into_any(),
+                Some(Ok(l)) => view! { <ul class="inc-liste">{l.into_iter().map(|c| {
+                    let nom = c.libelle.clone().unwrap_or_else(|| libelle_qualite(&c.qualite).to_string());
+                    let pour = nom.clone();
+                    let (u, q) = (c.user_id, c.qualite.clone());
+                    view! { <li class="inc-ligne"><span>{libelle_qualite(&c.qualite)}{c.libelle.clone().map(|l| format!(" : {l}"))}</span>
+                        <Bouton variante=Variante::Secondaire taille=Taille::Compacte desactive=Signal::derive(move || ecriture.en_cours.get())
+                            libelle_accessible=format!("Convoquer {pour}")
+                            on_click=Callback::new(move |_| {
+                                envoyer(AjouterConvoqueDto { qualite: q.clone(), agent_id: None, user_id: Some(u), nom_externe: None }, nom.clone());
+                            })>"Convoquer"</Bouton></li> }
+                }).collect_view()}</ul> }.into_any(),
+            }}
+            <h5>"Personnel et intervenants"</h5>
             <Selection id=format!("inc-r-conv-q-{id}") libelle="Qualité" valeur=qualite options=opts requis=true erreur=err_q/>
             <Case id=format!("inc-r-conv-ext-{id}") libelle="Intervenant extérieur (sans compte)" coche=exterieur/>
             {move || if exterieur.get() {

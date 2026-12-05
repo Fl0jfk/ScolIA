@@ -509,6 +509,15 @@ pub struct AnnulerReunionDto {
     pub motif: String,
 }
 
+/// Élément de `GET /inclusion/reunions/{id}/convocables` : compte famille ou élève que l'on peut convoquer.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ConvocableDto {
+    pub user_id: uuid::Uuid,
+    pub qualite: String,
+    #[serde(default)]
+    pub libelle: Option<String>,
+}
+
 /// Corps de `POST /inclusion/reunions/{id}/convoques` : agent avec compte **ou** nom d'un intervenant extérieur pour
 /// le personnel ; un compte (`user_id`) pour la famille et l'élève.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
