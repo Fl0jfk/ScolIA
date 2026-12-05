@@ -880,6 +880,9 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("2441_competences_c1_national"),
     m!("2442_competences_c1_parametres"),
     m!("2443_competences_c1_referentiels"),
+    // Socle 22, lot C2, première partie (2444 : positionnements historisés, source « observation » ; **fin de tableau**, règle 38).
+    // Ses fonctions portent leur `search_path`. Numéro sous 6429 : `MIGRATION_TAG` inchangé.
+    m!("2444_competences_c2_positionnements"),
     // Socle 22, lot C5 (2449 : types d'attestation, attestations, historique en ajout seul).
     m!("2449_competences_c5_attestations"),
 ];

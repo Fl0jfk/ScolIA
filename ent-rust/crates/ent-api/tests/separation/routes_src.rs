@@ -23,6 +23,7 @@ const METHODES: [(&str, &str); 5] = [
 pub const SOURCES: [&str; 131] = [
     include_str!("../../src/routes.rs"),
     include_str!("../../src/competences_c1.rs"),
+    include_str!("../../src/competences_c2.rs"),
     include_str!("../../src/competences_c5.rs"),
     include_str!("../../src/cahier.rs"),
     include_str!("../../src/cahier_c3.rs"),
@@ -158,6 +159,7 @@ pub const SOURCES: [&str; 131] = [
 pub const NOMS_SOURCES: [&str; 131] = [
     "routes.rs",
     "competences_c1.rs",
+    "competences_c2.rs",
     "competences_c5.rs",
     "cahier.rs",
     "cahier_c3.rs",

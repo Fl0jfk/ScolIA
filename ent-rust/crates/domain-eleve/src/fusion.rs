@@ -68,6 +68,7 @@ const fn r(table: &'static str, cle: &'static [&'static str], raison: &'static s
 /// Registre de toutes les tables qui portent `eleve_id` (ordre alphabétique).
 pub const TABLES_ELEVE: &[TableEleve] = &[
     r("cmp_attestation", &["id"], "fait daté et historisé (socle 22, C5) : l'élève d'une attestation ne change pas (garde de la base), le secrétariat l'annule et la saisit à nouveau sur la fiche conservée"),
+    r("cmp_positionnement", &["id"], "positionnement de compétence (socle 22 C2) : élève immuable (déclencheur de 2444), historique en ajout seul ; reste sur la fiche où il a été saisi, lisible via la fusion ; la synthèse par élève conservé est une suite du lot C3"),
     d("ent_absence", &["id"]),
     d("ent_absence_declaration", &["id"]),
     d("ent_absence_seance", &["id"]),
@@ -375,8 +376,8 @@ pub fn domaine_fusion(table: &str) -> &'static str {
         ("ent_afaire", "Démarches à faire"),
         ("ent_note", "Évaluations"),
         ("eva_", "Évaluations"),
-        ("ent_competence", "Évaluations"),
         ("cmp_", "Évaluations"),
+        ("ent_competence", "Évaluations"),
         ("ent_bulletin", "Évaluations"),
         ("ent_bilan", "Évaluations"),
         ("ent_orientation", "Évaluations"),
