@@ -1,0 +1,30 @@
+//! Inclusion (socle 35) : routes `/inclusion/…` d'`ent-api`, inchangées ; types d'`ent-types::inclusion`.
+
+use ent_types::inclusion::{MesAccesInclusionDto, ModeleTraduitDto, NouveauModeleTraduitDto};
+
+use crate::{ApiClient, ApiError, Methode};
+
+impl ApiClient {
+    /// `GET /inclusion/mes-acces` : capacités de l'appelant (menu seulement, le serveur revérifie chaque route).
+    pub async fn inclusion_mes_acces(&self) -> Result<MesAccesInclusionDto, ApiError> {
+        self.appel(Methode::Get, "/inclusion/mes-acces", None).await
+    }
+
+    /// `GET /inclusion/modeles-traduits` : dernière version de chaque couple document × langue (200 au plus).
+    /// Chaque lecture est tracée par le serveur : l'écran charge **une fois**, il ne rafraîchit pas.
+    pub async fn inclusion_modeles_traduits(&self) -> Result<Vec<ModeleTraduitDto>, ApiError> {
+        self.appel(Methode::Get, "/inclusion/modeles-traduits", None)
+            .await
+    }
+
+    /// `POST /inclusion/modeles-traduits` (201) : valide la version suivante. Pas d'`Idempotency-Key` : deux envois
+    /// font deux versions ; l'écran recharge la liste après une erreur réseau avant de proposer de réessayer.
+    pub async fn inclusion_creer_modele_traduit(
+        &self,
+        n: &NouveauModeleTraduitDto,
+    ) -> Result<ModeleTraduitDto, ApiError> {
+        let corps = serde_json::to_value(n).map_err(|e| ApiError::Decodage(e.to_string()))?;
+        self.appel(Methode::Post, "/inclusion/modeles-traduits", Some(corps))
+            .await
+    }
+}

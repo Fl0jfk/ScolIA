@@ -1137,10 +1137,19 @@ impl PgEnt {
             return Err(EntDbError::Forbidden);
         }
         let staff = Role::parse(role).is_some_and(|r| r.is_staff());
-        let ids: Vec<(Uuid,)> = sqlx::query_as(
-            "SELECT id FROM ent_bilan_cycle
-              WHERE etablissement_id = $1 AND eleve_id = $2 AND ($3 OR statut = 'valide')
-              ORDER BY cycle, updated_at",
+        // Un bilan lu par la famille ou l'élève doit être validé ET suivre la publication du bulletin de la DERNIÈRE
+        // période de son année (socle 22, lot C0, CD2 ; R-V7 : rien sans publication). La dernière période est celle
+        // dont la fin est la plus tardive parmi les périodes de l'année du bilan.
+        let mut ids: Vec<(Uuid, Option<Uuid>)> = sqlx::query_as(
+            "SELECT b.id,
+                    (SELECT p.id FROM ent_note_periode p
+                      WHERE p.etablissement_id = b.etablissement_id
+                        AND p.date_fin BETWEEN a.date_debut AND a.date_fin
+                      ORDER BY p.date_fin DESC, p.date_debut DESC, p.id LIMIT 1)
+               FROM ent_bilan_cycle b
+               JOIN ent_annee_scolaire a ON a.etablissement_id = b.etablissement_id AND a.id = b.annee_id
+              WHERE b.etablissement_id = $1 AND b.eleve_id = $2 AND ($3 OR b.statut = 'valide')
+              ORDER BY b.cycle, b.updated_at",
         )
         .bind(etab)
         .bind(eleve_id)
@@ -1148,6 +1157,11 @@ impl PgEnt {
         .fetch_all(&mut *TenantTx::begin(self.pool(), etab).await?)
         .await
         .map_err(db)?;
+        if !staff {
+            let publiees = self.periodes_publiees_famille(etab, eleve_id).await?;
+            ids.retain(|(_, derniere)| derniere.is_some_and(|p| publiees.contains(&p)));
+        }
+        let ids: Vec<(Uuid,)> = ids.into_iter().map(|(id, _)| (id,)).collect();
         let mut out = Vec::new();
         for (id,) in ids {
             out.push(self.eva_bilan(etab, id).await?);

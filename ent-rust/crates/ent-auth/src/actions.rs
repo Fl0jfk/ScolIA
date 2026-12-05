@@ -789,6 +789,15 @@ pub enum Action {
     /// Socle 34, lot S2a (SAN-128) : voir « qui est à l'infirmerie maintenant », sans motif ni soin, mouvements
     /// confidentiels exclus (R-S50). Vie scolaire, direction.
     SanteMouvementsLire,
+    /// Socle 22, lot C0 (CD4) : créer et modifier les référentiels de compétences de l'établissement (items du socle
+    /// commun, libellés). Un libellé modifié change la lecture de tout l'historique : réservé à la direction.
+    CompetencesReferentielsGerer,
+    /// Socle 22, lot C1 (CMP-100) : consulter le référentiel national et les référentiels de l'établissement (versions,
+    /// éléments), ainsi que les paramètres de l'année. Aucune donnée d'élève.
+    CompetencesLire,
+    /// Socle 22, lot C1 (CMP-111, CMP-112) : régler, par niveau et pour l'année, le mode (notes, positionnements), l'échelle et la
+    /// méthode de synthèse ; figés au premier arrêt des notes (R-C4). Direction.
+    CompetencesParametrer,
 }
 
 /// Sur quoi une action s'applique.
@@ -813,7 +822,7 @@ pub enum Portee {
 }
 
 impl Action {
-    pub const TOUTES: [Action; 326] = [
+    pub const TOUTES: [Action; 329] = [
         Action::NotesLire,
         Action::NotesSaisir,
         Action::CompetencesEvaluer,
@@ -886,6 +895,10 @@ impl Action {
         Action::CahierLire,
         Action::CahierEcrire,
         Action::CahierViser,
+        // Socle 22, lot C0 : hors des 53 historiques et hors de la fin du tableau (positions testées).
+        Action::CompetencesReferentielsGerer,
+        Action::CompetencesLire,
+        Action::CompetencesParametrer,
         // Transverse « individu » (2026-11-27) : hors des 53 historiques et hors de la fin du tableau (positions testées).
         Action::PersonnesIndividuRelier,
         Action::PersonnesIndividuLever,
@@ -1181,6 +1194,9 @@ impl Action {
             Self::NotesLire => "notes.lire",
             Self::NotesSaisir => "notes.saisir",
             Self::CompetencesEvaluer => "competences.evaluer",
+            Self::CompetencesReferentielsGerer => "competences.referentiels_gerer",
+            Self::CompetencesLire => "competences.lire",
+            Self::CompetencesParametrer => "competences.parametrer",
             Self::AbsencesLire => "absences.lire",
             Self::AbsencesJustifier => "absences.justifier",
             Self::DossierLire => "dossier.lire",
@@ -1513,6 +1529,9 @@ impl Action {
             Self::NotesLire => "Lire les notes",
             Self::NotesSaisir => "Saisir des notes",
             Self::CompetencesEvaluer => "Évaluer les compétences",
+            Self::CompetencesReferentielsGerer => "Gérer les référentiels de compétences de l'établissement",
+            Self::CompetencesLire => "Consulter le référentiel national et les référentiels de compétences de l'établissement",
+            Self::CompetencesParametrer => "Régler le mode, l'échelle et la méthode de synthèse des compétences pour l'année",
             Self::AbsencesLire => "Lire les absences et la vie scolaire",
             Self::AbsencesJustifier => "Traiter les justificatifs d'absence",
             Self::DossierLire => "Consulter le dossier de l'élève",
@@ -1989,6 +2008,9 @@ impl Action {
             | Self::CahierAccesInspection
             | Self::CahierExporter
             | Self::CahierCloturer
+            | Self::CompetencesReferentielsGerer
+            | Self::CompetencesLire
+            | Self::CompetencesParametrer
             | Self::SanteModuleLire
             | Self::SanteModuleGerer
             | Self::SanteModuleAttester
@@ -2326,6 +2348,7 @@ pub fn modele_par_defaut(role: Role) -> Vec<(Action, Portee)> {
     socle_06_personnels(role, &mut d);
     socle_07_documents(role, &mut d);
     socle_18_formulaires(role, &mut d);
+    socle_22_competences(role, &mut d);
     socle_27_rgpd(role, &mut d);
     socle_34_sante_s1(role, &mut d);
     socle_34_sante_s2a(role, &mut d);
@@ -3408,6 +3431,19 @@ fn socle_32_espaces(role: Role, d: &mut Vec<(Action, Portee)>) {
     d.push(etab(EspacesPartager));
     if role == Role::Direction {
         d.push(etab(EspacesJournalLire));
+    }
+}
+
+/// Socle 22, lot C0 : référentiels de compétences (`22_COMPETENCES.md` §2.2 CD4, §15.1). Direction et administrateur
+/// seulement ; l'évaluation des élèves reste `competences.evaluer` (professeurs et vie scolaire).
+fn socle_22_competences(role: Role, d: &mut Vec<(Action, Portee)>) {
+    if matches!(role, Role::Admin | Role::Direction) {
+        d.push((Action::CompetencesReferentielsGerer, Portee::Etablissement));
+        d.push((Action::CompetencesParametrer, Portee::Etablissement));
+    }
+    // Consulter les référentiels : le personnel qui lit les notes (professeurs, vie scolaire, secrétariat, direction).
+    if role.can_read_notes_staff() {
+        d.push((Action::CompetencesLire, Portee::Etablissement));
     }
 }
 
