@@ -164,3 +164,44 @@ impl ApiClient {
         .await
     }
 }
+
+impl ApiClient {
+    /// `GET /discipline/exemplaires/a-suivre` : exemplaires dont la preuve de remise manque.
+    pub async fn discipline_exemplaires_a_suivre(&self) -> Result<Vec<ExemplaireDto>, ApiError> {
+        self.appel(Methode::Get, "/discipline/exemplaires/a-suivre", None)
+            .await
+    }
+
+    /// `POST /discipline/exemplaires/{id}/remise`.
+    pub async fn discipline_enregistrer_remise(
+        &self,
+        id: Uuid,
+        b: &RemiseBody,
+    ) -> Result<ExemplaireDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/discipline/exemplaires/{id}/remise"),
+            corps(b)?,
+        )
+        .await
+    }
+
+    /// `GET /discipline/saisines`.
+    pub async fn discipline_saisines(&self) -> Result<Vec<DemandeSaisineDto>, ApiError> {
+        self.appel(Methode::Get, "/discipline/saisines", None).await
+    }
+
+    /// `POST /discipline/saisines/{id}/repondre`.
+    pub async fn discipline_repondre_saisine(
+        &self,
+        id: Uuid,
+        b: &ReponseSaisineBody,
+    ) -> Result<DemandeSaisineDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/discipline/saisines/{id}/repondre"),
+            corps(b)?,
+        )
+        .await
+    }
+}

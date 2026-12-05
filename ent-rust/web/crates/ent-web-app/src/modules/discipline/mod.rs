@@ -19,6 +19,7 @@ pub mod modele_d3;
 pub mod procedure_actions;
 pub mod procedures;
 pub mod punitions;
+pub mod remises;
 pub mod retenues;
 
 use ent_web_api::discipline_types::{
@@ -48,6 +49,7 @@ use modele::{
 pub use fiche::PageIncident;
 pub use procedures::{PageProcedure, PageProcedures};
 pub use punitions::{PageASuivre, PageDonnerPunition, PageMesPunitions};
+pub use remises::{PageRemises, PageSaisines};
 pub use retenues::{PagePlanningRetenues, PageSeanceRetenue};
 
 fn ton(code: &str) -> TonEtat {

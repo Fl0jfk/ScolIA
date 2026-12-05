@@ -7,7 +7,7 @@
 use chrono::NaiveDate;
 use ent_types::discipline_d3::{
     DecisionBody, DefenseBody, EmettrePieceBody, EngagerProcedureBody, LeverMesureBody, MesureBody,
-    TerminerBody,
+    RemiseBody, ReponseSaisineBody, TerminerBody,
 };
 use uuid::Uuid;
 
@@ -382,6 +382,89 @@ pub fn corps_decision(s: &SaisieDecision) -> Result<DecisionBody, &'static str> 
     })
 }
 
+// ─── D3c : preuves de remise et demandes de saisine ───
+
+pub const ETATS_REMISE: &[(&str, &str)] = &[
+    ("presentee", "Présentée"),
+    ("avisee", "Avisée"),
+    ("distribuee", "Distribuée"),
+    ("non_reclamee", "Non réclamée"),
+    ("retournee", "Retournée"),
+    (
+        "refusee",
+        "Refusée (refus de signer constaté par un témoin)",
+    ),
+];
+
+pub fn libelle_etat_remise(code: &str) -> String {
+    match code {
+        "emise" => "À remettre",
+        "presentee" => "Présentée",
+        "avisee" => "Avisée",
+        "distribuee" => "Distribuée",
+        "non_reclamee" => "Non réclamée",
+        "retournee" => "Retournée",
+        "refusee" => "Refusée",
+        autre => return autre.to_string(),
+    }
+    .to_string()
+}
+
+pub fn libelle_nature_piece(code: &str) -> String {
+    NATURES_PIECE
+        .iter()
+        .find(|(c, _)| *c == code)
+        .map(|(_, l)| l.to_string())
+        .unwrap_or_else(|| match code {
+            "mesure_conservatoire" => "Mesure conservatoire".to_string(),
+            "levee_mesure" => "Levée de la mesure conservatoire".to_string(),
+            "refus_saisine" => "Réponse à une demande de saisine".to_string(),
+            autre => autre.to_string(),
+        })
+}
+
+pub fn libelle_mode_remise(code: &str) -> String {
+    MODES_REMISE
+        .iter()
+        .find(|(c, _)| *c == code)
+        .map(|(_, l)| l.to_string())
+        .unwrap_or_else(|| code.to_string())
+}
+
+/// Remise : l'état est celui du fait constaté ; la date par défaut est celle du serveur (jamais supposée ici) ; le
+/// numéro d'envoi est facultatif. Le serveur refuse un état incohérent avec le mode (ex. refus sans témoin).
+pub fn corps_remise(etat: &str, numero_envoi: &str) -> Result<RemiseBody, &'static str> {
+    if etat.is_empty() {
+        return Err("Choisissez ce qui s'est passé.");
+    }
+    Ok(RemiseBody {
+        etat: etat.to_string(),
+        le: None,
+        numero_envoi: texte_optionnel(numero_envoi),
+        preuve_document_id: None,
+        temoin_user_id: None,
+    })
+}
+
+/// Réponse à une demande de saisine : saisir le conseil (procédure choisie) ou refuser avec motivation.
+pub fn corps_reponse_saisine(
+    procedure: &str,
+    motivation: &str,
+) -> Result<ReponseSaisineBody, &'static str> {
+    let p = procedure.trim();
+    if p.is_empty() {
+        return Ok(ReponseSaisineBody {
+            saisir: None,
+            motivation: Some(motif_recevable(motivation)?),
+        });
+    }
+    let id = Uuid::parse_str(p).map_err(|_| "Procédure invalide.")?;
+    Ok(ReponseSaisineBody {
+        saisir: Some(id),
+        motivation: texte_optionnel(motivation),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -462,5 +545,29 @@ mod tests {
         assert!(corps_defense("", "x", "", false).is_err());
         assert!(corps_piece("", "coffre").is_err());
         assert!(date_optionnelle("31/12").is_err());
+    }
+
+    #[test]
+    fn remise_et_saisine() {
+        assert!(corps_remise("", "").is_err());
+        let r = corps_remise("distribuee", " AR123 ").unwrap();
+        assert_eq!(r.numero_envoi.as_deref(), Some("AR123"));
+        assert!(r.le.is_none());
+        assert!(corps_reponse_saisine("", "").is_err());
+        assert!(corps_reponse_saisine("", "faits mineurs")
+            .unwrap()
+            .saisir
+            .is_none());
+        assert!(corps_reponse_saisine("pas-un-uuid", "").is_err());
+        let p = Uuid::nil().to_string();
+        assert_eq!(
+            corps_reponse_saisine(&p, "").unwrap().saisir,
+            Some(Uuid::nil())
+        );
+        assert_eq!(libelle_etat_remise("emise"), "À remettre");
+        assert_eq!(
+            libelle_nature_piece("levee_mesure"),
+            "Levée de la mesure conservatoire"
+        );
     }
 }

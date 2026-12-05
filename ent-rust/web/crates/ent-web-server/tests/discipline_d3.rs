@@ -56,3 +56,24 @@ async fn pages_procedures_dans_la_coquille() {
         );
     }
 }
+
+#[tokio::test]
+async fn pages_remises_et_saisines_dans_la_coquille() {
+    let base = demarrer().await;
+    for (chemin, attendu) in [
+        ("/web/discipline/remises", "Remises à suivre"),
+        ("/web/discipline/remises", "Chargement des remises"),
+        ("/web/discipline/saisines", "Demandes de saisine du conseil"),
+        (
+            "/web/discipline/saisines",
+            "Chargement des demandes de saisine",
+        ),
+    ] {
+        let page = html(&base, chemin).await;
+        assert!(page.contains(attendu), "{chemin} : {attendu}");
+        assert!(
+            page.contains("Navigation principale"),
+            "{chemin} : coquille"
+        );
+    }
+}

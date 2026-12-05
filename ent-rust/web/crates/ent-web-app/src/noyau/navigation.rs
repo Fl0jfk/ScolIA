@@ -48,6 +48,7 @@ pub const PUNITIONS_A_SUIVRE: &str = "/web/discipline/punitions/a-suivre";
 pub const PLANNING_RETENUES: &str = "/web/discipline/retenues";
 /// Discipline (D3) : procédures.
 pub const PROCEDURES_DISCIPLINE: &str = "/web/discipline/procedures";
+pub const REMISES_DISCIPLINE: &str = "/web/discipline/remises";
 /// Infirmerie (S2-11) : tableau du jour ; fiche d'un élève : `/web/infirmerie/eleves/{id}`.
 pub const INFIRMERIE: &str = "/web/infirmerie";
 /// Accompagnement (S2-11) : PAP, PPS, aménagements ; élève : `/web/accompagnement/eleves/{id}`.
@@ -319,6 +320,13 @@ pub fn entrees_avec_moteur(droits: Droits, moteur: &DroitsMoteur) -> Vec<EntreeN
         && (moteur.a("discipline.procedures.lire") || moteur.a("discipline.procedures.engager"))
     {
         v.push(entree("Procédures", PROCEDURES_DISCIPLINE, NomIcone::Ecole));
+    }
+    if droits.personnel && moteur.a("discipline.pieces.remettre") {
+        v.push(entree(
+            "Remises à suivre",
+            REMISES_DISCIPLINE,
+            NomIcone::Annonce,
+        ));
     }
     if droits.personnel && moteur.a("discipline.retenues.gerer") {
         v.push(entree("Retenues", PLANNING_RETENUES, NomIcone::Agenda));

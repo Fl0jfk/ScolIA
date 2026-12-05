@@ -333,3 +333,37 @@ pub struct SanctionPrononceeDto {
     #[serde(default)]
     pub alertes: Vec<AlerteDecisionDto>,
 }
+
+// ─── D3c : preuves de remise et demandes de saisine ───
+
+/// `POST /discipline/exemplaires/{id}/remise` : enregistrer le fait de remise (présentation, distribution, refus…).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RemiseBody {
+    pub etat: String,
+    pub le: Option<DateTime<Utc>>,
+    pub numero_envoi: Option<String>,
+    pub preuve_document_id: Option<Uuid>,
+    pub temoin_user_id: Option<Uuid>,
+}
+
+/// Demande écrite de saisine du conseil de discipline (D511-30).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DemandeSaisineDto {
+    pub id: Uuid,
+    pub eleve_id: Uuid,
+    pub demandeur_user_id: Uuid,
+    pub objet: String,
+    pub demandee_le: DateTime<Utc>,
+    pub reponse_due_le: NaiveDate,
+    pub reponse: Option<String>,
+    pub motivation: Option<String>,
+    pub repondue_le: Option<DateTime<Utc>>,
+    pub procedure_id: Option<Uuid>,
+}
+
+/// `POST /discipline/saisines/{id}/repondre` : saisir le conseil (procédure) ou refuser (motivation obligatoire).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReponseSaisineBody {
+    pub saisir: Option<Uuid>,
+    pub motivation: Option<String>,
+}
