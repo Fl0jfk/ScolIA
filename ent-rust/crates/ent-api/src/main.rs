@@ -76,6 +76,11 @@ ent-api plateforme-domaine <commande>
       options : --slug=<id> --nom=<nom> --domaine-base=<hôte> --degres=premier,second,post_bac
                 [--uai=0761234A] [--secteur=public|prive_sous_contrat|prive_hors_contrat] [--fuseau=Europe/Paris]
                 [--contrat=pilote|essai|actif] [--offre=<code>] [--sous-traitance=absent|en_cours|signe]
+  inviter-admin <etablissement-uuid> <operateur-uuid> <email> <nom> [prenom]
+                                            MS1b : invite (ou ré-invite, l'ancien lien est annulé) le premier
+                                            administrateur ; le lien pointe vers le domaine de l'établissement ;
+                                            l'opérateur doit être actif dans plt_operateur ; refusé si un
+                                            administrateur existe déjà
   declarer <etablissement-uuid> <slug> <nom>  déclare un établissement ou change son slug/nom
   ajouter  <etablissement-uuid> <domaine>   rattache un domaine (hôtes réservés refusés,
                                             domaine d'un autre établissement refusé)
@@ -113,6 +118,38 @@ async fn plateforme_domaine(args: &[String]) -> i32 {
             .await
             .map(|i| format!("établissement {} créé : {} ({})", i.id, i.slug, i.nom))
             .map_err(|e| e.to_string()),
+        ("inviter-admin", 5 | 6) => match (etab(1), etab(2)) {
+            (Some(id), Some(operateur)) => {
+                let domaine = ent
+                    .lister_domaines_plateforme()
+                    .await
+                    .map_err(|e| e.to_string())
+                    .and_then(|l| {
+                        l.into_iter()
+                            .find(|(_, e)| *e == id)
+                            .map(|(d, _)| d)
+                            .ok_or_else(|| "aucun domaine pour cet établissement".to_string())
+                    });
+                match domaine {
+                    Err(e) => Err(e),
+                    Ok(d) => ent
+                        .inviter_premier_administrateur(
+                            id,
+                            operateur,
+                            &ent_db::mise_en_service::PremierAdministrateur {
+                                nom: args[4].clone(),
+                                prenom: args.get(5).cloned(),
+                                email: args[3].clone(),
+                            },
+                            &format!("https://{d}"),
+                        )
+                        .await
+                        .map(|_| format!("invitation envoyée au premier administrateur de {id}"))
+                        .map_err(|e| e.to_string()),
+                }
+            }
+            _ => Err("UUID d'établissement ou d'opérateur invalide".into()),
+        },
         ("preparer" | "creer-complet", _) => cli_creation(&ent, commande, &args[1..]).await,
         ("declarer", 4) => match etab(1) {
             Some(id) => ent

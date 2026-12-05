@@ -5,8 +5,10 @@
 //! chaque scénario crée ses propres établissements.
 
 use ent_db::mise_en_service::{
-    uai_valide, verifier_demande, DemandeCreation, EtatContrat, Secteur, SousTraitance,
+    uai_valide, verifier_demande, DemandeCreation, EtatContrat, PremierAdministrateur, Secteur,
+    SousTraitance,
 };
+use ent_db::InvitationEmise;
 use ent_db::PgEnt;
 use sqlx::{PgPool, Row};
 use uuid::Uuid;
@@ -48,7 +50,8 @@ fn codes(d: &DemandeCreation) -> Vec<&'static str> {
 
 async fn base() -> Option<(PgEnt, PgPool)> {
     let url = ent_db::url_base_de_test()?;
-    let ent = PgEnt::connect(&url).await.expect("connexion");
+    let mut ent = PgEnt::connect(&url).await.expect("connexion");
+    ent.install_mail_dry_run();
     ent.migrate().await.expect("migrations");
     let pool = PgPool::connect(&url).await.expect("pool de vérification");
     Some((ent, pool))
@@ -331,7 +334,7 @@ async fn contrat_jamais_supprime_ni_rouvert() {
         .await
         .is_err());
     // Un opérateur actif a signé la confidentialité.
-    let u = Uuid::new_v4();
+    let u = compte(&pool).await;
     assert!(sqlx::query(
         "INSERT INTO plt_operateur (user_id, role, actif) VALUES ($1, 'operateur', true)"
     )
@@ -344,4 +347,186 @@ async fn contrat_jamais_supprime_ni_rouvert() {
         .execute(&pool)
         .await
         .unwrap();
+}
+
+// ───────────────────────── MS1b : premier administrateur ─────────────────────────
+
+async fn compte(pool: &PgPool) -> Uuid {
+    let u = Uuid::new_v4();
+    sqlx::query("INSERT INTO ent_user (id, email, password_hash) VALUES ($1, $2, 'x')")
+        .bind(u)
+        .bind(format!("op-{}@exemple.test", suffixe()))
+        .execute(pool)
+        .await
+        .unwrap();
+    u
+}
+
+async fn operateur(pool: &PgPool, role: &str, actif: bool) -> Uuid {
+    let u = compte(pool).await;
+    sqlx::query(
+        "INSERT INTO plt_operateur (user_id, role, actif, confidentialite_signee_le) VALUES ($1, $2, $3, now())",
+    )
+    .bind(u)
+    .bind(role)
+    .bind(actif)
+    .execute(pool)
+    .await
+    .unwrap();
+    u
+}
+
+fn admin(email: &str) -> PremierAdministrateur {
+    PremierAdministrateur {
+        nom: "Durand".into(),
+        prenom: Some("Claire".into()),
+        email: email.into(),
+    }
+}
+
+#[tokio::test]
+async fn premier_admin_invitation_renvoi_et_remplacement() {
+    let Some((ent, pool)) = base().await else {
+        eprintln!("skip: ENT_DATABASE_URL");
+        return;
+    };
+    let slug = format!("ms1b-{}", suffixe());
+    let info = ent
+        .creer_etablissement_complet(&demande(&slug, None), BASE)
+        .await
+        .unwrap();
+    let url = format!("https://{slug}.{BASE}");
+    let op = operateur(&pool, "operateur", true).await;
+    let adresse = format!("direction-{}@exemple.test", suffixe());
+
+    // Un support, un opérateur désactivé ou inconnu ne peuvent pas inviter.
+    let support = operateur(&pool, "support", true).await;
+    let ancien = operateur(&pool, "operateur", false).await;
+    for u in [support, ancien, compte(&pool).await] {
+        let r = ent
+            .inviter_premier_administrateur(info.id, u, &admin(&adresse), &url)
+            .await;
+        assert!(matches!(r, Err(ent_db::EntDbError::Forbidden)), "{r:?}");
+    }
+    // Une adresse invalide et une URL vide sont refusées avant toute écriture.
+    assert!(ent
+        .inviter_premier_administrateur(info.id, op, &admin("pas une adresse"), &url)
+        .await
+        .is_err());
+    assert!(ent
+        .inviter_premier_administrateur(info.id, op, &admin(&adresse), "  ")
+        .await
+        .is_err());
+    let agents: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM ent_agent WHERE etablissement_id = $1")
+            .bind(info.id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(agents, 0, "aucun refus n'écrit quoi que ce soit");
+
+    // Première invitation : la fiche, l'agent et l'invitation sont créés ensemble.
+    let r = ent
+        .inviter_premier_administrateur(info.id, op, &admin(&adresse), &url)
+        .await
+        .unwrap();
+    assert!(matches!(r, InvitationEmise::Email(_)));
+    let (agent, profil, email, par): (Uuid, String, String, Uuid) = sqlx::query_as(
+        "SELECT agent_id, profil_base, email_cible, cree_par_user_id FROM ent_agent_invitation
+          WHERE etablissement_id = $1 AND annulee_le IS NULL AND utilisee_le IS NULL",
+    )
+    .bind(info.id)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        (profil.as_str(), email.as_str(), par),
+        ("admin", adresse.as_str(), op)
+    );
+
+    // Renvoi avec une autre adresse : même fiche, l'ancien lien est annulé, un seul lien reste valable.
+    let nouvelle = format!("autre-{}@exemple.test", suffixe());
+    ent.inviter_premier_administrateur(info.id, op, &admin(&nouvelle), &url)
+        .await
+        .unwrap();
+    let valides: Vec<(Uuid, String)> = sqlx::query_as(
+        "SELECT agent_id, email_cible FROM ent_agent_invitation
+          WHERE etablissement_id = $1 AND annulee_le IS NULL AND utilisee_le IS NULL",
+    )
+    .bind(info.id)
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(valides, vec![(agent, nouvelle)]);
+    let annulees: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM ent_agent_invitation WHERE etablissement_id = $1 AND annulee_le IS NOT NULL",
+    )
+    .bind(info.id)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(annulees, 1);
+    let agents: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM ent_agent WHERE etablissement_id = $1")
+            .bind(info.id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(agents, 1, "une seule fiche d'agent, jamais de doublon");
+    // L'opérateur n'a aucun rôle dans l'établissement.
+    let roles: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM ent_membership WHERE etablissement_id = $1 AND user_id = $2",
+    )
+    .bind(info.id)
+    .bind(op)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(roles, 0);
+}
+
+#[tokio::test]
+async fn premier_admin_refuse_si_un_administrateur_existe() {
+    let Some((ent, pool)) = base().await else {
+        eprintln!("skip: ENT_DATABASE_URL");
+        return;
+    };
+    let slug = format!("ms1b-{}", suffixe());
+    let info = ent
+        .creer_etablissement_complet(&demande(&slug, None), BASE)
+        .await
+        .unwrap();
+    let url = format!("https://{slug}.{BASE}");
+    let op = operateur(&pool, "operateur", true).await;
+    let u = Uuid::new_v4();
+    sqlx::query("INSERT INTO ent_user (id, email, password_hash) VALUES ($1, $2, 'x')")
+        .bind(u)
+        .bind(format!("adm-{}@exemple.test", suffixe()))
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO ent_membership (user_id, etablissement_id, role) VALUES ($1, $2, 'admin')",
+    )
+    .bind(u)
+    .bind(info.id)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let r = ent
+        .inviter_premier_administrateur(
+            info.id,
+            op,
+            &admin(&format!("x-{}@exemple.test", suffixe())),
+            &url,
+        )
+        .await;
+    assert!(r.is_err(), "un administrateur existe déjà");
+    let invitations: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM ent_agent_invitation WHERE etablissement_id = $1")
+            .bind(info.id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(invitations, 0);
 }

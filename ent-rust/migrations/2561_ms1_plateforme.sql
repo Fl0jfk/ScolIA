@@ -16,7 +16,8 @@
 -- Aucune colonne JSON ni tableau (D-036). Migration additive et rejouable.
 
 CREATE TABLE IF NOT EXISTS plt_operateur (
-    user_id UUID PRIMARY KEY,
+    -- Un opérateur est un compte réel (authentification forte du socle 1) ; il n'a aucun rôle d'établissement.
+    user_id UUID PRIMARY KEY REFERENCES ent_user (id),
     role TEXT NOT NULL CHECK (role IN ('operateur', 'support', 'equipe')),
     confidentialite_signee_le TIMESTAMPTZ,
     actif BOOLEAN NOT NULL DEFAULT true,

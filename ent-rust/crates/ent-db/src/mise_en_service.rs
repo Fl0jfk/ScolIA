@@ -8,8 +8,10 @@
 //! 2. **créer** ([`PgEnt::creer_etablissement_complet`]) : en **une transaction**, l'établissement, son domaine, son profil
 //!    (UAI, secteur, degrés), son fuseau, son contrat et la fermeture explicite du module santé (A7). Tout ou rien.
 //!
-//! L'opérateur ne reçoit **aucun rôle** dans l'établissement créé (D-013) : le premier administrateur et l'invitation
-//! (MSE-104, passkey obligatoire) viennent avec le lot MS1b. Aucune donnée personnelle n'est lue ni écrite ici.
+//! L'opérateur ne reçoit **aucun rôle** dans l'établissement créé (D-013). Lot MS1b : le **premier administrateur** est
+//! invité par un lien à usage unique (MSE-104), renvoyé ou remplacé sans jamais laisser deux liens valables (MSE-105) ;
+//! à l'acceptation, la politique du socle 1 s'applique (passkey obligatoire). La création elle-même (MS1a) n'écrit aucune
+//! donnée personnelle.
 
 use chrono::NaiveDate;
 use uuid::Uuid;
@@ -22,6 +24,10 @@ use crate::pg_err::map_sqlx;
 use crate::service::{EntDbError, PgEnt};
 use crate::tenant_tx::TenantTx;
 use domain_eleve::DomainError;
+
+use crate::dossier_personnes::{creer_personne_tx, PersonneSaisie, SourceLien};
+use crate::personnels_acces::InvitationEmise;
+use ent_auth::{normalize_email, Role};
 
 fn db(err: sqlx::Error) -> EntDbError {
     EntDbError::Domain(map_sqlx("mise_en_service", err))
@@ -465,5 +471,142 @@ impl PgEnt {
             nom,
             actif: true,
         })
+    }
+}
+
+/// Premier administrateur d'un établissement (saisie de l'opérateur, MSE-104).
+#[derive(Debug, Clone)]
+pub struct PremierAdministrateur {
+    pub nom: String,
+    pub prenom: Option<String>,
+    /// Adresse professionnelle : l'invitation lui est envoyée.
+    pub email: String,
+}
+
+impl PgEnt {
+    /// MSE-104 et MSE-105 : invite (ou ré-invite) le **premier administrateur** d'un établissement créé par la plateforme.
+    ///
+    /// * réservé à un compte **opérateur actif** de la plateforme (`plt_operateur`, rôle `operateur`) ; l'opérateur n'obtient
+    ///   aucun rôle dans l'établissement ;
+    /// * refusé (`Conflit`) si l'établissement a déjà un administrateur : ce n'est plus une mise en service ;
+    /// * la première fois : la personne et l'agent sont créés puis l'invitation émise, **en une transaction** ; ensuite : la
+    ///   même fiche est réutilisée et l'ancien lien est annulé avant l'émission (jamais deux liens valables), avec une
+    ///   adresse éventuellement **remplacée** ;
+    /// * l'envoi suit la validation ; un envoi qui échoue annule l'invitation (le jeton n'a jamais quitté le serveur).
+    pub async fn inviter_premier_administrateur(
+        &self,
+        etablissement_id: Uuid,
+        operateur: Uuid,
+        admin: &PremierAdministrateur,
+        public_base_url: &str,
+    ) -> Result<InvitationEmise, EntDbError> {
+        let actif: Option<(Uuid,)> = sqlx::query_as(
+            "SELECT user_id FROM plt_operateur WHERE user_id = $1 AND actif AND role = 'operateur'",
+        )
+        .bind(operateur)
+        .fetch_optional(self.pool())
+        .await
+        .map_err(db)?;
+        if actif.is_none() {
+            return Err(EntDbError::Forbidden);
+        }
+        let email = normalize_email(&admin.email)
+            .map_err(|_| EntDbError::Domain(DomainError::ValeurInvalide))?;
+        let nom = admin.nom.trim();
+        if nom.is_empty() || nom.chars().count() > 120 {
+            return Err(EntDbError::Domain(DomainError::ValeurInvalide));
+        }
+        if self.etablissement_info(etablissement_id).await?.is_none() {
+            return Err(EntDbError::Forbidden);
+        }
+        // Avant toute écriture : sans URL publique ou sans messagerie, le lien serait inutilisable.
+        if public_base_url.trim().is_empty() || !self.mailer().is_ready() {
+            return Err(EntDbError::EnvoiImpossible);
+        }
+        let mut tx = TenantTx::begin(self.pool(), etablissement_id)
+            .await
+            .map_err(db)?;
+        let (admins,): (i64,) = sqlx::query_as(
+            "SELECT count(*) FROM ent_membership WHERE etablissement_id = $1 AND role = 'admin'",
+        )
+        .bind(etablissement_id)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(db)?;
+        if admins > 0 {
+            return Err(EntDbError::Domain(DomainError::Conflit));
+        }
+        // Une compte qui porte déjà cette adresse dans un autre établissement n'est pas un obstacle (identité partagée,
+        // D-013) : l'acceptation demandera la confirmation explicite prévue par le socle 6.
+        let precedent: Option<(Uuid,)> = sqlx::query_as(
+            "SELECT agent_id FROM ent_agent_invitation
+              WHERE etablissement_id = $1 AND profil_base = 'admin' ORDER BY cree_le LIMIT 1",
+        )
+        .bind(etablissement_id)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(db)?;
+        let agent_id = match precedent {
+            Some((agent,)) => agent,
+            None => {
+                let saisie = PersonneSaisie {
+                    nom: nom.to_string(),
+                    prenom: admin.prenom.clone(),
+                    email: Some(email.clone()),
+                    ..Default::default()
+                }
+                .normaliser()?;
+                let personne_id = creer_personne_tx(
+                    &mut tx,
+                    etablissement_id,
+                    &saisie,
+                    SourceLien::Saisie,
+                    operateur,
+                )
+                .await?;
+                let agent = Uuid::new_v4();
+                sqlx::query(
+                    "INSERT INTO ent_agent (id, etablissement_id, personne_id, source, cree_par_user_id)
+                     VALUES ($1, $2, $3, 'saisie', $4)",
+                )
+                .bind(agent)
+                .bind(etablissement_id)
+                .bind(personne_id)
+                .bind(operateur)
+                .execute(&mut *tx)
+                .await
+                .map_err(db)?;
+                agent
+            }
+        };
+        let (brut, ligne) = self
+            .emettre_invitation_tx(
+                &mut tx,
+                etablissement_id,
+                operateur,
+                agent_id,
+                "email",
+                Role::Admin,
+                Some(&email),
+                None,
+            )
+            .await?;
+        tx.commit().await.map_err(db)?;
+        self.audit_plateforme(
+            etablissement_id,
+            "premier_admin_invite",
+            "Premier administrateur invité par la plateforme",
+            serde_json::json!({ "acteur": "plateforme", "renvoi": precedent.is_some() }),
+        )
+        .await;
+        self.livrer_invitation(
+            etablissement_id,
+            operateur,
+            "email",
+            ligne,
+            brut,
+            public_base_url,
+        )
+        .await
     }
 }
