@@ -94,7 +94,7 @@ Principes [R] :
 
 ## 9. Droits
 
-- **M1 réutilise le catalogue existant** (aucune nouvelle action : le catalogue est repéré par position dans les tests d'`ent-auth`, et plusieurs fils y ajoutent des droits en parallèle) : **gérer** = `agenda.lieux_gerer` (direction, administrateur, secrétariat) ; **signaler et suivre ses demandes** = `agenda.lieux_lire` (tout le personnel). C'est une hypothèse [H] : `materiel.gerer` et `materiel.demander` deviendront des actions propres quand le rôle de l'intendance sera tranché (Q-M1).
+- **M1 réutilise le catalogue existant** (aucune nouvelle action : le catalogue est repéré par position dans les tests d'`ent-auth`, et plusieurs fils y ajoutent des droits en parallèle) : **gérer** = `agenda.lieux.gerer` (direction, administrateur, secrétariat) ; **signaler et suivre ses demandes** = `agenda.lieux.lire` (tout le personnel). C'est une hypothèse [H] : `materiel.gerer` et `materiel.demander` deviendront des actions propres quand le rôle de l'intendance sera tranché (Q-M1).
 - Lecture de « Mon matériel » des élèves et familles : voir R-M6, par lien familial et compte élève (lot M2, pas d'action de catalogue).
 
 ---

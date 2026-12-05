@@ -538,7 +538,7 @@ pub fn entrees_avec_moteur(droits: Droits, moteur: &DroitsMoteur) -> Vec<EntreeN
         v.push(entree("Sorties", VOYAGES, NomIcone::Agenda));
     }
     // Socle 44 : tout le personnel signale un problème ; le gestionnaire voit l'inventaire (le serveur reste juge).
-    if moteur.a("agenda.lieux_lire") {
+    if moteur.a("agenda.lieux.lire") {
         v.push(entree("Matériel", MATERIEL, NomIcone::Ecole));
     }
     if droits.messagerie {

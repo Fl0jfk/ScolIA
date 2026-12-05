@@ -1,7 +1,7 @@
 //! Socle 44, lot M1 (migration 4400) : inventaire, prêts et retours, demandes d'intervention (conception `44_MATERIEL.md`).
 //!
-//! - **Droits** (catalogue existant, pas de nouvelle action) : gérer = `agenda.lieux_gerer` (direction, administrateur,
-//!   secrétariat) ; signaler et suivre ses demandes = `agenda.lieux_lire` (tout le personnel) [H, conception §9].
+//! - **Droits** (catalogue existant, pas de nouvelle action) : gérer = `agenda.lieux.gerer` (direction, administrateur,
+//!   secrétariat) ; signaler et suivre ses demandes = `agenda.lieux.lire` (tout le personnel) [H, conception §9].
 //! - R-M2 un seul prêt ouvert par bien ; R-M3 on ne prête que ce qui est en service ; R-M5 emprunteur élève OU agent ;
 //!   R-M7 les retards sont listés, jamais notifiés ; R-M8 aucune facturation ; R-M10 un bien se réforme, il ne se supprime pas.
 //! - Aucune donnée d'élève au-delà de l'identifiant de l'élève dans le prêt ; aucun motif.
