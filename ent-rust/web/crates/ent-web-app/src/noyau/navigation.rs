@@ -3,6 +3,7 @@
 
 use ent_web_ui::{EntreeNav, NomIcone};
 
+use super::acces_inclusion::AccesInclusion;
 use super::droits::Droits;
 use super::droits_moteur::DroitsMoteur;
 
@@ -24,6 +25,8 @@ pub const MISSIONS_PERSONNEL: &str = "/web/personnels/missions";
 pub const REPARTITION_PERSONNEL: &str = "/web/personnels/repartition";
 /// Revue des accès du personnel et qualité (socle 6, P11g) : réservée à `acces.revue`.
 pub const REVUE_ACCES_PERSONNEL: &str = "/web/personnels/revue-acces";
+/// Inclusion (socle 35) : accueil du module, selon `GET /inclusion/mes-acces` (entrée proposée à qui a une capacité).
+pub const INCLUSION: &str = "/web/inclusion";
 pub const APPEL: &str = "/web/appel";
 pub const CLASSES: &str = "/web/classes";
 pub const MES_CLASSES: &str = "/web/mes-classes";
@@ -133,6 +136,15 @@ fn entree(libelle: &str, href: &str, icone: NomIcone) -> EntreeNav {
 }
 
 /// Entrées visibles pour le profil de base seul (avant la réponse du moteur de droits).
+/// Ajoute « Inclusion » à la fin de la liste quand la sonde du serveur donne au moins une capacité (aucune entrée
+/// tant qu'elle n'a pas répondu ou si elle échoue : rien n'est deviné).
+pub fn avec_inclusion(mut entrees: Vec<EntreeNav>, acces: &AccesInclusion) -> Vec<EntreeNav> {
+    if acces.a_une_entree() {
+        entrees.push(entree("Inclusion", INCLUSION, NomIcone::Personne));
+    }
+    entrees
+}
+
 pub fn entrees(droits: Droits) -> Vec<EntreeNav> {
     entrees_avec_moteur(droits, &DroitsMoteur::default())
 }
@@ -1127,5 +1139,29 @@ mod tests {
         assert!(ecran_de_saisie("/web/appel"));
         assert!(!ecran_de_saisie("/web"));
         assert!(!ecran_de_saisie("/web/emploi-du-temps"));
+    }
+}
+
+#[cfg(test)]
+mod tests_inclusion {
+    use super::*;
+    use ent_types::inclusion::MesAccesInclusionDto;
+
+    #[test]
+    fn l_entree_inclusion_suit_la_sonde_du_serveur() {
+        let base = vec![entree("Aujourd'hui", ACCUEIL, NomIcone::Accueil)];
+        let sans = avec_inclusion(base.clone(), &AccesInclusion::default());
+        assert_eq!(sans.len(), 1, "rien tant que la sonde n'a pas répondu");
+        let avec = avec_inclusion(
+            base,
+            &AccesInclusion::new(MesAccesInclusionDto {
+                eleve: true,
+                ..Default::default()
+            }),
+        );
+        assert!(avec.iter().any(|e| e.href == INCLUSION));
+        // Chemins disjoints : l'inclusion ne s'allume pas sur l'accompagnement ni l'inverse.
+        assert!(!ent_web_ui::lien_actif(ACCOMPAGNEMENT, INCLUSION));
+        assert!(!ent_web_ui::lien_actif(INCLUSION, ACCOMPAGNEMENT));
     }
 }
