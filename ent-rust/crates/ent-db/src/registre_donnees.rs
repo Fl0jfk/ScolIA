@@ -1294,6 +1294,9 @@ pub const REGISTRE: &[ClasseTable] = &[
         .export()
         .hors_export(&["token", "token_empreinte"])
         .neutralise(N_PUSH_DEVICE),
+    t("ent_pilotage_indicateur", "portails", Portee::Etablissement),
+    t("ent_pilotage_journal", "portails", Portee::Etablissement).perso(),
+    t("ent_pilotage_valeur", "portails", Portee::Etablissement),
     t("ent_push_outbox", "communication_technique", Portee::Etablissement).perso().neutralise(Neutralisation::JournalSeul("journal des envois déjà tentés (dry_run/sent/failed) : aucun état « à envoyer », rien à suspendre")),
     t("ent_rate_limit", "identite_acces", Portee::Technique).neutralise(N_PURGE),
     t("ent_rdv_fait", "emploi_du_temps_structure", Portee::Etablissement).perso().export(),

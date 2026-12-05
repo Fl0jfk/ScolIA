@@ -795,4 +795,4 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 **2446** `competences_c3_syntheses` (socle 22, lot C3a : synthèses de période et historique des valeurs remplacées, suppression refusée, RLS). Fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé. 2 tables d'établissement avec RLS (+2 au compteur du test RLS).
 
 ### Socle 47 (pilotage), réservation (2026-12-05)
-**2860–2879** réservées au socle 47 (vérifiées libres sur `ENT` et les PR ouvertes). Aucune consommée au lot P0.
+**2860–2879** réservées au socle 47 (vérifiées libres sur `ENT` et les PR ouvertes). P0 : aucune. **2860** consommée au lot P1 (`pilotage_p1_valeurs` : réglages, valeurs figées en ajout seul, journal, RLS).
