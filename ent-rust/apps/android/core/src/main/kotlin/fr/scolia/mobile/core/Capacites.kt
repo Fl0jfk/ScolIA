@@ -17,6 +17,8 @@ enum class Module(val titre: String) {
     SIGNALER("Signaler un incident"),
     /** Périscolaire (socle 43) : l'appel des activités du soir. */
     PERISCOLAIRE("Activités"),
+    /** Périscolaire côté famille (socle 43, P1) : inscrire ou retirer l'enfant, prochaines séances. */
+    ACTIVITES_ENFANT("Activités de l'enfant"),
     /** Transports (socle 43) : qui monte à quel arrêt. */
     TRANSPORT("Transports"),
     /** Inclusion (IN10a) : élèves accompagnés par l'AESH connecté. */
@@ -71,7 +73,7 @@ object Capacites {
         var enseigne = false
         when (profil) {
             Profil.ELEVE -> m += listOf(Module.EDT, Module.AGENDA, Module.NOTES, Module.MESSAGERIE, Module.MES_AMENAGEMENTS)
-            Profil.FAMILLE -> m += listOf(Module.ABSENCES, Module.NOTES, Module.AGENDA, Module.MESSAGERIE, Module.EDT, Module.MES_AMENAGEMENTS)
+            Profil.FAMILLE -> m += listOf(Module.ABSENCES, Module.NOTES, Module.AGENDA, Module.MESSAGERIE, Module.EDT, Module.MES_AMENAGEMENTS, Module.ACTIVITES_ENFANT)
             Profil.PERSONNEL -> {
                 fun a(action: String, portee: (String) -> Boolean = { true }) =
                     droits.any { it.action == action && portee(it.portee) }

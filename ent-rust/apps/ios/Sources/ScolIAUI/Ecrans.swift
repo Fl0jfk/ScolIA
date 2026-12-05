@@ -113,6 +113,7 @@ struct EcranModule: View {
         case .messagerie: EcranMessagerie(modele: modele)
         case .signaler: EcranSignaler(modele: modele)
         case .periscolaire: EcranPeriscolaire(modele: modele)
+        case .activitesEnfant: EcranActivitesEnfant(modele: modele)
         case .transport: EcranTransport(modele: modele)
         case .aesh: EcranMesAccompagnes(modele: modele)
         case .mesAmenagements: EcranMesAmenagements(modele: modele, me: me, espace: espace)

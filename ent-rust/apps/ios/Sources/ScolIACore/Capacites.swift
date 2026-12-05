@@ -2,7 +2,7 @@ import Foundation
 
 /// Écrans de l'appli quotidienne (D-003), dans l'ordre d'affichage par défaut.
 public enum Module: String, CaseIterable, Identifiable, Sendable {
-    case accueil, appel, vieScolaire, absences, notes, saisieNotes, agenda, edt, messagerie, signaler, periscolaire, transport, aesh, mesAmenagements, profil
+    case accueil, appel, vieScolaire, absences, notes, saisieNotes, agenda, edt, messagerie, signaler, periscolaire, activitesEnfant, transport, aesh, mesAmenagements, profil
     public var id: String { rawValue }
     public var titre: String {
         switch self {
@@ -17,6 +17,7 @@ public enum Module: String, CaseIterable, Identifiable, Sendable {
         case .messagerie: return "Messages"
         case .signaler: return "Signaler un incident"
         case .periscolaire: return "Activités"
+        case .activitesEnfant: return "Activités de l'enfant"
         case .transport: return "Transports"
         case .aesh: return "Mes élèves"
         case .mesAmenagements: return "Mes aménagements"
@@ -37,6 +38,7 @@ public enum Module: String, CaseIterable, Identifiable, Sendable {
         case .messagerie: return "envelope"
         case .signaler: return "lock.shield"
         case .periscolaire: return "figure.run"
+        case .activitesEnfant: return "figure.run"
         case .transport: return "bus"
         case .aesh: return "person.2"
         case .mesAmenagements: return "checkmark.shield"
@@ -88,7 +90,7 @@ public enum Capacites {
         var enseigne = false
         switch profil {
         case .eleve: m += [.edt, .agenda, .notes, .messagerie, .mesAmenagements]
-        case .famille: m += [.absences, .notes, .agenda, .messagerie, .edt, .mesAmenagements]
+        case .famille: m += [.absences, .notes, .agenda, .messagerie, .edt, .mesAmenagements, .activitesEnfant]
         case .personnel:
             func a(_ action: String, _ portee: (String) -> Bool = { _ in true }) -> Bool {
                 droits.contains { $0.action == action && portee($0.portee) }
