@@ -2,7 +2,7 @@ import Foundation
 
 /// Écrans de l'appli quotidienne (D-003), dans l'ordre d'affichage par défaut.
 public enum Module: String, CaseIterable, Identifiable, Sendable {
-    case accueil, appel, vieScolaire, absences, notes, saisieNotes, agenda, edt, messagerie, signaler, aesh, mesAmenagements, profil
+    case accueil, appel, vieScolaire, absences, notes, saisieNotes, agenda, edt, messagerie, signaler, periscolaire, transport, aesh, mesAmenagements, profil
     public var id: String { rawValue }
     public var titre: String {
         switch self {
@@ -16,6 +16,8 @@ public enum Module: String, CaseIterable, Identifiable, Sendable {
         case .edt: return "Emploi du temps"
         case .messagerie: return "Messages"
         case .signaler: return "Signaler un incident"
+        case .periscolaire: return "Activités"
+        case .transport: return "Transports"
         case .aesh: return "Mes élèves"
         case .mesAmenagements: return "Mes aménagements"
         case .profil: return "Mon compte"
@@ -34,6 +36,8 @@ public enum Module: String, CaseIterable, Identifiable, Sendable {
         case .edt: return "calendar"
         case .messagerie: return "envelope"
         case .signaler: return "lock.shield"
+        case .periscolaire: return "figure.run"
+        case .transport: return "bus"
         case .aesh: return "person.2"
         case .mesAmenagements: return "checkmark.shield"
         case .profil: return "person.crop.circle"
@@ -105,6 +109,9 @@ public enum Capacites {
             // Registre des violations (socle 27) : tout personnel déclare en trente secondes ; le registre reste
             // sur le web. Élèves et familles passent par le guichet des droits.
             if a("violations.declarer") { m.append(.signaler) }
+            // Périscolaire et transports (socle 43) : l'appel d'une activité et « qui monte » ; le reste est sur le web.
+            if a("periscolaire.lire") || a("periscolaire.gerer") { m.append(.periscolaire) }
+            if a("transport.lire") || a("transport.gerer") { m.append(.transport) }
             // Inclusion (IN10a) : aucun droit n'est émis pour l'AESH (le serveur juge sur l'affectation en cours) ;
             // « Mes élèves » est proposé au personnel qui n'a ni appel, ni vie scolaire, ni saisie de notes.
             if !m.contains(.appel) && !m.contains(.vieScolaire) && !a("notes.saisir") { m.append(.aesh) }

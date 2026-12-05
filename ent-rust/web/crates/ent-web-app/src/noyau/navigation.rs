@@ -25,6 +25,9 @@ pub const MISSIONS_PERSONNEL: &str = "/web/personnels/missions";
 pub const REPARTITION_PERSONNEL: &str = "/web/personnels/repartition";
 /// Revue des accès du personnel et qualité (socle 6, P11g) : réservée à `acces.revue`.
 pub const REVUE_ACCES_PERSONNEL: &str = "/web/personnels/revue-acces";
+/// Activités périscolaires et transports (socle 43, lots P0 et T0).
+pub const PERISCOLAIRE: &str = "/web/periscolaire";
+pub const TRANSPORTS: &str = "/web/transports";
 /// Inclusion (socle 35) : accueil du module, selon `GET /inclusion/mes-acces` (entrée proposée à qui a une capacité).
 pub const INCLUSION: &str = "/web/inclusion";
 pub const APPEL: &str = "/web/appel";
@@ -384,6 +387,12 @@ pub fn entrees_avec_moteur(droits: Droits, moteur: &DroitsMoteur) -> Vec<EntreeN
             REVUE_ACCES_PERSONNEL,
             NomIcone::Passkey,
         ));
+    }
+    if droits.personnel && moteur.peut_lire_periscolaire() {
+        v.push(entree("Périscolaire", PERISCOLAIRE, NomIcone::Agenda));
+    }
+    if droits.personnel && moteur.peut_lire_transports() {
+        v.push(entree("Transports", TRANSPORTS, NomIcone::Agenda));
     }
     // Absences des personnels (socle 15, A11) : le serveur reste juge de chaque route.
     if droits.personnel {

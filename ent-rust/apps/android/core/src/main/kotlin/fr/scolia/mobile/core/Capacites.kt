@@ -15,6 +15,10 @@ enum class Module(val titre: String) {
     EDT("Emploi du temps"),
     MESSAGERIE("Messages"),
     SIGNALER("Signaler un incident"),
+    /** Périscolaire (socle 43) : l'appel des activités du soir. */
+    PERISCOLAIRE("Activités"),
+    /** Transports (socle 43) : qui monte à quel arrêt. */
+    TRANSPORT("Transports"),
     /** Inclusion (IN10a) : élèves accompagnés par l'AESH connecté. */
     AESH("Mes élèves"),
     /** Inclusion (IN10a) : aménagements de l'élève, ou de l'enfant pour une famille. */
@@ -88,6 +92,9 @@ object Capacites {
                 // Registre des violations (socle 27) : tout personnel déclare en trente secondes ; le registre reste
                 // sur le web. Élèves et familles passent par le guichet des droits.
                 if (a("violations.declarer")) m += Module.SIGNALER
+                // Périscolaire et transports (socle 43) : l'appel d'une activité et « qui monte » ; le reste est sur le web.
+                if (a("periscolaire.lire") || a("periscolaire.gerer")) m += Module.PERISCOLAIRE
+                if (a("transport.lire") || a("transport.gerer")) m += Module.TRANSPORT
                 // Inclusion (IN10a) : aucun droit n'est émis pour l'AESH (le serveur juge sur l'affectation en cours) ;
                 // « Mes élèves » est proposé au personnel qui n'a ni appel, ni vie scolaire, ni saisie de notes.
                 if (Module.APPEL !in m && Module.VIE_SCOLAIRE !in m && !a("notes.saisir")) m += Module.AESH
