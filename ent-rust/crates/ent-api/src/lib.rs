@@ -150,6 +150,7 @@ mod inclusion_in9;
 mod competences_c1;
 mod competences_c2;
 mod competences_c3;
+mod ia;
 pub mod tenant;
 mod ui;
 
@@ -1653,7 +1654,8 @@ mod tests {
             )
             .await
             .unwrap();
-        assert_eq!(prof.status(), StatusCode::OK);
+        // CH0 (DI-04) : le refus de droit est un 403 explicite, corps inchangé.
+        assert_eq!(prof.status(), StatusCode::FORBIDDEN);
         assert_eq!(json_body(prof).await["refusee"], true);
 
         let compta = app

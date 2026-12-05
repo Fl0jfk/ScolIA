@@ -890,6 +890,16 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // règle 38. Leurs fonctions portent leur `search_path`. Numéros sous 6434 : `MIGRATION_TAG` inchangé.
     m!("2803_resto_r1_services_formules"),
     m!("2804_resto_r1_non_repas"),
+    // Socle 30 (assistant IA, cœur IA), lot CH1 (plage 2600–2619) : réglages de l'assistant par établissement (inactif par
+    // défaut, activation soumise à l'AIPD attestée), fournisseurs autorisés, tâches ouvertes par profil, ouvertures
+    // familles et élèves, langues. **Fin de tableau**, règle 38 ; aucune fonction. `MIGRATION_TAG` inchangé.
+    m!("2600_ia_reglages"),
+    // Socle 30, lot CH2 : journal de l'assistant en ajout seul et sans contenu (+ filles : capacités, données, alertes) et
+    // compteurs de consommation. Fin de tableau, règle 38 ; la fonction d'ajout seul porte son `search_path`.
+    m!("2601_ia_journal"),
+    // Socle 30, lot CH3 : brouillons d'action partagés (assistant, palette, règles), paramètres typés, éléments décochables,
+    // événements en ajout seul ; machine d'états gardée par la base. Fin de tableau, règle 38 ; `search_path` fixé.
+    m!("2602_brouillons_action"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
