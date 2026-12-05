@@ -41,6 +41,7 @@ mod pdf_commun;
 mod periode;
 mod ecole;
 mod ecole_appel;
+mod ecole_cahier;
 mod repas;
 mod repas_r0;
 mod repas_droit;
@@ -320,6 +321,7 @@ pub use repas::{
     RepasActiviteKind, VolumeRepasJour,
 };
 pub use ecole::{cycle_niveau, rang_niveau, uai_valide, valider_niveaux, RefusNiveaux, TypeEcole, NIVEAUX_MAX_PAR_CLASSE};
+pub use ecole_cahier::{contenu_valide, domaine_connu, CONTENU_MAX, DOMAINES, ENTREES_MAX};
 pub use ecole_appel::{
     compter_non_justifiees, motif_connu, motif_legitime, periode_comptage, valider_ligne, AbsenceDemiJournee,
     DemiJournee, RefusLigne, StatutAppel, MOTIFS_ABSENCE,

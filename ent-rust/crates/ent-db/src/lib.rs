@@ -188,6 +188,8 @@ mod tests_ecole_e0;
 #[cfg(all(test, feature = "labo"))]
 mod tests_ecole_e1;
 #[cfg(all(test, feature = "labo"))]
+mod tests_ecole_e2;
+#[cfg(all(test, feature = "labo"))]
 mod tests_documents_d0;
 pub mod campagnes;
 pub mod formulaires;
@@ -364,6 +366,7 @@ mod tests_champs_chiffres;
 mod repas_repo;
 mod ecole_e0;
 mod ecole_e1;
+mod ecole_e2;
 mod restauration_r0;
 mod restauration_r1;
 mod tenant_tx;
@@ -711,6 +714,7 @@ pub use referentiel_repo::{
 };
 pub use controle_demarrage::DroitAnnulation;
 pub use ecole_e0::{ClasseNiveau, EcoleProfil, EcoleProfilSaisi};
+pub use ecole_e2::{EntreeCahierJournal, EntreeCahierSaisie, PageCahierJournal};
 pub use ecole_e1::{AppelEcole, CompteAbsences, LigneAppelEcole, LigneAppelSaisie};
 pub use restauration_r0::{ConsigneAlimentaire, ConsignesPassage};
 pub use restauration_r1::{FormuleRepas, FormuleSaisie, LigneDroit, NonRepasSaisi, PointService};

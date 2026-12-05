@@ -748,6 +748,9 @@ pub fn router() -> Router<AppState> {
         // Socle 40, lot R1 : droit au repas (services, formules, non-repas, calendrier des droits).
         .route("/eleves/{id}/repas/droits", get(droits_repas_eleve))
         .route("/ecoles", get(list_ecoles_e0).post(poser_ecole_e0))
+        .route("/ecoles/classes/{classe}/cahier-journal/{jour}", get(lire_cahier_journal_e2).put(ecrire_cahier_journal_e2))
+        .route("/ecoles/cahier-journal/{id}/viser", post(viser_cahier_journal_e2))
+        .route("/ecoles/cahier-journal/{id}/rouvrir", post(rouvrir_cahier_journal_e2))
         .route("/ecoles/appels", post(ouvrir_appel_ecole_e1))
         .route("/ecoles/appels/{id}", get(lire_appel_ecole_e1))
         .route("/ecoles/appels/{id}/lignes", post(saisir_appel_ecole_e1))
@@ -13480,4 +13483,52 @@ async fn absences_ecole_e1(
 ) -> Result<Json<ent_db::CompteAbsences>, (StatusCode, String)> {
     let jour = q.jour.unwrap_or_else(domain_eleve::horloge::jour_paris);
     Ok(Json(state.ent.ecole_absences_compter(session.etablissement_id, &session.role, id, jour).await.map_err(map_db)?))
+}
+
+// ── Socle 50, lot E50-2 : cahier journal ─────────────────────────────────────────────────────────────────────
+
+async fn lire_cahier_journal_e2(
+    State(state): State<AppState>,
+    session: EntSession,
+    Path((classe, jour)): Path<(Uuid, NaiveDate)>,
+) -> Result<Json<Option<ent_db::PageCahierJournal>>, (StatusCode, String)> {
+    Ok(Json(state.ent.ecole_cahier_journal_lire(session.etablissement_id, &session.role, classe, jour).await.map_err(map_db)?))
+}
+
+#[derive(Debug, Deserialize)]
+struct EcrireCahierJournalBody {
+    entrees: Vec<ent_db::EntreeCahierSaisie>,
+}
+
+async fn ecrire_cahier_journal_e2(
+    State(state): State<AppState>,
+    session: EntSession,
+    Path((classe, jour)): Path<(Uuid, NaiveDate)>,
+    Json(b): Json<EcrireCahierJournalBody>,
+) -> Result<Json<ent_db::PageCahierJournal>, (StatusCode, String)> {
+    Ok(Json(
+        state
+            .ent
+            .ecole_cahier_journal_ecrire_for_actor(session.etablissement_id, &session.role, session.user_id, classe, jour, &b.entrees)
+            .await
+            .map_err(map_db)?,
+    ))
+}
+
+async fn viser_cahier_journal_e2(
+    State(state): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+) -> Result<Json<ent_db::PageCahierJournal>, (StatusCode, String)> {
+    Ok(Json(
+        state.ent.ecole_cahier_journal_viser_for_actor(session.etablissement_id, &session.role, session.user_id, id).await.map_err(map_db)?,
+    ))
+}
+
+async fn rouvrir_cahier_journal_e2(
+    State(state): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+) -> Result<Json<ent_db::PageCahierJournal>, (StatusCode, String)> {
+    Ok(Json(state.ent.ecole_cahier_journal_rouvrir_for_actor(session.etablissement_id, &session.role, id).await.map_err(map_db)?))
 }

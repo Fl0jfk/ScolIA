@@ -894,6 +894,8 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("3000_ecole_e0_profil"),
     // Socle 50, lot E50-1 : appel par demi-journée (séances, lignes, journal en ajout seul). **Fin de tableau**.
     m!("3001_ecole_e1_appel"),
+    // Socle 50, lot E50-2 : cahier journal (pages, entrées par domaine, visa). **Fin de tableau**.
+    m!("3003_ecole_e2_cahier_journal"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
