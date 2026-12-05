@@ -756,6 +756,7 @@ pub fn router() -> Router<AppState> {
         .route("/ecoles/livret/{annee}/{eleve}/{periode}/appreciation", put(apprecier_livret_e3))
         .route("/ecoles/livret/{annee}/{eleve}/{periode}/viser", post(viser_livret_e3))
         .route("/ecoles/livret/{annee}/{eleve}/{periode}/rouvrir", post(rouvrir_livret_e3))
+        .route("/ecoles/onde/{site}/{nature}", get(exporter_onde_ecole_e4))
         .route("/ecoles/appels", post(ouvrir_appel_ecole_e1))
         .route("/ecoles/appels/{id}", get(lire_appel_ecole_e1))
         .route("/ecoles/appels/{id}/lignes", post(saisir_appel_ecole_e1))
@@ -13609,5 +13610,30 @@ async fn rouvrir_livret_e3(
 ) -> Result<Json<ent_db::LivretPeriode>, (StatusCode, String)> {
     Ok(Json(
         state.ent.ecole_livret_rouvrir_for_actor(session.etablissement_id, &session.role, annee, eleve, &periode).await.map_err(map_db)?,
+    ))
+}
+
+// ── Socle 50, lot E50-4 : export ONDE ────────────────────────────────────────────────────────────────────────
+
+#[derive(Debug, Deserialize)]
+struct OndeEcoleQuery {
+    du: Option<NaiveDate>,
+    au: Option<NaiveDate>,
+}
+
+async fn exporter_onde_ecole_e4(
+    State(state): State<AppState>,
+    session: EntSession,
+    Path((site, nature)): Path<(Uuid, String)>,
+    Query(q): Query<OndeEcoleQuery>,
+) -> Result<Json<ent_db::ExportOnde>, (StatusCode, String)> {
+    let au = q.au.unwrap_or_else(domain_eleve::horloge::jour_paris);
+    let du = q.du.unwrap_or(au);
+    Ok(Json(
+        state
+            .ent
+            .ecole_onde_exporter_for_actor(session.etablissement_id, &session.role, session.user_id, site, &nature, du, au)
+            .await
+            .map_err(map_db)?,
     ))
 }

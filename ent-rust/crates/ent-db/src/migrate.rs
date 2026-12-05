@@ -898,6 +898,8 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("3003_ecole_e2_cahier_journal"),
     // Socle 50, lot E50-3 : livret scolaire du premier degré (positions, bilans de période, visa). **Fin de tableau**.
     m!("3004_ecole_e3_livret"),
+    // Socle 50, lot E50-4 : journal des exports ONDE (ajout seul). **Fin de tableau**.
+    m!("3006_ecole_e4_onde"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
