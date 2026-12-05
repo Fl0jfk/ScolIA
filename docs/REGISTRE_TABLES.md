@@ -75,3 +75,4 @@ qu'elles ne sont pas classées (c'est voulu, E12). Une ligne par table à ajoute
 - **G6b (migration 2549)** : `cons_sortie` (identifiant de l'élève et dates des étapes de sortie ; aucune donnée d'identité).
 - **G6c (migration 2555)** : `cons_effacement` (registre des effacements accordés : identifiants et états, jamais le contenu effacé ; preuve immuable).
 - **G7 (migration 2550)** : `cons_lot`, `cons_lot_objet`, `cons_lot_validation`, `cons_visa`, `cons_lot_journal` (ajout seul) : lots d'élimination ; identifiants d'objets seulement.
+- **G10 (migration 2553)** : `cons_requisition`, `cons_requisition_remise` (ajout seul), `cons_fin_contrat`, `cons_fin_contrat_approbation` ; identifiants, références et dates ; pièces par identifiant de document.

@@ -663,6 +663,13 @@ pub enum Action {
     ConservationLotsValider,
     /// Socle 27, lot G7 (RGP-266) : saisir la référence et la date du visa d'un lot et joindre la pièce.
     ConservationVisaSaisir,
+    /// Socle 27, lot G10 (RGP-293) : enregistrer une réquisition d'autorité, tracer ses remises, la clore.
+    ConservationRequisitionGerer,
+    /// Socle 27, lot G10 (RGP-290) : préparer la fin de contrat (export final, archives remises).
+    ConservationFinContratPreparer,
+    /// ★ Socle 27, lot G10 (RGP-291) : approuver la suppression des données de l'établissement. Deux personnes
+    /// distinctes ; rôle paramétrable (D-017), aucun profil historique ne la porte.
+    ConservationFinContratApprouver,
     /// ★ Socle 27, lot G2 : valider une version du registre des traitements et publier les mentions d'information.
     ConformiteValider,
     /// Socle 27, lot G2 : déclarer les sous-traitants propres à l'établissement et objecter à une annonce de la plateforme.
@@ -835,7 +842,7 @@ pub enum Portee {
 }
 
 impl Action {
-    pub const TOUTES: [Action; 335] = [
+    pub const TOUTES: [Action; 338] = [
         Action::NotesLire,
         Action::NotesSaisir,
         Action::CompetencesEvaluer,
@@ -1033,6 +1040,9 @@ impl Action {
         Action::ConservationLotsProposer,
         Action::ConservationLotsValider,
         Action::ConservationVisaSaisir,
+        Action::ConservationRequisitionGerer,
+        Action::ConservationFinContratPreparer,
+        Action::ConservationFinContratApprouver,
         Action::ConformiteValider,
         Action::SoustraitantsGerer,
         // Socle 27, lot G3a : guichet des demandes de droits.
@@ -1494,6 +1504,9 @@ impl Action {
             Self::ConservationLotsProposer => "conservation.lots.proposer",
             Self::ConservationLotsValider => "conservation.lots.valider",
             Self::ConservationVisaSaisir => "conservation.visa.saisir",
+            Self::ConservationRequisitionGerer => "conservation.requisition.gerer",
+            Self::ConservationFinContratPreparer => "conservation.fin_contrat.preparer",
+            Self::ConservationFinContratApprouver => "conservation.fin_contrat.approuver",
             Self::ConformiteValider => "conformite.valider",
             Self::SoustraitantsGerer => "soustraitants.gerer",
             Self::DroitsRecevoir => "droits.recevoir",
@@ -1837,6 +1850,9 @@ impl Action {
             Self::ConservationLotsProposer => "Proposer, simuler, amender et annuler un lot d'élimination",
             Self::ConservationLotsValider => "Relire un lot d'élimination (échantillon) et le valider (DPO ou rôle désigné)",
             Self::ConservationVisaSaisir => "Saisir la référence et la date du visa d'un lot et joindre la pièce",
+            Self::ConservationRequisitionGerer => "Enregistrer une réquisition d'autorité, tracer ses remises, la clore",
+            Self::ConservationFinContratPreparer => "Préparer la fin de contrat : export final vérifié, archives remises",
+            Self::ConservationFinContratApprouver => "Approuver la suppression des données de l'établissement (deux personnes)",
             Self::ConformiteValider => "Valider une version du registre des traitements et publier les mentions d'information",
             Self::SoustraitantsGerer => "Déclarer les sous-traitants de l'établissement et objecter à une annonce de la plateforme",
             Self::DroitsRecevoir => "Enregistrer une demande de droit et vérifier l'identité du demandeur",
@@ -2230,6 +2246,9 @@ impl Action {
             | Self::ConservationLotsProposer
             | Self::ConservationLotsValider
             | Self::ConservationVisaSaisir
+            | Self::ConservationRequisitionGerer
+            | Self::ConservationFinContratPreparer
+            | Self::ConservationFinContratApprouver
             | Self::ConformiteValider
             | Self::SoustraitantsGerer
             | Self::DroitsRecevoir
@@ -3206,6 +3225,10 @@ fn socle_27_rgpd(role: Role, d: &mut Vec<(Action, Portee)>) {
         // Lot G7 : la direction propose, amende et annule un lot et saisit le visa ; la validation est celle du DPO.
         d.push(etab(ConservationLotsProposer));
         d.push(etab(ConservationVisaSaisir));
+        // Lot G10 : la direction enregistre les réquisitions et prépare la fin de contrat ; l'approbation de la
+        // suppression se confie à un rôle D-017 (deux personnes).
+        d.push(etab(ConservationRequisitionGerer));
+        d.push(etab(ConservationFinContratPreparer));
         d.push(etab(ConformiteValider));
         d.push(etab(SoustraitantsGerer));
         // Lot G3a, guichet des droits (§12.1) : la direction reçoit, traite, remet et arbitre.
@@ -3576,7 +3599,8 @@ mod tests {
                 ConformiteLire, ConformiteGerer, ConformiteValider, SoustraitantsGerer,
                 ConservationReglesProposer, ConservationReglesValider, ConservationGeler,
                 ConservationIntermediaireLire, ConservationIntermediaireRendre, ConservationLotsProposer,
-                ConservationLotsValider, ConservationVisaSaisir,
+                ConservationLotsValider, ConservationVisaSaisir, ConservationRequisitionGerer,
+                ConservationFinContratPreparer, ConservationFinContratApprouver,
             ] {
                 assert!(!a(r, x), "{r:?} ne doit pas avoir {x:?} par défaut");
             }
@@ -3623,6 +3647,8 @@ mod tests {
             assert!(a(Role::Direction, x), "la direction a {x:?} par défaut (G6a)");
         }
         assert!(a(Role::Direction, ConservationLotsProposer) && a(Role::Direction, ConservationVisaSaisir));
+        assert!(a(Role::Direction, ConservationRequisitionGerer) && a(Role::Direction, ConservationFinContratPreparer));
+        assert!(!a(Role::Direction, ConservationFinContratApprouver), "l'approbation de la suppression est confiée à un rôle");
         assert!(!a(Role::Direction, ConservationLotsValider), "la validation des lots est celle du DPO");
         assert!(a(Role::Direction, SoustraitantsGerer));
         assert!(!a(Role::Direction, ConservationReglesValider), "la validation est celle du DPO");

@@ -20,7 +20,7 @@ async fn labo() -> Option<(PgEnt, LaboCast)> {
 const DIR: &str = "direction";
 
 /// Règles validées pour les catégories du test (par un DPO), idempotent.
-async fn regles_validees(ent: &PgEnt, cast: &LaboCast, codes: &[&str]) {
+pub(crate) async fn regles_validees(ent: &PgEnt, cast: &LaboCast, codes: &[&str]) {
     let (etab, dir) = (cast.etablissement_id, cast.direction.user_id);
     ent.charger_catalogue_conservation(etab, dir, DIR)
         .await
@@ -63,7 +63,7 @@ async fn relecteur(ent: &PgEnt, cast: &LaboCast, compte: Uuid) -> (Uuid, &'stati
 }
 
 /// Un objet en conservation intermédiaire dont le sort final est échu.
-async fn objet_echu(ent: &PgEnt, etab: Uuid, cat: &str, ot: &str, j: NaiveDate) -> Uuid {
+pub(crate) async fn objet_echu(ent: &PgEnt, etab: Uuid, cat: &str, ot: &str, j: NaiveDate) -> Uuid {
     let id = Uuid::new_v4();
     let fait = j.checked_sub_months(Months::new(140)).unwrap();
     ent.conservation_enregistrer_fait(
