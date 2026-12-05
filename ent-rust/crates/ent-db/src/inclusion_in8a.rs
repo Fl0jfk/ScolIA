@@ -779,3 +779,14 @@ async fn agent_avec_compte(conn: &mut PgConnection, etab: Uuid, agent: Uuid) -> 
         .bind(etab).bind(agent).fetch_one(conn).await.map_err(db)?;
     if ok { Ok(()) } else { Err(refus(RefusMetier::Invalide, "Le coordonnateur doit être un agent avec un compte.")) }
 }
+
+#[cfg(test)]
+mod parite_types {
+    use ent_types::inclusion as t;
+
+    #[test]
+    fn les_listes_des_dispositifs_collectifs_suivent_ent_types() {
+        assert_eq!(super::NATURES, t::NATURES_COLLECTIF);
+        assert_eq!(super::NIVEAUX, t::NIVEAUX_CECRL);
+    }
+}

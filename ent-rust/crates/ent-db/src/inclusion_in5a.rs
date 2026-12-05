@@ -664,3 +664,17 @@ impl PgEnt {
         Ok(v)
     }
 }
+
+/// Parité des listes fermées avec `ent-types` (utilisées par l'écran web) : une divergence casse ce test.
+#[cfg(test)]
+mod parite_types {
+    use ent_types::inclusion as t;
+
+    #[test]
+    fn les_listes_fermees_des_reunions_suivent_ent_types() {
+        assert_eq!(super::NATURES, t::NATURES_REUNION);
+        assert_eq!(super::QUALITES, t::QUALITES_CONVOQUE);
+        assert_eq!(super::MOTIFS_ANNULATION, t::MOTIFS_ANNULATION_REUNION);
+        assert_eq!(super::DECISIONS, t::DECISIONS_REUNION);
+    }
+}

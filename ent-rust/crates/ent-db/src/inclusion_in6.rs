@@ -638,3 +638,11 @@ mod tests {
         assert_ne!(a, empreinte(&canonique(Uuid::from_u128(1), e, s, "simplifiee", &["calculatrice".into(), "tiers_temps".into()])));
     }
 }
+
+#[cfg(test)]
+mod parite_types {
+    #[test]
+    fn les_examens_suivent_ent_types() {
+        assert_eq!(super::EXAMENS, ent_types::inclusion::EXAMENS);
+    }
+}
