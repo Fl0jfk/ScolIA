@@ -13334,6 +13334,15 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
                 return Ok(Vec::new());
             }
         }
+        let eleve_majeur = if matches!(parsed, Role::Eleve) {
+            let jour = self.aujourdhui_etablissement(etablissement_id).await?;
+            let mut c = TenantTx::begin(self.pool(), etablissement_id).await?;
+            crate::documents_coffre::majeurs_parmi(&mut c, etablissement_id, &[eleve_id], jour)
+                .await?
+                .contains(&eleve_id)
+        } else {
+            false
+        };
         // M0b (D18) : par identifiant de classe (affectations du jour), pas par libellé.
         let classes = self.classes_de_eleve(etablissement_id, eleve_id).await?;
         Ok(self
@@ -13343,8 +13352,9 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
                 &classes,
                 eleve.classe.as_deref(),
                 100,
-                // PD-02 : un compte élève ne lit que les annonces « tous ».
-                matches!(parsed, Role::Eleve),
+                // PD-02 : un compte élève mineur ne lit que les annonces « tous » ; un majeur (PD-07)
+                // lit celles qui lui sont adressées.
+                matches!(parsed, Role::Eleve) && !eleve_majeur,
             )
             .await?)
     }

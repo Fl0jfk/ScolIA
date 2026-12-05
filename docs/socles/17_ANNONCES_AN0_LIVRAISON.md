@@ -1,6 +1,6 @@
 # Socle 17, lot AN0 : correctifs urgents des annonces (livraison)
 
-**Date :** 2026-12-04. **Conception :** `docs/socles/17_ANNONCES.md` §29. **Statut :** implémenté et testé en local (labo PostgreSQL 16). **Migration :** 2340 (plage 2340–2359 du socle 17). `MIGRATION_TAG` inchangé (6434).
+**Date :** 2026-12-04. **Conception :** `docs/socles/17_ANNONCES.md` §29. **Statut :** implémenté et testé en local (labo PostgreSQL 16). **Migrations :** 2340 et 2341 (plage 2340–2359 du socle 17). `MIGRATION_TAG` inchangé (6434).
 
 ## Ce qui change
 
@@ -15,10 +15,15 @@
 | PD-11 | `ON DELETE CASCADE` sur destinataires de campagne et envois de notification | `RESTRICT` : supprimer un compte n'efface plus la preuve d'envoi. |
 | PD-13 | Longueurs en octets (un titre accentué était refusé trop tôt) | En caractères (titre 1–200, corps 1–10 000), plus CHECK en base. |
 
-## Reste du lot AN0 (repris au lot suivant)
+## Suite du lot AN0 (migration 2341)
 
-PD-05 (portée), PD-07 (élève majeur destinataire), PD-08 (retrait d'une campagne lancée), PD-09 (journal), PD-12 (classe par libellé).
+| PD | Défaut | Correctif |
+|---|---|---|
+| PD-07 | L'élève majeur n'était pas destinataire | Un élève majeur ayant un compte reçoit l'annonce en son nom et lit celles qui lui sont adressées ; ses responsables continuent de recevoir (la règle de majorité du socle 4 viendra les exclure). |
+| PD-08 | Pas de retrait d'une campagne lancée | `POST /campagnes/{id}/retirer` (motif obligatoire) : statut `retiree`, envois en attente annulés, notifications non lues retirées ; ce qui est déjà parti reste parti. |
+| PD-09 | Retrait d'annonce et lancement de campagne sans journal | Entrées de journal interne (acteur, motif, nombre de destinataires) pour `annonce_retiree`, `campagne_lancee`, `campagne_retiree`. |
+| PD-12 | Classe par libellé sensible à la casse | Repli par libellé insensible à la casse (la résolution par identifiant l'était déjà). |
 
-## Tests
+## PD-05 : portée de l'auteur (fait)
 
-`ent-db/src/tests_annonces_an0.rs` : brouillons privés, zéro destinataire, longueurs, aperçu périmé, public changé, compte élève, parent sous interdiction, suppression d'un destinataire refusée. Les tests existants (`tests_messagerie_m0b`, `tests_roles`, contrat mobile) sont adaptés à l'aperçu obligatoire.
+L'action `annonces.publier` admet désormais les portées **établissement, mes classes, mes groupes et désignés** (comme `sante.envoyer`). Un auteur limité (délégation « annoncer à mes classes ») ne vise que sa classe : audiences « tous », « parents » et « personnels » refusées, destinataires filtrés sur son périmètre (une classe qui n'est pas la sienne n'atteint personne, donc refusée), confirmation et retrait réservés à l'auteur. Les critères composables (niveau, groupe, exclusions) arrivent avec AN1.
