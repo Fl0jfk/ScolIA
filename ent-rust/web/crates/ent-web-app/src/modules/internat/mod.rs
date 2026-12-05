@@ -15,11 +15,13 @@ pub mod modele_securite;
 pub mod modele_sorties;
 pub mod modele_temps;
 pub mod modele_vie;
+pub mod modele_vigilances;
 pub mod rentree;
 pub mod securite;
 pub mod sorties;
 pub mod temps;
 pub mod vie;
+pub mod vigilances;
 
 use chrono::NaiveDate;
 use ent_types::internat::PlanChambreDto;
@@ -124,6 +126,7 @@ pub fn PageInternatNuit() -> impl IntoView {
             <a class="ui-bouton ui-bouton--secondaire" href=navigation::INTERNAT_TEMPS>"Études et activités"</a>
             <a class="ui-bouton ui-bouton--secondaire" href=navigation::INTERNAT_RENTREE>"Rentrée"</a>
             <a class="ui-bouton ui-bouton--secondaire" href=navigation::INTERNAT_HEBERGEMENT>"Chambres et réglages"</a>
+            <a class="ui-bouton ui-bouton--secondaire" href=navigation::INTERNAT_VIGILANCES>"Vigilances"</a>
         </div>
         <section class="ra-section" aria-labelledby="int-attendu">
             <h2 id="int-attendu" class="vs-section-titre">

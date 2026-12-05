@@ -59,6 +59,7 @@ mod internat_securite;
 mod internat_sorties;
 mod internat_temps;
 mod internat_vie;
+mod internat_vigilances;
 mod journee_vs;
 mod personnels_annuaire;
 mod personnels_depart;
