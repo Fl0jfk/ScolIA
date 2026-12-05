@@ -890,6 +890,8 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // règle 38. Leurs fonctions portent leur `search_path`. Numéros sous 6434 : `MIGRATION_TAG` inchangé.
     m!("2803_resto_r1_services_formules"),
     m!("2804_resto_r1_non_repas"),
+    // Socle 47 (pilotage), lot P1 (plage 2860–2879) : réglages, valeurs figées en ajout seul, journal. Fin de tableau.
+    m!("2860_pilotage_p1_valeurs"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
