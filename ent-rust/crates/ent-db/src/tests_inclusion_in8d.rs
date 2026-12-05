@@ -86,3 +86,18 @@ fn in8d_parite_documents_et_borne_avec_ent_types() {
     assert_eq!(crate::inclusion_in8d::DOCUMENTS, ent_types::inclusion::DOCUMENTS_MODELES);
     assert_eq!(crate::inclusion_in8d::TEXTE_MAX, ent_types::inclusion::TEXTE_MODELE_MAX);
 }
+
+/// Parité avec le web (W3) : pistes, motifs de clôture, borne des notes d'accompagnement, bornes d'une version et
+/// catalogue des mesures sont ceux d'`ent-types` (le web les propose et les contrôle avant l'envoi).
+#[test]
+fn inclusion_parite_listes_fermees_avec_ent_types() {
+    assert_eq!(crate::inclusion_in2::PISTES, ent_types::inclusion::PISTES_DOSSIER);
+    assert_eq!(crate::inclusion_in2::MOTIFS_FIN, ent_types::inclusion::MOTIFS_CLOTURE);
+    assert_eq!(crate::inclusion_in4a::NOTE_MAX, ent_types::inclusion::NOTE_ACCOMPAGNEMENT_MAX);
+    assert_eq!(crate::inclusion_in2b::MESURES_MAX, ent_types::inclusion::MESURES_VERSION_MAX);
+    let serveur: Vec<(&str, &str)> = crate::accompagnement::CATALOGUE_AMENAGEMENTS.iter().map(|e| (e.code, e.libelle)).collect();
+    assert_eq!(serveur, ent_types::inclusion::CATALOGUE_MESURES.to_vec());
+    assert_eq!(crate::inclusion_in1::ELEVES_MAX_PAR_INVITE, ent_types::inclusion::ELEVES_MAX_PAR_INVITATION);
+    assert_eq!(crate::inclusion_in1::DUREE_MAX_INVITATION, ent_types::inclusion::DUREE_MAX_INVITATION_JOURS);
+    assert_eq!(crate::inclusion_in2::TEXTE_MAX, ent_types::inclusion::BESOIN_TEXTE_MAX);
+}

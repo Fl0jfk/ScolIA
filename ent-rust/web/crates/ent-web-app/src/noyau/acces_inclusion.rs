@@ -46,6 +46,17 @@ impl AccesInclusion {
         self.dto.eleve
     }
 
+    /// Équipes qui peuvent signaler un besoin (menu seulement : le serveur juge élève par élève). La vie scolaire,
+    /// l'infirmerie et le psychologue n'ont pas de capacité dédiée dans la sonde : ils passent par le lien direct.
+    pub fn peut_signaler(&self) -> bool {
+        self.gere() || self.accompagnant() || self.lecture_mesures()
+    }
+
+    /// Médecin du cercle de soin (indice de menu : la route juge).
+    pub fn medecin(&self) -> bool {
+        self.dto.medecin
+    }
+
     /// Au moins une capacité : l'entrée « Inclusion » est proposée.
     pub fn a_une_entree(&self) -> bool {
         self.gere()
@@ -54,6 +65,7 @@ impl AccesInclusion {
             || self.lecture_mesures()
             || self.famille()
             || self.eleve()
+            || self.medecin()
     }
 
     /// Phrases lisibles des capacités, dans un ordre stable (page d'accueil du module).
@@ -78,6 +90,9 @@ impl AccesInclusion {
         }
         if self.eleve() {
             v.push("Vous consultez vos propres aménagements.");
+        }
+        if self.medecin() {
+            v.push("Vous pouvez rendre l'avis du médecin sur les dossiers PAP.");
         }
         v
     }
@@ -110,6 +125,7 @@ mod tests {
             dto(|d| d.lecture_mesures = true),
             dto(|d| d.famille = true),
             dto(|d| d.eleve = true),
+            dto(|d| d.medecin = true),
         ];
         for a in cas {
             assert!(a.a_une_entree(), "{a:?}");

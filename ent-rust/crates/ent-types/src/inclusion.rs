@@ -18,6 +18,9 @@ pub struct MesAccesInclusionDto {
     pub famille: bool,
     #[serde(default)]
     pub eleve: bool,
+    /// Médecin du cercle de soin : peut rendre l'avis d'un dossier PAP (indice de menu, la route juge).
+    #[serde(default)]
+    pub medecin: bool,
 }
 
 /// Documents pour lesquels un modèle traduit peut être validé (liste fermée, la même que `ent-db::inclusion_in8d::DOCUMENTS` :
@@ -301,6 +304,150 @@ pub struct DossierDto {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ClorerDossierDto {
     pub motif: String,
+}
+
+/// Nombre maximal de mesures dans une version (comme `ent-db::inclusion_in2b::MESURES_MAX`).
+pub const MESURES_VERSION_MAX: usize = 30;
+
+/// Catalogue des mesures proposables (code, libellé), le même que `ent-db::accompagnement::CATALOGUE_AMENAGEMENTS`
+/// (parité testée dans `ent-db`). Aucun libellé ne nomme un trouble ou un diagnostic.
+pub const CATALOGUE_MESURES: [(&str, &str); 14] = [
+    ("tiers_temps", "Tiers-temps"),
+    ("police_adaptee", "Police de caractères adaptée"),
+    ("agrandissement_sujets", "Sujets agrandis"),
+    ("place_premier_rang", "Place au premier rang"),
+    ("ordinateur", "Ordinateur pour écrire"),
+    ("secretaire", "Secrétaire d'examen"),
+    ("lecteur", "Consignes lues à voix haute"),
+    ("salle_separee", "Salle séparée"),
+    ("pauses_surveillees", "Pauses surveillées"),
+    ("consignes_reformulees", "Consignes reformulées"),
+    ("calculatrice", "Calculatrice autorisée"),
+    ("polycopies_fournis", "Cours polycopiés fournis"),
+    ("evaluation_orale", "Évaluation à l'oral possible"),
+    ("mise_en_page_aeree", "Évaluations en mise en page aérée"),
+];
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SignatureVersionDto {
+    pub partie: String,
+    pub signe_le: chrono::DateTime<chrono::Utc>,
+}
+
+/// Version d'un dossier (`GET /inclusion/versions/{id}`, `GET /inclusion/a-signer`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VersionDto {
+    pub id: uuid::Uuid,
+    pub dossier_id: uuid::Uuid,
+    pub eleve_id: uuid::Uuid,
+    pub nom: String,
+    pub prenom: String,
+    pub piste: String,
+    pub numero: i32,
+    pub empreinte: String,
+    #[serde(default)]
+    pub soumise_le: Option<chrono::DateTime<chrono::Utc>>,
+    #[serde(default)]
+    pub abandonnee_le: Option<chrono::DateTime<chrono::Utc>>,
+    #[serde(default)]
+    pub en_vigueur_du: Option<chrono::NaiveDate>,
+    #[serde(default)]
+    pub en_vigueur_au: Option<chrono::NaiveDate>,
+    #[serde(default)]
+    pub mesures: Vec<MesureServieDto>,
+    #[serde(default)]
+    pub signatures: Vec<SignatureVersionDto>,
+    #[serde(default)]
+    pub parties_manquantes: Vec<String>,
+    #[serde(default)]
+    pub vous_avez_signe: bool,
+}
+
+/// Corps de `POST /inclusion/dossiers/{id}/versions`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CreerVersionDto {
+    pub codes: Vec<String>,
+}
+
+/// Corps de `POST /inclusion/versions/{id}/signature` : la partie du signataire et l'empreinte qu'il a lue.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SignerVersionDto {
+    pub partie: String,
+    pub empreinte: String,
+}
+
+/// Ligne du journal des accès à l'inclusion (`GET /inclusion/journal`, 200 au plus, récentes d'abord).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LigneJournalDto {
+    pub id: uuid::Uuid,
+    pub le: chrono::DateTime<chrono::Utc>,
+    pub acteur_user_id: uuid::Uuid,
+    pub acteur_role: String,
+    #[serde(default)]
+    pub eleve_id: Option<uuid::Uuid>,
+    pub objet: String,
+    pub action: String,
+}
+
+/// Intervenant invité (`GET /inclusion/invites`) ; `etat` : `active`, `a_venir`, `expiree` ou `revoquee`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct InviteDto {
+    pub id: uuid::Uuid,
+    pub personne_id: uuid::Uuid,
+    pub nom: String,
+    #[serde(default)]
+    pub prenom: Option<String>,
+    pub qualite: String,
+    pub du: chrono::NaiveDate,
+    pub au: chrono::NaiveDate,
+    #[serde(default)]
+    pub revoque_le: Option<chrono::DateTime<chrono::Utc>>,
+    pub nb_eleves: i64,
+    #[serde(default)]
+    pub etat: String,
+}
+
+/// Demande d'avis que voit le médecin : l'élève et la date, jamais la piste ni le besoin (`GET /inclusion/avis-a-rendre`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AvisARendreDto {
+    pub dossier_id: uuid::Uuid,
+    pub eleve_id: uuid::Uuid,
+    pub nom: String,
+    pub prenom: String,
+    pub demande_le: chrono::DateTime<chrono::Utc>,
+}
+
+/// Personne qu'on peut inviter (`GET /inclusion/personnes-invitables?q=`) : nom et prénom seulement.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PersonneInvitableDto {
+    pub personne_id: uuid::Uuid,
+    pub nom: String,
+    #[serde(default)]
+    pub prenom: Option<String>,
+}
+
+/// Corps de `POST /inclusion/invites` : invite une personne à voir des élèves précis, pour une durée bornée.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NouvelleInvitationDto {
+    pub personne_id: uuid::Uuid,
+    pub qualite: String,
+    pub du: Option<chrono::NaiveDate>,
+    pub au: chrono::NaiveDate,
+    pub eleves: Vec<uuid::Uuid>,
+}
+
+/// Nombre maximal d'élèves par invitation et durée maximale en jours (comme `ent-db::inclusion_in1`).
+pub const ELEVES_MAX_PAR_INVITATION: usize = 50;
+pub const DUREE_MAX_INVITATION_JOURS: i64 = 366;
+
+/// Longueur maximale du texte d'un besoin signalé, en points de code (comme `ent-db::inclusion_in2::TEXTE_MAX`).
+pub const BESOIN_TEXTE_MAX: usize = 300;
+
+/// Corps de `POST /inclusion/besoins` : un besoin observé en classe, sans trouble ni diagnostic nommé.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NouveauBesoinDto {
+    pub eleve_id: uuid::Uuid,
+    pub texte: String,
 }
 
 // ── Réunions et bilans (socle 35, W4) ─────────────────────────────────────────────────────────────────────────────

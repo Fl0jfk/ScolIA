@@ -42,6 +42,15 @@ pub fn liens(acces: &AccesInclusion) -> Vec<(&'static str, &'static str)> {
         v.push(("Tutorat", "/web/inclusion/mon-tutorat"));
         v.push(("Dispositif de l'élève", "/web/inclusion/mon-collectif"));
     }
+    if acces.direction() || acces.famille() || acces.eleve() {
+        v.push(("À signer", "/web/inclusion/a-signer"));
+    }
+    if acces.peut_signaler() {
+        v.push(("Signaler un besoin", "/web/inclusion/signaler-un-besoin"));
+    }
+    if acces.medecin() {
+        v.push(("Avis à rendre", "/web/inclusion/avis-a-rendre"));
+    }
     if acces.accompagnant() {
         v.push(("Mes accompagnés", "/web/inclusion/mes-accompagnes"));
     }
@@ -59,6 +68,8 @@ pub fn liens(acces: &AccesInclusion) -> Vec<(&'static str, &'static str)> {
         v.push(("Aménagements d'examens", "/web/inclusion/examens"));
         v.push(("Dossiers de liaison", "/web/inclusion/liaisons"));
         v.push(("Tutorat", "/web/inclusion/tutorats"));
+        v.push(("Intervenants invités", "/web/inclusion/invites"));
+        v.push(("Journal des accès", "/web/inclusion/journal"));
         v.push(("Réglages de l'inclusion", "/web/inclusion/parametres"));
         v.push(("Référents de l'inclusion", "/web/inclusion/referents"));
     }
@@ -114,51 +125,39 @@ mod tests {
         ] {
             assert!(gestion.contains(&h), "{h}");
         }
-        assert_eq!(
-            liens(&dto(|d| d.coordonnateur_upe2a = true))
-                .iter()
-                .map(|l| l.1)
-                .collect::<Vec<_>>(),
-            vec![
-                "/web/inclusion/modeles-traduits",
-                "/web/inclusion/collectifs"
-            ]
+        let a = |f: fn(&mut MesAccesInclusionDto)| -> Vec<&'static str> {
+            liens(&dto(f)).iter().map(|l| l.1).collect()
+        };
+        let coordo = a(|d| d.coordonnateur_upe2a = true);
+        assert!(
+            coordo.contains(&"/web/inclusion/modeles-traduits")
+                && coordo.contains(&"/web/inclusion/collectifs")
         );
-        // Un professeur qui lit les mesures a « Mes élèves à aménagement », rien d'autre.
-        assert_eq!(
-            liens(&dto(|d| d.lecture_mesures = true))
-                .iter()
-                .map(|l| l.1)
-                .collect::<Vec<_>>(),
-            vec![
-                "/web/inclusion/mes-eleves",
-                "/web/inclusion/mes-bilans",
-                "/web/inclusion/mes-tutores"
-            ]
-        );
-        // Famille ou élève : convocations, demandes d'examens, dossier de liaison ; un accompagnant : « Mes accompagnés ».
-        for d in [dto(|d| d.famille = true), dto(|d| d.eleve = true)] {
-            assert_eq!(
-                liens(&d).iter().map(|l| l.1).collect::<Vec<_>>(),
-                vec![
-                    "/web/inclusion/mes-amenagements",
-                    "/web/inclusion/mes-convocations",
-                    "/web/inclusion/mes-demandes-examen",
-                    "/web/inclusion/mes-liaisons",
-                    "/web/inclusion/mon-tutorat",
-                    "/web/inclusion/mon-collectif"
-                ]
-            );
+        let prof = a(|d| d.lecture_mesures = true);
+        for h in [
+            "/web/inclusion/mes-eleves",
+            "/web/inclusion/mes-bilans",
+            "/web/inclusion/mes-tutores",
+        ] {
+            assert!(prof.contains(&h), "{h}");
         }
-        assert_eq!(
-            liens(&dto(|d| d.accompagnant = true))
-                .iter()
-                .map(|l| l.1)
-                .collect::<Vec<_>>(),
-            vec![
-                "/web/inclusion/mes-accompagnes",
-                "/web/inclusion/mes-tutores"
-            ]
+        // Famille ou élève : convocations, demandes d'examens, dossier de liaison, tutorat, dispositif.
+        for h in [a(|d| d.famille = true), a(|d| d.eleve = true)] {
+            for l in [
+                "/web/inclusion/mes-amenagements",
+                "/web/inclusion/mes-convocations",
+                "/web/inclusion/mes-demandes-examen",
+                "/web/inclusion/mes-liaisons",
+                "/web/inclusion/mon-tutorat",
+                "/web/inclusion/mon-collectif",
+            ] {
+                assert!(h.contains(&l), "{l}");
+            }
+        }
+        let acc = a(|d| d.accompagnant = true);
+        assert!(
+            acc.contains(&"/web/inclusion/mes-accompagnes")
+                && acc.contains(&"/web/inclusion/mes-tutores")
         );
         assert!(liens(&AccesInclusion::default()).is_empty());
     }

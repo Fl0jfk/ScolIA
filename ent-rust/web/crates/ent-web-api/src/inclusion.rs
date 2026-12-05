@@ -1,22 +1,24 @@
 //! Inclusion (socle 35) : routes `/inclusion/…` d'`ent-api`, inchangées ; types d'`ent-types::inclusion`.
 
 use ent_types::inclusion::{
-    AFaireExamenDto, AccordeExamenDto, AjouterConvoqueDto, AnnulerReunionDto, BesoinDto,
-    BilanARedigerDto, BilanCollectifDto, BilanDemandeDto, BilansReunionDto, CandidatExamenDto,
-    CelluleStatDto, ClorerDossierDto, CollectifDto, CompteRenduAjouteDto, CompteRenduReunionDto,
-    ConformiteEleveDto, CoordonnateurDto, DecisionDemandeExamenDto, DemandeExamenDto,
-    DemanderBilansDto, DesignerReferentDto, DesignerTuteurDto, DonnerRetourDto, DossierDto,
-    EcheanceUpe2aDto, EleveAmenageDto, EntreeCollectifDto, IdCreeDto, InclusionPlanifieeDto,
-    LiaisonDto, MaConvocationDto, MaMesureDto, MembreCollectifDto, MesAccesInclusionDto,
-    ModeleTraduitDto, ModifierParametresInclusionDto, MonAccompagneDto, MonCollectifDto,
-    MonTutoratDto, MonTutoreDto, NoteAccompagnementDto, NouveauBilanCollectifDto, NouveauBilanDto,
+    AFaireExamenDto, AccordeExamenDto, AjouterConvoqueDto, AnnulerReunionDto, AvisARendreDto,
+    BesoinDto, BilanARedigerDto, BilanCollectifDto, BilanDemandeDto, BilansReunionDto,
+    CandidatExamenDto, CelluleStatDto, ClorerDossierDto, CollectifDto, CompteRenduAjouteDto,
+    CompteRenduReunionDto, ConformiteEleveDto, CoordonnateurDto, CreerVersionDto,
+    DecisionDemandeExamenDto, DemandeExamenDto, DemanderBilansDto, DesignerReferentDto,
+    DesignerTuteurDto, DonnerRetourDto, DossierDto, EcheanceUpe2aDto, EleveAmenageDto,
+    EntreeCollectifDto, IdCreeDto, InclusionPlanifieeDto, InviteDto, LiaisonDto, LigneJournalDto,
+    MaConvocationDto, MaMesureDto, MembreCollectifDto, MesAccesInclusionDto, ModeleTraduitDto,
+    ModifierParametresInclusionDto, MonAccompagneDto, MonCollectifDto, MonTutoratDto, MonTutoreDto,
+    NoteAccompagnementDto, NouveauBesoinDto, NouveauBilanCollectifDto, NouveauBilanDto,
     NouveauCollectifDto, NouveauCompteRenduDto, NouveauModeleTraduitDto, NouveauPositionnementDto,
-    NouvelleInclusionDto, NouvelleNoteAccompagnementDto, NouvelleRencontreDto,
-    NouvelleSessionExamenDto, OuvrirDossierDto, ParametresInclusionDto, PlanifierReunionDto,
-    PositionnementDto, PreparerDemandeExamenDto, ProposerLiaisonDto, RecevoirLiaisonDto,
-    ReferentInclusionDto, RencontreDto, ReponseLiaisonDto, ReporterReunionDto, ReunionDto,
-    SessionCreeeDto, SessionExamenDto, SignerDemandeExamenDto, SortieCollectifDto, TableauCycleDto,
-    TenirReunionDto, TransmettreLiaisonDto, TutoratDto,
+    NouvelleInclusionDto, NouvelleInvitationDto, NouvelleNoteAccompagnementDto,
+    NouvelleRencontreDto, NouvelleSessionExamenDto, OuvrirDossierDto, ParametresInclusionDto,
+    PersonneInvitableDto, PlanifierReunionDto, PositionnementDto, PreparerDemandeExamenDto,
+    ProposerLiaisonDto, RecevoirLiaisonDto, ReferentInclusionDto, RencontreDto, ReponseLiaisonDto,
+    ReporterReunionDto, ReunionDto, SessionCreeeDto, SessionExamenDto, SignerDemandeExamenDto,
+    SignerVersionDto, SortieCollectifDto, TableauCycleDto, TenirReunionDto, TransmettreLiaisonDto,
+    TutoratDto, VersionDto,
 };
 
 use crate::{ApiClient, ApiError, Methode};
@@ -258,6 +260,183 @@ impl ApiClient {
             Some(corps),
         )
         .await
+    }
+
+    /// `POST /inclusion/dossiers/{id}/versions` (201) : crée une version (1 à 30 mesures du catalogue, sans doublon).
+    pub async fn inclusion_creer_version(
+        &self,
+        dossier: uuid::Uuid,
+        codes: Vec<String>,
+    ) -> Result<VersionDto, ApiError> {
+        let corps = serde_json::to_value(CreerVersionDto { codes })
+            .map_err(|e| ApiError::Decodage(e.to_string()))?;
+        self.appel(
+            Methode::Post,
+            &format!("/inclusion/dossiers/{dossier}/versions"),
+            Some(corps),
+        )
+        .await
+    }
+
+    /// `POST /inclusion/dossiers/{id}/reconduction` (201) : nouvelle version à partir de celle en vigueur.
+    pub async fn inclusion_reconduire(&self, dossier: uuid::Uuid) -> Result<VersionDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/inclusion/dossiers/{dossier}/reconduction"),
+            None,
+        )
+        .await
+    }
+
+    /// `GET /inclusion/versions/{id}` : contenu, signatures, empreinte ; lecture tracée, à la demande.
+    pub async fn inclusion_version(&self, id: uuid::Uuid) -> Result<VersionDto, ApiError> {
+        self.appel(Methode::Get, &format!("/inclusion/versions/{id}"), None)
+            .await
+    }
+
+    /// `POST /inclusion/versions/{id}/soumission` : la version passe en signature.
+    pub async fn inclusion_soumettre_version(
+        &self,
+        id: uuid::Uuid,
+    ) -> Result<VersionDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/inclusion/versions/{id}/soumission"),
+            None,
+        )
+        .await
+    }
+
+    /// `POST /inclusion/versions/{id}/abandon`.
+    pub async fn inclusion_abandonner_version(
+        &self,
+        id: uuid::Uuid,
+    ) -> Result<VersionDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/inclusion/versions/{id}/abandon"),
+            None,
+        )
+        .await
+    }
+
+    /// `POST /inclusion/versions/{id}/signature` : 409 si la version a changé depuis la lecture (relire avant de signer).
+    pub async fn inclusion_signer_version(
+        &self,
+        id: uuid::Uuid,
+        partie: &str,
+        empreinte: &str,
+    ) -> Result<VersionDto, ApiError> {
+        let corps = serde_json::to_value(SignerVersionDto {
+            partie: partie.to_string(),
+            empreinte: empreinte.to_string(),
+        })
+        .map_err(|e| ApiError::Decodage(e.to_string()))?;
+        self.appel(
+            Methode::Post,
+            &format!("/inclusion/versions/{id}/signature"),
+            Some(corps),
+        )
+        .await
+    }
+
+    /// `GET /inclusion/a-signer` : versions que je dois signer (direction, titulaire d'un élève mineur, élève majeur).
+    pub async fn inclusion_a_signer(&self) -> Result<Vec<VersionDto>, ApiError> {
+        self.appel(Methode::Get, "/inclusion/a-signer", None).await
+    }
+
+    /// `GET /inclusion/journal` : les 200 derniers accès (gestion seule) ; lire le journal est lui-même tracé.
+    pub async fn inclusion_journal(&self) -> Result<Vec<LigneJournalDto>, ApiError> {
+        self.appel(Methode::Get, "/inclusion/journal?limite=200", None)
+            .await
+    }
+
+    /// `GET /inclusion/invites` : intervenants invités (gestion seule).
+    pub async fn inclusion_invites(&self) -> Result<Vec<InviteDto>, ApiError> {
+        self.appel(Methode::Get, "/inclusion/invites", None).await
+    }
+
+    /// `POST /inclusion/invites/{id}/revocation` (204).
+    pub async fn inclusion_revoquer_invite(&self, id: uuid::Uuid) -> Result<(), ApiError> {
+        self.appel::<serde_json::Value>(
+            Methode::Post,
+            &format!("/inclusion/invites/{id}/revocation"),
+            None,
+        )
+        .await
+        .map(|_| ())
+    }
+
+    /// `GET /inclusion/avis-a-rendre` : demandes d'avis en attente (médecin du cercle de soin) ; lecture tracée.
+    pub async fn inclusion_avis_a_rendre(&self) -> Result<Vec<AvisARendreDto>, ApiError> {
+        self.appel(Methode::Get, "/inclusion/avis-a-rendre", None)
+            .await
+    }
+
+    /// `POST /inclusion/dossiers/{id}/avis/reponse` (204) : `favorable` ou `defavorable`, définitif.
+    pub async fn inclusion_rendre_avis(
+        &self,
+        dossier: uuid::Uuid,
+        sens: &str,
+    ) -> Result<(), ApiError> {
+        let corps = serde_json::json!({ "sens": sens });
+        self.appel::<serde_json::Value>(
+            Methode::Post,
+            &format!("/inclusion/dossiers/{dossier}/avis/reponse"),
+            Some(corps),
+        )
+        .await
+        .map(|_| ())
+    }
+
+    /// `GET /inclusion/personnes-invitables?q=` : comptes qu'on peut inviter (2 à 60 caractères, 20 résultats) ; tracée.
+    pub async fn inclusion_personnes_invitables(
+        &self,
+        q: &str,
+    ) -> Result<Vec<PersonneInvitableDto>, ApiError> {
+        let q: String = q.trim().chars().take(60).collect();
+        let encode: String = q
+            .bytes()
+            .map(|b| {
+                if b.is_ascii_alphanumeric() {
+                    (b as char).to_string()
+                } else {
+                    format!("%{b:02X}")
+                }
+            })
+            .collect();
+        self.appel(
+            Methode::Get,
+            &format!("/inclusion/personnes-invitables?q={encode}"),
+            None,
+        )
+        .await
+    }
+
+    /// `POST /inclusion/invites` (201) : 409 si la personne a déjà une invitation en cours. Pas d'`Idempotency-Key`.
+    pub async fn inclusion_inviter(
+        &self,
+        n: &NouvelleInvitationDto,
+    ) -> Result<InviteDto, ApiError> {
+        let corps = serde_json::to_value(n).map_err(|e| ApiError::Decodage(e.to_string()))?;
+        self.appel(Methode::Post, "/inclusion/invites", Some(corps))
+            .await
+    }
+
+    /// `POST /inclusion/besoins` (201) : signale un besoin ; 409 au-delà de 20 besoins en attente. Pas d'`Idempotency-Key`.
+    pub async fn inclusion_signaler_besoin(
+        &self,
+        eleve: uuid::Uuid,
+        texte: &str,
+    ) -> Result<(), ApiError> {
+        let corps = serde_json::to_value(NouveauBesoinDto {
+            eleve_id: eleve,
+            texte: texte.to_string(),
+        })
+        .map_err(|e| ApiError::Decodage(e.to_string()))?;
+        self.appel::<serde_json::Value>(Methode::Post, "/inclusion/besoins", Some(corps))
+            .await
+            .map(|_| ())
     }
 
     // ── Réunions et bilans (W4) : aucune réponse en cache, pas d'`Idempotency-Key` ──

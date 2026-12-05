@@ -35,8 +35,8 @@ pub mod types {
 
 const T_BESOIN: &str = "ent_inc_besoin_signale";
 pub const TEXTE_MAX: usize = 300;
-const PISTES: [&str; 3] = ["ppre", "pap", "mdph"];
-const MOTIFS_FIN: [&str; 5] = ["besoin_couvert", "depart", "passage_pps", "refus", "sans_suite"];
+pub(crate) const PISTES: [&str; 3] = ["ppre", "pap", "mdph"];
+pub(crate) const MOTIFS_FIN: [&str; 5] = ["besoin_couvert", "depart", "passage_pps", "refus", "sans_suite"];
 /// Débuts de mots qui nomment un trouble ou un diagnostic : refusés dans un besoin signalé (R-INC1).
 const MOTS_DIAGNOSTIC: [&str; 25] = [
     "dys", "tdah", "tda", "autis", "trouble", "handicap", "épilep", "epilep", "diagnostic", "maladi", "tsa", "hpi", "asperger",

@@ -106,6 +106,14 @@ pub struct NouvelInvite {
     pub eleves: Vec<Uuid>,
 }
 
+/// Personne qu'on peut inviter : nom et prénom seulement.
+#[derive(Debug, Clone, Serialize, sqlx::FromRow)]
+pub struct PersonneInvitable {
+    pub personne_id: Uuid,
+    pub nom: String,
+    pub prenom: Option<String>,
+}
+
 #[derive(Debug, Clone, Serialize, sqlx::FromRow)]
 pub struct InviteVue {
     pub id: Uuid,
@@ -441,6 +449,28 @@ impl PgEnt {
         Ok(l)
     }
 
+    /// Cherche une personne à inviter (INC-103) : un compte, pas soi-même ; 2 caractères au moins, 20 résultats au plus.
+    /// Nom et prénom seulement. La recherche est tracée (« lister » sur les invités). Gestion seule.
+    pub async fn inclusion_personnes_invitables_for_actor(&self, etab: Uuid, acteur: Uuid, role: &str, q: &str)
+        -> Result<Vec<PersonneInvitable>, EntDbError> {
+        let q = q.trim();
+        if q.chars().count() < 2 || q.chars().count() > 60 {
+            return Err(refus(RefusMetier::Invalide, "Saisissez de 2 à 60 caractères."));
+        }
+        let motif = format!("%{}%", q.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_"));
+        let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
+        self.in1_gestionnaire(&mut tx, etab, acteur, role).await?;
+        let l = sqlx::query_as::<_, PersonneInvitable>(
+            "SELECT id AS personne_id, nom, prenom FROM ent_personne
+              WHERE etablissement_id = $1 AND user_id IS NOT NULL AND user_id <> $2
+                AND (nom ILIKE $3 OR prenom ILIKE $3 OR (coalesce(prenom, '') || ' ' || nom) ILIKE $3)
+              ORDER BY nom, prenom LIMIT 20")
+            .bind(etab).bind(acteur).bind(&motif).fetch_all(&mut *tx).await.map_err(db)?;
+        inc_tracer(&mut tx, etab, acteur, role, None, "invite", "lister").await?;
+        tx.commit().await.map_err(db)?;
+        Ok(l)
+    }
+
     /// Invite un enseignant référent (ou autre) à voir **ses** élèves, pour une durée bornée.
     pub async fn inclusion_invite_creer_for_actor(&self, etab: Uuid, acteur: Uuid, role: &str, n: NouvelInvite)
         -> Result<InviteVue, EntDbError> {
@@ -616,13 +646,15 @@ pub struct MesAcces {
     pub famille: bool,
     /// Compte d'élève lié à un élève.
     pub eleve: bool,
+    /// Médecin du cercle de soin : peut rendre l'avis d'un dossier PAP (la route juge, ce n'est qu'un indice de menu).
+    pub medecin: bool,
 }
 
 impl PgEnt {
     /// Sonde `GET /inclusion/mes-acces` : mêmes règles que les routes, sans verrou, sans trace nominative (aucun élève lu).
     pub async fn inclusion_mes_acces_for_actor(&self, etab: Uuid, acteur: Uuid, role: &str) -> Result<MesAcces, EntDbError> {
         let r = Role::parse(role).ok_or(EntDbError::Forbidden)?;
-        let mut acces = MesAcces { gestion: None, coordonnateur_upe2a: false, accompagnant: false, lecture_mesures: false, famille: false, eleve: false };
+        let mut acces = MesAcces { gestion: None, coordonnateur_upe2a: false, accompagnant: false, lecture_mesures: false, famille: false, eleve: false, medecin: false };
         if r.is_staff() {
             let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
             acces.gestion = match self.in1_gestionnaire(&mut tx, etab, acteur, role).await {
@@ -640,6 +672,7 @@ impl PgEnt {
                                  WHERE a.etablissement_id = $1 AND a.au IS NULL AND a.du <= $3
                                    AND g.fusionne_dans_agent_id IS NULL AND p.user_id = $2)")
                 .bind(etab).bind(acteur).bind(jour).fetch_one(&mut *tx).await.map_err(db)?;
+            acces.medecin = crate::sante_s2c::soignant_du_cercle(&mut tx, etab, acteur, &["medecin"]).await?;
             tx.commit().await.map_err(db)?;
             acces.lecture_mesures = self.a_action_quelconque(etab, acteur, role, Action::AmenagementsLire).await?;
         }

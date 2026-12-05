@@ -5,6 +5,7 @@
 
 pub mod accompagnes;
 pub mod accompagnes_modele;
+pub mod avis;
 pub mod collectifs;
 pub mod collectifs_modele;
 pub mod convocations;
@@ -15,6 +16,8 @@ pub mod eleves_amenages;
 pub mod eleves_amenages_modele;
 pub mod examens;
 pub mod examens_modele;
+pub mod journal;
+pub mod journal_modele;
 pub mod liaisons;
 pub mod liaisons_modele;
 pub mod mes_mesures;
@@ -40,13 +43,21 @@ pub use dossiers::{PageBesoins, PageDossiers};
 pub use eleves_amenages::PageElevesAmenages;
 pub use examens::{PageExamens, PageMesDemandesExamen};
 pub use liaisons::{PageLiaisons, PageMesLiaisons};
+pub mod signaler;
+pub mod versions;
+pub mod versions_modele;
+
+pub use avis::PageAvisARendre;
+pub use journal::{PageInvites, PageJournal};
 pub use mes_mesures::PageMesAmenagements;
 pub use modeles::PageModelesTraduits;
 pub use parametres::PageParametresInclusion;
 pub use pilotage::PagePilotage;
 pub use referents::PageReferentsInclusion;
 pub use reunions::{PageMesBilans, PageReunions};
+pub use signaler::PageSignalerBesoin;
 pub use tutorat::{PageMesTutores, PageMonTutorat, PageTutorats};
+pub use versions::PageASigner;
 
 use ent_web_ui::{EnTetePage, EtatVide, Squelette};
 use leptos::prelude::*;
