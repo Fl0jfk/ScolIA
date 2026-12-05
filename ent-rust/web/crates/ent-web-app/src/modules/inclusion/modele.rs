@@ -92,16 +92,23 @@ mod tests {
         };
         // La gestion ouvre aussi les réglages et les référents ; le coordonnateur seul n'a que les modèles.
         assert_eq!(
-            liens(&dto(|d| d.gestion = Some("referent".into()))).len(),
+            liens(&dto(|d| {
+                d.gestion = Some("referent".into());
+                d.signalement = true;
+            }))
+            .len(),
             8
         );
         assert!(liens(&dto(|d| d.coordonnateur_upe2a = true)).len() == 1);
         // Un professeur qui lit les mesures a « Mes élèves à aménagement », rien d'autre.
         assert_eq!(
-            liens(&dto(|d| d.lecture_mesures = true))
-                .iter()
-                .map(|l| l.1)
-                .collect::<Vec<_>>(),
+            liens(&dto(|d| {
+                d.lecture_mesures = true;
+                d.signalement = true;
+            }))
+            .iter()
+            .map(|l| l.1)
+            .collect::<Vec<_>>(),
             vec![
                 "/web/inclusion/mes-eleves",
                 "/web/inclusion/signaler-un-besoin"
@@ -119,10 +126,13 @@ mod tests {
             );
         }
         assert_eq!(
-            liens(&dto(|d| d.accompagnant = true))
-                .iter()
-                .map(|l| l.1)
-                .collect::<Vec<_>>(),
+            liens(&dto(|d| {
+                d.accompagnant = true;
+                d.signalement = true;
+            }))
+            .iter()
+            .map(|l| l.1)
+            .collect::<Vec<_>>(),
             vec![
                 "/web/inclusion/signaler-un-besoin",
                 "/web/inclusion/mes-accompagnes"

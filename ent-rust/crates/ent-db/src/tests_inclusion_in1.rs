@@ -248,3 +248,60 @@ async fn in1_sonde_mes_acces_par_profil() {
     // Rôle inconnu : refusé.
     assert!(interdit(ent.inclusion_mes_acces_for_actor(etab, par, "inconnu").await));
 }
+
+/// Sonde : `medecin` (soignant du cercle, fonction médecin) et `signalement` (gestion, accompagnement, mesures ou suivi).
+#[tokio::test]
+async fn in1_sonde_medecin_et_signalement() {
+    let Some((ent, cast)) = labo().await else { return eprintln!("skip: ENT_DATABASE_URL") };
+    let etab = cast.etablissement_id;
+    let (inf, med) = super::tests_sante_s3::cercle(&ent, &cast).await;
+    // Le médecin du cercle : `medecin` ; l'infirmière du même cercle, la direction, la compta et la famille : non.
+    assert!(ent.inclusion_mes_acces_for_actor(etab, med, "infirmerie").await.unwrap().medecin);
+    assert!(!ent.inclusion_mes_acces_for_actor(etab, inf, "infirmerie").await.unwrap().medecin);
+    assert!(!ent.inclusion_mes_acces_for_actor(etab, cast.direction.user_id, "direction").await.unwrap().medecin);
+    assert!(!ent.inclusion_mes_acces_for_actor(etab, cast.compta.user_id, "compta").await.unwrap().medecin);
+    assert!(!ent.inclusion_mes_acces_for_actor(etab, cast.parent_lea.user_id, "parent").await.unwrap().medecin);
+    // Signalement : la gestion et les équipes de suivi, jamais la compta ni la famille.
+    assert!(ent.inclusion_mes_acces_for_actor(etab, cast.direction.user_id, "direction").await.unwrap().signalement);
+    assert!(ent.inclusion_mes_acces_for_actor(etab, cast.cpe.user_id, "cpe").await.unwrap().signalement);
+    assert!(ent.inclusion_mes_acces_for_actor(etab, inf, "infirmerie").await.unwrap().signalement);
+    assert!(!ent.inclusion_mes_acces_for_actor(etab, cast.compta.user_id, "compta").await.unwrap().signalement);
+    assert!(!ent.inclusion_mes_acces_for_actor(etab, cast.parent_lea.user_id, "parent").await.unwrap().signalement);
+}
+
+/// Recherche des personnes invitables : gestion seule, 2 à 60 caractères, jamais soi-même, joker littéral, 20 au plus.
+#[tokio::test]
+async fn in1_personnes_invitables() {
+    let Some((ent, cast)) = labo().await else { return eprintln!("skip: ENT_DATABASE_URL") };
+    let etab = cast.etablissement_id;
+    let (dir, prof, parent) = (cast.direction.user_id, cast.profs[0].user_id, cast.parent_lea.user_id);
+    for (u, r) in [(prof, "prof"), (cast.cpe.user_id, "cpe"), (cast.compta.user_id, "compta"), (parent, "parent")] {
+        assert!(interdit(ent.inclusion_personnes_invitables_for_actor(etab, u, r, "Zinvitable").await), "{r}");
+    }
+    // Bornes de la saisie.
+    assert!(refus(ent.inclusion_personnes_invitables_for_actor(etab, dir, "direction", "z").await));
+    assert!(refus(ent.inclusion_personnes_invitables_for_actor(etab, dir, "direction", &"z".repeat(61)).await));
+    // Une personne avec compte est trouvée par son nom (sans casse), avec nom et prénom seulement.
+    let (personne, _) = agent_de(&ent, etab, prof, "Zinvitable").await;
+    // La personne peut exister déjà sous un autre nom (jeu de labo partagé) : on lui donne un nom repérable.
+    sqlx::query("UPDATE ent_personne SET nom = 'Zinvitable' WHERE etablissement_id = $1 AND id = $2")
+        .bind(etab).bind(personne).execute(ent.pool_verif()).await.unwrap();
+    let l = ent.inclusion_personnes_invitables_for_actor(etab, dir, "direction", "zinvitable").await.unwrap();
+    assert!(l.iter().any(|p| p.personne_id == personne));
+    assert!(l.len() <= 20);
+    // On ne se trouve pas soi-même.
+    let (soi, _) = agent_de(&ent, etab, dir, "Zinvitable").await;
+    sqlx::query("UPDATE ent_personne SET nom = 'Zinvitable' WHERE etablissement_id = $1 AND id = $2")
+        .bind(etab).bind(soi).execute(ent.pool_verif()).await.unwrap();
+    let l = ent.inclusion_personnes_invitables_for_actor(etab, dir, "direction", "Zinvitable").await.unwrap();
+    assert!(!l.iter().any(|p| p.personne_id == soi));
+    // Les jokers sont littéraux : « %% » ne ramène pas tout l'annuaire.
+    assert!(ent.inclusion_personnes_invitables_for_actor(etab, dir, "direction", "%%").await.unwrap().is_empty());
+    assert!(ent.inclusion_personnes_invitables_for_actor(etab, dir, "direction", "__").await.unwrap().is_empty());
+    // Une personne sans compte n'est jamais proposée.
+    let sans: Uuid = Uuid::new_v4();
+    sqlx::query("INSERT INTO ent_personne (id, etablissement_id, nom) VALUES ($1, $2, 'Zsanscompte')")
+        .bind(sans).bind(etab).execute(ent.pool_verif()).await.unwrap();
+    let l = ent.inclusion_personnes_invitables_for_actor(etab, dir, "direction", "Zsanscompte").await.unwrap();
+    assert!(!l.iter().any(|p| p.personne_id == sans));
+}

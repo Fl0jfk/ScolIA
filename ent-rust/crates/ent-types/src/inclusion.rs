@@ -21,6 +21,9 @@ pub struct MesAccesInclusionDto {
     /// Médecin du cercle de soin : peut rendre l'avis d'un dossier PAP (indice de menu, la route juge).
     #[serde(default)]
     pub medecin: bool,
+    /// Peut signaler un besoin (indice de menu : le serveur juge élève par élève).
+    #[serde(default)]
+    pub signalement: bool,
 }
 
 /// Documents pour lesquels un modèle traduit peut être validé (liste fermée, la même que `ent-db::inclusion_in8d::DOCUMENTS` :
