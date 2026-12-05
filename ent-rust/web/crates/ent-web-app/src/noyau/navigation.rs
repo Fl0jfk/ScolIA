@@ -21,6 +21,8 @@ pub const DELEGATIONS: &str = "/web/delegations";
 pub const ANNUAIRE_PERSONNEL: &str = "/web/personnels/annuaire";
 /// Missions du personnel (socle 6, P11e) : lecture pour tout le personnel, écriture selon `missions.gerer`.
 pub const MISSIONS_PERSONNEL: &str = "/web/personnels/missions";
+/// Équipes du personnel (socle 6, P11e) : proposées à qui a `equipes.gerer` ; le serveur filtre la lecture.
+pub const EQUIPES_PERSONNEL: &str = "/web/personnels/equipes";
 /// Préparation de la répartition N+1 (socle 6, P11d) : réservée à `services.gerer`.
 pub const REPARTITION_PERSONNEL: &str = "/web/personnels/repartition";
 /// Revue des accès du personnel et qualité (socle 6, P11g) : réservée à `acces.revue`.
@@ -363,6 +365,9 @@ pub fn entrees_avec_moteur(droits: Droits, moteur: &DroitsMoteur) -> Vec<EntreeN
             NomIcone::Personne,
         ));
         v.push(entree("Missions", MISSIONS_PERSONNEL, NomIcone::Personne));
+    }
+    if droits.personnel && moteur.peut_gerer_equipes() {
+        v.push(entree("Équipes", EQUIPES_PERSONNEL, NomIcone::Personne));
     }
     if droits.personnel && moteur.peut_gerer_services() {
         v.push(entree(
