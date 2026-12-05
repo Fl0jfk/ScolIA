@@ -212,13 +212,42 @@ pub fn motif_valide(m: &str) -> Result<String, String> {
     Ok(m.to_string())
 }
 
-/// Les publications se retirent tant qu'elles sont brouillon ou publiées ; les brouillons se publient après aperçu.
-pub fn retirable(statut: &str) -> bool {
-    matches!(statut, "brouillon" | "publiee")
+/// Libellé du bouton principal du panneau d'aperçu : publier, ou demander la validation d'une autre personne.
+pub fn libelle_action_apercu(a: &ApercuPublicationDto) -> &'static str {
+    if a.validation_requise {
+        "Demander la validation…"
+    } else {
+        "Publier…"
+    }
 }
 
+pub fn message_validation(a: &ApercuPublicationDto) -> String {
+    format!(
+        "Une autre personne relira ce texte et ses {} destinataire(s) avant publication. Rien n'est diffusé d'ici là.",
+        a.nb_destinataires
+    )
+}
+
+/// Commentaire de renvoi valide : non vide, 300 caractères au plus.
+pub fn commentaire_valide(c: &str) -> Result<String, String> {
+    let c = c.trim();
+    if c.is_empty() || c.chars().count() > MOTIF_MAX {
+        return Err("Le commentaire du renvoi est obligatoire (300 caractères au plus).".into());
+    }
+    Ok(c.to_string())
+}
+
+/// Les publications se retirent tant qu'elles sont brouillon ou publiées ; les brouillons se publient après aperçu.
+pub fn retirable(statut: &str) -> bool {
+    matches!(
+        statut,
+        "brouillon" | "publiee" | "soumise" | "renvoyee" | "validee"
+    )
+}
+
+/// Un brouillon ou une publication validée se revoit puis se publie (ou se soumet).
 pub fn a_publier(statut: &str) -> bool {
-    statut == "brouillon"
+    statut == "brouillon" || statut == "validee"
 }
 
 #[cfg(test)]
@@ -278,6 +307,7 @@ mod tests {
             nb_destinataires: 0,
             nb_eleves_sans_destinataire: 3,
             empreinte: "e".into(),
+            validation_requise: false,
             avertissements: vec![],
         };
         assert!(!peut_confirmer(&a) && obstacle(&a).is_some());
@@ -289,6 +319,13 @@ mod tests {
         };
         assert!(peut_confirmer(&b) && obstacle(&b).is_none());
         assert_eq!(corps_publication(&b).nb_destinataires, 2);
+        assert_eq!(libelle_action_apercu(&b), "Publier…");
+        let c = ApercuPublicationDto {
+            validation_requise: true,
+            ..b
+        };
+        assert_eq!(libelle_action_apercu(&c), "Demander la validation…");
+        assert!(commentaire_valide(" ").is_err() && commentaire_valide("à reformuler").is_ok());
     }
 
     #[test]

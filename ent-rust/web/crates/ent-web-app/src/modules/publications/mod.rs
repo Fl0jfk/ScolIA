@@ -20,9 +20,10 @@ use crate::noyau::erreurs::ErreurChargement;
 use crate::noyau::session;
 use crate::noyau::temps::aujourdhui;
 use modele::{
-    a_publier, composer, corps_publication, libelle_nature, libelle_public, libelle_statut,
-    lignes_apercu, message_confirmation, motif_valide, natures_ouvertes, obstacle, peut_confirmer,
-    publics_ouverts, retirable, ton_statut, SaisiePublication,
+    a_publier, commentaire_valide, composer, corps_publication, libelle_action_apercu,
+    libelle_nature, libelle_public, libelle_statut, lignes_apercu, message_confirmation,
+    message_validation, motif_valide, natures_ouvertes, obstacle, peut_confirmer, publics_ouverts,
+    retirable, ton_statut, SaisiePublication,
 };
 
 /// Page de l'auteur : composer, prévisualiser, publier, retirer.
@@ -59,6 +60,111 @@ pub fn PagePublications() -> impl IntoView {
                 Some(Ok(l)) => view! { <ListePublications publications=l apercu=apercu ecriture=ecriture/> }.into_any(),
             }}
         </section>
+        <AValider ecriture=ecriture/>
+    }
+}
+
+/// File du valideur : publications soumises par d'autres. Invisible pour qui ne valide pas (le serveur refuse).
+#[component]
+fn AValider(ecriture: Ecriture) -> impl IntoView {
+    let file = LocalResource::new(|| async { session::client().publications_a_valider().await });
+    let examen = RwSignal::new(None::<(Uuid, ApercuPublicationDto)>);
+    view! {
+        {move || match file.get() {
+            Some(Ok(l)) if !l.is_empty() => view! {
+                <section class="ra-section" aria-labelledby="pub-a-valider">
+                    <h2 id="pub-a-valider" class="vs-section-titre">"À valider"</h2>
+                    <ul class="jvs-liste">
+                        {l.into_iter().map(|p| {
+                            let id = p.id;
+                            view! {
+                                <li class="jvs-ligne">
+                                    <div>
+                                        <strong>{p.titre.clone()}</strong>
+                                        <span class="texte-attenue">{format!(" — {}", libelle_nature(&p.nature))}</span>
+                                    </div>
+                                    <Bouton
+                                        variante=Variante::Secondaire
+                                        taille=Taille::Compacte
+                                        en_cours=ecriture.en_cours
+                                        libelle_accessible=format!("Relire {}", p.titre)
+                                        on_click=Callback::new(move |_| {
+                                            ecriture.lancer(async move {
+                                                let a = session::client().apercu_validation_publication(id).await?;
+                                                examen.set(Some((id, a)));
+                                                Ok("Aperçu chargé : relisez-le avant de valider.".to_string())
+                                            });
+                                        })
+                                    >
+                                        "Relire"
+                                    </Bouton>
+                                </li>
+                            }
+                        }).collect_view()}
+                    </ul>
+                    {move || examen.get().map(|(id, a)| view! { <PanneauValidation id=id apercu=a signal=examen file=file ecriture=ecriture/> })}
+                </section>
+            }.into_any(),
+            _ => ().into_any(),
+        }}
+    }
+}
+
+#[component]
+fn PanneauValidation(
+    id: Uuid,
+    apercu: ApercuPublicationDto,
+    signal: RwSignal<Option<(Uuid, ApercuPublicationDto)>>,
+    file: LocalResource<Result<Vec<PublicationDto>, ent_web_api::ApiError>>,
+    ecriture: Ecriture,
+) -> impl IntoView {
+    let commentaire = RwSignal::new(String::new());
+    let erreur = RwSignal::new(None::<String>);
+    let a = StoredValue::new(apercu.clone());
+    let valider = Callback::new(move |_| {
+        let body = a.with_value(corps_publication);
+        ecriture.lancer(async move {
+            session::client().valider_publication(id, &body).await?;
+            signal.set(None);
+            file.refetch();
+            Ok("Validée : l'auteur peut maintenant publier.".to_string())
+        });
+    });
+    let renvoyer = Callback::new(
+        move |_| match commentaire_valide(&commentaire.get_untracked()) {
+            Err(m) => erreur.set(Some(m)),
+            Ok(c) => {
+                erreur.set(None);
+                ecriture.lancer(async move {
+                    session::client().renvoyer_publication(id, &c).await?;
+                    signal.set(None);
+                    file.refetch();
+                    Ok("Renvoyée à l'auteur avec votre commentaire.".to_string())
+                });
+            }
+        },
+    );
+    view! {
+        <div class="ra-section">
+            <ul>
+                {lignes_apercu(&apercu).into_iter().map(|l| view! { <li>{l}</li> }).collect_view()}
+            </ul>
+            {(!apercu.avertissements.is_empty()).then(|| view! {
+                <ul role="status">
+                    {apercu.avertissements.iter().map(|m| view! { <li>{m.clone()}</li> }).collect_view()}
+                </ul>
+            })}
+            <ChampTexte id="pub-renvoi" libelle="Commentaire (obligatoire pour renvoyer)" valeur=commentaire/>
+            {move || erreur.get().map(|m| view! { <p class="ui-champ__erreur" role="alert">{m}</p> })}
+            <div class="ra-actions">
+                <Bouton variante=Variante::Secondaire en_cours=ecriture.en_cours on_click=renvoyer>
+                    "Renvoyer à l'auteur"
+                </Bouton>
+                <Bouton variante=Variante::Primaire en_cours=ecriture.en_cours on_click=valider>
+                    "Valider"
+                </Bouton>
+            </div>
+        </div>
     }
 }
 
@@ -155,12 +261,22 @@ fn PanneauApercu(
 ) -> impl IntoView {
     let ouvert = RwSignal::new(false);
     let a = StoredValue::new(apercu.clone());
+    let validation = apercu.validation_requise;
     let publier = Callback::new(move |_| {
         let body = a.with_value(corps_publication);
         ecriture.lancer(async move {
-            session::client().publier_publication(id, &body).await?;
-            signal.set(None);
-            Ok("Publication envoyée.".to_string())
+            if validation {
+                session::client().soumettre_publication(id).await?;
+                signal.set(None);
+                Ok(
+                    "Demande de validation envoyée : rien n'est diffusé avant la validation."
+                        .to_string(),
+                )
+            } else {
+                session::client().publier_publication(id, &body).await?;
+                signal.set(None);
+                Ok("Publication envoyée.".to_string())
+            }
         });
     });
     let abandonner = Callback::new(move |_| {
@@ -172,7 +288,17 @@ fn PanneauApercu(
             Ok("Brouillon abandonné : rien n'a été publié.".to_string())
         });
     });
-    let message = message_confirmation(&apercu);
+    let message = if validation {
+        message_validation(&apercu)
+    } else {
+        message_confirmation(&apercu)
+    };
+    let libelle_action = libelle_action_apercu(&apercu);
+    let libelle_confirmer = if validation {
+        "Demander la validation"
+    } else {
+        "Publier"
+    };
     view! {
         <section class="ra-section" aria-labelledby="pub-apercu">
             <h2 id="pub-apercu" class="vs-section-titre">"Aperçu des destinataires"</h2>
@@ -198,15 +324,15 @@ fn PanneauApercu(
                     en_cours=ecriture.en_cours
                     on_click=Callback::new(move |_| ouvert.set(true))
                 >
-                    "Publier…"
+                    {libelle_action}
                 </Bouton>
             </div>
             <Confirmation
                 ouvert=ouvert
                 id="pub-confirmation"
-                titre="Publier maintenant ?"
+                titre=if validation { "Demander la validation ?" } else { "Publier maintenant ?" }
                 message=message
-                libelle_confirmer="Publier"
+                libelle_confirmer=libelle_confirmer
                 on_confirmer=publier
             />
         </section>
@@ -238,6 +364,9 @@ fn ListePublications(
                         <div>
                             <strong>{p.titre.clone()}</strong>
                             <span class="texte-attenue">{format!(" — {detail}")}</span>
+                            {p.renvoi_commentaire.clone().filter(|_| p.statut == "renvoyee").map(|c| view! {
+                                <p role="status">{format!("Renvoyée par le valideur : {c}")}</p>
+                            })}
                         </div>
                         <Badge libelle=libelle_statut(&p.statut) ton=ton_statut(&p.statut)/>
                         {a_publier(&p.statut).then(|| view! {
@@ -257,7 +386,7 @@ fn ListePublications(
                                 "Revoir l'aperçu"
                             </Bouton>
                         })}
-                        {(retirable(&p.statut) && p.statut == "publiee").then(|| view! { <RetraitPublication id=id titre=p.titre.clone() ecriture=ecriture/> })}
+                        {retirable(&p.statut).then(|| view! { <RetraitPublication id=id titre=p.titre.clone() ecriture=ecriture/> })}
                     </li>
                 }
             }).collect_view()}

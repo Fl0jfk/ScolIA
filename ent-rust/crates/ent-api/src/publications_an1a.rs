@@ -25,6 +25,7 @@ pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/publications", get(mes_publications).post(creer))
         .route("/publications/fil", get(fil))
+        .route("/publications/a-valider", get(a_valider))
         .route("/publications/rubriques", get(rubriques).post(creer_rubrique))
         .route("/publications/{id}", get(lire_une).put(modifier))
         .route("/publications/{id}/apercu", post(apercu))
@@ -32,6 +33,10 @@ pub fn routes() -> Router<AppState> {
         .route("/publications/{id}/retirer", post(retirer))
         .route("/publications/{id}/lue", post(marquer_lue))
         .route("/publications/{id}/dupliquer", post(dupliquer))
+        .route("/publications/{id}/soumettre", post(soumettre))
+        .route("/publications/{id}/apercu-validation", post(apercu_validation))
+        .route("/publications/{id}/valider", post(valider))
+        .route("/publications/{id}/renvoyer", post(renvoyer))
         .route("/publications/{id}/pourquoi/{eleve_id}", get(pourquoi))
 }
 
@@ -126,6 +131,53 @@ async fn pourquoi(
         .map_err(map_db)
 }
 
+async fn soumettre(State(s): State<AppState>, se: EntSession, Path(id): Path<Uuid>) -> Res<Json<PublicationVue>> {
+    ent(&s).pub_soumettre_for_actor(se.etablissement_id, se.user_id, &se.role, id).await.map(Json).map_err(map_db)
+}
+
+async fn a_valider(State(s): State<AppState>, se: EntSession) -> Res<Json<Vec<PublicationVue>>> {
+    ent(&s).pub_a_valider_for_actor(se.etablissement_id, se.user_id, &se.role).await.map(Json).map_err(map_db)
+}
+
+async fn apercu_validation(
+    State(s): State<AppState>,
+    se: EntSession,
+    Path(id): Path<Uuid>,
+) -> Res<Json<ApercuPublication>> {
+    ent(&s)
+        .pub_apercu_validation_for_actor(se.etablissement_id, se.user_id, &se.role, id)
+        .await
+        .map(Json)
+        .map_err(map_db)
+}
+
+async fn valider(
+    State(s): State<AppState>,
+    se: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<ConfirmationPublication>,
+) -> Res<Json<PublicationVue>> {
+    ent(&s).pub_valider_for_actor(se.etablissement_id, se.user_id, &se.role, id, b).await.map(Json).map_err(map_db)
+}
+
+#[derive(Deserialize)]
+struct RenvoiBody {
+    commentaire: String,
+}
+
+async fn renvoyer(
+    State(s): State<AppState>,
+    se: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<RenvoiBody>,
+) -> Res<Json<PublicationVue>> {
+    ent(&s)
+        .pub_renvoyer_for_actor(se.etablissement_id, se.user_id, &se.role, id, &b.commentaire)
+        .await
+        .map(Json)
+        .map_err(map_db)
+}
+
 async fn apercu(State(s): State<AppState>, se: EntSession, Path(id): Path<Uuid>) -> Res<Json<ApercuPublication>> {
     ent(&s).pub_apercu_for_actor(se.etablissement_id, se.user_id, &se.role, id).await.map(Json).map_err(map_db)
 }
@@ -189,6 +241,9 @@ mod tests {
             importance: "normale".into(),
             justification_importance: None,
             affiche_jusqu_au: None,
+            soumise_le: None,
+            validee_par_user_id: None,
+            renvoi_commentaire: None,
             version: 1,
             auteur_user_id: Uuid::new_v4(),
             criteres: vec![],

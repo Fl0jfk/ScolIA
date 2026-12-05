@@ -137,7 +137,19 @@ impl StatutPublication {
     pub fn peut_passer_a(self, cible: Self) -> bool {
         matches!(
             (self, cible),
-            (Self::Brouillon, Self::Publiee) | (Self::Publiee, Self::Retiree) | (Self::Brouillon, Self::Retiree)
+            (Self::Brouillon, Self::Publiee)
+                | (Self::Publiee, Self::Retiree)
+                | (Self::Brouillon, Self::Retiree)
+                // Validation à quatre yeux (AN2a).
+                | (Self::Brouillon, Self::Soumise)
+                | (Self::Soumise, Self::Validee)
+                | (Self::Soumise, Self::Renvoyee)
+                | (Self::Soumise, Self::Retiree)
+                | (Self::Renvoyee, Self::Brouillon)
+                | (Self::Renvoyee, Self::Soumise)
+                | (Self::Renvoyee, Self::Retiree)
+                | (Self::Validee, Self::Publiee)
+                | (Self::Validee, Self::Retiree)
         )
     }
 }
@@ -302,6 +314,15 @@ pub fn valider_criteres(criteres: &[CritereAudience]) -> Result<(), PublicationR
         }
     }
     Ok(())
+}
+
+/// Au-delà de ce nombre de personnes informées, une publication se valide à quatre yeux (S17-01).
+pub const SEUIL_VALIDATION: usize = 200;
+
+/// Validation exigée : tout l'établissement visé, ou plus de [`SEUIL_VALIDATION`] personnes (R-PB10).
+pub fn validation_requise(criteres: &[CritereAudience], nb_destinataires: usize) -> bool {
+    nb_destinataires > SEUIL_VALIDATION
+        || criteres.iter().any(|c| c.sens == SensCritere::Inclure && c.type_ == TypeCritere::Etablissement)
 }
 
 /// Période d'affichage : ni dans le passé, ni au-delà d'un an.
@@ -644,5 +665,19 @@ mod tests {
         assert!(valider_criteres(&c).is_err());
         c.truncate(200);
         assert!(valider_criteres(&c).is_ok());
+    }
+
+    #[test]
+    fn validation_a_quatre_yeux_et_seuil() {
+        use StatutPublication::*;
+        assert!(Brouillon.peut_passer_a(Soumise) && Soumise.peut_passer_a(Validee) && Validee.peut_passer_a(Publiee));
+        assert!(Soumise.peut_passer_a(Renvoyee) && Renvoyee.peut_passer_a(Brouillon));
+        assert!(!Soumise.peut_passer_a(Publiee), "pas de publication sans validation une fois soumise");
+        assert!(!Validee.peut_passer_a(Brouillon) && !Retiree.peut_passer_a(Soumise));
+        let tout = vec![CritereAudience { sens: SensCritere::Inclure, type_: TypeCritere::Etablissement, cible_id: None }];
+        let classe = vec![CritereAudience { sens: SensCritere::Inclure, type_: TypeCritere::Classe, cible_id: Some(Uuid::from_u128(1)) }];
+        assert!(validation_requise(&tout, 3));
+        assert!(!validation_requise(&classe, 200));
+        assert!(validation_requise(&classe, 201));
     }
 }

@@ -33,6 +33,13 @@ pub struct PublicationDto {
     pub justification_importance: Option<String>,
     #[serde(default)]
     pub affiche_jusqu_au: Option<NaiveDate>,
+    #[serde(default)]
+    pub soumise_le: Option<DateTime<Utc>>,
+    #[serde(default)]
+    pub validee_par_user_id: Option<Uuid>,
+    /// Commentaire du valideur quand la publication a été renvoyée.
+    #[serde(default)]
+    pub renvoi_commentaire: Option<String>,
     pub version: i32,
     pub auteur_user_id: Uuid,
     #[serde(default)]
@@ -71,6 +78,9 @@ pub struct ApercuPublicationDto {
     pub nb_destinataires: usize,
     pub nb_eleves_sans_destinataire: usize,
     pub empreinte: String,
+    /// Une autre personne doit valider avant publication.
+    #[serde(default)]
+    pub validation_requise: bool,
     /// Invitations à relire (minimisation) : jamais bloquantes.
     #[serde(default)]
     pub avertissements: Vec<String>,

@@ -888,6 +888,7 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // sont décalés d'un cran). Fin de tableau (règle 38), sous 6434 : `MIGRATION_TAG` inchangé.
     m!("2342_publications_an1a_socle"),
     m!("2343_publications_an1c"),
+    m!("2344_publications_an2a_validation"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un

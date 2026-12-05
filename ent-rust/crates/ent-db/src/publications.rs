@@ -62,6 +62,10 @@ pub struct PublicationVue {
     pub importance: String,
     pub justification_importance: Option<String>,
     pub affiche_jusqu_au: Option<NaiveDate>,
+    pub soumise_le: Option<DateTime<Utc>>,
+    pub validee_par_user_id: Option<Uuid>,
+    /// Commentaire du valideur quand la publication a été renvoyée.
+    pub renvoi_commentaire: Option<String>,
     pub version: i32,
     pub auteur_user_id: Uuid,
     pub criteres: Vec<CritereAudience>,
@@ -79,6 +83,8 @@ pub struct ApercuPublication {
     pub nb_destinataires: usize,
     pub nb_eleves_sans_destinataire: usize,
     pub empreinte: String,
+    /// Une autre personne doit valider avant publication (tout l'établissement, ou plus de 200 personnes).
+    pub validation_requise: bool,
     /// Invitations à relire (minimisation, ANN-135) : jamais bloquantes.
     pub avertissements: Vec<String>,
 }
@@ -158,6 +164,9 @@ struct LignePub {
     importance: String,
     justification_importance: Option<String>,
     affiche_jusqu_au: Option<NaiveDate>,
+    soumise_le: Option<DateTime<Utc>>,
+    validee_par_user_id: Option<Uuid>,
+    renvoi_commentaire: Option<String>,
     version_courante: i32,
     auteur_user_id: Uuid,
     cree_le: DateTime<Utc>,
@@ -167,7 +176,7 @@ struct LignePub {
 }
 
 const SELECT_PUB: &str = "SELECT p.id, p.nature, p.statut, r.code AS rubrique, v.titre, v.chapeau, v.corps,
-        p.public_vise, p.importance, p.justification_importance, p.affiche_jusqu_au, p.version_courante, p.auteur_user_id,
+        p.public_vise, p.importance, p.justification_importance, p.affiche_jusqu_au, p.soumise_le, p.validee_par_user_id, p.renvoi_commentaire, p.version_courante, p.auteur_user_id,
         p.cree_le, p.publiee_le,
         (SELECT count(*) FROM ent_pub_destinataire d WHERE d.etablissement_id = p.etablissement_id
             AND d.publication_id = p.id AND d.retire_le IS NULL) AS nb_destinataires,
@@ -209,6 +218,9 @@ fn vue_de(l: LignePub, criteres: Vec<CritereAudience>) -> PublicationVue {
         importance: l.importance,
         justification_importance: l.justification_importance,
         affiche_jusqu_au: l.affiche_jusqu_au,
+        soumise_le: l.soumise_le,
+        validee_par_user_id: l.validee_par_user_id,
+        renvoi_commentaire: l.renvoi_commentaire,
         version: l.version_courante,
         auteur_user_id: l.auteur_user_id,
         criteres,
@@ -470,6 +482,7 @@ struct Brouillon {
     empreinte: String,
     statut: String,
     auteur: Uuid,
+    validee_empreinte: Option<String>,
 }
 
 async fn charger(
@@ -479,22 +492,23 @@ async fn charger(
     verrou: bool,
 ) -> Result<Brouillon, EntDbError> {
     let sql = format!(
-        "SELECT p.public_vise, p.version_courante, v.empreinte, p.statut, p.auteur_user_id
+        "SELECT p.public_vise, p.version_courante, v.empreinte, p.statut, p.auteur_user_id, p.validee_empreinte
            FROM ent_pub_publication p
            JOIN ent_pub_version v ON v.etablissement_id = p.etablissement_id AND v.publication_id = p.id
                                  AND v.numero = p.version_courante
           WHERE p.etablissement_id = $1 AND p.id = $2{}",
         if verrou { " FOR UPDATE OF p" } else { "" }
     );
-    let r: Option<(String, i32, String, String, Uuid)> =
+    let r: Option<(String, i32, String, String, Uuid, Option<String>)> =
         sqlx::query_as(&sql).bind(etab).bind(id).fetch_optional(&mut *conn).await?;
-    let (public, version, empreinte, statut, auteur) = r.ok_or_else(introuvable)?;
+    let (public, version, empreinte, statut, auteur, validee_empreinte) = r.ok_or_else(introuvable)?;
     Ok(Brouillon {
         public: PublicVise::parse(&public).ok_or(EntDbError::ConflitDossier("public inconnu"))?,
         version,
         empreinte,
         statut,
         auteur,
+        validee_empreinte,
     })
 }
 
@@ -655,7 +669,7 @@ impl PgEnt {
         if b.auteur != user {
             return Err(introuvable());
         }
-        if b.statut != "brouillon" {
+        if b.statut != "brouillon" && b.statut != "renvoyee" {
             return Err(EntDbError::ConflitDossier("seul un brouillon se modifie (une publication se retire)"));
         }
         if let Some(criteres) = &m.criteres {
@@ -679,7 +693,8 @@ impl PgEnt {
         .execute(&mut *tx)
         .await?;
         sqlx::query(
-            "UPDATE ent_pub_publication SET version_courante = $3, affiche_jusqu_au = $4, modifie_le = now()
+            "UPDATE ent_pub_publication SET version_courante = $3, affiche_jusqu_au = $4, modifie_le = now(),
+                    statut = CASE WHEN statut = 'renvoyee' THEN 'brouillon' ELSE statut END
               WHERE etablissement_id = $1 AND id = $2",
         )
         .bind(etab)
@@ -758,8 +773,8 @@ impl PgEnt {
         if b.auteur != user {
             return Err(introuvable());
         }
-        if b.statut != "brouillon" {
-            return Err(EntDbError::ConflitDossier("seul un brouillon a un aperçu"));
+        if b.statut != "brouillon" && b.statut != "validee" {
+            return Err(EntDbError::ConflitDossier("seul un brouillon ou une publication validée a un aperçu"));
         }
         let (a, criteres) = self.calculer_audience_pub(etab, &limite, id, b.public, &mut tx).await?;
         if a.destinataires.is_empty() {
@@ -767,10 +782,16 @@ impl PgEnt {
         }
         let empreinte = empreinte_diffusion(&b.empreinte, &criteres, &a.destinataires);
         let avertissements = avertissements_de(&mut tx, etab, id, b.version, &a.eleves).await?;
-        journal_pub(&mut tx, etab, id, "apercu", user, None).await?;
+        if b.statut == "brouillon" {
+            journal_pub(&mut tx, etab, id, "apercu", user, None).await?;
+        }
         tx.commit().await?;
         let nb_users: BTreeSet<Uuid> = a.destinataires.iter().map(|(u, _)| *u).collect();
+        // Déjà validée : il ne reste qu'à publier.
+        let validation_requise =
+            b.statut == "brouillon" && domain_eleve::publication::validation_requise(&criteres, nb_users.len());
         Ok(ApercuPublication {
+            validation_requise,
             publication_id: id,
             nb_eleves: a.eleves.len(),
             nb_destinataires: nb_users.len(),
@@ -796,7 +817,7 @@ impl PgEnt {
             return Err(introuvable());
         }
         match b.statut.as_str() {
-            "brouillon" => {}
+            "brouillon" | "validee" => {}
             "publiee" => return Err(EntDbError::ConflitDossier("publication déjà publiée")),
             _ => return Err(EntDbError::ConflitDossier("la publication n'est plus publiable")),
         }
@@ -808,6 +829,18 @@ impl PgEnt {
         let empreinte = empreinte_diffusion(&b.empreinte, &criteres, &a.destinataires);
         if a.destinataires.is_empty() {
             return Err(EntDbError::SaisieInvalide("aucun destinataire"));
+        }
+        if b.statut == "brouillon" && domain_eleve::publication::validation_requise(&criteres, nb_users.len()) {
+            return Err(EntDbError::Refus(
+                RefusMetier::Conflit,
+                "cette publication se valide d'abord par une autre personne : soumettez-la",
+            ));
+        }
+        if b.statut == "validee" && b.validee_empreinte.as_deref() != Some(empreinte.as_str()) {
+            return Err(EntDbError::Refus(
+                RefusMetier::Conflit,
+                "le texte ou les destinataires ont changé depuis la validation : à soumettre de nouveau",
+            ));
         }
         if conf.empreinte != empreinte || conf.nb_destinataires != nb_users.len() {
             return Err(EntDbError::ConflitDossier(
@@ -1199,5 +1232,192 @@ impl PgEnt {
         let a = resoudre_audience_pub(&mut tx, etab, &seul, public, &None).await?;
         let nb: BTreeSet<Uuid> = a.destinataires.iter().map(|(u, _)| *u).collect();
         Ok(ExplicationAudience { eleve_id: eleve, retenu: inclus && !exclu, raisons, nb_destinataires: nb.len() })
+    }
+}
+
+// ───────────────────────────── Validation à quatre yeux (AN2a) ─────────────────────────────
+
+impl PgEnt {
+    /// Droit de valider : publier pour tout l'établissement (une autre personne que l'auteur).
+    async fn exiger_valideur(&self, etab: Uuid, user: Uuid, role: &str) -> Result<(), EntDbError> {
+        if self.limite_publieur(etab, user, role).await?.is_some() {
+            return Err(EntDbError::Forbidden);
+        }
+        Ok(())
+    }
+
+    /// L'auteur demande la validation d'un brouillon (ou d'une publication renvoyée) : l'audience est résolue, une
+    /// audience vide est refusée. Rien n'est diffusé.
+    pub async fn pub_soumettre_for_actor(
+        &self,
+        etab: Uuid,
+        user: Uuid,
+        role: &str,
+        id: Uuid,
+    ) -> Result<PublicationVue, EntDbError> {
+        let limite = self.limite_publieur(etab, user, role).await?;
+        let mut tx = TenantTx::begin(self.pool(), etab).await?;
+        let b = charger(&mut tx, etab, id, true).await?;
+        if b.auteur != user {
+            return Err(introuvable());
+        }
+        let actuel = StatutPublication::parse(&b.statut).ok_or(EntDbError::ConflitDossier("état inconnu"))?;
+        if !actuel.peut_passer_a(StatutPublication::Soumise) {
+            return Err(EntDbError::ConflitDossier("seul un brouillon ou une publication renvoyée se soumet"));
+        }
+        let (a, _) = self.calculer_audience_pub(etab, &limite, id, b.public, &mut tx).await?;
+        if a.destinataires.is_empty() {
+            return Err(EntDbError::SaisieInvalide("aucun destinataire : la publication n'atteindrait personne"));
+        }
+        sqlx::query(
+            "UPDATE ent_pub_publication SET statut = 'soumise', soumise_le = now(), modifie_le = now()
+              WHERE etablissement_id = $1 AND id = $2",
+        )
+        .bind(etab)
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+        journal_pub(&mut tx, etab, id, "soumise", user, None).await?;
+        tx.commit().await?;
+        self.pub_vue(etab, id).await
+    }
+
+    /// File du valideur : publications soumises par d'autres.
+    pub async fn pub_a_valider_for_actor(
+        &self,
+        etab: Uuid,
+        user: Uuid,
+        role: &str,
+    ) -> Result<Vec<PublicationVue>, EntDbError> {
+        self.exiger_valideur(etab, user, role).await?;
+        let mut conn = TenantTx::begin(self.pool(), etab).await?;
+        let lignes: Vec<LignePub> = sqlx::query_as(&format!(
+            "{SELECT_PUB} WHERE p.etablissement_id = $1 AND p.statut = 'soumise' AND p.auteur_user_id <> $2
+             ORDER BY p.soumise_le, p.id LIMIT 200"
+        ))
+        .bind(etab)
+        .bind(user)
+        .fetch_all(&mut *conn)
+        .await?;
+        let mut out = Vec::with_capacity(lignes.len());
+        for l in lignes {
+            let c = criteres_de(&mut conn, etab, l.id).await?;
+            out.push(vue_de(l, c));
+        }
+        Ok(out)
+    }
+
+    /// Charge une publication soumise pour le valideur ; refuse l'auteur (quatre yeux).
+    async fn charger_pour_valideur(
+        &self,
+        tx: &mut TenantTx<'_>,
+        etab: Uuid,
+        user: Uuid,
+        id: Uuid,
+        verrou: bool,
+    ) -> Result<Brouillon, EntDbError> {
+        let b = charger(tx, etab, id, verrou).await?;
+        if b.auteur == user {
+            return Err(EntDbError::Refus(RefusMetier::Interdit, "l'auteur ne valide pas sa propre publication"));
+        }
+        if b.statut != "soumise" {
+            return Err(EntDbError::ConflitDossier("la publication n'est pas en attente de validation"));
+        }
+        Ok(b)
+    }
+
+    /// Ce que le valideur voit : l'aperçu exact (chiffres et empreinte) de la publication soumise.
+    pub async fn pub_apercu_validation_for_actor(
+        &self,
+        etab: Uuid,
+        user: Uuid,
+        role: &str,
+        id: Uuid,
+    ) -> Result<ApercuPublication, EntDbError> {
+        self.exiger_valideur(etab, user, role).await?;
+        let mut tx = TenantTx::begin(self.pool(), etab).await?;
+        let b = self.charger_pour_valideur(&mut tx, etab, user, id, false).await?;
+        let (a, criteres) = self.calculer_audience_pub(etab, &None, id, b.public, &mut tx).await?;
+        let empreinte = empreinte_diffusion(&b.empreinte, &criteres, &a.destinataires);
+        let avertissements = avertissements_de(&mut tx, etab, id, b.version, &a.eleves).await?;
+        let nb_users: BTreeSet<Uuid> = a.destinataires.iter().map(|(u, _)| *u).collect();
+        Ok(ApercuPublication {
+            publication_id: id,
+            nb_eleves: a.eleves.len(),
+            nb_destinataires: nb_users.len(),
+            nb_eleves_sans_destinataire: a.eleves_sans_destinataire,
+            empreinte,
+            validation_requise: domain_eleve::publication::validation_requise(&criteres, nb_users.len()),
+            avertissements,
+        })
+    }
+
+    /// Validation : l'empreinte reprise est celle que le valideur a vue ; tout écart refuse.
+    pub async fn pub_valider_for_actor(
+        &self,
+        etab: Uuid,
+        user: Uuid,
+        role: &str,
+        id: Uuid,
+        conf: ConfirmationPublication,
+    ) -> Result<PublicationVue, EntDbError> {
+        self.exiger_valideur(etab, user, role).await?;
+        let mut tx = TenantTx::begin(self.pool(), etab).await?;
+        let b = self.charger_pour_valideur(&mut tx, etab, user, id, true).await?;
+        let (a, criteres) = self.calculer_audience_pub(etab, &None, id, b.public, &mut tx).await?;
+        let nb_users: BTreeSet<Uuid> = a.destinataires.iter().map(|(u, _)| *u).collect();
+        let empreinte = empreinte_diffusion(&b.empreinte, &criteres, &a.destinataires);
+        if a.destinataires.is_empty() {
+            return Err(EntDbError::SaisieInvalide("aucun destinataire"));
+        }
+        if conf.empreinte != empreinte || conf.nb_destinataires != nb_users.len() {
+            return Err(EntDbError::ConflitDossier(
+                "les destinataires ou le texte ont changé depuis votre lecture : relisez l'aperçu",
+            ));
+        }
+        sqlx::query(
+            "UPDATE ent_pub_publication
+                SET statut = 'validee', validee_par_user_id = $3, validee_le = now(), validee_empreinte = $4, modifie_le = now()
+              WHERE etablissement_id = $1 AND id = $2",
+        )
+        .bind(etab)
+        .bind(id)
+        .bind(user)
+        .bind(&empreinte)
+        .execute(&mut *tx)
+        .await?;
+        journal_pub(&mut tx, etab, id, "validee", user, None).await?;
+        tx.commit().await?;
+        self.pub_vue(etab, id).await
+    }
+
+    /// Renvoi à l'auteur avec un commentaire obligatoire ; l'auteur corrige puis soumet de nouveau.
+    pub async fn pub_renvoyer_for_actor(
+        &self,
+        etab: Uuid,
+        user: Uuid,
+        role: &str,
+        id: Uuid,
+        commentaire: &str,
+    ) -> Result<PublicationVue, EntDbError> {
+        self.exiger_valideur(etab, user, role).await?;
+        let commentaire = domain_eleve::publication::assainir_texte(commentaire, false).map_err(refus)?;
+        if commentaire.is_empty() || commentaire.chars().count() > MOTIF_MAX {
+            return Err(EntDbError::SaisieInvalide("commentaire du renvoi : 1 à 300 caractères"));
+        }
+        let mut tx = TenantTx::begin(self.pool(), etab).await?;
+        self.charger_pour_valideur(&mut tx, etab, user, id, true).await?;
+        sqlx::query(
+            "UPDATE ent_pub_publication SET statut = 'renvoyee', renvoi_commentaire = $3, modifie_le = now()
+              WHERE etablissement_id = $1 AND id = $2",
+        )
+        .bind(etab)
+        .bind(id)
+        .bind(&commentaire)
+        .execute(&mut *tx)
+        .await?;
+        journal_pub(&mut tx, etab, id, "renvoyee", user, Some(&commentaire)).await?;
+        tx.commit().await?;
+        self.pub_vue(etab, id).await
     }
 }

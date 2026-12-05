@@ -106,6 +106,63 @@ impl ApiClient {
         .await
     }
 
+    /// `POST /publications/{id}/soumettre` : demande la validation d'une autre personne.
+    pub async fn soumettre_publication(&self, id: Uuid) -> Result<PublicationDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/publications/{id}/soumettre"),
+            Some(json!({})),
+        )
+        .await
+    }
+
+    /// `GET /publications/a-valider` : file du valideur.
+    pub async fn publications_a_valider(&self) -> Result<Vec<PublicationDto>, ApiError> {
+        self.appel(Methode::Get, "/publications/a-valider", None)
+            .await
+    }
+
+    /// `POST /publications/{id}/apercu-validation` : l'aperçu exact vu par le valideur.
+    pub async fn apercu_validation_publication(
+        &self,
+        id: Uuid,
+    ) -> Result<ApercuPublicationDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/publications/{id}/apercu-validation"),
+            Some(json!({})),
+        )
+        .await
+    }
+
+    /// `POST /publications/{id}/valider`.
+    pub async fn valider_publication(
+        &self,
+        id: Uuid,
+        b: &ConfirmationPublicationBody,
+    ) -> Result<PublicationDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/publications/{id}/valider"),
+            Some(corps(b)?),
+        )
+        .await
+    }
+
+    /// `POST /publications/{id}/renvoyer` : commentaire obligatoire.
+    pub async fn renvoyer_publication(
+        &self,
+        id: Uuid,
+        commentaire: &str,
+    ) -> Result<PublicationDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/publications/{id}/renvoyer"),
+            Some(json!({ "commentaire": commentaire })),
+        )
+        .await
+    }
+
     /// `GET /publications/rubriques`.
     pub async fn rubriques_publications(&self) -> Result<Vec<RubriquePublicationDto>, ApiError> {
         self.appel(Methode::Get, "/publications/rubriques", None)
