@@ -344,8 +344,16 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("cmp_synthese_historique", "evaluations_pedagogie", Portee::Etablissement).perso().export()
         .hors_export_par_eleve("valeurs successives d'une synthèse de période, sans eleve_id : l'extrait d'un élève lit la synthèse par sa fiche, jamais cette table seule"),
     // Socle 27, G1 : règles de conservation décidées par l'établissement ; le catalogue est dans le code.
+    // Socle 27, G6a : gels, échéances, conservation intermédiaire, registre des exécutions (identifiants d'objets seulement).
+    t("cons_echeance", "conformite", Portee::Etablissement).perso(),
+    t("cons_effacement", "conformite", Portee::Etablissement).perso(),
+    t("cons_execution", "conformite", Portee::Etablissement),
+    t("cons_gel", "conformite", Portee::Etablissement).perso(),
+    t("cons_gel_journal", "conformite", Portee::Etablissement).perso(),
+    t("cons_intermediaire", "conformite", Portee::Etablissement).perso(),
     t("cons_regle", "conformite", Portee::Etablissement).perso(),
     t("cons_regle_journal", "conformite", Portee::Etablissement).perso(),
+    t("cons_sortie", "conformite", Portee::Etablissement).perso(),
     t("ent_absence", "assiduite", Portee::Etablissement).perso().export(),
     t("ent_absence_declaration", "assiduite", Portee::Etablissement).perso().sante().fichiers(Fichiers::Reference).export(),
     t("ent_absence_motif", "assiduite", Portee::ReferentielGlobal).exc(Exception::SansHorodatage, "référentiel statique (code, libellé), jamais modifié par un établissement"),

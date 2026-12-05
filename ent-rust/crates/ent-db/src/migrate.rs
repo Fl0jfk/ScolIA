@@ -890,6 +890,19 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // règle 38. Leurs fonctions portent leur `search_path`. Numéros sous 6434 : `MIGRATION_TAG` inchangé.
     m!("2803_resto_r1_services_formules"),
     m!("2804_resto_r1_non_repas"),
+    // Socle 27, palier G6a (2548, plage 2540–2559) : moteur de conservation, première tranche — gels (journal en ajout
+    // seul), échéances, conservation intermédiaire, registre des exécutions. En fin de tableau (règle 38) ; chacune de
+    // ses fonctions porte `SET search_path = pg_catalog, public, pg_temp`. `MIGRATION_TAG` inchangé (sous 3808).
+    m!("2548_rgpd_g6a_gels_intermediaire"),
+    // Socle 27, palier G6b (2549) : sortie d'un élève (étapes datées, idempotentes), en fin de tableau (règle 38).
+    // Aucune fonction SQL ; `MIGRATION_TAG` inchangé (sous 3808).
+    m!("2549_rgpd_g6b_sortie_eleve"),
+    // Socle 27, palier G6c (2555) : registre des effacements accordés (preuve, rejeu R-RG22), en fin de tableau
+    // (règle 38) ; sa fonction porte `SET search_path = pg_catalog, public, pg_temp`. `MIGRATION_TAG` inchangé.
+    m!("2555_rgpd_g6c_effacements"),
+    // Socle 27, palier G6d (2557) : la garde `ent_dis_eleve_gele` du socle 13 lit aussi les gels du moteur de
+    // conservation. En fin de tableau (règle 38) ; `search_path` posé. `MIGRATION_TAG` inchangé.
+    m!("2557_rgpd_g6d_gel_discipline"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
