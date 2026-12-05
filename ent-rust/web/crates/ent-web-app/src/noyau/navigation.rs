@@ -29,6 +29,7 @@ pub const REVUE_ACCES_PERSONNEL: &str = "/web/personnels/revue-acces";
 pub const INCLUSION: &str = "/web/inclusion";
 pub const APPEL: &str = "/web/appel";
 pub const CLASSES: &str = "/web/classes";
+pub const ECOLES: &str = "/web/ecoles";
 pub const MES_CLASSES: &str = "/web/mes-classes";
 pub const VIE_SCOLAIRE: &str = "/web/vie-scolaire";
 pub const JOURNEE: &str = "/web/journee";
@@ -269,6 +270,7 @@ pub fn entrees_avec_moteur(droits: Droits, moteur: &DroitsMoteur) -> Vec<EntreeN
     // reste accessible à tout le personnel par « Classes » ; l'adresse directe consulte sans écrire.
     if moteur.peut_gerer_referentiel() {
         v.push(entree("Référentiel", REFERENTIEL, NomIcone::Salle));
+        v.push(entree("Écoles", ECOLES, NomIcone::Ecole));
     }
     if droits.trancher_justificatif {
         v.push(entree("Vie scolaire", VIE_SCOLAIRE, NomIcone::Personne));

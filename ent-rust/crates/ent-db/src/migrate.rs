@@ -892,6 +892,20 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("2804_resto_r1_non_repas"),
     // Socle 14, lot AC0 (2280 : registre des visiteurs ; **fin de tableau**, règle 38). Fonctions avec leur `search_path`.
     m!("2280_accueil_ac0_visiteurs"),
+    // Socle 50 (premier degré), lot E50-0 (plage 3000–3019) : profil d'école, niveaux d'une classe. **Fin de tableau**.
+    m!("3000_ecole_e0_profil"),
+    // Socle 50, lot E50-1 : appel par demi-journée (séances, lignes, journal en ajout seul). **Fin de tableau**.
+    m!("3001_ecole_e1_appel"),
+    // Socle 50, lot E50-2 : cahier journal (pages, entrées par domaine, visa). **Fin de tableau**.
+    m!("3003_ecole_e2_cahier_journal"),
+    // Socle 50, lot E50-3 : livret scolaire du premier degré (positions, bilans de période, visa). **Fin de tableau**.
+    m!("3004_ecole_e3_livret"),
+    // Socle 50, lot E50-4 : journal des exports ONDE (ajout seul). **Fin de tableau**.
+    m!("3006_ecole_e4_onde"),
+    // Socle 50, lot E50-5 : équipe d'une classe et portée « ma classe » (ajout, annulation tracée). **Fin de tableau**.
+    m!("3007_ecole_e5_equipe"),
+    // Socle 50, lot E50-6 : convention avec la commune et journal des listes remises (ajout seul). **Fin de tableau**.
+    m!("3008_ecole_e6_commune"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un

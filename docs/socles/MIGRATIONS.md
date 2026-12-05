@@ -796,3 +796,5 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 
 ### Socle 14, lot AC0 (2026-12-05)
 **2280** `accueil_ac0_visiteurs` (registre des visiteurs : `ent_accueil_visite` avec déclencheur d'ajout seul, départ unique et anonymisation définitive ; `ent_accueil_lecture` journal d'ajout seul ; RLS, `BEFORE TRUNCATE`). Plage du socle 14 : 2280–2299 ; 2281–2299 libres. **Fin de tableau** de `migrate.rs` (règle 38). `MIGRATION_TAG` inchangé (6434).
+## Mise à jour du 2026-12-05 (socle 50, premier degré)
+| 3000–3019 | socle 50 premier degré (conception : `50_PREMIER_DEGRE.md` §3) : **3000** lot E50-0 (profil d'école, niveaux de classe) ; **3001** E50-1 (appel par demi-journée ; 3002 libre) ; **3003** E50-2 (cahier journal) ; **3004** E50-3 (livret ; 3005 libre) ; **3006** E50-4 (export ONDE) ; **3007** E50-5 (équipe de classe) ; **3008** E50-6 (commune) ; 3009–3019 réserve. Vérifiée libre (aucun `300x_` sur les 509 branches distantes, 2026-12-05) ; 2940–2959 reste au socle 47 | `claude/project-thread-283523` | réservée |

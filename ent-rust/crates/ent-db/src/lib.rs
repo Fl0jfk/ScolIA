@@ -184,6 +184,20 @@ mod tests_competences_c3;
 #[cfg(all(test, feature = "labo"))]
 mod tests_restauration_r1;
 #[cfg(all(test, feature = "labo"))]
+mod tests_ecole_e0;
+#[cfg(all(test, feature = "labo"))]
+mod tests_ecole_e1;
+#[cfg(all(test, feature = "labo"))]
+mod tests_ecole_e2;
+#[cfg(all(test, feature = "labo"))]
+mod tests_ecole_e3;
+#[cfg(all(test, feature = "labo"))]
+mod tests_ecole_e4;
+#[cfg(all(test, feature = "labo"))]
+mod tests_ecole_e5;
+#[cfg(all(test, feature = "labo"))]
+mod tests_ecole_e6;
+#[cfg(all(test, feature = "labo"))]
 mod tests_documents_d0;
 pub mod campagnes;
 pub mod formulaires;
@@ -358,6 +372,13 @@ mod tests_messagerie_p5;
 #[cfg(test)]
 mod tests_champs_chiffres;
 mod repas_repo;
+mod ecole_e0;
+mod ecole_e1;
+mod ecole_e2;
+mod ecole_e3;
+mod ecole_e4;
+mod ecole_e5;
+mod ecole_e6;
 mod restauration_r0;
 mod restauration_r1;
 mod tenant_tx;
@@ -705,6 +726,13 @@ pub use referentiel_repo::{
     ServiceEnseignement,
 };
 pub use controle_demarrage::DroitAnnulation;
+pub use ecole_e0::{ClasseNiveau, EcoleProfil, EcoleProfilSaisi};
+pub use ecole_e6::{ConventionCommune, ConventionCommuneSaisie, ListeCommune};
+pub use ecole_e5::{MembreEquipeClasse, MembreEquipeSaisi};
+pub use ecole_e4::{AnomalieExportOnde, ExportOnde};
+pub use ecole_e3::{LivretPeriode, PositionLivret};
+pub use ecole_e2::{EntreeCahierJournal, EntreeCahierSaisie, PageCahierJournal};
+pub use ecole_e1::{AppelEcole, CompteAbsences, LigneAppelEcole, LigneAppelSaisie};
 pub use restauration_r0::{ConsigneAlimentaire, ConsignesPassage};
 pub use restauration_r1::{FormuleRepas, FormuleSaisie, LigneDroit, NonRepasSaisi, PointService};
 pub use migrate::{apply_socle_migrations, MigrateError, MIGRATION_TAG};

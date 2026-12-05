@@ -38,6 +38,7 @@ pub mod discipline_d1;
 pub mod discipline_d2;
 pub mod discipline_d3;
 pub mod dossier;
+pub mod ecole;
 pub mod edt;
 pub mod edt_s2;
 pub mod eleve_protection;
