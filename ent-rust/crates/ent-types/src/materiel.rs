@@ -70,3 +70,13 @@ pub struct InterventionSaisieDto {
     pub urgence: Option<String>,
     pub description: String,
 }
+
+/// Un emprunteur possible (`GET /materiel/emprunteurs?q=`) : identifiant et nom d'usage seulement.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EmprunteurDto {
+    /// `eleve` ou `agent`.
+    pub genre: String,
+    pub id: Uuid,
+    pub nom: String,
+    pub prenom: Option<String>,
+}

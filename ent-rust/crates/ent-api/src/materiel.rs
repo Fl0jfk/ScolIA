@@ -7,7 +7,7 @@ use axum::http::StatusCode;
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use ent_db::materiel_m1::{
-    BienSaisie, BienVue, EtatSaisie, InterventionSaisie, InterventionVue, PretSaisie, PretVue,
+    BienSaisie, BienVue, EmprunteurVue, EtatSaisie, InterventionSaisie, InterventionVue, PretSaisie, PretVue,
     RetourSaisie, SuiviSaisie,
 };
 use serde::Deserialize;
@@ -27,6 +27,7 @@ pub fn routes() -> Router<AppState> {
         .route("/materiel/prets", get(prets).post(preter))
         .route("/materiel/prets/{id}/retour", post(retour))
         .route("/materiel/mes-prets", get(mes_prets))
+        .route("/materiel/emprunteurs", get(emprunteurs))
         .route(
             "/materiel/interventions",
             get(interventions).post(intervention_ouvrir),
@@ -184,4 +185,13 @@ async fn intervention_suivre(
             .await
             .map_err(map_db)?,
     ))
+}
+
+#[derive(Debug, Deserialize)]
+struct FiltreEmprunteurs {
+    q: String,
+}
+
+async fn emprunteurs(State(s): State<AppState>, session: EntSession, Query(f): Query<FiltreEmprunteurs>) -> Res<Json<Vec<EmprunteurVue>>> {
+    Ok(Json(s.ent.materiel_emprunteurs(&acteur(&session), &f.q).await.map_err(map_db)?))
 }
