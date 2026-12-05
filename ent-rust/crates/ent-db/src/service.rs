@@ -20628,7 +20628,7 @@ mod tests_reglage_pool {
 /// OD1 (socle 37) : la famille et l'élève n'écrivent plus de vœux hors du circuit du conseil (fiche de dialogue, socle 23).
 fn refus_voeux_famille(role: Role) -> EntDbError {
     if matches!(role, Role::Parent | Role::Eleve) {
-        EntDbError::Refus(RefusMetier::Interdit, "La saisie des vœux passe par la fiche de dialogue.".into())
+        EntDbError::Refus(RefusMetier::Interdit, "La saisie des vœux passe par la fiche de dialogue.")
     } else {
         EntDbError::Forbidden
     }

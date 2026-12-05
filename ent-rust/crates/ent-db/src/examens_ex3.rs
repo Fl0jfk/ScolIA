@@ -142,7 +142,7 @@ impl PgEnt {
         let cap = cap.ok_or_else(introuvable)?;
         let utile = match (n.capacite_utile, cap) {
             (Some(c), _) => c,
-            (None, Some(c)) => ((c / 2).max(1)).min(500) as i16,
+            (None, Some(c)) => (c / 2).clamp(1, 500) as i16,
             (None, None) => return Err(refus(RefusMetier::Invalide, "La salle n'a pas de capacité connue : indiquez la capacité d'examen.")),
         };
         if !(1..=500).contains(&utile) {

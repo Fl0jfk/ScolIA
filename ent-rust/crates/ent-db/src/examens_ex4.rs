@@ -6,7 +6,7 @@
 //! - **Proposition équitable** : parmi une liste de personnes données, la moins chargée d'abord (minutes déjà affectées dans la
 //!   session), en excluant les indisponibles et les personnes déjà prises ; lecture seule, puis application.
 //! - **Mes surveillances** (EXA-155) : chacun voit les siennes (salle, créneau, rôle), jamais la liste des candidats.
-//! Les séances de cours touchées (socle 10) et les remplacements (socle 15) viennent avec leurs socles : choix par défaut D-069.
+//!   Les séances de cours touchées (socle 10) et les remplacements (socle 15) viennent avec leurs socles : choix par défaut D-069.
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};

@@ -213,7 +213,7 @@ impl PgEnt {
         if etat != "prevue" {
             return Err(refus(RefusMetier::Conflit, "Cette épreuve est annulée."));
         }
-        let jour = crate::examens_ex2::jour_local(&mut *tx, etab, debut).await?;
+        let jour = crate::examens_ex2::jour_local(&mut tx, etab, debut).await?;
         sqlx::query("DELETE FROM ent_exa_mesure_application WHERE etablissement_id = $1 AND candidat_id IN (SELECT id FROM ent_exa_candidat WHERE etablissement_id = $1 AND epreuve_id = $2)")
             .bind(etab).bind(epreuve).execute(&mut *tx).await.map_err(db)?;
         // 1. La décision en vigueur la plus récente de l'élève (ni remplacée, ni annulée en recours, valable ce jour).
