@@ -41,6 +41,7 @@ mod pdf_commun;
 mod periode;
 mod repas;
 mod repas_r0;
+mod repas_droit;
 mod retard;
 mod sortie;
 mod internat;
@@ -315,6 +316,10 @@ pub use repas::{
     EleveDispenseRepas, EleveGrilleRepas, EnregistrerPassageBadge, ExporterVolumesRepas,
     JoursMasque, PassageRepas, PassageSource, PoserDispenseRepas, PoserGrilleRepas, RepasActivite,
     RepasActiviteKind, VolumeRepasJour,
+};
+pub use repas_droit::{
+    calculer_droit, causes_classees, expliquer_droit, service_ouvert_le, CauseNonRepas, Droit, EntreeDroit,
+    FormuleCode, SourceNonRepas, StatutDroit,
 };
 pub use repas_r0::{
     controle_jour_dispense, controle_jour_passage, empreinte_badge, heure_limite_defaut, heure_paris,
