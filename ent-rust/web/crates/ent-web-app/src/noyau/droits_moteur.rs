@@ -105,6 +105,11 @@ impl DroitsMoteur {
         self.a("missions.gerer")
     }
 
+    /// Constituer, modifier et clore les équipes du personnel (`equipes.gerer`).
+    pub fn peut_gerer_equipes(&self) -> bool {
+        self.a("equipes.gerer")
+    }
+
     /// Créer et modifier les agents et leurs engagements, dont le départ guidé (`personnels.gerer`).
     pub fn peut_gerer_personnels(&self) -> bool {
         self.a("personnels.gerer")
