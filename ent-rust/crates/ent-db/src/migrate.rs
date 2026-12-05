@@ -879,6 +879,8 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("2444_competences_c2_positionnements"),
     // Socle 22, lot C3a (2446 : synthèses de période et leur historique ; **fin de tableau**, règle 38 ; 2445 réservé à la suite de C2).
     m!("2446_competences_c3_syntheses"),
+    // Socle 22, lot C3b (2447 : éléments du programme travaillés ; **fin de tableau**, règle 38).
+    m!("2447_competences_c3b_elements_travailles"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
