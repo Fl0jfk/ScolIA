@@ -334,9 +334,15 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("cmp_element_niveau", "evaluations_pedagogie", Portee::Etablissement).exc(Exception::SansHorodatage, "table de liaison (élément, niveau), figée avec la version publiée"),
     t("cmp_parametre_annee", "evaluations_pedagogie", Portee::Etablissement),
     t("cmp_parametre_annee_journal", "evaluations_pedagogie", Portee::Etablissement),
+    t("cmp_positionnement", "evaluations_pedagogie", Portee::Etablissement).perso().export(),
+    t("cmp_positionnement_historique", "evaluations_pedagogie", Portee::Etablissement).perso().export()
+        .hors_export_par_eleve("valeurs successives d'un positionnement, sans eleve_id : l'extrait d'un élève lit le positionnement et son historique par la fiche, jamais cette table seule"),
     t("cmp_referentiel", "evaluations_pedagogie", Portee::Etablissement),
     t("cmp_referentiel_journal", "evaluations_pedagogie", Portee::Etablissement),
     t("cmp_referentiel_version", "evaluations_pedagogie", Portee::Etablissement),
+    t("cmp_synthese", "evaluations_pedagogie", Portee::Etablissement).perso().export(),
+    t("cmp_synthese_historique", "evaluations_pedagogie", Portee::Etablissement).perso().export()
+        .hors_export_par_eleve("valeurs successives d'une synthèse de période, sans eleve_id : l'extrait d'un élève lit la synthèse par sa fiche, jamais cette table seule"),
     // Socle 27, G1 : règles de conservation décidées par l'établissement ; le catalogue est dans le code.
     t("cons_regle", "conformite", Portee::Etablissement).perso(),
     t("cons_regle_journal", "conformite", Portee::Etablissement).perso(),
