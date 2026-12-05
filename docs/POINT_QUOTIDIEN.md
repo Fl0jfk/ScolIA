@@ -6,6 +6,28 @@ Légende des étapes d'un socle (D-021) : C = conception Opus, Pe = passe person
 
 ---
 
+## 2026-12-05 (samedi soir, 18 h 45 Paris) — point du jour
+
+Point court (consigne d'économie du quota). Pas de veille de la PR 93 : les verdicts viennent des runs d'ENT relevés ce soir.
+
+**Sur ENT.** ENT = **be96dc23** (PR 288, socle 40 R1 droit au repas, 18 h 38 Paris). **Pas encore de verdict sur cette tête** : son run « ENT Rust » (47549001550) est en cours. **Dernier run « ENT Rust » vert : dd881dac** (53 jobs en succès, aucun échec), qui contient les PR 276 et 268. Le gel d'ENT est revenu : un seul versement à la fois, par le pilote de la file, sur une PR verte et à jour (ou en retard de trois commits au plus, sans conflit ni fichier commun). Florian a donné l'autorisation permanente de verser dans ces conditions (17 h 38 UTC). Le workflow « CI » reste rouge sur ENT : c'est le contrôle actionlint, corrigé par la PR 276 ; il n'a pas encore tourné sur une tête qui la contient.
+
+Neuf PR versées aujourd'hui, une par une : socle 40 R0 correctifs urgents (278) puis R1 droit au repas (288) ; inclusion web W1a modèles de documents traduits (280) ; évaluations WE1 écrans du pilotage V10 (273) ; discipline D2 punitions et retenues (284) ; socle 22 compétences C1 (266), C2a (267), C3a (268) ; **CI : disque libéré, actionlint corrigé, archives nextest fiabilisées par earlyoom et un essai borné suivi d'une relance à -j1, PR en brouillon sans CI lourde (276)**.
+
+**Prêt mais pas encore sur ENT** : vingt-trois PR ouvertes vers ENT, dont huit hors brouillon : 285 (discipline D3a, refusionnée sur ENT, CI en cours, la prochaine à verser), 287 (socle 14 AC0 registre des visiteurs, à rafraîchir), 281 (annonces AN0), 275 (mon espace du personnel P11f), 296 (compétences C5 attestations), 303 (design, refonte Académie, étape 1), 304 (socle 40 R5 plats et allergènes). En brouillon, volontairement, pour ne pas saturer les runners : 270 (paiements), 277 (examens et orientation), 279, 282, 289, 291, 294, 297, 298, 295, 290, 254, 246, 241, 240, 239.
+
+**En cours** : onze fils de code au total (compétences, discipline et évaluations, inclusion web, annonces, examens et orientation, personnels, paiements et bourses, accueil et sûreté, restauration, voyages). Ils codent en local et poussent peu ; seules la tête de la file et la suivante lancent la CI complète. Plusieurs branches empilées d'annonces (an1b à an3) n'ont pas encore de PR.
+
+**Conçu mais pas codé** : la file écrite sur ent-mc0hoe n'a pas été remise à jour depuis le 26.
+
+**Décisions attendues de Florian** : aucune bloquante ce soir ; l'autorisation permanente de versement est donnée. À surveiller : si tu veux relire quelque chose en priorité, dis-le au coordinateur, sinon la file continue dans l'ordre.
+
+**À fournir par Florian plus tard** : la liste exacte pour ScolIA chez Scaleway (F-08) était annoncée pour vers le 5 décembre (conteneur et base PostgreSQL séparés pour ScolIA, un sous-domaine, les sauvegardes, clés saisies par toi dans les secrets) ; rien n'a été préparé pour cela ici. F-09 : comptes développeur Apple et Google Play avant mars 2027. Exports anonymisés Charlemagne et SIECLE (F-01 à F-07) au moment de la reprise.
+
+**Ce qui a coincé** : la file de GitHub Actions a été saturée près de 12 heures (une quinzaine de PR de ~50 jobs chacune) : ENT n'avait plus de verdict ; remède : brouillon sans CI lourde, un seul versement à la fois. L'archive nextest du backend mourait une fois sur deux sans journal (blocage mémoire) ; corrigée par la 276, à confirmer sur les prochains runs. Le contrôle d'autorisation a refusé les merges tant que Florian n'avait pas donné son accord explicite, jusqu'à 17 h 38 UTC.
+
+---
+
 ## 2026-12-04 (vendredi soir, 18 h 45 Paris) — point du jour
 
 Point court (consigne d'économie du quota). Pas de veille de la PR 93 : les verdicts viennent des runs d'ENT relevés ce soir.
