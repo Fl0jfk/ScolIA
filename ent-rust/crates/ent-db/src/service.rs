@@ -1281,6 +1281,10 @@ impl PgEnt {
         for c in crate::internat_reactions::consommateurs_internat() {
             d.enregistrer(c).expect("consommateur d'internat au nom unique");
         }
+        // Socle 14, lot AC1 : avis à la personne visitée.
+        for c in crate::accueil_ac1::consommateurs_accueil() {
+            d.enregistrer(c).expect("consommateur d'accueil au nom unique");
+        }
         // Socle 2, lot E8 : projection des pastilles de l'élève (consommateur D0).
         for c in crate::eleve_indicateurs::consommateurs_indicateurs() {
             d.enregistrer(c).expect("consommateur d'indicateurs au nom unique");
