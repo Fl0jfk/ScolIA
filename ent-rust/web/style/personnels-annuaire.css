@@ -1,0 +1,8 @@
+/* Annuaire du personnel et fiche agent (socle 6, P11a). Classes préfixées `anp-`. */
+.anp-section { margin-block: 1.5rem; }
+.anp-recherche { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 1rem; margin-block: 1rem; }
+.anp-liste { list-style: none; padding: 0; margin: 0; }
+.anp-ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; padding: 0.6rem 0; border-bottom: 1px solid var(--ui-bordure, #d0d5dd); }
+.anp-ligne__identite { display: flex; flex-direction: column; min-width: 12rem; }
+.anp-nom { font-weight: 600; }
+.anp-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
