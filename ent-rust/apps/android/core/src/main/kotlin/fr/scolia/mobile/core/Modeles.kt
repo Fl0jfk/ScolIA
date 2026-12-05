@@ -433,3 +433,171 @@ data class MaDeclaration(
     val avancement: String,
     val message: String = "",
 )
+
+// ---------- Mes absences (absences du personnel, socle 15) ----------
+// Source : `ent-types/src/absences_personnels.rs` (`DeclarerAbsenceBody`, `AbsenceDto`, `NatureDto`, `DeclarationDto`).
+
+/** Une nature d'absence proposée à l'agent pour son engagement (liste courte, dans ses mots). */
+@Serializable
+data class NatureAbsence(
+    val code: String,
+    val libelle: String,
+    val famille: String = "",
+    /** Le texte libre est permis pour cette nature (jamais pour une nature sensible). */
+    @SerialName("texte_libre_permis") val texteLibrePermis: Boolean = false,
+    @SerialName("piece_attendue") val pieceAttendue: String = "",
+)
+
+/** Corps de `POST /personnels/absences` : l'agent connecté déclare sa propre absence (dates inclusives). */
+@Serializable
+data class DeclarerAbsenceBody(
+    @SerialName("nature_code") val natureCode: String? = null,
+    /** `AAAA-MM-JJ`, jour de l'établissement. */
+    val debut: String,
+    val fin: String,
+    /** `HH:MM:SS` ; sans heures : journée entière. */
+    @SerialName("heure_debut") val heureDebut: String? = null,
+    @SerialName("heure_fin") val heureFin: String? = null,
+    @SerialName("texte_libre") val texteLibre: String? = null,
+    /** « Je prolongerai » : la fin est une estimation. */
+    @SerialName("fin_provisoire") val finProvisoire: Boolean = false,
+)
+
+/** Une absence vue par l'agent lui-même (cercle RH). */
+@Serializable
+data class AbsencePersonnel(
+    val id: String,
+    @SerialName("agent_id") val agentId: String = "",
+    /** Nom de l'agent (lu par la direction et les valideurs ; l'agent se reconnaît). */
+    @SerialName("agent_label") val agentLabel: String? = null,
+    /** `signalee`, `declaree`, `en_instruction`, `validee`, `refusee`, `annulee`… */
+    val etat: String,
+    val debut: String,
+    val fin: String,
+    @SerialName("fin_provisoire") val finProvisoire: Boolean = false,
+    @SerialName("nature_code") val natureCode: String? = null,
+    @SerialName("nature_libelle") val natureLibelle: String? = null,
+    @SerialName("texte_libre") val texteLibre: String? = null,
+    /** `interne` : la direction décide ; `externe` : l'employeur décide. */
+    val decision: String = "interne",
+    @SerialName("confirmee_par") val confirmeePar: String? = null,
+)
+
+/** Réponse d'une déclaration : une absence par engagement touché, et les chevauchements à confirmer. */
+@Serializable
+data class DeclarationAbsence(
+    val absences: List<AbsencePersonnel> = emptyList(),
+    val chevauchements: List<String> = emptyList(),
+)
+
+/** Corps de `POST /personnels/absences/{id}/prolonger` ou `/ecourter` : nouvelle dernière journée (inclusive). */
+@Serializable
+data class ChangerFinAbsenceBody(
+    val fin: String,
+    @SerialName("heure_fin") val heureFin: String? = null,
+)
+
+/** Corps de `POST /personnels/absences/{id}/confirmer` : l'agent confirme une absence signalée et précise la nature. */
+@Serializable
+data class ConfirmerAbsenceBody(
+    @SerialName("nature_code") val natureCode: String? = null,
+)
+
+/** Corps des décisions (`annuler`, `valider`, `refuser`) : tous les champs sont facultatifs. */
+@Serializable
+data class DecisionAbsenceBody(
+    @SerialName("raison_code") val raisonCode: String? = null,
+    /** Note de 1 000 caractères, visible des seuls instructeurs. */
+    val note: String? = null,
+)
+
+/** Une absence vue par ceux qui organisent la journée (R-AP3) : **aucune nature**, aucun motif, aucun traitement. */
+@Serializable
+data class AbsenceOrganisation(
+    val id: String,
+    @SerialName("agent_id") val agentId: String = "",
+    @SerialName("agent_label") val agentLabel: String? = null,
+    val debut: String,
+    val fin: String,
+    /** `false` : signalée seulement, à ne pas annoncer à l'extérieur (R-AP46). */
+    val confirmee: Boolean = true,
+)
+
+// ---------- Annuaire et mon service (personnels, socle 6, lot P12) ----------
+// Source : `ent-types/src/personnels.rs` (`AgentResumeDto`) et `personnels_services.rs` (`MesServicesDto`, `ServiceDto`).
+
+/** Une ligne de l'annuaire interne : jamais de téléphone ; l'e-mail est réservé à l'annuaire interne. */
+@Serializable
+data class AgentResume(
+    @SerialName("agent_id") val agentId: String,
+    @SerialName("nom_affiche") val nomAffiche: String,
+    @SerialName("fonction_libelle") val fonctionLibelle: String? = null,
+    /** `prevu`, `actif`, `suspendu`, `parti`. */
+    val etat: String = "actif",
+    val email: String? = null,
+    @SerialName("identite_restreinte") val identiteRestreinte: Boolean = false,
+)
+
+/** Un service de l'agent connecté (matière, modalité, volume horaire). */
+@Serializable
+data class ServiceAgent(
+    val id: String,
+    @SerialName("matiere_libelle") val matiereLibelle: String = "",
+    val modalite: String = "",
+    val code: String? = null,
+    @SerialName("heures_hebdo") val heuresHebdo: Double? = null,
+    @SerialName("heures_annuelles") val heuresAnnuelles: Double? = null,
+    val du: String? = null,
+    val au: String? = null,
+    val etat: String = "",
+    val vacant: Boolean = false,
+)
+
+/** Alerte de cohérence : jamais bloquante. */
+@Serializable
+data class AlerteService(val code: String)
+
+/** `GET /personnels/moi/services` : mes services, mes heures attribuées et dues. */
+@Serializable
+data class MesServices(
+    val le: String,
+    val services: List<ServiceAgent> = emptyList(),
+    @SerialName("heures_attribuees") val heuresAttribuees: Double = 0.0,
+    @SerialName("heures_dues") val heuresDues: Double? = null,
+    val alertes: List<AlerteService> = emptyList(),
+)
+
+// ---------- Discipline : noter un fait (socle 13, lot D1) ----------
+// Source : `ent-types/src/discipline_d1.rs`, `ent-db::discipline_d1` (`CategorieFait`, `Observation`).
+
+/** Une catégorie de fait de l'établissement. Les drapeaux légaux (engagement, conseil) restent au serveur. */
+@Serializable
+data class CategorieFait(
+    val id: String,
+    @SerialName("code_scolia") val codeScolia: String,
+    val libelle: String,
+    val actif: Boolean = true,
+    val ordre: Int = 0,
+)
+
+/** Corps de `POST /discipline/observations` : `sens` = `positive` ou `negative` ; `visible_famille` absent = réglage de l'établissement. */
+@Serializable
+data class ObservationBody(
+    val eleves: List<String>,
+    val sens: String,
+    @SerialName("categorie_id") val categorieId: String? = null,
+    val texte: String,
+    @SerialName("visible_famille") val visibleFamille: Boolean? = null,
+)
+
+/** L'observation enregistrée pour un élève. */
+@Serializable
+data class ObservationFait(
+    val id: String,
+    @SerialName("eleve_id") val eleveId: String,
+    val sens: String,
+    @SerialName("categorie_id") val categorieId: String? = null,
+    val texte: String,
+    @SerialName("visible_famille") val visibleFamille: Boolean = false,
+    val etat: String = "",
+)

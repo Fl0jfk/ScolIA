@@ -65,6 +65,54 @@ const EXCLUES: &[(&str, &str)] = &[
         "propre à la session : signalement déclaré par la personne elle-même (G5 complément), aucun objet d'autrui visé",
     ),
     (
+        "GET /personnels/absences/natures",
+        "propre à la session : natures proposées à l'agent connecté pour son engagement (A12), aucun objet d'autrui visé",
+    ),
+    (
+        "GET /personnels/absences/moi",
+        "propre à la session : l'agent relit ses propres absences (A12), aucun objet d'autrui visé",
+    ),
+    (
+        "POST /personnels/absences",
+        "propre à la session : l'agent déclare la sienne (sans `agent_id`, A12) ; le refus de déclarer pour un collègue sans droit est prouvé par les tests ent-db du socle 15",
+    ),
+    (
+        "POST /personnels/absences/{id}/prolonger",
+        "absence de l'agent lui-même ; le refus d'une absence d'autrui (404 uniforme hors du cercle RH) est prouvé par les tests ent-db du socle 15",
+    ),
+    ("POST /personnels/absences/{id}/ecourter", "idem : absence de l'agent lui-même, refus d'autrui prouvé par le socle 15"),
+    ("POST /personnels/absences/{id}/annuler", "idem : annulation avant le début par l'agent lui-même, refus d'autrui prouvé par le socle 15"),
+    ("POST /personnels/absences/{id}/confirmer", "idem : confirmation par l'agent lui-même, refus d'autrui prouvé par le socle 15"),
+    (
+        "GET /personnels/absences/organisation",
+        "droit `lire_organisation` ou `lire_nature` (A12) : lecture sans nature ni motif (R-AP3), refus des autres rôles prouvé par les tests ent-db du socle 15",
+    ),
+    (
+        "GET /personnels/absences/a-valider",
+        "droit `valider` (A12) : file du valideur, refus des autres rôles prouvé par les tests ent-db du socle 15",
+    ),
+    (
+        "POST /personnels/absences/{id}/valider",
+        "droit `valider`, jamais sa propre absence (R-AP10) : refus prouvés par les tests ent-db du socle 15",
+    ),
+    ("POST /personnels/absences/{id}/refuser", "idem : droit `valider`, refus prouvés par le socle 15"),
+    (
+        "GET /personnels/annuaire",
+        "droit `personnels.annuaire` (P12) : annuaire interne des agents en poste, sans téléphone, refus des autres rôles prouvé par les tests ent-api du socle 6",
+    ),
+    (
+        "GET /personnels/moi/services",
+        "propre à la session : l'enseignant relit ses propres services et heures (P12), aucun objet d'autrui visé",
+    ),
+    (
+        "GET /discipline/categories",
+        "droit `incidents.declarer`, `discipline.observer` ou `discipline.parametrer` (D1) : liste d'établissement, refus des autres rôles prouvé par les tests ent-db du socle 13",
+    ),
+    (
+        "POST /discipline/observations",
+        "droit `discipline.observer` et portée sur chaque élève (D1) : refus hors portée et contrôle du texte visible de la famille prouvés par les tests ent-db du socle 13",
+    ),
+    (
         "POST /eva/evaluations",
         "refus exacts déjà prouvés par le banc MB2 (autre professeur, parent, élève, autre établissement)",
     ),

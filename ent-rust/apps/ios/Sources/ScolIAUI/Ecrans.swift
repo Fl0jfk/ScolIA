@@ -103,7 +103,7 @@ struct EcranModule: View {
     var body: some View {
         switch module {
         case .accueil: Accueil(modele: modele, me: me, espace: espace, ouvrir: ouvrir)
-        case .appel: EcranAppel(modele: modele)
+        case .appel: EcranAppel(modele: modele, observe: espace.observe)
         case .vieScolaire: EcranVieScolaire(modele: modele)
         case .absences: AvecEnfants(modele: modele) { EcranAbsences(modele: modele, enfant: $0) }
         case .notes: EcranNotes(modele: modele, me: me, espace: espace)
@@ -112,6 +112,10 @@ struct EcranModule: View {
         case .edt: EcranEdt(modele: modele, me: me, espace: espace)
         case .messagerie: EcranMessagerie(modele: modele)
         case .signaler: EcranSignaler(modele: modele)
+        case .mesAbsences: EcranMesAbsences(modele: modele)
+        case .absencesEquipe: EcranAbsencesEquipe(modele: modele)
+        case .annuaire: EcranAnnuaire(modele: modele)
+        case .monService: EcranMonService(modele: modele)
         case .aesh: EcranMesAccompagnes(modele: modele)
         case .mesAmenagements: EcranMesAmenagements(modele: modele, me: me, espace: espace)
         case .profil: EcranProfil(modele: modele, me: me)
@@ -174,6 +178,7 @@ struct Annonces: View {
 
 struct EcranAppel: View {
     let modele: AppModele
+    let observe: Bool
     @State private var appel: Appel?
     @State private var erreur: String?
     @State private var confirmer = false
@@ -224,6 +229,7 @@ struct EcranAppel: View {
                 VStack(alignment: .leading) {
                     Text(l.eleveLabel ?? "Élève")
                     BoutonAmenagements(modele: modele, eleveId: l.eleveId, nom: l.eleveLabel ?? "l'élève")
+                    if observe { BoutonObservation(modele: modele, eleveId: l.eleveId, nom: l.eleveLabel ?? "l'élève") }
                     Picker(l.eleveLabel ?? "Élève", selection: Binding<EtatAppel?>(
                         get: { EtatAppel(rawValue: l.etat) },
                         set: { nouvel in

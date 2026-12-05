@@ -339,6 +339,108 @@ class ApiClient(
     suspend fun mesDeclarations(): List<MaDeclaration> =
         get("/rgpd/violations/declarations", ListSerializer(MaDeclaration.serializer()))
 
+    // ---------- Mes absences (absences du personnel, socle 15) ----------
+
+    /** Natures proposées à l'agent connecté pour son engagement. */
+    suspend fun naturesAbsence(): List<NatureAbsence> =
+        get("/personnels/absences/natures", ListSerializer(NatureAbsence.serializer()))
+
+    /** Mes absences (cercle RH : la nature y figure si j'ai le droit de la lire). */
+    suspend fun mesAbsencesPersonnel(): List<AbsencePersonnel> =
+        get("/personnels/absences/moi", ListSerializer(AbsencePersonnel.serializer()))
+
+    /** 201 : une absence par engagement touché ; les chevauchements sont une proposition, jamais un blocage. */
+    suspend fun declarerAbsence(body: DeclarerAbsenceBody, cle: String? = null): DeclarationAbsence =
+        post(
+            "/personnels/absences",
+            json.encodeToString(DeclarerAbsenceBody.serializer(), body),
+            DeclarationAbsence.serializer(),
+            cle = cle,
+        )
+
+    /** « Saisie par erreur » ou « n'a pas eu lieu » : rien n'est supprimé, l'absence passe à `annulee`. */
+    suspend fun annulerAbsence(id: String, cle: String? = null): AbsencePersonnel =
+        post(
+            "/personnels/absences/${seg(id)}/annuler",
+            json.encodeToString(DecisionAbsenceBody.serializer(), DecisionAbsenceBody()),
+            AbsencePersonnel.serializer(),
+            cle = cle,
+        )
+
+    /** « Je prolonge » : nouvelle dernière journée, plus tard que l'ancienne. */
+    suspend fun prolongerAbsence(id: String, body: ChangerFinAbsenceBody, cle: String? = null): AbsencePersonnel =
+        post(
+            "/personnels/absences/${seg(id)}/prolonger",
+            json.encodeToString(ChangerFinAbsenceBody.serializer(), body),
+            AbsencePersonnel.serializer(),
+            cle = cle,
+        )
+
+    /** « Je reprends plus tôt » : nouvelle dernière journée, plus tôt que l'ancienne. */
+    suspend fun ecourterAbsence(id: String, body: ChangerFinAbsenceBody, cle: String? = null): AbsencePersonnel =
+        post(
+            "/personnels/absences/${seg(id)}/ecourter",
+            json.encodeToString(ChangerFinAbsenceBody.serializer(), body),
+            AbsencePersonnel.serializer(),
+            cle = cle,
+        )
+
+    /** L'agent confirme une absence signalée par un collègue (et peut en préciser la nature). */
+    suspend fun confirmerAbsence(id: String, body: ConfirmerAbsenceBody = ConfirmerAbsenceBody(), cle: String? = null): AbsencePersonnel =
+        post(
+            "/personnels/absences/${seg(id)}/confirmer",
+            json.encodeToString(ConfirmerAbsenceBody.serializer(), body),
+            AbsencePersonnel.serializer(),
+            cle = cle,
+        )
+
+    // ---------- Absences de l'équipe (direction, valideurs, vie scolaire : socle 15) ----------
+
+    /** Qui est absent sur la période (92 jours au plus) : aucune nature, aucun motif (R-AP3). */
+    suspend fun absencesEquipe(du: String, au: String): List<AbsenceOrganisation> =
+        get("/personnels/absences/organisation?du=${q(du)}&au=${q(au)}", ListSerializer(AbsenceOrganisation.serializer()))
+
+    /** File du valideur : absences déclarées ou en instruction (jamais la sienne, R-AP10). */
+    suspend fun absencesAValider(): List<AbsencePersonnel> =
+        get("/personnels/absences/a-valider", ListSerializer(AbsencePersonnel.serializer()))
+
+    /** Valide : le traitement est celui que la nature impose ou son défaut ; le circuit externe prend en compte. */
+    suspend fun validerAbsence(id: String, cle: String? = null): AbsencePersonnel =
+        post(
+            "/personnels/absences/${seg(id)}/valider",
+            json.encodeToString(DecisionAbsenceBody.serializer(), DecisionAbsenceBody()),
+            AbsencePersonnel.serializer(),
+            cle = cle,
+        )
+
+    /** Refuse (impossible pour une nature non discrétionnaire ou quand l'employeur décide : 409 lu proprement). */
+    suspend fun refuserAbsence(id: String, note: String? = null, cle: String? = null): AbsencePersonnel =
+        post(
+            "/personnels/absences/${seg(id)}/refuser",
+            json.encodeToString(DecisionAbsenceBody.serializer(), DecisionAbsenceBody(note = note)),
+            AbsencePersonnel.serializer(),
+            cle = cle,
+        )
+
+    // ---------- Discipline : noter un fait (socle 13, lot D1) ----------
+
+    /** Catégories de faits de l'établissement (liste d'établissement, jamais saisie libre) ; inactives comprises. */
+    suspend fun categoriesDiscipline(): List<CategorieFait> =
+        get("/discipline/categories", ListSerializer(CategorieFait.serializer()))
+
+    /** Observation sur un ou plusieurs élèves (201 : une observation par élève). Le serveur juge portée et contenu. */
+    suspend fun noterFait(body: ObservationBody, cle: String? = null): List<ObservationFait> =
+        post("/discipline/observations", json.encodeToString(ObservationBody.serializer(), body), ListSerializer(ObservationFait.serializer()), cle = cle)
+
+    // ---------- Annuaire et mon service (personnels, socle 6, lot P12) ----------
+
+    /** Annuaire interne des agents en poste (`personnels.annuaire`) ; `q` : nom ou fonction, `limite` : 50 au plus côté écran. */
+    suspend fun annuaire(recherche: String, limite: Int = 50): List<AgentResume> =
+        get("/personnels/annuaire?q=${q(recherche)}&limite=$limite", ListSerializer(AgentResume.serializer()))
+
+    /** Mes services de l'année, mes heures attribuées et dues (portée « moi » : tout le personnel). */
+    suspend fun mesServices(): MesServices = get("/personnels/moi/services", MesServices.serializer())
+
     // ---------- Mécanique ----------
 
     /** GET brut (JSON texte), utilisé par le cache hors ligne. */

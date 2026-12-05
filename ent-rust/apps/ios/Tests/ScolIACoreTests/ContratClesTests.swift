@@ -78,6 +78,23 @@ final class ContratClesTests: XCTestCase {
             try await $0.declarerIncident(Signalement.corps(intitule: "Clé USB perdue", description: "", sansDonneePersonnelle: false))
         },
         "rgpd_violations_mes_declarations": { try await $0.mesDeclarations() },
+        "personnels_absences_natures": { try await $0.naturesAbsence() },
+        "personnels_absences_declarer": {
+            try await $0.declarerAbsence(AbsencesPersonnel.corps(.init(debut: "20/09/2027", fin: "21/09/2027")))
+        },
+        "personnels_absences_moi": { try await $0.mesAbsencesPersonnel() },
+        "personnels_absences_prolonger": { try await $0.prolongerAbsence("a1", ChangerFinAbsenceBody(fin: "2027-09-23")) },
+        "personnels_absences_ecourter": { try await $0.ecourterAbsence("a1", ChangerFinAbsenceBody(fin: "2027-09-22")) },
+        "personnels_absences_confirmer": { try await $0.confirmerAbsence("a1") },
+        "personnels_absences_annuler": { try await $0.annulerAbsence("a1") },
+        "personnels_absences_organisation": { try await $0.absencesEquipe(du: "2027-09-20", au: "2027-09-22") },
+        "personnels_absences_a_valider": { try await $0.absencesAValider() },
+        "personnels_absences_valider": { try await $0.validerAbsence("a1") },
+        "personnels_absences_refuser": { try await $0.refuserAbsence("a1", note: "Dossier incomplet") },
+        "personnels_annuaire": { try await $0.annuaire(recherche: "") },
+        "personnels_mes_services": { try await $0.mesServices() },
+        "discipline_categories": { try await $0.categoriesDiscipline() },
+        "discipline_observations": { try await $0.noterFait(ObservationBody(eleves: ["e1"], sens: "positive", texte: "A aidé un camarade")) },
     ]
 
     /// Réponses sans corps (204) : rien à lire.

@@ -85,6 +85,21 @@ class ContratClesTest {
         "eva_saisie_lot" to SaisieEvaRetour.serializer(),
         "rgpd_violations_declarer" to MaDeclaration.serializer(),
         "rgpd_violations_mes_declarations" to ListSerializer(MaDeclaration.serializer()),
+        "personnels_absences_natures" to ListSerializer(NatureAbsence.serializer()),
+        "personnels_absences_declarer" to DeclarationAbsence.serializer(),
+        "personnels_absences_moi" to ListSerializer(AbsencePersonnel.serializer()),
+        "personnels_absences_prolonger" to AbsencePersonnel.serializer(),
+        "personnels_absences_ecourter" to AbsencePersonnel.serializer(),
+        "personnels_absences_confirmer" to AbsencePersonnel.serializer(),
+        "personnels_absences_annuler" to AbsencePersonnel.serializer(),
+        "personnels_absences_organisation" to ListSerializer(AbsenceOrganisation.serializer()),
+        "personnels_absences_a_valider" to ListSerializer(AbsencePersonnel.serializer()),
+        "personnels_absences_valider" to AbsencePersonnel.serializer(),
+        "personnels_absences_refuser" to AbsencePersonnel.serializer(),
+        "personnels_annuaire" to ListSerializer(AgentResume.serializer()),
+        "personnels_mes_services" to MesServices.serializer(),
+        "discipline_categories" to ListSerializer(CategorieFait.serializer()),
+        "discipline_observations" to ListSerializer(ObservationFait.serializer()),
     )
 
     /** Réponses sans corps (204) : rien à lire. */

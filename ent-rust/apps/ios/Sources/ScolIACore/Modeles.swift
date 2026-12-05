@@ -405,3 +405,342 @@ public struct MaDeclaration: Codable, Identifiable, Sendable {
     public let avancement: String
     public let message: String
 }
+
+// MARK: Mes absences (absences du personnel, socle 15)
+// Source : `ent-types/src/absences_personnels.rs` (`DeclarerAbsenceBody`, `AbsenceDto`, `NatureDto`, `DeclarationDto`).
+
+/// Une nature d'absence proposée à l'agent pour son engagement (liste courte, dans ses mots).
+public struct NatureAbsence: Codable, Identifiable, Equatable, Sendable {
+    public let code: String
+    public let libelle: String
+    public let famille: String
+    /// Le texte libre est permis pour cette nature (jamais pour une nature sensible).
+    public let texteLibrePermis: Bool
+    public let pieceAttendue: String
+    public var id: String { code }
+
+    public init(code: String, libelle: String, famille: String = "", texteLibrePermis: Bool = false, pieceAttendue: String = "") {
+        self.code = code
+        self.libelle = libelle
+        self.famille = famille
+        self.texteLibrePermis = texteLibrePermis
+        self.pieceAttendue = pieceAttendue
+    }
+}
+
+/// Corps de `POST /personnels/absences` : l'agent connecté déclare sa propre absence (dates inclusives).
+public struct DeclarerAbsenceBody: Codable, Equatable, Sendable {
+    public let natureCode: String?
+    /// `AAAA-MM-JJ`, jour de l'établissement.
+    public let debut: String
+    public let fin: String
+    /// `HH:MM:SS` ; sans heures : journée entière.
+    public let heureDebut: String?
+    public let heureFin: String?
+    public let texteLibre: String?
+    /// « Je prolongerai » : la fin est une estimation.
+    public let finProvisoire: Bool
+
+    public init(natureCode: String? = nil, debut: String, fin: String, heureDebut: String? = nil, heureFin: String? = nil,
+                texteLibre: String? = nil, finProvisoire: Bool = false) {
+        self.natureCode = natureCode
+        self.debut = debut
+        self.fin = fin
+        self.heureDebut = heureDebut
+        self.heureFin = heureFin
+        self.texteLibre = texteLibre
+        self.finProvisoire = finProvisoire
+    }
+}
+
+/// Une absence vue par l'agent lui-même (cercle RH).
+public struct AbsencePersonnel: Codable, Identifiable, Equatable, Sendable {
+    public let id: String
+    public let agentId: String?
+    /// Nom de l'agent (lu par la direction et les valideurs ; l'agent se reconnaît).
+    public let agentLabel: String?
+    /// `signalee`, `declaree`, `en_instruction`, `validee`, `refusee`, `annulee`…
+    public let etat: String
+    public let debut: String
+    public let fin: String
+    public let finProvisoire: Bool
+    public let natureCode: String?
+    public let natureLibelle: String?
+    public let texteLibre: String?
+    /// `interne` : la direction décide ; `externe` : l'employeur décide.
+    public let decision: String
+    public let confirmeePar: String?
+
+    public init(id: String, agentId: String? = nil, agentLabel: String? = nil, etat: String, debut: String, fin: String, finProvisoire: Bool = false,
+                natureCode: String? = nil, natureLibelle: String? = nil, texteLibre: String? = nil,
+                decision: String = "interne", confirmeePar: String? = nil) {
+        self.id = id
+        self.agentId = agentId
+        self.agentLabel = agentLabel
+        self.etat = etat
+        self.debut = debut
+        self.fin = fin
+        self.finProvisoire = finProvisoire
+        self.natureCode = natureCode
+        self.natureLibelle = natureLibelle
+        self.texteLibre = texteLibre
+        self.decision = decision
+        self.confirmeePar = confirmeePar
+    }
+
+    // Décodage tolérant : seuls `id`, `etat`, `debut` et `fin` sont indispensables.
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        agentId = try c.decodeIfPresent(String.self, forKey: .agentId)
+        agentLabel = try c.decodeIfPresent(String.self, forKey: .agentLabel)
+        etat = try c.decode(String.self, forKey: .etat)
+        debut = try c.decode(String.self, forKey: .debut)
+        fin = try c.decode(String.self, forKey: .fin)
+        finProvisoire = try c.decodeIfPresent(Bool.self, forKey: .finProvisoire) ?? false
+        natureCode = try c.decodeIfPresent(String.self, forKey: .natureCode)
+        natureLibelle = try c.decodeIfPresent(String.self, forKey: .natureLibelle)
+        texteLibre = try c.decodeIfPresent(String.self, forKey: .texteLibre)
+        decision = try c.decodeIfPresent(String.self, forKey: .decision) ?? "interne"
+        confirmeePar = try c.decodeIfPresent(String.self, forKey: .confirmeePar)
+    }
+}
+
+/// Réponse d'une déclaration : une absence par engagement touché, et les chevauchements à confirmer.
+public struct DeclarationAbsence: Codable, Equatable, Sendable {
+    public let absences: [AbsencePersonnel]
+    public let chevauchements: [String]
+
+    public init(absences: [AbsencePersonnel] = [], chevauchements: [String] = []) {
+        self.absences = absences
+        self.chevauchements = chevauchements
+    }
+
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        absences = try c.decodeIfPresent([AbsencePersonnel].self, forKey: .absences) ?? []
+        chevauchements = try c.decodeIfPresent([String].self, forKey: .chevauchements) ?? []
+    }
+}
+
+/// Corps de `POST /personnels/absences/{id}/prolonger` ou `/ecourter` : nouvelle dernière journée (inclusive).
+public struct ChangerFinAbsenceBody: Codable, Equatable, Sendable {
+    public let fin: String
+    public let heureFin: String?
+    public init(fin: String, heureFin: String? = nil) {
+        self.fin = fin
+        self.heureFin = heureFin
+    }
+}
+
+/// Corps de `POST /personnels/absences/{id}/confirmer` : l'agent confirme une absence signalée et précise la nature.
+public struct ConfirmerAbsenceBody: Codable, Equatable, Sendable {
+    public let natureCode: String?
+    public init(natureCode: String? = nil) { self.natureCode = natureCode }
+}
+
+/// Corps des décisions (`valider`, `refuser`) : tous les champs sont facultatifs.
+public struct DecisionAbsenceBody: Codable, Equatable, Sendable {
+    public let raisonCode: String?
+    /// Note de 1 000 caractères, visible des seuls instructeurs.
+    public let note: String?
+    public init(raisonCode: String? = nil, note: String? = nil) {
+        self.raisonCode = raisonCode
+        self.note = note
+    }
+}
+
+/// Une absence vue par ceux qui organisent la journée (R-AP3) : **aucune nature**, aucun motif, aucun traitement.
+public struct AbsenceOrganisation: Codable, Identifiable, Equatable, Sendable {
+    public let id: String
+    public let agentId: String?
+    public let agentLabel: String?
+    public let debut: String
+    public let fin: String
+    /// `false` : signalée seulement, à ne pas annoncer à l'extérieur (R-AP46).
+    public let confirmee: Bool
+
+    public init(id: String, agentId: String? = nil, agentLabel: String? = nil, debut: String, fin: String, confirmee: Bool = true) {
+        self.id = id
+        self.agentId = agentId
+        self.agentLabel = agentLabel
+        self.debut = debut
+        self.fin = fin
+        self.confirmee = confirmee
+    }
+
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        agentId = try c.decodeIfPresent(String.self, forKey: .agentId)
+        agentLabel = try c.decodeIfPresent(String.self, forKey: .agentLabel)
+        debut = try c.decode(String.self, forKey: .debut)
+        fin = try c.decode(String.self, forKey: .fin)
+        confirmee = try c.decodeIfPresent(Bool.self, forKey: .confirmee) ?? true
+    }
+}
+
+// MARK: Annuaire et mon service (personnels, socle 6, lot P12)
+// Source : `ent-types/src/personnels.rs` (`AgentResumeDto`) et `personnels_services.rs` (`MesServicesDto`, `ServiceDto`).
+
+/// Une ligne de l'annuaire interne : jamais de téléphone ; l'e-mail est réservé à l'annuaire interne.
+public struct AgentResume: Codable, Identifiable, Equatable, Sendable {
+    public let agentId: String
+    public let nomAffiche: String
+    public let fonctionLibelle: String?
+    /// `prevu`, `actif`, `suspendu`, `parti`.
+    public let etat: String
+    public let email: String?
+    public let identiteRestreinte: Bool
+    public var id: String { agentId }
+
+    public init(agentId: String, nomAffiche: String, fonctionLibelle: String? = nil, etat: String = "actif", email: String? = nil, identiteRestreinte: Bool = false) {
+        self.agentId = agentId
+        self.nomAffiche = nomAffiche
+        self.fonctionLibelle = fonctionLibelle
+        self.etat = etat
+        self.email = email
+        self.identiteRestreinte = identiteRestreinte
+    }
+
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        agentId = try c.decode(String.self, forKey: .agentId)
+        nomAffiche = try c.decode(String.self, forKey: .nomAffiche)
+        fonctionLibelle = try c.decodeIfPresent(String.self, forKey: .fonctionLibelle)
+        etat = try c.decodeIfPresent(String.self, forKey: .etat) ?? "actif"
+        email = try c.decodeIfPresent(String.self, forKey: .email)
+        identiteRestreinte = try c.decodeIfPresent(Bool.self, forKey: .identiteRestreinte) ?? false
+    }
+}
+
+/// Un service de l'agent connecté (matière, modalité, volume horaire).
+public struct ServiceAgent: Codable, Identifiable, Equatable, Sendable {
+    public let id: String
+    public let matiereLibelle: String
+    public let modalite: String
+    public let code: String?
+    public let heuresHebdo: Double?
+    public let heuresAnnuelles: Double?
+    public let du: String?
+    public let au: String?
+    public let etat: String
+    public let vacant: Bool
+
+    public init(id: String, matiereLibelle: String = "", modalite: String = "", code: String? = nil, heuresHebdo: Double? = nil,
+                heuresAnnuelles: Double? = nil, du: String? = nil, au: String? = nil, etat: String = "", vacant: Bool = false) {
+        self.id = id
+        self.matiereLibelle = matiereLibelle
+        self.modalite = modalite
+        self.code = code
+        self.heuresHebdo = heuresHebdo
+        self.heuresAnnuelles = heuresAnnuelles
+        self.du = du
+        self.au = au
+        self.etat = etat
+        self.vacant = vacant
+    }
+
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        matiereLibelle = try c.decodeIfPresent(String.self, forKey: .matiereLibelle) ?? ""
+        modalite = try c.decodeIfPresent(String.self, forKey: .modalite) ?? ""
+        code = try c.decodeIfPresent(String.self, forKey: .code)
+        heuresHebdo = try c.decodeIfPresent(Double.self, forKey: .heuresHebdo)
+        heuresAnnuelles = try c.decodeIfPresent(Double.self, forKey: .heuresAnnuelles)
+        du = try c.decodeIfPresent(String.self, forKey: .du)
+        au = try c.decodeIfPresent(String.self, forKey: .au)
+        etat = try c.decodeIfPresent(String.self, forKey: .etat) ?? ""
+        vacant = try c.decodeIfPresent(Bool.self, forKey: .vacant) ?? false
+    }
+}
+
+/// Alerte de cohérence : jamais bloquante.
+public struct AlerteService: Codable, Equatable, Sendable {
+    public let code: String
+    public init(code: String) { self.code = code }
+}
+
+/// `GET /personnels/moi/services` : mes services, mes heures attribuées et dues.
+public struct MesServices: Codable, Equatable, Sendable {
+    public let le: String
+    public let services: [ServiceAgent]
+    public let heuresAttribuees: Double
+    public let heuresDues: Double?
+    public let alertes: [AlerteService]
+
+    public init(le: String, services: [ServiceAgent] = [], heuresAttribuees: Double = 0, heuresDues: Double? = nil, alertes: [AlerteService] = []) {
+        self.le = le
+        self.services = services
+        self.heuresAttribuees = heuresAttribuees
+        self.heuresDues = heuresDues
+        self.alertes = alertes
+    }
+
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        le = try c.decode(String.self, forKey: .le)
+        services = try c.decodeIfPresent([ServiceAgent].self, forKey: .services) ?? []
+        heuresAttribuees = try c.decodeIfPresent(Double.self, forKey: .heuresAttribuees) ?? 0
+        heuresDues = try c.decodeIfPresent(Double.self, forKey: .heuresDues)
+        alertes = try c.decodeIfPresent([AlerteService].self, forKey: .alertes) ?? []
+    }
+}
+
+// MARK: - Discipline : noter un fait (socle 13, lot D1)
+
+/// Une catégorie de fait de l'établissement. Les drapeaux légaux (engagement, conseil) restent au serveur.
+public struct CategorieFait: Codable, Identifiable, Equatable, Sendable {
+    public let id: String
+    public let codeScolia: String
+    public let libelle: String
+    public let actif: Bool
+    public let ordre: Int
+
+    public init(id: String, codeScolia: String, libelle: String, actif: Bool = true, ordre: Int = 0) {
+        self.id = id
+        self.codeScolia = codeScolia
+        self.libelle = libelle
+        self.actif = actif
+        self.ordre = ordre
+    }
+}
+
+/// Corps de `POST /discipline/observations` : `sens` = `positive` ou `negative` ; `visibleFamille` absent = réglage de l'établissement.
+public struct ObservationBody: Codable, Equatable, Sendable {
+    public let eleves: [String]
+    public let sens: String
+    public let categorieId: String?
+    public let texte: String
+    public let visibleFamille: Bool?
+
+    public init(eleves: [String], sens: String, categorieId: String? = nil, texte: String, visibleFamille: Bool? = nil) {
+        self.eleves = eleves
+        self.sens = sens
+        self.categorieId = categorieId
+        self.texte = texte
+        self.visibleFamille = visibleFamille
+    }
+}
+
+/// L'observation enregistrée pour un élève.
+public struct ObservationFait: Codable, Identifiable, Equatable, Sendable {
+    public let id: String
+    public let eleveId: String
+    public let sens: String
+    public let categorieId: String?
+    public let texte: String
+    public let visibleFamille: Bool
+    public let etat: String
+
+    public init(id: String, eleveId: String, sens: String, categorieId: String? = nil, texte: String, visibleFamille: Bool = false, etat: String = "") {
+        self.id = id
+        self.eleveId = eleveId
+        self.sens = sens
+        self.categorieId = categorieId
+        self.texte = texte
+        self.visibleFamille = visibleFamille
+        self.etat = etat
+    }
+}

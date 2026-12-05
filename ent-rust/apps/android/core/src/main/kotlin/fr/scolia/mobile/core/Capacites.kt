@@ -19,6 +19,14 @@ enum class Module(val titre: String) {
     AESH("Mes élèves"),
     /** Inclusion (IN10a) : aménagements de l'élève, ou de l'enfant pour une famille. */
     MES_AMENAGEMENTS("Mes aménagements"),
+    /** Absences du personnel (socle 15) : déclarer mon absence, suivre, prolonger, annuler. */
+    MES_ABSENCES("Mes absences"),
+    /** Absences du personnel (socle 15) : qui est absent, et la file du valideur. */
+    ABSENCES_EQUIPE("Absences de l'équipe"),
+    /** Personnels (socle 6, P12) : annuaire interne des collègues. */
+    ANNUAIRE("Annuaire"),
+    /** Personnels (socle 6, P12) : mes services et mes heures. */
+    MON_SERVICE("Mon service"),
     PROFIL("Mon compte"),
 }
 
@@ -36,6 +44,8 @@ data class Espace(
     val enrolementRequis: Boolean,
     /** Le personnel a une portée « mes classes / mes groupes » (cours, appel, cahier de textes). */
     val enseigne: Boolean = false,
+    /** Droit `discipline.observer` : « Noter un fait » depuis la fiche d'appel (affichage seulement, le serveur juge). */
+    val observe: Boolean = false,
 ) {
     /** Onglets de la barre du bas (4 au plus + « Plus »). */
     val onglets: List<Module> get() = modules.take(4)
@@ -65,6 +75,7 @@ object Capacites {
 
         val m = linkedSetOf(Module.ACCUEIL)
         var enseigne = false
+        var observe = false
         when (profil) {
             Profil.ELEVE -> m += listOf(Module.EDT, Module.AGENDA, Module.NOTES, Module.MESSAGERIE, Module.MES_AMENAGEMENTS)
             Profil.FAMILLE -> m += listOf(Module.ABSENCES, Module.NOTES, Module.AGENDA, Module.MESSAGERIE, Module.EDT, Module.MES_AMENAGEMENTS)
@@ -72,6 +83,7 @@ object Capacites {
                 fun a(action: String, portee: (String) -> Boolean = { true }) =
                     droits.any { it.action == action && portee(it.portee) }
                 enseigne = droits.any { it.portee in PORTEES_ENSEIGNANT }
+                observe = a("discipline.observer")
                 // Appel : porté par les cours du professeur (mes classes / groupes) ou par la
                 // déclaration d'absences. La liste de ses créneaux reste filtrée côté serveur.
                 if ((a("absences.lire") && enseigne) || a("absences.declarer")) m += Module.APPEL
@@ -85,6 +97,17 @@ object Capacites {
                 if (a("notes.saisir")) m += Module.SAISIE_NOTES
                 if (enseigne) m += Module.AGENDA
                 m += listOf(Module.MESSAGERIE, Module.EDT)
+                // Absences du personnel (socle 15) : tout agent déclare la sienne, sans droit particulier ; le serveur
+                // refuse (403) qui n'a pas d'engagement en cours.
+                m += Module.MES_ABSENCES
+                // Annuaire interne (P12) : droit `personnels.annuaire` ; mes services : l'enseignant voit ses heures.
+                if (a("personnels.annuaire")) m += Module.ANNUAIRE
+                if (enseigne) m += Module.MON_SERVICE
+                // Qui est absent aujourd'hui (organisation de la journée) et file du valideur : droits du socle 15 ;
+                // le serveur filtre (confidentialité renforcée) et refuse (403) le reste.
+                if (a("personnels.absences.valider") || a("personnels.absences.lire_organisation") || a("personnels.absences.lire_nature")) {
+                    m += Module.ABSENCES_EQUIPE
+                }
                 // Registre des violations (socle 27) : tout personnel déclare en trente secondes ; le registre reste
                 // sur le web. Élèves et familles passent par le guichet des droits.
                 if (a("violations.declarer")) m += Module.SIGNALER
@@ -94,7 +117,7 @@ object Capacites {
             }
         }
         m += Module.PROFIL
-        return Espace(profil, ordreNavigation(m.sortedBy { it.ordinal }), false, enseigne)
+        return Espace(profil, ordreNavigation(m.sortedBy { it.ordinal }), false, enseigne, observe)
     }
 
     /** Élève (compte lié à un élève) ou parent ; tout autre compte est du personnel. */
@@ -111,7 +134,7 @@ object Capacites {
     private fun ordreNavigation(modules: List<Module>): List<Module> {
         val prioritaires = listOf(
             Module.ACCUEIL, Module.APPEL, Module.VIE_SCOLAIRE, Module.ABSENCES,
-            Module.MESSAGERIE, Module.NOTES, Module.EDT, Module.AGENDA, Module.SAISIE_NOTES, Module.SIGNALER,
+            Module.MESSAGERIE, Module.NOTES, Module.EDT, Module.AGENDA, Module.SAISIE_NOTES, Module.ABSENCES_EQUIPE, Module.SIGNALER,
         )
         val tri = modules.sortedBy { mod -> prioritaires.indexOf(mod).let { if (it < 0) Int.MAX_VALUE else it } }
         // « Mon compte » toujours en dernier.

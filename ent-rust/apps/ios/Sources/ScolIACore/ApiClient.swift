@@ -295,6 +295,79 @@ public final class ApiClient: @unchecked Sendable {
     /// Mes déclarations : référence et avancement seulement (R-RG32).
     public func mesDeclarations() async throws -> [MaDeclaration] { try await get("/rgpd/violations/declarations") }
 
+    // MARK: Mes absences (absences du personnel, socle 15)
+
+    /// Natures proposées à l'agent connecté pour son engagement.
+    public func naturesAbsence() async throws -> [NatureAbsence] { try await get("/personnels/absences/natures") }
+
+    /// Mes absences (cercle RH : la nature y figure si j'ai le droit de la lire).
+    public func mesAbsencesPersonnel() async throws -> [AbsencePersonnel] { try await get("/personnels/absences/moi") }
+
+    /// 201 : une absence par engagement touché ; les chevauchements sont une proposition, jamais un blocage.
+    public func declarerAbsence(_ body: DeclarerAbsenceBody, cle: String? = nil) async throws -> DeclarationAbsence {
+        try decoder(try await envoyer("POST", "/personnels/absences", corps: try Self.encodeur.encode(body), cle: cle))
+    }
+
+    /// « Saisie par erreur » ou « n'a pas eu lieu » : rien n'est supprimé, l'absence passe à `annulee`.
+    public func annulerAbsence(_ id: String, cle: String? = nil) async throws -> AbsencePersonnel {
+        try decoder(try await envoyer("POST", "/personnels/absences/\(seg(id))/annuler", corps: Data("{}".utf8), cle: cle))
+    }
+
+    /// « Je prolonge » : nouvelle dernière journée, plus tard que l'ancienne.
+    public func prolongerAbsence(_ id: String, _ body: ChangerFinAbsenceBody, cle: String? = nil) async throws -> AbsencePersonnel {
+        try decoder(try await envoyer("POST", "/personnels/absences/\(seg(id))/prolonger", corps: try Self.encodeur.encode(body), cle: cle))
+    }
+
+    /// « Je reprends plus tôt » : nouvelle dernière journée, plus tôt que l'ancienne.
+    public func ecourterAbsence(_ id: String, _ body: ChangerFinAbsenceBody, cle: String? = nil) async throws -> AbsencePersonnel {
+        try decoder(try await envoyer("POST", "/personnels/absences/\(seg(id))/ecourter", corps: try Self.encodeur.encode(body), cle: cle))
+    }
+
+    /// L'agent confirme une absence signalée par un collègue (et peut en préciser la nature).
+    public func confirmerAbsence(_ id: String, _ body: ConfirmerAbsenceBody = ConfirmerAbsenceBody(), cle: String? = nil) async throws -> AbsencePersonnel {
+        try decoder(try await envoyer("POST", "/personnels/absences/\(seg(id))/confirmer", corps: try Self.encodeur.encode(body), cle: cle))
+    }
+
+    // MARK: Absences de l'équipe (direction, valideurs, vie scolaire : socle 15)
+
+    /// Qui est absent sur la période (92 jours au plus) : aucune nature, aucun motif (R-AP3).
+    public func absencesEquipe(du: String, au: String) async throws -> [AbsenceOrganisation] {
+        try await get("/personnels/absences/organisation?du=\(q(du))&au=\(q(au))")
+    }
+
+    /// File du valideur : absences déclarées ou en instruction (jamais la sienne, R-AP10).
+    public func absencesAValider() async throws -> [AbsencePersonnel] { try await get("/personnels/absences/a-valider") }
+
+    /// Valide : le traitement est celui que la nature impose ou son défaut ; le circuit externe prend en compte.
+    public func validerAbsence(_ id: String, cle: String? = nil) async throws -> AbsencePersonnel {
+        try decoder(try await envoyer("POST", "/personnels/absences/\(seg(id))/valider", corps: Data("{}".utf8), cle: cle))
+    }
+
+    /// Refuse (impossible pour une nature non discrétionnaire ou quand l'employeur décide : 409 lu proprement).
+    public func refuserAbsence(_ id: String, note: String? = nil, cle: String? = nil) async throws -> AbsencePersonnel {
+        try decoder(try await envoyer("POST", "/personnels/absences/\(seg(id))/refuser", corps: try Self.encodeur.encode(DecisionAbsenceBody(note: note)), cle: cle))
+    }
+
+    // MARK: Discipline : noter un fait (socle 13, lot D1)
+
+    /// Catégories de faits de l'établissement (liste d'établissement, jamais saisie libre) ; inactives comprises.
+    public func categoriesDiscipline() async throws -> [CategorieFait] { try await get("/discipline/categories") }
+
+    /// Observation sur un ou plusieurs élèves (201 : une observation par élève). Le serveur juge portée et contenu.
+    public func noterFait(_ body: ObservationBody, cle: String? = nil) async throws -> [ObservationFait] {
+        try decoder(try await envoyer("POST", "/discipline/observations", corps: try Self.encodeur.encode(body), cle: cle))
+    }
+
+    // MARK: Annuaire et mon service (personnels, socle 6, lot P12)
+
+    /// Annuaire interne des agents en poste (`personnels.annuaire`) ; `recherche` : nom ou fonction.
+    public func annuaire(recherche: String, limite: Int = 50) async throws -> [AgentResume] {
+        try await get("/personnels/annuaire?q=\(q(recherche))&limite=\(limite)")
+    }
+
+    /// Mes services de l'année, mes heures attribuées et dues (portée « moi » : tout le personnel).
+    public func mesServices() async throws -> MesServices { try await get("/personnels/moi/services") }
+
     // MARK: Mécanique
 
     public func getBrut(_ chemin: String) async throws -> Data { try await envoyer("GET", chemin, corps: nil) }

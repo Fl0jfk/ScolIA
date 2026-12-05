@@ -88,6 +88,21 @@ class ContratMb2Test {
         "eva_evaluations_publication" to { c -> c.publierEvaluation("ev1", "maintenant") },
         "rgpd_violations_declarer" to { c -> c.declarerIncident(Signalement.corps("Clé USB perdue", "", false)) },
         "rgpd_violations_mes_declarations" to { c -> c.mesDeclarations() },
+        "personnels_absences_natures" to { c -> c.naturesAbsence() },
+        "personnels_absences_declarer" to { c -> c.declarerAbsence(AbsencesPersonnel.corps(AbsencesPersonnel.Saisie("20/09/2027", "21/09/2027"))) },
+        "personnels_absences_moi" to { c -> c.mesAbsencesPersonnel() },
+        "personnels_absences_prolonger" to { c -> c.prolongerAbsence("a1", ChangerFinAbsenceBody("2027-09-23")) },
+        "personnels_absences_ecourter" to { c -> c.ecourterAbsence("a1", ChangerFinAbsenceBody("2027-09-22")) },
+        "personnels_absences_confirmer" to { c -> c.confirmerAbsence("a1") },
+        "personnels_absences_annuler" to { c -> c.annulerAbsence("a1") },
+        "personnels_absences_organisation" to { c -> c.absencesEquipe("2027-09-20", "2027-09-22") },
+        "personnels_absences_a_valider" to { c -> c.absencesAValider() },
+        "personnels_absences_valider" to { c -> c.validerAbsence("a1") },
+        "personnels_absences_refuser" to { c -> c.refuserAbsence("a1", "Dossier incomplet") },
+        "personnels_annuaire" to { c -> c.annuaire("") },
+        "personnels_mes_services" to { c -> c.mesServices() },
+        "discipline_categories" to { c -> c.categoriesDiscipline() },
+        "discipline_observations" to { c -> c.noterFait(ObservationBody(listOf("e1"), "positive", null, "A aidé un camarade")) },
     )
 
     /** Méthodes publiques d'[ApiClient] qui ne consomment pas une fixture, avec la raison. */
@@ -162,6 +177,9 @@ class ContratMb2Test {
             "annonces", "annoncesEleve", "notifications",
             "evaEnseignements", "evaPeriodes", "evaGrille", "creerEvaluation", "saisirNotes", "publierEvaluation",
             "declarerIncident", "mesDeclarations",
+            "naturesAbsence", "declarerAbsence", "mesAbsencesPersonnel", "prolongerAbsence", "ecourterAbsence", "confirmerAbsence", "annulerAbsence",
+            "absencesEquipe", "absencesAValider", "validerAbsence", "refuserAbsence",
+            "annuaire", "mesServices", "categoriesDiscipline", "noterFait",
         ) + horsFixtures.keys
         val publiques = ApiClient::class.java.declaredMethods
             .filter { java.lang.reflect.Modifier.isPublic(it.modifiers) && !it.isSynthetic }

@@ -60,3 +60,31 @@ POST /eva/evaluations/{id}/publication
 # et suit l'avancement de ses déclarations (référence et avancement seulement, R-RG32). Le registre reste sur le web.
 POST /rgpd/violations/declarations
 GET /rgpd/violations/declarations
+
+# Mes absences (absences du personnel, socle 15, lot A12) : tout agent déclare la sienne, la suit, la prolonge, reprend
+# plus tôt, l'annule, ou confirme celle qu'un collègue a signalée. Valider, requalifier, les pièces, le remplacement et
+# les compteurs restent sur le web.
+GET /personnels/absences/natures
+GET /personnels/absences/moi
+POST /personnels/absences
+POST /personnels/absences/{id}/prolonger
+POST /personnels/absences/{id}/ecourter
+POST /personnels/absences/{id}/annuler
+POST /personnels/absences/{id}/confirmer
+
+# Absences de l'équipe (socle 15, A12) : la direction et les valideurs décident depuis leur téléphone ; qui est absent se lit
+# sans nature ni motif (R-AP3). Requalifier, instruire, pièces, remplacement et compteurs restent sur le web.
+GET /personnels/absences/organisation
+GET /personnels/absences/a-valider
+POST /personnels/absences/{id}/valider
+POST /personnels/absences/{id}/refuser
+
+# Annuaire interne et Mon service (personnels, socle 6, lot P12) : retrouver un collègue (jamais de téléphone) et relire
+# ses propres services et heures. L'organisation des services reste sur le web.
+GET /personnels/annuaire
+GET /personnels/moi/services
+
+# Noter un fait (discipline, socle 13, lot D1) : depuis la fiche d'appel, le professeur note une observation sur un élève
+# de sa portée. Incidents, punitions, sanctions, conseil de discipline et vigilance restent sur le web.
+GET /discipline/categories
+POST /discipline/observations

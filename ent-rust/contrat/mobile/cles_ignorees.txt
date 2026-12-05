@@ -66,3 +66,36 @@ ios messages_repondre:nb_accuses — modèle iOS en retard sur Android (le cœur
 ios note_periodes:[].date_debut — modèle iOS en retard sur Android (le cœur Kotlin la lit) : à aligner, voir docs/socles/11_MB2_PARITE_COMPLETE.md
 ios note_periodes:[].date_fin — modèle iOS en retard sur Android (le cœur Kotlin la lit) : à aligner, voir docs/socles/11_MB2_PARITE_COMPLETE.md
 ios vs_absences:[].etablissement_id — modèle iOS en retard sur Android (le cœur Kotlin la lit) : à aligner, voir docs/socles/11_MB2_PARITE_COMPLETE.md
+
+# Mes absences (socle 15, A12).
+tous personnels_absences_declarer:absences[].circuit — circuit de validation figé (valideurs, instructeurs) : suivi de la direction, reste sur le web
+tous personnels_absences_moi:[].circuit — circuit de validation figé (valideurs, instructeurs) : suivi de la direction, reste sur le web
+tous personnels_absences_prolonger:circuit — circuit de validation figé (valideurs, instructeurs) : suivi de la direction, reste sur le web
+tous personnels_absences_ecourter:circuit — circuit de validation figé (valideurs, instructeurs) : suivi de la direction, reste sur le web
+tous personnels_absences_confirmer:circuit — circuit de validation figé (valideurs, instructeurs) : suivi de la direction, reste sur le web
+tous personnels_absences_annuler:circuit — circuit de validation figé (valideurs, instructeurs) : suivi de la direction, reste sur le web
+tous personnels_absences_annuler:traitement — traitement des heures décidé par la direction : suivi de la paie, reste sur le web
+tous personnels_absences_confirmer:traitement — traitement des heures décidé par la direction : suivi de la paie, reste sur le web
+tous personnels_absences_refuser:traitement — traitement des heures décidé par la direction : suivi de la paie, reste sur le web
+tous personnels_absences_valider:traitement — traitement des heures décidé par la direction : suivi de la paie, reste sur le web
+tous personnels_absences_a_valider:[].circuit — circuit de validation figé (valideurs, instructeurs) : suivi de la direction, reste sur le web
+tous personnels_absences_valider:circuit — circuit de validation figé (valideurs, instructeurs) : suivi de la direction, reste sur le web
+tous personnels_absences_refuser:circuit — circuit de validation figé (valideurs, instructeurs) : suivi de la direction, reste sur le web
+
+# Annuaire et Mon service (socle 6, P12).
+tous personnels_annuaire:[].famille — famille de fonction : classement de l'annuaire web, l'appli montre le libellé de la fonction
+tous personnels_annuaire:[].fonction_code — code technique de la fonction : l'appli montre le libellé
+tous personnels_annuaire:[].user_id — identifiant du compte : jamais montré, l'appli identifie l'agent par agent_id
+tous personnels_mes_services:agent_id — l'agent est celui de la session : rien à rappeler à l'écran
+tous personnels_mes_services:services[].alertes — alertes par service : l'appli ne montre que les alertes de l'ensemble (organisation des services sur le web)
+tous personnels_mes_services:services[].annee_id — identifiant technique : l'appli montre l'année en cours, pas d'autre année
+tous personnels_mes_services:services[].classe_id — rattachement à la classe : organisation des services, reste sur le web
+tous personnels_mes_services:services[].cours_id — rattachement au cours : organisation des services, reste sur le web
+tous personnels_mes_services:services[].intervenants — équipe du service (co-intervenants, droits, origine) : organisation des services, reste sur le web
+tous personnels_mes_services:services[].source — origine de la saisie du service : suivi de la direction, reste sur le web
+
+# Noter un fait (discipline, socle 13, D1).
+tous discipline_categories:[].engagement_obligatoire — drapeau légal déduit du code : le serveur décide, le traitement reste sur le web
+tous discipline_categories:[].saisine_conseil_obligatoire — drapeau légal déduit du code : le serveur décide, le traitement reste sur le web
+tous discipline_observations:[].auteur_user_id — l'auteur est le professeur connecté : rien à rappeler à l'écran
+tous discipline_observations:[].cree_le — horodatage de l'observation : l'écran confirme sans l'afficher

@@ -850,6 +850,211 @@ async fn parcours() -> Option<(Banc, LaboCast, String)> {
     )
     .await;
 
+    // --- Mes absences (absences du personnel, socle 15, lot A12) ------------------------------------------------
+    // Le professeur déclare la sienne (un jour lointain, donc encore annulable), la prolonge, reprend plus tôt, puis
+    // l'annule. « Confirmer » (absence signalée par un collègue) est jouée sur sa propre absence déjà déclarée : le serveur
+    // répond alors sans rien changer (idempotent), ce qui suffit à figer la forme de la réponse.
+    let natures = b
+        .jouer(
+            "personnels_absences_natures",
+            "GET /personnels/absences/natures",
+            "/personnels/absences/natures",
+            Some(&prof),
+            None,
+        )
+        .await;
+    let nature = natures
+        .as_array()
+        .and_then(|a| a.first())
+        .and_then(|n| n["code"].as_str())
+        .unwrap_or_else(|| panic!("aucune nature proposée au professeur : {natures}"))
+        .to_string();
+    let declaree = b
+        .jouer(
+            "personnels_absences_declarer",
+            "POST /personnels/absences",
+            "/personnels/absences",
+            Some(&prof),
+            Some(json!({
+                "nature_code": nature,
+                "debut": "2027-09-20",
+                "fin": "2027-09-21",
+                "fin_provisoire": true,
+            })),
+        )
+        .await;
+    let absence_id = declaree["absences"][0]["id"]
+        .as_str()
+        .unwrap_or_else(|| panic!("absence non créée : {declaree}"))
+        .to_string();
+    let prolongee = b
+        .jouer(
+            "personnels_absences_prolonger",
+            "POST /personnels/absences/{id}/prolonger",
+            &format!("/personnels/absences/{absence_id}/prolonger"),
+            Some(&prof),
+            Some(json!({"fin": "2027-09-23"})),
+        )
+        .await;
+    assert_eq!(prolongee["etat"], "declaree", "prolongation : {prolongee}");
+    b.jouer(
+        "personnels_absences_ecourter",
+        "POST /personnels/absences/{id}/ecourter",
+        &format!("/personnels/absences/{absence_id}/ecourter"),
+        Some(&prof),
+        Some(json!({"fin": "2027-09-22"})),
+    )
+    .await;
+    b.jouer(
+        "personnels_absences_moi",
+        "GET /personnels/absences/moi",
+        "/personnels/absences/moi",
+        Some(&prof),
+        None,
+    )
+    .await;
+    // La direction lit qui est absent (aucune nature, R-AP3), la file du valideur, valide, puis refuse une seconde absence.
+    let direction = cast.direction.token.clone();
+    let equipe = b
+        .jouer(
+            "personnels_absences_organisation",
+            "GET /personnels/absences/organisation",
+            "/personnels/absences/organisation?du=2027-09-20&au=2027-09-22",
+            Some(&direction),
+            None,
+        )
+        .await;
+    assert!(
+        equipe.as_array().is_some_and(|l| !l.is_empty()),
+        "organisation vide : {equipe}"
+    );
+    for ligne in equipe.as_array().into_iter().flatten() {
+        for champ in ["nature_code", "nature_libelle", "traitement", "texte_libre", "etat"] {
+            assert!(ligne.get(champ).is_none(), "{champ} exposé à l'organisation : {ligne}");
+        }
+    }
+    let a_valider = b
+        .jouer(
+            "personnels_absences_a_valider",
+            "GET /personnels/absences/a-valider",
+            "/personnels/absences/a-valider",
+            Some(&direction),
+            None,
+        )
+        .await;
+    assert!(
+        a_valider.as_array().is_some_and(|l| l.iter().any(|a| a["id"] == absence_id.as_str())),
+        "absence absente de la file : {a_valider}"
+    );
+    let validee = b
+        .jouer(
+            "personnels_absences_valider",
+            "POST /personnels/absences/{id}/valider",
+            &format!("/personnels/absences/{absence_id}/valider"),
+            Some(&direction),
+            Some(json!({})),
+        )
+        .await;
+    assert_eq!(validee["etat"], "validee", "validation : {validee}");
+    let cle_seconde = Uuid::new_v4().to_string();
+    let r_seconde = envoyer(
+        &b.app,
+        "POST",
+        "/personnels/absences",
+        Some(&prof),
+        &[APPLI, ("idempotency-key", cle_seconde.as_str())],
+        Some(&json!({"nature_code": nature, "debut": "2027-10-04", "fin": "2027-10-04"})),
+    )
+    .await;
+    assert_eq!(r_seconde.statut, StatusCode::CREATED, "seconde absence : {}", r_seconde.texte);
+    let seconde = r_seconde.json();
+    let seconde_id = seconde["absences"][0]["id"]
+        .as_str()
+        .unwrap_or_else(|| panic!("seconde absence non créée : {seconde}"))
+        .to_string();
+    let refusee = b
+        .jouer(
+            "personnels_absences_refuser",
+            "POST /personnels/absences/{id}/refuser",
+            &format!("/personnels/absences/{seconde_id}/refuser"),
+            Some(&direction),
+            Some(json!({"note": "Dossier incomplet (banc mobile)"})),
+        )
+        .await;
+    assert_eq!(refusee["etat"], "refusee", "refus : {refusee}");
+    b.jouer(
+        "personnels_absences_confirmer",
+        "POST /personnels/absences/{id}/confirmer",
+        &format!("/personnels/absences/{absence_id}/confirmer"),
+        Some(&prof),
+        Some(json!({})),
+    )
+    .await;
+    let annulee = b
+        .jouer(
+            "personnels_absences_annuler",
+            "POST /personnels/absences/{id}/annuler",
+            &format!("/personnels/absences/{absence_id}/annuler"),
+            Some(&prof),
+            Some(json!({})),
+        )
+        .await;
+    assert_eq!(annulee["etat"], "annulee", "annulation : {annulee}");
+
+    // Annuaire interne (la direction cherche un collègue) et « Mon service » (l'enseignant relit ses heures).
+    let annuaire = b
+        .jouer(
+            "personnels_annuaire",
+            "GET /personnels/annuaire",
+            "/personnels/annuaire?q=&limite=50",
+            Some(&direction),
+            None,
+        )
+        .await;
+    assert!(annuaire.is_array(), "annuaire : {annuaire}");
+    b.jouer(
+        "personnels_mes_services",
+        "GET /personnels/moi/services",
+        "/personnels/moi/services",
+        Some(&prof),
+        None,
+    )
+    .await;
+
+    // Noter un fait depuis la fiche d'appel : catégories de l'établissement, puis une observation sur Harry.
+    let categories = b
+        .jouer(
+            "discipline_categories",
+            "GET /discipline/categories",
+            "/discipline/categories",
+            Some(&prof),
+            None,
+        )
+        .await;
+    let categorie = categories
+        .as_array()
+        .and_then(|l| l.iter().find(|c| c["actif"] == true))
+        .map(|c| c["id"].clone());
+    let observations = b
+        .jouer(
+            "discipline_observations",
+            "POST /discipline/observations",
+            "/discipline/observations",
+            Some(&prof),
+            Some(json!({
+                "eleves": [lea],
+                "sens": "positive",
+                "categorie_id": categorie,
+                "texte": "A aidé un camarade en difficulté (banc MB2)",
+                "visible_famille": true
+            })),
+        )
+        .await;
+    assert!(
+        observations.as_array().is_some_and(|l| l.len() == 1),
+        "observation : {observations}"
+    );
+
     // Annonces : la direction en publie une pour tous et une pour les familles de la classe de Harry (sinon les
     // fixtures n'auraient que des listes vides, que tout modèle décode).
     for corps in [

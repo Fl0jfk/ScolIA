@@ -2,7 +2,7 @@ import Foundation
 
 /// Écrans de l'appli quotidienne (D-003), dans l'ordre d'affichage par défaut.
 public enum Module: String, CaseIterable, Identifiable, Sendable {
-    case accueil, appel, vieScolaire, absences, notes, saisieNotes, agenda, edt, messagerie, signaler, aesh, mesAmenagements, profil
+    case accueil, appel, vieScolaire, absences, notes, saisieNotes, agenda, edt, messagerie, signaler, aesh, mesAmenagements, mesAbsences, absencesEquipe, annuaire, monService, profil
     public var id: String { rawValue }
     public var titre: String {
         switch self {
@@ -15,6 +15,10 @@ public enum Module: String, CaseIterable, Identifiable, Sendable {
         case .agenda: return "Cahier de textes"
         case .edt: return "Emploi du temps"
         case .messagerie: return "Messages"
+        case .mesAbsences: return "Mes absences"
+        case .absencesEquipe: return "Absences de l'équipe"
+        case .annuaire: return "Annuaire"
+        case .monService: return "Mon service"
         case .signaler: return "Signaler un incident"
         case .aesh: return "Mes élèves"
         case .mesAmenagements: return "Mes aménagements"
@@ -33,6 +37,10 @@ public enum Module: String, CaseIterable, Identifiable, Sendable {
         case .agenda: return "book"
         case .edt: return "calendar"
         case .messagerie: return "envelope"
+        case .mesAbsences: return "calendar.badge.clock"
+        case .absencesEquipe: return "person.2.badge.gearshape"
+        case .annuaire: return "person.text.rectangle"
+        case .monService: return "clock"
         case .signaler: return "lock.shield"
         case .aesh: return "person.2"
         case .mesAmenagements: return "checkmark.shield"
@@ -52,16 +60,19 @@ public struct Espace: Equatable, Sendable {
     public let enrolementRequis: Bool
     /// Le personnel a une portée « mes classes / mes groupes » (cours, appel, cahier de textes).
     public let enseigne: Bool
+    /// Droit `discipline.observer` : « Noter un fait » depuis la fiche d'appel (affichage seulement, le serveur juge).
+    public let observe: Bool
     /// Onglets visibles (TabView : 4 + « Plus » géré par iOS au-delà de 5).
     public var onglets: [Module] { Array(modules.prefix(4)) }
     public var autres: [Module] { Array(modules.dropFirst(4)) }
     public func contient(_ m: Module) -> Bool { modules.contains(m) }
 
-    public init(profil: Profil, modules: [Module], enrolementRequis: Bool, enseigne: Bool = false) {
+    public init(profil: Profil, modules: [Module], enrolementRequis: Bool, enseigne: Bool = false, observe: Bool = false) {
         self.profil = profil
         self.modules = modules
         self.enrolementRequis = enrolementRequis
         self.enseigne = enseigne
+        self.observe = observe
     }
 }
 
@@ -82,6 +93,7 @@ public enum Capacites {
         if me.portee == "enrolement" { return Espace(profil: profil, modules: [.profil], enrolementRequis: true) }
         var m: [Module] = [.accueil]
         var enseigne = false
+        var observe = false
         switch profil {
         case .eleve: m += [.edt, .agenda, .notes, .messagerie, .mesAmenagements]
         case .famille: m += [.absences, .notes, .agenda, .messagerie, .edt, .mesAmenagements]
@@ -90,6 +102,7 @@ public enum Capacites {
                 droits.contains { $0.action == action && portee($0.portee) }
             }
             enseigne = droits.contains { portéesEnseignant.contains($0.portee) }
+            observe = a("discipline.observer")
             // Appel : cours du professeur (mes classes / groupes) ou déclaration d'absences ;
             // la liste de ses créneaux reste filtrée côté serveur.
             if (a("absences.lire") && enseigne) || a("absences.declarer") { m.append(.appel) }
@@ -102,6 +115,17 @@ public enum Capacites {
             if a("notes.saisir") { m.append(.saisieNotes) }
             if enseigne { m.append(.agenda) }
             m += [.messagerie, .edt]
+            // Absences du personnel (socle 15) : tout agent déclare la sienne, sans droit particulier ; le serveur
+            // refuse (403) qui n'a pas d'engagement en cours.
+            m.append(.mesAbsences)
+            // Annuaire interne (P12) : droit `personnels.annuaire` ; mes services : l'enseignant voit ses heures.
+            if a("personnels.annuaire") { m.append(.annuaire) }
+            if enseigne { m.append(.monService) }
+            // Qui est absent aujourd'hui (organisation de la journée) et file du valideur : droits du socle 15 ;
+            // le serveur filtre (confidentialité renforcée) et refuse (403) le reste.
+            if a("personnels.absences.valider") || a("personnels.absences.lire_organisation") || a("personnels.absences.lire_nature") {
+                m.append(.absencesEquipe)
+            }
             // Registre des violations (socle 27) : tout personnel déclare en trente secondes ; le registre reste
             // sur le web. Élèves et familles passent par le guichet des droits.
             if a("violations.declarer") { m.append(.signaler) }
@@ -109,9 +133,9 @@ public enum Capacites {
             // « Mes élèves » est proposé au personnel qui n'a ni appel, ni vie scolaire, ni saisie de notes.
             if !m.contains(.appel) && !m.contains(.vieScolaire) && !a("notes.saisir") { m.append(.aesh) }
         }
-        let ordre: [Module] = [.accueil, .appel, .vieScolaire, .absences, .messagerie, .notes, .edt, .agenda, .saisieNotes, .signaler]
+        let ordre: [Module] = [.accueil, .appel, .vieScolaire, .absences, .messagerie, .notes, .edt, .agenda, .saisieNotes, .absencesEquipe, .signaler, .aesh, .mesAbsences, .annuaire, .monService]
         let tries = m.sorted { (ordre.firstIndex(of: $0) ?? 99) < (ordre.firstIndex(of: $1) ?? 99) }
-        return Espace(profil: profil, modules: tries + [.profil], enrolementRequis: false, enseigne: enseigne)
+        return Espace(profil: profil, modules: tries + [.profil], enrolementRequis: false, enseigne: enseigne, observe: observe)
     }
 
     /// Élève (compte lié à un élève) ou parent ; tout autre compte est du personnel.
