@@ -346,6 +346,7 @@ pub const REGISTRE: &[ClasseTable] = &[
     // Socle 27, G1 : règles de conservation décidées par l'établissement ; le catalogue est dans le code.
     // Socle 27, G6a : gels, échéances, conservation intermédiaire, registre des exécutions (identifiants d'objets seulement).
     t("cons_echeance", "conformite", Portee::Etablissement).perso(),
+    t("cons_effacement", "conformite", Portee::Etablissement).perso(),
     t("cons_execution", "conformite", Portee::Etablissement),
     t("cons_gel", "conformite", Portee::Etablissement).perso(),
     t("cons_gel_journal", "conformite", Portee::Etablissement).perso(),

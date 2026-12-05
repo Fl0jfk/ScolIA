@@ -73,3 +73,4 @@ qu'elles ne sont pas classées (c'est voulu, E12). Une ligne par table à ajoute
 ## Socle 27 (RGPD, conservation) — palier G6a (2026-12-05)
 - **Nouvelles tables (domaine `conformite`, migration 2548)** : `cons_gel`, `cons_gel_journal` (ajout seul), `cons_echeance`, `cons_intermediaire`, `cons_execution`. Elles ne portent que des types et identifiants d'objets racines, jamais de contenu (E14). Catégorie de conservation : `rgpd.gouvernance` (repli du domaine).
 - **G6b (migration 2549)** : `cons_sortie` (identifiant de l'élève et dates des étapes de sortie ; aucune donnée d'identité).
+- **G6c (migration 2555)** : `cons_effacement` (registre des effacements accordés : identifiants et états, jamais le contenu effacé ; preuve immuable).

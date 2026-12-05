@@ -897,6 +897,9 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // Socle 27, palier G6b (2549) : sortie d'un élève (étapes datées, idempotentes), en fin de tableau (règle 38).
     // Aucune fonction SQL ; `MIGRATION_TAG` inchangé (sous 3808).
     m!("2549_rgpd_g6b_sortie_eleve"),
+    // Socle 27, palier G6c (2555) : registre des effacements accordés (preuve, rejeu R-RG22), en fin de tableau
+    // (règle 38) ; sa fonction porte `SET search_path = pg_catalog, public, pg_temp`. `MIGRATION_TAG` inchangé.
+    m!("2555_rgpd_g6c_effacements"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
