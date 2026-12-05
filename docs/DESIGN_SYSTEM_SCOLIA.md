@@ -1,0 +1,72 @@
+# Design system ScolIA « Académie »
+
+Statut : **squelette**. Les valeurs marquées *(à confirmer maquette)* seront fixées dès que le canevas de référence est lu. Ce document remplace la direction « Apple » décrite dans l'en-tête de `ent-rust/web/crates/ent-web-ui/style/ui.css` ; `DESIGN_SYSTEM.md` reste le document de méthode (composants, états, accessibilité).
+
+Fichier de styles partagé : `ent-rust/web/crates/ent-web-ui/style/ui.css`. Toute valeur visuelle passe par un jeton (`--c-*`, `--rayon-*`, `--font-*`) ; aucun composant ne code une couleur en dur.
+
+## 1. Couleurs
+
+| Rôle | Nom | Valeur |
+|---|---|---|
+| Fond | Marbre | *(à confirmer maquette)* |
+| Encre, texte et surfaces sombres | Basalte | *(à confirmer maquette)* |
+| Accent principal (actions, liens, focus) | Lapis | *(à confirmer maquette)* |
+| Filets d'ornement, détails de marque | Or | *(à confirmer maquette)* |
+| Tout ce qui vient de l'IA | Bronze | *(à confirmer maquette)* |
+| Présent | Pigment d'époque | *(à confirmer maquette)* |
+| Absent | Pigment d'époque | *(à confirmer maquette)* |
+| Retard | Pigment d'époque | *(à confirmer maquette)* |
+| Justifié | Pigment d'époque | *(à confirmer maquette)* |
+
+Règles : un seul accent (lapis) ; l'or n'est jamais un fond de texte ; le bronze est réservé à l'IA et signale son origine ; contraste texte ≥ 4,5:1 (AA) vérifié pour chaque paire ; un état (présent, absent, retard, justifié) n'est jamais porté par la couleur seule, toujours avec un libellé ou une forme.
+
+## 2. Polices
+
+| Usage | Police | Licence |
+|---|---|---|
+| Titres | Cormorant Garamond (provisoire, en attendant la vérification de la licence de Michelangelus) | OFL |
+| Capitales d'inscription, étiquettes | Cinzel | OFL |
+| Interface, tableaux, champs | Inter | OFL |
+| Textes longs | Source Serif 4 | OFL |
+
+Toutes les polices sont **auto-hébergées** (fichiers `woff2` servis par notre serveur, `font-display: swap`, sous-ensemble latin), aucun appel à Google Fonts. Chaque fichier garde sa licence à côté.
+
+## 3. Formes et surfaces
+
+- Coins : **4 px** partout (`--rayon: 4px`). Seules exceptions : pastilles rondes et avatars.
+- **Filets fins** (1 px) à la place des ombres : séparation par `border`, jamais par `box-shadow` décoratif. Le seul `box-shadow` toléré est l'anneau de focus.
+- Espacements : base 4 px, inchangée.
+
+## 4. La règle « ScolIA »
+
+*(Formulation exacte à reprendre de la maquette.)* Le nom du produit s'écrit toujours « ScolIA », avec « IA » mis en évidence (bronze, voir §1). Ne jamais écrire « Scolia » ni « SCOLIA » dans l'interface.
+
+## 5. Interactions
+
+- **« La pierre se polit »** : au survol, la surface s'éclaircit légèrement et un filet or apparaît, sans déplacement ni ombre. Transition courte (≤ 180 ms, `opacity` et couleur), neutralisée si `prefers-reduced-motion`.
+- Appui : retour immédiat, sans animation sur les gestes répétés.
+- Focus visible : anneau lapis, jamais supprimé.
+
+## 6. Coche signature
+
+Une coche à trait fin, tracée à la main, utilisée pour présent, validé, coché. Fournie en SVG (`assets/marque/coche.svg`) et comme masque CSS pour les cases et interrupteurs. *(Tracé à reprendre de la maquette.)*
+
+## 7. Images de marque
+
+Le S, le logo complet, la veine d'or, la coche et la grue : fichiers SVG dans le projet, `currentColor` quand c'est possible.
+
+## 8. Plan de mise en œuvre
+
+1. Couleurs et mesures (`ui.css`)
+2. Polices auto-hébergées
+3. Images de marque
+4. Composants (boutons, champs, coche, losanges, interrupteurs, onglets, menus, modales, notifications, chargements, pages d'erreur)
+5. Écrans : Connexion, Accueil, Appel
+6. Applications natives (SwiftUI, Kotlin)
+
+Chaque étape : capture de l'application comparée à la maquette avant de passer à la suivante.
+
+## 9. Points ouverts
+
+- Licence de Michelangelus : à vérifier (lien attendu). Cormorant Garamond reste en place.
+- Citations antiques : la phrase sur Thésée et Ariane est une création ; un recueil de 15 à 20 citations à source vérifiée est requis avant la mise en production.
