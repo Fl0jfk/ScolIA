@@ -27,6 +27,7 @@ pub const REPARTITION_PERSONNEL: &str = "/web/personnels/repartition";
 pub const REVUE_ACCES_PERSONNEL: &str = "/web/personnels/revue-acces";
 /// Activités périscolaires et transports (socle 43, lots P0 et T0).
 pub const PERISCOLAIRE: &str = "/web/periscolaire";
+pub const ACTIVITES_ENFANT: &str = "/web/activites-enfant";
 pub const TRANSPORTS: &str = "/web/transports";
 /// Inclusion (socle 35) : accueil du module, selon `GET /inclusion/mes-acces` (entrée proposée à qui a une capacité).
 pub const INCLUSION: &str = "/web/inclusion";
@@ -454,6 +455,7 @@ pub fn entrees_avec_moteur(droits: Droits, moteur: &DroitsMoteur) -> Vec<EntreeN
     }
     if droits.portail_famille {
         v.push(entree("Santé", SANTE_ENFANT, NomIcone::Personne));
+        v.push(entree("Activités", ACTIVITES_ENFANT, NomIcone::Agenda));
     }
     // Socle 42 : la liste minimale des sorties est ouverte au personnel (`voyages.annuaire`) ; les
     // familles et les élèves voient les sorties où l'enfant est inscrit.
@@ -627,6 +629,7 @@ mod tests {
                 RENDEZ_VOUS,
                 FORMULAIRES,
                 SANTE_ENFANT,
+                ACTIVITES_ENFANT,
                 VOYAGES,
                 MESSAGES,
                 REINSCRIPTION,
@@ -984,6 +987,7 @@ mod tests {
                 RENDEZ_VOUS,
                 FORMULAIRES,
                 SANTE_ENFANT,
+                ACTIVITES_ENFANT,
                 VOYAGES,
                 MESSAGES,
                 REINSCRIPTION,
