@@ -363,6 +363,8 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("cons_requisition_remise", "conformite", Portee::Etablissement).perso(),
     t("cons_sortie", "conformite", Portee::Etablissement).perso(),
     t("cons_visa", "conformite", Portee::Etablissement).perso(),
+    t("eleve_compte_suspendu", "conformite", Portee::Etablissement).perso(),
+    t("eleve_diffusion_coupee", "conformite", Portee::Etablissement).perso(),
     t("ent_absence", "assiduite", Portee::Etablissement).perso().export(),
     t("ent_absence_declaration", "assiduite", Portee::Etablissement).perso().sante().fichiers(Fichiers::Reference).export(),
     t("ent_absence_motif", "assiduite", Portee::ReferentielGlobal).exc(Exception::SansHorodatage, "référentiel statique (code, libellé), jamais modifié par un établissement"),

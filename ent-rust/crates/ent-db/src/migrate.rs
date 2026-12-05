@@ -910,6 +910,9 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // Socle 27, lot G10 (2553, partie établissement) : réquisitions d'autorité et fin de contrat (gardes en base). En fin de
     // tableau (règle 38) ; `search_path` posé. `MIGRATION_TAG` inchangé.
     m!("2553_rgpd_g10_requisitions_fin_contrat"),
+    // Socle 27, lot G11 (2554) : suspension réversible du compte élève et coupure des diffusions (ports de sortie). En fin de
+    // tableau (règle 38). `MIGRATION_TAG` inchangé.
+    m!("2554_rgpd_g11_suspension_compte_diffusions"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
