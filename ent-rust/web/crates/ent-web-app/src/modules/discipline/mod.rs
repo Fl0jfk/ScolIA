@@ -15,6 +15,8 @@
 pub mod fiche;
 pub mod modele;
 pub mod modele_d2;
+pub mod modele_d3;
+pub mod procedures;
 pub mod punitions;
 pub mod retenues;
 
@@ -43,6 +45,7 @@ use modele::{
 };
 
 pub use fiche::PageIncident;
+pub use procedures::{PageProcedure, PageProcedures};
 pub use punitions::{PageASuivre, PageDonnerPunition, PageMesPunitions};
 pub use retenues::{PagePlanningRetenues, PageSeanceRetenue};
 

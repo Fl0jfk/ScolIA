@@ -912,6 +912,13 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("742_sortie_appel_etape"),
     // Socle 44 (matériel), lot M1 (743 : inventaire, prêts, demandes d'intervention ; **fin de tableau**, règle 38). `MIGRATION_TAG` inchangé.
     m!("743_materiel_m1"),
+    // Socle 22, lot C3a (2446 : synthèses de période et leur historique ; **fin de tableau**, règle 38 ; 2445 réservé à la suite de C2).
+    m!("2446_competences_c3_syntheses"),
+    // Socle 40 (restauration), lot R1 (plage 2800–2819) : services (horaires, jours d'ouverture), points de service,
+    // formules (2803) ; non-repas idempotents à cause codée et vue unique des non-repas (2804). **Fin de tableau**,
+    // règle 38. Leurs fonctions portent leur `search_path`. Numéros sous 6434 : `MIGRATION_TAG` inchangé.
+    m!("2803_resto_r1_services_formules"),
+    m!("2804_resto_r1_non_repas"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
