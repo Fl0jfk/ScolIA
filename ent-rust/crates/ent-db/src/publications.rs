@@ -9,13 +9,13 @@
 //!   lignes, plus, pour un responsable, le contrôle que le lien est encore **communicant** (PD-03).
 //! * Notification : e-mail et push **neutres** (aucun texte, D27), le contenu reste dans l'ENT ; mise en file dans la
 //!   transaction de la publication, aucun appel fournisseur dans la requête.
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use chrono::{DateTime, NaiveDate, Utc};
 use domain_eleve::publication::{
-    empreinte_diffusion, empreinte_version, lint_minimisation, plan_contenu, plan_creer_publication, valider_criteres, CreerPublication,
-    CritereAudience, PublicVise, PublicationRefus, SensCritere, StatutPublication, TypeCritere,
-    MOTIF_MAX,
+    empreinte_diffusion, empreinte_version, lint_minimisation, plan_contenu,
+    plan_creer_publication, valider_criteres, CreerPublication, CritereAudience, PublicVise,
+    PublicationRefus, SensCritere, StatutPublication, TypeCritere, MOTIF_MAX,
 };
 use domain_eleve::DomainError;
 use ent_auth::Action;
@@ -65,6 +65,8 @@ pub struct PublicationVue {
     pub soumise_le: Option<DateTime<Utc>>,
     pub programmee_le: Option<DateTime<Utc>>,
     pub epinglee_jusqu_au: Option<NaiveDate>,
+    pub prise_connaissance_requise: bool,
+    pub prise_connaissance_echeance: Option<NaiveDate>,
     pub validee_par_user_id: Option<Uuid>,
     /// Commentaire du valideur quand la publication a été renvoyée.
     pub renvoi_commentaire: Option<String>,
@@ -145,6 +147,10 @@ pub struct PublicationFil {
     pub lue: bool,
     /// Corrigée après sa publication : `version` > 1 (l'historique se lit côté auteur).
     pub version: i32,
+    /// L'auteur demande une prise de connaissance explicite (geste daté, distinct de la lecture).
+    pub prise_connaissance_requise: bool,
+    pub prise_connaissance_echeance: Option<NaiveDate>,
+    pub pris_connaissance: bool,
     /// Épinglée : affichée en tête du fil jusqu'à sa date de fin.
     pub epinglee: bool,
 }
@@ -173,6 +179,8 @@ struct LignePub {
     soumise_le: Option<DateTime<Utc>>,
     programmee_le: Option<DateTime<Utc>>,
     epinglee_jusqu_au: Option<NaiveDate>,
+    prise_connaissance_requise: bool,
+    prise_connaissance_echeance: Option<NaiveDate>,
     validee_par_user_id: Option<Uuid>,
     renvoi_commentaire: Option<String>,
     version_courante: i32,
@@ -184,7 +192,7 @@ struct LignePub {
 }
 
 const SELECT_PUB: &str = "SELECT p.id, p.nature, p.statut, r.code AS rubrique, v.titre, v.chapeau, v.corps,
-        p.public_vise, p.importance, p.justification_importance, p.affiche_jusqu_au, p.soumise_le, p.programmee_le, p.epinglee_jusqu_au, p.validee_par_user_id, p.renvoi_commentaire, p.version_courante, p.auteur_user_id,
+        p.public_vise, p.importance, p.justification_importance, p.affiche_jusqu_au, p.soumise_le, p.programmee_le, p.epinglee_jusqu_au, p.prise_connaissance_requise, p.prise_connaissance_echeance, p.validee_par_user_id, p.renvoi_commentaire, p.version_courante, p.auteur_user_id,
         p.cree_le, p.publiee_le,
         (SELECT count(*) FROM ent_pub_destinataire d WHERE d.etablissement_id = p.etablissement_id
             AND d.publication_id = p.id AND d.retire_le IS NULL) AS nb_destinataires,
@@ -207,6 +215,9 @@ struct LigneFil {
     eleve_id: Option<Uuid>,
     lue: bool,
     version: i32,
+    prise_connaissance_requise: bool,
+    prise_connaissance_echeance: Option<NaiveDate>,
+    pris_connaissance: bool,
     epinglee: bool,
 }
 
@@ -231,6 +242,8 @@ fn vue_de(l: LignePub, criteres: Vec<CritereAudience>) -> PublicationVue {
         soumise_le: l.soumise_le,
         programmee_le: l.programmee_le,
         epinglee_jusqu_au: l.epinglee_jusqu_au,
+        prise_connaissance_requise: l.prise_connaissance_requise,
+        prise_connaissance_echeance: l.prise_connaissance_echeance,
         validee_par_user_id: l.validee_par_user_id,
         renvoi_commentaire: l.renvoi_commentaire,
         version: l.version_courante,
@@ -248,7 +261,14 @@ async fn criteres_de(
     etab: Uuid,
     publication: Uuid,
 ) -> Result<Vec<CritereAudience>, EntDbError> {
-    let rows: Vec<(String, String, Option<Uuid>, Option<Uuid>, Option<Uuid>, Option<Uuid>)> = sqlx::query_as(
+    let rows: Vec<(
+        String,
+        String,
+        Option<Uuid>,
+        Option<Uuid>,
+        Option<Uuid>,
+        Option<Uuid>,
+    )> = sqlx::query_as(
         "SELECT sens, type, niveau_id, classe_id, groupe_id, eleve_id FROM ent_pub_audience_critere
           WHERE etablissement_id = $1 AND publication_id = $2 ORDER BY type, cree_le, id",
     )
@@ -274,11 +294,13 @@ async fn ecrire_criteres(
     publication: Uuid,
     criteres: &[CritereAudience],
 ) -> Result<(), EntDbError> {
-    sqlx::query("DELETE FROM ent_pub_audience_critere WHERE etablissement_id = $1 AND publication_id = $2")
-        .bind(etab)
-        .bind(publication)
-        .execute(&mut *conn)
-        .await?;
+    sqlx::query(
+        "DELETE FROM ent_pub_audience_critere WHERE etablissement_id = $1 AND publication_id = $2",
+    )
+    .bind(etab)
+    .bind(publication)
+    .execute(&mut *conn)
+    .await?;
     for c in criteres {
         let (niveau, classe, groupe, eleve) = match c.type_ {
             TypeCritere::Niveau => (c.cible_id, None, None, None),
@@ -332,14 +354,17 @@ async fn verifier_criteres(
             TypeCritere::Groupe => "ent_groupe",
             TypeCritere::Eleve => "ent_eleve",
         };
-        let (n,): (i64,) =
-            sqlx::query_as(&format!("SELECT count(*) FROM {table} WHERE etablissement_id = $1 AND id = $2"))
-                .bind(etab)
-                .bind(c.cible_id)
-                .fetch_one(&mut *conn)
-                .await?;
+        let (n,): (i64,) = sqlx::query_as(&format!(
+            "SELECT count(*) FROM {table} WHERE etablissement_id = $1 AND id = $2"
+        ))
+        .bind(etab)
+        .bind(c.cible_id)
+        .fetch_one(&mut *conn)
+        .await?;
         if n == 0 {
-            return Err(EntDbError::SaisieInvalide("cible inconnue dans cet établissement"));
+            return Err(EntDbError::SaisieInvalide(
+                "cible inconnue dans cet établissement",
+            ));
         }
     }
     Ok(())
@@ -389,7 +414,10 @@ async fn resoudre_audience_pub(
     public: PublicVise,
     limite: &Option<HashSet<Uuid>>,
 ) -> Result<Audience, EntDbError> {
-    let (jour,): (NaiveDate,) = sqlx::query_as("SELECT ent_aujourdhui_etab($1)").bind(etab).fetch_one(&mut *conn).await?;
+    let (jour,): (NaiveDate,) = sqlx::query_as("SELECT ent_aujourdhui_etab($1)")
+        .bind(etab)
+        .fetch_one(&mut *conn)
+        .await?;
     let inclus = eleves_des_criteres(conn, etab, criteres, SensCritere::Inclure, jour).await?;
     let exclus = eleves_des_criteres(conn, etab, criteres, SensCritere::Exclure, jour).await?;
     let eleves: Vec<Uuid> = inclus.difference(&exclus).copied().collect();
@@ -425,8 +453,11 @@ async fn resoudre_audience_pub(
         } else {
             crate::documents_coffre::majeurs_parmi(conn, etab, &eleves, jour).await?
         };
-        let cibles: Vec<Uuid> =
-            if public.touche_eleves() { eleves.clone() } else { majeurs.into_iter().collect() };
+        let cibles: Vec<Uuid> = if public.touche_eleves() {
+            eleves.clone()
+        } else {
+            majeurs.into_iter().collect()
+        };
         if !cibles.is_empty() {
             let rows: Vec<(Uuid, Uuid)> = sqlx::query_as(
                 "SELECT user_id, eleve_id FROM ent_eleve_compte WHERE etablissement_id = $1 AND eleve_id = ANY($2)",
@@ -442,7 +473,10 @@ async fn resoudre_audience_pub(
             }
         }
     }
-    let sans = eleves.iter().filter(|e| !avec_destinataire.contains(e)).count();
+    let sans = eleves
+        .iter()
+        .filter(|e| !avec_destinataire.contains(e))
+        .count();
     Ok(Audience {
         eleves,
         destinataires: destinataires.into_iter().collect(),
@@ -452,7 +486,10 @@ async fn resoudre_audience_pub(
 }
 
 async fn annee_courante(conn: &mut sqlx::PgConnection, etab: Uuid) -> Result<Uuid, EntDbError> {
-    let (jour,): (NaiveDate,) = sqlx::query_as("SELECT ent_aujourdhui_etab($1)").bind(etab).fetch_one(&mut *conn).await?;
+    let (jour,): (NaiveDate,) = sqlx::query_as("SELECT ent_aujourdhui_etab($1)")
+        .bind(etab)
+        .fetch_one(&mut *conn)
+        .await?;
     let r: Option<(Uuid,)> = sqlx::query_as(
         "SELECT id FROM ent_annee_scolaire WHERE etablissement_id = $1
           ORDER BY (date_debut <= $2 AND date_fin >= $2) DESC, date_debut DESC LIMIT 1",
@@ -461,7 +498,9 @@ async fn annee_courante(conn: &mut sqlx::PgConnection, etab: Uuid) -> Result<Uui
     .bind(jour)
     .fetch_optional(&mut *conn)
     .await?;
-    r.map(|(i,)| i).ok_or(EntDbError::ConflitDossier("aucune année scolaire dans l'établissement"))
+    r.map(|(i,)| i).ok_or(EntDbError::ConflitDossier(
+        "aucune année scolaire dans l'établissement",
+    ))
 }
 
 async fn journal_pub(
@@ -511,9 +550,13 @@ async fn charger(
           WHERE p.etablissement_id = $1 AND p.id = $2{}",
         if verrou { " FOR UPDATE OF p" } else { "" }
     );
-    let r: Option<(String, i32, String, String, Uuid, Option<String>)> =
-        sqlx::query_as(&sql).bind(etab).bind(id).fetch_optional(&mut *conn).await?;
-    let (public, version, empreinte, statut, auteur, validee_empreinte) = r.ok_or_else(introuvable)?;
+    let r: Option<(String, i32, String, String, Uuid, Option<String>)> = sqlx::query_as(&sql)
+        .bind(etab)
+        .bind(id)
+        .fetch_optional(&mut *conn)
+        .await?;
+    let (public, version, empreinte, statut, auteur, validee_empreinte) =
+        r.ok_or_else(introuvable)?;
     Ok(Brouillon {
         public: PublicVise::parse(&public).ok_or(EntDbError::ConflitDossier("public inconnu"))?,
         version,
@@ -535,8 +578,8 @@ async fn diffuser(
     a: &Audience,
 ) -> Result<(), EntDbError> {
     let nb_users: BTreeSet<Uuid> = a.destinataires.iter().map(|(u, _)| *u).collect();
-        for (u, e) in &a.destinataires {
-            sqlx::query(
+    for (u, e) in &a.destinataires {
+        sqlx::query(
                 "INSERT INTO ent_pub_destinataire (id, etablissement_id, publication_id, user_id, eleve_id)
                  VALUES ($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING",
             )
@@ -547,8 +590,8 @@ async fn diffuser(
             .bind(e)
             .execute(&mut **tx)
             .await?;
-        }
-        sqlx::query(
+    }
+    sqlx::query(
             "UPDATE ent_pub_publication SET statut = 'publiee', publiee_le = now(), publiee_par_user_id = $3, modifie_le = now()
               WHERE etablissement_id = $1 AND id = $2",
         )
@@ -557,8 +600,8 @@ async fn diffuser(
         .bind(acteur)
         .execute(&mut **tx)
         .await?;
-        journal_pub(tx, etab, id, "publiee", acteur, None).await?;
-        let (titre,): (String,) = sqlx::query_as(
+    journal_pub(tx, etab, id, "publiee", acteur, None).await?;
+    let (titre,): (String,) = sqlx::query_as(
             "SELECT titre FROM ent_pub_version WHERE etablissement_id = $1 AND publication_id = $2 AND numero = $3",
         )
         .bind(etab)
@@ -566,45 +609,45 @@ async fn diffuser(
         .bind(version)
         .fetch_one(&mut **tx)
         .await?;
-        crate::accords_service::publier_evt(
+    crate::accords_service::publier_evt(
+        tx,
+        etab,
+        types_pub::PUBLICATION_PUBLIEE,
+        id,
+        None,
+        acteur,
+        serde_json::json!({ "publication_id": id, "destinataires": nb_users.len() }),
+    )
+    .await?;
+    let maintenant = Utc::now();
+    let mut vus: BTreeSet<Uuid> = BTreeSet::new();
+    for (u, e) in &a.destinataires {
+        if !vus.insert(*u) {
+            continue;
+        }
+        let compte_eleve = a.comptes_eleves.contains(u);
+        notifier_personne(
             tx,
-            etab,
-            types_pub::PUBLICATION_PUBLIEE,
+            EnvoiAPlanifier {
+                etablissement_id: etab,
+                user_id: *u,
+                kind: "annonce",
+                titre: &titre,
+                corps: "Information de l'établissement, à lire dans l'ENT.",
+                eleve_id: *e,
+                notification_id: None,
+                source_type: "systeme",
+                source_id: id,
+                cle_dedup: format!("pub:{id}"),
+                droit_requis: if compte_eleve { None } else { Some("lien") },
+                regroupable: false,
+                canaux_voulus: &["email", "push"],
+            },
             id,
-            None,
-            acteur,
-            serde_json::json!({ "publication_id": id, "destinataires": nb_users.len() }),
+            maintenant,
         )
         .await?;
-        let maintenant = Utc::now();
-        let mut vus: BTreeSet<Uuid> = BTreeSet::new();
-        for (u, e) in &a.destinataires {
-            if !vus.insert(*u) {
-                continue;
-            }
-            let compte_eleve = a.comptes_eleves.contains(u);
-            notifier_personne(
-                tx,
-                EnvoiAPlanifier {
-                    etablissement_id: etab,
-                    user_id: *u,
-                    kind: "annonce",
-                    titre: &titre,
-                    corps: "Information de l'établissement, à lire dans l'ENT.",
-                    eleve_id: *e,
-                    notification_id: None,
-                    source_type: "systeme",
-                    source_id: id,
-                    cle_dedup: format!("pub:{id}"),
-                    droit_requis: if compte_eleve { None } else { Some("lien") },
-                    regroupable: false,
-                    canaux_voulus: &["email", "push"],
-                },
-                id,
-                maintenant,
-            )
-            .await?;
-        }
+    }
     Ok(())
 }
 
@@ -621,7 +664,9 @@ fn exiger_confirmation(
     if a.destinataires.is_empty() {
         return Err(EntDbError::SaisieInvalide("aucun destinataire"));
     }
-    if b.statut == "brouillon" && domain_eleve::publication::validation_requise(criteres, nb_users.len()) {
+    if b.statut == "brouillon"
+        && domain_eleve::publication::validation_requise(criteres, nb_users.len())
+    {
         return Err(EntDbError::Refus(
             RefusMetier::Conflit,
             "cette publication se valide d'abord par une autre personne : soumettez-la",
@@ -658,8 +703,10 @@ async fn avertissements_de(
     .bind(version)
     .fetch_one(&mut *conn)
     .await?;
-    let mut out: Vec<String> =
-        lint_minimisation(&titre, chapeau.as_deref(), &corps).into_iter().map(String::from).collect();
+    let mut out: Vec<String> = lint_minimisation(&titre, chapeau.as_deref(), &corps)
+        .into_iter()
+        .map(String::from)
+        .collect();
     if !eleves.is_empty() {
         let tout = format!("{titre} {} {corps}", chapeau.unwrap_or_default()).to_lowercase();
         let noms: Vec<(String, String)> = sqlx::query_as(
@@ -683,11 +730,13 @@ async fn avertissements_de(
 impl PgEnt {
     async fn pub_vue(&self, etab: Uuid, id: Uuid) -> Result<PublicationVue, EntDbError> {
         let mut conn = TenantTx::begin(self.pool(), etab).await?;
-        let l: Option<LignePub> = sqlx::query_as(&format!("{SELECT_PUB} WHERE p.etablissement_id = $1 AND p.id = $2"))
-            .bind(etab)
-            .bind(id)
-            .fetch_optional(&mut *conn)
-            .await?;
+        let l: Option<LignePub> = sqlx::query_as(&format!(
+            "{SELECT_PUB} WHERE p.etablissement_id = $1 AND p.id = $2"
+        ))
+        .bind(etab)
+        .bind(id)
+        .fetch_optional(&mut *conn)
+        .await?;
         let l = l.ok_or_else(introuvable)?;
         let criteres = criteres_de(&mut conn, etab, id).await?;
         Ok(vue_de(l, criteres))
@@ -723,7 +772,11 @@ impl PgEnt {
         cmd: CreerPublication,
     ) -> Result<PublicationVue, EntDbError> {
         let limite = self.limite_publieur(etab, user, role).await?;
-        let cmd = CreerPublication { etablissement_id: etab, auteur_user_id: user, ..cmd };
+        let cmd = CreerPublication {
+            etablissement_id: etab,
+            auteur_user_id: user,
+            ..cmd
+        };
         let plan = plan_creer_publication(cmd).map_err(refus)?;
         let mut tx = TenantTx::begin(self.pool(), etab).await?;
         verifier_criteres(&mut tx, etab, &plan.criteres, &limite).await?;
@@ -737,7 +790,12 @@ impl PgEnt {
                 .bind(code)
                 .fetch_optional(&mut *tx)
                 .await?;
-                Some(r.ok_or(EntDbError::SaisieInvalide("rubrique inconnue ou désactivée"))?.0)
+                Some(
+                    r.ok_or(EntDbError::SaisieInvalide(
+                        "rubrique inconnue ou désactivée",
+                    ))?
+                    .0,
+                )
             }
         };
         let annee = annee_courante(&mut tx, etab).await?;
@@ -789,9 +847,13 @@ impl PgEnt {
         m: ModifierPublication,
     ) -> Result<PublicationVue, EntDbError> {
         let limite = self.limite_publieur(etab, user, role).await?;
-        let (titre, chapeau, corps) = plan_contenu(&m.titre, m.chapeau.as_deref(), &m.corps).map_err(refus)?;
-        domain_eleve::publication::valider_affichage(m.affiche_jusqu_au, domain_eleve::horloge::jour_paris())
-            .map_err(refus)?;
+        let (titre, chapeau, corps) =
+            plan_contenu(&m.titre, m.chapeau.as_deref(), &m.corps).map_err(refus)?;
+        domain_eleve::publication::valider_affichage(
+            m.affiche_jusqu_au,
+            domain_eleve::horloge::jour_paris(),
+        )
+        .map_err(refus)?;
         let empreinte = empreinte_version(&titre, chapeau.as_deref(), &corps);
         let mut tx = TenantTx::begin(self.pool(), etab).await?;
         let b = charger(&mut tx, etab, id, true).await?;
@@ -799,7 +861,9 @@ impl PgEnt {
             return Err(introuvable());
         }
         if b.statut != "brouillon" && b.statut != "renvoyee" {
-            return Err(EntDbError::ConflitDossier("seul un brouillon se modifie (une publication se retire)"));
+            return Err(EntDbError::ConflitDossier(
+                "seul un brouillon se modifie (une publication se retire)",
+            ));
         }
         if let Some(criteres) = &m.criteres {
             verifier_criteres(&mut tx, etab, criteres, &limite).await?;
@@ -903,11 +967,17 @@ impl PgEnt {
             return Err(introuvable());
         }
         if b.statut != "brouillon" && b.statut != "validee" {
-            return Err(EntDbError::ConflitDossier("seul un brouillon ou une publication validée a un aperçu"));
+            return Err(EntDbError::ConflitDossier(
+                "seul un brouillon ou une publication validée a un aperçu",
+            ));
         }
-        let (a, criteres) = self.calculer_audience_pub(etab, &limite, id, b.public, &mut tx).await?;
+        let (a, criteres) = self
+            .calculer_audience_pub(etab, &limite, id, b.public, &mut tx)
+            .await?;
         if a.destinataires.is_empty() {
-            return Err(EntDbError::SaisieInvalide("aucun destinataire : la publication n'atteindrait personne"));
+            return Err(EntDbError::SaisieInvalide(
+                "aucun destinataire : la publication n'atteindrait personne",
+            ));
         }
         let empreinte = empreinte_diffusion(&b.empreinte, &criteres, &a.destinataires);
         let avertissements = avertissements_de(&mut tx, etab, id, b.version, &a.eleves).await?;
@@ -917,8 +987,8 @@ impl PgEnt {
         tx.commit().await?;
         let nb_users: BTreeSet<Uuid> = a.destinataires.iter().map(|(u, _)| *u).collect();
         // Déjà validée : il ne reste qu'à publier.
-        let validation_requise =
-            b.statut == "brouillon" && domain_eleve::publication::validation_requise(&criteres, nb_users.len());
+        let validation_requise = b.statut == "brouillon"
+            && domain_eleve::publication::validation_requise(&criteres, nb_users.len());
         Ok(ApercuPublication {
             validation_requise,
             publication_id: id,
@@ -948,12 +1018,18 @@ impl PgEnt {
         match b.statut.as_str() {
             "brouillon" | "validee" => {}
             "publiee" => return Err(EntDbError::ConflitDossier("publication déjà publiée")),
-            _ => return Err(EntDbError::ConflitDossier("la publication n'est plus publiable")),
+            _ => {
+                return Err(EntDbError::ConflitDossier(
+                    "la publication n'est plus publiable",
+                ))
+            }
         }
         if !StatutPublication::Brouillon.peut_passer_a(StatutPublication::Publiee) {
             return Err(EntDbError::ConflitDossier("transition interdite"));
         }
-        let (a, criteres) = self.calculer_audience_pub(etab, &limite, id, b.public, &mut tx).await?;
+        let (a, criteres) = self
+            .calculer_audience_pub(etab, &limite, id, b.public, &mut tx)
+            .await?;
         exiger_confirmation(&b, &criteres, &a, &conf)?;
         diffuser(&mut tx, etab, id, user, b.version, &a).await?;
         tx.commit().await?;
@@ -973,7 +1049,9 @@ impl PgEnt {
         let limite = self.limite_publieur(etab, user, role).await?;
         let motif = domain_eleve::publication::assainir_texte(motif, false).map_err(refus)?;
         if motif.is_empty() || motif.chars().count() > MOTIF_MAX {
-            return Err(EntDbError::SaisieInvalide("motif du retrait : 1 à 300 caractères"));
+            return Err(EntDbError::SaisieInvalide(
+                "motif du retrait : 1 à 300 caractères",
+            ));
         }
         let mut tx = TenantTx::begin(self.pool(), etab).await?;
         let b = charger(&mut tx, etab, id, true).await?;
@@ -984,9 +1062,12 @@ impl PgEnt {
             return Err(introuvable());
         }
         let cible = StatutPublication::Retiree;
-        let actuel = StatutPublication::parse(&b.statut).ok_or(EntDbError::ConflitDossier("état inconnu"))?;
+        let actuel = StatutPublication::parse(&b.statut)
+            .ok_or(EntDbError::ConflitDossier("état inconnu"))?;
         if !actuel.peut_passer_a(cible) {
-            return Err(EntDbError::ConflitDossier("la publication est déjà retirée ou n'est plus retirable"));
+            return Err(EntDbError::ConflitDossier(
+                "la publication est déjà retirée ou n'est plus retirable",
+            ));
         }
         sqlx::query(
             "UPDATE ent_pub_publication
@@ -1049,6 +1130,8 @@ impl PgEnt {
             "SELECT p.id, p.nature, p.importance, v.titre, v.chapeau, v.corps, p.publiee_le, d.eleve_id,
                     (l.user_id IS NOT NULL AND COALESCE(l.version_numero, 0) >= p.version_fond) AS lue,
                     p.version_courante AS version,
+                    p.prise_connaissance_requise, p.prise_connaissance_echeance,
+                    (l.pris_connaissance_le IS NOT NULL AND COALESCE(l.version_numero, 0) >= p.version_fond) AS pris_connaissance,
                     COALESCE(p.epinglee_jusqu_au >= ent_aujourdhui_etab(p.etablissement_id), false) AS epinglee
                FROM ent_pub_destinataire d
                JOIN ent_pub_publication p ON p.etablissement_id = d.etablissement_id AND p.id = d.publication_id
@@ -1082,6 +1165,9 @@ impl PgEnt {
                 eleve_id: r.eleve_id,
                 lue: r.lue,
                 version: r.version,
+                prise_connaissance_requise: r.prise_connaissance_requise,
+                prise_connaissance_echeance: r.prise_connaissance_echeance,
+                pris_connaissance: r.pris_connaissance,
                 epinglee: r.epinglee,
             })
             .collect())
@@ -1137,8 +1223,10 @@ impl PgEnt {
         user: Uuid,
         role: &str,
     ) -> Result<Option<HashSet<Uuid>>, EntDbError> {
-        self.exiger_action_quelconque(etab, user, role, Action::AnnoncesPublier).await?;
-        self.eleves_autorises(etab, user, role, Action::AnnoncesPublier).await
+        self.exiger_action_quelconque(etab, user, role, Action::AnnoncesPublier)
+            .await?;
+        self.eleves_autorises(etab, user, role, Action::AnnoncesPublier)
+            .await
     }
 
     pub async fn pub_rubriques_for_actor(
@@ -1157,7 +1245,13 @@ impl PgEnt {
         .await?;
         Ok(rows
             .into_iter()
-            .map(|(id, code, libelle, ordre, actif)| RubriqueVue { id, code, libelle, ordre, actif })
+            .map(|(id, code, libelle, ordre, actif)| RubriqueVue {
+                id,
+                code,
+                libelle,
+                ordre,
+                actif,
+            })
             .collect())
     }
 
@@ -1177,22 +1271,32 @@ impl PgEnt {
         let code = code.trim().to_ascii_lowercase();
         let libelle = domain_eleve::publication::assainir_texte(libelle, false).map_err(refus)?;
         if libelle.is_empty() || libelle.chars().count() > 80 {
-            return Err(EntDbError::SaisieInvalide("libellé de rubrique : 1 à 80 caractères"));
+            return Err(EntDbError::SaisieInvalide(
+                "libellé de rubrique : 1 à 80 caractères",
+            ));
         }
         if code.len() < 2
             || code.len() > 40
             || !code.starts_with(|c: char| c.is_ascii_lowercase())
-            || !code.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+            || !code
+                .chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
         {
-            return Err(EntDbError::SaisieInvalide("code de rubrique : minuscules, chiffres et _ (2 à 40)"));
+            return Err(EntDbError::SaisieInvalide(
+                "code de rubrique : minuscules, chiffres et _ (2 à 40)",
+            ));
         }
         let mut tx = TenantTx::begin(self.pool(), etab).await?;
-        let (nb,): (i64,) = sqlx::query_as("SELECT count(*) FROM ent_pub_rubrique WHERE etablissement_id = $1")
-            .bind(etab)
-            .fetch_one(&mut *tx)
-            .await?;
+        let (nb,): (i64,) =
+            sqlx::query_as("SELECT count(*) FROM ent_pub_rubrique WHERE etablissement_id = $1")
+                .bind(etab)
+                .fetch_one(&mut *tx)
+                .await?;
         if nb >= 20 {
-            return Err(EntDbError::Refus(RefusMetier::Conflit, "liste de rubriques déjà longue (20 au plus)"));
+            return Err(EntDbError::Refus(
+                RefusMetier::Conflit,
+                "liste de rubriques déjà longue (20 au plus)",
+            ));
         }
         sqlx::query(
             "INSERT INTO ent_pub_rubrique (id, etablissement_id, code, libelle, ordre)
@@ -1213,7 +1317,13 @@ impl PgEnt {
         .fetch_one(&mut *tx)
         .await?;
         tx.commit().await?;
-        Ok(RubriqueVue { id, code, libelle, ordre, actif })
+        Ok(RubriqueVue {
+            id,
+            code,
+            libelle,
+            ordre,
+            actif,
+        })
     }
 }
 
@@ -1259,24 +1369,43 @@ impl PgEnt {
         if limite.as_ref().is_some_and(|p| !p.contains(&eleve)) {
             return Err(introuvable());
         }
-        let public = PublicVise::parse(&v.public_vise).ok_or(EntDbError::ConflitDossier("public inconnu"))?;
+        let public = PublicVise::parse(&v.public_vise)
+            .ok_or(EntDbError::ConflitDossier("public inconnu"))?;
         let mut tx = TenantTx::begin(self.pool(), etab).await?;
-        let (jour,): (NaiveDate,) =
-            sqlx::query_as("SELECT ent_aujourdhui_etab($1)").bind(etab).fetch_one(&mut *tx).await?;
+        let (jour,): (NaiveDate,) = sqlx::query_as("SELECT ent_aujourdhui_etab($1)")
+            .bind(etab)
+            .fetch_one(&mut *tx)
+            .await?;
         let (mut inclus, mut exclu) = (false, false);
         let mut raisons = Vec::with_capacity(v.criteres.len());
         for c in &v.criteres {
-            let correspond = eleves_du_critere(&mut tx, etab, c, jour).await?.contains(&eleve);
+            let correspond = eleves_du_critere(&mut tx, etab, c, jour)
+                .await?
+                .contains(&eleve);
             match c.sens {
                 SensCritere::Inclure => inclus |= correspond,
                 SensCritere::Exclure => exclu |= correspond,
             }
-            raisons.push(RaisonAudience { sens: c.sens, type_: c.type_, cible_id: c.cible_id, correspond });
+            raisons.push(RaisonAudience {
+                sens: c.sens,
+                type_: c.type_,
+                cible_id: c.cible_id,
+                correspond,
+            });
         }
-        let seul = [CritereAudience { sens: SensCritere::Inclure, type_: TypeCritere::Eleve, cible_id: Some(eleve) }];
+        let seul = [CritereAudience {
+            sens: SensCritere::Inclure,
+            type_: TypeCritere::Eleve,
+            cible_id: Some(eleve),
+        }];
         let a = resoudre_audience_pub(&mut tx, etab, &seul, public, &None).await?;
         let nb: BTreeSet<Uuid> = a.destinataires.iter().map(|(u, _)| *u).collect();
-        Ok(ExplicationAudience { eleve_id: eleve, retenu: inclus && !exclu, raisons, nb_destinataires: nb.len() })
+        Ok(ExplicationAudience {
+            eleve_id: eleve,
+            retenu: inclus && !exclu,
+            raisons,
+            nb_destinataires: nb.len(),
+        })
     }
 }
 
@@ -1306,13 +1435,20 @@ impl PgEnt {
         if b.auteur != user {
             return Err(introuvable());
         }
-        let actuel = StatutPublication::parse(&b.statut).ok_or(EntDbError::ConflitDossier("état inconnu"))?;
+        let actuel = StatutPublication::parse(&b.statut)
+            .ok_or(EntDbError::ConflitDossier("état inconnu"))?;
         if !actuel.peut_passer_a(StatutPublication::Soumise) {
-            return Err(EntDbError::ConflitDossier("seul un brouillon ou une publication renvoyée se soumet"));
+            return Err(EntDbError::ConflitDossier(
+                "seul un brouillon ou une publication renvoyée se soumet",
+            ));
         }
-        let (a, _) = self.calculer_audience_pub(etab, &limite, id, b.public, &mut tx).await?;
+        let (a, _) = self
+            .calculer_audience_pub(etab, &limite, id, b.public, &mut tx)
+            .await?;
         if a.destinataires.is_empty() {
-            return Err(EntDbError::SaisieInvalide("aucun destinataire : la publication n'atteindrait personne"));
+            return Err(EntDbError::SaisieInvalide(
+                "aucun destinataire : la publication n'atteindrait personne",
+            ));
         }
         sqlx::query(
             "UPDATE ent_pub_publication SET statut = 'soumise', soumise_le = now(), modifie_le = now()
@@ -1363,10 +1499,15 @@ impl PgEnt {
     ) -> Result<Brouillon, EntDbError> {
         let b = charger(tx, etab, id, verrou).await?;
         if b.auteur == user {
-            return Err(EntDbError::Refus(RefusMetier::Interdit, "l'auteur ne valide pas sa propre publication"));
+            return Err(EntDbError::Refus(
+                RefusMetier::Interdit,
+                "l'auteur ne valide pas sa propre publication",
+            ));
         }
         if b.statut != "soumise" {
-            return Err(EntDbError::ConflitDossier("la publication n'est pas en attente de validation"));
+            return Err(EntDbError::ConflitDossier(
+                "la publication n'est pas en attente de validation",
+            ));
         }
         Ok(b)
     }
@@ -1381,8 +1522,12 @@ impl PgEnt {
     ) -> Result<ApercuPublication, EntDbError> {
         self.exiger_valideur(etab, user, role).await?;
         let mut tx = TenantTx::begin(self.pool(), etab).await?;
-        let b = self.charger_pour_valideur(&mut tx, etab, user, id, false).await?;
-        let (a, criteres) = self.calculer_audience_pub(etab, &None, id, b.public, &mut tx).await?;
+        let b = self
+            .charger_pour_valideur(&mut tx, etab, user, id, false)
+            .await?;
+        let (a, criteres) = self
+            .calculer_audience_pub(etab, &None, id, b.public, &mut tx)
+            .await?;
         let empreinte = empreinte_diffusion(&b.empreinte, &criteres, &a.destinataires);
         let avertissements = avertissements_de(&mut tx, etab, id, b.version, &a.eleves).await?;
         let nb_users: BTreeSet<Uuid> = a.destinataires.iter().map(|(u, _)| *u).collect();
@@ -1392,7 +1537,10 @@ impl PgEnt {
             nb_destinataires: nb_users.len(),
             nb_eleves_sans_destinataire: a.eleves_sans_destinataire,
             empreinte,
-            validation_requise: domain_eleve::publication::validation_requise(&criteres, nb_users.len()),
+            validation_requise: domain_eleve::publication::validation_requise(
+                &criteres,
+                nb_users.len(),
+            ),
             avertissements,
         })
     }
@@ -1408,8 +1556,12 @@ impl PgEnt {
     ) -> Result<PublicationVue, EntDbError> {
         self.exiger_valideur(etab, user, role).await?;
         let mut tx = TenantTx::begin(self.pool(), etab).await?;
-        let b = self.charger_pour_valideur(&mut tx, etab, user, id, true).await?;
-        let (a, criteres) = self.calculer_audience_pub(etab, &None, id, b.public, &mut tx).await?;
+        let b = self
+            .charger_pour_valideur(&mut tx, etab, user, id, true)
+            .await?;
+        let (a, criteres) = self
+            .calculer_audience_pub(etab, &None, id, b.public, &mut tx)
+            .await?;
         let nb_users: BTreeSet<Uuid> = a.destinataires.iter().map(|(u, _)| *u).collect();
         let empreinte = empreinte_diffusion(&b.empreinte, &criteres, &a.destinataires);
         if a.destinataires.is_empty() {
@@ -1446,12 +1598,16 @@ impl PgEnt {
         commentaire: &str,
     ) -> Result<PublicationVue, EntDbError> {
         self.exiger_valideur(etab, user, role).await?;
-        let commentaire = domain_eleve::publication::assainir_texte(commentaire, false).map_err(refus)?;
+        let commentaire =
+            domain_eleve::publication::assainir_texte(commentaire, false).map_err(refus)?;
         if commentaire.is_empty() || commentaire.chars().count() > MOTIF_MAX {
-            return Err(EntDbError::SaisieInvalide("commentaire du renvoi : 1 à 300 caractères"));
+            return Err(EntDbError::SaisieInvalide(
+                "commentaire du renvoi : 1 à 300 caractères",
+            ));
         }
         let mut tx = TenantTx::begin(self.pool(), etab).await?;
-        self.charger_pour_valideur(&mut tx, etab, user, id, true).await?;
+        self.charger_pour_valideur(&mut tx, etab, user, id, true)
+            .await?;
         sqlx::query(
             "UPDATE ent_pub_publication SET statut = 'renvoyee', renvoi_commentaire = $3, modifie_le = now()
               WHERE etablissement_id = $1 AND id = $2",
@@ -1490,9 +1646,13 @@ impl PgEnt {
             return Err(introuvable());
         }
         if b.statut != "brouillon" && b.statut != "validee" {
-            return Err(EntDbError::ConflitDossier("seul un brouillon ou une publication validée se programme"));
+            return Err(EntDbError::ConflitDossier(
+                "seul un brouillon ou une publication validée se programme",
+            ));
         }
-        let (a, criteres) = self.calculer_audience_pub(etab, &limite, id, b.public, &mut tx).await?;
+        let (a, criteres) = self
+            .calculer_audience_pub(etab, &limite, id, b.public, &mut tx)
+            .await?;
         exiger_confirmation(&b, &criteres, &a, &conf)?;
         let empreinte = empreinte_diffusion(&b.empreinte, &criteres, &a.destinataires);
         let nb: BTreeSet<Uuid> = a.destinataires.iter().map(|(u, _)| *u).collect();
@@ -1528,7 +1688,9 @@ impl PgEnt {
             return Err(introuvable());
         }
         if b.statut != "programmee" {
-            return Err(EntDbError::ConflitDossier("la publication n'est pas programmée"));
+            return Err(EntDbError::ConflitDossier(
+                "la publication n'est pas programmée",
+            ));
         }
         sqlx::query(
             "UPDATE ent_pub_publication
@@ -1557,15 +1719,19 @@ impl PgEnt {
     ) -> Result<PublicationVue, EntDbError> {
         let limite = self.limite_publieur(etab, user, role).await?;
         let mut tx = TenantTx::begin(self.pool(), etab).await?;
-        let (aujourdhui,): (NaiveDate,) =
-            sqlx::query_as("SELECT ent_aujourdhui_etab($1)").bind(etab).fetch_one(&mut *tx).await?;
+        let (aujourdhui,): (NaiveDate,) = sqlx::query_as("SELECT ent_aujourdhui_etab($1)")
+            .bind(etab)
+            .fetch_one(&mut *tx)
+            .await?;
         domain_eleve::publication::valider_epingle(jusqu_au, aujourdhui).map_err(refus)?;
         let b = charger(&mut tx, etab, id, true).await?;
         if b.auteur != user && limite.is_some() {
             return Err(introuvable());
         }
         if b.statut != "publiee" {
-            return Err(EntDbError::ConflitDossier("seule une publication diffusée s'épingle"));
+            return Err(EntDbError::ConflitDossier(
+                "seule une publication diffusée s'épingle",
+            ));
         }
         let (autres,): (i64,) = sqlx::query_as(
             "SELECT count(*) FROM ent_pub_publication
@@ -1579,7 +1745,10 @@ impl PgEnt {
         .fetch_one(&mut *tx)
         .await?;
         if autres >= domain_eleve::publication::EPINGLES_MAX {
-            return Err(EntDbError::Refus(RefusMetier::Conflit, "deux publications épinglées au plus pour ce public"));
+            return Err(EntDbError::Refus(
+                RefusMetier::Conflit,
+                "deux publications épinglées au plus pour ce public",
+            ));
         }
         sqlx::query("UPDATE ent_pub_publication SET epinglee_jusqu_au = $3, modifie_le = now() WHERE etablissement_id = $1 AND id = $2")
             .bind(etab)
@@ -1587,7 +1756,15 @@ impl PgEnt {
             .bind(jusqu_au)
             .execute(&mut *tx)
             .await?;
-        journal_pub(&mut tx, etab, id, "epinglee", user, Some(&jusqu_au.to_string())).await?;
+        journal_pub(
+            &mut tx,
+            etab,
+            id,
+            "epinglee",
+            user,
+            Some(&jusqu_au.to_string()),
+        )
+        .await?;
         tx.commit().await?;
         self.pub_vue(etab, id).await
     }
@@ -1665,17 +1842,33 @@ impl PgEnt {
         match role {
             None => raison = Some("l'auteur n'a plus de compte dans l'établissement"),
             Some((role,)) => match self.limite_publieur(etab, b.auteur, &role).await {
-                Err(EntDbError::Forbidden) => raison = Some("l'auteur n'a plus le droit de publier"),
+                Err(EntDbError::Forbidden) => {
+                    raison = Some("l'auteur n'a plus le droit de publier")
+                }
                 Err(e) => return Err(e),
-                Ok(limite) => match self.calculer_audience_pub(etab, &limite, id, b.public, &mut tx).await {
-                    Err(EntDbError::Forbidden) => raison = Some("l'audience sort du périmètre de l'auteur"),
+                Ok(limite) => match self
+                    .calculer_audience_pub(etab, &limite, id, b.public, &mut tx)
+                    .await
+                {
+                    Err(EntDbError::Forbidden) => {
+                        raison = Some("l'audience sort du périmètre de l'auteur")
+                    }
                     Err(e) => return Err(e),
                     Ok((a, _)) => {
-                        let nb = a.destinataires.iter().map(|(u, _)| *u).collect::<BTreeSet<_>>().len();
-                        if domain_eleve::publication::variation_acceptable(programmee_nb.unwrap_or(0) as usize, nb) {
+                        let nb = a
+                            .destinataires
+                            .iter()
+                            .map(|(u, _)| *u)
+                            .collect::<BTreeSet<_>>()
+                            .len();
+                        if domain_eleve::publication::variation_acceptable(
+                            programmee_nb.unwrap_or(0) as usize,
+                            nb,
+                        ) {
                             audience = Some(a);
                         } else {
-                            raison = Some("l'audience a varié de plus de 5 % depuis la confirmation");
+                            raison =
+                                Some("l'audience a varié de plus de 5 % depuis la confirmation");
                         }
                     }
                 },
@@ -1687,7 +1880,9 @@ impl PgEnt {
             }
             (None, raison) => {
                 let raison = raison.unwrap_or("audience introuvable");
-                let commentaire = format!("Programmation suspendue : {raison}. Revoyez l'aperçu et reprogrammez.");
+                let commentaire = format!(
+                    "Programmation suspendue : {raison}. Revoyez l'aperçu et reprogrammez."
+                );
                 sqlx::query(
                     "UPDATE ent_pub_publication
                         SET statut = 'brouillon', programmee_le = NULL, programmee_empreinte = NULL, programmee_nb = NULL,
@@ -1699,7 +1894,15 @@ impl PgEnt {
                 .bind(&commentaire)
                 .execute(&mut *tx)
                 .await?;
-                journal_pub(&mut tx, etab, id, "reconfirmation", b.auteur, Some(&commentaire)).await?;
+                journal_pub(
+                    &mut tx,
+                    etab,
+                    id,
+                    "reconfirmation",
+                    b.auteur,
+                    Some(&commentaire),
+                )
+                .await?;
                 notifier_personne(
                     &mut tx,
                     EnvoiAPlanifier {
@@ -1803,16 +2006,27 @@ impl PgEnt {
             .await?;
         Ok(rows
             .into_iter()
-            .map(|(numero, titre, chapeau, corps, type_correction, motif, cree_par_user_id, cree_le)| VersionVue {
-                numero,
-                titre,
-                chapeau,
-                corps,
-                type_correction,
-                motif,
-                cree_par_user_id,
-                cree_le,
-            })
+            .map(
+                |(
+                    numero,
+                    titre,
+                    chapeau,
+                    corps,
+                    type_correction,
+                    motif,
+                    cree_par_user_id,
+                    cree_le,
+                )| VersionVue {
+                    numero,
+                    titre,
+                    chapeau,
+                    corps,
+                    type_correction,
+                    motif,
+                    cree_par_user_id,
+                    cree_le,
+                },
+            )
             .collect())
     }
 
@@ -1829,14 +2043,18 @@ impl PgEnt {
     ) -> Result<PublicationVue, EntDbError> {
         let limite = self.limite_publieur(etab, user, role).await?;
         let type_correction = domain_eleve::publication::TypeCorrection::parse(&c.type_correction)
-            .ok_or(EntDbError::SaisieInvalide("type de correction : forme ou fond"))?;
+            .ok_or(EntDbError::SaisieInvalide(
+                "type de correction : forme ou fond",
+            ))?;
         let mut tx = TenantTx::begin(self.pool(), etab).await?;
         let b = charger(&mut tx, etab, id, true).await?;
         if b.auteur != user && limite.is_some() {
             return Err(introuvable());
         }
         if b.statut != "publiee" {
-            return Err(EntDbError::ConflitDossier("seule une publication diffusée se corrige"));
+            return Err(EntDbError::ConflitDossier(
+                "seule une publication diffusée se corrige",
+            ));
         }
         let (titre, chapeau, corps, empreinte, motif) = domain_eleve::publication::plan_correction(
             &c.titre,
@@ -1877,7 +2095,15 @@ impl PgEnt {
         .bind(fond)
         .execute(&mut *tx)
         .await?;
-        journal_pub(&mut tx, etab, id, "corrigee", user, Some(&format!("{} : {motif}", type_correction.as_str()))).await?;
+        journal_pub(
+            &mut tx,
+            etab,
+            id,
+            "corrigee",
+            user,
+            Some(&format!("{} : {motif}", type_correction.as_str())),
+        )
+        .await?;
         if fond {
             // Lecteurs et notifiés seulement : ceux qui n'ont rien vu n'ont rien à rectifier.
             let cibles: Vec<(Uuid, Option<Uuid>, bool)> = sqlx::query_as(
@@ -1925,4 +2151,436 @@ impl PgEnt {
         tx.commit().await?;
         self.pub_vue(etab, id).await
     }
+}
+
+// ───────────────────────────── Suivi, relances, prise de connaissance (AN3) ─────────────────────────────
+
+/// Relances : au plus 2 par publication (S17-06), séparées d'au moins un jour.
+pub const RELANCES_MAX: i16 = 2;
+
+#[derive(Debug, Clone, Serialize)]
+pub struct NonLecteur {
+    pub eleve_id: Uuid,
+    pub prenom: String,
+    pub nom: String,
+    pub classe: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct SuiviClasse {
+    pub classe: String,
+    pub eleves: i64,
+    pub touches: i64,
+    pub pleinement: i64,
+}
+
+/// Suivi d'une publication : par élève, « touché » = au moins un titulaire a lu, « pleinement » = tous ont lu. Rien
+/// d'autre que la lecture (jour) et la prise de connaissance : ni durée, ni appareil, ni nombre d'ouvertures.
+#[derive(Debug, Clone, Serialize)]
+pub struct SuiviPublication {
+    pub publication_id: Uuid,
+    pub nb_eleves: i64,
+    pub touches: i64,
+    pub pleinement: i64,
+    pub non_touches: i64,
+    pub nb_destinataires: i64,
+    pub nb_lues: i64,
+    /// `Some` seulement si l'auteur a demandé une prise de connaissance.
+    pub nb_prises_de_connaissance: Option<i64>,
+    pub par_classe: Vec<SuiviClasse>,
+    /// Noms des élèves non touchés (200 au plus) : l'auteur connaît déjà son audience.
+    pub non_lecteurs: Vec<NonLecteur>,
+    pub relances_faites: i16,
+    pub relance_possible: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ApercuRelance {
+    pub publication_id: Uuid,
+    pub numero: i16,
+    pub nb_destinataires: usize,
+    pub empreinte: String,
+}
+
+/// Qui relancer : les destinataires qui n'ont pas lu la version courante, **encore joignables** (lien communicant et
+/// « ne pas solliciter » rejugés maintenant, pas à la publication). Un compte par personne.
+async fn a_relancer(
+    conn: &mut sqlx::PgConnection,
+    etab: Uuid,
+    id: Uuid,
+) -> Result<Vec<(Uuid, Option<Uuid>, bool)>, EntDbError> {
+    Ok(sqlx::query_as(
+        "SELECT DISTINCT ON (d.user_id) d.user_id, d.eleve_id,
+                EXISTS (SELECT 1 FROM ent_membership m WHERE m.etablissement_id = d.etablissement_id
+                           AND m.user_id = d.user_id AND m.role = 'eleve') AS compte_eleve
+           FROM ent_pub_destinataire d
+           JOIN ent_pub_publication p ON p.etablissement_id = d.etablissement_id AND p.id = d.publication_id
+           LEFT JOIN ent_pub_lecture l ON l.etablissement_id = d.etablissement_id AND l.publication_id = d.publication_id
+                                      AND l.user_id = d.user_id
+          WHERE d.etablissement_id = $1 AND d.publication_id = $2 AND d.retire_le IS NULL
+            AND NOT (l.user_id IS NOT NULL AND COALESCE(l.version_numero, 0) >= p.version_fond)
+            AND (EXISTS (SELECT 1 FROM ent_membership m WHERE m.etablissement_id = d.etablissement_id
+                            AND m.user_id = d.user_id AND m.role = 'eleve')
+                 OR EXISTS (SELECT 1 FROM ent_eleve_lien_sollicitable c
+                             WHERE c.etablissement_id = d.etablissement_id AND c.eleve_id = d.eleve_id
+                               AND c.user_id = d.user_id))
+          ORDER BY d.user_id, d.ajoute_le",
+    )
+    .bind(etab)
+    .bind(id)
+    .fetch_all(&mut *conn)
+    .await?)
+}
+
+impl PgEnt {
+    /// L'auteur (ou un publieur d'établissement) demande, ou retire, la prise de connaissance explicite d'un brouillon.
+    pub async fn pub_prise_de_connaissance_exiger_for_actor(
+        &self,
+        etab: Uuid,
+        user: Uuid,
+        role: &str,
+        id: Uuid,
+        requise: bool,
+        echeance: Option<NaiveDate>,
+    ) -> Result<PublicationVue, EntDbError> {
+        self.limite_publieur(etab, user, role).await?;
+        if !requise && echeance.is_some() {
+            return Err(EntDbError::SaisieInvalide(
+                "une échéance n'a de sens que si la prise de connaissance est demandée",
+            ));
+        }
+        let mut tx = TenantTx::begin(self.pool(), etab).await?;
+        let b = charger(&mut tx, etab, id, true).await?;
+        if b.auteur != user {
+            return Err(introuvable());
+        }
+        if b.statut != "brouillon" && b.statut != "renvoyee" {
+            return Err(EntDbError::ConflitDossier(
+                "la prise de connaissance se demande avant la publication",
+            ));
+        }
+        if let Some(e) = echeance {
+            let (aujourdhui,): (NaiveDate,) = sqlx::query_as("SELECT ent_aujourdhui_etab($1)")
+                .bind(etab)
+                .fetch_one(&mut *tx)
+                .await?;
+            if e < aujourdhui {
+                return Err(EntDbError::SaisieInvalide("l'échéance est déjà passée"));
+            }
+        }
+        sqlx::query(
+            "UPDATE ent_pub_publication
+                SET prise_connaissance_requise = $3, prise_connaissance_echeance = $4, modifie_le = now(),
+                    statut = CASE WHEN statut = 'renvoyee' THEN 'brouillon' ELSE statut END
+              WHERE etablissement_id = $1 AND id = $2",
+        )
+        .bind(etab)
+        .bind(id)
+        .bind(requise)
+        .bind(echeance)
+        .execute(&mut *tx)
+        .await?;
+        journal_pub(
+            &mut tx,
+            etab,
+            id,
+            "modifiee",
+            user,
+            Some("prise de connaissance"),
+        )
+        .await?;
+        tx.commit().await?;
+        self.pub_vue(etab, id).await
+    }
+
+    /// Geste explicite du destinataire : « j'ai pris connaissance » de la version courante (vaut lecture). Seulement si
+    /// l'auteur l'a demandée.
+    pub async fn pub_prendre_connaissance_for_actor(
+        &self,
+        etab: Uuid,
+        user: Uuid,
+        role: &str,
+        id: Uuid,
+    ) -> Result<(), EntDbError> {
+        let mut tx = TenantTx::begin(self.pool(), etab).await?;
+        let ok: Option<(i32, bool)> = sqlx::query_as(&format!(
+            "SELECT p.version_courante, p.prise_connaissance_requise
+               FROM ent_pub_destinataire d
+               JOIN ent_pub_publication p ON p.etablissement_id = d.etablissement_id AND p.id = d.publication_id
+                                         AND p.statut = 'publiee'
+              WHERE d.etablissement_id = $1 AND d.user_id = $2 AND d.publication_id = $4 AND d.retire_le IS NULL
+                AND {CONDITION_LIEN}
+              LIMIT 1"
+        ))
+        .bind(etab)
+        .bind(user)
+        .bind(role)
+        .bind(id)
+        .fetch_optional(&mut *tx)
+        .await?;
+        let (version, requise) = ok.ok_or_else(introuvable)?;
+        if !requise {
+            return Err(EntDbError::ConflitDossier(
+                "cette publication ne demande pas de prise de connaissance",
+            ));
+        }
+        sqlx::query(
+            "INSERT INTO ent_pub_lecture (etablissement_id, publication_id, user_id, lu_le, version_numero, pris_connaissance_le)
+             VALUES ($1,$2,$3, ent_aujourdhui_etab($1), $4, now())
+             ON CONFLICT (etablissement_id, publication_id, user_id)
+             DO UPDATE SET version_numero = EXCLUDED.version_numero, lu_le = EXCLUDED.lu_le,
+                           pris_connaissance_le = EXCLUDED.pris_connaissance_le",
+        )
+        .bind(etab)
+        .bind(id)
+        .bind(user)
+        .bind(version)
+        .execute(&mut *tx)
+        .await?;
+        tx.commit().await?;
+        Ok(())
+    }
+
+    /// Suivi de lecture d'une publication diffusée (auteur, ou publieur d'établissement).
+    pub async fn pub_suivi_for_actor(
+        &self,
+        etab: Uuid,
+        user: Uuid,
+        role: &str,
+        id: Uuid,
+    ) -> Result<SuiviPublication, EntDbError> {
+        let (v, _) = self.pub_visible(etab, user, role, id).await?;
+        if v.statut != "publiee" && v.statut != "expiree" && v.statut != "retiree" {
+            return Err(EntDbError::ConflitDossier(
+                "pas de suivi avant la diffusion",
+            ));
+        }
+        let mut conn = TenantTx::begin(self.pool(), etab).await?;
+        let lignes: Vec<(Uuid, String, String, Option<String>, bool, bool)> = sqlx::query_as(
+            "WITH d AS (
+                SELECT d.eleve_id, d.user_id,
+                       (l.user_id IS NOT NULL AND COALESCE(l.version_numero, 0) >= p.version_fond) AS lu
+                  FROM ent_pub_destinataire d
+                  JOIN ent_pub_publication p ON p.etablissement_id = d.etablissement_id AND p.id = d.publication_id
+                  LEFT JOIN ent_pub_lecture l ON l.etablissement_id = d.etablissement_id
+                                             AND l.publication_id = d.publication_id AND l.user_id = d.user_id
+                 WHERE d.etablissement_id = $1 AND d.publication_id = $2 AND d.retire_le IS NULL AND d.eleve_id IS NOT NULL),
+             e AS (SELECT eleve_id, bool_or(lu) AS touche, bool_and(lu) AS plein FROM d GROUP BY eleve_id)
+             SELECT e.eleve_id, el.prenom, el.nom,
+                    (SELECT c.libelle FROM ent_affectation a JOIN ent_classe c ON c.etablissement_id = a.etablissement_id AND c.id = a.classe_id
+                      WHERE a.etablissement_id = $1 AND a.eleve_id = e.eleve_id AND a.classe_id IS NOT NULL
+                        AND a.date_debut <= ent_aujourdhui_etab($1) AND (a.date_fin IS NULL OR a.date_fin >= ent_aujourdhui_etab($1))
+                      ORDER BY a.date_debut DESC LIMIT 1) AS classe,
+                    e.touche, e.plein
+               FROM e JOIN ent_eleve el ON el.etablissement_id = $1 AND el.id = e.eleve_id
+              ORDER BY classe NULLS LAST, el.nom, el.prenom",
+        )
+        .bind(etab)
+        .bind(id)
+        .fetch_all(&mut *conn)
+        .await?;
+        let mut par_classe: BTreeMap<String, SuiviClasse> = BTreeMap::new();
+        let (mut touches, mut pleinement) = (0i64, 0i64);
+        let mut non_lecteurs = Vec::new();
+        for (eleve_id, prenom, nom, classe, touche, plein) in &lignes {
+            touches += i64::from(*touche);
+            pleinement += i64::from(*plein);
+            let cl = classe.clone().unwrap_or_else(|| "Sans classe".into());
+            let e = par_classe.entry(cl.clone()).or_insert(SuiviClasse {
+                classe: cl,
+                eleves: 0,
+                touches: 0,
+                pleinement: 0,
+            });
+            e.eleves += 1;
+            e.touches += i64::from(*touche);
+            e.pleinement += i64::from(*plein);
+            if !touche && non_lecteurs.len() < 200 {
+                non_lecteurs.push(NonLecteur {
+                    eleve_id: *eleve_id,
+                    prenom: prenom.clone(),
+                    nom: nom.clone(),
+                    classe: classe.clone(),
+                });
+            }
+        }
+        let nb_prises: Option<i64> = if v.prise_connaissance_requise {
+            let (n,): (i64,) = sqlx::query_as(
+                "SELECT count(*) FROM ent_pub_lecture l JOIN ent_pub_publication p
+                   ON p.etablissement_id = l.etablissement_id AND p.id = l.publication_id
+                  WHERE l.etablissement_id = $1 AND l.publication_id = $2 AND l.pris_connaissance_le IS NOT NULL
+                    AND COALESCE(l.version_numero, 0) >= p.version_fond",
+            )
+            .bind(etab)
+            .bind(id)
+            .fetch_one(&mut *conn)
+            .await?;
+            Some(n)
+        } else {
+            None
+        };
+        let (faites, derniere): (i64, Option<DateTime<Utc>>) = sqlx::query_as(
+            "SELECT count(*), max(cree_le) FROM ent_pub_relance WHERE etablissement_id = $1 AND publication_id = $2",
+        )
+        .bind(etab)
+        .bind(id)
+        .fetch_one(&mut *conn)
+        .await?;
+        let possible_apres = derniere
+            .or(v.publiee_le)
+            .map(|t| t + chrono::Duration::days(1));
+        let relance_possible = v.statut == "publiee"
+            && (faites as i16) < RELANCES_MAX
+            && possible_apres.is_none_or(|t| t <= Utc::now());
+        Ok(SuiviPublication {
+            publication_id: id,
+            nb_eleves: lignes.len() as i64,
+            touches,
+            pleinement,
+            non_touches: lignes.len() as i64 - touches,
+            nb_destinataires: v.nb_destinataires,
+            nb_lues: v.nb_lues,
+            nb_prises_de_connaissance: nb_prises,
+            par_classe: par_classe.into_values().collect(),
+            non_lecteurs,
+            relances_faites: faites as i16,
+            relance_possible,
+        })
+    }
+
+    /// Aperçu d'une relance : les seuls non-lecteurs encore joignables ; rien ne part.
+    pub async fn pub_relance_apercu_for_actor(
+        &self,
+        etab: Uuid,
+        user: Uuid,
+        role: &str,
+        id: Uuid,
+    ) -> Result<ApercuRelance, EntDbError> {
+        let (v, _) = self.pub_visible(etab, user, role, id).await?;
+        let mut tx = TenantTx::begin(self.pool(), etab).await?;
+        let (numero, cibles) = self.preparer_relance(&mut tx, etab, id, &v).await?;
+        Ok(ApercuRelance {
+            publication_id: id,
+            numero,
+            nb_destinataires: cibles.len(),
+            empreinte: empreinte_relance(id, numero, &cibles),
+        })
+    }
+
+    async fn preparer_relance(
+        &self,
+        tx: &mut TenantTx<'_>,
+        etab: Uuid,
+        id: Uuid,
+        v: &PublicationVue,
+    ) -> Result<(i16, Vec<(Uuid, Option<Uuid>, bool)>), EntDbError> {
+        if v.statut != "publiee" {
+            return Err(EntDbError::ConflitDossier(
+                "seule une publication diffusée se relance",
+            ));
+        }
+        let (faites, derniere): (i64, Option<DateTime<Utc>>) = sqlx::query_as(
+            "SELECT count(*), max(cree_le) FROM ent_pub_relance WHERE etablissement_id = $1 AND publication_id = $2",
+        )
+        .bind(etab)
+        .bind(id)
+        .fetch_one(&mut **tx)
+        .await?;
+        if faites as i16 >= RELANCES_MAX {
+            return Err(EntDbError::Refus(
+                RefusMetier::Conflit,
+                "deux relances au plus par publication",
+            ));
+        }
+        let depuis = derniere.or(v.publiee_le).unwrap_or_else(Utc::now);
+        if depuis + chrono::Duration::days(1) > Utc::now() {
+            return Err(EntDbError::Refus(
+                RefusMetier::Conflit,
+                "une relance se fait un jour au moins après la diffusion ou la relance précédente",
+            ));
+        }
+        let cibles = a_relancer(tx, etab, id).await?;
+        if cibles.is_empty() {
+            return Err(EntDbError::SaisieInvalide(
+                "personne à relancer : tous les destinataires joignables ont lu",
+            ));
+        }
+        Ok((faites as i16 + 1, cibles))
+    }
+
+    /// Relance confirmée : l'audience est recalculée, tout écart avec l'aperçu est refusé.
+    pub async fn pub_relancer_for_actor(
+        &self,
+        etab: Uuid,
+        user: Uuid,
+        role: &str,
+        id: Uuid,
+        conf: ConfirmationPublication,
+    ) -> Result<SuiviPublication, EntDbError> {
+        let (v, _) = self.pub_visible(etab, user, role, id).await?;
+        let mut tx = TenantTx::begin(self.pool(), etab).await?;
+        // Verrou : deux relances simultanées se sérialisent.
+        charger(&mut tx, etab, id, true).await?;
+        let (numero, cibles) = self.preparer_relance(&mut tx, etab, id, &v).await?;
+        if conf.empreinte != empreinte_relance(id, numero, &cibles)
+            || conf.nb_destinataires != cibles.len()
+        {
+            return Err(EntDbError::ConflitDossier(
+                "les destinataires de la relance ont changé : refaire l'aperçu",
+            ));
+        }
+        sqlx::query(
+            "INSERT INTO ent_pub_relance (id, etablissement_id, publication_id, numero, nb_destinataires, cree_par_user_id)
+             VALUES ($1,$2,$3,$4,$5,$6)",
+        )
+        .bind(Uuid::new_v4())
+        .bind(etab)
+        .bind(id)
+        .bind(numero)
+        .bind(cibles.len() as i32)
+        .bind(user)
+        .execute(&mut *tx)
+        .await?;
+        let maintenant = Utc::now();
+        for (u, e, compte_eleve) in &cibles {
+            notifier_personne(
+                &mut tx,
+                EnvoiAPlanifier {
+                    etablissement_id: etab,
+                    user_id: *u,
+                    kind: "annonce",
+                    titre: &v.titre,
+                    corps: "Rappel : une information de l'établissement vous attend dans l'ENT.",
+                    eleve_id: *e,
+                    notification_id: None,
+                    source_type: "systeme",
+                    source_id: id,
+                    cle_dedup: format!("pub:{id}:relance:{numero}"),
+                    droit_requis: if *compte_eleve { None } else { Some("lien") },
+                    regroupable: false,
+                    canaux_voulus: &["email", "push"],
+                },
+                Uuid::new_v4(),
+                maintenant,
+            )
+            .await?;
+        }
+        journal_pub(
+            &mut tx,
+            etab,
+            id,
+            "relancee",
+            user,
+            Some(&format!("relance {numero} : {} personne(s)", cibles.len())),
+        )
+        .await?;
+        tx.commit().await?;
+        self.pub_suivi_for_actor(etab, user, role, id).await
+    }
+}
+
+fn empreinte_relance(id: Uuid, numero: i16, cibles: &[(Uuid, Option<Uuid>, bool)]) -> String {
+    let mut u: Vec<String> = cibles.iter().map(|(u, _, _)| u.to_string()).collect();
+    u.sort();
+    crate::campagnes::sha256_hex(&format!("relance|{id}|{numero}|{}", u.join(",")))
 }

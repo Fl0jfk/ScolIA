@@ -9,7 +9,9 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use domain_eleve::publication::{CreerPublication, CritereAudience};
 use ent_db::publications::{
-    ApercuPublication, ConfirmationPublication, CorrectionPublication, ExplicationAudience, VersionVue, ModifierPublication, PublicationFil, PublicationVue, RubriqueVue,
+    ApercuPublication, ApercuRelance, ConfirmationPublication, CorrectionPublication,
+    ExplicationAudience, ModifierPublication, PublicationFil, PublicationVue, RubriqueVue,
+    SuiviPublication, VersionVue,
 };
 use ent_db::PgEnt;
 use serde::Deserialize;
@@ -26,7 +28,10 @@ pub fn routes() -> Router<AppState> {
         .route("/publications", get(mes_publications).post(creer))
         .route("/publications/fil", get(fil))
         .route("/publications/a-valider", get(a_valider))
-        .route("/publications/rubriques", get(rubriques).post(creer_rubrique))
+        .route(
+            "/publications/rubriques",
+            get(rubriques).post(creer_rubrique),
+        )
         .route("/publications/{id}", get(lire_une).put(modifier))
         .route("/publications/{id}/apercu", post(apercu))
         .route("/publications/{id}/publier", post(publier))
@@ -34,13 +39,30 @@ pub fn routes() -> Router<AppState> {
         .route("/publications/{id}/lue", post(marquer_lue))
         .route("/publications/{id}/dupliquer", post(dupliquer))
         .route("/publications/{id}/soumettre", post(soumettre))
+        .route("/publications/{id}/suivi", get(suivi))
+        .route("/publications/{id}/relance-apercu", post(relance_apercu))
+        .route("/publications/{id}/relancer", post(relancer))
+        .route(
+            "/publications/{id}/prise-de-connaissance",
+            post(prendre_connaissance),
+        )
+        .route(
+            "/publications/{id}/exiger-prise-de-connaissance",
+            post(exiger_prise_de_connaissance),
+        )
         .route("/publications/{id}/corriger", post(corriger))
         .route("/publications/{id}/versions", get(versions))
         .route("/publications/{id}/programmer", post(programmer))
-        .route("/publications/{id}/annuler-programmation", post(annuler_programmation))
+        .route(
+            "/publications/{id}/annuler-programmation",
+            post(annuler_programmation),
+        )
         .route("/publications/{id}/epingler", post(epingler))
         .route("/publications/{id}/desepingler", post(desepingler))
-        .route("/publications/{id}/apercu-validation", post(apercu_validation))
+        .route(
+            "/publications/{id}/apercu-validation",
+            post(apercu_validation),
+        )
         .route("/publications/{id}/valider", post(valider))
         .route("/publications/{id}/renvoyer", post(renvoyer))
         .route("/publications/{id}/pourquoi/{eleve_id}", get(pourquoi))
@@ -86,7 +108,11 @@ struct RubriqueBody {
     ordre: i16,
 }
 
-async fn creer(State(s): State<AppState>, se: EntSession, Json(b): Json<CreerBody>) -> Res<Json<PublicationVue>> {
+async fn creer(
+    State(s): State<AppState>,
+    se: EntSession,
+    Json(b): Json<CreerBody>,
+) -> Res<Json<PublicationVue>> {
     let cmd = CreerPublication {
         etablissement_id: se.etablissement_id,
         auteur_user_id: se.user_id,
@@ -101,7 +127,11 @@ async fn creer(State(s): State<AppState>, se: EntSession, Json(b): Json<CreerBod
         affiche_jusqu_au: b.affiche_jusqu_au,
         criteres: b.criteres,
     };
-    ent(&s).pub_creer_for_actor(se.etablissement_id, se.user_id, &se.role, cmd).await.map(Json).map_err(map_db)
+    ent(&s)
+        .pub_creer_for_actor(se.etablissement_id, se.user_id, &se.role, cmd)
+        .await
+        .map(Json)
+        .map_err(map_db)
 }
 
 async fn modifier(
@@ -110,19 +140,46 @@ async fn modifier(
     Path(id): Path<Uuid>,
     Json(b): Json<ModifierPublication>,
 ) -> Res<Json<PublicationVue>> {
-    ent(&s).pub_modifier_for_actor(se.etablissement_id, se.user_id, &se.role, id, b).await.map(Json).map_err(map_db)
+    ent(&s)
+        .pub_modifier_for_actor(se.etablissement_id, se.user_id, &se.role, id, b)
+        .await
+        .map(Json)
+        .map_err(map_db)
 }
 
-async fn mes_publications(State(s): State<AppState>, se: EntSession) -> Res<Json<Vec<PublicationVue>>> {
-    ent(&s).pub_mes_publications_for_actor(se.etablissement_id, se.user_id, &se.role).await.map(Json).map_err(map_db)
+async fn mes_publications(
+    State(s): State<AppState>,
+    se: EntSession,
+) -> Res<Json<Vec<PublicationVue>>> {
+    ent(&s)
+        .pub_mes_publications_for_actor(se.etablissement_id, se.user_id, &se.role)
+        .await
+        .map(Json)
+        .map_err(map_db)
 }
 
-async fn lire_une(State(s): State<AppState>, se: EntSession, Path(id): Path<Uuid>) -> Res<Json<PublicationVue>> {
-    ent(&s).pub_lire_une_for_actor(se.etablissement_id, se.user_id, &se.role, id).await.map(Json).map_err(map_db)
+async fn lire_une(
+    State(s): State<AppState>,
+    se: EntSession,
+    Path(id): Path<Uuid>,
+) -> Res<Json<PublicationVue>> {
+    ent(&s)
+        .pub_lire_une_for_actor(se.etablissement_id, se.user_id, &se.role, id)
+        .await
+        .map(Json)
+        .map_err(map_db)
 }
 
-async fn dupliquer(State(s): State<AppState>, se: EntSession, Path(id): Path<Uuid>) -> Res<Json<PublicationVue>> {
-    ent(&s).pub_dupliquer_for_actor(se.etablissement_id, se.user_id, &se.role, id).await.map(Json).map_err(map_db)
+async fn dupliquer(
+    State(s): State<AppState>,
+    se: EntSession,
+    Path(id): Path<Uuid>,
+) -> Res<Json<PublicationVue>> {
+    ent(&s)
+        .pub_dupliquer_for_actor(se.etablissement_id, se.user_id, &se.role, id)
+        .await
+        .map(Json)
+        .map_err(map_db)
 }
 
 async fn pourquoi(
@@ -150,7 +207,10 @@ async fn programmer(
     Path(id): Path<Uuid>,
     Json(b): Json<ProgrammerBody>,
 ) -> Res<Json<PublicationVue>> {
-    let conf = ConfirmationPublication { empreinte: b.empreinte, nb_destinataires: b.nb_destinataires };
+    let conf = ConfirmationPublication {
+        empreinte: b.empreinte,
+        nb_destinataires: b.nb_destinataires,
+    };
     ent(&s)
         .pub_programmer_for_actor(se.etablissement_id, se.user_id, &se.role, id, b.quand, conf)
         .await
@@ -188,8 +248,16 @@ async fn epingler(
         .map_err(map_db)
 }
 
-async fn desepingler(State(s): State<AppState>, se: EntSession, Path(id): Path<Uuid>) -> Res<Json<PublicationVue>> {
-    ent(&s).pub_desepingler_for_actor(se.etablissement_id, se.user_id, &se.role, id).await.map(Json).map_err(map_db)
+async fn desepingler(
+    State(s): State<AppState>,
+    se: EntSession,
+    Path(id): Path<Uuid>,
+) -> Res<Json<PublicationVue>> {
+    ent(&s)
+        .pub_desepingler_for_actor(se.etablissement_id, se.user_id, &se.role, id)
+        .await
+        .map(Json)
+        .map_err(map_db)
 }
 
 async fn corriger(
@@ -198,19 +266,119 @@ async fn corriger(
     Path(id): Path<Uuid>,
     Json(b): Json<CorrectionPublication>,
 ) -> Res<Json<PublicationVue>> {
-    ent(&s).pub_corriger_for_actor(se.etablissement_id, se.user_id, &se.role, id, b).await.map(Json).map_err(map_db)
+    ent(&s)
+        .pub_corriger_for_actor(se.etablissement_id, se.user_id, &se.role, id, b)
+        .await
+        .map(Json)
+        .map_err(map_db)
 }
 
-async fn versions(State(s): State<AppState>, se: EntSession, Path(id): Path<Uuid>) -> Res<Json<Vec<VersionVue>>> {
-    ent(&s).pub_versions_for_actor(se.etablissement_id, se.user_id, &se.role, id).await.map(Json).map_err(map_db)
+async fn versions(
+    State(s): State<AppState>,
+    se: EntSession,
+    Path(id): Path<Uuid>,
+) -> Res<Json<Vec<VersionVue>>> {
+    ent(&s)
+        .pub_versions_for_actor(se.etablissement_id, se.user_id, &se.role, id)
+        .await
+        .map(Json)
+        .map_err(map_db)
 }
 
-async fn soumettre(State(s): State<AppState>, se: EntSession, Path(id): Path<Uuid>) -> Res<Json<PublicationVue>> {
-    ent(&s).pub_soumettre_for_actor(se.etablissement_id, se.user_id, &se.role, id).await.map(Json).map_err(map_db)
+async fn suivi(
+    State(s): State<AppState>,
+    se: EntSession,
+    Path(id): Path<Uuid>,
+) -> Res<Json<SuiviPublication>> {
+    ent(&s)
+        .pub_suivi_for_actor(se.etablissement_id, se.user_id, &se.role, id)
+        .await
+        .map(Json)
+        .map_err(map_db)
+}
+
+async fn relance_apercu(
+    State(s): State<AppState>,
+    se: EntSession,
+    Path(id): Path<Uuid>,
+) -> Res<Json<ApercuRelance>> {
+    ent(&s)
+        .pub_relance_apercu_for_actor(se.etablissement_id, se.user_id, &se.role, id)
+        .await
+        .map(Json)
+        .map_err(map_db)
+}
+
+async fn relancer(
+    State(s): State<AppState>,
+    se: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<ConfirmationPublication>,
+) -> Res<Json<SuiviPublication>> {
+    ent(&s)
+        .pub_relancer_for_actor(se.etablissement_id, se.user_id, &se.role, id, b)
+        .await
+        .map(Json)
+        .map_err(map_db)
+}
+
+async fn prendre_connaissance(
+    State(s): State<AppState>,
+    se: EntSession,
+    Path(id): Path<Uuid>,
+) -> Res<Json<serde_json::Value>> {
+    ent(&s)
+        .pub_prendre_connaissance_for_actor(se.etablissement_id, se.user_id, &se.role, id)
+        .await
+        .map(|_| Json(serde_json::json!({ "pris_connaissance": true })))
+        .map_err(map_db)
+}
+
+#[derive(Deserialize)]
+struct ExigerPcBody {
+    requise: bool,
+    #[serde(default)]
+    echeance: Option<chrono::NaiveDate>,
+}
+
+async fn exiger_prise_de_connaissance(
+    State(s): State<AppState>,
+    se: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<ExigerPcBody>,
+) -> Res<Json<PublicationVue>> {
+    ent(&s)
+        .pub_prise_de_connaissance_exiger_for_actor(
+            se.etablissement_id,
+            se.user_id,
+            &se.role,
+            id,
+            b.requise,
+            b.echeance,
+        )
+        .await
+        .map(Json)
+        .map_err(map_db)
+}
+
+async fn soumettre(
+    State(s): State<AppState>,
+    se: EntSession,
+    Path(id): Path<Uuid>,
+) -> Res<Json<PublicationVue>> {
+    ent(&s)
+        .pub_soumettre_for_actor(se.etablissement_id, se.user_id, &se.role, id)
+        .await
+        .map(Json)
+        .map_err(map_db)
 }
 
 async fn a_valider(State(s): State<AppState>, se: EntSession) -> Res<Json<Vec<PublicationVue>>> {
-    ent(&s).pub_a_valider_for_actor(se.etablissement_id, se.user_id, &se.role).await.map(Json).map_err(map_db)
+    ent(&s)
+        .pub_a_valider_for_actor(se.etablissement_id, se.user_id, &se.role)
+        .await
+        .map(Json)
+        .map_err(map_db)
 }
 
 async fn apercu_validation(
@@ -231,7 +399,11 @@ async fn valider(
     Path(id): Path<Uuid>,
     Json(b): Json<ConfirmationPublication>,
 ) -> Res<Json<PublicationVue>> {
-    ent(&s).pub_valider_for_actor(se.etablissement_id, se.user_id, &se.role, id, b).await.map(Json).map_err(map_db)
+    ent(&s)
+        .pub_valider_for_actor(se.etablissement_id, se.user_id, &se.role, id, b)
+        .await
+        .map(Json)
+        .map_err(map_db)
 }
 
 #[derive(Deserialize)]
@@ -246,14 +418,28 @@ async fn renvoyer(
     Json(b): Json<RenvoiBody>,
 ) -> Res<Json<PublicationVue>> {
     ent(&s)
-        .pub_renvoyer_for_actor(se.etablissement_id, se.user_id, &se.role, id, &b.commentaire)
+        .pub_renvoyer_for_actor(
+            se.etablissement_id,
+            se.user_id,
+            &se.role,
+            id,
+            &b.commentaire,
+        )
         .await
         .map(Json)
         .map_err(map_db)
 }
 
-async fn apercu(State(s): State<AppState>, se: EntSession, Path(id): Path<Uuid>) -> Res<Json<ApercuPublication>> {
-    ent(&s).pub_apercu_for_actor(se.etablissement_id, se.user_id, &se.role, id).await.map(Json).map_err(map_db)
+async fn apercu(
+    State(s): State<AppState>,
+    se: EntSession,
+    Path(id): Path<Uuid>,
+) -> Res<Json<ApercuPublication>> {
+    ent(&s)
+        .pub_apercu_for_actor(se.etablissement_id, se.user_id, &se.role, id)
+        .await
+        .map(Json)
+        .map_err(map_db)
 }
 
 async fn publier(
@@ -262,7 +448,11 @@ async fn publier(
     Path(id): Path<Uuid>,
     Json(b): Json<ConfirmationPublication>,
 ) -> Res<Json<PublicationVue>> {
-    ent(&s).pub_publier_for_actor(se.etablissement_id, se.user_id, &se.role, id, b).await.map(Json).map_err(map_db)
+    ent(&s)
+        .pub_publier_for_actor(se.etablissement_id, se.user_id, &se.role, id, b)
+        .await
+        .map(Json)
+        .map_err(map_db)
 }
 
 async fn retirer(
@@ -279,7 +469,11 @@ async fn retirer(
 }
 
 async fn fil(State(s): State<AppState>, se: EntSession) -> Res<Json<Vec<PublicationFil>>> {
-    ent(&s).pub_fil_for_actor(se.etablissement_id, se.user_id, &se.role).await.map(Json).map_err(map_db)
+    ent(&s)
+        .pub_fil_for_actor(se.etablissement_id, se.user_id, &se.role)
+        .await
+        .map(Json)
+        .map_err(map_db)
 }
 
 async fn marquer_lue(
@@ -318,6 +512,8 @@ mod tests {
             soumise_le: None,
             programmee_le: None,
             epinglee_jusqu_au: None,
+            prise_connaissance_requise: false,
+            prise_connaissance_echeance: None,
             validee_par_user_id: None,
             renvoi_commentaire: None,
             version: 1,
@@ -328,13 +524,18 @@ mod tests {
             nb_destinataires: 0,
             nb_lues: 0,
         };
-        let dto: PublicationDto = serde_json::from_value(serde_json::to_value(&v).unwrap()).unwrap();
+        let dto: PublicationDto =
+            serde_json::from_value(serde_json::to_value(&v).unwrap()).unwrap();
         assert_eq!(dto.id, v.id);
     }
 }
 
 async fn rubriques(State(s): State<AppState>, se: EntSession) -> Res<Json<Vec<RubriqueVue>>> {
-    ent(&s).pub_rubriques_for_actor(se.etablissement_id, se.user_id, &se.role).await.map(Json).map_err(map_db)
+    ent(&s)
+        .pub_rubriques_for_actor(se.etablissement_id, se.user_id, &se.role)
+        .await
+        .map(Json)
+        .map_err(map_db)
 }
 
 async fn creer_rubrique(
@@ -343,7 +544,14 @@ async fn creer_rubrique(
     Json(b): Json<RubriqueBody>,
 ) -> Res<Json<RubriqueVue>> {
     ent(&s)
-        .pub_rubrique_creer_for_actor(se.etablissement_id, se.user_id, &se.role, &b.code, &b.libelle, b.ordre)
+        .pub_rubrique_creer_for_actor(
+            se.etablissement_id,
+            se.user_id,
+            &se.role,
+            &b.code,
+            &b.libelle,
+            b.ordre,
+        )
         .await
         .map(Json)
         .map_err(map_db)

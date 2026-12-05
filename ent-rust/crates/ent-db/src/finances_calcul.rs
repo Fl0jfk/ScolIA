@@ -474,7 +474,11 @@ mod tests {
         assert_eq!(taux(100_000, 1_000), 10_000);
         assert_eq!(taux(99_999, 1_500), 14_999);
         assert_eq!(taux(100, 20_000), 100, "borné à 100 %");
-        assert_eq!(remise_haute(99_999, 1_500), 15_000, "remise arrondie vers le haut");
+        assert_eq!(
+            remise_haute(99_999, 1_500),
+            15_000,
+            "remise arrondie vers le haut"
+        );
         assert_eq!(remise_haute(100_000, 1_000), 10_000);
         assert_eq!(remise_haute(100, 20_000), 100, "bornée au montant");
         assert_eq!(remise_haute(1, 1), 1);

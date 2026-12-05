@@ -15,9 +15,7 @@ pub struct LigneParcoursup {
 }
 
 pub fn render_parcoursup_csv(lignes: &[LigneParcoursup]) -> String {
-    let mut out = String::from(
-        "ine;nom;prenom;classe;formation;rang_voeu;moyenne\n",
-    );
+    let mut out = String::from("ine;nom;prenom;classe;formation;rang_voeu;moyenne\n");
     for l in lignes {
         let moy = l
             .moyenne_generale

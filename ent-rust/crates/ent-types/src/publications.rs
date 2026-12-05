@@ -40,6 +40,10 @@ pub struct PublicationDto {
     #[serde(default)]
     pub epinglee_jusqu_au: Option<NaiveDate>,
     #[serde(default)]
+    pub prise_connaissance_requise: bool,
+    #[serde(default)]
+    pub prise_connaissance_echeance: Option<NaiveDate>,
+    #[serde(default)]
     pub validee_par_user_id: Option<Uuid>,
     /// Commentaire du valideur quand la publication a été renvoyée.
     #[serde(default)]
@@ -115,6 +119,13 @@ pub struct PublicationFilDto {
     /// Numéro de version : plus de 1 = corrigée depuis sa publication.
     #[serde(default)]
     pub version: i32,
+    /// L'auteur demande un geste explicite « j'ai pris connaissance ».
+    #[serde(default)]
+    pub prise_connaissance_requise: bool,
+    #[serde(default)]
+    pub prise_connaissance_echeance: Option<NaiveDate>,
+    #[serde(default)]
+    pub pris_connaissance: bool,
     /// Épinglée : en tête du fil jusqu'à sa date de fin.
     #[serde(default)]
     pub epinglee: bool,
@@ -175,4 +186,48 @@ pub struct CorrectionPublicationBody {
     /// `forme` | `fond`.
     pub type_correction: String,
     pub motif: String,
+}
+
+/// `GET /publications/{id}/suivi`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SuiviPublicationDto {
+    pub publication_id: Uuid,
+    pub nb_eleves: i64,
+    pub touches: i64,
+    pub pleinement: i64,
+    pub non_touches: i64,
+    pub nb_destinataires: i64,
+    pub nb_lues: i64,
+    #[serde(default)]
+    pub nb_prises_de_connaissance: Option<i64>,
+    pub par_classe: Vec<SuiviClasseDto>,
+    pub non_lecteurs: Vec<NonLecteurDto>,
+    pub relances_faites: i16,
+    pub relance_possible: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SuiviClasseDto {
+    pub classe: String,
+    pub eleves: i64,
+    pub touches: i64,
+    pub pleinement: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NonLecteurDto {
+    pub eleve_id: Uuid,
+    pub prenom: String,
+    pub nom: String,
+    #[serde(default)]
+    pub classe: Option<String>,
+}
+
+/// `POST /publications/{id}/relance-apercu`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ApercuRelanceDto {
+    pub publication_id: Uuid,
+    pub numero: i16,
+    pub nb_destinataires: usize,
+    pub empreinte: String,
 }

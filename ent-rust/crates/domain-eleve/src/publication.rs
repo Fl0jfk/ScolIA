@@ -85,7 +85,14 @@ impl NaturePublication {
     /// Natures ouvertes dans ce lot : les autres (représentants, partenaires, notes de service) arrivent
     /// avec leurs lots (AN8, AN9) et leurs règles propres.
     pub fn ouverte_an1a(self) -> bool {
-        matches!(self, Self::Annonce | Self::Actualite | Self::Lettre | Self::Campagne | Self::AvisOrganisation)
+        matches!(
+            self,
+            Self::Annonce
+                | Self::Actualite
+                | Self::Lettre
+                | Self::Campagne
+                | Self::AvisOrganisation
+        )
     }
 }
 
@@ -296,14 +303,21 @@ pub struct CritereAudience {
 /// Vérifie la forme des critères (sans base) : au moins une inclusion, pas de doublon, la cible attendue.
 pub fn valider_criteres(criteres: &[CritereAudience]) -> Result<(), PublicationRefus> {
     if criteres.is_empty() || !criteres.iter().any(|c| c.sens == SensCritere::Inclure) {
-        return Err(PublicationRefus("au moins un critère d'inclusion est nécessaire"));
+        return Err(PublicationRefus(
+            "au moins un critère d'inclusion est nécessaire",
+        ));
     }
-    let choisis = criteres.iter().filter(|c| c.type_ == TypeCritere::Eleve).count();
+    let choisis = criteres
+        .iter()
+        .filter(|c| c.type_ == TypeCritere::Eleve)
+        .count();
     if criteres.len() - choisis > CRITERES_MAX {
         return Err(PublicationRefus("trop de critères"));
     }
     if choisis > ELEVES_CHOISIS_MAX {
-        return Err(PublicationRefus("200 élèves choisis au plus : visez une classe ou un groupe"));
+        return Err(PublicationRefus(
+            "200 élèves choisis au plus : visez une classe ou un groupe",
+        ));
     }
     for c in criteres {
         match (c.type_, c.cible_id) {
@@ -330,16 +344,23 @@ pub const SEUIL_VALIDATION: usize = 200;
 /// Validation exigée : tout l'établissement visé, ou plus de [`SEUIL_VALIDATION`] personnes (R-PB10).
 pub fn validation_requise(criteres: &[CritereAudience], nb_destinataires: usize) -> bool {
     nb_destinataires > SEUIL_VALIDATION
-        || criteres.iter().any(|c| c.sens == SensCritere::Inclure && c.type_ == TypeCritere::Etablissement)
+        || criteres
+            .iter()
+            .any(|c| c.sens == SensCritere::Inclure && c.type_ == TypeCritere::Etablissement)
 }
 
 /// Épingles : au plus 2 par public, 30 jours au plus (§9.3).
 pub const EPINGLES_MAX: i64 = 2;
 
 /// Programmation : dans au moins 5 minutes, dans 90 jours au plus.
-pub fn valider_programmation(quand: DateTime<Utc>, maintenant: DateTime<Utc>) -> Result<(), PublicationRefus> {
+pub fn valider_programmation(
+    quand: DateTime<Utc>,
+    maintenant: DateTime<Utc>,
+) -> Result<(), PublicationRefus> {
     if quand < maintenant + chrono::Duration::minutes(5) {
-        return Err(PublicationRefus("la programmation se place au moins 5 minutes plus tard"));
+        return Err(PublicationRefus(
+            "la programmation se place au moins 5 minutes plus tard",
+        ));
     }
     if quand > maintenant + chrono::Duration::days(90) {
         return Err(PublicationRefus("la programmation ne dépasse pas 90 jours"));
@@ -353,7 +374,9 @@ pub fn valider_epingle(jusqu_au: NaiveDate, aujourdhui: NaiveDate) -> Result<(),
         return Err(PublicationRefus("la fin d'épingle est déjà passée"));
     }
     if jusqu_au > aujourdhui + chrono::Duration::days(30) {
-        return Err(PublicationRefus("une publication s'épingle 30 jours au plus"));
+        return Err(PublicationRefus(
+            "une publication s'épingle 30 jours au plus",
+        ));
     }
     Ok(())
 }
@@ -401,7 +424,9 @@ pub fn plan_correction(
     let (titre, chapeau, corps) = plan_contenu(titre, chapeau, corps)?;
     let motif = assainir_texte(motif, false)?;
     if motif.is_empty() || motif.chars().count() > MOTIF_MAX {
-        return Err(PublicationRefus("motif de la correction : 1 à 300 caractères"));
+        return Err(PublicationRefus(
+            "motif de la correction : 1 à 300 caractères",
+        ));
     }
     let empreinte = empreinte_version(&titre, chapeau.as_deref(), &corps);
     if empreinte == empreinte_actuelle {
@@ -411,10 +436,15 @@ pub fn plan_correction(
 }
 
 /// Période d'affichage : ni dans le passé, ni au-delà d'un an.
-pub fn valider_affichage(jusqu_au: Option<NaiveDate>, aujourdhui: NaiveDate) -> Result<(), PublicationRefus> {
+pub fn valider_affichage(
+    jusqu_au: Option<NaiveDate>,
+    aujourdhui: NaiveDate,
+) -> Result<(), PublicationRefus> {
     match jusqu_au {
         None => Ok(()),
-        Some(j) if j < aujourdhui => Err(PublicationRefus("la date de fin d'affichage est déjà passée")),
+        Some(j) if j < aujourdhui => Err(PublicationRefus(
+            "la date de fin d'affichage est déjà passée",
+        )),
         Some(j) if j > aujourdhui + chrono::Duration::days(366) => {
             Err(PublicationRefus("l'affichage dure un an au plus"))
         }
@@ -429,7 +459,10 @@ pub fn lint_minimisation(titre: &str, chapeau: Option<&str>, corps: &str) -> Vec
     let tout = format!("{titre}\n{}\n{corps}", chapeau.unwrap_or("")).to_lowercase();
     let mut out = Vec::new();
     let chiffres: String = tout.chars().filter(|c| c.is_ascii_digit()).collect();
-    if tout.contains("iban") || tout.contains("fr76") || (chiffres.len() >= 23 && tout.contains("fr")) {
+    if tout.contains("iban")
+        || tout.contains("fr76")
+        || (chiffres.len() >= 23 && tout.contains("fr"))
+    {
         out.push("un numéro de compte bancaire semble figurer dans le texte");
     }
     if tout.contains('€') || tout.contains(" euros") {
@@ -451,12 +484,24 @@ pub fn lint_minimisation(titre: &str, chapeau: Option<&str>, corps: &str) -> Vec
         out.push("un numéro (téléphone, sécurité sociale ou autre) semble figurer dans le texte");
     }
     const SENSIBLES: [&str; 12] = [
-        "handicap", "pai ", "médicament", "divorce", "garde alternée", "signalement", "exclusion",
-        "conseil de discipline", "tdah", "dys", "protection de l'enfance", "décision de justice",
+        "handicap",
+        "pai ",
+        "médicament",
+        "divorce",
+        "garde alternée",
+        "signalement",
+        "exclusion",
+        "conseil de discipline",
+        "tdah",
+        "dys",
+        "protection de l'enfance",
+        "décision de justice",
     ];
     if SENSIBLES.iter().any(|m| {
         let m = m.trim();
-        tout.split(|c: char| !c.is_alphanumeric() && c != '\'').any(|w| w == m) || (m.contains(' ') && tout.contains(m))
+        tout.split(|c: char| !c.is_alphanumeric() && c != '\'')
+            .any(|w| w == m)
+            || (m.contains(' ') && tout.contains(m))
     }) {
         out.push("un terme sensible figure dans le texte : une information diffusée à beaucoup de familles n'est pas le bon canal");
     }
@@ -480,7 +525,9 @@ pub fn assainir_texte(brut: &str, multiligne: bool) -> Result<String, Publicatio
         if c == '<' {
             if let Some(n) = chars.peek() {
                 if n.is_ascii_alphabetic() || *n == '/' || *n == '!' || *n == '?' {
-                    return Err(PublicationRefus("le texte ne peut pas contenir de balisage HTML"));
+                    return Err(PublicationRefus(
+                        "le texte ne peut pas contenir de balisage HTML",
+                    ));
                 }
             }
         }
@@ -506,7 +553,14 @@ pub fn empreinte_diffusion(
 ) -> String {
     let mut crit: Vec<String> = criteres
         .iter()
-        .map(|c| format!("{}:{}:{}", c.sens.as_str(), c.type_.as_str(), c.cible_id.map(|i| i.to_string()).unwrap_or_default()))
+        .map(|c| {
+            format!(
+                "{}:{}:{}",
+                c.sens.as_str(),
+                c.type_.as_str(),
+                c.cible_id.map(|i| i.to_string()).unwrap_or_default()
+            )
+        })
         .collect();
     crit.sort();
     let mut dest: Vec<String> = destinataires
@@ -577,36 +631,52 @@ pub fn plan_contenu(
     if corps.is_empty() || corps.chars().count() > CORPS_MAX {
         return Err(PublicationRefus("texte : 1 à 8 000 caractères"));
     }
-    if chapeau.as_ref().is_some_and(|c| c.chars().count() > CHAPEAU_MAX) {
+    if chapeau
+        .as_ref()
+        .is_some_and(|c| c.chars().count() > CHAPEAU_MAX)
+    {
         return Err(PublicationRefus("chapeau : 300 caractères au plus"));
     }
     Ok((titre, chapeau, corps))
 }
 
-pub fn plan_creer_publication(cmd: CreerPublication) -> Result<PublicationPlanifiee, PublicationRefus> {
+pub fn plan_creer_publication(
+    cmd: CreerPublication,
+) -> Result<PublicationPlanifiee, PublicationRefus> {
     if cmd.etablissement_id.is_nil() || cmd.auteur_user_id.is_nil() {
         return Err(PublicationRefus("établissement ou auteur manquant"));
     }
-    let nature = NaturePublication::parse(&cmd.nature).ok_or(PublicationRefus("nature inconnue"))?;
+    let nature =
+        NaturePublication::parse(&cmd.nature).ok_or(PublicationRefus("nature inconnue"))?;
     if !nature.ouverte_an1a() {
-        return Err(PublicationRefus("cette nature de publication n'est pas encore ouverte"));
+        return Err(PublicationRefus(
+            "cette nature de publication n'est pas encore ouverte",
+        ));
     }
-    let public_vise = PublicVise::parse(&cmd.public_vise).ok_or(PublicationRefus("public inconnu"))?;
+    let public_vise =
+        PublicVise::parse(&cmd.public_vise).ok_or(PublicationRefus("public inconnu"))?;
     if public_vise == PublicVise::Personnels {
-        return Err(PublicationRefus("la publication aux personnels n'est pas encore ouverte"));
+        return Err(PublicationRefus(
+            "la publication aux personnels n'est pas encore ouverte",
+        ));
     }
-    let importance = Importance::parse(&cmd.importance).ok_or(PublicationRefus("importance inconnue"))?;
+    let importance =
+        Importance::parse(&cmd.importance).ok_or(PublicationRefus("importance inconnue"))?;
     let justification = match (importance, cmd.justification_importance) {
         (Importance::Normale, _) => None,
         (Importance::Importante, Some(j)) => {
             let j = assainir_texte(&j, false)?;
             if j.is_empty() || j.chars().count() > JUSTIFICATION_MAX {
-                return Err(PublicationRefus("justification de l'importance : 1 à 300 caractères"));
+                return Err(PublicationRefus(
+                    "justification de l'importance : 1 à 300 caractères",
+                ));
             }
             Some(j)
         }
         (Importance::Importante, None) => {
-            return Err(PublicationRefus("une publication importante se justifie en une phrase"))
+            return Err(PublicationRefus(
+                "une publication importante se justifie en une phrase",
+            ))
         }
     };
     valider_criteres(&cmd.criteres)?;
@@ -616,7 +686,10 @@ pub fn plan_creer_publication(cmd: CreerPublication) -> Result<PublicationPlanif
     Ok(PublicationPlanifiee {
         id: Uuid::new_v4(),
         nature,
-        rubrique_code: cmd.rubrique_code.map(|c| c.trim().to_ascii_lowercase()).filter(|c| !c.is_empty()),
+        rubrique_code: cmd
+            .rubrique_code
+            .map(|c| c.trim().to_ascii_lowercase())
+            .filter(|c| !c.is_empty()),
         trame_code: nature.trame_par_defaut(),
         titre,
         chapeau,
@@ -648,7 +721,11 @@ mod tests {
             importance: "normale".into(),
             justification_importance: None,
             affiche_jusqu_au: None,
-            criteres: vec![CritereAudience { sens: SensCritere::Inclure, type_: TypeCritere::Etablissement, cible_id: None }],
+            criteres: vec![CritereAudience {
+                sens: SensCritere::Inclure,
+                type_: TypeCritere::Etablissement,
+                cible_id: None,
+            }],
         }
     }
 
@@ -674,7 +751,10 @@ mod tests {
         assert!(plan_creer_publication(c).is_err());
         let mut c = cmd();
         c.corps = "3 < 5 et 7 > 2".into();
-        assert!(plan_creer_publication(c).is_ok(), "une comparaison n'est pas du balisage");
+        assert!(
+            plan_creer_publication(c).is_ok(),
+            "une comparaison n'est pas du balisage"
+        );
     }
 
     #[test]
@@ -684,13 +764,29 @@ mod tests {
         assert!(plan_creer_publication(c.clone()).is_err());
         c.justification_importance = Some("Changement d'horaire demain".into());
         assert!(plan_creer_publication(c).is_ok());
-        let seul_exclure = vec![CritereAudience { sens: SensCritere::Exclure, type_: TypeCritere::Etablissement, cible_id: None }];
+        let seul_exclure = vec![CritereAudience {
+            sens: SensCritere::Exclure,
+            type_: TypeCritere::Etablissement,
+            cible_id: None,
+        }];
         assert!(valider_criteres(&seul_exclure).is_err());
-        let sans_cible = vec![CritereAudience { sens: SensCritere::Inclure, type_: TypeCritere::Classe, cible_id: None }];
+        let sans_cible = vec![CritereAudience {
+            sens: SensCritere::Inclure,
+            type_: TypeCritere::Classe,
+            cible_id: None,
+        }];
         assert!(valider_criteres(&sans_cible).is_err());
         let doublon = vec![
-            CritereAudience { sens: SensCritere::Inclure, type_: TypeCritere::Niveau, cible_id: Some(Uuid::from_u128(9)) },
-            CritereAudience { sens: SensCritere::Inclure, type_: TypeCritere::Niveau, cible_id: Some(Uuid::from_u128(9)) },
+            CritereAudience {
+                sens: SensCritere::Inclure,
+                type_: TypeCritere::Niveau,
+                cible_id: Some(Uuid::from_u128(9)),
+            },
+            CritereAudience {
+                sens: SensCritere::Inclure,
+                type_: TypeCritere::Niveau,
+                cible_id: Some(Uuid::from_u128(9)),
+            },
         ];
         assert!(valider_criteres(&doublon).is_err());
     }
@@ -718,7 +814,9 @@ mod tests {
 
     #[test]
     fn empreinte_diffusion_depend_des_destinataires() {
-        let crit = valider_criteres(&cmd().criteres).map(|_| cmd().criteres).unwrap();
+        let crit = valider_criteres(&cmd().criteres)
+            .map(|_| cmd().criteres)
+            .unwrap();
         let u = Uuid::from_u128(5);
         let a = empreinte_diffusion("x", &crit, &[(u, None)]);
         let b = empreinte_diffusion("x", &crit, &[(u, None), (Uuid::from_u128(6), None)]);
@@ -745,7 +843,11 @@ mod tests {
     #[test]
     fn eleves_choisis_bornes() {
         let mut c: Vec<CritereAudience> = (0..201u128)
-            .map(|i| CritereAudience { sens: SensCritere::Inclure, type_: TypeCritere::Eleve, cible_id: Some(Uuid::from_u128(i + 1)) })
+            .map(|i| CritereAudience {
+                sens: SensCritere::Inclure,
+                type_: TypeCritere::Eleve,
+                cible_id: Some(Uuid::from_u128(i + 1)),
+            })
             .collect();
         assert!(valider_criteres(&c).is_err());
         c.truncate(200);
@@ -755,12 +857,27 @@ mod tests {
     #[test]
     fn validation_a_quatre_yeux_et_seuil() {
         use StatutPublication::*;
-        assert!(Brouillon.peut_passer_a(Soumise) && Soumise.peut_passer_a(Validee) && Validee.peut_passer_a(Publiee));
+        assert!(
+            Brouillon.peut_passer_a(Soumise)
+                && Soumise.peut_passer_a(Validee)
+                && Validee.peut_passer_a(Publiee)
+        );
         assert!(Soumise.peut_passer_a(Renvoyee) && Renvoyee.peut_passer_a(Brouillon));
-        assert!(!Soumise.peut_passer_a(Publiee), "pas de publication sans validation une fois soumise");
+        assert!(
+            !Soumise.peut_passer_a(Publiee),
+            "pas de publication sans validation une fois soumise"
+        );
         assert!(!Validee.peut_passer_a(Brouillon) && !Retiree.peut_passer_a(Soumise));
-        let tout = vec![CritereAudience { sens: SensCritere::Inclure, type_: TypeCritere::Etablissement, cible_id: None }];
-        let classe = vec![CritereAudience { sens: SensCritere::Inclure, type_: TypeCritere::Classe, cible_id: Some(Uuid::from_u128(1)) }];
+        let tout = vec![CritereAudience {
+            sens: SensCritere::Inclure,
+            type_: TypeCritere::Etablissement,
+            cible_id: None,
+        }];
+        let classe = vec![CritereAudience {
+            sens: SensCritere::Inclure,
+            type_: TypeCritere::Classe,
+            cible_id: Some(Uuid::from_u128(1)),
+        }];
         assert!(validation_requise(&tout, 3));
         assert!(!validation_requise(&classe, 200));
         assert!(validation_requise(&classe, 201));
@@ -777,19 +894,37 @@ mod tests {
         assert!(valider_epingle(j + chrono::Duration::days(31), j).is_err());
         assert!(valider_epingle(j - chrono::Duration::days(1), j).is_err());
         assert!(variation_acceptable(100, 105) && variation_acceptable(100, 95));
-        assert!(!variation_acceptable(100, 106) && !variation_acceptable(100, 0) && !variation_acceptable(0, 5));
+        assert!(
+            !variation_acceptable(100, 106)
+                && !variation_acceptable(100, 0)
+                && !variation_acceptable(0, 5)
+        );
         use StatutPublication::*;
-        assert!(Validee.peut_passer_a(Programmee) && Programmee.peut_passer_a(Publiee) && Publiee.peut_passer_a(Expiree));
+        assert!(
+            Validee.peut_passer_a(Programmee)
+                && Programmee.peut_passer_a(Publiee)
+                && Publiee.peut_passer_a(Expiree)
+        );
         assert!(!Soumise.peut_passer_a(Programmee) && !Expiree.peut_passer_a(Retiree));
     }
 
     #[test]
     fn correction_exige_un_changement_et_un_motif() {
         let e0 = empreinte_version("Titre", None, "Texte");
-        assert!(plan_correction("Titre", None, "Texte", "coquille", &e0).is_err(), "rien ne change");
-        assert!(plan_correction("Titre", None, "Texte corrigé", " ", &e0).is_err(), "motif obligatoire");
-        let (t, _, c, e, m) = plan_correction(" Titre ", None, "Texte corrigé", "date erronée", &e0).unwrap();
-        assert_eq!((t.as_str(), c.as_str(), m.as_str()), ("Titre", "Texte corrigé", "date erronée"));
+        assert!(
+            plan_correction("Titre", None, "Texte", "coquille", &e0).is_err(),
+            "rien ne change"
+        );
+        assert!(
+            plan_correction("Titre", None, "Texte corrigé", " ", &e0).is_err(),
+            "motif obligatoire"
+        );
+        let (t, _, c, e, m) =
+            plan_correction(" Titre ", None, "Texte corrigé", "date erronée", &e0).unwrap();
+        assert_eq!(
+            (t.as_str(), c.as_str(), m.as_str()),
+            ("Titre", "Texte corrigé", "date erronée")
+        );
         assert_ne!(e, e0);
         assert_eq!(TypeCorrection::parse("fond"), Some(TypeCorrection::Fond));
         assert!(TypeCorrection::parse("autre").is_none());

@@ -1,9 +1,9 @@
 //! Persistance des annonces de l'établissement.
+use crate::tenant_tx::TenantTx;
 use chrono::{DateTime, Utc};
 use domain_eleve::{Annonce, AudienceAnnonce, DomainError, StatutAnnonce};
 use sqlx::PgPool;
 use uuid::Uuid;
-use crate::tenant_tx::TenantTx;
 
 pub struct PgAnnonceRepo {
     pool: PgPool,
@@ -15,7 +15,9 @@ impl PgAnnonceRepo {
     }
 
     pub async fn insert(&self, a: &Annonce) -> Result<(), DomainError> {
-        let mut tx = TenantTx::begin(&self.pool, a.etablissement_id).await.map_err(map_sqlx)?;
+        let mut tx = TenantTx::begin(&self.pool, a.etablissement_id)
+            .await
+            .map_err(map_sqlx)?;
         sqlx::query(
             r#"
             INSERT INTO ent_annonce (
@@ -45,13 +47,21 @@ impl PgAnnonceRepo {
         Ok(())
     }
 
-    pub async fn get(&self, etablissement_id: Uuid, id: Uuid) -> Result<Option<Annonce>, DomainError> {
+    pub async fn get(
+        &self,
+        etablissement_id: Uuid,
+        id: Uuid,
+    ) -> Result<Option<Annonce>, DomainError> {
         let row = sqlx::query_as::<_, AnnonceSql>(&format!(
             "SELECT {COLONNES} FROM ent_annonce WHERE etablissement_id = $1 AND id = $2"
         ))
         .bind(etablissement_id)
         .bind(id)
-        .fetch_optional(&mut *TenantTx::begin(&self.pool, etablissement_id).await.map_err(map_sqlx)?)
+        .fetch_optional(
+            &mut *TenantTx::begin(&self.pool, etablissement_id)
+                .await
+                .map_err(map_sqlx)?,
+        )
         .await
         .map_err(map_sqlx)?;
         Ok(row.and_then(AnnonceSql::into_annonce))
@@ -64,7 +74,9 @@ impl PgAnnonceRepo {
         id: Uuid,
         par: Uuid,
     ) -> Result<bool, DomainError> {
-        let mut tx = TenantTx::begin(&self.pool, etablissement_id).await.map_err(map_sqlx)?;
+        let mut tx = TenantTx::begin(&self.pool, etablissement_id)
+            .await
+            .map_err(map_sqlx)?;
         let r = sqlx::query(
             "UPDATE ent_annonce SET statut = 'publiee', confirmee_par = $3, confirmee_le = now()
               WHERE etablissement_id = $1 AND id = $2 AND statut = 'apercu'
@@ -88,7 +100,9 @@ impl PgAnnonceRepo {
         par: Uuid,
         motif: &str,
     ) -> Result<bool, DomainError> {
-        let mut tx = TenantTx::begin(&self.pool, etablissement_id).await.map_err(map_sqlx)?;
+        let mut tx = TenantTx::begin(&self.pool, etablissement_id)
+            .await
+            .map_err(map_sqlx)?;
         let r = sqlx::query(
             "UPDATE ent_annonce
                 SET statut = 'retiree', retiree_par = $3, retiree_le = now(), retiree_motif = $4
@@ -123,10 +137,17 @@ impl PgAnnonceRepo {
         .bind(etablissement_id)
         .bind(limit.clamp(1, 500))
         .bind(lecteur_user_id)
-        .fetch_all(&mut *TenantTx::begin(&self.pool, etablissement_id).await.map_err(map_sqlx)?)
+        .fetch_all(
+            &mut *TenantTx::begin(&self.pool, etablissement_id)
+                .await
+                .map_err(map_sqlx)?,
+        )
         .await
         .map_err(map_sqlx)?;
-        Ok(rows.into_iter().filter_map(AnnonceSql::into_annonce).collect())
+        Ok(rows
+            .into_iter()
+            .filter_map(AnnonceSql::into_annonce)
+            .collect())
     }
 
     /// Annonces **publiées** visibles par les familles de ces classes (M0b, D18 : par
@@ -161,10 +182,17 @@ impl PgAnnonceRepo {
         .bind(classe_libelle)
         .bind(limit.clamp(1, 500))
         .bind(eleve_seulement_tous)
-        .fetch_all(&mut *TenantTx::begin(&self.pool, etablissement_id).await.map_err(map_sqlx)?)
+        .fetch_all(
+            &mut *TenantTx::begin(&self.pool, etablissement_id)
+                .await
+                .map_err(map_sqlx)?,
+        )
         .await
         .map_err(map_sqlx)?;
-        Ok(rows.into_iter().filter_map(AnnonceSql::into_annonce).collect())
+        Ok(rows
+            .into_iter()
+            .filter_map(AnnonceSql::into_annonce)
+            .collect())
     }
 }
 
