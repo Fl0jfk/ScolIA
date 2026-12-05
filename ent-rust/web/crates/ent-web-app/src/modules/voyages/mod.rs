@@ -8,8 +8,10 @@
 
 mod budget;
 mod edition;
+mod jour_j;
 pub mod modele;
 mod modele_edition;
+mod modele_jour_j;
 mod modele_programme;
 mod modele_serie;
 mod programme;
@@ -451,6 +453,7 @@ fn Fiche(d: SortieDetailDto, recharger: Callback<()>) -> impl IntoView {
         <programme::Programme d=d.clone() recharger=recharger/>
         <Encadrants d=d.clone() ecriture=ecriture/>
         <Participants d=d.clone() ecriture=ecriture/>
+        <jour_j::JourJ d=d.clone() ecriture=ecriture/>
         <budget::Budget id=id etat=s.etat.clone() version=s.version recharger=recharger/>
         <Circulaire d=d.clone()/>
         <Journal id=id/>

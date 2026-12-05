@@ -2,10 +2,12 @@
 //! les états et les préconditions sont vérifiés par le serveur ; ce client n'en suppose aucun.
 
 use ent_types::voyages::{
-    BudgetDto, CandidatsClasseDto, CirculaireDto, DocumentDto, EncadrantDto, EtapeDto,
-    EtapeSaisieDto, JournalDto, LigneBudgetSaisieDto, ParamsBudgetDto, ParamsCommandeDto,
-    ParticipantDto, RappelDto, ResultatAjoutDto, SortieDetailDto, SortieDto, SortieModifDto,
-    SortieResumeDto, SortieSaisieDto, TableauDirectionDto, VoyageFamilleDto,
+    AppelDepartSaisieDto, AppelEtapeResultatDto, AppelEtapeSaisieDto, AppelEtapeVueDto, BudgetDto,
+    CandidatsClasseDto, CirculaireDto, DocumentDto, EncadrantDto, EtapeDto, EtapeSaisieDto,
+    JournalDto, LigneBudgetSaisieDto, ParamsBudgetDto, ParamsCommandeDto, ParticipantDto,
+    RappelDto, RemiseSaisieDto, ResultatAjoutDto, ResultatDepartDto, ResultatRetourDto,
+    SortieDetailDto, SortieDto, SortieModifDto, SortieResumeDto, SortieSaisieDto,
+    TableauDirectionDto, VoyageFamilleDto,
 };
 use serde_json::json;
 use uuid::Uuid;
@@ -400,6 +402,56 @@ impl ApiClient {
                 String::from_utf8_lossy(&octets).into_owned(),
             ))
         }
+    }
+}
+
+impl ApiClient {
+    /// `POST /voyages/{id}/appel-depart` : appel de départ (sortie prête → en cours).
+    pub async fn voyage_appel_depart(
+        &self,
+        id: Uuid,
+        saisie: &AppelDepartSaisieDto,
+    ) -> Result<ResultatDepartDto, ApiError> {
+        let corps = serde_json::to_value(saisie).map_err(|e| ApiError::Decodage(e.to_string()))?;
+        self.appel(
+            Methode::Post,
+            &format!("/voyages/{id}/appel-depart"),
+            Some(corps),
+        )
+        .await
+    }
+
+    /// `POST /voyages/{id}/retour` : constat du retour et remise, par lots.
+    pub async fn voyage_retour(
+        &self,
+        id: Uuid,
+        lot: &[RemiseSaisieDto],
+    ) -> Result<ResultatRetourDto, ApiError> {
+        let corps = serde_json::to_value(lot).map_err(|e| ApiError::Decodage(e.to_string()))?;
+        self.appel(Methode::Post, &format!("/voyages/{id}/retour"), Some(corps))
+            .await
+    }
+
+    /// `POST /voyages/{id}/appels-etape` : enregistre ou synchronise des appels d'étape (la clé d'appareil
+    /// rend le renvoi sans effet).
+    pub async fn voyage_appels_etape_envoyer(
+        &self,
+        id: Uuid,
+        lot: &[AppelEtapeSaisieDto],
+    ) -> Result<Vec<AppelEtapeResultatDto>, ApiError> {
+        let corps = serde_json::to_value(lot).map_err(|e| ApiError::Decodage(e.to_string()))?;
+        self.appel(
+            Methode::Post,
+            &format!("/voyages/{id}/appels-etape"),
+            Some(corps),
+        )
+        .await
+    }
+
+    /// `GET /voyages/{id}/appels-etape`.
+    pub async fn voyage_appels_etape(&self, id: Uuid) -> Result<Vec<AppelEtapeVueDto>, ApiError> {
+        self.appel(Methode::Get, &format!("/voyages/{id}/appels-etape"), None)
+            .await
     }
 }
 

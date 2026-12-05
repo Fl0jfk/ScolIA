@@ -485,3 +485,74 @@ pub struct RappelDto {
     pub jours_avant: i32,
     pub message: String,
 }
+
+// ───────────────────────── Lots V3a et V6a : jour J (appel de départ, retour, appels d'étape) ─────────────────────────
+
+/// `POST /voyages/{id}/appel-depart` : participants (`participant_id`) présents au départ.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AppelDepartSaisieDto {
+    pub presents: Vec<Uuid>,
+    /// Assume le départ sans les trousses de PAI non cochées (tracé au journal).
+    #[serde(default)]
+    pub trousses_absentes_confirmees: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ResultatDepartDto {
+    pub attendus: i32,
+    pub partis: i32,
+    pub absents: i32,
+    /// Présents au car mais pas prêts : laissés tels quels, à décider par le responsable.
+    pub non_prets_presents: Vec<Uuid>,
+}
+
+/// `POST /voyages/{id}/retour` (liste) : `etat` = `rentre`, `remis` ou `parti_seul_autorise`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RemiseSaisieDto {
+    pub participant_id: Uuid,
+    pub etat: String,
+    #[serde(default)]
+    pub personne_id: Option<Uuid>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ResultatRetourDto {
+    pub constates: i32,
+    pub restants: Vec<Uuid>,
+    pub terminee: bool,
+}
+
+/// Un appel d'étape (lot V6a), avec la clé générée par l'appareil et l'heure du geste.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AppelEtapeSaisieDto {
+    pub cle_client: Uuid,
+    pub etape_id: Uuid,
+    pub fait_le: DateTime<Utc>,
+    pub presents: Vec<Uuid>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AppelEtapeResultatDto {
+    pub cle_client: Uuid,
+    pub accepte: bool,
+    pub deja: bool,
+    pub erreur: Option<String>,
+    pub attendus: i32,
+    pub presents: i32,
+    pub absents: i32,
+    pub absents_ids: Vec<Uuid>,
+    pub differe: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AppelEtapeVueDto {
+    pub id: Uuid,
+    pub etape_id: Uuid,
+    pub fait_appareil_le: DateTime<Utc>,
+    pub synchronise_le: DateTime<Utc>,
+    pub attendus: i32,
+    pub presents: i32,
+    pub absents: i32,
+    pub absents_ids: Vec<Uuid>,
+    pub differe: bool,
+}
