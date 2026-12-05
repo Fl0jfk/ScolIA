@@ -795,3 +795,5 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 **2444** `competences_c2_positionnements` (socle 22, lot C2a : positionnements d'observation, historique des valeurs remplacées par déclencheur, suppression refusée, RLS). Fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé. 2 tables d'établissement avec RLS (+2 au compteur du test RLS).
 
 **2446** `competences_c3_syntheses` (socle 22, lot C3a : synthèses de période et historique des valeurs remplacées, suppression refusée, RLS). Fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé. 2 tables d'établissement avec RLS (+2 au compteur du test RLS).
+
+Plage 440–459 : **457** `edt_t13_demandes` (demandes des professeurs, journal en ajout seul, réglage d'auto-acceptation ; RLS posée dans le même fichier, enregistrée juste après 456 donc après 580). 458–459 restent réservées à T11. `MIGRATION_TAG` inchangé. Aucune colonne JSON ni tableau. Registre des tables +3 ; compte de `tests_rls.rs` +3.

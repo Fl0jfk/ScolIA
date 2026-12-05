@@ -751,6 +751,10 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_edt_contrainte", "emploi_du_temps_structure", Portee::Etablissement),
     t("ent_edt_contrainte_etab", "emploi_du_temps_structure", Portee::Etablissement).export(),
     t("ent_edt_creneau", "emploi_du_temps_structure", Portee::Etablissement).perso().export(),
+    // Socle 10, lot T13 : demandes des professeurs, leur journal (ajout seul) et l'interrupteur d'auto-acceptation (S-80).
+    t("ent_edt_demande", "emploi_du_temps_structure", Portee::Etablissement).perso().export(),
+    t("ent_edt_demande_journal", "emploi_du_temps_structure", Portee::Etablissement).perso().export(),
+    t("ent_edt_demande_reglage", "emploi_du_temps_structure", Portee::Etablissement),
     t("ent_edt_deplacement", "emploi_du_temps_structure", Portee::Etablissement).perso().export(),
     // Archive datée des déplacements levés (A0, AR-15) : rien ne s'efface.
     t("ent_edt_deplacement_leve", "emploi_du_temps_structure", Portee::Etablissement).perso().export(),

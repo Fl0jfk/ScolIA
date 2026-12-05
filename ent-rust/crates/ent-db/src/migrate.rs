@@ -285,6 +285,7 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("454_edt_t4_rls_permissive"),
     m!("455_edt_t5_rls_permissive"),
     m!("456_edt_t6_rls_permissive"),
+    m!("457_edt_t13_demandes"),
     m!("600_rls_stricte_adhesion_contexte"),
     m!("601_pieces_vers_objets"),
     m!("640_sortie_coeur"),

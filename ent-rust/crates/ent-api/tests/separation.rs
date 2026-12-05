@@ -957,6 +957,17 @@ fn specs_domaine_edt() -> Vec<Spec> {
             ecrire_sur_b("edt-voeu-retirer-B", "DELETE", "/edt/voeux/{appel}", None),
             ecrire_sur_b("edt-voeu-arbitrage-B", "POST", "/edt/voeux/{appel}/arbitrage",
                 Some(r#"{"decision":"souple"}"#)),
+            // Socle 10, lot T13 : demandes des professeurs. Aucune demande n'existe sous l'identifiant d'un créneau : tout est
+            // refusé ou introuvable, y compris sur la cible B ; un professeur ne voit que les siennes.
+            Spec { b: Attendu::RefuseOuIndistinct, ..lire("edt-demandes-mes", "/edt/demandes",
+                &[Prof], &[Prof]) },
+            Spec { b: Attendu::RefuseOuIndistinct, ..lire("edt-demandes-file", "/edt/demandes/file",
+                &[Direction, Administratif], &[Direction, Administratif]) },
+            Spec { b: Attendu::RefuseOuIndistinct, ..lire("edt-demandes-reglage", "/edt/demandes/reglage",
+                &[Direction, Administratif], &[Direction, Administratif]) },
+            ecrire_sur_b("edt-demande-echange-B", "POST", "/edt/demandes/{appel}/echange", Some(r#"{"accepte":true}"#)),
+            ecrire_sur_b("edt-demande-annuler-B", "POST", "/edt/demandes/{appel}/annuler", None),
+            ecrire_sur_b("edt-demande-decision-B", "POST", "/edt/demandes/{appel}/decision", Some(r#"{"accepte":false,"motif":"x"}"#)),
     ]
 }
 
