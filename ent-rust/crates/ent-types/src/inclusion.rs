@@ -95,3 +95,23 @@ pub struct ReferentInclusionDto {
 pub struct DesignerReferentDto {
     pub agent_id: uuid::Uuid,
 }
+
+/// Mesure diffusée à l'élève (libellé du catalogue seulement : ni dispositif, ni diagnostic).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MesureServieDto {
+    pub code: String,
+    pub libelle: String,
+}
+
+/// Élève d'une classe du professeur ayant une mesure en vigueur (`GET /inclusion/mes-eleves-amenages`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EleveAmenageDto {
+    pub eleve_id: uuid::Uuid,
+    pub nom: String,
+    pub prenom: String,
+    #[serde(default)]
+    pub classe: Option<String>,
+    pub mesures: Vec<MesureServieDto>,
+    /// J'ai accusé lecture de toutes les versions en vigueur.
+    pub lu: bool,
+}

@@ -1,7 +1,7 @@
 //! Inclusion (socle 35) : routes `/inclusion/…` d'`ent-api`, inchangées ; types d'`ent-types::inclusion`.
 
 use ent_types::inclusion::{
-    DesignerReferentDto, MesAccesInclusionDto, ModeleTraduitDto, ModifierParametresInclusionDto,
+    DesignerReferentDto, EleveAmenageDto, MesAccesInclusionDto, ModeleTraduitDto, ModifierParametresInclusionDto,
     NouveauModeleTraduitDto, ParametresInclusionDto, ReferentInclusionDto,
 };
 
@@ -67,5 +67,11 @@ impl ApiClient {
     pub async fn inclusion_retirer_referent(&self, id: uuid::Uuid) -> Result<(), ApiError> {
         self.appel(Methode::Delete, &format!("/inclusion/referents/{id}"), None)
             .await
+    }
+
+    /// `GET /inclusion/mes-eleves-amenages` : élèves que je peux lire avec une mesure en vigueur, non lus d'abord.
+    /// Chaque lecture est tracée par élève côté serveur : l'écran charge **une fois**, sans rafraîchissement automatique.
+    pub async fn inclusion_mes_eleves_amenages(&self) -> Result<Vec<EleveAmenageDto>, ApiError> {
+        self.appel(Methode::Get, "/inclusion/mes-eleves-amenages", None).await
     }
 }

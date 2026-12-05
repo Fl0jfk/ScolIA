@@ -99,3 +99,9 @@ Conception : proposé. W0 à W2 : à implémenter et tester (natif + CI), non va
 - Logique pure testée en natif (`referents_modele.rs`, 4 tests) ; 726 tests natifs du crate au total.
 - Limite : on ne se désigne pas soi-même, mais l'écran ne sait pas quel agent est « moi » (pas de lien compte → agent côté web) : l'agent de la direction est proposé et le serveur répond 409 avec son message.
 - Non vérifié ici : rendu navigateur, clavier, lecteur d'écran ; pas de test contre le vrai backend.
+
+## Livraison W2a (2026-12-05) : mes élèves à aménagement
+- Écran `/web/inclusion/mes-eleves` (lien depuis l'accueil pour qui peut lire les mesures) : les élèves de mon périmètre avec une mesure en vigueur, **non lus d'abord (ordre du serveur conservé)**, état « À lire » / « Mesures lues » en toutes lettres (badge doublé par la couleur, phrase complète pour le lecteur d'écran), recherche sans accent, filtre de classe, « à lire seulement ». Chargement **une fois** (lecture tracée par élève, dite à l'écran), aucun identifiant d'élève dans l'adresse.
+- **Pas encore** : le détail des mesures d'un élève, l'accusé de lecture et l'avis ; ils viennent avec W2b (« mes accompagnés » et « mes aménagements » suivent la même logique que sur mobile).
+- Q3 (convergence) : `/web/amenagements` (Santé S2-11) et cet écran coexistent ; ce dernier ne lit que les mesures diffusées par un dossier d'inclusion. À trancher avant W3.
+- 749 tests natifs d'`ent-web-app` OK ; non vérifié : rendu navigateur, clavier, lecteur d'écran ; pas de test contre le vrai backend.

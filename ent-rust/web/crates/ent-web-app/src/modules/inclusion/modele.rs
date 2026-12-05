@@ -30,6 +30,9 @@ pub fn liens(acces: &AccesInclusion) -> Vec<(&'static str, &'static str)> {
             "/web/inclusion/modeles-traduits",
         ));
     }
+    if acces.lecture_mesures() {
+        v.push(("Mes élèves à aménagement", "/web/inclusion/mes-eleves"));
+    }
     if acces.gere() {
         v.push(("Réglages de l'inclusion", "/web/inclusion/parametres"));
         v.push(("Référents de l'inclusion", "/web/inclusion/referents"));
@@ -73,6 +76,14 @@ mod tests {
             3
         );
         assert!(liens(&dto(|d| d.coordonnateur_upe2a = true)).len() == 1);
+        // Un professeur qui lit les mesures a « Mes élèves à aménagement », rien d'autre.
+        assert_eq!(
+            liens(&dto(|d| d.lecture_mesures = true))
+                .iter()
+                .map(|l| l.1)
+                .collect::<Vec<_>>(),
+            vec!["/web/inclusion/mes-eleves"]
+        );
         assert!(liens(&dto(|d| d.famille = true)).is_empty());
         assert!(liens(&AccesInclusion::default()).is_empty());
     }
