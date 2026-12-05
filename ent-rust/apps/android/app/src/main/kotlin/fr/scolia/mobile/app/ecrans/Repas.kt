@@ -1,5 +1,6 @@
 package fr.scolia.mobile.app.ecrans
 
+import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import fr.scolia.mobile.app.AppModele
@@ -31,6 +33,8 @@ import fr.scolia.mobile.app.ui.Ligne
 import fr.scolia.mobile.app.ui.MiseAJour
 import fr.scolia.mobile.app.ui.Titre
 import fr.scolia.mobile.core.ActiviteRepas
+import fr.scolia.mobile.core.AllergenesMenu
+import fr.scolia.mobile.core.MenuCantine
 import fr.scolia.mobile.core.DispenseRepas
 import fr.scolia.mobile.core.ErreurApi
 import fr.scolia.mobile.core.EtatConnexion
@@ -39,6 +43,7 @@ import fr.scolia.mobile.core.LigneDroitRepas
 import fr.scolia.mobile.core.Profil
 import fr.scolia.mobile.core.Restauration
 import fr.scolia.mobile.core.activitesRepas
+import fr.scolia.mobile.core.allergenesMenus
 import fr.scolia.mobile.core.annulerDispenseRepas
 import fr.scolia.mobile.core.dispensesRepas
 import fr.scolia.mobile.core.droitsRepas
@@ -49,8 +54,8 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 // Restauration (socle 40) : menus publiés de la semaine, puis droit au repas de l'élève ou de l'enfant (R1) et dispenses
-// (R0). Le serveur décide de tout : heure limite, horizon, droit. Aucun allergène n'est exposé aux familles par l'API :
-// rien n'est affiché ni deviné. Le droit et les dispenses ne passent pas par le cache hors ligne.
+// (R0). Le serveur décide de tout : heure limite, horizon, droit. Allergènes : les 14 du menu, « non renseigné » jamais lu
+// « sans allergène » ; le filtre personnel reste sur l'appareil. Le droit et les dispenses ne passent pas par le cache hors ligne.
 
 private fun aujourdhui(): LocalDate = LocalDate.now(ZoneId.of("Europe/Paris"))
 
@@ -74,21 +79,70 @@ fun EcranRepas(modele: AppModele, c: EtatConnexion.Connecte) {
     }
 }
 
+private const val PREFS_FILTRE = "scolia_filtre_allergenes"
+private const val CLE_FILTRE = "filtre"
+
+private data class DonneesMenus(val menus: List<MenuCantine>, val allergenes: List<AllergenesMenu>)
+
+/**
+ * Menus de la semaine avec leurs allergènes. Le filtre personnel (« signaler les plats contenant du lait ») est gardé
+ * **sur cet appareil seulement** (R-RS17) : il n'est jamais envoyé au serveur.
+ */
 @Composable
 private fun MenusDeLaSemaine(modele: AppModele, lundi: LocalDate) {
     val client = modele.client!!
     val vendredi = lundi.plusDays(4)
+    val contexte = LocalContext.current
+    val prefs = remember { contexte.getSharedPreferences(PREFS_FILTRE, Context.MODE_PRIVATE) }
+    var filtre by remember { mutableStateOf(Restauration.filtreDepuisTexte(prefs.getString(CLE_FILTRE, null))) }
+    var ouvert by remember { mutableStateOf(false) }
     Chargeur("menus-$lundi", modele::sessionPerdue, {
-        directRepas(try { client.menusCantine(lundi.toString(), vendredi.toString()) } catch (e: ErreurApi.Interdit) { emptyList() })
-    }) { menus, _ ->
+        directRepas(
+            try {
+                DonneesMenus(
+                    client.menusCantine(lundi.toString(), vendredi.toString()),
+                    try { client.allergenesMenus(lundi.toString(), vendredi.toString()) } catch (e: ErreurApi.Interdit) { emptyList() } catch (e: ErreurApi.Introuvable) { emptyList() },
+                )
+            } catch (e: ErreurApi.Interdit) {
+                DonneesMenus(emptyList(), emptyList())
+            },
+        )
+    }) { d, _ ->
         Titre("Menus du ${Restauration.libelleJour(lundi)} au ${Restauration.libelleJour(vendredi)}")
+        OutlinedButton(onClick = { ouvert = !ouvert }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("filtre-allergenes")) {
+            Text(if (filtre.isEmpty()) "Signaler des allergènes" else "Allergènes signalés : ${filtre.size}")
+        }
+        if (ouvert) {
+            Text("Ce choix reste sur ce téléphone : l'établissement ne le sait pas.", style = MaterialTheme.typography.bodySmall)
+            Restauration.ALLERGENES.forEach { a ->
+                val actif = a in filtre
+                val modif = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("filtre-$a")
+                val bascule = {
+                    filtre = if (actif) filtre - a else filtre + a
+                    prefs.edit().putString(CLE_FILTRE, Restauration.filtreVersTexte(filtre)).apply()
+                }
+                if (actif) Button(onClick = { bascule() }, modifier = modif) { Text("✓ ${Restauration.libelleAllergene(a)}") }
+                else OutlinedButton(onClick = { bascule() }, modifier = modif) { Text(Restauration.libelleAllergene(a)) }
+            }
+        }
         Restauration.joursOuvres(lundi).forEach { j ->
-            val m = Restauration.menuDuJour(menus, j)
+            val m = Restauration.menuDuJour(d.menus, j)
             if (m == null) {
                 Ligne(Restauration.libelleJour(j), "Menu non publié")
             } else {
                 Ligne(Restauration.libelleJour(j), Restauration.lignes(m).joinToString(" · ") { it.second }.ifBlank { "Menu non publié" })
                 if (m.notes.isNotBlank()) Text(m.notes, style = MaterialTheme.typography.bodySmall)
+                val al = Restauration.allergenesDuJour(d.allergenes, j)
+                if (al == null) {
+                    Text("Allergènes non renseignés", style = MaterialTheme.typography.bodySmall)
+                } else {
+                    val signales = Restauration.lignesASignaler(al, filtre).map { it.ligne }.toSet()
+                    al.lignes.forEach { l ->
+                        val texte = "${Restauration.libelleLigne(l.ligne)} : ${Restauration.texteAllergenes(l)}"
+                        if (l.ligne in signales) Text("⚠ $texte", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        else Text(texte, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
             }
             HorizontalDivider()
         }

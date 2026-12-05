@@ -10,9 +10,11 @@ import java.time.LocalDate
 // Sources : `GET /menus-cantine` (menus publiés seulement pour une famille ou un élève), `GET /repas/activites`,
 // `GET /eleves/{id}/repas/droits` (R1, phrase fixe par jour), dispenses de R0 (`/eleves/{id}/repas/dispenses`).
 // Le serveur décide de tout : heure limite (9 h 30 le jour même), horizon de 92 jours, cause codée, jamais de motif libre.
-// Les allergènes et consignes alimentaires ne sont pas exposés aux familles par l'API actuelle (ils vivent au socle 34,
-// audience « restauration », côté cuisine) : le mobile n'en affiche ni n'en invente aucun. Le champ libre « notes » du
-// menu est montré tel que le cuisinier l'a publié.
+// Allergènes (lot R5, `GET /menus-cantine/allergenes`) : les 14 allergènes réglementaires déclarés par ligne de menu. Une
+// ligne `declare = false` se lit « non renseigné », jamais « sans allergène ». Les consignes alimentaires d'un enfant
+// (socle 34, santé) ne passent PAS par là : le mobile n'en affiche ni n'en devine aucune. Le filtre personnel d'une
+// famille (« signaler les plats contenant du lait ») reste sur l'appareil et n'est jamais envoyé (R-RS17). Le champ
+// libre « notes » du menu est montré tel que le cuisinier l'a publié.
 
 @Serializable
 data class MenuCantine(
@@ -65,8 +67,85 @@ data class PoserDispenseBody(
     val cause: String,
 )
 
+/** Une ligne du menu et ses allergènes : `declare = false` veut dire « non renseigné ». */
+@Serializable
+data class AllergenesLigne(
+    /** `entree`, `plat` ou `dessert`. */
+    val ligne: String,
+    val declare: Boolean = false,
+    val presents: List<String> = emptyList(),
+    val traces: List<String> = emptyList(),
+)
+
+/** `GET /menus-cantine/allergenes` : un élément par menu de la période. */
+@Serializable
+data class AllergenesMenu(
+    @SerialName("menu_id") val menuId: String,
+    val jour: String,
+    val publie: Boolean = false,
+    val lignes: List<AllergenesLigne> = emptyList(),
+)
+
 /** Logique d'écran pure (testée hors Android). Aucune règle métier : le serveur valide. */
 object Restauration {
+    /** Les 14 allergènes de l'annexe II du règlement (UE) 1169/2011, par code du serveur. */
+    val ALLERGENES = listOf(
+        "gluten", "crustaces", "oeufs", "poissons", "arachides", "soja", "lait", "fruits_a_coque",
+        "celeri", "moutarde", "sesame", "sulfites", "lupin", "mollusques",
+    )
+
+    fun libelleAllergene(c: String): String = when (c) {
+        "gluten" -> "Gluten"
+        "crustaces" -> "Crustacés"
+        "oeufs" -> "Œufs"
+        "poissons" -> "Poissons"
+        "arachides" -> "Arachides"
+        "soja" -> "Soja"
+        "lait" -> "Lait"
+        "fruits_a_coque" -> "Fruits à coque"
+        "celeri" -> "Céleri"
+        "moutarde" -> "Moutarde"
+        "sesame" -> "Sésame"
+        "sulfites" -> "Sulfites"
+        "lupin" -> "Lupin"
+        "mollusques" -> "Mollusques"
+        else -> c
+    }
+
+    fun libelleLigne(l: String): String = when (l) {
+        "entree" -> "Entrée"
+        "plat" -> "Plat"
+        "dessert" -> "Dessert"
+        else -> l
+    }
+
+    /** Texte d'une ligne : « non renseigné » n'est jamais lu comme « sans allergène ». */
+    fun texteAllergenes(l: AllergenesLigne): String = when {
+        !l.declare -> "Allergènes non renseignés"
+        l.presents.isEmpty() && l.traces.isEmpty() -> "Aucun allergène déclaré"
+        else -> listOfNotNull(
+            l.presents.takeIf { it.isNotEmpty() }?.joinToString(", ") { libelleAllergene(it) }?.let { "Contient : $it" },
+            l.traces.takeIf { it.isNotEmpty() }?.joinToString(", ") { libelleAllergene(it) }?.let { "Traces possibles : $it" },
+        ).joinToString(" · ")
+    }
+
+    /** Allergènes du menu d'un jour (menu publié seulement). */
+    fun allergenesDuJour(l: List<AllergenesMenu>, jour: LocalDate): AllergenesMenu? =
+        l.firstOrNull { it.jour.take(10) == jour.toString() && it.publie }
+
+    /**
+     * Lignes à signaler pour le filtre personnel : une ligne qui contient ou peut contenir un allergène filtré, **et**
+     * une ligne non renseignée quand un filtre est actif (on ne peut pas affirmer qu'elle convient).
+     */
+    fun lignesASignaler(m: AllergenesMenu, filtre: Set<String>): List<AllergenesLigne> =
+        if (filtre.isEmpty()) emptyList()
+        else m.lignes.filter { !it.declare || (it.presents + it.traces).any { a -> a in filtre } }
+
+    /** Le filtre ne garde que des codes connus ; il se range en une chaîne locale, triée. */
+    fun filtreVersTexte(f: Set<String>): String = f.filter { it in ALLERGENES }.sorted().joinToString(",")
+
+    fun filtreDepuisTexte(t: String?): Set<String> = t.orEmpty().split(",").filter { it in ALLERGENES }.toSet()
+
     /** Causes que la famille peut annoncer ; les autres (sortie, voyage, stage) viennent des socles sources. */
     val CAUSES_FAMILLE = listOf("absence_annoncee", "panier_fourni", "rendez_vous", "autre")
 
@@ -129,6 +208,9 @@ object Restauration {
 
 suspend fun ApiClient.menusCantine(debut: String, fin: String): List<MenuCantine> =
     get("/menus-cantine?debut=${ApiClient.q(debut)}&fin=${ApiClient.q(fin)}", ListSerializer(MenuCantine.serializer()))
+
+suspend fun ApiClient.allergenesMenus(debut: String, fin: String): List<AllergenesMenu> =
+    get("/menus-cantine/allergenes?debut=${ApiClient.q(debut)}&fin=${ApiClient.q(fin)}", ListSerializer(AllergenesMenu.serializer()))
 
 suspend fun ApiClient.activitesRepas(): List<ActiviteRepas> = get("/repas/activites", ListSerializer(ActiviteRepas.serializer()))
 

@@ -3,8 +3,8 @@ import ScolIACore
 import SwiftUI
 
 // Restauration (socle 40), miroir de `Repas.kt` : menus publiés de la semaine, puis droit au repas de l'élève ou de
-// l'enfant (R1) et dispenses (R0). Le serveur décide de tout (heure limite, horizon, droit). Aucun allergène n'est
-// exposé aux familles par l'API : rien n'est affiché ni deviné. Droit et dispenses ne passent pas par le cache hors ligne.
+// l'enfant (R1) et dispenses (R0). Le serveur décide de tout (heure limite, horizon, droit). Allergènes : les 14 du menu,
+// « non renseigné » jamais lu « sans allergène » ; le filtre personnel reste sur l'appareil. Droit et dispenses ne passent pas par le cache hors ligne.
 
 private func direct<T>(_ v: T) -> Lecture<T> { Lecture(valeur: v, horsLigne: false, horodatage: Date()) }
 
@@ -44,28 +44,85 @@ struct EcranRepas: View {
     }
 }
 
+private struct DonneesMenus {
+    let menus: [MenuCantine]
+    let allergenes: [AllergenesMenu]
+}
+
+/// Menus de la semaine avec leurs allergènes. Le filtre personnel (« signaler les plats contenant du lait ») est gardé
+/// **sur cet appareil seulement** (R-RS17) : il n'est jamais envoyé au serveur.
 private struct MenusDeLaSemaine: View {
     let modele: AppModele
     let lundi: Date
+    @AppStorage("filtre_allergenes") private var filtreTexte = ""
+    @State private var ouvert = false
+
+    private var filtre: Set<String> { Restauration.filtreDepuisTexte(filtreTexte) }
 
     var body: some View {
         let vendredi = Restauration.ajouterJours(lundi, 4)
         Section("Menus du \(Restauration.libelleJour(lundi)) au \(Restauration.libelleJour(vendredi))") {
+            Button(filtre.isEmpty ? "Signaler des allergènes" : "Allergènes signalés : \(filtre.count)") { ouvert.toggle() }
+                .accessibilityIdentifier("filtre-allergenes")
+            if ouvert {
+                Text("Ce choix reste sur ce téléphone : l'établissement ne le sait pas.").font(.footnote)
+                ForEach(Restauration.allergenes, id: \.self) { a in
+                    Button {
+                        var f = filtre
+                        if f.contains(a) { f.remove(a) } else { f.insert(a) }
+                        filtreTexte = Restauration.filtreVersTexte(f)
+                    } label: {
+                        HStack {
+                            Text(Restauration.libelleAllergene(a))
+                            Spacer()
+                            if filtre.contains(a) { Image(systemName: "checkmark") }
+                        }
+                    }
+                    .accessibilityIdentifier("filtre-\(a)")
+                }
+            }
             Chargeur(modele: modele, cle: "menus-\(Restauration.iso(lundi))", charger: {
-                direct(try await ouvertSinon([MenuCantine]()) { try await modele.client!.menusCantine(debut: Restauration.iso(lundi), fin: Restauration.iso(vendredi)) })
-            }) { menus, _ in
+                direct(try await ouvertSinon(DonneesMenus(menus: [], allergenes: [])) {
+                    let c = modele.client!
+                    let menus = try await c.menusCantine(debut: Restauration.iso(lundi), fin: Restauration.iso(vendredi))
+                    let al = (try? await c.allergenesMenus(debut: Restauration.iso(lundi), fin: Restauration.iso(vendredi))) ?? []
+                    return DonneesMenus(menus: menus, allergenes: al)
+                })
+            }) { (d: DonneesMenus, _) in
                 ForEach(Restauration.joursOuvres(lundi), id: \.self) { j in
-                    if let m = Restauration.menuDuJour(menus, j) {
+                    if let m = Restauration.menuDuJour(d.menus, j) {
                         let plats = Restauration.lignes(m).map(\.1).joined(separator: " · ")
                         VStack(alignment: .leading) {
                             Ligne(titre: Restauration.libelleJour(j), detail: plats.isEmpty ? "Menu non publié" : plats)
                             if !m.notes.isEmpty { Text(m.notes).font(.footnote) }
+                            AllergenesDuJour(menu: Restauration.allergenesDuJour(d.allergenes, j), filtre: filtre)
                         }
                     } else {
                         Ligne(titre: Restauration.libelleJour(j), detail: "Menu non publié")
                     }
                 }
             }
+        }
+    }
+}
+
+private struct AllergenesDuJour: View {
+    let menu: AllergenesMenu?
+    let filtre: Set<String>
+
+    var body: some View {
+        if let menu {
+            let signales = Set(Restauration.lignesASignaler(menu, filtre: filtre).map(\.ligne))
+            ForEach(menu.lignes, id: \.ligne) { l in
+                let texte = "\(Restauration.libelleLigne(l.ligne)) : \(Restauration.texteAllergenes(l))"
+                if signales.contains(l.ligne) {
+                    Text("⚠ \(texte)").font(.footnote).foregroundStyle(.red)
+                } else {
+                    Text(texte).font(.footnote)
+                }
+            }
+        } else {
+            Text("Allergènes non renseignés").font(.footnote)
         }
     }
 }

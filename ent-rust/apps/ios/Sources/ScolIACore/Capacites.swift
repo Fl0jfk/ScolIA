@@ -2,7 +2,7 @@ import Foundation
 
 /// Écrans de l'appli quotidienne (D-003), dans l'ordre d'affichage par défaut.
 public enum Module: String, CaseIterable, Identifiable, Sendable {
-    case accueil, appel, vieScolaire, absences, notes, saisieNotes, agenda, edt, messagerie, signaler, aesh, mesAmenagements, infirmerie, monPai, repas, internat, profil
+    case accueil, appel, vieScolaire, absences, notes, saisieNotes, agenda, edt, messagerie, signaler, aesh, mesAmenagements, infirmerie, monPai, repas, internat, voyages, profil
     public var id: String { rawValue }
     public var titre: String {
         switch self {
@@ -22,6 +22,7 @@ public enum Module: String, CaseIterable, Identifiable, Sendable {
         case .monPai: return "PAI"
         case .repas: return "Repas"
         case .internat: return "Internat"
+        case .voyages: return "Voyages"
         case .profil: return "Mon compte"
         }
     }
@@ -44,6 +45,7 @@ public enum Module: String, CaseIterable, Identifiable, Sendable {
         case .monPai: return "heart.text.square"
         case .repas: return "fork.knife"
         case .internat: return "bed.double"
+        case .voyages: return "airplane"
         case .profil: return "person.crop.circle"
         }
     }
@@ -91,8 +93,8 @@ public enum Capacites {
         var m: [Module] = [.accueil]
         var enseigne = false
         switch profil {
-        case .eleve: m += [.edt, .agenda, .notes, .messagerie, .mesAmenagements, .monPai, .repas, .internat]
-        case .famille: m += [.absences, .notes, .agenda, .messagerie, .edt, .mesAmenagements, .monPai, .repas, .internat]
+        case .eleve: m += [.edt, .agenda, .notes, .messagerie, .mesAmenagements, .monPai, .repas, .internat, .voyages]
+        case .famille: m += [.absences, .notes, .agenda, .messagerie, .edt, .mesAmenagements, .monPai, .repas, .internat, .voyages]
         case .personnel:
             func a(_ action: String, _ portee: (String) -> Bool = { _ in true }) -> Bool {
                 droits.contains { $0.action == action && portee($0.portee) }
@@ -115,6 +117,8 @@ public enum Capacites {
             if a("violations.declarer") { m.append(.signaler) }
             // Santé (S11) : la file de l'infirmerie se montre à qui saisit le registre (infirmière du cercle) ; le serveur juge.
             if a("sante.registre.saisir") { m.append(.infirmerie) }
+            // Voyages (S42) : la liste minimale des sorties se montre à qui y a droit ; le serveur juge le détail.
+            if a("voyages.annuaire") { m.append(.voyages) }
             // Inclusion (IN10a) : aucun droit n'est émis pour l'AESH (le serveur juge sur l'affectation en cours) ;
             // « Mes élèves » est proposé au personnel qui n'a ni appel, ni vie scolaire, ni saisie de notes.
             if !m.contains(.appel) && !m.contains(.vieScolaire) && !a("notes.saisir") { m.append(.aesh) }

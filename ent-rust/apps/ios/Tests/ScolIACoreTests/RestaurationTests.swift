@@ -94,4 +94,38 @@ final class RestaurationTests: XCTestCase {
         XCTAssertTrue(Capacites.espace(me: me("eleve", eleve: "el1"), droits: []).contient(.repas))
         XCTAssertFalse(Capacites.espace(me: me("prof"), droits: [Droit(action: "absences.lire", portee: "mes_classes")]).contient(.repas))
     }
+
+    let allergenes = """
+    [{"menu_id":"m1","jour":"2026-12-07","publie":true,"lignes":[
+      {"ligne":"entree","declare":true,"presents":["celeri","moutarde"],"traces":["gluten"]},
+      {"ligne":"plat","declare":true,"presents":[],"traces":[]},
+      {"ligne":"dessert","declare":false,"presents":[],"traces":[]}]},
+     {"menu_id":"m2","jour":"2026-12-08","publie":false,"lignes":[]}]
+    """
+
+    func testLesAllergenesSeLisentSansConfondreNonRenseigneEtAucun() async throws {
+        let s = FauxServeur(["GET /menus-cantine/allergenes?debut=2026-12-07&fin=2026-12-11": (200, allergenes)])
+        let l = try await client(s).allergenesMenus(debut: "2026-12-07", fin: "2026-12-11")
+        let lundi = try XCTUnwrap(Restauration.date("2026-12-07"))
+        let m = try XCTUnwrap(Restauration.allergenesDuJour(l, lundi))
+        XCTAssertEqual(Restauration.texteAllergenes(m.lignes[0]), "Contient : Céleri, Moutarde · Traces possibles : Gluten")
+        XCTAssertEqual(Restauration.texteAllergenes(m.lignes[1]), "Aucun allergène déclaré")
+        XCTAssertEqual(Restauration.texteAllergenes(m.lignes[2]), "Allergènes non renseignés")
+        XCTAssertNil(Restauration.allergenesDuJour(l, Restauration.ajouterJours(lundi, 1)), "un brouillon n'est pas montré")
+        XCTAssertEqual(Restauration.allergenes.count, 14)
+        XCTAssertTrue(Restauration.allergenes.allSatisfy { Restauration.libelleAllergene($0) != $0 })
+    }
+
+    func testLeFiltrePersonnelSignaleEtResteLocal() async throws {
+        let s = FauxServeur(["GET /menus-cantine/allergenes?debut=2026-12-07&fin=2026-12-11": (200, allergenes)])
+        let m = try await client(s).allergenesMenus(debut: "2026-12-07", fin: "2026-12-11")[0]
+        XCTAssertTrue(Restauration.lignesASignaler(m, filtre: []).isEmpty, "sans filtre, rien n'est signalé")
+        XCTAssertEqual(Restauration.lignesASignaler(m, filtre: ["gluten"]).map(\.ligne), ["entree", "dessert"], "traces comprises, non renseigné compris")
+        XCTAssertEqual(Restauration.lignesASignaler(m, filtre: ["lait"]).map(\.ligne), ["dessert"], "non renseigné : on ne peut pas affirmer")
+        let t = Restauration.filtreVersTexte(["lait", "gluten", "inconnu"])
+        XCTAssertEqual(t, "gluten,lait")
+        XCTAssertEqual(Restauration.filtreDepuisTexte(t), ["gluten", "lait"])
+        XCTAssertEqual(Restauration.filtreDepuisTexte(nil), [])
+        XCTAssertEqual(s.recues.count, 1, "le filtre n'émet aucune requête")
+    }
 }

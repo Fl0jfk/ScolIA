@@ -98,4 +98,36 @@ class RestaurationTest {
         assertTrue(Capacites.espacePour(me("eleve", "el1"), emptyList()).contient(Module.REPAS))
         assertFalse(Capacites.espacePour(me("prof"), listOf(Droit("absences.lire", "mes_classes"))).contient(Module.REPAS))
     }
+
+    private val allergenes = """[{"menu_id":"m1","jour":"2026-12-07","publie":true,"lignes":[
+        {"ligne":"entree","declare":true,"presents":["celeri","moutarde"],"traces":["gluten"]},
+        {"ligne":"plat","declare":true,"presents":[],"traces":[]},
+        {"ligne":"dessert","declare":false,"presents":[],"traces":[]}]},
+        {"menu_id":"m2","jour":"2026-12-08","publie":false,"lignes":[]}]"""
+
+    @Test
+    fun les_allergenes_se_lisent_sans_confondre_non_renseigne_et_aucun() = runTest {
+        val s = FauxServeur(mapOf("GET /menus-cantine/allergenes?debut=2026-12-07&fin=2026-12-11" to ReponseHttp(200, allergenes)))
+        val l = client(s).allergenesMenus("2026-12-07", "2026-12-11")
+        val lundi = Restauration.allergenesDuJour(l, LocalDate.of(2026, 12, 7))!!
+        assertEquals("Contient : Céleri, Moutarde · Traces possibles : Gluten", Restauration.texteAllergenes(lundi.lignes[0]))
+        assertEquals("Aucun allergène déclaré", Restauration.texteAllergenes(lundi.lignes[1]))
+        assertEquals("Allergènes non renseignés", Restauration.texteAllergenes(lundi.lignes[2]))
+        assertNull(Restauration.allergenesDuJour(l, LocalDate.of(2026, 12, 8)), "un brouillon n'est pas montré")
+        assertEquals(14, Restauration.ALLERGENES.size)
+        assertTrue(Restauration.ALLERGENES.all { Restauration.libelleAllergene(it) != it })
+    }
+
+    @Test
+    fun le_filtre_personnel_signale_et_reste_local() = runTest {
+        val l = Json { ignoreUnknownKeys = true }.decodeFromString(kotlinx.serialization.builtins.ListSerializer(AllergenesMenu.serializer()), allergenes)
+        val m = l[0]
+        assertTrue(Restauration.lignesASignaler(m, emptySet()).isEmpty(), "sans filtre, rien n'est signalé")
+        assertEquals(listOf("entree", "dessert"), Restauration.lignesASignaler(m, setOf("gluten")).map { it.ligne }, "traces comprises, non renseigné compris")
+        assertEquals(listOf("dessert"), Restauration.lignesASignaler(m, setOf("lait")).map { it.ligne }, "non renseigné : on ne peut pas affirmer")
+        val t = Restauration.filtreVersTexte(setOf("lait", "gluten", "inconnu"))
+        assertEquals("gluten,lait", t)
+        assertEquals(setOf("gluten", "lait"), Restauration.filtreDepuisTexte(t))
+        assertEquals(emptySet(), Restauration.filtreDepuisTexte(null))
+    }
 }

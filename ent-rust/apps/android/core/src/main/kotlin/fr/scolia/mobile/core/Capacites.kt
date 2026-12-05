@@ -27,6 +27,8 @@ enum class Module(val titre: String) {
     REPAS("Repas"),
     /** Internat (socle 41) : installation de la rentrée, planning, sorties de groupe de l'enfant. */
     INTERNAT("Internat"),
+    /** Voyages et sorties (socle 42) : mes voyages (famille, élève) ou ceux que je porte ou encadre (personnel). */
+    VOYAGES("Voyages"),
     PROFIL("Mon compte"),
 }
 
@@ -74,8 +76,8 @@ object Capacites {
         val m = linkedSetOf(Module.ACCUEIL)
         var enseigne = false
         when (profil) {
-            Profil.ELEVE -> m += listOf(Module.EDT, Module.AGENDA, Module.NOTES, Module.MESSAGERIE, Module.MES_AMENAGEMENTS, Module.MON_PAI, Module.REPAS, Module.INTERNAT)
-            Profil.FAMILLE -> m += listOf(Module.ABSENCES, Module.NOTES, Module.AGENDA, Module.MESSAGERIE, Module.EDT, Module.MES_AMENAGEMENTS, Module.MON_PAI, Module.REPAS, Module.INTERNAT)
+            Profil.ELEVE -> m += listOf(Module.EDT, Module.AGENDA, Module.NOTES, Module.MESSAGERIE, Module.MES_AMENAGEMENTS, Module.MON_PAI, Module.REPAS, Module.INTERNAT, Module.VOYAGES)
+            Profil.FAMILLE -> m += listOf(Module.ABSENCES, Module.NOTES, Module.AGENDA, Module.MESSAGERIE, Module.EDT, Module.MES_AMENAGEMENTS, Module.MON_PAI, Module.REPAS, Module.INTERNAT, Module.VOYAGES)
             Profil.PERSONNEL -> {
                 fun a(action: String, portee: (String) -> Boolean = { true }) =
                     droits.any { it.action == action && portee(it.portee) }
@@ -98,6 +100,8 @@ object Capacites {
                 if (a("violations.declarer")) m += Module.SIGNALER
                 // Santé (S11) : la file de l'infirmerie se montre à qui saisit le registre (infirmière du cercle) ; le serveur juge.
                 if (a("sante.registre.saisir")) m += Module.INFIRMERIE
+                // Voyages (S42) : la liste minimale des sorties se montre à qui y a droit ; le serveur juge le détail.
+                if (a("voyages.annuaire")) m += Module.VOYAGES
                 // Inclusion (IN10a) : aucun droit n'est émis pour l'AESH (le serveur juge sur l'affectation en cours) ;
                 // « Mes élèves » est proposé au personnel qui n'a ni appel, ni vie scolaire, ni saisie de notes.
                 if (Module.APPEL !in m && Module.VIE_SCOLAIRE !in m && !a("notes.saisir")) m += Module.AESH

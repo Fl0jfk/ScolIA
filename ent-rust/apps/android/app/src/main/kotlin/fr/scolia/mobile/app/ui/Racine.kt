@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Warning
@@ -289,6 +290,7 @@ fun icone(m: Module): ImageVector = when (m) {
     Module.MON_PAI -> Icons.Filled.Info
     Module.REPAS -> Icons.Filled.ShoppingCart
     Module.INTERNAT -> Icons.Filled.Home
+    Module.VOYAGES -> Icons.Filled.Place
     Module.PROFIL -> Icons.Filled.AccountCircle
 }
 

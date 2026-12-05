@@ -2,9 +2,11 @@ import Foundation
 
 // Restauration (socle 40, lots R0 et R1 ; mobile : menus et droit au repas), miroir de `Restauration.kt`.
 // Sources : `GET /menus-cantine` (menus publiés seulement pour une famille ou un élève), `GET /repas/activites`,
-// `GET /eleves/{id}/repas/droits` (R1, phrase fixe par jour), dispenses de R0 (`/eleves/{id}/repas/dispenses`).
-// Le serveur décide de tout : heure limite, horizon de 92 jours, cause codée, jamais de motif libre. Aucun allergène
-// n'est exposé aux familles par l'API actuelle : le mobile n'en affiche ni n'en invente.
+// `GET /eleves/{id}/repas/droits` (R1, phrase fixe par jour), dispenses de R0 (`/eleves/{id}/repas/dispenses`),
+// allergènes (R5, `GET /menus-cantine/allergenes`). Le serveur décide de tout : heure limite, horizon de 92 jours, cause
+// codée, jamais de motif libre. Une ligne `declare = false` se lit « non renseigné », jamais « sans allergène ». Les
+// consignes alimentaires d'un enfant (santé, socle 34) ne passent PAS par là. Le filtre personnel d'une famille reste sur
+// l'appareil et n'est jamais envoyé (R-RS17).
 
 public struct MenuCantine: Decodable, Equatable, Identifiable, Sendable {
     public let id: String
@@ -108,7 +110,56 @@ public struct PoserDispenseBody: Encodable, Equatable, Sendable {
     public init(activiteId: String, jour: String, cause: String) { self.activiteId = activiteId; self.jour = jour; self.cause = cause }
 }
 
+/// Une ligne du menu et ses allergènes : `declare == false` veut dire « non renseigné ».
+public struct AllergenesLigne: Decodable, Equatable, Sendable {
+    /// `entree`, `plat` ou `dessert`.
+    public let ligne: String
+    public let declare: Bool
+    public let presents: [String]
+    public let traces: [String]
+
+    enum CodingKeys: String, CodingKey { case ligne, declare, presents, traces }
+
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        ligne = try c.decode(String.self, forKey: .ligne)
+        declare = try c.decodeIfPresent(Bool.self, forKey: .declare) ?? false
+        presents = try c.decodeIfPresent([String].self, forKey: .presents) ?? []
+        traces = try c.decodeIfPresent([String].self, forKey: .traces) ?? []
+    }
+
+    public init(ligne: String, declare: Bool = false, presents: [String] = [], traces: [String] = []) {
+        self.ligne = ligne; self.declare = declare; self.presents = presents; self.traces = traces
+    }
+}
+
+/// `GET /menus-cantine/allergenes` : un élément par menu de la période.
+public struct AllergenesMenu: Decodable, Equatable, Sendable {
+    public let menuId: String
+    public let jour: String
+    public let publie: Bool
+    public let lignes: [AllergenesLigne]
+
+    enum CodingKeys: String, CodingKey { case menuId, jour, publie, lignes }
+
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        menuId = try c.decode(String.self, forKey: .menuId)
+        jour = try c.decode(String.self, forKey: .jour)
+        publie = try c.decodeIfPresent(Bool.self, forKey: .publie) ?? false
+        lignes = try c.decodeIfPresent([AllergenesLigne].self, forKey: .lignes) ?? []
+    }
+
+    public init(menuId: String, jour: String, publie: Bool = true, lignes: [AllergenesLigne] = []) {
+        self.menuId = menuId; self.jour = jour; self.publie = publie; self.lignes = lignes
+    }
+}
+
 public extension ApiClient {
+    func allergenesMenus(debut: String, fin: String) async throws -> [AllergenesMenu] {
+        try await get("/menus-cantine/allergenes?debut=\(q(debut))&fin=\(q(fin))")
+    }
+
     func menusCantine(debut: String, fin: String) async throws -> [MenuCantine] {
         try await get("/menus-cantine?debut=\(q(debut))&fin=\(q(fin))")
     }
@@ -132,6 +183,69 @@ public extension ApiClient {
 
 /// Logique d'écran pure (testée hors iOS). Aucune règle métier : le serveur valide.
 public enum Restauration {
+    /// Les 14 allergènes de l'annexe II du règlement (UE) 1169/2011, par code du serveur.
+    public static let allergenes = ["gluten", "crustaces", "oeufs", "poissons", "arachides", "soja", "lait", "fruits_a_coque",
+                                    "celeri", "moutarde", "sesame", "sulfites", "lupin", "mollusques"]
+
+    public static func libelleAllergene(_ c: String) -> String {
+        switch c {
+        case "gluten": return "Gluten"
+        case "crustaces": return "Crustacés"
+        case "oeufs": return "Œufs"
+        case "poissons": return "Poissons"
+        case "arachides": return "Arachides"
+        case "soja": return "Soja"
+        case "lait": return "Lait"
+        case "fruits_a_coque": return "Fruits à coque"
+        case "celeri": return "Céleri"
+        case "moutarde": return "Moutarde"
+        case "sesame": return "Sésame"
+        case "sulfites": return "Sulfites"
+        case "lupin": return "Lupin"
+        case "mollusques": return "Mollusques"
+        default: return c
+        }
+    }
+
+    public static func libelleLigne(_ l: String) -> String {
+        switch l {
+        case "entree": return "Entrée"
+        case "plat": return "Plat"
+        case "dessert": return "Dessert"
+        default: return l
+        }
+    }
+
+    /// Texte d'une ligne : « non renseigné » n'est jamais lu comme « sans allergène ».
+    public static func texteAllergenes(_ l: AllergenesLigne) -> String {
+        if !l.declare { return "Allergènes non renseignés" }
+        if l.presents.isEmpty && l.traces.isEmpty { return "Aucun allergène déclaré" }
+        var p: [String] = []
+        if !l.presents.isEmpty { p.append("Contient : " + l.presents.map(libelleAllergene).joined(separator: ", ")) }
+        if !l.traces.isEmpty { p.append("Traces possibles : " + l.traces.map(libelleAllergene).joined(separator: ", ")) }
+        return p.joined(separator: " · ")
+    }
+
+    /// Allergènes du menu d'un jour (menu publié seulement).
+    public static func allergenesDuJour(_ l: [AllergenesMenu], _ jour: Date) -> AllergenesMenu? {
+        let j = iso(jour)
+        return l.first { $0.jour.prefix(10) == j && $0.publie }
+    }
+
+    /// Lignes à signaler pour le filtre personnel : une ligne qui contient ou peut contenir un allergène filtré, et une
+    /// ligne non renseignée quand un filtre est actif (on ne peut pas affirmer qu'elle convient).
+    public static func lignesASignaler(_ m: AllergenesMenu, filtre: Set<String>) -> [AllergenesLigne] {
+        if filtre.isEmpty { return [] }
+        return m.lignes.filter { !$0.declare || !Set($0.presents + $0.traces).isDisjoint(with: filtre) }
+    }
+
+    /// Le filtre ne garde que des codes connus ; il se range en une chaîne locale, triée.
+    public static func filtreVersTexte(_ f: Set<String>) -> String { f.filter(allergenes.contains).sorted().joined(separator: ",") }
+
+    public static func filtreDepuisTexte(_ t: String?) -> Set<String> {
+        Set((t ?? "").split(separator: ",").map(String.init).filter(allergenes.contains))
+    }
+
     /// Causes que la famille peut annoncer ; les autres (sortie, voyage, stage) viennent des socles sources.
     public static let causesFamille = ["absence_annoncee", "panier_fourni", "rendez_vous", "autre"]
 

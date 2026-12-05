@@ -85,6 +85,7 @@ fun EcranModule(module: Module, modele: AppModele, c: EtatConnexion.Connecte, ou
         Module.MON_PAI -> EcranMonPai(modele, c)
         Module.REPAS -> EcranRepas(modele, c)
         Module.INTERNAT -> EcranInternat(modele, c)
+        Module.VOYAGES -> EcranVoyages(modele, c)
         Module.PROFIL -> EcranProfil(modele, c)
     }
 }
