@@ -9,12 +9,14 @@
 mod bilan_sortie;
 mod budget;
 mod candidature;
+mod conservation;
 mod controle;
 mod edition;
 mod inscription;
 mod jour_j;
 pub mod modele;
 mod modele_bilan;
+mod modele_conservation;
 mod modele_controle;
 mod modele_edition;
 mod modele_inscription;
@@ -32,6 +34,7 @@ mod sante_sortie;
 mod serie;
 mod terrain;
 
+pub use conservation::PageConservation;
 pub use programmation::PageProgrammation;
 pub use serie::PageNouvelleSerie;
 
@@ -115,6 +118,7 @@ fn VuePersonnel() -> impl IntoView {
                 <LienBouton href=format!("{}/serie", navigation::VOYAGES) variante=Variante::Secondaire>"Nouvelle série hebdomadaire"</LienBouton>
             })}
             <LienBouton href=format!("{}/programmation", navigation::VOYAGES) variante=Variante::Secondaire>"Programmation annuelle"</LienBouton>
+            {move || moteur.get().a("voyages.valider").then(|| view! { <LienBouton href=format!("{}/conservation", navigation::VOYAGES) variante=Variante::Secondaire>"Conservation des données"</LienBouton> })}
         </div>
         <Tableau/>
         <form class="voy-filtres" role="search" on:submit=move |ev| ev.prevent_default()>

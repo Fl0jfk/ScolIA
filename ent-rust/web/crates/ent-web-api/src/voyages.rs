@@ -13,9 +13,10 @@ use ent_types::voyages::{
     VoyageFamilleDto,
 };
 use ent_types::voyages::{
-    ArianeDto, ArianeSaisieDto, DeliberationDto, DeliberationSaisieDto, IndicateursDto,
-    InscriptionOuverteDto, ProgrammationDecisionDto, ProgrammationDto, ProgrammationListeDto,
-    ProgrammationSaisieDto,
+    ArianeDto, ArianeSaisieDto, ConservationEcheanceDto, ConservationPurgeDto,
+    ConservationPurgeResultatDto, ConservationRegleDto, DeliberationDto, DeliberationSaisieDto,
+    IndicateursDto, InscriptionOuverteDto, ProgrammationDecisionDto, ProgrammationDto,
+    ProgrammationListeDto, ProgrammationSaisieDto,
 };
 use serde_json::json;
 use uuid::Uuid;
@@ -773,6 +774,55 @@ impl ApiClient {
             Methode::Post,
             &format!("/voyages/{id}/ariane/retrait"),
             Some(json!({ "motif": motif })),
+        )
+        .await
+    }
+}
+
+impl ApiClient {
+    /// `GET /voyages-conservation` : durées de conservation par catégorie.
+    pub async fn voyage_conservation(&self) -> Result<Vec<ConservationRegleDto>, ApiError> {
+        self.appel(Methode::Get, "/voyages-conservation", None)
+            .await
+    }
+
+    /// `GET /voyages-conservation/echeances` : ce qui est à purger.
+    pub async fn voyage_conservation_echeances(
+        &self,
+    ) -> Result<Vec<ConservationEcheanceDto>, ApiError> {
+        self.appel(Methode::Get, "/voyages-conservation/echeances", None)
+            .await
+    }
+
+    /// `GET /voyages-conservation/purges` : historique des purges.
+    pub async fn voyage_conservation_purges(&self) -> Result<Vec<ConservationPurgeDto>, ApiError> {
+        self.appel(Methode::Get, "/voyages-conservation/purges", None)
+            .await
+    }
+
+    /// `PUT /voyages-conservation/{categorie}` : raccourcit la durée (jamais l'allonger : serveur).
+    pub async fn voyage_conservation_regler(
+        &self,
+        categorie: &str,
+        jours: i32,
+    ) -> Result<(), ApiError> {
+        self.appel(
+            Methode::Put,
+            &format!("/voyages-conservation/{categorie}"),
+            Some(json!({ "duree_jours": jours })),
+        )
+        .await
+    }
+
+    /// `POST /voyages-conservation/{categorie}/purge`.
+    pub async fn voyage_conservation_purger(
+        &self,
+        categorie: &str,
+    ) -> Result<ConservationPurgeResultatDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/voyages-conservation/{categorie}/purge"),
+            Some(json!({})),
         )
         .await
     }

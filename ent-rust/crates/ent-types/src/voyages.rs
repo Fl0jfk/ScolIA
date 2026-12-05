@@ -827,3 +827,38 @@ pub struct ArianeSaisieDto {
     pub declaree_le: chrono::NaiveDate,
     pub reference: Option<String>,
 }
+
+/// `GET /voyages-conservation` : durée de conservation d'une catégorie de données de voyage.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ConservationRegleDto {
+    pub categorie: String,
+    pub duree_defaut_jours: i32,
+    pub duree_jours: i32,
+    pub personnalisee: bool,
+    pub modifiable: bool,
+    pub purge_ici: bool,
+}
+
+/// `GET /voyages-conservation/echeances`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ConservationEcheanceDto {
+    pub categorie: String,
+    pub a_purger: i64,
+}
+
+/// `GET /voyages-conservation/purges` : trace d'une purge (jamais un nom).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ConservationPurgeDto {
+    pub categorie: String,
+    pub nb_lignes: i32,
+    pub nb_objets: i32,
+    pub fait_le: DateTime<Utc>,
+}
+
+/// `POST /voyages-conservation/{categorie}/purge`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ConservationPurgeResultatDto {
+    pub categorie: String,
+    pub nb_lignes: i64,
+    pub objets: Vec<String>,
+}
