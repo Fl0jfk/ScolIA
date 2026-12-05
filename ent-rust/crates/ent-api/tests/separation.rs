@@ -940,6 +940,7 @@ fn specs_domaine_edt() -> Vec<Spec> {
                 &[Direction, Administratif], &[Direction, Administratif]) },
             Spec { b: Attendu::RefuseOuIndistinct, ..lire("edt-voeux-campagnes", "/edt/voeux/campagnes",
                 &[Direction, Administratif, Prof], &[Direction, Administratif, Prof]) },
+            lire("edt-diagnostic", "/edt/versions/{appel}/diagnostic", &[], &[]),
             lire("edt-voeux-synthese", "/edt/voeux/campagnes/{appel}/synthese", &[], &[]),
             lire("edt-voeux-liste", "/edt/voeux/campagnes/{appel}/voeux", &[], &[]),
             lire("edt-voeux-mes", "/edt/voeux/campagnes/{appel}/mes-voeux", &[], &[]),

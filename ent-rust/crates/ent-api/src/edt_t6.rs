@@ -11,6 +11,7 @@ use axum::{Json, Router};
 use ent_db::edt_contraintes_etab::{
     CmdContrainteEtab, ContrainteEtab, RapportReconduction, RapportReprise083,
 };
+use ent_db::edt_diagnostic::RapportDiagnostic;
 use ent_db::edt_voeux::{Campagne, CmdCampagne, CmdVoeu, Relance, SyntheseVoeux, Voeu};
 use serde::Deserialize;
 use uuid::Uuid;
@@ -28,6 +29,7 @@ pub fn routes() -> Router<AppState> {
         .route("/edt/contraintes/{id}", delete(contrainte_retirer))
         .route("/edt/annees/{id}/contraintes/reconduire", post(contraintes_reconduire))
         .route("/edt/annees/{id}/contraintes/reprise-083", post(contraintes_reprise))
+        .route("/edt/versions/{id}/diagnostic", get(diagnostic))
         .route("/edt/voeux/campagnes", get(campagnes_lister).post(campagne_creer))
         .route("/edt/voeux/campagnes/{id}/ouvrir", post(campagne_ouvrir))
         .route("/edt/voeux/campagnes/{id}/relancer", post(campagne_relancer))
@@ -193,4 +195,9 @@ async fn arbitrer(
     Json(b): Json<ArbitrageBody>,
 ) -> Res<Json<Voeu>> {
     Ok(Json(s.ent.edt_voeu_arbitrer(&acteur(&session), id, &b.decision, b.reponse.as_deref()).await.map_err(map_db)?))
+}
+
+/// EDT-120 : diagnostic de faisabilité d'une version, sans écriture (`edt.publication_lire`).
+async fn diagnostic(State(s): State<AppState>, session: EntSession, Path(id): Path<Uuid>) -> Res<Json<RapportDiagnostic>> {
+    Ok(Json(s.ent.edt_diagnostic(&acteur(&session), id).await.map_err(map_db)?))
 }

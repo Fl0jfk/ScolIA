@@ -383,3 +383,93 @@ async fn t6_schema_sans_champ_de_sante_et_cinq_motifs() {
     assert_eq!(json, 0);
     let _ = creer_salle; // import partagé avec les autres lots
 }
+
+// ───────────────────────── T7 : diagnostic de faisabilité ─────────────────────────
+
+#[tokio::test]
+async fn t7_diagnostic_nomme_les_impossibilites_sans_rien_ecrire() {
+    let Some((ent, cast)) = labo().await else {
+        eprintln!("skip: ENT_DATABASE_URL");
+        return;
+    };
+    let d = decor(&ent, &cast).await;
+    let e = cast.etablissement_id;
+    let p0 = prof(&cast, 0);
+    service(&ent, &cast, d.cours, p0.user_id).await;
+    let version = Uuid::new_v4();
+    sqlx::query("INSERT INTO ent_edt_version (id, etablissement_id, annee_id, libelle) VALUES ($1,$2,$3,'Brouillon T7')")
+        .bind(version)
+        .bind(e)
+        .bind(d.annee_id)
+        .execute(ent.pool())
+        .await
+        .unwrap();
+    let besoin = Uuid::new_v4();
+    sqlx::query("INSERT INTO ent_edt_besoin (id, etablissement_id, version_id, annee_id, cours_id, heures_hebdo) VALUES ($1,$2,$3,$4,$5,40)")
+        .bind(besoin)
+        .bind(e)
+        .bind(version)
+        .bind(d.annee_id)
+        .bind(d.cours)
+        .execute(ent.pool())
+        .await
+        .unwrap();
+    // 60 pièces d'un créneau (plus que la grille de la semaine), un bloc de 12 créneaux et une pièce de labo sans salle de labo.
+    for i in 0..60 {
+        sqlx::query("INSERT INTO ent_edt_piece (id, etablissement_id, besoin_id, duree_creneaux, ordre) VALUES ($1,$2,$3,1,$4)")
+            .bind(Uuid::new_v4())
+            .bind(e)
+            .bind(besoin)
+            .bind(i + 1)
+            .execute(ent.pool())
+            .await
+            .unwrap();
+    }
+    sqlx::query("INSERT INTO ent_edt_piece (id, etablissement_id, besoin_id, duree_creneaux, ordre) VALUES ($1,$2,$3,12,100)")
+        .bind(Uuid::new_v4())
+        .bind(e)
+        .bind(besoin)
+        .execute(ent.pool())
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO ent_edt_piece (id, etablissement_id, besoin_id, duree_creneaux, type_lieu, ordre) VALUES ($1,$2,$3,1,'labo_t7',101)")
+        .bind(Uuid::new_v4())
+        .bind(e)
+        .bind(besoin)
+        .execute(ent.pool())
+        .await
+        .unwrap();
+    let avant: i64 = sqlx::query_scalar("SELECT (SELECT count(*) FROM ent_edt_piece) + (SELECT count(*) FROM ent_edt_placement)")
+        .fetch_one(ent.pool())
+        .await
+        .unwrap();
+    let r = ent.edt_diagnostic(&dir(&cast), version).await.unwrap();
+    assert!(!r.faisable);
+    let codes: Vec<&str> = r.bloquants.iter().map(|p| p.code.as_str()).collect();
+    for attendu in ["intervenant_surcharge", "public_surcharge", "piece_impossible", "lieu_specialise_insuffisant"] {
+        assert!(codes.contains(&attendu), "{attendu} manque : {codes:?}");
+    }
+    let s = r.bloquants.iter().find(|p| p.code == "intervenant_surcharge").unwrap();
+    assert!(s.objets.iter().any(|o| o.genre == "intervenant" && o.id == Some(p0.user_id)));
+    assert!(s.objets.iter().any(|o| o.genre == "cours" && o.id == Some(d.cours)));
+    assert!(r.avertissements.iter().any(|p| p.code == "service_charge_elevee"));
+    // Une indisponibilité dure arbitrée réduit la capacité sans exposer son motif.
+    let n = campagne_ouverte(&ent, &cast, d.annee_id, 5).await;
+    let v = ent.edt_voeu_poser(&p0, n, &indispo(1, "decharge")).await.unwrap();
+    let r2 = ent.edt_diagnostic(&adm(&cast), version).await.unwrap();
+    let c2 = r2.bloquants.iter().find(|p| p.code == "intervenant_surcharge").unwrap().capacite;
+    let c1 = s.capacite;
+    assert!(c2 < c1, "{c2:?} < {c1:?} : le lundi indisponible retire des créneaux");
+    assert!(!serde_json::to_string(&r2).unwrap().contains("decharge"));
+    let _ = v;
+    // Aucune écriture, droits et séparation.
+    let apres: i64 = sqlx::query_scalar("SELECT (SELECT count(*) FROM ent_edt_piece) + (SELECT count(*) FROM ent_edt_placement)")
+        .fetch_one(ent.pool())
+        .await
+        .unwrap();
+    assert_eq!(avant, apres);
+    assert!(est_forbidden(ent.edt_diagnostic(&p0, version).await));
+    assert!(est_404(ent.edt_diagnostic(&dir(&cast), Uuid::new_v4()).await));
+    let autre = Acteur { etablissement_id: Uuid::new_v4(), user_id: cast.direction.user_id, role: "direction" };
+    assert!(ent.edt_diagnostic(&autre, version).await.is_err());
+}
