@@ -176,3 +176,95 @@ impl ApiClient {
         .await
     }
 }
+
+impl ApiClient {
+    /// `GET /eva/v8/corrections/demandes` (`toutes` : aussi les demandes closes).
+    pub async fn eva8_demandes(&self, toutes: bool) -> Result<Vec<DemandeCorrectionDto>, ApiError> {
+        let q = if toutes { "?etat=toutes" } else { "" };
+        self.appel(
+            Methode::Get,
+            &format!("/eva/v8/corrections/demandes{q}"),
+            None,
+        )
+        .await
+    }
+
+    /// `GET /eva/v8/corrections/demandes/{id}/effet` : effet sur les moyennes, avant de décider.
+    pub async fn eva8_effet(&self, id: Uuid) -> Result<EffetCorrectionDto, ApiError> {
+        self.appel(
+            Methode::Get,
+            &format!("/eva/v8/corrections/demandes/{id}/effet"),
+            None,
+        )
+        .await
+    }
+
+    /// `POST /eva/v8/corrections/demandes/{id}/decider` (direction).
+    pub async fn eva8_decider(
+        &self,
+        id: Uuid,
+        b: &DeciderCorrectionBody,
+    ) -> Result<DemandeCorrectionDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/eva/v8/corrections/demandes/{id}/decider"),
+            corps(b)?,
+        )
+        .await
+    }
+
+    /// `POST /eva/v8/corrections/demandes/{id}/retirer` (204) : retirer sa demande.
+    pub async fn eva8_retirer_demande(&self, id: Uuid) -> Result<(), ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/eva/v8/corrections/demandes/{id}/retirer"),
+            None,
+        )
+        .await
+    }
+
+    /// `GET /eva/v8/periodes/{p}/classes/{c}/instantanes`.
+    pub async fn eva8_instantanes(
+        &self,
+        periode: Uuid,
+        classe: Uuid,
+    ) -> Result<InstantanesDto, ApiError> {
+        self.appel(
+            Methode::Get,
+            &format!("/eva/v8/periodes/{periode}/classes/{classe}/instantanes"),
+            None,
+        )
+        .await
+    }
+
+    /// `POST /eva/v8/periodes/{p}/classes/{c}/instantanes` : reprendre l'instantané (nouvelle version, motivée).
+    pub async fn eva8_reprendre_instantane(
+        &self,
+        periode: Uuid,
+        classe: Uuid,
+        motif: &str,
+    ) -> Result<RepriseInstantaneDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/eva/v8/periodes/{periode}/classes/{classe}/instantanes"),
+            corps(&ReprendreInstantaneBody {
+                motif: motif.to_string(),
+            })?,
+        )
+        .await
+    }
+
+    /// `GET /eva/v8/periodes/{p}/classes/{c}/corrections` : journal des corrections.
+    pub async fn eva8_journal_corrections(
+        &self,
+        periode: Uuid,
+        classe: Uuid,
+    ) -> Result<Vec<LigneJournalCorrectionDto>, ApiError> {
+        self.appel(
+            Methode::Get,
+            &format!("/eva/v8/periodes/{periode}/classes/{classe}/corrections"),
+            None,
+        )
+        .await
+    }
+}

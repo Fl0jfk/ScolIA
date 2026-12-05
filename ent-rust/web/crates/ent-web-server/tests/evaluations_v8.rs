@@ -49,3 +49,15 @@ async fn fin_de_periode_dans_la_coquille() {
     }
     assert!(page.contains("Navigation principale"));
 }
+
+#[tokio::test]
+async fn corrections_apres_arret_dans_la_coquille() {
+    let base = demarrer().await;
+    let page = html(&base, "/web/evaluations/corrections").await;
+    for attendu in [
+        "Corrections après l'arrêt",
+        "Chargement des demandes de correction",
+    ] {
+        assert!(page.contains(attendu), "{attendu}");
+    }
+}

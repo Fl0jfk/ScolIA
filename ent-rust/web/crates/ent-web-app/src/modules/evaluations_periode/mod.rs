@@ -9,7 +9,8 @@
 pub mod modele;
 
 use ent_types::evaluations_v8::{
-    ApercuArretDto, Controle3eDto, EtatSaisieDto, ManquesProfesseurDto, ReouvertureDto,
+    ApercuArretDto, Controle3eDto, DemandeCorrectionDto, EtatSaisieDto, InstantanesDto,
+    LigneJournalCorrectionDto, ManquesProfesseurDto, ReouvertureDto,
 };
 use ent_web_ui::{
     Alerte, Badge, Bouton, ChampTexte, Dialogue, EnTetePage, Niveau, Selection, Squelette, TonEtat,
@@ -20,8 +21,9 @@ use leptos_meta::Title;
 use uuid::Uuid;
 
 use self::modele::{
-    corps_relance, corps_reouverture, date_arret, libelle_etat_classe, peut_arreter,
-    peut_clore_appreciations, phrase_jours_avant_arret, phrase_manques, ton_etat_classe,
+    corps_decision_correction, corps_relance, corps_reouverture, date_arret, libelle_etat_classe,
+    libelle_etat_demande, motif_reprise, peut_arreter, peut_clore_appreciations, phrase_changement,
+    phrase_effet, phrase_effet_demande, phrase_jours_avant_arret, phrase_manques, ton_etat_classe,
     VERS_REOUVERTURE,
 };
 use super::evaluations::ChoixPeriode;
@@ -84,6 +86,8 @@ fn Classe(periode: Uuid, classe: Uuid) -> impl IntoView {
         <Arret periode=periode classe=classe version=version ecriture=ecriture/>
         <Cloture periode=periode classe=classe version=version ecriture=ecriture/>
         <Reouverture periode=periode classe=classe version=version ecriture=ecriture/>
+        <Instantanes periode=periode classe=classe version=version ecriture=ecriture/>
+        <JournalCorrections periode=periode classe=classe version=version/>
     }
 }
 
@@ -453,5 +457,266 @@ fn JournalReouvertures(l: Vec<ReouvertureDto>) -> impl IntoView {
                 </li>
             }).collect_view()}
         </ul>
+    }
+}
+
+// ═══════════════════════════ Instantanés et journal des corrections (V8b) ═══════════════════════════
+
+#[component]
+fn Instantanes(
+    periode: Uuid,
+    classe: Uuid,
+    version: RwSignal<u32>,
+    ecriture: Ecriture,
+) -> impl IntoView {
+    let liste = LocalResource::new(move || {
+        let _ = version.get();
+        async move { session::client().eva8_instantanes(periode, classe).await }
+    });
+    view! {
+        <section class="ra-section" aria-labelledby="fin-instant">
+            <h2 id="fin-instant" class="vs-section-titre">"Instantanés d'arrêt"</h2>
+            <p class="texte-attenue">"Chaque correction, rattrapage ou réouverture produit une nouvelle version : rien n'est jamais réécrit."</p>
+            {move || match liste.get() {
+                None => view! { <Squelette lignes=2 libelle="Chargement des instantanés…"/> }.into_any(),
+                Some(Err(e)) => view! { <ErreurChargement erreur=e on_reessayer=Callback::new(move |_| liste.refetch())/> }.into_any(),
+                Some(Ok(i)) => view! { <ContenuInstantanes i=i periode=periode classe=classe ecriture=ecriture/> }.into_any(),
+            }}
+        </section>
+    }
+}
+
+#[component]
+fn ContenuInstantanes(
+    i: InstantanesDto,
+    periode: Uuid,
+    classe: Uuid,
+    ecriture: Ecriture,
+) -> impl IntoView {
+    let ouvert = RwSignal::new(false);
+    let motif = RwSignal::new(String::new());
+    let confirmer = move |_| match motif_reprise(&motif.get()) {
+        Ok(m) => {
+            ouvert.set(false);
+            ecriture.lancer(async move {
+                session::client()
+                    .eva8_reprendre_instantane(periode, classe, &m)
+                    .await
+                    .map(|r| {
+                        if r.nouvelle {
+                            format!("Instantané repris : version {}.", r.version)
+                        } else {
+                            format!("Rien n'a changé : la version {} reste à jour.", r.version)
+                        }
+                    })
+            });
+        }
+        Err(m) => ecriture.erreur.set(Some(m.to_string())),
+    };
+    view! {
+        {(!i.a_jour).then(|| view! {
+            <Alerte niveau=Niveau::Avertissement titre="Une note ou une appréciation a changé depuis la dernière version.".to_string()/>
+        })}
+        {i.versions.is_empty().then(|| view! { <p class="texte-attenue">"Aucun instantané : la classe n'est pas arrêtée."</p> })}
+        <ul class="dis-personnes">
+            {i.versions.iter().map(|v| view! {
+                <li class="dis-personne">
+                    <p><strong>{format!("Version {}", v.version)}</strong>{format!(" — {}", date_heure_paris(v.pris_le))}</p>
+                    <p class="texte-attenue">
+                        {format!("{} moyennes, {} appréciations", v.lignes, v.appreciations)}
+                        {v.motif.clone().map(|m| format!(" · {m}"))}
+                        {v.pris_par.is_none().then_some(" · pris par le passage automatique")}
+                    </p>
+                </li>
+            }).collect_view()}
+        </ul>
+        {(!i.versions.is_empty()).then(|| view! {
+            <div class="dis-actions">
+                <Bouton variante=Variante::Secondaire on_click=Callback::new(move |_| ouvert.set(true))>"Reprendre l'instantané"</Bouton>
+            </div>
+        })}
+        <Dialogue ouvert=ouvert titre="Reprendre l'instantané".to_string() id="fin-dialogue-instant".to_string()>
+            <p>"Une nouvelle version est créée si l'état a changé ; sinon la version actuelle reste."</p>
+            <ZoneTexte id="fin-instant-motif".to_string() libelle="Motif".to_string() valeur=motif requis=true/>
+            <div class="ui-dialogue__actions">
+                <Bouton variante=Variante::Secondaire on_click=Callback::new(move |_| ouvert.set(false))>"Retour"</Bouton>
+                <Bouton variante=Variante::Primaire on_click=Callback::new(confirmer)>"Reprendre"</Bouton>
+            </div>
+        </Dialogue>
+    }
+}
+
+#[component]
+fn JournalCorrections(periode: Uuid, classe: Uuid, version: RwSignal<u32>) -> impl IntoView {
+    let liste = LocalResource::new(move || {
+        let _ = version.get();
+        async move {
+            session::client()
+                .eva8_journal_corrections(periode, classe)
+                .await
+        }
+    });
+    view! {
+        <section class="ra-section" aria-labelledby="fin-journal">
+            <h2 id="fin-journal" class="vs-section-titre">"Journal des corrections"</h2>
+            {move || match liste.get() {
+                None => view! { <Squelette lignes=2 libelle="Chargement du journal des corrections…"/> }.into_any(),
+                Some(Err(e)) => view! { <ErreurChargement erreur=e on_reessayer=Callback::new(move |_| liste.refetch())/> }.into_any(),
+                Some(Ok(l)) if l.is_empty() => view! { <p class="texte-attenue">"Aucune correction depuis l'arrêt."</p> }.into_any(),
+                Some(Ok(l)) => view! { <TableJournal l=l/> }.into_any(),
+            }}
+        </section>
+    }
+}
+
+#[component]
+fn TableJournal(l: Vec<LigneJournalCorrectionDto>) -> impl IntoView {
+    view! {
+        <table class="ui-tableau dis-tableau">
+            <caption class="ui-sr">"Corrections après l'arrêt : date, évaluation, changement, motif"</caption>
+            <thead>
+                <tr>
+                    <th scope="col">"Le"</th>
+                    <th scope="col">"Évaluation"</th>
+                    <th scope="col">"Changement"</th>
+                    <th scope="col">"Motif"</th>
+                </tr>
+            </thead>
+            <tbody>
+                {l.into_iter().map(|c| view! {
+                    <tr>
+                        <td>{date_heure_paris(c.le)}</td>
+                        <th scope="row">{c.titre.clone()}</th>
+                        <td>{phrase_changement(c.statut_avant.as_deref(), c.valeur_avant_m, &c.statut_apres, c.valeur_apres_m)}</td>
+                        <td>{c.motif.clone().unwrap_or_default()}</td>
+                    </tr>
+                }).collect_view()}
+            </tbody>
+        </table>
+    }
+}
+
+// ═══════════════════════════ Demandes de correction (direction) ═══════════════════════════
+
+#[component]
+pub fn PageCorrections() -> impl IntoView {
+    let toutes = RwSignal::new(false);
+    let version = RwSignal::new(0u32);
+    let liste = LocalResource::new(move || {
+        let t = toutes.get();
+        let _ = version.get();
+        async move { session::client().eva8_demandes(t).await }
+    });
+    let ecriture = Ecriture::nouveau(Callback::new(move |_| version.update(|v| *v += 1)));
+    view! {
+        <Title text="Corrections après l'arrêt"/>
+        <EnTetePage
+            surtitre="Évaluations".to_string()
+            titre="Corrections après l'arrêt".to_string()
+            sous_titre="Après l'arrêt, le professeur demande, la direction décide en voyant l'effet sur les moyennes.".to_string()
+        />
+        <RetourEcriture ecriture=ecriture/>
+        <ent_web_ui::Case id="cor-toutes".to_string() libelle="Voir aussi les demandes closes".to_string() coche=toutes/>
+        {move || match liste.get() {
+            None => view! { <Squelette lignes=4 libelle="Chargement des demandes de correction…"/> }.into_any(),
+            Some(Err(e)) => view! { <ErreurChargement erreur=e on_reessayer=Callback::new(move |_| liste.refetch())/> }.into_any(),
+            Some(Ok(l)) if l.is_empty() => view! {
+                <ent_web_ui::EtatVide titre="Aucune demande" message="Aucune demande de correction à traiter."/>
+            }.into_any(),
+            Some(Ok(l)) => view! {
+                <ul class="dis-personnes">
+                    {l.into_iter().map(|d| view! { <LigneDemande d=d ecriture=ecriture/> }).collect_view()}
+                </ul>
+            }.into_any(),
+        }}
+    }
+}
+
+#[component]
+fn LigneDemande(d: DemandeCorrectionDto, ecriture: Ecriture) -> impl IntoView {
+    let id = d.id;
+    let en_attente = d.etat == "en_attente";
+    let de_moi = d.de_moi;
+    let ouvert = RwSignal::new(false);
+    let accepter = RwSignal::new(true);
+    let motif = RwSignal::new(String::new());
+    let effet = RwSignal::new(None::<String>);
+    let voir_effet = move |_| {
+        leptos::task::spawn_local(async move {
+            let t = match session::client().eva8_effet(id).await {
+                Ok(e) => {
+                    let mut v = vec![phrase_effet(
+                        (e.matiere_avant_m, e.matiere_apres_m),
+                        (e.generale_avant_m, e.generale_apres_m),
+                    )];
+                    if !e.seuils_franchis_m.is_empty() {
+                        v.push("Un seuil signalé est franchi par la moyenne générale.".to_string());
+                    }
+                    v.extend(e.messages);
+                    v.join(" · ")
+                }
+                Err(err) => err.to_string(),
+            };
+            effet.set(Some(t));
+        });
+    };
+    let confirmer = move |_| match corps_decision_correction(accepter.get(), &motif.get()) {
+        Ok(corps) => {
+            ouvert.set(false);
+            ecriture.lancer(async move {
+                session::client()
+                    .eva8_decider(id, &corps)
+                    .await
+                    .map(|r| format!("Demande {}.", libelle_etat_demande(&r.etat).to_lowercase()))
+            });
+        }
+        Err(m) => ecriture.erreur.set(Some(m.to_string())),
+    };
+    let retirer = move |_| {
+        ecriture.lancer(async move {
+            session::client()
+                .eva8_retirer_demande(id)
+                .await
+                .map(|_| "Demande retirée.".to_string())
+        });
+    };
+    let ton = match d.etat.as_str() {
+        "acceptee" => TonEtat::Ok,
+        "en_attente" => TonEtat::Avertissement,
+        "refusee" => TonEtat::Mal,
+        _ => TonEtat::Neutre,
+    };
+    let proposition = d
+        .statut_propose
+        .as_deref()
+        .map(|s| match (s, d.valeur_proposee_m) {
+            ("note", Some(v)) => format!("Proposition : {}", modele::points(v)),
+            (s, _) => format!("Proposition : {}", modele::libelle_statut_resultat(s)),
+        });
+    view! {
+        <li class="dis-personne">
+            <p><Badge libelle=libelle_etat_demande(&d.etat).to_string() ton=ton/>{format!(" demandée le {}", date_heure_paris(d.cree_le))}</p>
+            {proposition.map(|p| view! { <p><strong>{p}</strong></p> })}
+            <p class="dis-recit">{d.motif.clone()}</p>
+            <p class="texte-attenue">{phrase_effet_demande(&d)}</p>
+            {d.decision_motif.clone().map(|m| view! { <p><strong>"Décision : "</strong>{m}</p> })}
+            {move || effet.get().map(|t| view! { <Alerte niveau=Niveau::Info titre=t/> })}
+            {en_attente.then(|| view! {
+                <div class="dis-actions">
+                    <Bouton variante=Variante::Discret on_click=Callback::new(voir_effet)>"Voir l'effet sur les moyennes"</Bouton>
+                    <Bouton variante=Variante::Primaire on_click=Callback::new(move |_| { accepter.set(true); ouvert.set(true); })>"Accepter"</Bouton>
+                    <Bouton variante=Variante::Danger on_click=Callback::new(move |_| { accepter.set(false); ouvert.set(true); })>"Refuser"</Bouton>
+                    {de_moi.then(|| view! { <Bouton variante=Variante::Secondaire on_click=Callback::new(retirer)>"Retirer ma demande"</Bouton> })}
+                </div>
+            })}
+            <Dialogue ouvert=ouvert titre="Décision sur la demande".to_string() id=format!("cor-dialogue-{id}")>
+                <p>"Un refus est motivé ; pour une acceptation le motif est repris au journal. Le serveur recalcule l'effet à l'instant."</p>
+                <ZoneTexte id=format!("cor-motif-{id}") libelle="Motif".to_string() valeur=motif/>
+                <div class="ui-dialogue__actions">
+                    <Bouton variante=Variante::Secondaire on_click=Callback::new(move |_| ouvert.set(false))>"Retour"</Bouton>
+                    <Bouton variante=Variante::Primaire on_click=Callback::new(confirmer)>"Valider"</Bouton>
+                </div>
+            </Dialogue>
+        </li>
     }
 }

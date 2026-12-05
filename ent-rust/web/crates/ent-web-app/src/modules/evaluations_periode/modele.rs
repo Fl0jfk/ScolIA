@@ -7,7 +7,8 @@
 
 use chrono::{Duration, NaiveDate};
 use ent_types::evaluations_v8::{
-    ManquesProfesseurDto, RelancerBody, RouvrirBody, MOTIF_REOUVERTURE_MIN, REOUVERTURE_MAX_JOURS,
+    DeciderCorrectionBody, DemandeCorrectionDto, ManquesProfesseurDto, RelancerBody, RouvrirBody,
+    MOTIF_REOUVERTURE_MIN, REOUVERTURE_MAX_JOURS,
 };
 use uuid::Uuid;
 
@@ -138,6 +139,109 @@ pub const VERS_REOUVERTURE: &[(&str, &str)] = &[
     ("notes_arretees", "Appréciations seulement"),
 ];
 
+// ─── V8b : corrections après l'arrêt, instantanés ───
+
+pub fn libelle_etat_demande(code: &str) -> &'static str {
+    match code {
+        "en_attente" => "En attente de décision",
+        "acceptee" => "Acceptée",
+        "refusee" => "Refusée",
+        "retiree" => "Retirée",
+        _ => "État inconnu",
+    }
+}
+
+pub fn libelle_statut_resultat(code: &str) -> &'static str {
+    match code {
+        "note" => "Note",
+        "absent" => "Absent",
+        "a_rattraper" => "À rattraper",
+        "dispense" => "Dispensé",
+        "non_rendu" => "Non rendu",
+        "non_note" => "Non noté",
+        _ => "Autre statut",
+    }
+}
+
+/// Millièmes de point → « 12,5 » (dixième, virgule française).
+pub fn points(m: i64) -> String {
+    let dixiemes = (m.abs() + 50) / 100;
+    let t = format!("{},{}", dixiemes / 10, dixiemes % 10);
+    if m < 0 && dixiemes != 0 {
+        format!("−{t}")
+    } else {
+        t
+    }
+}
+
+fn avant_apres(avant: Option<i64>, apres: Option<i64>) -> String {
+    let f = |m: Option<i64>| m.map_or_else(|| "—".to_string(), points);
+    format!("{} → {}", f(avant), f(apres))
+}
+
+/// Effet d'une demande sur les moyennes, en mots (jamais un classement).
+pub fn phrase_effet_demande(d: &DemandeCorrectionDto) -> String {
+    format!(
+        "Moyenne de la matière : {} · moyenne générale : {}",
+        avant_apres(d.matiere_avant_m, d.matiere_apres_m),
+        avant_apres(d.generale_avant_m, d.generale_apres_m)
+    )
+}
+
+pub fn phrase_effet(
+    matiere: (Option<i64>, Option<i64>),
+    generale: (Option<i64>, Option<i64>),
+) -> String {
+    format!(
+        "Moyenne de la matière : {} · moyenne générale : {}",
+        avant_apres(matiere.0, matiere.1),
+        avant_apres(generale.0, generale.1)
+    )
+}
+
+/// Phrase du changement d'une case dans le journal des corrections.
+pub fn phrase_changement(
+    statut_avant: Option<&str>,
+    valeur_avant: Option<i64>,
+    statut_apres: &str,
+    valeur_apres: Option<i64>,
+) -> String {
+    let case = |s: Option<&str>, v: Option<i64>| match (s, v) {
+        (None, _) => "vide".to_string(),
+        (Some("note"), Some(v)) => points(v),
+        (Some(s), _) => libelle_statut_resultat(s).to_string(),
+    };
+    format!(
+        "{} → {}",
+        case(statut_avant, valeur_avant),
+        case(Some(statut_apres), valeur_apres)
+    )
+}
+
+/// Décision : un refus est motivé (le serveur l'exige) ; une acceptation peut garder un motif pour le journal.
+pub fn corps_decision_correction(
+    accepter: bool,
+    motif: &str,
+) -> Result<DeciderCorrectionBody, &'static str> {
+    let m = motif.trim();
+    if !accepter && m.is_empty() {
+        return Err("Un refus est motivé.");
+    }
+    Ok(DeciderCorrectionBody {
+        accepter,
+        motif: (!m.is_empty()).then(|| m.to_string()),
+    })
+}
+
+/// Reprise de l'instantané : motif écrit (la nouvelle version le garde).
+pub fn motif_reprise(brut: &str) -> Result<String, &'static str> {
+    let m = brut.trim();
+    if m.is_empty() {
+        return Err("Indiquez pourquoi vous reprenez l'instantané.");
+    }
+    Ok(m.to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -212,5 +316,32 @@ mod tests {
         assert!(date_arret("").is_err());
         assert!(date_arret("2026-12-20").is_ok());
         assert!(corps_relance(vec![]).professeurs.is_empty());
+    }
+
+    #[test]
+    fn corrections_et_instantanes() {
+        assert!(corps_decision_correction(false, " ").is_err());
+        assert!(corps_decision_correction(true, "").unwrap().motif.is_none());
+        assert_eq!(
+            corps_decision_correction(false, " erreur ")
+                .unwrap()
+                .motif
+                .as_deref(),
+            Some("erreur")
+        );
+        assert_eq!(points(12_500), "12,5");
+        assert_eq!(
+            phrase_changement(None, None, "note", Some(14_000)),
+            "vide → 14,0"
+        );
+        assert_eq!(
+            phrase_changement(Some("note"), Some(9_000), "absent", None),
+            "9,0 → Absent"
+        );
+        assert!(
+            phrase_effet((Some(11_000), Some(12_000)), (None, Some(10_000))).contains("— → 10,0")
+        );
+        assert!(motif_reprise("  ").is_err());
+        assert_eq!(libelle_etat_demande("acceptee"), "Acceptée");
     }
 }
