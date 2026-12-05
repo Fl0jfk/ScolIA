@@ -300,6 +300,7 @@ pub const TABLES_ELEVE: &[TableEleve] = &[
     r("ent_personne_fusion_contact_supprime", &["fusion_id", "id"], "copie d'un contact d'urgence supprimé par une fusion de personnes : trace de restauration, reste sur la fiche où la fusion a eu lieu"),
     r("ent_personne_fusion_lien_supprime", &["fusion_id", "id"], "copie d'un lien supprimé par une fusion de personnes : trace de restauration, reste sur la fiche où la fusion a eu lieu"),
     d("ent_psy_dossier", &["id"]),
+    r("ent_psy_dossier_instantane", &["id"], "version figée du dossier psychologue en ajout seul (socle 36 SO0) : preuve de ce qui a été écrit, reste sur la fiche où elle a été écrite"),
     d("ent_psy_entretien", &["id"]),
     d("ent_psy_rdv", &["id"]),
     r("ent_push_outbox", &["id"], "file d'envoi : notifications déjà adressées"),
