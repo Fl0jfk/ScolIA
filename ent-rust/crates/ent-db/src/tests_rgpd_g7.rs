@@ -437,3 +437,209 @@ async fn g7_annulation_rend_les_objets_et_autorise_un_nouveau_lot() {
     let tous = ent.conservation_lots(etab, dir, DIR).await.unwrap();
     assert!(tous.iter().any(|l| l.id == lot.id && l.etat == "annule"));
 }
+
+// ─── G8 : exécution ─────────────────────────────────────────────────────────────────────────────────
+
+use crate::conservation_execution::{ExecuteurSortFinal, PortFuture, Resultat};
+use std::collections::HashSet;
+use std::sync::Mutex;
+
+#[derive(Default)]
+struct Executeur {
+    appels: Mutex<Vec<Uuid>>,
+    en_panne: Mutex<HashSet<Uuid>>,
+    subsistent: Mutex<HashSet<Uuid>>,
+}
+
+impl ExecuteurSortFinal for Executeur {
+    fn executer(
+        &self,
+        _: Uuid,
+        _: &str,
+        _: &str,
+        _: &str,
+        objet: Uuid,
+    ) -> PortFuture<'_, Resultat> {
+        self.appels.lock().unwrap().push(objet);
+        let panne = self.en_panne.lock().unwrap().contains(&objet);
+        Box::pin(async move {
+            if panne {
+                Err("socle_indisponible".to_string())
+            } else {
+                Ok(Resultat::Detruit)
+            }
+        })
+    }
+    fn subsiste(&self, _: Uuid, _: &str, objet: Uuid) -> PortFuture<'_, bool> {
+        let s = self.subsistent.lock().unwrap().contains(&objet);
+        Box::pin(async move { Ok(s) })
+    }
+}
+
+impl Executeur {
+    fn nb(&self, o: Uuid) -> usize {
+        self.appels
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|x| **x == o)
+            .count()
+    }
+}
+
+#[tokio::test]
+async fn g8_execution_par_objet_gel_dernier_instant_certificat_et_rejeu() {
+    let Some((ent, cast)) = labo().await else {
+        return;
+    };
+    let (etab, dir) = (cast.etablissement_id, cast.direction.user_id);
+    let j = ent.aujourdhui_etablissement(etab).await.unwrap();
+    let cat = "fin.piece";
+    regles_validees(&ent, &cast, &[cat]).await;
+    // Un lot déjà exécuté d'un autre test peut exister : on part d'objets neufs et d'un lot propre.
+    let (a, b, c) = (
+        objet_echu(&ent, etab, cat, "facture", j).await,
+        objet_echu(&ent, etab, cat, "facture", j).await,
+        objet_echu(&ent, etab, cat, "facture", j).await,
+    );
+    en_intermediaire(&ent, etab, j).await;
+    let lot = ent
+        .conservation_proposer_lot(etab, dir, DIR, cat, j)
+        .await
+        .unwrap()
+        .expect("lot");
+    let ex = Executeur::default();
+
+    // Non validé : pas d'exécution.
+    assert!(ent
+        .conservation_executer_lot(etab, lot.id, &ex)
+        .await
+        .is_err());
+    let (r, role) = relecteur(&ent, &cast, cast.comptas[0].user_id).await;
+    ent.conservation_ouvrir_echantillon(etab, r, role, lot.id)
+        .await
+        .unwrap();
+    assert_eq!(
+        ent.conservation_valider_lot(etab, r, role, lot.id)
+            .await
+            .unwrap()
+            .etat,
+        "valide"
+    );
+
+    // Un gel posé APRÈS la validation protège encore l'objet ; un socle en panne laisse un refus motivé.
+    // Un gel de créance ne se pose pas à la main : c'est le système qui le pose.
+    ent.conservation_geler_systeme(
+        etab,
+        crate::conservation_moteur::GelSysteme {
+            objet_type: "facture".into(),
+            objet_id: a,
+            motif: MotifGel::Creance,
+            reference_id: Some(Uuid::new_v4()),
+            revue_le: j + Days::new(30),
+        },
+    )
+    .await
+    .unwrap();
+    ex.en_panne.lock().unwrap().insert(b);
+
+    let cr = ent
+        .conservation_executer_lot(etab, lot.id, &ex)
+        .await
+        .unwrap();
+    assert_eq!((cr.detruits, cr.refuses, cr.lot_termine), (1, 2, true));
+    assert_eq!(
+        ex.nb(a),
+        0,
+        "l'exécuteur n'est jamais appelé sur un objet gelé"
+    );
+    assert_eq!((ex.nb(b), ex.nb(c)), (1, 1));
+    let etat_a: String = sqlx::query_scalar("SELECT etat FROM cons_echeance WHERE objet_id = $1")
+        .bind(a)
+        .fetch_one(ent.pool())
+        .await
+        .unwrap();
+    let etat_c: String = sqlx::query_scalar("SELECT etat FROM cons_echeance WHERE objet_id = $1")
+        .bind(c)
+        .fetch_one(ent.pool())
+        .await
+        .unwrap();
+    assert_eq!(
+        (etat_a.as_str(), etat_c.as_str()),
+        ("intermediaire", "execute")
+    );
+    let raison: String =
+        sqlx::query_scalar("SELECT resultat_raison FROM cons_lot_objet WHERE objet_id = $1")
+            .bind(b)
+            .fetch_one(ent.pool())
+            .await
+            .unwrap();
+    assert_eq!(raison, "socle_indisponible");
+
+    // Un lot exécuté ne se rejoue pas, ne s'annule pas, et son certificat existe.
+    assert!(ent
+        .conservation_executer_lot(etab, lot.id, &ex)
+        .await
+        .is_err());
+    assert!(ent
+        .conservation_annuler_lot(etab, dir, DIR, lot.id, "trop tard")
+        .await
+        .is_err());
+    let cert = ent
+        .conservation_certificat(etab, dir, DIR, lot.id)
+        .await
+        .unwrap();
+    assert_eq!((cert.detruits, cert.refuses), (1, 2));
+    assert!(ent
+        .conservation_certificat(etab, cast.prof.user_id, "prof", lot.id)
+        .await
+        .is_err());
+
+    // Contrôle J+1 : la donnée de c subsiste chez son socle.
+    assert_eq!(
+        ent.conservation_controler_lot(etab, lot.id, &ex)
+            .await
+            .unwrap(),
+        0
+    );
+    ex.subsistent.lock().unwrap().insert(c);
+    assert_eq!(
+        ent.conservation_controler_lot(etab, lot.id, &ex)
+            .await
+            .unwrap(),
+        1
+    );
+
+    // Rejeu après restauration : seuls les objets traités après l'instant restauré.
+    let rejeu = Executeur::default();
+    assert!(
+        ent.conservation_rejouer_lots(
+            etab,
+            chrono::Utc::now() - chrono::Duration::hours(1),
+            &rejeu
+        )
+        .await
+        .unwrap()
+            >= 1
+    );
+    assert_eq!(rejeu.nb(c), 1);
+    assert_eq!(
+        ent.conservation_rejouer_lots(
+            etab,
+            chrono::Utc::now() + chrono::Duration::hours(1),
+            &rejeu
+        )
+        .await
+        .unwrap(),
+        0
+    );
+    rejeu.en_panne.lock().unwrap().insert(c);
+    assert!(ent
+        .conservation_rejouer_lots(
+            etab,
+            chrono::Utc::now() - chrono::Duration::hours(1),
+            &rejeu
+        )
+        .await
+        .is_err());
+}
