@@ -49,6 +49,7 @@ mod evaluations;
 mod evaluations_v10;
 mod evaluations_v3;
 mod finances;
+pub mod finances_grilles;
 mod inclusion;
 mod individu;
 mod inscriptions;

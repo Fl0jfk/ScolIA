@@ -27,6 +27,7 @@ pub mod eleves;
 pub mod evaluations;
 pub mod evaluations_pilotage;
 pub mod finances;
+pub mod finances_grilles;
 pub mod formulaires;
 pub mod inclusion;
 pub mod individu;
