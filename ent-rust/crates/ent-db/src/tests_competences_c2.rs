@@ -67,7 +67,7 @@ async fn un_positionnement_se_corrige_par_version_et_s_annule_sans_disparaitre()
 
     // Pas de date future ; la famille ne saisit pas.
     let mut futur = pos(eleve, e2, "non_evaluable", None);
-    futur.date = Some(chrono::Utc::now().date_naive() + chrono::Duration::days(3));
+    futur.date = Some(domain_eleve::horloge::jour_paris() + chrono::Duration::days(3));
     assert!(ent.competences_positionner_for_actor(etab, prof, "prof", futur).await.is_err());
     for role in ["parent", "eleve"] {
         let r = ent.competences_positionner_for_actor(etab, cast.parent_lea.user_id, role, pos(eleve, e2, "non_evaluable", None)).await;
