@@ -796,3 +796,4 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 
 ### Socle 14, lot AC0 (2026-12-05)
 **2280** `accueil_ac0_visiteurs` (registre des visiteurs : `ent_accueil_visite` avec déclencheur d'ajout seul, départ unique et anonymisation définitive ; `ent_accueil_lecture` journal d'ajout seul ; RLS, `BEFORE TRUNCATE`). Plage du socle 14 : 2280–2299 ; 2281–2299 libres. **Fin de tableau** de `migrate.rs` (règle 38). `MIGRATION_TAG` inchangé (6434).
+**2281** `accueil_ac2_remises` (lot AC2 : `ent_accueil_remise`, ajout seul, RLS). Fin de tableau de `migrate.rs`, après 2280. 2282–2299 libres.

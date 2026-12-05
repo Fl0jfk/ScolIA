@@ -250,6 +250,8 @@ pub enum Action {
     AccueilVisiteurs,
     /// Socle 14, lot AC0 : relire le registre des visiteurs (noms d'adultes ; lecture journalisée).
     AccueilRegistre,
+    /// Socle 14, lot AC2 : voir qui peut prendre un élève et le remettre à une personne vérifiée (ou refuser).
+    AccueilRemise,
     /// Gérer les sorties (règles, autorisations, demandes exceptionnelles).
     SortiesGerer,
     /// Contrôler les sorties au portail (scan de badge).
@@ -826,7 +828,7 @@ pub enum Portee {
 }
 
 impl Action {
-    pub const TOUTES: [Action; 331] = [
+    pub const TOUTES: [Action; 332] = [
         Action::NotesLire,
         Action::NotesSaisir,
         Action::CompetencesEvaluer,
@@ -1128,6 +1130,7 @@ impl Action {
         Action::InternatSecurite,
         Action::AccueilVisiteurs,
         Action::AccueilRegistre,
+        Action::AccueilRemise,
         Action::FacturationGuichet,
         Action::FacturationEmettre,
         Action::FacturationAvoirs,
@@ -1304,6 +1307,7 @@ impl Action {
             Self::InternatSecurite => "internat.securite",
             Self::AccueilVisiteurs => "accueil.visiteurs",
             Self::AccueilRegistre => "accueil.registre",
+            Self::AccueilRemise => "accueil.remise",
             Self::SortiesGerer => "sorties.gerer",
             Self::SortiesControler => "sorties.controler",
             Self::ElevesGerer => "eleves.gerer",
@@ -1641,6 +1645,7 @@ impl Action {
             Self::InternatSecurite => "Produire les présents de nuit, tracer les exercices d'évacuation de l'internat",
             Self::AccueilVisiteurs => "Enregistrer l'arrivée et le départ des visiteurs, voir qui est dans l'établissement",
             Self::AccueilRegistre => "Relire le registre des visiteurs",
+            Self::AccueilRemise => "Remettre un élève à une personne autorisée, ou refuser la remise",
             Self::SortiesGerer => "Gérer les sorties (règles, autorisations, demandes)",
             Self::SortiesControler => "Contrôler les sorties au portail",
             Self::ElevesGerer => "Gérer les élèves, foyers, liens et comptes",
@@ -2055,7 +2060,7 @@ impl Action {
                 &[Portee::Etablissement, Portee::Designes]
             }
             // Socle 14, lot AC0 : le registre des visiteurs est celui de l'établissement entier.
-            Self::AccueilVisiteurs | Self::AccueilRegistre => &[Portee::Etablissement],
+            Self::AccueilVisiteurs | Self::AccueilRegistre | Self::AccueilRemise => &[Portee::Etablissement],
             // E1 : lectures d'identité par groupe, 4 portées (comme `_` ci-dessous) ;
             // les écritures et la gouvernance sont d'établissement entier.
             Self::ElevesAnnuaire
@@ -3250,6 +3255,9 @@ fn socle_14_accueil(role: Role, d: &mut Vec<(Action, Portee)>) {
     use Action::*;
     if matches!(role, Role::Admin | Role::Direction | Role::Administratif | Role::Cpe | Role::Accueil) {
         d.push((AccueilVisiteurs, Portee::Etablissement));
+    }
+    if matches!(role, Role::Admin | Role::Direction | Role::Cpe | Role::Accueil) {
+        d.push((AccueilRemise, Portee::Etablissement));
     }
     if matches!(role, Role::Admin | Role::Direction) {
         d.push((AccueilRegistre, Portee::Etablissement));

@@ -406,6 +406,7 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_acc_version", "dossier_eleve", Portee::Etablissement),
     t("ent_acc_version_usage", "dossier_eleve", Portee::Etablissement).exc(Exception::SansHorodatage, "table de liaison (version ↔ usage), datée par la version, figée à la publication"),
     t("ent_accueil_lecture", "vie_pratique", Portee::Etablissement),
+    t("ent_accueil_remise", "vie_pratique", Portee::Etablissement).perso().export(),
     t("ent_accueil_visite", "vie_pratique", Portee::Etablissement).perso(),
     t("ent_adresse_protegee", "dossier_personnes", Portee::Etablissement).perso().export(),
     t("ent_aesh_affectation", "sante", Portee::Etablissement).perso().sante().export(),
