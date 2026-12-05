@@ -18,6 +18,9 @@ pub struct MesAccesInclusionDto {
     pub famille: bool,
     #[serde(default)]
     pub eleve: bool,
+    /// Médecin du cercle de soin : peut rendre l'avis d'un dossier PAP (indice de menu, la route juge).
+    #[serde(default)]
+    pub medecin: bool,
 }
 
 /// Documents pour lesquels un modèle traduit peut être validé (liste fermée, la même que `ent-db::inclusion_in8d::DOCUMENTS` :
@@ -402,4 +405,14 @@ pub struct InviteDto {
     pub nb_eleves: i64,
     #[serde(default)]
     pub etat: String,
+}
+
+/// Demande d'avis que voit le médecin : l'élève et la date, jamais la piste ni le besoin (`GET /inclusion/avis-a-rendre`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AvisARendreDto {
+    pub dossier_id: uuid::Uuid,
+    pub eleve_id: uuid::Uuid,
+    pub nom: String,
+    pub prenom: String,
+    pub demande_le: chrono::DateTime<chrono::Utc>,
 }

@@ -616,13 +616,15 @@ pub struct MesAcces {
     pub famille: bool,
     /// Compte d'élève lié à un élève.
     pub eleve: bool,
+    /// Médecin du cercle de soin : peut rendre l'avis d'un dossier PAP (la route juge, ce n'est qu'un indice de menu).
+    pub medecin: bool,
 }
 
 impl PgEnt {
     /// Sonde `GET /inclusion/mes-acces` : mêmes règles que les routes, sans verrou, sans trace nominative (aucun élève lu).
     pub async fn inclusion_mes_acces_for_actor(&self, etab: Uuid, acteur: Uuid, role: &str) -> Result<MesAcces, EntDbError> {
         let r = Role::parse(role).ok_or(EntDbError::Forbidden)?;
-        let mut acces = MesAcces { gestion: None, coordonnateur_upe2a: false, accompagnant: false, lecture_mesures: false, famille: false, eleve: false };
+        let mut acces = MesAcces { gestion: None, coordonnateur_upe2a: false, accompagnant: false, lecture_mesures: false, famille: false, eleve: false, medecin: false };
         if r.is_staff() {
             let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
             acces.gestion = match self.in1_gestionnaire(&mut tx, etab, acteur, role).await {
@@ -640,6 +642,7 @@ impl PgEnt {
                                  WHERE a.etablissement_id = $1 AND a.au IS NULL AND a.du <= $3
                                    AND g.fusionne_dans_agent_id IS NULL AND p.user_id = $2)")
                 .bind(etab).bind(acteur).bind(jour).fetch_one(&mut *tx).await.map_err(db)?;
+            acces.medecin = crate::sante_s2c::soignant_du_cercle(&mut tx, etab, acteur, &["medecin"]).await?;
             tx.commit().await.map_err(db)?;
             acces.lecture_mesures = self.a_action_quelconque(etab, acteur, role, Action::AmenagementsLire).await?;
         }

@@ -40,6 +40,9 @@ pub fn liens(acces: &AccesInclusion) -> Vec<(&'static str, &'static str)> {
     if acces.direction() || acces.famille() || acces.eleve() {
         v.push(("À signer", "/web/inclusion/a-signer"));
     }
+    if acces.medecin() {
+        v.push(("Avis à rendre", "/web/inclusion/avis-a-rendre"));
+    }
     if acces.accompagnant() {
         v.push(("Mes accompagnés", "/web/inclusion/mes-accompagnes"));
     }

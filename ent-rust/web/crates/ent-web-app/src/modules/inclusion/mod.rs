@@ -5,6 +5,7 @@
 
 pub mod accompagnes;
 pub mod accompagnes_modele;
+pub mod avis;
 pub mod convocations;
 pub mod convocations_modele;
 pub mod dossiers;
@@ -26,6 +27,7 @@ pub mod versions;
 pub mod versions_modele;
 
 pub use accompagnes::PageMesAccompagnes;
+pub use avis::PageAvisARendre;
 pub use convocations::PageMesConvocations;
 pub use dossiers::{PageBesoins, PageDossiers};
 pub use eleves_amenages::PageElevesAmenages;

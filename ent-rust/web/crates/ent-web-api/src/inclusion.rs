@@ -1,11 +1,12 @@
 //! Inclusion (socle 35) : routes `/inclusion/…` d'`ent-api`, inchangées ; types d'`ent-types::inclusion`.
 
 use ent_types::inclusion::{
-    BesoinDto, ClorerDossierDto, CreerVersionDto, DesignerReferentDto, DonnerRetourDto, DossierDto,
-    EleveAmenageDto, InviteDto, LigneJournalDto, MaConvocationDto, MaMesureDto,
-    MesAccesInclusionDto, ModeleTraduitDto, ModifierParametresInclusionDto, MonAccompagneDto,
-    NoteAccompagnementDto, NouveauModeleTraduitDto, NouvelleNoteAccompagnementDto,
-    OuvrirDossierDto, ParametresInclusionDto, ReferentInclusionDto, SignerVersionDto, VersionDto,
+    AvisARendreDto, BesoinDto, ClorerDossierDto, CreerVersionDto, DesignerReferentDto,
+    DonnerRetourDto, DossierDto, EleveAmenageDto, InviteDto, LigneJournalDto, MaConvocationDto,
+    MaMesureDto, MesAccesInclusionDto, ModeleTraduitDto, ModifierParametresInclusionDto,
+    MonAccompagneDto, NoteAccompagnementDto, NouveauModeleTraduitDto,
+    NouvelleNoteAccompagnementDto, OuvrirDossierDto, ParametresInclusionDto, ReferentInclusionDto,
+    SignerVersionDto, VersionDto,
 };
 
 use crate::{ApiClient, ApiError, Methode};
@@ -349,6 +350,28 @@ impl ApiClient {
             Methode::Post,
             &format!("/inclusion/invites/{id}/revocation"),
             None,
+        )
+        .await
+        .map(|_| ())
+    }
+
+    /// `GET /inclusion/avis-a-rendre` : demandes d'avis en attente (médecin du cercle de soin) ; lecture tracée.
+    pub async fn inclusion_avis_a_rendre(&self) -> Result<Vec<AvisARendreDto>, ApiError> {
+        self.appel(Methode::Get, "/inclusion/avis-a-rendre", None)
+            .await
+    }
+
+    /// `POST /inclusion/dossiers/{id}/avis/reponse` (204) : `favorable` ou `defavorable`, définitif.
+    pub async fn inclusion_rendre_avis(
+        &self,
+        dossier: uuid::Uuid,
+        sens: &str,
+    ) -> Result<(), ApiError> {
+        let corps = serde_json::json!({ "sens": sens });
+        self.appel::<serde_json::Value>(
+            Methode::Post,
+            &format!("/inclusion/dossiers/{dossier}/avis/reponse"),
+            Some(corps),
         )
         .await
         .map(|_| ())
