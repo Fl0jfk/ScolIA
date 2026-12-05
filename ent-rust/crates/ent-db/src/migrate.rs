@@ -891,6 +891,8 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("2803_resto_r1_services_formules"),
     m!("2804_resto_r1_non_repas"),
     // Socle 40, lot R5 (menus), première tranche : plats, 14 allergènes, labels (2808). Fin de tableau, règle 38.
+    // Socle 40, lot R2 (self), première tranche : badges de restauration et appareils (2805).
+    m!("2805_resto_r2_badges_appareils"),
     m!("2808_resto_r5_plats_allergenes"),
     // Socle 40, lot R5, deuxième tranche : menus par jour et service, versions (brouillon, publié, remplacé), options, lignes (2809).
     m!("2809_resto_r5_menus"),
