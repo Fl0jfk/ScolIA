@@ -90,6 +90,7 @@ pub mod types {
     pub const ELEVE_DISPENSE_REPAS_POSED: &str = "eleve.dispense_repas_posed";
     pub const ELEVE_DISPENSE_REPAS_ANNULEE: &str = "eleve.dispense_repas_annulee";
     pub const ELEVE_REPAS_PASSAGE: &str = "eleve.repas_passage";
+    pub const ELEVE_REPAS_PASSAGE_ANNULE: &str = "eleve.repas_passage_annule";
     pub const BOURSE_TYPE_CREATED: &str = "bourse.type_created";
     pub const ELEVE_BOURSE_AFFECTEE: &str = "eleve.bourse_affectee";
     pub const ELEVE_BOURSE_DECIDEE: &str = "eleve.bourse_decidee";
