@@ -880,6 +880,8 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("2441_competences_c1_national"),
     m!("2442_competences_c1_parametres"),
     m!("2443_competences_c1_referentiels"),
+    // Socle 14, lot AC0 (2280 : registre des visiteurs ; **fin de tableau**, règle 38). Fonctions avec leur `search_path`.
+    m!("2280_accueil_ac0_visiteurs"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un

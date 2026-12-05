@@ -44,6 +44,7 @@ mod inscriptions_pieces;
 mod documents_verif;
 mod internat;
 mod internat_nuit;
+mod accueil;
 mod internat_securite;
 mod internat_rentree;
 mod internat_sorties;
