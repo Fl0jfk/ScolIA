@@ -248,3 +248,88 @@ pub struct TerminerBody {
     pub geste: String,
     pub motif: Option<String>,
 }
+
+// ─── D3b : pièces, défense, mesures conservatoires, décision ───
+
+/// Mode de remise propre à un destinataire (sinon le mode par défaut de la pièce).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ModeDestinataireBody {
+    pub destinataire_id: Uuid,
+    pub mode: String,
+}
+
+/// `POST /discipline/procedures/{id}/pieces` : émettre une pièce (information préalable, notification…).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EmettrePieceBody {
+    pub nature: String,
+    pub mode: String,
+    #[serde(default)]
+    pub modes: Vec<ModeDestinataireBody>,
+    #[serde(default)]
+    pub proteges: Vec<Uuid>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PieceEmiseDto {
+    pub piece_id: Uuid,
+    pub nature: String,
+    #[serde(default)]
+    pub exemplaires: Vec<ExemplaireDto>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct InterpreteBody {
+    pub nom: String,
+    pub langue: String,
+}
+
+/// `POST /discipline/procedures/{id}/defense` : consigner la défense (orale, écrite, silence…).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DefenseBody {
+    pub nature: String,
+    pub texte: Option<String>,
+    pub presents: Option<String>,
+    pub copie_remise: Option<bool>,
+    pub document_id: Option<Uuid>,
+    pub tenue_le: Option<DateTime<Utc>>,
+    pub interprete: Option<InterpreteBody>,
+}
+
+/// `POST /discipline/procedures/{id}/mesures` : mesure conservatoire pendant le délai de défense.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MesureBody {
+    pub fondement: String,
+    pub fin: NaiveDate,
+    pub motif: String,
+    pub mode: String,
+    pub portee: Option<String>,
+}
+
+/// `POST /discipline/mesures/{id}/lever`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LeverMesureBody {
+    pub motif: String,
+    pub mode: String,
+}
+
+/// `POST /discipline/procedures/{id}/decision` : la décision du chef d'établissement.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DecisionBody {
+    pub categorie: String,
+    pub service: Option<String>,
+    pub duree_jours: Option<i16>,
+    pub debut: Option<NaiveDate>,
+    pub heures: Option<i16>,
+    pub sursis: String,
+    pub sursis_jours: Option<i16>,
+    pub revocable_jusqu_au: Option<NaiveDate>,
+    pub alternative_proposee: bool,
+    pub motivation: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SanctionPrononceeDto {
+    pub sanction: SanctionDto,
+    #[serde(default)]
+    pub alertes: Vec<AlerteDecisionDto>,
+}

@@ -4,7 +4,11 @@
 //! décider », les droits et les transitions d'état sont calculés et décidés par le serveur (`ent-discipline`). L'écran
 //! prépare les corps, borne ce que le serveur refuserait de toute façon et dit les états en mots simples.
 
-use ent_types::discipline_d3::{EngagerProcedureBody, TerminerBody};
+use chrono::NaiveDate;
+use ent_types::discipline_d3::{
+    DecisionBody, DefenseBody, EmettrePieceBody, EngagerProcedureBody, LeverMesureBody, MesureBody,
+    TerminerBody,
+};
 use uuid::Uuid;
 
 /// Bornes du serveur (`ent-discipline::procedures::bornes`, `regles::bornes`), reprises pour prévenir avant l'envoi.
@@ -167,6 +171,217 @@ pub fn obligations(engagement: Option<&str>, saisine: Option<&str>) -> Vec<Strin
     v
 }
 
+// ─── D3b : pièces, défense, mesures, décision (listes fermées du serveur, affichées en mots simples) ───
+
+pub const NATURES_PIECE: &[(&str, &str)] = &[
+    ("information_prealable", "Information préalable"),
+    ("notification_sanction", "Notification de la sanction"),
+    ("classement", "Fin de procédure sans sanction"),
+    ("information_parent", "Information du parent"),
+    (
+        "convocation_conseil",
+        "Convocation devant le conseil de discipline",
+    ),
+];
+pub const MODES_REMISE: &[(&str, &str)] = &[
+    ("coffre", "Espace documents de l'ENT"),
+    (
+        "remise_main_propre",
+        "Remise en main propre contre signature",
+    ),
+    ("recommande", "Lettre recommandée avec accusé de réception"),
+    ("courrier_simple", "Courrier simple"),
+    ("courriel", "Courriel"),
+];
+pub const NATURES_DEFENSE: &[(&str, &str)] = &[
+    ("orale", "Observations orales (compte rendu)"),
+    ("ecrite", "Observations écrites"),
+    ("consultation_dossier", "Consultation du dossier"),
+    ("silence", "Usage du droit de se taire"),
+    ("rendez_vous_demande", "Demande de rendez-vous"),
+];
+pub const FONDEMENTS_MESURE: &[(&str, &str)] = &[
+    ("R421-10-1", "Pendant le délai de défense (R421-10-1)"),
+    ("reglement_interieur", "Règlement intérieur (privé)"),
+];
+pub const PORTEES_MESURE: &[(&str, &str)] = &[
+    ("etablissement", "Établissement"),
+    ("internat", "Internat"),
+    ("demi_pension", "Demi-pension"),
+];
+pub const CATEGORIES_SANCTION: &[(&str, &str)] = &[
+    ("avertissement", "Avertissement"),
+    ("blame", "Blâme"),
+    ("responsabilisation", "Mesure de responsabilisation"),
+    ("exclusion_classe", "Exclusion temporaire de la classe"),
+    (
+        "exclusion_etablissement",
+        "Exclusion temporaire de l'établissement",
+    ),
+    (
+        "exclusion_service",
+        "Exclusion temporaire d'un service annexe",
+    ),
+    (
+        "exclusion_definitive",
+        "Exclusion définitive de l'établissement",
+    ),
+    (
+        "exclusion_definitive_service",
+        "Exclusion définitive d'un service annexe",
+    ),
+];
+pub const SERVICES_ANNEXES: &[(&str, &str)] = &[
+    ("", "Aucun service"),
+    ("demi_pension", "Demi-pension"),
+    ("internat", "Internat"),
+    ("autre", "Autre service annexe"),
+];
+pub const SURSIS: &[(&str, &str)] = &[
+    ("aucun", "Sans sursis"),
+    ("total", "Sursis total"),
+    ("partiel", "Sursis partiel"),
+];
+
+/// Les options d'une liste fermée, prêtes pour une sélection.
+pub fn options(liste: &[(&str, &str)]) -> Vec<(String, String)> {
+    liste
+        .iter()
+        .map(|(c, l)| (c.to_string(), l.to_string()))
+        .collect()
+}
+
+fn texte_optionnel(brut: &str) -> Option<String> {
+    let t = brut.trim();
+    (!t.is_empty()).then(|| t.to_string())
+}
+
+/// Date saisie `AAAA-MM-JJ` ; vide : absente.
+pub fn date_optionnelle(brut: &str) -> Result<Option<NaiveDate>, &'static str> {
+    let t = brut.trim();
+    if t.is_empty() {
+        return Ok(None);
+    }
+    NaiveDate::parse_from_str(t, "%Y-%m-%d")
+        .map(Some)
+        .map_err(|_| "Date invalide.")
+}
+
+/// Nombre entier optionnel (jours, heures) ; vide : absent.
+pub fn nombre_optionnel(brut: &str) -> Result<Option<i16>, &'static str> {
+    let t = brut.trim();
+    if t.is_empty() {
+        return Ok(None);
+    }
+    t.parse::<i16>().map(Some).map_err(|_| "Nombre invalide.")
+}
+
+pub fn corps_piece(nature: &str, mode: &str) -> Result<EmettrePieceBody, &'static str> {
+    if nature.is_empty() || mode.is_empty() {
+        return Err("Choisissez la pièce et son mode de remise.");
+    }
+    Ok(EmettrePieceBody {
+        nature: nature.to_string(),
+        mode: mode.to_string(),
+        modes: vec![],
+        proteges: vec![],
+    })
+}
+
+/// Défense : ce qui est dit ou écrit est consigné tel quel ; le droit de se taire n'est jamais interprété.
+pub fn corps_defense(
+    nature: &str,
+    texte: &str,
+    presents: &str,
+    copie_remise: bool,
+) -> Result<DefenseBody, &'static str> {
+    if nature.is_empty() {
+        return Err("Choisissez la nature de la défense.");
+    }
+    Ok(DefenseBody {
+        nature: nature.to_string(),
+        texte: texte_optionnel(texte),
+        presents: texte_optionnel(presents),
+        copie_remise: Some(copie_remise),
+        document_id: None,
+        tenue_le: None,
+        interprete: None,
+    })
+}
+
+pub fn corps_mesure(
+    fondement: &str,
+    fin: &str,
+    motif: &str,
+    mode: &str,
+    portee: &str,
+) -> Result<MesureBody, &'static str> {
+    if fondement.is_empty() || mode.is_empty() {
+        return Err("Choisissez le fondement et le mode de remise.");
+    }
+    let fin = date_optionnelle(fin)?.ok_or("La date de fin de la mesure est obligatoire.")?;
+    Ok(MesureBody {
+        fondement: fondement.to_string(),
+        fin,
+        motif: motif_recevable(motif)?,
+        mode: mode.to_string(),
+        portee: texte_optionnel(portee),
+    })
+}
+
+pub fn corps_levee(motif: &str, mode: &str) -> Result<LeverMesureBody, &'static str> {
+    if mode.is_empty() {
+        return Err("Choisissez le mode de remise.");
+    }
+    Ok(LeverMesureBody {
+        motif: motif_recevable(motif)?,
+        mode: mode.to_string(),
+    })
+}
+
+/// Saisie de la décision (textes bruts de l'écran).
+#[derive(Clone, Debug, Default)]
+pub struct SaisieDecision {
+    pub categorie: String,
+    pub service: String,
+    pub duree_jours: String,
+    pub debut: String,
+    pub heures: String,
+    pub sursis: String,
+    pub sursis_jours: String,
+    pub revocable_jusqu_au: String,
+    pub alternative_proposee: bool,
+    pub motivation: String,
+}
+
+/// Corps de la décision : l'écran ne fait que lire les nombres et les dates ; la cohérence (durée, sursis, services,
+/// plafonds, saisine imposée) est jugée par le serveur, qui motive son refus.
+pub fn corps_decision(s: &SaisieDecision) -> Result<DecisionBody, &'static str> {
+    if s.categorie.is_empty() {
+        return Err("Choisissez la sanction.");
+    }
+    let motivation = s.motivation.trim();
+    if motivation.is_empty() {
+        return Err("La motivation de la décision est obligatoire.");
+    }
+    Ok(DecisionBody {
+        categorie: s.categorie.clone(),
+        service: texte_optionnel(&s.service),
+        duree_jours: nombre_optionnel(&s.duree_jours)?,
+        debut: date_optionnelle(&s.debut)?,
+        heures: nombre_optionnel(&s.heures)?,
+        sursis: if s.sursis.is_empty() {
+            "aucun".to_string()
+        } else {
+            s.sursis.clone()
+        },
+        sursis_jours: nombre_optionnel(&s.sursis_jours)?,
+        revocable_jusqu_au: date_optionnelle(&s.revocable_jusqu_au)?,
+        alternative_proposee: s.alternative_proposee,
+        motivation: motivation.to_string(),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -206,5 +421,46 @@ mod tests {
         assert!(obligations(None, None).is_empty());
         assert_eq!(obligations(Some("d"), Some("arme")).len(), 2);
         assert_eq!(libelle_etat_procedure("inconnu"), "inconnu");
+    }
+
+    #[test]
+    fn decision_lit_sans_juger() {
+        let mut s = SaisieDecision {
+            categorie: "exclusion_etablissement".into(),
+            motivation: " Faits graves. ".into(),
+            duree_jours: "3".into(),
+            debut: "2026-12-07".into(),
+            ..Default::default()
+        };
+        let c = corps_decision(&s).unwrap();
+        assert_eq!(c.duree_jours, Some(3));
+        assert_eq!(c.sursis, "aucun");
+        assert_eq!(c.motivation, "Faits graves.");
+        s.duree_jours = "trois".into();
+        assert!(corps_decision(&s).is_err());
+        s.duree_jours = String::new();
+        s.motivation = " ".into();
+        assert!(corps_decision(&s).is_err());
+        s.motivation = "x".into();
+        s.categorie = String::new();
+        assert!(corps_decision(&s).is_err());
+    }
+
+    #[test]
+    fn mesure_exige_une_fin_et_un_motif() {
+        assert!(corps_mesure("R421-10-1", "", "m", "coffre", "").is_err());
+        assert!(corps_mesure("R421-10-1", "2026-12-10", " ", "coffre", "").is_err());
+        let m = corps_mesure("R421-10-1", "2026-12-10", "danger", "coffre", "").unwrap();
+        assert!(m.portee.is_none());
+        assert!(corps_levee("raison", "").is_err());
+    }
+
+    #[test]
+    fn defense_consignee_telle_quelle() {
+        let d = corps_defense("silence", "", "", false).unwrap();
+        assert!(d.texte.is_none());
+        assert!(corps_defense("", "x", "", false).is_err());
+        assert!(corps_piece("", "coffre").is_err());
+        assert!(date_optionnelle("31/12").is_err());
     }
 }

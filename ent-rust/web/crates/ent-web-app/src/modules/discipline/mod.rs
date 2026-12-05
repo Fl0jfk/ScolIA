@@ -16,6 +16,7 @@ pub mod fiche;
 pub mod modele;
 pub mod modele_d2;
 pub mod modele_d3;
+pub mod procedure_actions;
 pub mod procedures;
 pub mod punitions;
 pub mod retenues;

@@ -92,3 +92,75 @@ impl ApiClient {
         Ok(())
     }
 }
+
+impl ApiClient {
+    /// `POST /discipline/procedures/{id}/pieces`.
+    pub async fn discipline_emettre_piece(
+        &self,
+        id: Uuid,
+        b: &EmettrePieceBody,
+    ) -> Result<PieceEmiseDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/discipline/procedures/{id}/pieces"),
+            corps(b)?,
+        )
+        .await
+    }
+
+    /// `POST /discipline/procedures/{id}/defense`.
+    pub async fn discipline_enregistrer_defense(
+        &self,
+        id: Uuid,
+        b: &DefenseBody,
+    ) -> Result<DefenseDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/discipline/procedures/{id}/defense"),
+            corps(b)?,
+        )
+        .await
+    }
+
+    /// `POST /discipline/procedures/{id}/mesures`.
+    pub async fn discipline_prononcer_mesure(
+        &self,
+        id: Uuid,
+        b: &MesureBody,
+    ) -> Result<MesureConservatoireDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/discipline/procedures/{id}/mesures"),
+            corps(b)?,
+        )
+        .await
+    }
+
+    /// `POST /discipline/mesures/{id}/lever`.
+    pub async fn discipline_lever_mesure(
+        &self,
+        id: Uuid,
+        b: &LeverMesureBody,
+    ) -> Result<MesureConservatoireDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/discipline/mesures/{id}/lever"),
+            corps(b)?,
+        )
+        .await
+    }
+
+    /// `POST /discipline/procedures/{id}/decision`.
+    pub async fn discipline_decider(
+        &self,
+        id: Uuid,
+        b: &DecisionBody,
+    ) -> Result<SanctionPrononceeDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/discipline/procedures/{id}/decision"),
+            corps(b)?,
+        )
+        .await
+    }
+}
