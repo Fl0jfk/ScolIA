@@ -144,6 +144,7 @@ struct Accueil: View {
                     }
                 }
             }
+            Reunions(modele: modele)
             Section("Annonces") {
                 // MB2 : `/annonces` est réservée au personnel ; l'élève et la famille lisent celles de l'élève.
                 switch espace.profil {
@@ -156,6 +157,63 @@ struct Accueil: View {
             }
         }
     }
+}
+
+/// Réunions d'équipe d'inclusion auxquelles l'utilisateur est convoqué ; rien ne s'affiche sans convocation.
+struct Reunions: View {
+    let modele: AppModele
+    var body: some View {
+        Chargeur(modele: modele, cle: "reunions", charger: { direct(try await modele.client!.mesConvocations()) }) { l, _ in
+            if !l.isEmpty {
+                Section("Réunions") {
+                    ForEach(l.prefix(10)) { c in
+                        Ligne(
+                            titre: "\(libelleNatureReunion(c.nature)) · \(c.prenom) \(c.nom)",
+                            detail: jourFr(c.jour) + (c.heure.map { " à \($0.prefix(5))" } ?? "") + (c.lieu.map { " · \($0)" } ?? ""),
+                            droite: libelleStatutReunion(c.statut))
+                        ForEach(Array((c.releve ?? []).enumerated()), id: \.offset) { _, d in
+                            Text("• " + (d.mesureLibelle ?? libelleDecisionReunion(d.decision))).padding(.leading, 16)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+func libelleNatureReunion(_ n: String) -> String {
+    switch n {
+    case "equipe_educative": return "Équipe éducative"
+    case "ess": return "Équipe de suivi de la scolarisation"
+    case "suivi": return "Réunion de suivi"
+    case "bilan": return "Réunion de bilan"
+    default: return n
+    }
+}
+
+func libelleStatutReunion(_ s: String) -> String {
+    switch s {
+    case "planifiee": return "Planifiée"
+    case "tenue": return "Tenue"
+    case "annulee": return "Annulée"
+    default: return s
+    }
+}
+
+func libelleDecisionReunion(_ d: String) -> String {
+    switch d {
+    case "mesure_ajoutee": return "Mesure ajoutée"
+    case "mesure_retiree": return "Mesure retirée"
+    case "demande_mdph": return "Demande MDPH"
+    case "orientation": return "Orientation"
+    default: return "Autre décision"
+    }
+}
+
+/// « 2027-03-08 » → « 08/03/2027 » ; toute autre forme est rendue telle quelle.
+func jourFr(_ j: String) -> String {
+    let p = j.split(separator: "-")
+    return p.count == 3 ? "\(p[2])/\(p[1])/\(p[0])" : j
 }
 
 struct Annonces: View {

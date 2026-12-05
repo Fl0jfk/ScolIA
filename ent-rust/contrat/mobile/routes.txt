@@ -60,3 +60,4 @@ POST /eva/evaluations/{id}/publication
 # et suit l'avancement de ses déclarations (référence et avancement seulement, R-RG32). Le registre reste sur le web.
 POST /rgpd/violations/declarations
 GET /rgpd/violations/declarations
+GET /inclusion/mes-convocations

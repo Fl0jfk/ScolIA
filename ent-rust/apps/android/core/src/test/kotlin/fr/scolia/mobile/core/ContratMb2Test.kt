@@ -76,6 +76,7 @@ class ContratMb2Test {
         "messages_repondre" to { c -> c.repondre("f1", "Merci") },
         "annonces" to { c -> c.annonces() },
         "eleves_annonces" to { c -> c.annoncesEleve("e1") },
+        "inclusion_mes_convocations" to { c -> c.mesConvocations() },
         "notifications" to { c -> c.notifications() },
         "eva_enseignements" to { c -> c.evaEnseignements() },
         "eva_cours_periodes" to { c -> c.evaPeriodes("c1") },
@@ -159,7 +160,7 @@ class ContratMb2Test {
             "enregistrerPush", "desinscrirePush", "mesCreneaux", "edtEleve", "ouvrirAppel", "appel", "marquer", "clore",
             "mesEnfants", "resumeEnfant", "justifierAbsence", "absencesATraiter", "periodesNotes", "notes", "moyennes",
             "devoirsClasse", "devoirsEleve", "effectif", "cahierTexte", "fils", "fil", "repondre",
-            "annonces", "annoncesEleve", "notifications",
+            "annonces", "annoncesEleve", "mesConvocations", "notifications",
             "evaEnseignements", "evaPeriodes", "evaGrille", "creerEvaluation", "saisirNotes", "publierEvaluation",
             "declarerIncident", "mesDeclarations",
         ) + horsFixtures.keys

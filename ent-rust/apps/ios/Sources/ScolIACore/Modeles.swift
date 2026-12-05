@@ -367,6 +367,29 @@ public struct Annonce: Codable, Identifiable, Sendable {
     public let createdAt: String
 }
 
+/// Décision du relevé d'une réunion d'équipe (inclusion), lisible une fois le relevé diffusé.
+public struct DecisionReunion: Codable, Sendable {
+    public let decision: String
+    public let mesureCode: String?
+    public let mesureLibelle: String?
+}
+
+/// Convocation de l'utilisateur à une réunion d'équipe (inclusion) : `GET /inclusion/mes-convocations`.
+public struct ConvocationReunion: Codable, Identifiable, Sendable {
+    public var id: String { reunionId }
+    public let reunionId: String
+    public let eleveId: String
+    public let nom: String
+    public let prenom: String
+    public let nature: String
+    public let jour: String
+    public let heure: String?
+    public let lieu: String?
+    public let statut: String
+    public let qualite: String
+    public let releve: [DecisionReunion]?
+}
+
 /// Notification de l'ENT (`GET /notifications`) ; nommée ainsi pour ne pas masquer `Foundation.Notification`.
 public struct NotificationEnt: Codable, Identifiable, Sendable {
     public let id: String

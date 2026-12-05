@@ -321,6 +321,10 @@ class ApiClient(
     suspend fun annoncesEleve(eleveId: String): List<Annonce> =
         get("/eleves/${seg(eleveId)}/annonces", ListSerializer(Annonce.serializer()))
 
+    /** Réunions d'équipe (inclusion) auxquelles l'utilisateur est convoqué ; le serveur ne sert que les siennes. */
+    suspend fun mesConvocations(): List<ConvocationReunion> =
+        get("/inclusion/mes-convocations", ListSerializer(ConvocationReunion.serializer()))
+
     suspend fun notifications(): List<Notification> =
         get("/notifications", ListSerializer(Notification.serializer()))
 

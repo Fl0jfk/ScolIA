@@ -258,6 +258,8 @@ public final class ApiClient: @unchecked Sendable {
     public func annonces() async throws -> [Annonce] { try await get("/annonces") }
     /// Annonces visibles par la famille d'un élève (ciblage par classe), pour l'élève ou son parent (MB2).
     public func annoncesEleve(_ eleveId: String) async throws -> [Annonce] { try await get("/eleves/\(seg(eleveId))/annonces") }
+    /// Réunions d'équipe (inclusion) auxquelles l'utilisateur est convoqué ; le serveur ne sert que les siennes.
+    public func mesConvocations() async throws -> [ConvocationReunion] { try await get("/inclusion/mes-convocations") }
     public func notifications() async throws -> [NotificationEnt] { try await get("/notifications") }
 
     // MARK: Saisie des notes : grille d'évaluation `/eva/*`

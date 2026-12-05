@@ -73,6 +73,7 @@ class ContratClesTest {
         "messages_repondre" to Message.serializer(),
         "annonces" to ListSerializer(Annonce.serializer()),
         "eleves_annonces" to ListSerializer(Annonce.serializer()),
+        "inclusion_mes_convocations" to ListSerializer(ConvocationReunion.serializer()),
         "notifications" to ListSerializer(Notification.serializer()),
         "eva_enseignements" to ListSerializer(EnseignementEva.serializer()),
         "eva_cours_periodes" to ListSerializer(PeriodeEva.serializer()),

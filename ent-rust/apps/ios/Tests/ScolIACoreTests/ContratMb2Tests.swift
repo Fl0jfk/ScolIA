@@ -62,6 +62,7 @@ final class ContratMb2Tests: XCTestCase {
         "messages_fils": { _ = try await $0.fils() },
         "messages_fil": { _ = try await $0.fil("f1") },
         "messages_repondre": { _ = try await $0.repondre(filId: "f1", corps: "Merci") },
+        "inclusion_mes_convocations": { _ = try await $0.mesConvocations() },
         "annonces": { _ = try await $0.annonces() },
         "eleves_annonces": { _ = try await $0.annoncesEleve("e1") },
         "notifications": { _ = try await $0.notifications() },

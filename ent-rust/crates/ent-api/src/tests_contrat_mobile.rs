@@ -918,6 +918,14 @@ async fn parcours() -> Option<(Banc, LaboCast, String)> {
     )
     .await;
     b.jouer(
+        "inclusion_mes_convocations",
+        "GET /inclusion/mes-convocations",
+        "/inclusion/mes-convocations",
+        Some(&parent),
+        None,
+    )
+    .await;
+    b.jouer(
         "notifications",
         "GET /notifications",
         "/notifications",

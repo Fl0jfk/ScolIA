@@ -147,6 +147,7 @@ const LECTURES: &[Lecture] = &[
     lecture("GET /messages/fils", "/messages/fils?eleve_id={eleve}"),
     lecture("GET /messages/fils/{id}", "/messages/fils/{fil}"),
     lecture("GET /annonces", "/annonces"),
+    lecture("GET /inclusion/mes-convocations", "/inclusion/mes-convocations"),
     lecture("GET /eleves/{id}/annonces", "/eleves/{eleve}/annonces"),
     lecture("GET /notifications", "/notifications"),
     lecture("GET /eva/enseignements", "/eva/enseignements"),

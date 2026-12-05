@@ -60,6 +60,7 @@ import fr.scolia.mobile.core.Lecture
 import fr.scolia.mobile.core.Module
 import fr.scolia.mobile.core.Profil
 import fr.scolia.mobile.core.Annonce
+import fr.scolia.mobile.core.ConvocationReunion
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -109,6 +110,7 @@ private fun Accueil(modele: AppModele, c: EtatConnexion.Connecte, ouvrir: (Modul
                 cr.sortedBy { it.heureDebut }.forEach { Ligne("${it.heureDebut.take(5)} · ${it.classe}", it.matiereLibelle, it.salle) }
             }
         }
+        Reunions(modele)
         Titre("Annonces")
         // MB2 : `/annonces` est réservée au personnel ; l'élève et la famille lisent celles de l'élève.
         when (c.espace.profil) {
@@ -117,6 +119,52 @@ private fun Accueil(modele: AppModele, c: EtatConnexion.Connecte, ouvrir: (Modul
             Profil.FAMILLE -> AvecEnfants(modele) { e -> Annonces(modele, "annonces-${e.id}") { modele.client!!.annoncesEleve(e.id) } }
         }
     }
+}
+
+/** Réunions d'équipe d'inclusion auxquelles l'utilisateur est convoqué ; rien ne s'affiche sans convocation. */
+@Composable
+private fun Reunions(modele: AppModele) {
+    Chargeur("reunions", modele::sessionPerdue, { direct(modele.client!!.mesConvocations()) }) { l, _ ->
+        if (l.isEmpty()) return@Chargeur
+        Titre("Réunions")
+        l.take(10).forEach { c ->
+            Ligne(
+                "${libelleNatureReunion(c.nature)} · ${c.prenom} ${c.nom}",
+                "${jourFr(c.jour)}${c.heure?.let { " à ${it.take(5)}" } ?: ""}${c.lieu?.let { " · $it" } ?: ""}",
+                libelleStatutReunion(c.statut),
+            )
+            c.releve?.forEach { d -> Text("• ${d.mesureLibelle ?: libelleDecisionReunion(d.decision)}", Modifier.padding(start = 16.dp)) }
+        }
+    }
+}
+
+internal fun libelleNatureReunion(n: String) = when (n) {
+    "equipe_educative" -> "Équipe éducative"
+    "ess" -> "Équipe de suivi de la scolarisation"
+    "suivi" -> "Réunion de suivi"
+    "bilan" -> "Réunion de bilan"
+    else -> n
+}
+
+internal fun libelleStatutReunion(s: String) = when (s) {
+    "planifiee" -> "Planifiée"
+    "tenue" -> "Tenue"
+    "annulee" -> "Annulée"
+    else -> s
+}
+
+internal fun libelleDecisionReunion(d: String) = when (d) {
+    "mesure_ajoutee" -> "Mesure ajoutée"
+    "mesure_retiree" -> "Mesure retirée"
+    "demande_mdph" -> "Demande MDPH"
+    "orientation" -> "Orientation"
+    else -> "Autre décision"
+}
+
+/** « 2027-03-08 » → « 08/03/2027 » ; toute autre forme est rendue telle quelle. */
+internal fun jourFr(j: String): String {
+    val p = j.split("-")
+    return if (p.size == 3) "${p[2]}/${p[1]}/${p[0]}" else j
 }
 
 @Composable

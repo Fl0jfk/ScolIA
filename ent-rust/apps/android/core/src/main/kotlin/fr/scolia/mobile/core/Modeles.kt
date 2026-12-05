@@ -379,6 +379,30 @@ data class Annonce(
     @SerialName("created_at") val createdAt: String,
 )
 
+/** Décision du relevé d'une réunion d'équipe (inclusion), lisible une fois le relevé diffusé. */
+@Serializable
+data class DecisionReunion(
+    val decision: String,
+    @SerialName("mesure_code") val mesureCode: String? = null,
+    @SerialName("mesure_libelle") val mesureLibelle: String? = null,
+)
+
+/** Convocation de l'utilisateur à une réunion d'équipe (inclusion) : `GET /inclusion/mes-convocations`. */
+@Serializable
+data class ConvocationReunion(
+    @SerialName("reunion_id") val reunionId: String,
+    @SerialName("eleve_id") val eleveId: String,
+    val nom: String,
+    val prenom: String,
+    val nature: String,
+    val jour: String,
+    val heure: String? = null,
+    val lieu: String? = null,
+    val statut: String,
+    val qualite: String,
+    val releve: List<DecisionReunion>? = null,
+)
+
 @Serializable
 data class Notification(
     val id: String,

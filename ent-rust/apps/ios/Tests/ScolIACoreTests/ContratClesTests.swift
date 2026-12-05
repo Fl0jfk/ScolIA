@@ -54,6 +54,7 @@ final class ContratClesTests: XCTestCase {
         "messages_fils": { try await $0.fils() },
         "messages_fil": { try await $0.fil("f1") },
         "messages_repondre": { try await $0.repondre(filId: "f1", corps: "Merci") },
+        "inclusion_mes_convocations": { try await $0.mesConvocations() },
         "annonces": { try await $0.annonces() },
         "eleves_annonces": { try await $0.annoncesEleve("e1") },
         "notifications": { try await $0.notifications() },
