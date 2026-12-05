@@ -184,6 +184,8 @@ mod tests_competences_c3;
 #[cfg(all(test, feature = "labo"))]
 mod tests_restauration_r1;
 #[cfg(all(test, feature = "labo"))]
+mod tests_ecole_e0;
+#[cfg(all(test, feature = "labo"))]
 mod tests_documents_d0;
 pub mod campagnes;
 pub mod formulaires;
@@ -358,6 +360,7 @@ mod tests_messagerie_p5;
 #[cfg(test)]
 mod tests_champs_chiffres;
 mod repas_repo;
+mod ecole_e0;
 mod restauration_r0;
 mod restauration_r1;
 mod tenant_tx;
@@ -704,6 +707,7 @@ pub use referentiel_repo::{
     ServiceEnseignement,
 };
 pub use controle_demarrage::DroitAnnulation;
+pub use ecole_e0::{ClasseNiveau, EcoleProfil, EcoleProfilSaisi};
 pub use restauration_r0::{ConsigneAlimentaire, ConsignesPassage};
 pub use restauration_r1::{FormuleRepas, FormuleSaisie, LigneDroit, NonRepasSaisi, PointService};
 pub use migrate::{apply_socle_migrations, MigrateError, MIGRATION_TAG};

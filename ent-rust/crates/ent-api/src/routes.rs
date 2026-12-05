@@ -747,6 +747,8 @@ pub fn router() -> Router<AppState> {
         .route("/repas/consignes", get(consignes_du_jour_repas))
         // Socle 40, lot R1 : droit au repas (services, formules, non-repas, calendrier des droits).
         .route("/eleves/{id}/repas/droits", get(droits_repas_eleve))
+        .route("/ecoles", get(list_ecoles_e0).post(poser_ecole_e0))
+        .route("/classes/{classe}/niveaux-ecole", get(list_classe_niveaux_e0).put(poser_classe_niveaux_e0))
         .route("/repas/points-service", get(list_points_service_repas).post(poser_point_service_repas))
         .route("/repas/services/{id}/horaires", post(poser_horaires_service_repas))
         .route("/repas/formules", get(list_formules_repas).post(poser_formule_repas))
@@ -13323,4 +13325,51 @@ async fn delete_etablissement_domaine(
     } else {
         Err((StatusCode::NOT_FOUND, "domaine introuvable".into()))
     }
+}
+
+// ── Socle 50 (premier degré), lot E50-0 : profil d'école et niveaux d'une classe ──────────────────────────────
+
+async fn list_ecoles_e0(
+    State(state): State<AppState>,
+    session: EntSession,
+) -> Result<Json<Vec<ent_db::EcoleProfil>>, (StatusCode, String)> {
+    Ok(Json(state.ent.ecoles_lister(session.etablissement_id, &session.role).await.map_err(map_db)?))
+}
+
+async fn poser_ecole_e0(
+    State(state): State<AppState>,
+    session: EntSession,
+    Json(b): Json<ent_db::EcoleProfilSaisi>,
+) -> Result<Json<ent_db::EcoleProfil>, (StatusCode, String)> {
+    Ok(Json(
+        state.ent.ecole_profil_poser_for_actor(session.etablissement_id, &session.role, b).await.map_err(map_db)?,
+    ))
+}
+
+async fn list_classe_niveaux_e0(
+    State(state): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+) -> Result<Json<Vec<ent_db::ClasseNiveau>>, (StatusCode, String)> {
+    Ok(Json(state.ent.classe_niveaux_lister(session.etablissement_id, &session.role, id).await.map_err(map_db)?))
+}
+
+#[derive(Debug, Deserialize)]
+struct ClasseNiveauxBody {
+    niveau_ids: Vec<Uuid>,
+}
+
+async fn poser_classe_niveaux_e0(
+    State(state): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<ClasseNiveauxBody>,
+) -> Result<Json<Vec<ent_db::ClasseNiveau>>, (StatusCode, String)> {
+    Ok(Json(
+        state
+            .ent
+            .classe_niveaux_poser_for_actor(session.etablissement_id, &session.role, id, &b.niveau_ids)
+            .await
+            .map_err(map_db)?,
+    ))
 }

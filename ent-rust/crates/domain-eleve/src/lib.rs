@@ -39,6 +39,7 @@ mod notes;
 mod bulletin_pdf;
 mod pdf_commun;
 mod periode;
+mod ecole;
 mod repas;
 mod repas_r0;
 mod repas_droit;
@@ -317,6 +318,7 @@ pub use repas::{
     JoursMasque, PassageRepas, PassageSource, PoserDispenseRepas, PoserGrilleRepas, RepasActivite,
     RepasActiviteKind, VolumeRepasJour,
 };
+pub use ecole::{cycle_niveau, rang_niveau, uai_valide, valider_niveaux, RefusNiveaux, TypeEcole, NIVEAUX_MAX_PAR_CLASSE};
 pub use repas_droit::{
     calculer_droit, causes_classees, expliquer_droit, service_ouvert_le, CauseNonRepas, Droit, EntreeDroit,
     FormuleCode, SourceNonRepas, StatutDroit,
