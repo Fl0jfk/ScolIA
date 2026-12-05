@@ -875,6 +875,11 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("2800_resto_r0_integrite"),
     m!("2801_resto_r0_dispense_cause"),
     m!("2802_resto_r0_passages"),
+    // Socle 22, lot C1 (2441 : référentiel national, 2442 : paramètres de l'année, 2443 : référentiels versionnés de l'établissement ;
+    // **fin de tableau**, règle 38). Leurs fonctions portent leur `search_path`. Numéros sous 6429 : `MIGRATION_TAG` inchangé.
+    m!("2441_competences_c1_national"),
+    m!("2442_competences_c1_parametres"),
+    m!("2443_competences_c1_referentiels"),
     // Socle 38 examens, lot EX1 (2760, référentiels, calendrier daté, règles ; **fin de tableau**, règle 38). Plage 2760–2779
     // du socle 38. Ses fonctions portent leur `search_path`. Numéro sous 6429 : `MIGRATION_TAG` inchangé.
     m!("2760_examens_ex1_referentiels"),

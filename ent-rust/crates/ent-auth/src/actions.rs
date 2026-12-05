@@ -802,6 +802,12 @@ pub enum Action {
     OrientationGerer,
     /// Socle 37, lot OR1 : paramètres de l'année, référentiels de la fiche Avenir et des avis du chef. Direction.
     OrientationParametrer,
+    /// Socle 22, lot C1 (CMP-100) : consulter le référentiel national et les référentiels de l'établissement (versions,
+    /// éléments), ainsi que les paramètres de l'année. Aucune donnée d'élève.
+    CompetencesLire,
+    /// Socle 22, lot C1 (CMP-111, CMP-112) : régler, par niveau et pour l'année, le mode (notes, positionnements), l'échelle et la
+    /// méthode de synthèse ; figés au premier arrêt des notes (R-C4). Direction.
+    CompetencesParametrer,
 }
 
 /// Sur quoi une action s'applique.
@@ -826,7 +832,7 @@ pub enum Portee {
 }
 
 impl Action {
-    pub const TOUTES: [Action; 331] = [
+    pub const TOUTES: [Action; 333] = [
         Action::NotesLire,
         Action::NotesSaisir,
         Action::CompetencesEvaluer,
@@ -907,6 +913,8 @@ impl Action {
         // Socle 37, lot OR1.
         Action::OrientationGerer,
         Action::OrientationParametrer,
+        Action::CompetencesLire,
+        Action::CompetencesParametrer,
         // Transverse « individu » (2026-11-27) : hors des 53 historiques et hors de la fin du tableau (positions testées).
         Action::PersonnesIndividuRelier,
         Action::PersonnesIndividuLever,
@@ -1207,6 +1215,8 @@ impl Action {
             Self::ExamensParametrer => "examens.parametrer",
             Self::OrientationGerer => "orientation.gerer",
             Self::OrientationParametrer => "orientation.parametrer",
+            Self::CompetencesLire => "competences.lire",
+            Self::CompetencesParametrer => "competences.parametrer",
             Self::AbsencesLire => "absences.lire",
             Self::AbsencesJustifier => "absences.justifier",
             Self::DossierLire => "dossier.lire",
@@ -1544,6 +1554,8 @@ impl Action {
             Self::ExamensParametrer => "Paramétrer les examens de l'établissement (règles, certifications)",
             Self::OrientationGerer => "Organiser l'orientation : calendrier, types d'activité, catalogue des formations",
             Self::OrientationParametrer => "Paramétrer l'orientation de l'année (réglages, fiche Avenir, avis du chef)",
+            Self::CompetencesLire => "Consulter le référentiel national et les référentiels de compétences de l'établissement",
+            Self::CompetencesParametrer => "Régler le mode, l'échelle et la méthode de synthèse des compétences pour l'année",
             Self::AbsencesLire => "Lire les absences et la vie scolaire",
             Self::AbsencesJustifier => "Traiter les justificatifs d'absence",
             Self::DossierLire => "Consulter le dossier de l'élève",
@@ -2025,6 +2037,8 @@ impl Action {
             | Self::ExamensParametrer
             | Self::OrientationGerer
             | Self::OrientationParametrer
+            | Self::CompetencesLire
+            | Self::CompetencesParametrer
             | Self::SanteModuleLire
             | Self::SanteModuleGerer
             | Self::SanteModuleAttester
@@ -3455,6 +3469,11 @@ fn socle_32_espaces(role: Role, d: &mut Vec<(Action, Portee)>) {
 fn socle_22_competences(role: Role, d: &mut Vec<(Action, Portee)>) {
     if matches!(role, Role::Admin | Role::Direction) {
         d.push((Action::CompetencesReferentielsGerer, Portee::Etablissement));
+        d.push((Action::CompetencesParametrer, Portee::Etablissement));
+    }
+    // Consulter les référentiels : le personnel qui lit les notes (professeurs, vie scolaire, secrétariat, direction).
+    if role.can_read_notes_staff() {
+        d.push((Action::CompetencesLire, Portee::Etablissement));
     }
 }
 

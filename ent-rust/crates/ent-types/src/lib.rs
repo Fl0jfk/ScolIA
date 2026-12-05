@@ -34,6 +34,7 @@ pub mod communication;
 pub mod demandes;
 pub mod discipline;
 pub mod discipline_d1;
+pub mod discipline_d2;
 pub mod dossier;
 pub mod edt;
 pub mod edt_s2;
