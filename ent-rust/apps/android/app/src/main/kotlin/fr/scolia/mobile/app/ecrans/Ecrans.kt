@@ -83,6 +83,7 @@ fun EcranModule(module: Module, modele: AppModele, c: EtatConnexion.Connecte, ou
         Module.MES_AMENAGEMENTS -> EcranMesAmenagements(modele, c)
         Module.INFIRMERIE -> EcranInfirmerie(modele)
         Module.MON_PAI -> EcranMonPai(modele, c)
+        Module.REPAS -> EcranRepas(modele, c)
         Module.PROFIL -> EcranProfil(modele, c)
     }
 }
