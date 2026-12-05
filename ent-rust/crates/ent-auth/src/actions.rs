@@ -539,6 +539,7 @@ pub enum Action {
     EdtDemandeFaire,
     EdtDemandeTraiter,
     EdtDemandeReglage,
+    EdtAbonner,
     /// Heures constatées (A7, ABP-200, 213, 214, 219) : lire les heures d'un agent et l'état annuel, dans son périmètre
     /// d'employeur. Direction et secrétariat (l'OGEC lit par `paie.absences`).
     PersonnelsHeuresLire,
@@ -829,7 +830,7 @@ pub enum Portee {
 }
 
 impl Action {
-    pub const TOUTES: [Action; 336] = [
+    pub const TOUTES: [Action; 337] = [
         Action::NotesLire,
         Action::NotesSaisir,
         Action::CompetencesEvaluer,
@@ -1082,6 +1083,7 @@ impl Action {
         Action::EdtDemandeFaire,
         Action::EdtDemandeTraiter,
         Action::EdtDemandeReglage,
+        Action::EdtAbonner,
         Action::PersonnelsHeuresLire,
         Action::PersonnelsHeuresValider,
         Action::PersonnelsHeuresSigner,
@@ -1441,6 +1443,7 @@ impl Action {
             Self::EdtDemandeFaire => "edt.demande_faire",
             Self::EdtDemandeTraiter => "edt.demande_traiter",
             Self::EdtDemandeReglage => "edt.demande_reglage",
+            Self::EdtAbonner => "edt.abonner",
             Self::PersonnelsHeuresLire => "personnels.heures.lire",
             Self::PersonnelsHeuresValider => "personnels.heures.valider",
             Self::PersonnelsHeuresSigner => "personnels.heures.signer",
@@ -1783,6 +1786,7 @@ impl Action {
             Self::EdtVoeuxArbitrer => "Arbitrer un vœu d'un professeur (accepter comme dur, rendre souple, refuser) avec une réponse",
             Self::EdtDemandeFaire => "Demander un déplacement, un échange, une salle ou un rattrapage pour ses propres séances, répondre à l'échange proposé par un collègue et suivre ses demandes",
             Self::EdtDemandeTraiter => "Traiter les demandes des professeurs (accepter, refuser avec motif) ; l'acceptation applique la modification avec ses contrôles",
+            Self::EdtAbonner => "S'abonner à son emploi du temps (ou à celui d'un enfant) dans un agenda externe par un lien secret révocable",
             Self::EdtDemandeReglage => "Régler l'auto-acceptation des changements de salle sans conflit demandés par les professeurs",
             Self::EdtVoeuxSaisir => "Saisir ses propres vœux et indisponibilités pour l'emploi du temps, voir leur arbitrage et leur satisfaction",
             Self::PersonnelsHeuresLire => "Lire les heures constatées d'un agent et son état annuel",
@@ -2164,6 +2168,7 @@ impl Action {
             | Self::EdtDemandeFaire
             | Self::EdtDemandeTraiter
             | Self::EdtDemandeReglage
+            | Self::EdtAbonner
             | Self::PersonnelsHeuresLire
             | Self::PersonnelsHeuresValider
             | Self::PersonnelsHeuresSigner
@@ -2930,6 +2935,14 @@ fn socle_10_edt(role: Role, d: &mut Vec<(Action, Portee)>) {
     }
     if role == Role::Direction {
         d.push(etab(EdtDemandeReglage));
+    }
+    // Lot T9 : abonnement iCal du personnel (les familles et les élèves n'ont pas de modèle de droits : leur accès à l'EDT d'un élève est
+    // contrôlé par le service, comme pour l'écran). Le droit de lire l'EDT visé est relu par le service à chaque lecture du flux).
+    if matches!(
+        role,
+        Role::Direction | Role::Administratif | Role::Cpe | Role::Prof | Role::Personnel
+    ) {
+        d.push(etab(EdtAbonner));
     }
 }
 
@@ -4015,6 +4028,19 @@ mod tests {
         for x in [EdtDemandeFaire, EdtDemandeTraiter, EdtDemandeReglage] {
             assert_eq!(x.portees_admises(), &[Portee::Etablissement]);
         }
+    }
+
+    /// Socle 10, lot T9 : abonnement iCal du personnel (les familles sont contrôlées par le service) : direction, secrétariat, vie scolaire, professeurs, personnels ;
+    /// ni l'administrateur technique, ni la comptabilité, ni l'infirmerie, le psychologue ou l'accueil.
+    #[test]
+    fn edt_t9_modeles_par_defaut() {
+        use Action::*;
+        let a = |r: Role, x: Action| modele_par_defaut(r).iter().any(|(y, _)| *y == x);
+        for r in [Role::Admin, Role::Direction, Role::Administratif, Role::Cpe, Role::Compta, Role::Prof, Role::Infirmerie, Role::Psy, Role::Accueil, Role::Personnel, Role::Parent, Role::Eleve] {
+            let attendu = matches!(r, Role::Direction | Role::Administratif | Role::Cpe | Role::Prof | Role::Personnel);
+            assert_eq!(a(r, EdtAbonner), attendu, "{r:?} abonner");
+        }
+        assert_eq!(EdtAbonner.portees_admises(), &[Portee::Etablissement]);
     }
 
     /// Socle 10, lot T6 : contraintes et vœux. Gérer : direction et secrétariat ; arbitrer : direction seule ; saisir ses

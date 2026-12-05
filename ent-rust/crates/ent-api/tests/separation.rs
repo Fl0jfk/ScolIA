@@ -965,6 +965,10 @@ fn specs_domaine_edt() -> Vec<Spec> {
                 &[Direction, Administratif], &[Direction, Administratif]) },
             Spec { b: Attendu::RefuseOuIndistinct, ..lire("edt-demandes-reglage", "/edt/demandes/reglage",
                 &[Direction, Administratif], &[Direction, Administratif]) },
+            // Socle 10, lot T9 : abonnements iCal. Aucun abonnement n'existe sous l'identifiant d'un créneau.
+            Spec { b: Attendu::RefuseOuIndistinct, ..lire("edt-abonnements", "/edt/abonnements",
+                &[Direction, Administratif, Prof, Parent, Eleve], &[Direction, Administratif, Prof, Parent, Eleve]) },
+            ecrire_sur_b("edt-abonnement-revocation-B", "DELETE", "/edt/abonnements/{appel}", None),
             ecrire_sur_b("edt-demande-echange-B", "POST", "/edt/demandes/{appel}/echange", Some(r#"{"accepte":true}"#)),
             ecrire_sur_b("edt-demande-annuler-B", "POST", "/edt/demandes/{appel}/annuler", None),
             ecrire_sur_b("edt-demande-decision-B", "POST", "/edt/demandes/{appel}/decision", Some(r#"{"accepte":false,"motif":"x"}"#)),
@@ -1417,6 +1421,8 @@ const PUBLIQUES: &[(&str, &str)] = &[
     // le jeton de l'adresse (244 bits, haché en base, révocable) tient lieu de session, et les droits du compte abonné
     // sont relus à chaque lecture. Jeton inconnu, révoqué ou droits retirés : 404 sans rien dire de plus.
     ("GET", "/cahier/c3/calendrier/{jeton}"),
+    // Socle 10, lot T9 : flux iCal de l'emploi du temps, même principe (jeton haché, révocable, expirant, droits relus).
+    ("GET", "/edt/abonnements/flux/{jeton}"),
     ("GET", "/auth/etablissement"), // C2 : fiche publique de l'établissement de l'adresse
     ("POST", "/auth/passkey/login/start"),
     ("POST", "/auth/passkey/login/finish"),

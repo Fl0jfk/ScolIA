@@ -406,6 +406,7 @@ mod edt_materialisation;
 pub mod edt_publication;
 pub mod edt_contraintes_etab;
 pub mod edt_voeux;
+pub mod edt_abonnements;
 pub mod edt_demandes;
 pub mod edt_diagnostic;
 mod edt_publication_notifications;
@@ -769,6 +770,8 @@ mod tests_edt_t5;
 mod tests_edt_t6;
 #[cfg(all(test, feature = "labo"))]
 mod tests_edt_t13;
+#[cfg(all(test, feature = "labo"))]
+mod tests_edt_t9;
 
 #[cfg(all(test, feature = "labo"))]
 mod tests_socle1;
