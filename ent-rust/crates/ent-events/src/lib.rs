@@ -218,6 +218,8 @@ pub mod types {
     pub const MESSAGERIE_MOT_CREE: &str = "messagerie.mot_cree";
     pub const MESSAGERIE_MOT_SIGNE: &str = "messagerie.mot_signe";
     pub const MESSAGERIE_FILS_REDISTRIBUES: &str = "messagerie.fils_redistribues";
+    pub const MESSAGERIE_FILS_CLOS_SORTIE: &str = "messagerie.fils_clos_sortie";
+    pub const MESSAGERIE_LOT_ELIMINATION_VISE: &str = "messagerie.lot_elimination_vise";
     pub const ANNONCE_APERCU: &str = "annonce.apercu";
     pub const ANNONCE_RETIREE: &str = "annonce.retiree";
     pub const LIEN_VERIFIE: &str = "lien.verifie";

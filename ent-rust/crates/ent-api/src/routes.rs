@@ -689,6 +689,11 @@ pub fn router() -> Router<AppState> {
         // M9a : départ d'un personnel, redistribution de ses fils (MSG-182, direction).
         .route("/messagerie/departs/{user_id}/fils", get(proposer_redistribution_depart))
         .route("/messagerie/departs/{user_id}/redistribuer", post(redistribuer_fils_depart))
+        // M11a : conservation (clôture au départ de l'élève, lots d'élimination visés) et droit d'accès (§15).
+        .route("/messagerie/eleves/{eleve_id}/clore-fils", post(clore_fils_eleve_sorti))
+        .route("/messagerie/elimination/lots", post(proposer_lot_elimination))
+        .route("/messagerie/elimination/lots/{id}/viser", post(viser_lot_elimination))
+        .route("/messagerie/mon-export", get(exporter_mes_echanges))
         // M10a : référents de la vigilance (désignés par la direction) et indicateur sans contenu (MSG-228).
         .route("/messagerie/vigilance", get(vigilance_messagerie))
         .route("/messagerie/vigilance/referents/{user_id}", post(designer_referent_vigilance).delete(retirer_referent_vigilance))
@@ -9970,6 +9975,62 @@ async fn redistribuer_fils_depart(
             user_id,
             b.successeur_user_id,
         )
+        .await
+        .map_err(map_db)?;
+    Ok(Json(v))
+}
+
+async fn clore_fils_eleve_sorti(
+    State(state): State<AppState>,
+    session: EntSession,
+    Path(eleve_id): Path<Uuid>,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    let n = state
+        .ent
+        .clore_fils_eleve_sorti_for_actor(session.etablissement_id, session.user_id, &session.role, eleve_id)
+        .await
+        .map_err(map_db)?;
+    Ok(Json(serde_json::json!({ "clos": n })))
+}
+
+async fn proposer_lot_elimination(
+    State(state): State<AppState>,
+    session: EntSession,
+) -> Result<Json<ent_db::LotElimination>, (StatusCode, String)> {
+    let v = state
+        .ent
+        .proposer_lot_elimination_for_actor(session.etablissement_id, session.user_id, &session.role)
+        .await
+        .map_err(map_db)?;
+    Ok(Json(v))
+}
+
+#[derive(serde::Deserialize)]
+struct VisaBody {
+    visa_reference: String,
+}
+
+async fn viser_lot_elimination(
+    State(state): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<VisaBody>,
+) -> Result<Json<ent_db::LotElimination>, (StatusCode, String)> {
+    let v = state
+        .ent
+        .viser_lot_elimination_for_actor(session.etablissement_id, session.user_id, &session.role, id, &b.visa_reference)
+        .await
+        .map_err(map_db)?;
+    Ok(Json(v))
+}
+
+async fn exporter_mes_echanges(
+    State(state): State<AppState>,
+    session: EntSession,
+) -> Result<Json<ent_db::ExportMessagerie>, (StatusCode, String)> {
+    let v = state
+        .ent
+        .exporter_mes_echanges_for_actor(session.etablissement_id, session.user_id)
         .await
         .map_err(map_db)?;
     Ok(Json(v))

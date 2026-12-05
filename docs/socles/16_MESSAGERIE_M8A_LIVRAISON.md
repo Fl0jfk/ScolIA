@@ -29,3 +29,11 @@ Table `ent_msg_referent` (désignation par la direction, historique conservé ; 
 
 ## M9a (suite, aucune migration) : départ d'un personnel (MSG-182, §11.2)
 `proposer_redistribution_depart_for_actor` (lecture) puis `redistribuer_fils_depart_for_actor` (direction seulement) : le successeur (personnel) devient participant `successeur`, le partant sort avec le motif `depart`, un message système neutre (prénom et initiale, jamais le motif) est ajouté, les fils internes du partant sont clos. Fils de boîte, gelés et C3 jamais touchés ; l'exécution est reprenable. Événement `messagerie.fils_redistribues` (deux nombres). Routes : `GET /messagerie/departs/{user_id}/fils`, `POST /messagerie/departs/{user_id}/redistribuer`. Test `m9_depart_redistribue_les_fils_et_reste_neutre`. **Non fait** : branchement automatique à l'exécution du départ du socle 6 (`ent_agent_depart`), suppléance (§11.2, port du socle 6 à lire), réponse d'absence (socle 15), « mes établissements ». Aucun avis n'est émis aux familles.
+
+## M11a — conservation et droit d'accès (§15)
+**Codé et testé** (`msg_m11.rs`, `tests_messagerie_m11.rs`, migration 4614, 4 routes) :
+- Clôture des fils famille, élève et carnet au départ de l'élève (direction) ; un fil gelé reste gelé.
+- Lot d'élimination : fils clos échus (3 mois ; 12 mois pour interne, équipe, système, carnet), jamais gelé, C3 ni boîte, jamais deux lots vivants pour un fil. Le visa (référence du service d'archives) est obligatoire ; au visa, un fil gelé depuis la proposition sort du lot (le gel prime), un lot vidé est annulé.
+- Export personnel (RGPD art. 15) : les fils où le compte participe, pendant sa participation, messages retirés exclus ; auteurs tiers « autre participant », personnels par prénom et initiale, C3 exclu.
+
+**Non fait** : la destruction physique d'un lot visé (une quinzaine de tables dépendantes, pièces du stockage objet, versement préalable au dossier MSG-149), le PDF de l'export, le délai d'un mois et le parcours du socle 27, l'export des élèves sans fiche personne, les durées paramétrables par établissement (valeurs en dur, hypothèses Q-M10 à valider avec le DPO), le refus d'effacement motivé.

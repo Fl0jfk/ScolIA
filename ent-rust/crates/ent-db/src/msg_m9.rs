@@ -54,7 +54,7 @@ const SQL_FILS: &str = "SELECT f.id AS fil_id, f.nature,
   ORDER BY f.created_at, f.id";
 
 impl PgEnt {
-    async fn exiger_direction_msg(&self, role: &str) -> Result<(), EntDbError> {
+    pub(crate) async fn exiger_direction_msg(&self, role: &str) -> Result<(), EntDbError> {
         if matches!(Role::parse(role), Some(Role::Admin | Role::Direction)) {
             Ok(())
         } else {

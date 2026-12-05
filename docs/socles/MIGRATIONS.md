@@ -801,3 +801,6 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 ## Mise à jour du 2026-12-05 (socle 16, lots M7b et M8a, branche `claude/project-thread-whio6w`)
 
 **497** `msg_m7b_mot_famille` (482–496 versées et inchangées ; colonne `ent_msg_mot.objet`, deux CHECK, aucune table). **4612** `msg_m8a_eleves` : 482–499 sont épuisées (498–499 restent à M17), le lot prend la réserve **4612–4689** du §27.2 ; colonne `ent_msg_participant.muet`. Les deux sont en fin de tableau (règle 38). `MIGRATION_TAG` **inchangé** (6434). Aucune table nouvelle depuis 496 : compteurs RLS et registre inchangés.
+
+## 4614 — Socle 16, lot M11a (conservation)
+`ent_msg_purge_lot` et `ent_msg_purge_lot_fil` : lots d'élimination (états `propose`, `vise`, `annule`), RLS par établissement, visa du service d'archives obligatoire pour l'état `vise`. Réserve 4612–4689, fin de tableau (règle 38), `MIGRATION_TAG` inchangé. Compteur RLS : +2.

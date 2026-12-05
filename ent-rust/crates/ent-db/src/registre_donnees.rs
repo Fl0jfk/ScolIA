@@ -1181,6 +1181,8 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_msg_participant", "messagerie", Portee::Etablissement).perso().export(),
     t("ent_msg_piece", "messagerie", Portee::Etablissement).perso().fichiers(Fichiers::ObjetAvecResidu).export(),
     t("ent_msg_piece_acces", "messagerie", Portee::Etablissement).perso(),
+    t("ent_msg_purge_lot", "messagerie", Portee::Etablissement).perso(),
+    t("ent_msg_purge_lot_fil", "messagerie", Portee::Etablissement).perso(),
     t("ent_msg_referent", "messagerie", Portee::Etablissement).perso(),
     t("ent_msg_reglage", "messagerie", Portee::Etablissement),
     t("ent_msg_reglage_version", "messagerie", Portee::Etablissement),
