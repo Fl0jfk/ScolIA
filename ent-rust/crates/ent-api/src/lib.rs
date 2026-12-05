@@ -11,6 +11,7 @@ pub mod flux_limite;
 mod dossier;
 mod personnels;
 mod personnels_delegations;
+mod paiements_caisse;
 mod personnels_depart;
 mod personnels_export;
 mod personnels_repartition;

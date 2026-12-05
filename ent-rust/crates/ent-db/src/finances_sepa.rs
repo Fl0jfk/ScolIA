@@ -1106,6 +1106,23 @@ impl PgEnt {
         let mut tx = self.fin_tx(etab).await?;
         crate::finances::foyer_existe(&mut tx, etab, b.foyer_id).await?;
         verrou_foyer(&mut tx, etab, b.foyer_id).await?;
+        // R-P18 (D. 112-3) : espèces ≤ 1 000 € par paiement ; le cumul du foyer le même jour compte (fractionnement
+        // artificiel interdit). Sous le verrou du foyer : deux guichets simultanés ne dépassent pas.
+        if b.moyen == "especes" {
+            let (deja,): (i64,) = sqlx::query_as(
+                "SELECT COALESCE(sum(montant_centimes), 0)::bigint FROM ent_fin_reglement
+                  WHERE etablissement_id = $1 AND foyer_id = $2 AND moyen = 'especes' AND recu_le = $3",
+            )
+            .bind(etab)
+            .bind(b.foyer_id)
+            .bind(recu_le)
+            .fetch_one(&mut *tx)
+            .await
+            .map_err(db)?;
+            if !crate::paiements_caisse::especes_dans_le_plafond(deja, b.montant_centimes) {
+                return Err(invalide("Espèces : 1 000 € au plus par foyer et par jour (D. 112-3) ; autre moyen de paiement."));
+            }
+        }
         let id = Uuid::new_v4();
         sqlx::query(
             "INSERT INTO ent_fin_reglement (id, etablissement_id, foyer_id, montant_centimes, moyen, reference,
