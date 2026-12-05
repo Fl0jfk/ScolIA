@@ -217,6 +217,7 @@ pub mod types {
     pub const MESSAGERIE_LU_JUSQUA: &str = "messagerie.lu_jusqua";
     pub const MESSAGERIE_MOT_CREE: &str = "messagerie.mot_cree";
     pub const MESSAGERIE_MOT_SIGNE: &str = "messagerie.mot_signe";
+    pub const MESSAGERIE_FILS_REDISTRIBUES: &str = "messagerie.fils_redistribues";
     pub const ANNONCE_APERCU: &str = "annonce.apercu";
     pub const ANNONCE_RETIREE: &str = "annonce.retiree";
     pub const LIEN_VERIFIE: &str = "lien.verifie";

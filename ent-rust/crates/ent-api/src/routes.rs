@@ -686,6 +686,9 @@ pub fn router() -> Router<AppState> {
         .route("/messages/fils/{id}/lu", post(marquer_fil_lu))
         // M7a : mots du carnet et prise de connaissance signée (§18).
         .route("/messages/mots", post(ecrire_mot))
+        // M9a : départ d'un personnel, redistribution de ses fils (MSG-182, direction).
+        .route("/messagerie/departs/{user_id}/fils", get(proposer_redistribution_depart))
+        .route("/messagerie/departs/{user_id}/redistribuer", post(redistribuer_fils_depart))
         // M10a : référents de la vigilance (désignés par la direction) et indicateur sans contenu (MSG-228).
         .route("/messagerie/vigilance", get(vigilance_messagerie))
         .route("/messagerie/vigilance/referents/{user_id}", post(designer_referent_vigilance).delete(retirer_referent_vigilance))
@@ -9932,6 +9935,44 @@ async fn retirer_referent_vigilance(
         .await
         .map_err(map_db)?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+async fn proposer_redistribution_depart(
+    State(state): State<AppState>,
+    session: EntSession,
+    Path(user_id): Path<Uuid>,
+) -> Result<Json<Vec<ent_db::FilARedistribuer>>, (StatusCode, String)> {
+    let v = state
+        .ent
+        .proposer_redistribution_depart_for_actor(session.etablissement_id, session.user_id, &session.role, user_id)
+        .await
+        .map_err(map_db)?;
+    Ok(Json(v))
+}
+
+#[derive(serde::Deserialize)]
+struct RedistribuerBody {
+    successeur_user_id: Uuid,
+}
+
+async fn redistribuer_fils_depart(
+    State(state): State<AppState>,
+    session: EntSession,
+    Path(user_id): Path<Uuid>,
+    Json(b): Json<RedistribuerBody>,
+) -> Result<Json<ent_db::BilanRedistribution>, (StatusCode, String)> {
+    let v = state
+        .ent
+        .redistribuer_fils_depart_for_actor(
+            session.etablissement_id,
+            session.user_id,
+            &session.role,
+            user_id,
+            b.successeur_user_id,
+        )
+        .await
+        .map_err(map_db)?;
+    Ok(Json(v))
 }
 
 #[derive(serde::Deserialize)]

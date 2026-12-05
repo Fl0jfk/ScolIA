@@ -53,6 +53,10 @@ const FICHIERS_SQL_MESSAGERIE: &[(&str, &str)] = &[
         "msg_m10.rs",
         "vigilance M10a : agrégats de comptes et de dates sur les fils individuels adulte–élève, jamais le contenu ; réservé au référent désigné",
     ),
+    (
+        "msg_m9.rs",
+        "départ M9a : réservé à la direction ; redistribue des participations, jamais de lecture de contenu",
+    ),
     ("registre_donnees.rs", "catalogue statique des tables"),
     ("migrate.rs", "migrations (rôle propriétaire)"),
     ("pra.rs", "sauvegarde / restauration (rôle propriétaire)"),

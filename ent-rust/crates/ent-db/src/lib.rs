@@ -253,6 +253,8 @@ mod msg_m7;
 mod msg_m10;
 pub use msg_m10::{signaux_du_couple, SignalVigilance, HORS_PLAGE_30J_SEUIL, MESSAGES_30J_SEUIL, SIGNAUX_MINIMUM};
 mod msg_m8;
+mod msg_m9;
+pub use msg_m9::{BilanRedistribution, FilARedistribuer};
 pub use msg_m8::{detecter_donnees_eleve, AlerteRedaction, Encadrement, MENTION_FIL_ENCADRE, NATURES_SORTIE_ELEVE};
 pub use msg_m7::{valider_mot, EcrireMot, MotASigner, MotEcrit, MotVue, SignatureMot, SignatureVue, TYPES_MOT_PERSONNEL};
 pub use msg_m6::{
@@ -353,6 +355,8 @@ mod tests_messagerie_m7;
 mod tests_messagerie_m8;
 #[cfg(all(test, feature = "labo"))]
 mod tests_messagerie_m10;
+#[cfg(all(test, feature = "labo"))]
+mod tests_messagerie_m9;
 #[cfg(all(test, feature = "labo"))]
 mod tests_messagerie_corr;
 #[cfg(all(test, feature = "labo"))]
