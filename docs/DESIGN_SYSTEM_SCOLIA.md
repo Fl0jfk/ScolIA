@@ -71,4 +71,4 @@ Chaque étape : capture de l'application comparée à la maquette avant de passe
 - Licence de Michelangelus : à vérifier (lien attendu). Cormorant Garamond reste en place.
 - Citations antiques : la phrase sur Thésée et Ariane est une création ; un recueil de 15 à 20 citations à source vérifiée est requis avant la mise en production.
 
-Filets : veine `#CFC8B8` (champs, boutons), `#E0DACD` (cartes, tableaux). Le thème sombre est retiré de `ui.css` en attendant sa refonte.
+Filets : veine `#CFC8B8` (champs, boutons), `#E0DACD` (cartes, tableaux). Une variante sombre provisoire (basalte) reste dans `ui.css`, à affiner.

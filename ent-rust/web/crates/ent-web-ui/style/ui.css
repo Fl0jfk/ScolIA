@@ -5,10 +5,26 @@
    Principes : un seul accent (lapis), coins 4 px, filets fins plutôt qu'ombres, contraste ≥ 4,5:1, retour immédiat à l'appui,
    aucune animation sur les gestes répétés, seulement transform/opacity animés. */
 
+/* 0. Polices auto-hébergées (licence OFL, fichiers sous assets/pkg/polices, servis par /pkg/polices/). Sous-ensemble latin. */
+@font-face { font-family: "Cormorant Garamond"; font-style: normal; font-weight: 500; font-display: swap; src: url("polices/cormorant-garamond-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Cormorant Garamond"; font-style: normal; font-weight: 600; font-display: swap; src: url("polices/cormorant-garamond-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Cormorant Garamond"; font-style: italic; font-weight: 500; font-display: swap; src: url("polices/cormorant-garamond-latin-500-italic.woff2") format("woff2"); }
+@font-face { font-family: "Cinzel"; font-style: normal; font-weight: 500; font-display: swap; src: url("polices/cinzel-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Cinzel"; font-style: normal; font-weight: 600; font-display: swap; src: url("polices/cinzel-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 400; font-display: swap; src: url("polices/inter-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 500; font-display: swap; src: url("polices/inter-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 600; font-display: swap; src: url("polices/inter-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Source Serif 4"; font-style: normal; font-weight: 400; font-display: swap; src: url("polices/source-serif-4-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Source Serif 4"; font-style: normal; font-weight: 600; font-display: swap; src: url("polices/source-serif-4-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Source Serif 4"; font-style: italic; font-weight: 400; font-display: swap; src: url("polices/source-serif-4-latin-400-italic.woff2") format("woff2"); }
+
 /* 1. Jetons ----------------------------------------------------------------- */
 :root {
-  /* Typographie : police système (SF Pro, Segoe UI Variable, Roboto) */
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", Roboto, system-ui, sans-serif;
+  /* Typographie : quatre voix auto-hébergées */
+  --font-sans: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;       /* interface */
+  --font-titre: "Cormorant Garamond", Georgia, "Times New Roman", serif;               /* titres (provisoire : Michelangelus) */
+  --font-etiquette: Cinzel, "Cormorant Garamond", Georgia, serif;                       /* surtitres, espacés */
+  --font-lecture: "Source Serif 4", Georgia, serif;                                     /* textes longs */
   --taille-legende: 12px;
   --taille-xs: 12px;
   --taille-s: 13px;
@@ -98,7 +114,32 @@
   color-scheme: light;
 }
 
-/* Thème sombre : retiré avec la refonte Académie (à redessiner, non exposé). */
+/* Thème sombre provisoire « basalte » : même palette, activé par `data-theme="sombre"` sur <html> (pas encore exposé). */
+:root[data-theme="sombre"] {
+  --c-fond: #14161A;
+  --c-surface: #1E2024;
+  --c-surface-2: #25282D;
+  --c-remplissage: #2D3036;
+  --c-encre: #F3F0E8;
+  --c-attenue: #B5AFA2;
+  --c-tertiaire: #B5AFA2;
+  --c-ligne: #33363C;
+  --c-ligne-forte: #4A4D54;
+  --c-bord-champ: #4A4D54;
+  --c-acc: #8FA6E8;
+  --c-acc-fort: #B3C3F2;
+  --c-acc-doux: rgba(143, 166, 232, 0.14);
+  --c-acc-teinte: rgba(143, 166, 232, 0.14);
+  --c-ok: #8FC49A; --c-ok-doux: rgba(143, 196, 154, 0.14);
+  --c-mal: #E59A7A; --c-mal-doux: rgba(229, 154, 122, 0.14);
+  --c-avert: #E0B25C; --c-avert-doux: rgba(224, 178, 92, 0.14);
+  --c-justif: #D49BC6; --c-justif-doux: rgba(212, 155, 198, 0.14);
+  --c-neutre-doux: #2D3036;
+  --c-bronze: #D2AE74; --c-bronze-doux: rgba(210, 174, 116, 0.14); --c-bronze-bord: #6B5530;
+  --c-basalte-survol: #3A3D44;
+  --c-materiau: rgba(30, 32, 36, 0.92);
+  color-scheme: dark;
+}
 
 /* 2. Base ------------------------------------------------------------------- */
 *, *::before, *::after { box-sizing: border-box; }
@@ -112,8 +153,8 @@ body {
   background: var(--c-fond);
   -webkit-font-smoothing: antialiased;
 }
-h1 { font-size: var(--taille-xl); line-height: 1.15; margin: 0; letter-spacing: -0.02em; font-weight: var(--graisse-titre); }
-h2 { font-size: var(--taille-l); line-height: 1.35; margin: 0; letter-spacing: -0.01em; font-weight: var(--graisse-forte); }
+h1 { font-family: var(--font-titre); font-size: var(--taille-xl); line-height: 1.1; margin: 0; letter-spacing: 0; font-weight: var(--graisse-moyenne); }
+h2 { font-family: var(--font-titre); font-size: var(--taille-titre); line-height: 1.3; margin: 0; letter-spacing: 0; font-weight: var(--graisse-forte); }
 h3 { font-size: var(--taille-m); margin: 0; font-weight: var(--graisse-forte); }
 p { margin: 0; }
 a { color: var(--c-acc); text-decoration: none; }
@@ -261,8 +302,8 @@ textarea.ui-champ__controle { min-height: 96px; resize: vertical; padding: var(-
 /* Mise en page : en-tête de page */
 .ui-entete-page { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: var(--esp-4); }
 .ui-entete-page__textes { display: grid; gap: var(--esp-1); min-width: 0; }
-.ui-entete-page__surtitre { font-size: var(--taille-s); font-weight: var(--graisse-forte); color: var(--c-attenue); }
-.ui-entete-page__titre { font-size: var(--taille-affichage); line-height: 1.1; letter-spacing: -0.022em; }
+.ui-entete-page__surtitre { font-family: var(--font-etiquette); font-size: var(--taille-xs); font-weight: var(--graisse-forte); letter-spacing: 0.2em; text-transform: uppercase; color: var(--c-bronze); }
+.ui-entete-page__titre { font-size: calc(var(--taille-affichage) * 1.4); line-height: 1; letter-spacing: 0; }
 .ui-entete-page--compacte .ui-entete-page__titre { font-size: var(--taille-xl); line-height: 1.15; letter-spacing: -0.02em; }
 .ui-entete-page__sous-titre { color: var(--c-attenue); font-variant-numeric: tabular-nums; }
 .ui-entete-page__actions { display: flex; flex-wrap: wrap; gap: var(--esp-2); align-items: center; }
