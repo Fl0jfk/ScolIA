@@ -2,10 +2,10 @@
 
 use ent_types::inclusion::{
     BesoinDto, ClorerDossierDto, CreerVersionDto, DesignerReferentDto, DonnerRetourDto, DossierDto,
-    EleveAmenageDto, MaConvocationDto, MaMesureDto, MesAccesInclusionDto, ModeleTraduitDto,
-    ModifierParametresInclusionDto, MonAccompagneDto, NoteAccompagnementDto,
-    NouveauModeleTraduitDto, NouvelleNoteAccompagnementDto, OuvrirDossierDto,
-    ParametresInclusionDto, ReferentInclusionDto, SignerVersionDto, VersionDto,
+    EleveAmenageDto, InviteDto, LigneJournalDto, MaConvocationDto, MaMesureDto,
+    MesAccesInclusionDto, ModeleTraduitDto, ModifierParametresInclusionDto, MonAccompagneDto,
+    NoteAccompagnementDto, NouveauModeleTraduitDto, NouvelleNoteAccompagnementDto,
+    OuvrirDossierDto, ParametresInclusionDto, ReferentInclusionDto, SignerVersionDto, VersionDto,
 };
 
 use crate::{ApiClient, ApiError, Methode};
@@ -330,5 +330,27 @@ impl ApiClient {
     /// `GET /inclusion/a-signer` : versions que je dois signer (direction, titulaire d'un élève mineur, élève majeur).
     pub async fn inclusion_a_signer(&self) -> Result<Vec<VersionDto>, ApiError> {
         self.appel(Methode::Get, "/inclusion/a-signer", None).await
+    }
+
+    /// `GET /inclusion/journal` : les 200 derniers accès (gestion seule) ; lire le journal est lui-même tracé.
+    pub async fn inclusion_journal(&self) -> Result<Vec<LigneJournalDto>, ApiError> {
+        self.appel(Methode::Get, "/inclusion/journal?limite=200", None)
+            .await
+    }
+
+    /// `GET /inclusion/invites` : intervenants invités (gestion seule).
+    pub async fn inclusion_invites(&self) -> Result<Vec<InviteDto>, ApiError> {
+        self.appel(Methode::Get, "/inclusion/invites", None).await
+    }
+
+    /// `POST /inclusion/invites/{id}/revocation` (204).
+    pub async fn inclusion_revoquer_invite(&self, id: uuid::Uuid) -> Result<(), ApiError> {
+        self.appel::<serde_json::Value>(
+            Methode::Post,
+            &format!("/inclusion/invites/{id}/revocation"),
+            None,
+        )
+        .await
+        .map(|_| ())
     }
 }

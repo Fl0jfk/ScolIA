@@ -372,3 +372,34 @@ pub struct SignerVersionDto {
     pub partie: String,
     pub empreinte: String,
 }
+
+/// Ligne du journal des accès à l'inclusion (`GET /inclusion/journal`, 200 au plus, récentes d'abord).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LigneJournalDto {
+    pub id: uuid::Uuid,
+    pub le: chrono::DateTime<chrono::Utc>,
+    pub acteur_user_id: uuid::Uuid,
+    pub acteur_role: String,
+    #[serde(default)]
+    pub eleve_id: Option<uuid::Uuid>,
+    pub objet: String,
+    pub action: String,
+}
+
+/// Intervenant invité (`GET /inclusion/invites`) ; `etat` : `active`, `a_venir`, `expiree` ou `revoquee`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct InviteDto {
+    pub id: uuid::Uuid,
+    pub personne_id: uuid::Uuid,
+    pub nom: String,
+    #[serde(default)]
+    pub prenom: Option<String>,
+    pub qualite: String,
+    pub du: chrono::NaiveDate,
+    pub au: chrono::NaiveDate,
+    #[serde(default)]
+    pub revoque_le: Option<chrono::DateTime<chrono::Utc>>,
+    pub nb_eleves: i64,
+    #[serde(default)]
+    pub etat: String,
+}
