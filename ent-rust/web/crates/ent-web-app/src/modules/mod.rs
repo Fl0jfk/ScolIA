@@ -25,6 +25,7 @@ pub mod edt;
 pub mod edt_semaine;
 pub mod eleves;
 pub mod evaluations;
+pub mod evaluations_famille;
 pub mod evaluations_pilotage;
 pub mod finances;
 pub mod formulaires;
