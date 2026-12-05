@@ -1,3 +1,4 @@
+#if os(iOS)
 import SwiftUI
 
 /// Jetons « Académie » : mêmes valeurs que `ent-rust/web/crates/ent-web-ui/style/ui.css`
@@ -20,3 +21,4 @@ public enum Academie {
     /// Coins à 4 pt partout.
     public static let rayon: CGFloat = 4
 }
+#endif
