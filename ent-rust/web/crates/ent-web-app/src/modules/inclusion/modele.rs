@@ -36,6 +36,8 @@ pub fn liens(acces: &AccesInclusion) -> Vec<(&'static str, &'static str)> {
     if acces.famille() || acces.eleve() {
         v.push(("Mes aménagements", "/web/inclusion/mes-amenagements"));
         v.push(("Mes convocations", "/web/inclusion/mes-convocations"));
+        v.push(("Demandes d'examens", "/web/inclusion/mes-demandes-examen"));
+        v.push(("Dossier de liaison", "/web/inclusion/mes-liaisons"));
     }
     if acces.accompagnant() {
         v.push(("Mes accompagnés", "/web/inclusion/mes-accompagnes"));
@@ -47,6 +49,9 @@ pub fn liens(acces: &AccesInclusion) -> Vec<(&'static str, &'static str)> {
         v.push(("Besoins signalés", "/web/inclusion/besoins"));
         v.push(("Dossiers d'inclusion", "/web/inclusion/dossiers"));
         v.push(("Réunions d'équipe", "/web/inclusion/reunions"));
+        v.push(("Pilotage de l'inclusion", "/web/inclusion/pilotage"));
+        v.push(("Aménagements d'examens", "/web/inclusion/examens"));
+        v.push(("Dossiers de liaison", "/web/inclusion/liaisons"));
         v.push(("Réglages de l'inclusion", "/web/inclusion/parametres"));
         v.push(("Référents de l'inclusion", "/web/inclusion/referents"));
     }
@@ -84,10 +89,22 @@ mod tests {
             AccesInclusion::new(d)
         };
         // La gestion ouvre aussi les réglages et les référents ; le coordonnateur seul n'a que les modèles.
-        assert_eq!(
-            liens(&dto(|d| d.gestion = Some("referent".into()))).len(),
-            5
-        );
+        let gestion: Vec<_> = liens(&dto(|d| d.gestion = Some("referent".into())))
+            .iter()
+            .map(|l| l.1)
+            .collect();
+        for h in [
+            "/web/inclusion/modeles-traduits",
+            "/web/inclusion/parametres",
+            "/web/inclusion/referents",
+            "/web/inclusion/reunions",
+            "/web/inclusion/pilotage",
+            "/web/inclusion/examens",
+            "/web/inclusion/liaisons",
+            "/web/inclusion/mes-bilans",
+        ] {
+            assert!(gestion.contains(&h), "{h}");
+        }
         assert!(liens(&dto(|d| d.coordonnateur_upe2a = true)).len() == 1);
         // Un professeur qui lit les mesures a « Mes élèves à aménagement », rien d'autre.
         assert_eq!(
@@ -95,15 +112,17 @@ mod tests {
                 .iter()
                 .map(|l| l.1)
                 .collect::<Vec<_>>(),
-            vec!["/web/inclusion/mes-eleves"]
+            vec!["/web/inclusion/mes-eleves", "/web/inclusion/mes-bilans"]
         );
-        // Famille ou élève : « Mes convocations » ; un accompagnant : « Mes accompagnés ».
+        // Famille ou élève : convocations, demandes d'examens, dossier de liaison ; un accompagnant : « Mes accompagnés ».
         for d in [dto(|d| d.famille = true), dto(|d| d.eleve = true)] {
             assert_eq!(
                 liens(&d).iter().map(|l| l.1).collect::<Vec<_>>(),
                 vec![
                     "/web/inclusion/mes-amenagements",
-                    "/web/inclusion/mes-convocations"
+                    "/web/inclusion/mes-convocations",
+                    "/web/inclusion/mes-demandes-examen",
+                    "/web/inclusion/mes-liaisons"
                 ]
             );
         }

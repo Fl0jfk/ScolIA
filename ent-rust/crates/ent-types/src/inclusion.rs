@@ -508,3 +508,314 @@ pub struct BilanARedigerDto {
     #[serde(default)]
     pub deja_rediges: Vec<String>,
 }
+
+// ── Pilotage (socle 35, W5a) ──────────────────────────────────────────────────────────────────────────────────────
+
+/// Seuil de masquage des statistiques (`ent-db::inclusion_in11a::SEUIL_MASQUAGE`).
+pub const SEUIL_MASQUAGE_STATS: i64 = 5;
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CompteEtapeDto {
+    pub piste: String,
+    pub etape: String,
+    pub nombre: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EcheanceDto {
+    pub dossier_id: uuid::Uuid,
+    pub eleve_id: uuid::Uuid,
+    pub nom: String,
+    pub prenom: String,
+    pub piste: String,
+    pub etape: String,
+    pub echeance: chrono::NaiveDate,
+    #[serde(default)]
+    pub en_retard: bool,
+}
+
+/// `GET /inclusion/pilotage/cycle` (gestion) : seules les échéances sont nominatives (et tracées).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TableauCycleDto {
+    #[serde(default)]
+    pub dossiers: Vec<CompteEtapeDto>,
+    #[serde(default)]
+    pub echeances: Vec<EcheanceDto>,
+    #[serde(default)]
+    pub echeances_tronquees: bool,
+    #[serde(default)]
+    pub versions_a_signer: i64,
+    #[serde(default)]
+    pub mesures_non_lues: i64,
+    #[serde(default)]
+    pub mesures_a_relancer: i64,
+    #[serde(default)]
+    pub besoins_en_attente: i64,
+    #[serde(default)]
+    pub signalements_ouverts: i64,
+    #[serde(default)]
+    pub reunions_a_clore: i64,
+    #[serde(default)]
+    pub reunions_a_venir_30j: i64,
+    #[serde(default)]
+    pub accompagnements_en_cours: i64,
+    #[serde(default)]
+    pub accompagnements_sans_plage: i64,
+    #[serde(default)]
+    pub minutes_notifiees: i64,
+    #[serde(default)]
+    pub minutes_planifiees: i64,
+}
+
+/// Cellule des statistiques anonymes : `nombre` absent quand elle compte moins de 5 élèves.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CelluleStatDto {
+    pub rubrique: String,
+    pub cle: String,
+    #[serde(default)]
+    pub nombre: Option<i64>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ConformiteDossierDto {
+    pub dossier_id: uuid::Uuid,
+    pub piste: String,
+    pub etape: String,
+    #[serde(default)]
+    pub echeance: Option<chrono::NaiveDate>,
+    #[serde(default)]
+    pub numero_version: Option<i32>,
+    #[serde(default)]
+    pub en_vigueur: bool,
+    #[serde(default)]
+    pub en_vigueur_du: Option<chrono::NaiveDate>,
+    #[serde(default)]
+    pub revision_en_cours: Option<i32>,
+    #[serde(default)]
+    pub signatures: Vec<String>,
+    #[serde(default)]
+    pub lectures: i64,
+}
+
+/// `GET /inclusion/pilotage/conformite?eleve=` : sans aucun contenu (ni texte, ni décision).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ConformiteEleveDto {
+    pub eleve_id: uuid::Uuid,
+    #[serde(default)]
+    pub dossiers: Vec<ConformiteDossierDto>,
+    #[serde(default)]
+    pub reunions_tenues: i64,
+    #[serde(default)]
+    pub derniere_reunion: Option<chrono::NaiveDate>,
+    #[serde(default)]
+    pub accompagnements_en_cours: i64,
+    #[serde(default)]
+    pub signalements_ouverts: i64,
+}
+
+// ── Aménagements d'examens (socle 35, W5b) ────────────────────────────────────────────────────────────────────────
+
+/// Examens acceptés par le serveur (`ent-db::inclusion_in6::EXAMENS`).
+pub const EXAMENS: [&str; 5] = ["dnb", "bac", "cap", "bts", "autre"];
+/// Longueur maximale du libellé d'une campagne, en points de code (`LIBELLE_MAX`).
+pub const LIBELLE_SESSION_MAX: usize = 120;
+
+/// Corps de `POST /inclusion/examens/sessions`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NouvelleSessionExamenDto {
+    pub examen: String,
+    pub libelle: String,
+    pub date_limite: chrono::NaiveDate,
+    #[serde(default)]
+    pub date_examen: Option<chrono::NaiveDate>,
+}
+
+/// Réponse (201) de `POST /inclusion/examens/sessions`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SessionCreeeDto {
+    pub id: uuid::Uuid,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SessionExamenDto {
+    pub id: uuid::Uuid,
+    pub examen: String,
+    pub libelle: String,
+    pub date_limite: chrono::NaiveDate,
+    #[serde(default)]
+    pub date_examen: Option<chrono::NaiveDate>,
+    #[serde(default)]
+    pub ferme_le: Option<chrono::NaiveDate>,
+    #[serde(default)]
+    pub demandes_vivantes: i64,
+    #[serde(default)]
+    pub jours_avant_limite: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CandidatExamenDto {
+    pub eleve_id: uuid::Uuid,
+    pub nom: String,
+    pub prenom: String,
+    #[serde(default)]
+    pub mesures: i64,
+}
+
+/// Corps de `POST /inclusion/examens/sessions/{id}/demandes` ; `reconduire_de` : demande décidée d'un examen antérieur.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PreparerDemandeExamenDto {
+    pub eleve_id: uuid::Uuid,
+    #[serde(default)]
+    pub reconduire_de: Option<uuid::Uuid>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MesureExamenDto {
+    pub code: String,
+    /// Absent tant que la décision n'est pas enregistrée.
+    #[serde(default)]
+    pub accordee: Option<bool>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DemandeExamenDto {
+    pub id: uuid::Uuid,
+    pub session_id: uuid::Uuid,
+    pub examen: String,
+    pub libelle: String,
+    pub date_limite: chrono::NaiveDate,
+    pub eleve_id: uuid::Uuid,
+    pub nom: String,
+    pub prenom: String,
+    /// `simplifiee` (toutes les mesures viennent d'une version signée) ou `complete`.
+    pub procedure: String,
+    /// `preparee`, `signee`, `deposee`, `decidee` (les abandonnées ne sont pas servies).
+    pub statut: String,
+    #[serde(default)]
+    pub reconduite: bool,
+    pub empreinte: String,
+    #[serde(default)]
+    pub mesures: Vec<MesureExamenDto>,
+    #[serde(default)]
+    pub signee_partie: Option<String>,
+    #[serde(default)]
+    pub depose_le: Option<chrono::NaiveDate>,
+    #[serde(default)]
+    pub decision_le: Option<chrono::NaiveDate>,
+    /// Famille et élève : cette demande attend leur signature.
+    #[serde(default)]
+    pub a_signer: bool,
+}
+
+/// Corps de `POST /inclusion/examens/demandes/{id}/signature` : l'empreinte **lue** par le signataire.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SignerDemandeExamenDto {
+    pub empreinte: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DecisionMesureExamenDto {
+    pub code: String,
+    pub accordee: bool,
+}
+
+/// Corps de `POST /inclusion/examens/demandes/{id}/decision` : une réponse par mesure demandée, une seule fois.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DecisionDemandeExamenDto {
+    pub mesures: Vec<DecisionMesureExamenDto>,
+}
+
+/// Port vers le socle 38 : ce qui est accordé à un élève pour une campagne.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AccordeExamenDto {
+    pub eleve_id: uuid::Uuid,
+    pub nom: String,
+    pub prenom: String,
+    #[serde(default)]
+    pub codes_accordes: Vec<String>,
+}
+
+/// `GET /inclusion/examens/a-faire` : `motif` = `sans_demande`, `a_signer` ou `a_deposer`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AFaireExamenDto {
+    pub session_id: uuid::Uuid,
+    pub libelle: String,
+    pub date_limite: chrono::NaiveDate,
+    #[serde(default)]
+    pub jours_avant_limite: i64,
+    pub eleve_id: uuid::Uuid,
+    pub nom: String,
+    pub prenom: String,
+    pub motif: String,
+}
+
+// ── Dossier de liaison entre établissements (socle 35, W5c) ───────────────────────────────────────────────────────
+
+/// Longueur maximale du nom de l'établissement correspondant, en points de code (`CORRESPONDANT_MAX`).
+pub const CORRESPONDANT_LIAISON_MAX: usize = 120;
+/// Modes de transmission d'un dossier de départ.
+pub const MODES_TRANSMISSION: [&str; 2] = ["papier", "lien"];
+/// Nombre maximal de mesures d'un dossier reçu (`ent-db::inclusion_in2b::MESURES_MAX`).
+pub const MESURES_LIAISON_MAX: usize = 30;
+
+/// Corps de `POST /inclusion/liaisons` (départ).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProposerLiaisonDto {
+    pub eleve_id: uuid::Uuid,
+    pub correspondant: String,
+}
+
+/// Corps de `POST /inclusion/liaisons/arrivee`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RecevoirLiaisonDto {
+    pub eleve_id: uuid::Uuid,
+    pub correspondant: String,
+    pub codes: Vec<String>,
+}
+
+/// Corps de `POST /inclusion/liaisons/{id}/reponse` : `accord` ou `opposition`, sur l'empreinte lue.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReponseLiaisonDto {
+    pub reponse: String,
+    pub empreinte: String,
+}
+
+/// Corps de `POST /inclusion/liaisons/{id}/transmission`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TransmettreLiaisonDto {
+    pub mode: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReponseLiaisonVueDto {
+    pub partie: String,
+    pub reponse: String,
+}
+
+/// Dossier de liaison. `sens` : `depart` ou `arrivee` ; `statut` : `proposee`, `accordee`, `opposee`, `transmise`,
+/// `abandonnee` (départ) ; `recue`, `relue` (arrivée).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LiaisonDto {
+    pub id: uuid::Uuid,
+    pub eleve_id: uuid::Uuid,
+    pub nom: String,
+    pub prenom: String,
+    pub sens: String,
+    pub correspondant: String,
+    pub statut: String,
+    pub empreinte: String,
+    #[serde(default)]
+    pub mesures: Vec<String>,
+    #[serde(default)]
+    pub mode_transmission: Option<String>,
+    #[serde(default)]
+    pub transmise_le: Option<chrono::NaiveDate>,
+    #[serde(default)]
+    pub relue_le: Option<chrono::NaiveDate>,
+    /// Gestion seulement.
+    #[serde(default)]
+    pub reponses: Vec<ReponseLiaisonVueDto>,
+    /// Famille et élève majeur : une réponse est attendue de vous.
+    #[serde(default)]
+    pub a_repondre: bool,
+}

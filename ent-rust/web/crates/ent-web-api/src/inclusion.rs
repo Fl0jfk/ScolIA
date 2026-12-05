@@ -1,14 +1,18 @@
 //! Inclusion (socle 35) : routes `/inclusion/…` d'`ent-api`, inchangées ; types d'`ent-types::inclusion`.
 
 use ent_types::inclusion::{
-    AjouterConvoqueDto, AnnulerReunionDto, BesoinDto, BilanARedigerDto, BilanDemandeDto,
-    BilansReunionDto, ClorerDossierDto, CompteRenduAjouteDto, CompteRenduReunionDto,
-    DemanderBilansDto, DesignerReferentDto, DonnerRetourDto, DossierDto, EleveAmenageDto,
-    MaConvocationDto, MaMesureDto, MesAccesInclusionDto, ModeleTraduitDto,
-    ModifierParametresInclusionDto, MonAccompagneDto, NoteAccompagnementDto, NouveauBilanDto,
-    NouveauCompteRenduDto, NouveauModeleTraduitDto, NouvelleNoteAccompagnementDto,
-    OuvrirDossierDto, ParametresInclusionDto, PlanifierReunionDto, ReferentInclusionDto,
-    ReporterReunionDto, ReunionDto, TenirReunionDto,
+    AFaireExamenDto, AccordeExamenDto, AjouterConvoqueDto, AnnulerReunionDto, BesoinDto,
+    BilanARedigerDto, BilanDemandeDto, BilansReunionDto, CandidatExamenDto, CelluleStatDto,
+    ClorerDossierDto, CompteRenduAjouteDto, CompteRenduReunionDto, ConformiteEleveDto,
+    DecisionDemandeExamenDto, DemandeExamenDto, DemanderBilansDto, DesignerReferentDto,
+    DonnerRetourDto, DossierDto, EleveAmenageDto, LiaisonDto, MaConvocationDto, MaMesureDto,
+    MesAccesInclusionDto, ModeleTraduitDto, ModifierParametresInclusionDto, MonAccompagneDto,
+    NoteAccompagnementDto, NouveauBilanDto, NouveauCompteRenduDto, NouveauModeleTraduitDto,
+    NouvelleNoteAccompagnementDto, NouvelleSessionExamenDto, OuvrirDossierDto,
+    ParametresInclusionDto, PlanifierReunionDto, PreparerDemandeExamenDto, ProposerLiaisonDto,
+    RecevoirLiaisonDto, ReferentInclusionDto, ReponseLiaisonDto, ReporterReunionDto, ReunionDto,
+    SessionCreeeDto, SessionExamenDto, SignerDemandeExamenDto, TableauCycleDto, TenirReunionDto,
+    TransmettreLiaisonDto,
 };
 
 use crate::{ApiClient, ApiError, Methode};
@@ -443,5 +447,282 @@ impl ApiClient {
     pub async fn inclusion_mes_bilans(&self) -> Result<Vec<BilanARedigerDto>, ApiError> {
         self.appel(Methode::Get, "/inclusion/mes-bilans-a-rediger", None)
             .await
+    }
+
+    // ── Pilotage (W5a) : lectures seules, aucune mise en cache ──
+
+    /// `GET /inclusion/pilotage/cycle` (gestion) : les échéances nominatives sont tracées ; charger une fois.
+    pub async fn inclusion_pilotage_cycle(&self) -> Result<TableauCycleDto, ApiError> {
+        self.appel(Methode::Get, "/inclusion/pilotage/cycle", None)
+            .await
+    }
+
+    /// `GET /inclusion/pilotage/statistiques` (direction seule) : anonymes, cellules de moins de 5 masquées.
+    pub async fn inclusion_pilotage_statistiques(&self) -> Result<Vec<CelluleStatDto>, ApiError> {
+        self.appel(Methode::Get, "/inclusion/pilotage/statistiques", None)
+            .await
+    }
+
+    /// `GET /inclusion/pilotage/conformite?eleve=` (gestion) : lecture tracée, sans contenu.
+    pub async fn inclusion_pilotage_conformite(
+        &self,
+        eleve: uuid::Uuid,
+    ) -> Result<ConformiteEleveDto, ApiError> {
+        self.appel(
+            Methode::Get,
+            &format!("/inclusion/pilotage/conformite?eleve={eleve}"),
+            None,
+        )
+        .await
+    }
+
+    // ── Aménagements d'examens (W5b) : aucune réponse en cache, pas d'`Idempotency-Key` ──
+
+    /// `GET /inclusion/examens/sessions` (gestion) : campagnes (400 au plus).
+    pub async fn inclusion_sessions_examen(&self) -> Result<Vec<SessionExamenDto>, ApiError> {
+        self.appel(Methode::Get, "/inclusion/examens/sessions", None)
+            .await
+    }
+
+    /// `POST /inclusion/examens/sessions` (201) : 409 si une campagne ouverte porte déjà ce libellé.
+    pub async fn inclusion_creer_session_examen(
+        &self,
+        n: &NouvelleSessionExamenDto,
+    ) -> Result<SessionCreeeDto, ApiError> {
+        let corps = serde_json::to_value(n).map_err(|e| ApiError::Decodage(e.to_string()))?;
+        self.appel(Methode::Post, "/inclusion/examens/sessions", Some(corps))
+            .await
+    }
+
+    /// `POST /inclusion/examens/sessions/{id}/fermeture` (204) : 409 tant que des demandes ne sont pas décidées.
+    pub async fn inclusion_fermer_session_examen(&self, id: uuid::Uuid) -> Result<(), ApiError> {
+        self.appel::<serde_json::Value>(
+            Methode::Post,
+            &format!("/inclusion/examens/sessions/{id}/fermeture"),
+            None,
+        )
+        .await
+        .map(|_| ())
+    }
+
+    /// `GET /inclusion/examens/sessions/{id}/candidats` : élèves avec aménagements d'examen et sans demande.
+    pub async fn inclusion_candidats_examen(
+        &self,
+        id: uuid::Uuid,
+    ) -> Result<Vec<CandidatExamenDto>, ApiError> {
+        self.appel(
+            Methode::Get,
+            &format!("/inclusion/examens/sessions/{id}/candidats"),
+            None,
+        )
+        .await
+    }
+
+    /// `GET /inclusion/examens/sessions/{id}/demandes` (400 au plus, abandonnées exclues).
+    pub async fn inclusion_demandes_examen(
+        &self,
+        id: uuid::Uuid,
+    ) -> Result<Vec<DemandeExamenDto>, ApiError> {
+        self.appel(
+            Methode::Get,
+            &format!("/inclusion/examens/sessions/{id}/demandes"),
+            None,
+        )
+        .await
+    }
+
+    /// `POST /inclusion/examens/sessions/{id}/demandes` (201) : pré-remplie des mesures en place ou reconduite.
+    pub async fn inclusion_preparer_demande_examen(
+        &self,
+        session: uuid::Uuid,
+        p: &PreparerDemandeExamenDto,
+    ) -> Result<DemandeExamenDto, ApiError> {
+        let corps = serde_json::to_value(p).map_err(|e| ApiError::Decodage(e.to_string()))?;
+        self.appel(
+            Methode::Post,
+            &format!("/inclusion/examens/sessions/{session}/demandes"),
+            Some(corps),
+        )
+        .await
+    }
+
+    /// `GET /inclusion/examens/sessions/{id}/accordes` : le port vers le socle 38, demandes décidées seulement.
+    pub async fn inclusion_accordes_examen(
+        &self,
+        id: uuid::Uuid,
+    ) -> Result<Vec<AccordeExamenDto>, ApiError> {
+        self.appel(
+            Methode::Get,
+            &format!("/inclusion/examens/sessions/{id}/accordes"),
+            None,
+        )
+        .await
+    }
+
+    /// `GET /inclusion/examens/a-faire` : campagnes à 15 jours ou moins de leur date limite.
+    pub async fn inclusion_examens_a_faire(&self) -> Result<Vec<AFaireExamenDto>, ApiError> {
+        self.appel(Methode::Get, "/inclusion/examens/a-faire", None)
+            .await
+    }
+
+    /// `POST /inclusion/examens/demandes/{id}/abandon` (204) : demande préparée ou signée seulement.
+    pub async fn inclusion_abandonner_demande_examen(
+        &self,
+        id: uuid::Uuid,
+    ) -> Result<(), ApiError> {
+        self.appel::<serde_json::Value>(
+            Methode::Post,
+            &format!("/inclusion/examens/demandes/{id}/abandon"),
+            None,
+        )
+        .await
+        .map(|_| ())
+    }
+
+    /// `POST /inclusion/examens/demandes/{id}/depot` : marque « déposée » sur la plateforme académique.
+    pub async fn inclusion_deposer_demande_examen(
+        &self,
+        id: uuid::Uuid,
+    ) -> Result<DemandeExamenDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/inclusion/examens/demandes/{id}/depot"),
+            None,
+        )
+        .await
+    }
+
+    /// `POST /inclusion/examens/demandes/{id}/decision` : une réponse par mesure demandée.
+    pub async fn inclusion_decider_demande_examen(
+        &self,
+        id: uuid::Uuid,
+        d: &DecisionDemandeExamenDto,
+    ) -> Result<DemandeExamenDto, ApiError> {
+        let corps = serde_json::to_value(d).map_err(|e| ApiError::Decodage(e.to_string()))?;
+        self.appel(
+            Methode::Post,
+            &format!("/inclusion/examens/demandes/{id}/decision"),
+            Some(corps),
+        )
+        .await
+    }
+
+    /// `POST /inclusion/examens/demandes/{id}/signature` : titulaire (mineur) ou élève (majeur), sur l'empreinte lue.
+    pub async fn inclusion_signer_demande_examen(
+        &self,
+        id: uuid::Uuid,
+        s: &SignerDemandeExamenDto,
+    ) -> Result<DemandeExamenDto, ApiError> {
+        let corps = serde_json::to_value(s).map_err(|e| ApiError::Decodage(e.to_string()))?;
+        self.appel(
+            Methode::Post,
+            &format!("/inclusion/examens/demandes/{id}/signature"),
+            Some(corps),
+        )
+        .await
+    }
+
+    /// `GET /inclusion/mes-demandes-examen?eleve=` : demandes d'un élève, pour sa famille ou lui-même.
+    pub async fn inclusion_mes_demandes_examen(
+        &self,
+        eleve: uuid::Uuid,
+    ) -> Result<Vec<DemandeExamenDto>, ApiError> {
+        self.appel(
+            Methode::Get,
+            &format!("/inclusion/mes-demandes-examen?eleve={eleve}"),
+            None,
+        )
+        .await
+    }
+
+    // ── Dossiers de liaison (W5c) : aucune réponse en cache, pas d'`Idempotency-Key` ──
+
+    /// `GET /inclusion/liaisons` (gestion) : 300 au plus ; lecture tracée, charger une fois.
+    pub async fn inclusion_liaisons(&self) -> Result<Vec<LiaisonDto>, ApiError> {
+        self.appel(Methode::Get, "/inclusion/liaisons", None).await
+    }
+
+    /// `POST /inclusion/liaisons` (201) : dossier de départ, mesures en vigueur figées par une empreinte.
+    pub async fn inclusion_proposer_liaison(
+        &self,
+        p: &ProposerLiaisonDto,
+    ) -> Result<LiaisonDto, ApiError> {
+        let corps = serde_json::to_value(p).map_err(|e| ApiError::Decodage(e.to_string()))?;
+        self.appel(Methode::Post, "/inclusion/liaisons", Some(corps))
+            .await
+    }
+
+    /// `POST /inclusion/liaisons/arrivee` (201) : ce qu'un autre établissement transmet.
+    pub async fn inclusion_recevoir_liaison(
+        &self,
+        r: &RecevoirLiaisonDto,
+    ) -> Result<LiaisonDto, ApiError> {
+        let corps = serde_json::to_value(r).map_err(|e| ApiError::Decodage(e.to_string()))?;
+        self.appel(Methode::Post, "/inclusion/liaisons/arrivee", Some(corps))
+            .await
+    }
+
+    /// `POST /inclusion/liaisons/{id}/reponse` : accord ou opposition de la famille (ou de l'élève majeur).
+    pub async fn inclusion_repondre_liaison(
+        &self,
+        id: uuid::Uuid,
+        r: &ReponseLiaisonDto,
+    ) -> Result<LiaisonDto, ApiError> {
+        let corps = serde_json::to_value(r).map_err(|e| ApiError::Decodage(e.to_string()))?;
+        self.appel(
+            Methode::Post,
+            &format!("/inclusion/liaisons/{id}/reponse"),
+            Some(corps),
+        )
+        .await
+    }
+
+    /// `POST /inclusion/liaisons/{id}/transmission` : seulement avec un accord et sans opposition.
+    pub async fn inclusion_transmettre_liaison(
+        &self,
+        id: uuid::Uuid,
+        t: &TransmettreLiaisonDto,
+    ) -> Result<LiaisonDto, ApiError> {
+        let corps = serde_json::to_value(t).map_err(|e| ApiError::Decodage(e.to_string()))?;
+        self.appel(
+            Methode::Post,
+            &format!("/inclusion/liaisons/{id}/transmission"),
+            Some(corps),
+        )
+        .await
+    }
+
+    /// `POST /inclusion/liaisons/{id}/relecture` : les mesures reçues deviennent des aménagements saisis.
+    pub async fn inclusion_relire_liaison(&self, id: uuid::Uuid) -> Result<LiaisonDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/inclusion/liaisons/{id}/relecture"),
+            None,
+        )
+        .await
+    }
+
+    /// `POST /inclusion/liaisons/{id}/abandon` (204).
+    pub async fn inclusion_abandonner_liaison(&self, id: uuid::Uuid) -> Result<(), ApiError> {
+        self.appel::<serde_json::Value>(
+            Methode::Post,
+            &format!("/inclusion/liaisons/{id}/abandon"),
+            None,
+        )
+        .await
+        .map(|_| ())
+    }
+
+    /// `GET /inclusion/mes-liaisons?eleve=` : dossiers d'un élève, pour sa famille ou lui-même (lecture tracée).
+    pub async fn inclusion_mes_liaisons(
+        &self,
+        eleve: uuid::Uuid,
+    ) -> Result<Vec<LiaisonDto>, ApiError> {
+        self.appel(
+            Methode::Get,
+            &format!("/inclusion/mes-liaisons?eleve={eleve}"),
+            None,
+        )
+        .await
     }
 }
