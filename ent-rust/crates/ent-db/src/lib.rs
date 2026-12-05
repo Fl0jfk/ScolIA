@@ -177,6 +177,7 @@ mod tests_competences_c0;
 mod tests_competences_c1;
 #[cfg(all(test, feature = "labo"))]
 mod tests_competences_c2;
+#[cfg(all(test, feature = "labo"))]
 mod tests_competences_c5;
 #[cfg(all(test, feature = "labo"))]
 mod tests_restauration_r0;
