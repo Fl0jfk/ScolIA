@@ -336,6 +336,8 @@ impl PgEnt {
             .execute(&mut *t)
             .await
             .map_err(db)?;
+        // §21.3 : le conducteur et son téléphone sont effacés à la clôture.
+        crate::voyages_prestataires_repo::effacer_contacts_chauffeur(&mut t, a.etablissement_id, id).await?;
         journaliser(
             &mut t,
             a,
