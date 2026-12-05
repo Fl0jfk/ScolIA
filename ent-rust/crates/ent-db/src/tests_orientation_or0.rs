@@ -24,7 +24,7 @@ async fn or0_voeux_fermes_a_la_famille_journal_et_evenement_atomiques() {
     // OD1 : le parent lié et l'élève ne posent plus de vœu ; un refus explicite, rien n'est écrit.
     for (u, r) in [(cast.parent_lea.user_id, "parent"), (cast.parent_tom.user_id, "eleve")] {
         let e = ent.poser_voeu_for_actor(r, cmd(u, 1)).await.unwrap_err();
-        assert!(matches!(e, EntDbError::Refus(RefusMetier::Interdit, ref m) if m.contains("fiche de dialogue")), "{r} : {e:?}");
+        assert!(matches!(e, EntDbError::Refus(RefusMetier::Interdit, m) if m.contains("fiche de dialogue")), "{r} : {e:?}");
     }
     assert!(interdit(ent.poser_voeu_for_actor("parent", cmd(cast.parent_lea.user_id, 2)).await));
     let n0: i64 = sqlx::query_scalar("SELECT count(*) FROM ent_voeu_inscription WHERE etablissement_id = $1 AND eleve_id = $2 AND annee_scolaire = $3")
