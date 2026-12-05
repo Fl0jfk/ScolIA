@@ -1630,6 +1630,11 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("eva_v15_registre", "evaluations_pedagogie", Portee::Etablissement).fichiers(Fichiers::Objet),
     t("eva_v15_registre_piece", "evaluations_pedagogie", Portee::Etablissement).perso(),
     t("eva_v15_transfert", "evaluations_pedagogie", Portee::Etablissement).perso().fichiers(Fichiers::Objet),
+    // Socle 28, lot MS1a : tables de la plateforme (aucune donnée de la vie scolaire, jamais lues par un utilisateur
+    // d'établissement ; l'opérateur ne voit que le contrat et l'identité, D-013).
+    t("plt_etablissement_contrat", "plateforme", Portee::Technique).avec_etab(),
+    t("plt_etablissement_organisme", "plateforme", Portee::Technique).avec_etab(),
+    t("plt_operateur", "plateforme", Portee::Technique),
     t("ref_asd_nature_motif", "assiduite", Portee::ReferentielGlobal),
     t("ref_asd_profil_academique", "assiduite", Portee::ReferentielGlobal),
     t("ref_asd_profil_niveau", "assiduite", Portee::ReferentielGlobal),
