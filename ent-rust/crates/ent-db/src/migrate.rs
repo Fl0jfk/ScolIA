@@ -880,6 +880,9 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("2441_competences_c1_national"),
     m!("2442_competences_c1_parametres"),
     m!("2443_competences_c1_referentiels"),
+    // Socle 17 (annonces), lot AN0 (plage 2340–2359) : aperçu à échéance, longueurs en caractères, RESTRICT sur les
+    // destinataires. Règle 38 : fin de tableau. Sous 6434 : `MIGRATION_TAG` inchangé.
+    m!("2340_annonces_an0"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
