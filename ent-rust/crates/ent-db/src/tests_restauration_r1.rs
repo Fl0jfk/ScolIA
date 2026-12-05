@@ -173,7 +173,7 @@ async fn le_calendrier_ferme_le_service_et_un_passage_sans_droit_est_hors_droit(
     let avant = lundi - Duration::days(7);
     sqlx::query(
         "INSERT INTO ent_repas_passage (id, etablissement_id, eleve_id, activite_id, jour, badge_empreinte, source)
-         VALUES (gen_random_uuid(), $1, $2, $3, $4, 'h1:test', 'manuel')",
+         VALUES (gen_random_uuid(), $1, $2, $3, $4, 'h1:' || repeat('a', 64), 'manuel')",
     )
     .bind(etab)
     .bind(lea)
