@@ -33,6 +33,9 @@ pub fn liens(acces: &AccesInclusion) -> Vec<(&'static str, &'static str)> {
     if acces.lecture_mesures() {
         v.push(("Mes élèves à aménagement", "/web/inclusion/mes-eleves"));
     }
+    if acces.accompagnant() {
+        v.push(("Mes accompagnés", "/web/inclusion/mes-accompagnes"));
+    }
     if acces.gere() {
         v.push(("Réglages de l'inclusion", "/web/inclusion/parametres"));
         v.push(("Référents de l'inclusion", "/web/inclusion/referents"));

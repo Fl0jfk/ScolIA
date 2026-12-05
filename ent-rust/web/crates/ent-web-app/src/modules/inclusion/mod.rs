@@ -3,6 +3,8 @@
 //! se reconnecter. Les écrans (modèles traduits, paramètres, référents, mes élèves…) arrivent par tranches ;
 //! `docs/socles/35_INCLUSION_WEB_CONCEPTION.md`. Aucun lien vers un écran qui n'existe pas encore.
 
+pub mod accompagnes;
+pub mod accompagnes_modele;
 pub mod eleves_amenages;
 pub mod eleves_amenages_modele;
 pub mod modele;
@@ -13,6 +15,7 @@ pub mod parametres_modele;
 pub mod referents;
 pub mod referents_modele;
 
+pub use accompagnes::PageMesAccompagnes;
 pub use eleves_amenages::PageElevesAmenages;
 pub use modeles::PageModelesTraduits;
 pub use parametres::PageParametresInclusion;

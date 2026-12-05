@@ -1,8 +1,10 @@
 //! Inclusion (socle 35) : routes `/inclusion/…` d'`ent-api`, inchangées ; types d'`ent-types::inclusion`.
 
 use ent_types::inclusion::{
-    DesignerReferentDto, EleveAmenageDto, MesAccesInclusionDto, ModeleTraduitDto, ModifierParametresInclusionDto,
-    NouveauModeleTraduitDto, ParametresInclusionDto, ReferentInclusionDto,
+    DesignerReferentDto, EleveAmenageDto, MesAccesInclusionDto, ModeleTraduitDto,
+    ModifierParametresInclusionDto, MonAccompagneDto, NoteAccompagnementDto,
+    NouveauModeleTraduitDto, NouvelleNoteAccompagnementDto, ParametresInclusionDto,
+    ReferentInclusionDto,
 };
 
 use crate::{ApiClient, ApiError, Methode};
@@ -72,6 +74,47 @@ impl ApiClient {
     /// `GET /inclusion/mes-eleves-amenages` : élèves que je peux lire avec une mesure en vigueur, non lus d'abord.
     /// Chaque lecture est tracée par élève côté serveur : l'écran charge **une fois**, sans rafraîchissement automatique.
     pub async fn inclusion_mes_eleves_amenages(&self) -> Result<Vec<EleveAmenageDto>, ApiError> {
-        self.appel(Methode::Get, "/inclusion/mes-eleves-amenages", None).await
+        self.appel(Methode::Get, "/inclusion/mes-eleves-amenages", None)
+            .await
+    }
+
+    /// `GET /inclusion/mes-accompagnes` : les élèves de mes accompagnements en cours (plages, libellés des mesures).
+    pub async fn inclusion_mes_accompagnes(&self) -> Result<Vec<MonAccompagneDto>, ApiError> {
+        self.appel(Methode::Get, "/inclusion/mes-accompagnes", None)
+            .await
+    }
+
+    /// `GET /inclusion/accompagnements/{id}/notes` : les notes (200 au plus, récentes d'abord) ; lecture tracée,
+    /// donc chargée à la demande, jamais en rafraîchissement automatique.
+    pub async fn inclusion_notes_accompagnement(
+        &self,
+        accompagnement: uuid::Uuid,
+    ) -> Result<Vec<NoteAccompagnementDto>, ApiError> {
+        self.appel(
+            Methode::Get,
+            &format!("/inclusion/accompagnements/{accompagnement}/notes"),
+            None,
+        )
+        .await
+    }
+
+    /// `POST /inclusion/accompagnements/{id}/notes` (201, `{id}`) : note inaltérable. Pas d'`Idempotency-Key` : deux
+    /// envois font deux notes ; l'écran recharge les notes après une erreur réseau avant de proposer de réessayer.
+    pub async fn inclusion_noter_accompagnement(
+        &self,
+        accompagnement: uuid::Uuid,
+        texte: &str,
+    ) -> Result<(), ApiError> {
+        let corps = serde_json::to_value(NouvelleNoteAccompagnementDto {
+            texte: texte.to_string(),
+        })
+        .map_err(|e| ApiError::Decodage(e.to_string()))?;
+        self.appel::<serde_json::Value>(
+            Methode::Post,
+            &format!("/inclusion/accompagnements/{accompagnement}/notes"),
+            Some(corps),
+        )
+        .await
+        .map(|_| ())
     }
 }

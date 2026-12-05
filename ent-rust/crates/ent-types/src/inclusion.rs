@@ -115,3 +115,43 @@ pub struct EleveAmenageDto {
     /// J'ai accusé lecture de toutes les versions en vigueur.
     pub lu: bool,
 }
+
+/// Plage d'accompagnement hebdomadaire (`jour_semaine` 1 = lundi … 7 = dimanche ; heures « HH:MM:SS »).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlageAccompagnementDto {
+    pub nature: String,
+    pub jour_semaine: i16,
+    pub debut: String,
+    pub fin: String,
+}
+
+/// Élève que j'accompagne (`GET /inclusion/mes-accompagnes`) : plages et libellés des mesures seulement.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MonAccompagneDto {
+    pub accompagnement_id: uuid::Uuid,
+    pub eleve_id: uuid::Uuid,
+    pub nom: String,
+    pub prenom: String,
+    pub type_accompagnement: String,
+    #[serde(default)]
+    pub plages: Vec<PlageAccompagnementDto>,
+    #[serde(default)]
+    pub mesures: Vec<MesureServieDto>,
+}
+
+/// Note d'accompagnement (`GET /inclusion/accompagnements/{id}/notes`, 200 au plus, récentes d'abord).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NoteAccompagnementDto {
+    pub id: uuid::Uuid,
+    pub cree_le: chrono::DateTime<chrono::Utc>,
+    pub texte: String,
+}
+
+/// Corps de `POST /inclusion/accompagnements/{id}/notes` : note inaltérable de 1 à 600 caractères.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NouvelleNoteAccompagnementDto {
+    pub texte: String,
+}
+
+/// Longueur maximale d'une note d'accompagnement, en points de code (comme `ent-db::inclusion_in4a::NOTE_MAX`).
+pub const NOTE_ACCOMPAGNEMENT_MAX: usize = 600;
