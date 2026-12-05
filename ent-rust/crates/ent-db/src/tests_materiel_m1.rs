@@ -119,3 +119,18 @@ async fn interventions_signalement_et_suivi() {
     // Une fois résolue, le bien peut être signalé de nouveau.
     assert!(c.ent.materiel_intervention_ouvrir(&prof, saisie(Some(b.id), None)).await.is_ok());
 }
+
+#[tokio::test]
+async fn recherche_d_emprunteurs() {
+    let Some(c) = cadre().await else { return };
+    let dir = c.a(c.dir, Role::Direction);
+    let prof = c.a(c.prof, Role::Prof);
+    let nom: String = sqlx::query_scalar("SELECT nom FROM ent_eleve WHERE id = $1").bind(c.eleves[0]).fetch_one(c.ent.pool_verif()).await.unwrap();
+    // Réservé à la gestion ; deux caractères au moins.
+    assert!(c.ent.materiel_emprunteurs(&prof, &nom).await.is_err());
+    assert!(c.ent.materiel_emprunteurs(&dir, "a").await.is_err());
+    let r = c.ent.materiel_emprunteurs(&dir, &nom).await.unwrap();
+    assert!(r.iter().any(|e| e.genre == "eleve" && e.id == c.eleves[0]));
+    // Les caractères joker ne ratissent pas tout.
+    assert!(c.ent.materiel_emprunteurs(&dir, "%%").await.unwrap().is_empty());
+}

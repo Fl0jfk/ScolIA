@@ -1,6 +1,7 @@
 //! Matériel (socle 44, lot M2) : libellés et saisies. **Aucune règle métier** : droits, états admis, unicité du prêt
 //! ouvert, doublons de demandes et retards sont ceux du serveur. Aucun nom de personne n'est lu ni affiché.
 
+use ent_types::materiel::EmprunteurDto;
 use ent_types::materiel::{
     BienDto, BienSaisieDto, InterventionDto, InterventionSaisieDto, PretDto,
 };
@@ -168,6 +169,33 @@ pub fn composer_signalement(
     })
 }
 
+pub fn ligne_emprunteur(e: &EmprunteurDto) -> String {
+    let genre = if e.genre == "eleve" {
+        "Élève"
+    } else {
+        "Agent"
+    };
+    match e.prenom.as_deref() {
+        Some(p) if !p.is_empty() => format!("{genre} · {} {p}", e.nom),
+        _ => format!("{genre} · {}", e.nom),
+    }
+}
+
+/// Saisie d'un prêt : bien, emprunteur et date de retour ; le serveur juge le reste (états, unicité, date passée).
+pub fn composer_pret(
+    bien: &str,
+    emprunteur: Option<(String, uuid::Uuid)>,
+    retour: &str,
+) -> Result<(uuid::Uuid, String, uuid::Uuid, String), String> {
+    let bien =
+        uuid::Uuid::parse_str(bien).map_err(|_| "Choisissez le bien à prêter.".to_string())?;
+    let (genre, id) = emprunteur.ok_or_else(|| "Choisissez l'emprunteur.".to_string())?;
+    if chrono::NaiveDate::parse_from_str(retour.trim(), "%Y-%m-%d").is_err() {
+        return Err("Indiquez la date de retour prévue.".into());
+    }
+    Ok((bien, genre, id, retour.trim().to_string()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -195,6 +223,16 @@ mod tests {
             (s.lieu_libelle.as_deref(), s.description.as_str(), s.bien_id),
             (Some("Salle 3"), "Ne s'allume plus", None)
         );
+    }
+
+    #[test]
+    fn pret_saisie() {
+        let b = uuid::Uuid::from_u128(7);
+        let e = Some(("eleve".to_string(), uuid::Uuid::from_u128(7)));
+        assert!(composer_pret("x", e.clone(), "2026-12-20").is_err());
+        assert!(composer_pret(&b.to_string(), None, "2026-12-20").is_err());
+        assert!(composer_pret(&b.to_string(), e.clone(), "demain").is_err());
+        assert!(composer_pret(&b.to_string(), e, " 2026-12-20 ").is_ok());
     }
 
     #[test]

@@ -127,6 +127,16 @@ pub struct InterventionVue {
     pub mienne: bool,
 }
 
+/// Un emprunteur possible : un élève scolarisé ou un agent (identifiant et nom d'usage, rien d'autre).
+#[derive(Debug, Clone, Serialize, FromRow)]
+pub struct EmprunteurVue {
+    /// `eleve` ou `agent`.
+    pub genre: String,
+    pub id: Uuid,
+    pub nom: String,
+    pub prenom: Option<String>,
+}
+
 /// Règles pures.
 pub mod regles {
     /// Transitions admises d'une demande d'intervention : on avance, on ne rouvre pas une demande close.
@@ -276,6 +286,34 @@ impl PgEnt {
         let v = bien(&mut t, a, id).await?;
         t.commit().await.map_err(db)?;
         Ok(v)
+    }
+
+    /// Cherche un emprunteur par nom (gestionnaire) : 2 caractères au moins, 20 résultats au plus. Le texte cherché n'est pas conservé.
+    pub async fn materiel_emprunteurs(&self, a: &Acteur<'_>, q: &str) -> Result<Vec<EmprunteurVue>, EntDbError> {
+        self.materiel_gerer(a).await?;
+        let q = q.trim();
+        if q.chars().count() < 2 || q.chars().count() > 60 {
+            return Err(invalide());
+        }
+        let motif = format!("%{}%", q.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_"));
+        let mut t = tx(self, a).await?;
+        let l = sqlx::query_as::<_, EmprunteurVue>(
+            "(SELECT 'eleve' AS genre, e.id, e.nom, e.prenom FROM ent_eleve e
+               WHERE e.etablissement_id = $1 AND e.status = 'actif' AND (e.nom || ' ' || COALESCE(e.prenom, '')) ILIKE $2)
+             UNION ALL
+             (SELECT 'agent' AS genre, p.user_id AS id, p.nom, p.prenom FROM ent_agent ag
+                JOIN ent_personne p ON p.etablissement_id = ag.etablissement_id AND p.id = ag.personne_id
+               WHERE ag.etablissement_id = $1 AND p.user_id IS NOT NULL AND p.fusionnee_dans IS NULL
+                 AND (p.nom || ' ' || COALESCE(p.prenom, '')) ILIKE $2)
+             ORDER BY nom, prenom LIMIT 20",
+        )
+        .bind(a.etablissement_id)
+        .bind(&motif)
+        .fetch_all(&mut *t)
+        .await
+        .map_err(db)?;
+        t.commit().await.map_err(db)?;
+        Ok(l)
     }
 
     /// Prête un bien à un élève ou à un agent (gestionnaire).

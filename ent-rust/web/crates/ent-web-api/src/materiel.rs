@@ -1,6 +1,7 @@
 //! Matériel (socle 44, lot M1) : routes `/materiel/*` d'`ent-api`. Droits, états et unicité du prêt ouvert sont vérifiés
 //! par le serveur ; ce client n'en suppose aucun.
 
+use ent_types::materiel::EmprunteurDto;
 use ent_types::materiel::{
     BienDto, BienSaisieDto, InterventionDto, InterventionSaisieDto, PretDto,
 };
@@ -99,6 +100,40 @@ impl ApiClient {
             Methode::Post,
             &format!("/materiel/interventions/{id}/suivi"),
             Some(json!({ "etat": etat, "version": version, "note": note })),
+        )
+        .await
+    }
+
+    /// `GET /materiel/emprunteurs?q=` : cherche un élève ou un agent (gestionnaire, 2 caractères au moins).
+    pub async fn materiel_emprunteurs(&self, q: &str) -> Result<Vec<EmprunteurDto>, ApiError> {
+        self.appel(
+            Methode::Get,
+            &format!(
+                "/materiel/emprunteurs?q={}",
+                crate::voyages::encoder(q.trim())
+            ),
+            None,
+        )
+        .await
+    }
+
+    /// `POST /materiel/prets` : prête un bien à un élève (`genre` = `eleve`) ou à un agent, jusqu'à `retour_prevu` (AAAA-MM-JJ).
+    pub async fn materiel_preter(
+        &self,
+        bien: Uuid,
+        genre: &str,
+        emprunteur: Uuid,
+        retour_prevu: &str,
+    ) -> Result<PretDto, ApiError> {
+        let (eleve, user) = if genre == "eleve" {
+            (Some(emprunteur), None)
+        } else {
+            (None, Some(emprunteur))
+        };
+        self.appel(
+            Methode::Post,
+            "/materiel/prets",
+            Some(json!({ "bien_id": bien, "eleve_id": eleve, "user_id": user, "retour_prevu": retour_prevu })),
         )
         .await
     }
