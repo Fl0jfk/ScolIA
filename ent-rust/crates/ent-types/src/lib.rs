@@ -104,6 +104,7 @@ pub mod structure_groupes;
 pub mod structure_offre;
 pub mod structure_periodes;
 pub mod vie_scolaire;
+pub mod materiel;
 pub mod voyages;
 
 #[cfg(test)]
