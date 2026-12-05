@@ -1,0 +1,104 @@
+//! Publications de l'établissement (socle 17, lots AN1a et AN1b) : brouillon, aperçu, publication, retrait, fil du
+//! destinataire. JSON des structures d'`ent-db::publications` (champs inconnus ignorés). Aucune logique métier.
+
+use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
+
+/// Un critère d'audience : `sens` = `inclure` | `exclure`, `type` = `etablissement` | `niveau` | `classe` | `groupe`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CritereAudienceDto {
+    pub sens: String,
+    #[serde(rename = "type")]
+    pub type_: String,
+    #[serde(default)]
+    pub cible_id: Option<Uuid>,
+}
+
+/// `GET /publications`, `GET /publications/{id}`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PublicationDto {
+    pub id: Uuid,
+    pub nature: String,
+    pub statut: String,
+    #[serde(default)]
+    pub rubrique: Option<String>,
+    pub titre: String,
+    #[serde(default)]
+    pub chapeau: Option<String>,
+    pub corps: String,
+    pub public_vise: String,
+    pub importance: String,
+    #[serde(default)]
+    pub justification_importance: Option<String>,
+    pub version: i32,
+    pub auteur_user_id: Uuid,
+    #[serde(default)]
+    pub criteres: Vec<CritereAudienceDto>,
+    pub cree_le: DateTime<Utc>,
+    #[serde(default)]
+    pub publiee_le: Option<DateTime<Utc>>,
+    pub nb_destinataires: i64,
+    pub nb_lues: i64,
+}
+
+/// `POST /publications`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NouvellePublicationBody {
+    pub nature: String,
+    #[serde(default)]
+    pub rubrique: Option<String>,
+    pub titre: String,
+    #[serde(default)]
+    pub chapeau: Option<String>,
+    pub corps: String,
+    pub public_vise: String,
+    pub importance: String,
+    #[serde(default)]
+    pub justification_importance: Option<String>,
+    pub criteres: Vec<CritereAudienceDto>,
+}
+
+/// `POST /publications/{id}/apercu` : ce qui partirait, et l'empreinte à renvoyer à la publication.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ApercuPublicationDto {
+    pub publication_id: Uuid,
+    pub nb_eleves: usize,
+    pub nb_destinataires: usize,
+    pub nb_eleves_sans_destinataire: usize,
+    pub empreinte: String,
+}
+
+/// `POST /publications/{id}/publier`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ConfirmationPublicationBody {
+    pub empreinte: String,
+    pub nb_destinataires: usize,
+}
+
+/// `GET /publications/fil` : une publication telle que la voit son destinataire.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PublicationFilDto {
+    pub id: Uuid,
+    pub nature: String,
+    pub importance: String,
+    pub titre: String,
+    #[serde(default)]
+    pub chapeau: Option<String>,
+    pub corps: String,
+    #[serde(default)]
+    pub publiee_le: Option<DateTime<Utc>>,
+    #[serde(default)]
+    pub eleve_id: Option<Uuid>,
+    pub lue: bool,
+}
+
+/// `GET /publications/rubriques`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RubriquePublicationDto {
+    pub id: Uuid,
+    pub code: String,
+    pub libelle: String,
+    pub ordre: i16,
+    pub actif: bool,
+}
