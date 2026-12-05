@@ -649,3 +649,14 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+mod parite_web {
+    /// Les listes fermées proposées par le web (`ent-types::sante`) sont celles du serveur : l'écran les affiche et les
+    /// contrôle avant l'envoi.
+    #[test]
+    fn natures_et_incapacites_comme_ent_types() {
+        assert_eq!(super::NATURES_INAPTITUDE, ent_types::sante::NATURES_INAPTITUDE);
+        assert_eq!(super::INCAPACITES, ent_types::sante::INCAPACITES_INAPTITUDE);
+    }
+}

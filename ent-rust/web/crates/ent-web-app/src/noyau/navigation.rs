@@ -48,6 +48,8 @@ pub const PUNITIONS_A_SUIVRE: &str = "/web/discipline/punitions/a-suivre";
 pub const PLANNING_RETENUES: &str = "/web/discipline/retenues";
 /// Infirmerie (S2-11) : tableau du jour ; fiche d'un élève : `/web/infirmerie/eleves/{id}`.
 pub const INFIRMERIE: &str = "/web/infirmerie";
+/// Inaptitudes à l'EPS (S4) : certificats, levée, avis du médecin.
+pub const INAPTITUDES: &str = "/web/infirmerie/inaptitudes";
 /// Accompagnement (S2-11) : PAP, PPS, aménagements ; élève : `/web/accompagnement/eleves/{id}`.
 pub const ACCOMPAGNEMENT: &str = "/web/accompagnement";
 /// Aménagements des élèves d'un professeur et contraintes publiées (S2-11).
@@ -340,6 +342,7 @@ pub fn entrees_avec_moteur(droits: Droits, moteur: &DroitsMoteur) -> Vec<EntreeN
     }
     if moteur.peut_lire_sante() {
         v.push(entree("Infirmerie", INFIRMERIE, NomIcone::Personne));
+        v.push(entree("Inaptitudes EPS", INAPTITUDES, NomIcone::Personne));
     }
     if moteur.peut_gerer_accompagnement() {
         v.push(entree("Accompagnement", ACCOMPAGNEMENT, NomIcone::Personne));

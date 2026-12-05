@@ -7,10 +7,10 @@ use ent_types::sante::{
     AeshDto, AffecterAeshBody, AmenagementDto, AmenagementsEleveDto, CatalogueSanteDto,
     CloturePassageBody, CompteRenduBody, ContraintePublieeDto, ContraintesEleveDto,
     DefinirAmenagementBody, DispositifARevoirDto, DispositifDto, DossierAccompagnementDto,
-    EnregistrerPaiBody, EnregistrerProtocoleBody, FicheUrgenceDto, NouveauPassageBody,
-    OuvrirDispositifBody, PaiARevoirDto, PaiCompletDto, PassageSanteDto, PlanifierReunionBody,
-    ProtocoleSanteDto, PublierContrainteBody, ReunionEquipeDto, ReviserDispositifBody,
-    SignerPaiBody,
+    EnregistrerInaptitudeBody, EnregistrerPaiBody, EnregistrerProtocoleBody, FicheUrgenceDto,
+    InaptitudeDto, NouveauPassageBody, OuvrirDispositifBody, PaiARevoirDto, PaiCompletDto,
+    PassageSanteDto, PlanifierReunionBody, ProtocoleSanteDto, PublierContrainteBody,
+    ResultatInaptitudeDto, ReunionEquipeDto, ReviserDispositifBody, SignerPaiBody,
 };
 use serde_json::json;
 use uuid::Uuid;
@@ -364,5 +364,48 @@ impl ApiClient {
             )
             .await?;
         Ok(())
+    }
+}
+
+impl ApiClient {
+    /// `GET /sante/inaptitudes/annee` : inaptitudes à l'EPS de l'année (cercle de soins et direction) ; lecture tracée.
+    pub async fn sante_inaptitudes_annee(&self) -> Result<Vec<InaptitudeDto>, ApiError> {
+        self.appel(Methode::Get, "/sante/inaptitudes/annee", None)
+            .await
+    }
+
+    /// `GET /sante/inaptitudes/avis` : inaptitudes de plus de trois mois dont l'avis du médecin est attendu.
+    pub async fn sante_inaptitudes_avis(&self) -> Result<Vec<InaptitudeDto>, ApiError> {
+        self.appel(Methode::Get, "/sante/inaptitudes/avis", None)
+            .await
+    }
+
+    /// `POST /sante/inaptitudes` (201) : enregistre d'après un certificat. Pas d'`Idempotency-Key`.
+    pub async fn sante_inaptitude_enregistrer(
+        &self,
+        e: &EnregistrerInaptitudeBody,
+    ) -> Result<ResultatInaptitudeDto, ApiError> {
+        self.appel(Methode::Post, "/sante/inaptitudes", Some(corps(e)?))
+            .await
+    }
+
+    /// `POST /sante/inaptitudes/{id}/levee` : levée datée, une fois.
+    pub async fn sante_inaptitude_lever(&self, id: Uuid) -> Result<InaptitudeDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/sante/inaptitudes/{id}/levee"),
+            None,
+        )
+        .await
+    }
+
+    /// `POST /sante/inaptitudes/{id}/avis` : le médecin du cercle donne son avis (accusé de lecture, une fois).
+    pub async fn sante_inaptitude_avis(&self, id: Uuid) -> Result<InaptitudeDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/sante/inaptitudes/{id}/avis"),
+            None,
+        )
+        .await
     }
 }

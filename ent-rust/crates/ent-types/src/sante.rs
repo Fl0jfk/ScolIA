@@ -377,6 +377,64 @@ pub struct CompteRenduBody {
     pub compte_rendu: String,
 }
 
+/// Natures d'une inaptitude à l'EPS (comme `ent-db::sante_s3::inaptitudes::NATURES_INAPTITUDE`).
+pub const NATURES_INAPTITUDE: [&str; 2] = ["totale", "partielle"];
+/// Incapacités fonctionnelles (liste fermée, jamais un diagnostic ; comme `ent-db::sante_s3::inaptitudes::INCAPACITES`).
+pub const INCAPACITES_INAPTITUDE: [&str; 12] = [
+    "course", "saut", "lancer", "port_de_charge", "effort_prolonge", "effort_intense", "contact", "natation",
+    "sport_collectif", "gymnastique", "station_debout_prolongee", "exposition_chaleur_froid",
+];
+
+/// Inaptitude à l'EPS telle que la voit le lecteur (`GET /sante/inaptitudes/annee`) : les champs de cercle
+/// (remise, origine, avis) sont absents pour la direction, les incapacités aussi.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct InaptitudeDto {
+    pub id: Uuid,
+    pub eleve_id: Uuid,
+    #[serde(default)]
+    pub nom: Option<String>,
+    #[serde(default)]
+    pub prenom: Option<String>,
+    #[serde(default)]
+    pub classe: Option<String>,
+    pub nature: String,
+    #[serde(default)]
+    pub incapacites: Option<Vec<String>>,
+    pub du: NaiveDate,
+    pub au: NaiveDate,
+    /// `a_venir`, `en_cours`, `terminee` ou `levee`.
+    pub etat: String,
+    #[serde(default)]
+    pub remise_le: Option<NaiveDate>,
+    #[serde(default)]
+    pub origine: Option<String>,
+    #[serde(default)]
+    pub a_regulariser: Option<bool>,
+    #[serde(default)]
+    pub avis_demande: Option<bool>,
+    #[serde(default)]
+    pub avis_donne: Option<bool>,
+}
+
+/// Corps de `POST /sante/inaptitudes` : jamais rétroactive (le serveur écarte la période passée).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EnregistrerInaptitudeBody {
+    pub eleve_id: Uuid,
+    pub nature: String,
+    pub incapacites: Vec<String>,
+    pub du: NaiveDate,
+    pub au: NaiveDate,
+    pub remise_le: Option<NaiveDate>,
+    pub remplace_id: Option<Uuid>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ResultatInaptitudeDto {
+    pub inaptitude: InaptitudeDto,
+    pub periode_passee_ecartee: bool,
+    pub avis_demande: bool,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
