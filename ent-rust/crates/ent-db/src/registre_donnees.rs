@@ -1372,6 +1372,8 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_san_trousse_evenement", "sante", Portee::Etablissement).perso().sante().export(),
     t("ent_san_trousse_inventaire", "sante", Portee::Etablissement).perso(),
     t("ent_san_trousse_manque", "sante", Portee::Etablissement),
+    // Socle 34, lot S6 (6441) : statut vaccinal d'admission (sans valence ni date de vaccin).
+    t("ent_san_vaccination_admission", "sante", Portee::Etablissement).perso().sante().export(),
     t("ent_sante_protocole", "sante", Portee::Etablissement),
     t("ent_seance_contenu", "evaluations_pedagogie", Portee::Etablissement).perso().export(),
     t("ent_semaine", "evaluations_pedagogie", Portee::Etablissement),
