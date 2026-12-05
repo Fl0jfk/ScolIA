@@ -79,6 +79,12 @@ pub fn routes() -> Router<AppState> {
         .route("/voyages/{id}/terrain", get(terrain_lister).post(terrain_declarer))
         .route("/voyages/{id}/alerte-remise", get(alerte_remise))
         .route("/voyages/{id}/reunion", get(reunion).post(reunion_planifier))
+        // Lot V11a : bilan (pédagogique, coût réel, décision du solde) et clôture.
+        .route("/voyages/{id}/bilan", get(bilan))
+        .route("/voyages/{id}/bilan/pedagogique", post(bilan_pedagogique))
+        .route("/voyages/{id}/bilan/cout-reel", post(bilan_cout_reel))
+        .route("/voyages/{id}/bilan/decision", post(bilan_decision))
+        .route("/voyages/{id}/cloture", post(cloture))
         .route("/voyages/{id}/encadrants", post(encadrant_ajouter))
         .route("/voyages/{id}/encadrants/{eid}", delete(encadrant_retirer))
         .route("/voyages/{id}/circulaire", post(circulaire))
@@ -987,4 +993,39 @@ async fn reunion_planifier(
     Json(b): Json<ent_db::voyages_terrain::ReunionSaisie>,
 ) -> Res<Json<ent_db::voyages_terrain::ReunionVue>> {
     Ok(Json(s.ent.voyage_reunion_planifier(&acteur(&session), id, b).await.map_err(map_db)?))
+}
+
+async fn bilan(State(s): State<AppState>, session: EntSession, Path(id): Path<Uuid>) -> Res<Json<ent_db::voyages_bilan::BilanVue>> {
+    Ok(Json(s.ent.voyage_bilan(&acteur(&session), id).await.map_err(map_db)?))
+}
+
+async fn bilan_pedagogique(
+    State(s): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<ent_db::voyages_bilan::BilanPedagogiqueSaisie>,
+) -> Res<Json<ent_db::voyages_bilan::BilanVue>> {
+    Ok(Json(s.ent.voyage_bilan_pedagogique(&acteur(&session), id, b).await.map_err(map_db)?))
+}
+
+async fn bilan_cout_reel(
+    State(s): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<ent_db::voyages_bilan::CoutReelSaisie>,
+) -> Res<Json<ent_db::voyages_bilan::BilanVue>> {
+    Ok(Json(s.ent.voyage_bilan_cout_reel(&acteur(&session), id, b).await.map_err(map_db)?))
+}
+
+async fn bilan_decision(
+    State(s): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<ent_db::voyages_bilan::DecisionSaisie>,
+) -> Res<Json<ent_db::voyages_bilan::BilanVue>> {
+    Ok(Json(s.ent.voyage_bilan_decider(&acteur(&session), id, b).await.map_err(map_db)?))
+}
+
+async fn cloture(State(s): State<AppState>, session: EntSession, Path(id): Path<Uuid>) -> Res<Json<ent_db::voyages_bilan::BilanVue>> {
+    Ok(Json(s.ent.voyage_cloturer(&acteur(&session), id).await.map_err(map_db)?))
 }

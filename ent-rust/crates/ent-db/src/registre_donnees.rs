@@ -1385,6 +1385,8 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_sortie_autorisation", "assiduite", Portee::Etablissement).perso().export(),
     t("ent_sortie_avenant", "sorties_voyages", Portee::Etablissement),
     t("ent_sortie_avoir_propose", "sorties_voyages", Portee::Etablissement).perso(),
+    t("ent_sortie_bilan", "sorties_voyages", Portee::Etablissement).perso(),
+    t("ent_sortie_bilan_decision", "sorties_voyages", Portee::Etablissement),
     t("ent_sortie_bordereau", "sorties_voyages", Portee::Etablissement).perso(),
     t("ent_sortie_bordereau_ligne", "sorties_voyages", Portee::Etablissement).perso(),
     t("ent_sortie_bordereau_reception", "sorties_voyages", Portee::Etablissement).perso(),
