@@ -1221,3 +1221,68 @@ pub struct MonCollectifDto {
     #[serde(default)]
     pub matieres: Vec<String>,
 }
+
+// ── PPRE : objectifs et bilans (IN7a, INC-150 à INC-153) ──
+
+/// Bilans possibles d'un objectif de PPRE.
+pub const BILANS_OBJECTIF: [&str; 3] = ["atteint", "en_progres", "non_atteint"];
+/// Longueur maximale du texte et de l'action d'un objectif (points de code).
+pub const TEXTE_OBJECTIF_MAX: usize = 300;
+/// Longueur maximale de la compétence visée.
+pub const COMPETENCE_OBJECTIF_MAX: usize = 40;
+/// Objectifs actifs (sans bilan, non retirés) au plus par PPRE.
+pub const OBJECTIFS_ACTIFS_MAX: usize = 8;
+
+/// Corps de `POST /inclusion/ppre` : un PPRE par élève à la fois.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OuvrirPpreDto {
+    pub eleve_id: uuid::Uuid,
+    #[serde(default)]
+    pub echeance: Option<chrono::NaiveDate>,
+}
+
+/// Corps de `POST /inclusion/ppre/{dossier}/objectifs`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NouvelObjectifPpreDto {
+    #[serde(default)]
+    pub competence: Option<String>,
+    pub texte: String,
+    #[serde(default)]
+    pub action: Option<String>,
+    pub echeance: chrono::NaiveDate,
+}
+
+/// Corps de `POST /inclusion/ppre/objectifs/{id}/bilan`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BilanObjectifPpreDto {
+    pub bilan: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ObjectifPpreDto {
+    pub id: uuid::Uuid,
+    #[serde(default)]
+    pub competence: Option<String>,
+    pub texte: String,
+    #[serde(default)]
+    pub action: Option<String>,
+    pub echeance: chrono::NaiveDate,
+    #[serde(default)]
+    pub bilan: Option<String>,
+    #[serde(default)]
+    pub bilan_le: Option<chrono::DateTime<chrono::Utc>>,
+    #[serde(default)]
+    pub retire: bool,
+}
+
+/// PPRE d'un élève : objectifs et bilans (`GET /inclusion/ppre/{dossier}/objectifs`, `GET /inclusion/mon-ppre`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PpreDto {
+    pub dossier_id: uuid::Uuid,
+    #[serde(default)]
+    pub clos: bool,
+    #[serde(default)]
+    pub echeance: Option<chrono::NaiveDate>,
+    #[serde(default)]
+    pub objectifs: Vec<ObjectifPpreDto>,
+}

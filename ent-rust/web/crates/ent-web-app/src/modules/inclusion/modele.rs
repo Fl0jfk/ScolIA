@@ -39,6 +39,7 @@ pub fn liens(acces: &AccesInclusion) -> Vec<(&'static str, &'static str)> {
         v.push(("Mes convocations", "/web/inclusion/mes-convocations"));
         v.push(("Demandes d'examens", "/web/inclusion/mes-demandes-examen"));
         v.push(("Dossier de liaison", "/web/inclusion/mes-liaisons"));
+        v.push(("Mon PPRE", "/web/inclusion/mon-ppre"));
         v.push(("Tutorat", "/web/inclusion/mon-tutorat"));
         v.push(("Dispositif de l'élève", "/web/inclusion/mon-collectif"));
     }
@@ -67,6 +68,7 @@ pub fn liens(acces: &AccesInclusion) -> Vec<(&'static str, &'static str)> {
         v.push(("Pilotage de l'inclusion", "/web/inclusion/pilotage"));
         v.push(("Aménagements d'examens", "/web/inclusion/examens"));
         v.push(("Dossiers de liaison", "/web/inclusion/liaisons"));
+        v.push(("PPRE", "/web/inclusion/ppre"));
         v.push(("Tutorat", "/web/inclusion/tutorats"));
         v.push(("Intervenants invités", "/web/inclusion/invites"));
         v.push(("Journal des accès", "/web/inclusion/journal"));
@@ -121,6 +123,7 @@ mod tests {
             "/web/inclusion/liaisons",
             "/web/inclusion/mes-bilans",
             "/web/inclusion/tutorats",
+            "/web/inclusion/ppre",
             "/web/inclusion/collectifs",
         ] {
             assert!(gestion.contains(&h), "{h}");
@@ -149,6 +152,7 @@ mod tests {
                 "/web/inclusion/mes-demandes-examen",
                 "/web/inclusion/mes-liaisons",
                 "/web/inclusion/mon-tutorat",
+                "/web/inclusion/mon-ppre",
                 "/web/inclusion/mon-collectif",
             ] {
                 assert!(h.contains(&l), "{l}");

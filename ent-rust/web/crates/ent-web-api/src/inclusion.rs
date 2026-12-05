@@ -1203,3 +1203,78 @@ impl ApiClient {
         .await
     }
 }
+
+// ── PPRE : objectifs et bilans (IN7a) ──
+
+use ent_types::inclusion::{BilanObjectifPpreDto, NouvelObjectifPpreDto, OuvrirPpreDto, PpreDto};
+
+impl ApiClient {
+    /// `POST /inclusion/ppre` (201) : ouvre le PPRE d'un élève ; 409 s'il en a déjà un d'ouvert.
+    pub async fn inclusion_ouvrir_ppre(&self, o: &OuvrirPpreDto) -> Result<IdCreeDto, ApiError> {
+        let corps = serde_json::to_value(o).map_err(|e| ApiError::Decodage(e.to_string()))?;
+        self.appel(Methode::Post, "/inclusion/ppre", Some(corps))
+            .await
+    }
+
+    /// `GET /inclusion/ppre/{dossier}/objectifs` : lecture tracée, à la demande.
+    pub async fn inclusion_objectifs_ppre(&self, dossier: uuid::Uuid) -> Result<PpreDto, ApiError> {
+        self.appel(
+            Methode::Get,
+            &format!("/inclusion/ppre/{dossier}/objectifs"),
+            None,
+        )
+        .await
+    }
+
+    /// `POST /inclusion/ppre/{dossier}/objectifs` (201).
+    pub async fn inclusion_ajouter_objectif_ppre(
+        &self,
+        dossier: uuid::Uuid,
+        n: &NouvelObjectifPpreDto,
+    ) -> Result<IdCreeDto, ApiError> {
+        let corps = serde_json::to_value(n).map_err(|e| ApiError::Decodage(e.to_string()))?;
+        self.appel(
+            Methode::Post,
+            &format!("/inclusion/ppre/{dossier}/objectifs"),
+            Some(corps),
+        )
+        .await
+    }
+
+    /// `DELETE /inclusion/ppre/objectifs/{id}` (204) : retire un objectif sans bilan (erreur de saisie).
+    pub async fn inclusion_retirer_objectif_ppre(&self, id: uuid::Uuid) -> Result<(), ApiError> {
+        self.appel::<serde_json::Value>(
+            Methode::Delete,
+            &format!("/inclusion/ppre/objectifs/{id}"),
+            None,
+        )
+        .await
+        .map(|_| ())
+    }
+
+    /// `POST /inclusion/ppre/objectifs/{id}/bilan` (204) : un seul bilan par objectif.
+    pub async fn inclusion_bilan_objectif_ppre(
+        &self,
+        id: uuid::Uuid,
+        b: &BilanObjectifPpreDto,
+    ) -> Result<(), ApiError> {
+        let corps = serde_json::to_value(b).map_err(|e| ApiError::Decodage(e.to_string()))?;
+        self.appel::<serde_json::Value>(
+            Methode::Post,
+            &format!("/inclusion/ppre/objectifs/{id}/bilan"),
+            Some(corps),
+        )
+        .await
+        .map(|_| ())
+    }
+
+    /// `GET /inclusion/mon-ppre?eleve=` : le PPRE de l'élève vu de sa famille ou de lui-même (objectifs non retirés).
+    pub async fn inclusion_mon_ppre(&self, eleve: uuid::Uuid) -> Result<Vec<PpreDto>, ApiError> {
+        self.appel(
+            Methode::Get,
+            &format!("/inclusion/mon-ppre?eleve={eleve}"),
+            None,
+        )
+        .await
+    }
+}
