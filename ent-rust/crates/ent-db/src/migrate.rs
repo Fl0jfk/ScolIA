@@ -884,6 +884,9 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // destinataires. Règle 38 : fin de tableau. Sous 6434 : `MIGRATION_TAG` inchangé.
     m!("2340_annonces_an0"),
     m!("2341_annonces_an0_campagne_retrait"),
+    // Socle 17, lot AN1a : brique `publications` (2341 ayant servi au retrait de campagne en AN0, les numéros du §27
+    // sont décalés d'un cran). Fin de tableau (règle 38), sous 6434 : `MIGRATION_TAG` inchangé.
+    m!("2342_publications_an1a_socle"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
