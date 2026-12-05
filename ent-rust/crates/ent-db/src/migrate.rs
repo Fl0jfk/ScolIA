@@ -890,13 +890,16 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // règle 38. Leurs fonctions portent leur `search_path`. Numéros sous 6434 : `MIGRATION_TAG` inchangé.
     m!("2803_resto_r1_services_formules"),
     m!("2804_resto_r1_non_repas"),
+    // Socle 34 santé, lot S8 (6440, réserve 6410–6489 du socle 34) : situations sanitaires, cas, évictions, exports de
+    // contacts pour l'ARS. Ajoutée **à la fin** ; `MIGRATION_TAG` **passe à 6440**.
+    m!("6440_sante_s8_crises"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
 /// appelant (orchestrateur, PRA, support) sache quel schéma tourne réellement.
 /// Le test `migration_tag_suit_la_derniere_migration` échoue si on ajoute un
 /// fichier sans mettre à jour cette constante.
-pub const MIGRATION_TAG: &str = "6434_inclusion_in8b_modeles_traduits";
+pub const MIGRATION_TAG: &str = "6440_sante_s8_crises";
 
 /// Clé advisory dédiée au chantier ENT (évite les courses CREATE TABLE en tests parallèles).
 const ENT_MIGRATE_LOCK: i64 = 0x454E_545F_4D49_4752; // "ENT_MIGR"
