@@ -778,6 +778,12 @@ pub const REGISTRE: &[ClasseTable] = &[
     // Socle 10, lot T5 : historique des faits de publication.
     t("ent_edt_version_journal", "emploi_du_temps_structure", Portee::Etablissement).export(),
     t("ent_edt_version_perimetre", "emploi_du_temps_structure", Portee::Etablissement).export(),
+    // Socle 10, lot T6 : contraintes d'établissement (aucune donnée de personne), campagnes et vœux des professeurs (le
+    // commentaire et le motif codé ne sont lus que par la direction et le secrétariat).
+    t("ent_edt_contrainte_etab", "emploi_du_temps_structure", Portee::Etablissement).export(),
+    t("ent_edt_voeu_campagne", "emploi_du_temps_structure", Portee::Etablissement).export(),
+    t("ent_edt_voeu", "emploi_du_temps_structure", Portee::Etablissement).perso().export(),
+    t("ent_edt_voeu_journal", "emploi_du_temps_structure", Portee::Etablissement).perso().export(),
     t("ent_eleve", "dossier_eleve", Portee::Etablissement).perso().export(),
     t("ent_eleve_bourse", "finances", Portee::Etablissement).perso().export(),
     t("ent_eleve_capacite", "dossier_eleve", Portee::Etablissement).perso().fichiers(Fichiers::Reference).export(),

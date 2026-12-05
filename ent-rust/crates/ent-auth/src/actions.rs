@@ -532,6 +532,10 @@ pub enum Action {
     /// Socle 10, lot T5 (EDT-155) : revenir à la version précédente (avant sa diffusion, ou à une date future ; le passé ne
     /// change pas). Direction seule.
     EdtRevenirVersion,
+    EdtContraintesGerer,
+    EdtVoeuxGerer,
+    EdtVoeuxArbitrer,
+    EdtVoeuxSaisir,
     /// Heures constatées (A7, ABP-200, 213, 214, 219) : lire les heures d'un agent et l'état annuel, dans son périmètre
     /// d'employeur. Direction et secrétariat (l'OGEC lit par `paie.absences`).
     PersonnelsHeuresLire,
@@ -822,7 +826,7 @@ pub enum Portee {
 }
 
 impl Action {
-    pub const TOUTES: [Action; 329] = [
+    pub const TOUTES: [Action; 333] = [
         Action::NotesLire,
         Action::NotesSaisir,
         Action::CompetencesEvaluer,
@@ -1068,6 +1072,10 @@ impl Action {
         Action::EdtPublicationLire,
         Action::EdtPublier,
         Action::EdtRevenirVersion,
+        Action::EdtContraintesGerer,
+        Action::EdtVoeuxGerer,
+        Action::EdtVoeuxArbitrer,
+        Action::EdtVoeuxSaisir,
         Action::PersonnelsHeuresLire,
         Action::PersonnelsHeuresValider,
         Action::PersonnelsHeuresSigner,
@@ -1420,6 +1428,10 @@ impl Action {
             Self::EdtPublicationLire => "edt.publication_lire",
             Self::EdtPublier => "edt.publier",
             Self::EdtRevenirVersion => "edt.revenir_version",
+            Self::EdtContraintesGerer => "edt.contraintes_gerer",
+            Self::EdtVoeuxGerer => "edt.voeux_gerer",
+            Self::EdtVoeuxArbitrer => "edt.voeux_arbitrer",
+            Self::EdtVoeuxSaisir => "edt.voeux_saisir",
             Self::PersonnelsHeuresLire => "personnels.heures.lire",
             Self::PersonnelsHeuresValider => "personnels.heures.valider",
             Self::PersonnelsHeuresSigner => "personnels.heures.signer",
@@ -1757,6 +1769,10 @@ impl Action {
             Self::EdtPublicationLire => "Contrôler une version de l'emploi du temps avant publication, voir l'aperçu, l'historique et les différences",
             Self::EdtPublier => "Publier une version de l'emploi du temps (personnels, puis familles), régler la diffusion, publier une version individuelle",
             Self::EdtRevenirVersion => "Revenir à la version précédente de l'emploi du temps (avant sa diffusion, ou à une date future)",
+            Self::EdtContraintesGerer => "Déclarer et retirer les contraintes d'établissement de l'emploi du temps (plages interdites, pause, amplitude, trous, réunions, déplacements entre sites, lieux)",
+            Self::EdtVoeuxGerer => "Ouvrir, relancer et clore la campagne de vœux des professeurs, lire la synthèse de tous les vœux (jamais le motif d'un autre que par ce droit)",
+            Self::EdtVoeuxArbitrer => "Arbitrer un vœu d'un professeur (accepter comme dur, rendre souple, refuser) avec une réponse",
+            Self::EdtVoeuxSaisir => "Saisir ses propres vœux et indisponibilités pour l'emploi du temps, voir leur arbitrage et leur satisfaction",
             Self::PersonnelsHeuresLire => "Lire les heures constatées d'un agent et son état annuel",
             Self::PersonnelsHeuresValider => "Valider, corriger, saisir et régulariser les heures constatées, figer l'état mensuel",
             Self::PersonnelsHeuresSigner => "Signer l'état mensuel des heures",
@@ -2129,6 +2145,10 @@ impl Action {
             | Self::EdtPublicationLire
             | Self::EdtPublier
             | Self::EdtRevenirVersion
+            | Self::EdtContraintesGerer
+            | Self::EdtVoeuxGerer
+            | Self::EdtVoeuxArbitrer
+            | Self::EdtVoeuxSaisir
             | Self::PersonnelsHeuresLire
             | Self::PersonnelsHeuresValider
             | Self::PersonnelsHeuresSigner
@@ -2873,6 +2893,18 @@ fn socle_10_edt(role: Role, d: &mut Vec<(Action, Portee)>) {
     }
     if role == Role::Direction {
         d.push(etab(EdtRevenirVersion));
+    }
+    // Lot T6 : contraintes d'établissement et campagne de vœux (direction, secrétariat = chargé de l'emploi du temps) ;
+    // l'arbitrage est à la direction seule ; le professeur saisit les siens (jamais ceux d'un collègue : contrôlé par le service).
+    if matches!(role, Role::Direction | Role::Administratif) {
+        d.push(etab(EdtContraintesGerer));
+        d.push(etab(EdtVoeuxGerer));
+    }
+    if role == Role::Direction {
+        d.push(etab(EdtVoeuxArbitrer));
+    }
+    if role == Role::Prof {
+        d.push(etab(EdtVoeuxSaisir));
     }
 }
 
@@ -3939,6 +3971,24 @@ mod tests {
             assert_eq!(a(r, EdtRevenirVersion), r == Role::Direction, "{r:?} revenir");
         }
         for x in [EdtPublicationLire, EdtPublier, EdtRevenirVersion] {
+            assert_eq!(x.portees_admises(), &[Portee::Etablissement]);
+        }
+    }
+
+    /// Socle 10, lot T6 : contraintes et vœux. Gérer : direction et secrétariat ; arbitrer : direction seule ; saisir ses
+    /// vœux : le professeur seulement ; ni la vie scolaire, ni les familles, ni l'élève.
+    #[test]
+    fn edt_t6_modeles_par_defaut() {
+        use Action::*;
+        let a = |r: Role, x: Action| modele_par_defaut(r).iter().any(|(y, _)| *y == x);
+        for r in [Role::Admin, Role::Direction, Role::Administratif, Role::Cpe, Role::Compta, Role::Prof, Role::Infirmerie, Role::Psy, Role::Accueil, Role::Personnel, Role::Parent, Role::Eleve] {
+            let dir_adm = matches!(r, Role::Direction | Role::Administratif);
+            assert_eq!(a(r, EdtContraintesGerer), dir_adm, "{r:?} contraintes_gerer");
+            assert_eq!(a(r, EdtVoeuxGerer), dir_adm, "{r:?} voeux_gerer");
+            assert_eq!(a(r, EdtVoeuxArbitrer), r == Role::Direction, "{r:?} voeux_arbitrer");
+            assert_eq!(a(r, EdtVoeuxSaisir), r == Role::Prof, "{r:?} voeux_saisir");
+        }
+        for x in [EdtContraintesGerer, EdtVoeuxGerer, EdtVoeuxArbitrer, EdtVoeuxSaisir] {
             assert_eq!(x.portees_admises(), &[Portee::Etablissement]);
         }
     }
