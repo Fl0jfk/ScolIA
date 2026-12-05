@@ -189,21 +189,21 @@ impl PgEnt {
         if etat != "prevue" {
             return Err(refus(RefusMetier::Conflit, "Cette épreuve est annulée."));
         }
-        let mut pool: Vec<Uuid> = d.pool.clone();
-        pool.sort();
-        pool.dedup();
+        let mut personnes: Vec<Uuid> = d.pool.clone();
+        personnes.sort();
+        personnes.dedup();
         let membres: Vec<Uuid> = sqlx::query_scalar("SELECT user_id FROM ent_membership WHERE etablissement_id = $1 AND user_id = ANY($2) AND role NOT IN ('parent', 'eleve')")
-            .bind(etab).bind(&pool).fetch_all(&mut *tx).await.map_err(db)?;
-        pool.retain(|u| membres.contains(u));
+            .bind(etab).bind(&personnes).fetch_all(&mut *tx).await.map_err(db)?;
+        personnes.retain(|u| membres.contains(u));
         // Charge déjà affectée dans la session, en minutes.
         let charges: Vec<(Uuid, i64)> = sqlx::query_as(
             "SELECT x.user_id, COALESCE(sum(extract(epoch FROM (s.fin_prevue - e.debut)) / 60), 0)::bigint
                FROM ent_exa_surveillance x JOIN ent_exa_salle s ON s.etablissement_id = x.etablissement_id AND s.id = x.salle_epreuve_id
                JOIN ent_exa_epreuve e ON e.etablissement_id = s.etablissement_id AND e.id = s.epreuve_id AND e.session_id = $2 AND e.etat = 'prevue'
               WHERE x.etablissement_id = $1 AND x.user_id = ANY($3) GROUP BY x.user_id")
-            .bind(etab).bind(session).bind(&pool).fetch_all(&mut *tx).await.map_err(db)?;
+            .bind(etab).bind(session).bind(&personnes).fetch_all(&mut *tx).await.map_err(db)?;
         let charge = |u: Uuid| charges.iter().find(|c| c.0 == u).map(|c| c.1).unwrap_or(0);
-        let mut totaux: Vec<(Uuid, i64)> = pool.iter().map(|u| (*u, charge(*u))).collect();
+        let mut totaux: Vec<(Uuid, i64)> = personnes.iter().map(|u| (*u, charge(*u))).collect();
         let salles: Vec<(Uuid, DateTime<Utc>, DateTime<Utc>, i64)> = sqlx::query_as(
             "SELECT s.id, e.debut, s.fin_prevue, (SELECT count(*) FROM ent_exa_surveillance x WHERE x.etablissement_id = s.etablissement_id AND x.salle_epreuve_id = s.id AND x.role = 'surveillant')
                FROM ent_exa_salle s JOIN ent_exa_epreuve e ON e.etablissement_id = s.etablissement_id AND e.id = s.epreuve_id
@@ -215,7 +215,7 @@ impl PgEnt {
                JOIN ent_exa_epreuve e ON e.etablissement_id = s.etablissement_id AND e.id = s.epreuve_id AND e.etat = 'prevue'
               WHERE x.etablissement_id = $1 AND x.user_id = ANY($2)
               UNION ALL SELECT i.user_id, i.du, i.au FROM ent_exa_indisponibilite i WHERE i.etablissement_id = $1 AND i.user_id = ANY($2)")
-            .bind(etab).bind(&pool).fetch_all(&mut *tx).await.map_err(db)?;
+            .bind(etab).bind(&personnes).fetch_all(&mut *tx).await.map_err(db)?;
         let mut occupes: Vec<Creneau> = occupes;
         let mut aff: Vec<Affectation> = Vec::new();
         let mut manques: Vec<Uuid> = Vec::new();

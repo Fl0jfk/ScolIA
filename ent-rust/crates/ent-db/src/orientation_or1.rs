@@ -178,12 +178,13 @@ pub enum RefArchivable {
 }
 
 impl RefArchivable {
-    fn table(self) -> &'static str {
+    /// Requête d'archivage : une instruction statique par table (aucune table dynamique).
+    fn sql(self) -> &'static str {
         match self {
-            Self::Type => "ent_ori_type_activite",
-            Self::Formation => "ent_ori_formation_cible",
-            Self::Champ => "ent_ori_fiche_avenir_champ",
-            Self::AvisValeur => "ent_ori_avis_chef_valeur",
+            Self::Type => "UPDATE ent_ori_type_activite SET archive_le = CASE WHEN $3 THEN COALESCE(archive_le, now()) ELSE NULL END WHERE etablissement_id = $1 AND id = $2",
+            Self::Formation => "UPDATE ent_ori_formation_cible SET archive_le = CASE WHEN $3 THEN COALESCE(archive_le, now()) ELSE NULL END WHERE etablissement_id = $1 AND id = $2",
+            Self::Champ => "UPDATE ent_ori_fiche_avenir_champ SET archive_le = CASE WHEN $3 THEN COALESCE(archive_le, now()) ELSE NULL END WHERE etablissement_id = $1 AND id = $2",
+            Self::AvisValeur => "UPDATE ent_ori_avis_chef_valeur SET archive_le = CASE WHEN $3 THEN COALESCE(archive_le, now()) ELSE NULL END WHERE etablissement_id = $1 AND id = $2",
         }
     }
 }
@@ -506,8 +507,7 @@ impl PgEnt {
             RefArchivable::Champ | RefArchivable::AvisValeur => self.ori_parametrage(etab, acteur, role).await?,
         }
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
-        let sql = format!("UPDATE {} SET archive_le = CASE WHEN $3 THEN COALESCE(archive_le, now()) ELSE NULL END WHERE etablissement_id = $1 AND id = $2", quoi.table());
-        let n = sqlx::query(&sql).bind(etab).bind(id).bind(archiver).execute(&mut *tx).await.map_err(db)?.rows_affected();
+        let n = sqlx::query(quoi.sql()).bind(etab).bind(id).bind(archiver).execute(&mut *tx).await.map_err(db)?.rows_affected();
         if n == 0 {
             return Err(introuvable());
         }
