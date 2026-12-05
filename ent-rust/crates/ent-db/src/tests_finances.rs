@@ -1523,3 +1523,71 @@ async fn rls_tables_finances() {
         .await;
     assert!(r.is_err(), "écriture hors établissement refusée par la RLS");
 }
+
+/// Socle 26, BA0 (BD-01) : la section « bourses » du dossier exige `bourses.gerer`, jamais le secrétariat seul.
+#[test]
+fn ba0_bd01_role_bourses_discret() {
+    assert!(PgEnt::role_can_manage_bourses("direction"));
+    assert!(!PgEnt::role_can_manage_bourses("parent"));
+    assert!(!PgEnt::role_can_manage_bourses("eleve"));
+}
+
+/// Socle 26, BA0 (BD-04) : deux foyers payeurs → aucune ligne de bourse répartie, une tâche à la comptabilité.
+#[tokio::test]
+async fn ba0_bd04_bourse_deux_foyers_payeurs() {
+    let Some((ent, c)) = labo().await else { return };
+    let etab = c.etablissement_id;
+    let _g = grille(&ent, &c).await;
+    let bt = Uuid::new_v4();
+    sqlx::query("INSERT INTO ent_bourse_type (id, etablissement_id, code, libelle) VALUES ($1, $2, 'NAT', 'Bourse nationale')")
+        .bind(bt)
+        .bind(etab)
+        .execute(ent.pool_verif())
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO ent_fin_bourse_bareme (id, etablissement_id, annee_scolaire, bourse_type_id, echelon, montant_annuel_centimes)
+         VALUES ($1, $2, $3, $4, '3', 120000)",
+    )
+    .bind(Uuid::new_v4())
+    .bind(etab)
+    .bind(ANNEE)
+    .bind(bt)
+    .execute(ent.pool_verif())
+    .await
+    .unwrap();
+    let f1 = foyer(&ent, etab, "Foyer A bourse").await;
+    let f2 = foyer(&ent, etab, "Foyer B bourse").await;
+    let el = eleve(&ent, etab, "DeuxFoyers", d(2016, 1, 1), "demi_pension").await;
+    payeur_personne(&ent, etab, el, "ParentA", f1, 50).await;
+    payeur_personne(&ent, etab, el, "ParentB", f2, 50).await;
+    sqlx::query(
+        "INSERT INTO ent_eleve_bourse (id, etablissement_id, eleve_id, bourse_type_id, echelon, avec_procuration, status, date_debut)
+         VALUES ($1, $2, $3, $4, '3', true, 'acceptee', '2030-09-01')",
+    )
+    .bind(Uuid::new_v4())
+    .bind(etab)
+    .bind(el)
+    .bind(bt)
+    .execute(ent.pool_verif())
+    .await
+    .unwrap();
+    let mut tx = ent.pool_verif().begin().await.unwrap();
+    crate::finances::facturer_annee_eleve(&mut tx, etab, ANNEE, el, None, None, Default::default())
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+    for f in [f1, f2] {
+        let l = lignes_foyer(&ent, etab, f).await;
+        assert!(!l.iter().any(|x| x.0.contains(":bourse:")), "aucune bourse répartie entre deux foyers");
+    }
+    let n: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM ent_fin_tache WHERE etablissement_id = $1 AND eleve_id = $2 AND nature = 'part_non_couverte' AND categorie = 'bourse'",
+    )
+    .bind(etab)
+    .bind(el)
+    .fetch_one(ent.pool_verif())
+    .await
+    .unwrap();
+    assert_eq!(n, 1, "une tâche « bénéficiaire à désigner » ouverte");
+}
