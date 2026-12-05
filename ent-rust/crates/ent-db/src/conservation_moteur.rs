@@ -205,7 +205,7 @@ async fn journaliser_gel(
 
 /// Pose un gel (idempotent : le même gel ouvert n'est pas posé deux fois). Renvoie `(gel, cree)`.
 #[allow(clippy::too_many_arguments)]
-async fn poser_gel(
+pub(crate) async fn poser_gel(
     c: &mut PgConnection,
     etab: Uuid,
     objet_type: &str,
@@ -258,7 +258,7 @@ async fn poser_gel(
     Ok((gel_de(&r)?, true))
 }
 
-async fn lever_gel_ligne(
+pub(crate) async fn lever_gel_ligne(
     c: &mut PgConnection,
     etab: Uuid,
     gel_id: Uuid,

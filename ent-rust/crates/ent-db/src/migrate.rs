@@ -907,6 +907,9 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // seul), gardes de validation et de visa posées en base. En fin de tableau (règle 38) ; `search_path` posé sur
     // chaque fonction. `MIGRATION_TAG` inchangé.
     m!("2550_rgpd_g7_lots"),
+    // Socle 27, lot G10 (2553, partie établissement) : réquisitions d'autorité et fin de contrat (gardes en base). En fin de
+    // tableau (règle 38) ; `search_path` posé. `MIGRATION_TAG` inchangé.
+    m!("2553_rgpd_g10_requisitions_fin_contrat"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
