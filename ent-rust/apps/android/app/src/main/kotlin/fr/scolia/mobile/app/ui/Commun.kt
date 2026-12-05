@@ -42,16 +42,10 @@ import fr.scolia.mobile.core.Lecture
 import java.text.DateFormat
 import java.util.Date
 
-private val Bleu = Color(0xFF1D4E89)
-
 /** Thème Material 3 ; tailles de texte du système respectées (pas de taille figée). */
 @Composable
 fun ThemeScolIA(contenu: @Composable () -> Unit) {
-    val couleurs = if (isSystemInDarkTheme()) {
-        darkColorScheme(primary = Color(0xFF9CC2FF))
-    } else {
-        lightColorScheme(primary = Bleu)
-    }
+    val couleurs = if (isSystemInDarkTheme()) Academie.sombre else Academie.clair
     MaterialTheme(colorScheme = couleurs) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { contenu() }
     }
