@@ -140,7 +140,11 @@ pub fn routeur_web(options: LeptosOptions) -> Router {
         .layer(middleware::from_fn(csp_middleware))
         // Pages /web : jamais de cache (données de session, pages rendues côté serveur).
         .layer(middleware::from_fn_with_state(
-            vec![format!("{pkg_url}/"), "/polices/".to_string(), "/marque/".to_string()],
+            vec![
+                format!("{pkg_url}/"),
+                "/polices/".to_string(),
+                "/marque/".to_string(),
+            ],
             sans_cache_hors_pkg,
         ))
         .layer(SetResponseHeaderLayer::overriding(
