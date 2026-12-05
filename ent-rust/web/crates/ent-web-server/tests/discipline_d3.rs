@@ -77,3 +77,11 @@ async fn pages_remises_et_saisines_dans_la_coquille() {
         );
     }
 }
+
+#[tokio::test]
+async fn page_famille_dans_la_coquille() {
+    let base = demarrer().await;
+    let page = html(&base, "/web/discipline/famille").await;
+    assert!(page.contains("Procédure disciplinaire"));
+    assert!(page.contains("Navigation principale"));
+}

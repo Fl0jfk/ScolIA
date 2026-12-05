@@ -367,3 +367,57 @@ pub struct ReponseSaisineBody {
     pub saisir: Option<Uuid>,
     pub motivation: Option<String>,
 }
+
+// ─── Vue de la famille et de l'élève ───
+
+/// Pièce adressée à la famille ou à l'élève, avec « vos droits » (écrits par le serveur).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PieceFamilleDto {
+    pub exemplaire_id: Uuid,
+    pub nature: String,
+    pub titre: String,
+    pub contenu: String,
+    pub vos_droits: String,
+    pub emise_le: DateTime<Utc>,
+    pub mode: String,
+    pub etat: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SanctionFamilleDto {
+    pub categorie: String,
+    pub libelle: String,
+    pub duree_jours: Option<i16>,
+    pub debut: Option<NaiveDate>,
+    pub fin: Option<NaiveDate>,
+    pub sursis: String,
+    pub decision_le: NaiveDate,
+    pub recours_jusqu_au: Option<NaiveDate>,
+    pub efface_prevu_le: Option<NaiveDate>,
+}
+
+/// `GET /eleves/{id}/discipline/procedures-famille` : la procédure vue par l'élève et ses représentants.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProcedureFamilleDto {
+    pub id: Uuid,
+    pub numero: String,
+    pub etat: String,
+    pub qualite: String,
+    pub faits_reproches: Option<String>,
+    pub notification_effective_le: Option<DateTime<Utc>>,
+    pub fin_delai_defense: Option<NaiveDate>,
+    pub decision_possible_le: Option<NaiveDate>,
+    pub peut_deposer: bool,
+    #[serde(default)]
+    pub pieces: Vec<PieceFamilleDto>,
+    #[serde(default)]
+    pub mes_observations: Vec<DefenseDto>,
+    pub sanction: Option<SanctionFamilleDto>,
+}
+
+/// `POST /discipline/procedures/{id}/observations` : observations écrites ou demande de rendez-vous.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ObservationsBody {
+    pub nature: String,
+    pub texte: String,
+}

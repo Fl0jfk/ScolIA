@@ -49,6 +49,7 @@ pub const PLANNING_RETENUES: &str = "/web/discipline/retenues";
 /// Discipline (D3) : procédures.
 pub const PROCEDURES_DISCIPLINE: &str = "/web/discipline/procedures";
 pub const REMISES_DISCIPLINE: &str = "/web/discipline/remises";
+pub const PROCEDURE_FAMILLE: &str = "/web/discipline/famille";
 /// Infirmerie (S2-11) : tableau du jour ; fiche d'un élève : `/web/infirmerie/eleves/{id}`.
 pub const INFIRMERIE: &str = "/web/infirmerie";
 /// Accompagnement (S2-11) : PAP, PPS, aménagements ; élève : `/web/accompagnement/eleves/{id}`.
@@ -364,6 +365,7 @@ pub fn entrees_avec_moteur(droits: Droits, moteur: &DroitsMoteur) -> Vec<EntreeN
     }
     if droits.portail_famille || droits.mes_absences {
         v.push(entree("Absences", ABSENCES, NomIcone::Personne));
+        v.push(entree("Discipline", PROCEDURE_FAMILLE, NomIcone::Ecole));
     }
     if moteur.peut_gerer_edt() {
         v.push(entree("Remplacements", REMPLACEMENTS, NomIcone::Personne));

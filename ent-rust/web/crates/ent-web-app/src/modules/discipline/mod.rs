@@ -12,6 +12,7 @@
 //! d'écriture suivent le moteur de droits. Le texte interne ne part jamais aux familles : le texte famille est un
 //! autre champ, rédigé et validé.
 
+pub mod famille;
 pub mod fiche;
 pub mod modele;
 pub mod modele_d2;
@@ -46,6 +47,7 @@ use modele::{
     PRECISIONS, ROLES,
 };
 
+pub use famille::PageProcedureFamille;
 pub use fiche::PageIncident;
 pub use procedures::{PageProcedure, PageProcedures};
 pub use punitions::{PageASuivre, PageDonnerPunition, PageMesPunitions};

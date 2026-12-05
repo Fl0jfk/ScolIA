@@ -7,7 +7,7 @@
 use chrono::NaiveDate;
 use ent_types::discipline_d3::{
     DecisionBody, DefenseBody, EmettrePieceBody, EngagerProcedureBody, LeverMesureBody, MesureBody,
-    RemiseBody, ReponseSaisineBody, TerminerBody,
+    ObservationsBody, RemiseBody, ReponseSaisineBody, TerminerBody,
 };
 use uuid::Uuid;
 
@@ -465,6 +465,42 @@ pub fn corps_reponse_saisine(
     })
 }
 
+// ─── Vue de la famille et de l'élève ───
+
+/// Ce que la famille peut déposer : des observations écrites ou une demande de rendez-vous.
+pub const DEPOTS_FAMILLE: &[(&str, &str)] = &[
+    ("ecrite", "Mes observations écrites"),
+    ("rendez_vous_demande", "Je demande à être reçu(e)"),
+];
+
+pub fn corps_observations(nature: &str, texte: &str) -> Result<ObservationsBody, &'static str> {
+    if nature.is_empty() {
+        return Err("Choisissez ce que vous déposez.");
+    }
+    let t = texte.trim();
+    if t.is_empty() {
+        return Err("Écrivez votre message.");
+    }
+    Ok(ObservationsBody {
+        nature: nature.to_string(),
+        texte: t.to_string(),
+    })
+}
+
+/// Lecture de la procédure par la famille, en mots simples (sans jargon de dossier).
+pub fn libelle_etat_famille(code: &str) -> String {
+    match code {
+        "engagee" | "information_emise" => "En cours : vous pouvez présenter votre défense",
+        "conseil_saisi" => "Le conseil de discipline est saisi",
+        "decidee" | "notifiee" => "Décision prise",
+        "classee" => "Classée : aucune sanction",
+        "abandonnee" => "Abandonnée",
+        "suspendue" => "Suspendue",
+        autre => return autre.to_string(),
+    }
+    .to_string()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -569,5 +605,16 @@ mod tests {
             libelle_nature_piece("levee_mesure"),
             "Levée de la mesure conservatoire"
         );
+    }
+
+    #[test]
+    fn depot_famille() {
+        assert!(corps_observations("", "x").is_err());
+        assert!(corps_observations("ecrite", "  ").is_err());
+        assert_eq!(
+            corps_observations("ecrite", " bonjour ").unwrap().texte,
+            "bonjour"
+        );
+        assert!(libelle_etat_famille("classee").contains("aucune sanction"));
     }
 }

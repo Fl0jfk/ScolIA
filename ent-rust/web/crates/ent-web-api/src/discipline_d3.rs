@@ -205,3 +205,45 @@ impl ApiClient {
         .await
     }
 }
+
+impl ApiClient {
+    /// `GET /eleves/{id}/discipline/procedures-famille`.
+    pub async fn discipline_procedures_famille(
+        &self,
+        eleve: Uuid,
+    ) -> Result<Vec<ProcedureFamilleDto>, ApiError> {
+        self.appel(
+            Methode::Get,
+            &format!("/eleves/{eleve}/discipline/procedures-famille"),
+            None,
+        )
+        .await
+    }
+
+    /// `POST /discipline/procedures/{id}/famille/ouvrir` : ouvrir les pièces (confirmation par clé d'accès).
+    pub async fn discipline_ouvrir_pieces(
+        &self,
+        id: Uuid,
+    ) -> Result<ProcedureFamilleDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/discipline/procedures/{id}/famille/ouvrir"),
+            None,
+        )
+        .await
+    }
+
+    /// `POST /discipline/procedures/{id}/observations`.
+    pub async fn discipline_deposer_observations(
+        &self,
+        id: Uuid,
+        b: &ObservationsBody,
+    ) -> Result<DefenseDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/discipline/procedures/{id}/observations"),
+            corps(b)?,
+        )
+        .await
+    }
+}
