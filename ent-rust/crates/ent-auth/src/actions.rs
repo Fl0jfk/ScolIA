@@ -798,6 +798,14 @@ pub enum Action {
     /// Socle 22, lot C1 (CMP-111, CMP-112) : régler, par niveau et pour l'année, le mode (notes, positionnements), l'échelle et la
     /// méthode de synthèse ; figés au premier arrêt des notes (R-C4). Direction.
     CompetencesParametrer,
+    /// Socle 45 (CDI), lot BIB0 : consulter le catalogue, les notices et les exemplaires (aucune donnée d'emprunteur).
+    CdiLire,
+    /// Socle 45, lot BIB0 (CDI-100 à CDI-103) : activer le module, régler le mode, déclarer les localisations.
+    CdiParametrer,
+    /// Socle 45, lot BIB1 (CDI-114 à CDI-125) : créer, modifier, fusionner et retirer des notices ; autorités, sujets, séries.
+    CdiCataloguer,
+    /// Socle 45, lot BIB1 (CDI-131 à CDI-135) : créer des exemplaires, changer localisation, état et statut.
+    CdiExemplaires,
 }
 
 /// Sur quoi une action s'applique.
@@ -822,7 +830,7 @@ pub enum Portee {
 }
 
 impl Action {
-    pub const TOUTES: [Action; 329] = [
+    pub const TOUTES: [Action; 333] = [
         Action::NotesLire,
         Action::NotesSaisir,
         Action::CompetencesEvaluer,
@@ -899,6 +907,10 @@ impl Action {
         Action::CompetencesReferentielsGerer,
         Action::CompetencesLire,
         Action::CompetencesParametrer,
+        Action::CdiLire,
+        Action::CdiParametrer,
+        Action::CdiCataloguer,
+        Action::CdiExemplaires,
         // Transverse « individu » (2026-11-27) : hors des 53 historiques et hors de la fin du tableau (positions testées).
         Action::PersonnesIndividuRelier,
         Action::PersonnesIndividuLever,
@@ -1197,6 +1209,10 @@ impl Action {
             Self::CompetencesReferentielsGerer => "competences.referentiels_gerer",
             Self::CompetencesLire => "competences.lire",
             Self::CompetencesParametrer => "competences.parametrer",
+            Self::CdiLire => "cdi.lire",
+            Self::CdiParametrer => "cdi.parametrer",
+            Self::CdiCataloguer => "cdi.cataloguer",
+            Self::CdiExemplaires => "cdi.exemplaires",
             Self::AbsencesLire => "absences.lire",
             Self::AbsencesJustifier => "absences.justifier",
             Self::DossierLire => "dossier.lire",
@@ -1532,6 +1548,10 @@ impl Action {
             Self::CompetencesReferentielsGerer => "Gérer les référentiels de compétences de l'établissement",
             Self::CompetencesLire => "Consulter le référentiel national et les référentiels de compétences de l'établissement",
             Self::CompetencesParametrer => "Régler le mode, l'échelle et la méthode de synthèse des compétences pour l'année",
+            Self::CdiLire => "Consulter le catalogue et les exemplaires du CDI",
+            Self::CdiParametrer => "Paramétrer le CDI (activation, mode, localisations)",
+            Self::CdiCataloguer => "Cataloguer : notices, auteurs, sujets et séries du CDI",
+            Self::CdiExemplaires => "Gérer les exemplaires du CDI (création, localisation, état, statut)",
             Self::AbsencesLire => "Lire les absences et la vie scolaire",
             Self::AbsencesJustifier => "Traiter les justificatifs d'absence",
             Self::DossierLire => "Consulter le dossier de l'élève",
@@ -2011,6 +2031,10 @@ impl Action {
             | Self::CompetencesReferentielsGerer
             | Self::CompetencesLire
             | Self::CompetencesParametrer
+            | Self::CdiLire
+            | Self::CdiParametrer
+            | Self::CdiCataloguer
+            | Self::CdiExemplaires
             | Self::SanteModuleLire
             | Self::SanteModuleGerer
             | Self::SanteModuleAttester
@@ -2349,6 +2373,7 @@ pub fn modele_par_defaut(role: Role) -> Vec<(Action, Portee)> {
     socle_07_documents(role, &mut d);
     socle_18_formulaires(role, &mut d);
     socle_22_competences(role, &mut d);
+    socle_45_cdi(role, &mut d);
     socle_27_rgpd(role, &mut d);
     socle_34_sante_s1(role, &mut d);
     socle_34_sante_s2a(role, &mut d);
@@ -3444,6 +3469,21 @@ fn socle_22_competences(role: Role, d: &mut Vec<(Action, Portee)>) {
     // Consulter les référentiels : le personnel qui lit les notes (professeurs, vie scolaire, secrétariat, direction).
     if role.can_read_notes_staff() {
         d.push((Action::CompetencesLire, Portee::Etablissement));
+    }
+}
+
+/// Socle 45 (CDI), lots BIB0–BIB1 (`45_CDI.md` §21.1). Le catalogue se consulte par tout le personnel ; le paramétrage et
+/// le catalogage sont à la direction et à l'administration. Le **modèle de rôle « Documentaliste »** (D-017) reçoit
+/// `cdi.cataloguer`, `cdi.exemplaires` et `cdi.parametrer` par attribution dans l'établissement : la fonction
+/// `documentaliste` du socle 6 est un enseignant, elle n'a donc aucun droit de catalogage par défaut.
+fn socle_45_cdi(role: Role, d: &mut Vec<(Action, Portee)>) {
+    if matches!(role, Role::Admin | Role::Direction) {
+        for a in [Action::CdiParametrer, Action::CdiCataloguer, Action::CdiExemplaires] {
+            d.push((a, Portee::Etablissement));
+        }
+    }
+    if matches!(role, Role::Admin | Role::Direction | Role::Administratif | Role::Cpe | Role::Prof | Role::Accueil | Role::Personnel) {
+        d.push((Action::CdiLire, Portee::Etablissement));
     }
 }
 
