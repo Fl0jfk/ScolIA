@@ -55,6 +55,7 @@ mod inscriptions;
 mod internat;
 mod internat_securite;
 mod internat_sorties;
+mod internat_vie;
 mod journee_vs;
 mod personnels_annuaire;
 mod personnels_depart;
