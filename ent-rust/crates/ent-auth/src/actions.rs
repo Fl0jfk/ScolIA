@@ -789,6 +789,11 @@ pub enum Action {
     /// Socle 34, lot S2a (SAN-128) : voir « qui est à l'infirmerie maintenant », sans motif ni soin, mouvements
     /// confidentiels exclus (R-S50). Vie scolaire, direction.
     SanteMouvementsLire,
+    // ── Socle 6, lot P15a : planning de service (`06_PERSONNELS.md` §14.3) ──
+    /// Postes et planning de service des personnels non enseignants, validation des échanges (PRS-133, 134).
+    PlanningGerer,
+    /// Voir qui est de service maintenant (PRS-135).
+    PlanningLire,
     /// Socle 22, lot C0 (CD4) : créer et modifier les référentiels de compétences de l'établissement (items du socle
     /// commun, libellés). Un libellé modifié change la lecture de tout l'historique : réservé à la direction.
     CompetencesReferentielsGerer,
@@ -822,7 +827,7 @@ pub enum Portee {
 }
 
 impl Action {
-    pub const TOUTES: [Action; 329] = [
+    pub const TOUTES: [Action; 331] = [
         Action::NotesLire,
         Action::NotesSaisir,
         Action::CompetencesEvaluer,
@@ -1187,6 +1192,9 @@ impl Action {
         Action::SanteRegistreLire,
         Action::SantePremiersSecours,
         Action::SanteMouvementsLire,
+        // Socle 6, lot P15a (en fin de catalogue).
+        Action::PlanningGerer,
+        Action::PlanningLire,
     ];
 
     pub fn code(self) -> &'static str {
@@ -1511,6 +1519,8 @@ impl Action {
             Self::SanteRegistreLire => "sante.registre.lire",
             Self::SantePremiersSecours => "sante.premiers_secours",
             Self::SanteMouvementsLire => "sante.mouvements.lire",
+            Self::PlanningGerer => "planning.gerer",
+            Self::PlanningLire => "planning.lire",
             Self::EquipesGerer => "equipes.gerer",
             Self::SignatureHabiliter => "signature.habiliter",
             Self::StructureGerer => "structure.gerer",
@@ -1848,6 +1858,8 @@ impl Action {
             Self::SanteRegistreLire => "Consulter et exporter le registre des mouvements et urgences (chaque lecture est tracée)",
             Self::SantePremiersSecours => "Saisir un mouvement de premiers secours quand l'infirmerie est fermée (codes, sans texte libre)",
             Self::SanteMouvementsLire => "Voir qui est à l'infirmerie maintenant, sans motif ni soin",
+            Self::PlanningGerer => "Gérer les postes et le planning de service des personnels, valider les échanges",
+            Self::PlanningLire => "Voir qui est de service maintenant",
             Self::EquipesGerer => "Constituer, modifier et clore les équipes (conseil pédagogique, cellule de veille, équipe éducative) — sans droit sur les élèves",
             Self::SignatureHabiliter => "Habiliter à signer au nom de l'établissement et organiser l'intérim de direction",
             Self::StructureGerer => "Gérer les groupes et leurs classes d'origine (créer, générer, modifier, fermer)",
@@ -1896,6 +1908,7 @@ impl Action {
             Self::ResponsablesProtegeLire => &[Self::ResponsablesProtegeGerer],
             // Socle 6 (§14.2) : inclusions explicites, aucune autre.
             Self::PersonnelsLire => &[Self::PersonnelsGerer],
+            Self::PlanningLire => &[Self::PlanningGerer],
             Self::PersonnelsServicesLire => &[Self::ServicesGerer],
             // Socle 5, S6 (§13.2) : `referentiel.gerer` reste un raccourci qui les couvre toutes ; composer son
             // groupe et créer une activité sont aussi couverts par les droits de gestion correspondants.
@@ -2143,6 +2156,8 @@ impl Action {
             | Self::MessagerieBoiteTraiter
             | Self::MessagerieMessageTelSaisir
             | Self::MessagerieLotEnvoyer
+            | Self::PlanningGerer
+            | Self::PlanningLire
             | Self::AccesRevue => &[Portee::Etablissement],
             // Socle 5, S6 : affecter peut être délégué à des classes ou groupes désignés (un adjoint « niveau 6e ») ;
             // composer son groupe : établissement, mes groupes, désignés.
@@ -2346,6 +2361,7 @@ pub fn modele_par_defaut(role: Role) -> Vec<(Action, Portee)> {
     socle_n1_demandes(role, &mut d);
     socle_20_cahier(role, &mut d);
     socle_06_personnels(role, &mut d);
+    socle_06_planning(role, &mut d);
     socle_07_documents(role, &mut d);
     socle_18_formulaires(role, &mut d);
     socle_22_competences(role, &mut d);
@@ -3104,6 +3120,17 @@ fn socle_12_assiduite(role: Role, d: &mut Vec<(Action, Portee)>) {
 /// ne s'y croisent pas (règle 21). La direction gère le module et compose le cercle, sans aucun droit sur le contenu
 /// (R-S1) ; l'infirmerie lit le niveau et le journal des accès (titulaire du cercle, contrôlé par le service) ; la vie
 /// scolaire ouvre la fiche minimale en urgence. **Personne** n'atteste l'avis du DPO par défaut.
+/// Socle 6, lot P15a : gestion du planning = Admin, Direction ; lecture = Direction, vie scolaire (CPE), accueil.
+fn socle_06_planning(role: Role, d: &mut Vec<(Action, Portee)>) {
+    use Action::*;
+    if matches!(role, Role::Admin | Role::Direction) {
+        d.push((PlanningGerer, Portee::Etablissement));
+    }
+    if matches!(role, Role::Admin | Role::Direction | Role::Cpe | Role::Accueil) {
+        d.push((PlanningLire, Portee::Etablissement));
+    }
+}
+
 fn socle_34_sante_s1(role: Role, d: &mut Vec<(Action, Portee)>) {
     use Action::*;
     let etab = |a: Action| (a, Portee::Etablissement);
@@ -4782,7 +4809,7 @@ mod f1_droits_fins {
         // `cahier.exporter`) sont ajoutés après eux.
         // Socle 34, lot S1 : six droits ; avant eux, les droits du socle 13 (D0 puis D1 à D10).
         // Socle 34, lot S2a : cinq droits en fin de catalogue, après ceux de S1.
-        let n = Action::TOUTES.len() - 5;
+        let n = Action::TOUTES.len() - 7;
         assert_eq!(Action::TOUTES[n], Action::SanteEnvoyer);
         assert_eq!(Action::TOUTES[n + 4], Action::SanteMouvementsLire);
         let n = n - 6;
