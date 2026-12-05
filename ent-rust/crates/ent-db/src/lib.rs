@@ -117,6 +117,7 @@ pub mod sante_s2b;
 pub mod sante_s2c;
 pub mod sante_s3;
 pub mod sante_s7;
+pub mod sante_s7_pays;
 pub mod inclusion_in1;
 pub mod inclusion_in2;
 pub mod inclusion_in2b;
