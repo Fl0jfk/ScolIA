@@ -791,5 +791,32 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 **2441** `competences_c1_national` (référentiel national en lecture seule : versions, 8 composantes, échelles et niveaux, types d'attestation ; semis idempotent), **2442** `competences_c1_parametres` (paramètres de l'année par niveau, journal ; clé composée `ent_niveau (etablissement_id, id)` ajoutée), **2443** `competences_c1_referentiels` (référentiels, versions, éléments, niveaux concernés, journal ; gardes de version publiée). Fin de tableau (règle 38), numéros sous 6429 : `MIGRATION_TAG` inchangé. 7 tables d'établissement avec RLS (+7 au compteur du test RLS).
 
 **2444** `competences_c2_positionnements` (socle 22, lot C2a : positionnements d'observation, historique des valeurs remplacées par déclencheur, suppression refusée, RLS). Fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé. 2 tables d'établissement avec RLS (+2 au compteur du test RLS).
+**731** `sortie_programmation` : projets de programmation annuelle des sorties et voyages (état, décision, délibération, lien vers la sortie réalisée) et leur historique en ajout seul, RLS sur les deux. Fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé.
+
+**732** `sortie_appel` : appel de départ et constat du retour d une sortie (nombres et auteur, ajout seul), RLS. Fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé.
+
+**735** `sortie_remise` : remise tracée d'un participant au retour (personne qui reprend l'élève, via `ent_internat_remise`), ajout seul, RLS ; remplace la garde de l'état `remis` posée par 2827. Fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé.
+**733** `sortie_deliberation` : délibération du conseil d administration d une sortie (sens, date, référence, transmission, exécutoire = transmission + 15 jours), ajout seul, RLS. Fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé.
+
+**734** `sortie_ariane` : déclaration Ariane d une sortie à l étranger (date, référence, retrait motivé), ajout seul, RLS. Fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé.
+
+**736** `sortie_terrain` : événements de terrain d'une sortie (point de situation, retard, incidents ; ajout seul) et réunion des parents, RLS sur les deux. Fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé.
+
+**737** `sortie_bilan` : bilan d'une sortie (pédagogique, incidents, coût réel) et décision de traitement du solde (ajout seul), RLS sur les deux. Fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé.
+
+**738** `sortie_inscription` : ouverture de l'inscription aux familles, candidatures et tirages au sort conservés (graine et ordre, ajout seul), RLS sur les trois. Fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé.
+
+**739** `sortie_conservation` : règles de conservation par établissement (durées raccourcies, jamais au-delà du plafond du code) et trace des purges (ajout seul), RLS sur les deux. Fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé.
+
+**740** `sortie_ia_appel` : journal des appels IA du module voyages (capacité, taille, issue ; ajout seul, sans contenu), RLS. Fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé.
+
+### Socle 42, lot V4b (2026-12-05)
+**741** `sante_s7b_sorties_suite` (volet santé d'une sortie, suite : `ent_san_sortie_pai_decision`, décision de participation quand un PAI conditionne la sortie, ajout seul, sans cause ; `ent_san_sortie_secours`, premiers secours saisis par l'encadrant pendant la sortie, mesures par codes, ajout seul ; RLS). Numéro sous 6434, vérifié libre sur toutes les branches distantes le 2026-12-05 (731 à 740 sont pris par les lots V10a à V12a en PR). Ajoutée **à la fin** du tableau de `migrate.rs` (règle 38) ; `MIGRATION_TAG` **inchangé**.
+
+### Socle 42, lot V6a (2026-12-05)
+**742** `sortie_appel_etape` : appels d'étape saisis hors ligne puis synchronisés (`ent_sortie_appel_etape` : clé d'appareil unique, heure de l'appareil et heure de synchronisation ; `ent_sortie_appel_etape_ligne` : présence par participant), ajout seul, RLS. Numéro sous 6434, vérifié libre sur toutes les branches distantes le 2026-12-05. Fin de tableau (règle 38), `MIGRATION_TAG` inchangé. 2 tables d'établissement avec RLS (+2 au compteur du test RLS).
+
+### Socle 44, lot M1 (2026-12-05)
+**743** `materiel_m1` : inventaire, prêts et retours, demandes d'intervention (`ent_materiel_bien`, `ent_materiel_pret`, `ent_materiel_journal` et `ent_materiel_intervention_suivi` en ajout seul, `ent_materiel_intervention`) ; RLS posée ; additive.
 
 **2446** `competences_c3_syntheses` (socle 22, lot C3a : synthèses de période et historique des valeurs remplacées, suppression refusée, RLS). Fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé. 2 tables d'établissement avec RLS (+2 au compteur du test RLS).

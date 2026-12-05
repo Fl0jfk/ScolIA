@@ -883,6 +883,35 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // Socle 22, lot C2, première partie (2444 : positionnements historisés, source « observation » ; **fin de tableau**, règle 38).
     // Ses fonctions portent leur `search_path`. Numéro sous 6429 : `MIGRATION_TAG` inchangé.
     m!("2444_competences_c2_positionnements"),
+    // Socle 42 voyages, lot V10a (731, programmation annuelle des sorties et voyages : projets soumis à validation, historique ajout seul ;
+    // **fin de tableau**, règle 38). Numéro sous 6429 : `MIGRATION_TAG` inchangé.
+    m!("731_sortie_programmation"),
+    // Socle 42 voyages, lot V3a (732, appel de départ et constat du retour, ajout seul ; **fin de tableau**, règle 38). Sous 6429 : `MIGRATION_TAG` inchangé.
+    m!("732_sortie_appel"),
+    // Socle 42 voyages, lot V3a suite (735, remise tracée au retour, garde de l'état remplacée ; **fin de tableau**, règle 38). `MIGRATION_TAG` inchangé.
+    m!("735_sortie_remise"),
+    // Socle 42 voyages, lot V8a (733, délibération du CA et délai exécutoire, ajout seul ; **fin de tableau**, règle 38). Sous 6429 : `MIGRATION_TAG` inchangé.
+    m!("733_sortie_deliberation"),
+    // Socle 42 voyages, lot V9a (734, déclaration Ariane d'un voyage à l'étranger, ajout seul ; **fin de tableau**, règle 38). Sous 6429 : `MIGRATION_TAG` inchangé.
+    m!("734_sortie_ariane"),
+    // Socle 42 voyages, lot V5a (736, événements de terrain en ajout seul et réunion des parents ; **fin de tableau**, règle 38). `MIGRATION_TAG` inchangé.
+    m!("736_sortie_terrain"),
+    // Socle 42 voyages, lot V11a (737, bilan et décision de solde, clôture ; **fin de tableau**, règle 38). `MIGRATION_TAG` inchangé.
+    m!("737_sortie_bilan"),
+    // Socle 42 voyages, lot V14a (738, inscription des familles : candidatures, tirage au sort conservé ; **fin de tableau**, règle 38). `MIGRATION_TAG` inchangé.
+    m!("738_sortie_inscription"),
+    // Socle 42 voyages, lot V15a (739, règles de conservation et trace des purges ; **fin de tableau**, règle 38). `MIGRATION_TAG` inchangé.
+    m!("739_sortie_conservation"),
+    // Socle 42 voyages, lot V12a (740, journal des appels IA ; **fin de tableau**, règle 38). `MIGRATION_TAG` inchangé.
+    m!("740_sortie_ia_appel"),
+    // Socle 42 voyages, lot V4b (741, volet santé d'une sortie, suite : décision de participation quand un PAI conditionne la
+    // sortie, premiers secours saisis pendant la sortie ; **fin de tableau**, règle 38). Numéro sous 6434 : `MIGRATION_TAG` inchangé.
+    m!("741_sante_s7b_sorties_suite"),
+    // Socle 42 voyages, lot V6a (742, appels d'étape saisis hors ligne puis synchronisés, ajout seul ; **fin de tableau**,
+    // règle 38). Numéro sous 6434 : `MIGRATION_TAG` inchangé.
+    m!("742_sortie_appel_etape"),
+    // Socle 44 (matériel), lot M1 (743 : inventaire, prêts, demandes d'intervention ; **fin de tableau**, règle 38). `MIGRATION_TAG` inchangé.
+    m!("743_materiel_m1"),
     // Socle 22, lot C3a (2446 : synthèses de période et leur historique ; **fin de tableau**, règle 38 ; 2445 réservé à la suite de C2).
     m!("2446_competences_c3_syntheses"),
     // Socle 40 (restauration), lot R1 (plage 2800–2819) : services (horaires, jours d'ouverture), points de service,

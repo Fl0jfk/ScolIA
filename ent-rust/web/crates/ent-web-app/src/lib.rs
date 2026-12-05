@@ -151,8 +151,11 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("mon-agenda") view=modules::agenda::PageMonAgenda/>
                     <Route path=path!("salles") view=modules::agenda::salles::PageSalles/>
                     <Route path=path!("voyages") view=modules::voyages::PageVoyages/>
+                    <Route path=path!("materiel") view=modules::materiel::PageMateriel/>
                     <Route path=path!("voyages/nouveau") view=modules::voyages::PageNouveauVoyage/>
                     <Route path=path!("voyages/serie") view=modules::voyages::PageNouvelleSerie/>
+                    <Route path=path!("voyages/programmation") view=modules::voyages::PageProgrammation/>
+                    <Route path=path!("voyages/conservation") view=modules::voyages::PageConservation/>
                     <Route path=path!("voyages/:id") view=modules::voyages::PageVoyage/>
                     <Route path=path!("comptabilite") view=modules::finances::PageComptabilite/>
                     <Route path=path!("mes-factures") view=modules::finances::PageFinancesFamille/>
