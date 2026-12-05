@@ -11,7 +11,7 @@
 | API | `GET/PUT /ecoles/classes/{classe}/cahier-journal/{jour}`, `POST /ecoles/cahier-journal/{id}/viser`, `…/rouvrir`. |
 
 ## Choix par défaut, à relire
-1. **Droits** : écrire = `cahier.ecrire`, lire = `cahier.lire`, viser et rouvrir = `cahier.viser`. La portée « ma classe » arrive avec E50-5 : en attendant, un professeur peut écrire sur la page de n'importe quelle classe d'une école.
+1. **Droits** : écrire = `cahier.ecrire`, lire = `cahier.lire`, viser et rouvrir = `cahier.viser`. `cahier.ecrire` et `cahier.viser` sont aujourd'hui détenus à l'échelle de l'établissement par la direction et l'administrateur seulement : le professeur des écoles n'écrit pas encore son cahier journal tant que la portée « ma classe » (E50-5) n'est pas posée. Limite connue, à lever en E50-5.
 2. Réouverture non journalisée à ce lot (le visa porte l'auteur et l'instant ; un journal de réouverture viendra si l'inspection l'exige).
 3. Reprise de la semaine précédente et vue de l'inspection : lots suivants.
 

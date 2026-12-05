@@ -751,6 +751,11 @@ pub fn router() -> Router<AppState> {
         .route("/ecoles/classes/{classe}/cahier-journal/{jour}", get(lire_cahier_journal_e2).put(ecrire_cahier_journal_e2))
         .route("/ecoles/cahier-journal/{id}/viser", post(viser_cahier_journal_e2))
         .route("/ecoles/cahier-journal/{id}/rouvrir", post(rouvrir_cahier_journal_e2))
+        .route("/ecoles/livret/{annee}/{eleve}/{periode}", get(lire_livret_e3))
+        .route("/ecoles/livret/{annee}/{eleve}/{periode}/positions", put(positionner_livret_e3))
+        .route("/ecoles/livret/{annee}/{eleve}/{periode}/appreciation", put(apprecier_livret_e3))
+        .route("/ecoles/livret/{annee}/{eleve}/{periode}/viser", post(viser_livret_e3))
+        .route("/ecoles/livret/{annee}/{eleve}/{periode}/rouvrir", post(rouvrir_livret_e3))
         .route("/ecoles/appels", post(ouvrir_appel_ecole_e1))
         .route("/ecoles/appels/{id}", get(lire_appel_ecole_e1))
         .route("/ecoles/appels/{id}/lignes", post(saisir_appel_ecole_e1))
@@ -13531,4 +13536,78 @@ async fn rouvrir_cahier_journal_e2(
     Path(id): Path<Uuid>,
 ) -> Result<Json<ent_db::PageCahierJournal>, (StatusCode, String)> {
     Ok(Json(state.ent.ecole_cahier_journal_rouvrir_for_actor(session.etablissement_id, &session.role, id).await.map_err(map_db)?))
+}
+
+// ── Socle 50, lot E50-3 : livret scolaire du premier degré ───────────────────────────────────────────────────
+
+async fn lire_livret_e3(
+    State(state): State<AppState>,
+    session: EntSession,
+    Path((annee, eleve, periode)): Path<(Uuid, Uuid, String)>,
+) -> Result<Json<ent_db::LivretPeriode>, (StatusCode, String)> {
+    Ok(Json(state.ent.ecole_livret_lire(session.etablissement_id, &session.role, annee, eleve, &periode).await.map_err(map_db)?))
+}
+
+#[derive(Debug, Deserialize)]
+struct PositionsLivretBody {
+    positions: Vec<ent_db::PositionLivret>,
+}
+
+async fn positionner_livret_e3(
+    State(state): State<AppState>,
+    session: EntSession,
+    Path((annee, eleve, periode)): Path<(Uuid, Uuid, String)>,
+    Json(b): Json<PositionsLivretBody>,
+) -> Result<Json<ent_db::LivretPeriode>, (StatusCode, String)> {
+    Ok(Json(
+        state
+            .ent
+            .ecole_livret_positionner_for_actor(session.etablissement_id, &session.role, session.user_id, annee, eleve, &periode, &b.positions)
+            .await
+            .map_err(map_db)?,
+    ))
+}
+
+#[derive(Debug, Deserialize)]
+struct AppreciationLivretBody {
+    appreciation: String,
+}
+
+async fn apprecier_livret_e3(
+    State(state): State<AppState>,
+    session: EntSession,
+    Path((annee, eleve, periode)): Path<(Uuid, Uuid, String)>,
+    Json(b): Json<AppreciationLivretBody>,
+) -> Result<Json<ent_db::LivretPeriode>, (StatusCode, String)> {
+    Ok(Json(
+        state
+            .ent
+            .ecole_livret_apprecier_for_actor(session.etablissement_id, &session.role, session.user_id, annee, eleve, &periode, &b.appreciation)
+            .await
+            .map_err(map_db)?,
+    ))
+}
+
+async fn viser_livret_e3(
+    State(state): State<AppState>,
+    session: EntSession,
+    Path((annee, eleve, periode)): Path<(Uuid, Uuid, String)>,
+) -> Result<Json<ent_db::LivretPeriode>, (StatusCode, String)> {
+    Ok(Json(
+        state
+            .ent
+            .ecole_livret_viser_for_actor(session.etablissement_id, &session.role, session.user_id, annee, eleve, &periode)
+            .await
+            .map_err(map_db)?,
+    ))
+}
+
+async fn rouvrir_livret_e3(
+    State(state): State<AppState>,
+    session: EntSession,
+    Path((annee, eleve, periode)): Path<(Uuid, Uuid, String)>,
+) -> Result<Json<ent_db::LivretPeriode>, (StatusCode, String)> {
+    Ok(Json(
+        state.ent.ecole_livret_rouvrir_for_actor(session.etablissement_id, &session.role, annee, eleve, &periode).await.map_err(map_db)?,
+    ))
 }
