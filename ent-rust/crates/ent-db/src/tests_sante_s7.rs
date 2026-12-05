@@ -173,7 +173,10 @@ async fn autre_participant(f: &Fx) -> Uuid {
 }
 
 async fn etat_sortie(f: &Fx, etat: &str) {
-    sqlx::query("UPDATE ent_sortie SET etat = $3 WHERE etablissement_id = $1 AND id = $2")
+    // Une sortie en cours a commencé : début dans le passé, fin dans l'avenir.
+    sqlx::query("UPDATE ent_sortie SET etat = $3, debut = CASE WHEN $3 = 'en_cours' THEN now() - interval '3 hours' ELSE debut END,
+                        fin = CASE WHEN $3 = 'en_cours' THEN now() + interval '3 hours' ELSE fin END
+                  WHERE etablissement_id = $1 AND id = $2")
         .bind(f.etab).bind(f.sortie).bind(etat).execute(f.ent.pool_verif()).await.unwrap();
 }
 
