@@ -61,6 +61,10 @@ const FICHIERS_SQL_MESSAGERIE: &[(&str, &str)] = &[
         "msg_m11.rs",
         "conservation M11a : lots d'élimination réservés à la direction (fils clos seulement, jamais gelés ni C3) ; export personnel limité aux participations du compte",
     ),
+    (
+        "msg_m10b.rs",
+        "gel M10b : ne lit aucun contenu ; la CPE passe par `actor_can_access_fil`, la levée est réservée à la direction",
+    ),
     ("registre_donnees.rs", "catalogue statique des tables"),
     ("migrate.rs", "migrations (rôle propriétaire)"),
     ("pra.rs", "sauvegarde / restauration (rôle propriétaire)"),

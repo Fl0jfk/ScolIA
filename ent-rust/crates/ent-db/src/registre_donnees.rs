@@ -1170,6 +1170,7 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_msg_etiquette", "messagerie", Portee::Etablissement).exc(Exception::SansHorodatage, "liste courte d'étiquettes d'une boîte : paramétrage sans date"),
     t("ent_msg_fil", "messagerie", Portee::Etablissement).perso().export(),
     t("ent_msg_fil_eleve", "messagerie", Portee::Etablissement).perso().export(),
+    t("ent_msg_gel", "messagerie", Portee::Etablissement).perso(),
     t("ent_msg_lecture", "messagerie", Portee::Etablissement).perso().export(),
     t("ent_msg_lien_decision", "messagerie", Portee::Etablissement).perso().export(),
     t("ent_msg_lot", "messagerie", Portee::Etablissement).perso(),

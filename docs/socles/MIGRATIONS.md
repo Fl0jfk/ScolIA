@@ -804,3 +804,6 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 
 ## 4614 — Socle 16, lot M11a (conservation)
 `ent_msg_purge_lot` et `ent_msg_purge_lot_fil` : lots d'élimination (états `propose`, `vise`, `annule`), RLS par établissement, visa du service d'archives obligatoire pour l'état `vise`. Réserve 4612–4689, fin de tableau (règle 38), `MIGRATION_TAG` inchangé. Compteur RLS : +2.
+
+## 4615 — Socle 16, lot M10b (gel)
+`ent_msg_gel` : gels de fils (un gel vivant par fil, état d'avant gardé, motifs en codes, levée motivée), RLS par établissement. Réserve 4612–4689, fin de tableau (règle 38), `MIGRATION_TAG` inchangé. Compteur RLS : +1.

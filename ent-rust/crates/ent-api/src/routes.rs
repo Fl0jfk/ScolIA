@@ -689,6 +689,8 @@ pub fn router() -> Router<AppState> {
         // M9a : départ d'un personnel, redistribution de ses fils (MSG-182, direction).
         .route("/messagerie/departs/{user_id}/fils", get(proposer_redistribution_depart))
         .route("/messagerie/departs/{user_id}/redistribuer", post(redistribuer_fils_depart))
+        // M10b : gel et levée du gel d'un fil (MSG-224, MSG-225).
+        .route("/messagerie/fils/{id}/gel", post(geler_fil).delete(lever_gel_fil))
         // M11a : conservation (clôture au départ de l'élève, lots d'élimination visés) et droit d'accès (§15).
         .route("/messagerie/eleves/{eleve_id}/clore-fils", post(clore_fils_eleve_sorti))
         .route("/messagerie/elimination/lots", post(proposer_lot_elimination))
@@ -9978,6 +9980,39 @@ async fn redistribuer_fils_depart(
         .await
         .map_err(map_db)?;
     Ok(Json(v))
+}
+
+#[derive(serde::Deserialize)]
+struct MotifBody {
+    motif: String,
+}
+
+async fn geler_fil(
+    State(state): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<MotifBody>,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    let pose = state
+        .ent
+        .geler_fil_for_actor(session.etablissement_id, session.user_id, &session.role, id, &b.motif)
+        .await
+        .map_err(map_db)?;
+    Ok(Json(serde_json::json!({ "pose": pose })))
+}
+
+async fn lever_gel_fil(
+    State(state): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<MotifBody>,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    let leve = state
+        .ent
+        .lever_gel_fil_for_actor(session.etablissement_id, session.user_id, &session.role, id, &b.motif)
+        .await
+        .map_err(map_db)?;
+    Ok(Json(serde_json::json!({ "leve": leve })))
 }
 
 async fn clore_fils_eleve_sorti(

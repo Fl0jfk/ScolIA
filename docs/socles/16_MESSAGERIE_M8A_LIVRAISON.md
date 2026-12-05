@@ -37,3 +37,7 @@ Table `ent_msg_referent` (désignation par la direction, historique conservé ; 
 - Export personnel (RGPD art. 15) : les fils où le compte participe, pendant sa participation, messages retirés exclus ; auteurs tiers « autre participant », personnels par prénom et initiale, C3 exclu.
 
 **Non fait** : la destruction physique d'un lot visé (une quinzaine de tables dépendantes, pièces du stockage objet, versement préalable au dossier MSG-149), le PDF de l'export, le délai d'un mois et le parcours du socle 27, l'export des élèves sans fiche personne, les durées paramétrables par établissement (valeurs en dur, hypothèses Q-M10 à valider avec le DPO), le refus d'effacement motivé.
+
+## M10b — gel et levée du gel (MSG-224, MSG-225)
+**Codé et testé** (`msg_m10b.rs`, migration 4615, 2 routes `POST` et `DELETE /messagerie/fils/{id}/gel`) : gel par la direction ou la CPE (la CPE sur un fil qu'elle lit, 404 uniforme sinon), motifs en codes, idempotent ; levée par la direction seulement avec motif en code, état d'avant rendu ; historique conservé ; événements `messagerie.fil_gele` et `messagerie.gel_leve`. Le gel est respecté par la redistribution (M9a), la clôture au départ et les lots d'élimination (M11a).
+**Non fait** : refus d'écriture, de retrait et de clôture d'un fil gelé dans les chemins plus anciens (M4), liste des fils gelés (MSG-252), signalement (MSG-220, 221), traitement (MSG-222), retrait de modération (MSG-223), restriction (MSG-226), supervision motivée (MSG-227), export pour plainte (MSG-231).

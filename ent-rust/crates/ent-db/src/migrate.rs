@@ -902,6 +902,8 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("4613_msg_m10a_referents_vigilance"),
     // Socle 16, lot M11a (4614 ; règle 38) : lots d'élimination soumis au visa. `MIGRATION_TAG` inchangé.
     m!("4614_msg_m11a_conservation"),
+    // Socle 16, lot M10b (4615 ; règle 38) : gel des fils. `MIGRATION_TAG` inchangé.
+    m!("4615_msg_m10b_gel"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
