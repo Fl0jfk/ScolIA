@@ -890,6 +890,22 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // règle 38. Leurs fonctions portent leur `search_path`. Numéros sous 6434 : `MIGRATION_TAG` inchangé.
     m!("2803_resto_r1_services_formules"),
     m!("2804_resto_r1_non_repas"),
+    // Socle 16, lot M7a (496, plage 482–499 ; fin de tableau, règle 38) : mots du carnet et prises de connaissance signées.
+    // 482 à 495 sont versées et ne changent pas (règle 25). `MIGRATION_TAG` inchangé.
+    m!("496_msg_m7_mots_carnet"),
+    // Socle 16, lot M7b (497 ; fin de tableau, règle 38) : objet du mot écrit par la famille. `MIGRATION_TAG` inchangé.
+    m!("497_msg_m7b_mot_famille"),
+    // Socle 16, lot M8a (4612, réserve 4612–4689 du §27.2 ; fin de tableau, règle 38) : fils rendus muets par leur participant.
+    // Sous 6434 : `MIGRATION_TAG` inchangé.
+    m!("4612_msg_m8a_eleves"),
+    // Socle 16, lot M10a (4613 ; fin de tableau, règle 38) : référents désignés de la vigilance. `MIGRATION_TAG` inchangé.
+    m!("4613_msg_m10a_referents_vigilance"),
+    // Socle 16, lot M11a (4614 ; règle 38) : lots d'élimination soumis au visa. `MIGRATION_TAG` inchangé.
+    m!("4614_msg_m11a_conservation"),
+    // Socle 16, lot M10b (4615 ; règle 38) : gel des fils. `MIGRATION_TAG` inchangé.
+    m!("4615_msg_m10b_gel"),
+    // Socle 16, lot M10c (4616 ; règle 38) : signalements. `MIGRATION_TAG` inchangé.
+    m!("4616_msg_m10c_signalement"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
