@@ -43,6 +43,7 @@ mod discipline_d3;
 mod discipline_vs;
 mod dossier;
 mod droits_moteur;
+mod ecole;
 mod edt;
 mod edt_s2;
 mod eleves;
@@ -140,6 +141,7 @@ pub use ent_types::dossier::{
     ProtectionADeclarerDto, ProtectionFicheDto, ReponseLienBody, ResponsableDto, ResumeSectionsDto,
     SectionsDto,
 };
+pub use ent_types::ecole::{EcoleProfilDto as EcoleProfilApi, JoursEcoleDto as JoursEcoleApi};
 pub use ent_types::edt::EdtCreneauDto as Creneau;
 /// Types des finances (S2-9), partagés avec `ent-api`.
 pub use ent_types::finances as types_finances;
