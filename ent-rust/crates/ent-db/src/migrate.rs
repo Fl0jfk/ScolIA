@@ -895,6 +895,9 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("496_msg_m7_mots_carnet"),
     // Socle 16, lot M7b (497 ; fin de tableau, règle 38) : objet du mot écrit par la famille. `MIGRATION_TAG` inchangé.
     m!("497_msg_m7b_mot_famille"),
+    // Socle 16, lot M8a (4612, réserve 4612–4689 du §27.2 ; fin de tableau, règle 38) : fils rendus muets par leur participant.
+    // Sous 6434 : `MIGRATION_TAG` inchangé.
+    m!("4612_msg_m8a_eleves"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un

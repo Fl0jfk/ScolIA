@@ -686,6 +686,11 @@ pub fn router() -> Router<AppState> {
         .route("/messages/fils/{id}/lu", post(marquer_fil_lu))
         // M7a : mots du carnet et prise de connaissance signée (§18).
         .route("/messages/mots", post(ecrire_mot))
+        // M8a : gestes sur ses fils (muet, sortie de l'élève), mention d'encadrement, alerte de rédaction (majorité).
+        .route("/messages/fils/{id}/muet", post(rendre_fil_muet))
+        .route("/messages/fils/{id}/sortir", post(sortir_du_fil))
+        .route("/messages/fils/{id}/encadrement", get(encadrement_du_fil))
+        .route("/messages/fils/{id}/alerte-redaction", post(alerte_redaction))
         .route("/messages/mots/a-signer", get(mots_a_signer))
         .route("/messages/mots/famille", post(ecrire_mot_famille))
         .route("/messages/mots/{id}/signer", post(signer_mot))
@@ -9885,6 +9890,74 @@ async fn flux_messagerie(
     };
     place.marquer_rendu(flux.tronque, &flux.curseur);
     Json(flux).into_response()
+}
+
+#[derive(serde::Deserialize)]
+struct MuetBody {
+    muet: bool,
+}
+
+/// M8a : rendre un fil muet (ou non) pour soi seul : plus d'avis, le fil reste lisible.
+async fn rendre_fil_muet(
+    State(state): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<MuetBody>,
+) -> Result<StatusCode, (StatusCode, String)> {
+    state
+        .ent
+        .rendre_fil_muet_for_actor(session.etablissement_id, session.user_id, &session.role, id, b.muet)
+        .await
+        .map_err(map_db)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// MSG-126 : l'élève sort d'un fil d'équipe, de classe ou de délégués.
+async fn sortir_du_fil(
+    State(state): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+) -> Result<StatusCode, (StatusCode, String)> {
+    state
+        .ent
+        .sortir_du_fil_for_actor(session.etablissement_id, session.user_id, &session.role, id)
+        .await
+        .map_err(map_db)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// §10.2 : le fil est-il encadré ? (mention permanente)
+async fn encadrement_du_fil(
+    State(state): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+) -> Result<Json<ent_db::Encadrement>, (StatusCode, String)> {
+    let e = state
+        .ent
+        .encadrement_du_fil_for_actor(session.etablissement_id, session.user_id, &session.role, id)
+        .await
+        .map_err(map_db)?;
+    Ok(Json(e))
+}
+
+#[derive(serde::Deserialize)]
+struct AlerteRedactionBody {
+    brouillon: String,
+}
+
+/// R-M12 : avertissement de rédaction avant d'écrire à un parent à propos d'un élève majeur.
+async fn alerte_redaction(
+    State(state): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<AlerteRedactionBody>,
+) -> Result<Json<Option<ent_db::AlerteRedaction>>, (StatusCode, String)> {
+    let a = state
+        .ent
+        .alerte_redaction_majeur_for_actor(session.etablissement_id, session.user_id, &session.role, id, &b.brouillon)
+        .await
+        .map_err(map_db)?;
+    Ok(Json(a))
 }
 
 #[derive(serde::Deserialize)]

@@ -1,0 +1,25 @@
+# Socle 16 — lot M8a (élèves : gestes sur ses fils, encadrement, majorité) : livraison
+
+Conception : `docs/socles/16_MESSAGERIE.md` §10, MSG-126, R-M12, CM-25, CM-33. Branche `claude/project-thread-whio6w`. Migration **4612**. Niveau : **implémenté et testé en local, non validé par Florian, non prêt pilote.**
+
+## Déjà tenu avant ce lot (M2, M4)
+Matrice élève et élève–élève fermé par défaut (R-M43, `msg_matrice.rs`), plage calme 20 h–7 h et vendredi–lundi (R-M20, R-M21), majorité (`appliquer_majorite_eleve`), boîtes C3 (M3).
+
+## Fait
+| Sujet | Où | Test |
+|---|---|---|
+| Rendre un fil muet pour soi : plus d'avis (famille et personnel), fil lisible ; un tiers : 404 | `msg_m8.rs`, `msg_repo.rs` (deux requêtes d'avis) | `m8_muet_ne_coupe_que_les_avis_du_participant` |
+| MSG-126 : l'élève sort d'un fil d'équipe, de classe ou de délégués, jamais de la vie scolaire, de la famille ou d'une boîte ; un parent ne le fait pas pour lui | `sortir_du_fil_for_actor` | `m8_sortie_de_fil_seulement_d_equipe_classe_delegues` |
+| Fil encadré adulte–élève mineur : mention permanente, aux seuls lecteurs | `encadrement_du_fil_for_actor` | `m8_fil_encadre_et_mention` |
+| R-M12 : avertissement de rédaction (assiduité, notes, santé, discipline) pour un élève majeur ; détection déterministe, ne bloque pas | `alerte_redaction_majeur_for_actor`, `detecter_donnees_eleve` | `m8_alerte_de_redaction_a_la_majorite`, `m8_detection_deterministe` |
+
+Routes (4) : `POST /messages/fils/{id}/muet`, `POST /messages/fils/{id}/sortir`, `GET /messages/fils/{id}/encadrement`, `POST /messages/fils/{id}/alerte-redaction`.
+
+## Vérifications
+Tests M8a (5) et gardes de lecture de la messagerie verts en local ; `cargo check -p ent-api --features labo` vert. Suite complète d'ent-db, clippy et séparation d'ent-api non exécutés ici (mémoire) : à la CI.
+
+## Ce qui n'est PAS fait (M8b)
+1. **Fils de classe et de délégués animés** : il n'existe aucune table des délégués élus, et un fil de classe n'a pas d'élève unique (`ent_msg_fil.eleve_id` est obligatoire) ; à concevoir avec le socle 5. Le geste de sortie est prêt pour ces natures (testé sur un fil posé en base).
+2. **Discrétion MSG-128** (écrire à la CPE, l'infirmerie, le psychologue sans trace côté famille) : parcours court non écrit.
+3. **Indicateur de vigilance** adulte–mineur (R-M23) : M10.
+4. Le « muet » n'agit que sur les avis lus par `destinataires_famille_fil` et `personnels_a_prevenir` ; les avis émis par d'autres chemins ne le relisent pas encore.

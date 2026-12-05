@@ -45,6 +45,10 @@ const FICHIERS_SQL_MESSAGERIE: &[(&str, &str)] = &[
         "msg_m7.rs",
         "carnet M7a : lit les fils par le jugement groupé `actor_can_access_fils_lot` et la signature par `actor_can_access_fil` ; écriture bornée par `suivi.eleve`",
     ),
+    (
+        "msg_m8.rs",
+        "gestes de l'élève M8a : chaque lecture par identifiant passe d'abord par `actor_can_access_fil` ; l'écriture ne touche que les participations du compte",
+    ),
     ("registre_donnees.rs", "catalogue statique des tables"),
     ("migrate.rs", "migrations (rôle propriétaire)"),
     ("pra.rs", "sauvegarde / restauration (rôle propriétaire)"),
