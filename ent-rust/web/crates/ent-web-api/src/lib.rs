@@ -59,6 +59,7 @@ mod personnels_missions;
 mod personnels_repartition;
 mod personnels_revue;
 mod portail;
+mod publications;
 mod referentiel;
 mod referentiel_admin;
 mod rgpd_droits;
