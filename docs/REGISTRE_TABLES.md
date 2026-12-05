@@ -74,3 +74,4 @@ qu'elles ne sont pas classées (c'est voulu, E12). Une ligne par table à ajoute
 - **Nouvelles tables (domaine `conformite`, migration 2548)** : `cons_gel`, `cons_gel_journal` (ajout seul), `cons_echeance`, `cons_intermediaire`, `cons_execution`. Elles ne portent que des types et identifiants d'objets racines, jamais de contenu (E14). Catégorie de conservation : `rgpd.gouvernance` (repli du domaine).
 - **G6b (migration 2549)** : `cons_sortie` (identifiant de l'élève et dates des étapes de sortie ; aucune donnée d'identité).
 - **G6c (migration 2555)** : `cons_effacement` (registre des effacements accordés : identifiants et états, jamais le contenu effacé ; preuve immuable).
+- **G7 (migration 2550)** : `cons_lot`, `cons_lot_objet`, `cons_lot_validation`, `cons_visa`, `cons_lot_journal` (ajout seul) : lots d'élimination ; identifiants d'objets seulement.
