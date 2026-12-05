@@ -1286,3 +1286,90 @@ pub struct PpreDto {
     #[serde(default)]
     pub objectifs: Vec<ObjectifPpreDto>,
 }
+
+// ── Application des mesures : accusé de lecture, application, signalements (IN3b, INC-160 à INC-166) ──
+
+/// Motifs d'impossibilité d'appliquer une mesure.
+pub const MOTIFS_NON_APPLICATION: [&str; 4] = ["materiel", "temps", "absence_accompagnant", "autre"];
+/// Réponses de la gestion à un signalement.
+pub const REPONSES_SIGNALEMENT: [&str; 3] = ["corrigee", "expliquee", "sans_suite"];
+
+/// Corps de `POST /inclusion/mesures/lecture` : j'ai lu les mesures en vigueur de cet élève.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AccuserLectureDto {
+    pub eleve_id: uuid::Uuid,
+}
+
+/// Corps de `POST /inclusion/mesures/application` : `statut` = `appliquee` ou `impossible` (motif obligatoire).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NoterApplicationDto {
+    pub eleve_id: uuid::Uuid,
+    pub code: String,
+    pub statut: String,
+    #[serde(default)]
+    pub motif: Option<String>,
+}
+
+/// Corps de `POST /inclusion/mesures/signalements` : la famille ou l'élève signale une mesure non appliquée.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SignalerNonApplicationDto {
+    pub eleve_id: uuid::Uuid,
+    pub code: String,
+}
+
+/// Corps de `POST /inclusion/mesures/signalements/{id}/reponse`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TraiterSignalementDto {
+    pub reponse: String,
+}
+
+/// Version de mesures en vigueur sans aucune lecture (`GET /inclusion/mesures/non-lues`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VersionSansLectureDto {
+    pub version_id: uuid::Uuid,
+    pub eleve_id: uuid::Uuid,
+    pub nom: String,
+    pub prenom: String,
+    pub en_vigueur_du: chrono::NaiveDate,
+    pub jours: i32,
+    #[serde(default)]
+    pub a_relancer: bool,
+}
+
+/// Synthèse d'application par élève et par mesure (`GET /inclusion/mesures/application/synthese`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SyntheseApplicationDto {
+    pub eleve_id: uuid::Uuid,
+    pub nom: String,
+    pub prenom: String,
+    pub code: String,
+    pub libelle: String,
+    pub appliquees: i64,
+    pub impossibles: i64,
+}
+
+/// Signalement à traiter (`GET /inclusion/mesures/signalements`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SignalementDto {
+    pub id: uuid::Uuid,
+    pub eleve_id: uuid::Uuid,
+    pub nom: String,
+    pub prenom: String,
+    pub code: String,
+    pub libelle: String,
+    pub origine: String,
+    pub signale_le: chrono::DateTime<chrono::Utc>,
+}
+
+/// Mes signalements, vus de la famille ou de l'élève (`GET /inclusion/mesures/mes-signalements`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MonSignalementDto {
+    pub id: uuid::Uuid,
+    pub code: String,
+    pub libelle: String,
+    pub signale_le: chrono::DateTime<chrono::Utc>,
+    #[serde(default)]
+    pub traite_le: Option<chrono::DateTime<chrono::Utc>>,
+    #[serde(default)]
+    pub reponse: Option<String>,
+}

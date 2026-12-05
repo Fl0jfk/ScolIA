@@ -68,6 +68,7 @@ pub fn liens(acces: &AccesInclusion) -> Vec<(&'static str, &'static str)> {
         v.push(("Pilotage de l'inclusion", "/web/inclusion/pilotage"));
         v.push(("Aménagements d'examens", "/web/inclusion/examens"));
         v.push(("Dossiers de liaison", "/web/inclusion/liaisons"));
+        v.push(("Application des mesures", "/web/inclusion/application"));
         v.push(("PPRE", "/web/inclusion/ppre"));
         v.push(("Tutorat", "/web/inclusion/tutorats"));
         v.push(("Intervenants invités", "/web/inclusion/invites"));
@@ -124,6 +125,7 @@ mod tests {
             "/web/inclusion/mes-bilans",
             "/web/inclusion/tutorats",
             "/web/inclusion/ppre",
+            "/web/inclusion/application",
             "/web/inclusion/collectifs",
         ] {
             assert!(gestion.contains(&h), "{h}");

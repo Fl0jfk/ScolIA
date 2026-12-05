@@ -211,3 +211,10 @@ Livrés dans l'ordre : W4 réunions et bilans, W5a pilotage, W5b examens, W5c li
 - **Famille et élève** (`/web/inclusion/mon-ppre`, choix de l'enfant) : lecture seule des objectifs non retirés et de leurs bilans.
 - **Écart assumé** : le professeur principal peut agir côté serveur sur le PPRE de ses élèves, mais aucune route ne lui permet de retrouver le dossier d'un élève (la liste des dossiers est réservée à la gestion) : l'écran lui reste fermé. À trancher avec une route « mes PPRE ».
 - Non vérifié ici : rendu navigateur, test contre le vrai backend. Tests natifs sur la validation d'un objectif, les décomptes et les libellés.
+
+## W7 : application des mesures (2026-12-05)
+**Périmètre.** Routes IN3b : accusé de lecture, notes d'application, signalements de non-application, versions sans lecture, synthèse.
+- **Professeur** (`/web/inclusion/mes-eleves`, étendu) : « J'ai lu » (accusé de lecture ; l'état passe à « lu » sans relire la liste, qui est tracée) et « Noter l'application » par mesure : appliquée, ou impossible avec un motif de la liste fermée (matériel, temps, accompagnant absent, autre). Une note par mesure, élève et jour : le 409 du serveur est affiché tel quel. Confirmation avant chaque note.
+- **Famille et élève** (`/web/inclusion/mes-amenagements`, étendu) : « Cette mesure n'est pas appliquée » (confirmé ; le nom du professeur n'est jamais transmis) et « Mes signalements » à la demande avec la réponse codée. Le serveur refuse un doublon en attente ou un classement sans suite de moins de sept jours.
+- **Gestion** (`/web/inclusion/application`, direction et référents) : signalements à traiter (les plus anciens d'abord, réponse codée corrigée, expliquée ou sans suite, confirmée), versions de mesures sans aucune lecture (à relancer en tête), synthèse des notes d'application à la demande.
+- Non vérifié ici : rendu navigateur, test contre le vrai backend. Tests natifs sur la validation d'une note, les tris et les libellés.

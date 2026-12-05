@@ -1278,3 +1278,99 @@ impl ApiClient {
         .await
     }
 }
+
+// ── Application des mesures (IN3b) ──
+
+use ent_types::inclusion::{
+    AccuserLectureDto, MesureServieDto as MesureServieApi, MonSignalementDto, NoterApplicationDto,
+    SignalementDto, SignalerNonApplicationDto, SyntheseApplicationDto, TraiterSignalementDto,
+    VersionSansLectureDto,
+};
+
+impl ApiClient {
+    /// `POST /inclusion/mesures/lecture` : accuse lecture des mesures en vigueur d'un élève ; renvoie les mesures lues.
+    pub async fn inclusion_accuser_lecture(
+        &self,
+        eleve: uuid::Uuid,
+    ) -> Result<Vec<MesureServieApi>, ApiError> {
+        let corps = serde_json::to_value(AccuserLectureDto { eleve_id: eleve })
+            .map_err(|e| ApiError::Decodage(e.to_string()))?;
+        self.appel(Methode::Post, "/inclusion/mesures/lecture", Some(corps))
+            .await
+    }
+
+    /// `POST /inclusion/mesures/application` (204) : une note par mesure, élève et jour (409 sinon).
+    pub async fn inclusion_noter_application(
+        &self,
+        n: &NoterApplicationDto,
+    ) -> Result<(), ApiError> {
+        let corps = serde_json::to_value(n).map_err(|e| ApiError::Decodage(e.to_string()))?;
+        self.appel::<serde_json::Value>(
+            Methode::Post,
+            "/inclusion/mesures/application",
+            Some(corps),
+        )
+        .await
+        .map(|_| ())
+    }
+
+    /// `GET /inclusion/mesures/non-lues` : versions en vigueur sans aucune lecture (gestion).
+    pub async fn inclusion_mesures_non_lues(&self) -> Result<Vec<VersionSansLectureDto>, ApiError> {
+        self.appel(Methode::Get, "/inclusion/mesures/non-lues", None)
+            .await
+    }
+
+    /// `GET /inclusion/mesures/application/synthese` : appliquées et impossibles par élève et mesure.
+    pub async fn inclusion_synthese_application(
+        &self,
+    ) -> Result<Vec<SyntheseApplicationDto>, ApiError> {
+        self.appel(
+            Methode::Get,
+            "/inclusion/mesures/application/synthese",
+            None,
+        )
+        .await
+    }
+
+    /// `GET /inclusion/mesures/signalements` : signalements en attente (gestion) ; jamais de nom de professeur.
+    pub async fn inclusion_signalements(&self) -> Result<Vec<SignalementDto>, ApiError> {
+        self.appel(Methode::Get, "/inclusion/mesures/signalements", None)
+            .await
+    }
+
+    /// `POST /inclusion/mesures/signalements` (201) : la famille ou l'élève signale une mesure non appliquée.
+    pub async fn inclusion_signaler_non_application(
+        &self,
+        s: &SignalerNonApplicationDto,
+    ) -> Result<IdCreeDto, ApiError> {
+        let corps = serde_json::to_value(s).map_err(|e| ApiError::Decodage(e.to_string()))?;
+        self.appel(
+            Methode::Post,
+            "/inclusion/mesures/signalements",
+            Some(corps),
+        )
+        .await
+    }
+
+    /// `POST /inclusion/mesures/signalements/{id}/reponse` (204) : `corrigee`, `expliquee` ou `sans_suite`.
+    pub async fn inclusion_traiter_signalement(
+        &self,
+        id: uuid::Uuid,
+        t: &TraiterSignalementDto,
+    ) -> Result<(), ApiError> {
+        let corps = serde_json::to_value(t).map_err(|e| ApiError::Decodage(e.to_string()))?;
+        self.appel::<serde_json::Value>(
+            Methode::Post,
+            &format!("/inclusion/mesures/signalements/{id}/reponse"),
+            Some(corps),
+        )
+        .await
+        .map(|_| ())
+    }
+
+    /// `GET /inclusion/mesures/mes-signalements` : mes signalements et les réponses codées.
+    pub async fn inclusion_mes_signalements(&self) -> Result<Vec<MonSignalementDto>, ApiError> {
+        self.appel(Methode::Get, "/inclusion/mesures/mes-signalements", None)
+            .await
+    }
+}

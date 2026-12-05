@@ -5,6 +5,8 @@
 
 pub mod accompagnes;
 pub mod accompagnes_modele;
+pub mod application;
+pub mod application_modele;
 pub mod avis;
 pub mod collectifs;
 pub mod collectifs_modele;
@@ -49,6 +51,7 @@ pub mod signaler;
 pub mod versions;
 pub mod versions_modele;
 
+pub use application::PageApplication;
 pub use avis::PageAvisARendre;
 pub use journal::{PageInvites, PageJournal};
 pub use mes_mesures::PageMesAmenagements;
