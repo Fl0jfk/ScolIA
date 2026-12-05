@@ -768,6 +768,8 @@ pub enum AggregateKind {
     /// désormais punitions et procédures de la génération S2-4 (DV-20 : elles ne réutilisent plus `Sanction`).
     /// Charge utile : identifiants et codes seulement (E14).
     Discipline,
+    /// Instances et vie démocratique du socle 46 (lot DEM0) : instances, mandats. Charge utile : identifiants seulement.
+    Instance,
     /// Accueil et sûreté du socle 14 (lot AC0 : registre des visiteurs). Charge utile : codes et compteurs seulement.
     Accueil,
 }
