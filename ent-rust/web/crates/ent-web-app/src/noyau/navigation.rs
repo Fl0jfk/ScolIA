@@ -51,6 +51,7 @@ pub const INFIRMERIE: &str = "/web/infirmerie";
 /// Internat (socle 41, I1-I2) : la nuit (attendu, appels, cas) et le plan des lits.
 pub const INTERNAT: &str = "/web/internat";
 pub const INTERNAT_PLAN: &str = "/web/internat/plan";
+pub const INTERNAT_SORTIES: &str = "/web/internat/sorties";
 /// Accompagnement (S2-11) : PAP, PPS, aménagements ; élève : `/web/accompagnement/eleves/{id}`.
 pub const ACCOMPAGNEMENT: &str = "/web/accompagnement";
 /// Aménagements des élèves d'un professeur et contraintes publiées (S2-11).
