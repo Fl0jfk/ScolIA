@@ -151,7 +151,7 @@ impl PgAnnonceRepo {
                    OR (audience = 'classe' AND NOT $5
                        AND ((classe_id IS NOT NULL AND classe_id = ANY($2))
                             OR (classe_id IS NULL AND cible_classe IS NOT NULL
-                                AND cible_classe = $3)))
+                                AND lower(btrim(cible_classe)) = lower(btrim($3)))))
                 )
               ORDER BY created_at DESC
               LIMIT $4"

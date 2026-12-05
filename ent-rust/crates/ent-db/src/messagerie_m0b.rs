@@ -544,6 +544,18 @@ impl PgEnt {
         txw.commit().await?;
         let a = Annonce { statut: StatutAnnonce::Retiree, ..a };
         self.publier_msg_event_annonce(&a, types::ANNONCE_RETIREE, actor_user_id).await?;
+        // PD-09 : après une plainte, on sait qui a retiré l'annonce et pourquoi.
+        self.enregistrer_journal_interne(domain_eleve::EnregistrerJournal {
+            etablissement_id,
+            eleve_id: None,
+            domaine: "communication".into(),
+            action: "annonce_retiree".into(),
+            libelle: format!("Annonce « {} » retirée : {motif}", a.titre),
+            payload: json!({ "annonce_id": a.id, "audience": a.audience.as_str(), "motif": motif }),
+            visible_famille: false,
+            actor_user_id: Some(actor_user_id),
+        })
+        .await?;
         Ok(a)
     }
 
@@ -677,6 +689,31 @@ impl PgEnt {
         let mut par_eleve: BTreeMap<Uuid, Vec<Uuid>> = BTreeMap::new();
         for (e, u) in rows {
             par_eleve.entry(e).or_default().push(u);
+        }
+        // PD-07 : un élève majeur ayant un compte est destinataire en son nom (ses responsables
+        // continuent de recevoir tant que la règle de majorité du socle 4 ne les exclut pas).
+        if a.audience.touche_parents() {
+            let majeurs = {
+                let mut c = TenantTx::begin(self.pool(), etab).await?;
+                crate::documents_coffre::majeurs_parmi(&mut c, etab, &eleves, jour).await?
+            };
+            if !majeurs.is_empty() {
+                let ids: Vec<Uuid> = majeurs.into_iter().collect();
+                let comptes: Vec<(Uuid, Uuid)> = sqlx::query_as(
+                    "SELECT eleve_id, user_id FROM ent_eleve_compte
+                      WHERE etablissement_id = $1 AND eleve_id = ANY($2)",
+                )
+                .bind(etab)
+                .bind(&ids)
+                .fetch_all(&mut *TenantTx::begin(self.pool(), etab).await?)
+                .await?;
+                for (e, u) in comptes {
+                    let v = par_eleve.entry(e).or_default();
+                    if !v.contains(&u) {
+                        v.push(u);
+                    }
+                }
+            }
         }
         Ok((eleves, par_eleve))
     }
