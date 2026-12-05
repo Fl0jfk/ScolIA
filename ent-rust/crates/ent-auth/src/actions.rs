@@ -794,6 +794,15 @@ pub enum Action {
     PlanningGerer,
     /// Voir qui est de service maintenant (PRS-135).
     PlanningLire,
+    // ── Socle 43 : activités périscolaires et transports (`43_PERISCOLAIRE_TRANSPORTS.md` §7) ──
+    /// Créer et gérer les activités, inscriptions, séances et présences (PSC-100 à 104).
+    PeriscolaireGerer,
+    /// Voir les activités, places et listes (PSC-105).
+    PeriscolaireLire,
+    /// Gérer lignes, arrêts et abonnements de transport, importer (PSC-200 à 202).
+    TransportGerer,
+    /// Voir qui monte à quel arrêt (PSC-203).
+    TransportLire,
     /// Socle 22, lot C0 (CD4) : créer et modifier les référentiels de compétences de l'établissement (items du socle
     /// commun, libellés). Un libellé modifié change la lecture de tout l'historique : réservé à la direction.
     CompetencesReferentielsGerer,
@@ -827,7 +836,7 @@ pub enum Portee {
 }
 
 impl Action {
-    pub const TOUTES: [Action; 331] = [
+    pub const TOUTES: [Action; 335] = [
         Action::NotesLire,
         Action::NotesSaisir,
         Action::CompetencesEvaluer,
@@ -1195,6 +1204,11 @@ impl Action {
         // Socle 6, lot P15a (en fin de catalogue).
         Action::PlanningGerer,
         Action::PlanningLire,
+        // Socle 43 (en fin de catalogue).
+        Action::PeriscolaireGerer,
+        Action::PeriscolaireLire,
+        Action::TransportGerer,
+        Action::TransportLire,
     ];
 
     pub fn code(self) -> &'static str {
@@ -1521,6 +1535,10 @@ impl Action {
             Self::SanteMouvementsLire => "sante.mouvements.lire",
             Self::PlanningGerer => "planning.gerer",
             Self::PlanningLire => "planning.lire",
+            Self::PeriscolaireGerer => "periscolaire.gerer",
+            Self::PeriscolaireLire => "periscolaire.lire",
+            Self::TransportGerer => "transport.gerer",
+            Self::TransportLire => "transport.lire",
             Self::EquipesGerer => "equipes.gerer",
             Self::SignatureHabiliter => "signature.habiliter",
             Self::StructureGerer => "structure.gerer",
@@ -1860,6 +1878,10 @@ impl Action {
             Self::SanteMouvementsLire => "Voir qui est à l'infirmerie maintenant, sans motif ni soin",
             Self::PlanningGerer => "Gérer les postes et le planning de service des personnels, valider les échanges",
             Self::PlanningLire => "Voir qui est de service maintenant",
+            Self::PeriscolaireGerer => "Gérer les activités périscolaires, leurs inscriptions, séances et présences",
+            Self::PeriscolaireLire => "Voir les activités périscolaires, leurs places et leurs listes",
+            Self::TransportGerer => "Gérer les lignes, arrêts et abonnements de transport scolaire",
+            Self::TransportLire => "Voir qui monte à quel arrêt de transport",
             Self::EquipesGerer => "Constituer, modifier et clore les équipes (conseil pédagogique, cellule de veille, équipe éducative) — sans droit sur les élèves",
             Self::SignatureHabiliter => "Habiliter à signer au nom de l'établissement et organiser l'intérim de direction",
             Self::StructureGerer => "Gérer les groupes et leurs classes d'origine (créer, générer, modifier, fermer)",
@@ -1909,6 +1931,8 @@ impl Action {
             // Socle 6 (§14.2) : inclusions explicites, aucune autre.
             Self::PersonnelsLire => &[Self::PersonnelsGerer],
             Self::PlanningLire => &[Self::PlanningGerer],
+            Self::PeriscolaireLire => &[Self::PeriscolaireGerer],
+            Self::TransportLire => &[Self::TransportGerer],
             Self::PersonnelsServicesLire => &[Self::ServicesGerer],
             // Socle 5, S6 (§13.2) : `referentiel.gerer` reste un raccourci qui les couvre toutes ; composer son
             // groupe et créer une activité sont aussi couverts par les droits de gestion correspondants.
@@ -2158,6 +2182,10 @@ impl Action {
             | Self::MessagerieLotEnvoyer
             | Self::PlanningGerer
             | Self::PlanningLire
+            | Self::PeriscolaireGerer
+            | Self::PeriscolaireLire
+            | Self::TransportGerer
+            | Self::TransportLire
             | Self::AccesRevue => &[Portee::Etablissement],
             // Socle 5, S6 : affecter peut être délégué à des classes ou groupes désignés (un adjoint « niveau 6e ») ;
             // composer son groupe : établissement, mes groupes, désignés.
@@ -2362,6 +2390,7 @@ pub fn modele_par_defaut(role: Role) -> Vec<(Action, Portee)> {
     socle_20_cahier(role, &mut d);
     socle_06_personnels(role, &mut d);
     socle_06_planning(role, &mut d);
+    socle_43_periscolaire(role, &mut d);
     socle_07_documents(role, &mut d);
     socle_18_formulaires(role, &mut d);
     socle_22_competences(role, &mut d);
@@ -3128,6 +3157,24 @@ fn socle_06_planning(role: Role, d: &mut Vec<(Action, Portee)>) {
     }
     if matches!(role, Role::Admin | Role::Direction | Role::Cpe | Role::Accueil) {
         d.push((PlanningLire, Portee::Etablissement));
+    }
+}
+
+/// Socle 43 : gestion des activités = Admin, Direction, CPE ; lecture = + Administratif, Accueil ;
+/// gestion des transports = Admin, Direction, Administratif ; lecture = + CPE, Accueil.
+fn socle_43_periscolaire(role: Role, d: &mut Vec<(Action, Portee)>) {
+    use Action::*;
+    if matches!(role, Role::Admin | Role::Direction | Role::Cpe) {
+        d.push((PeriscolaireGerer, Portee::Etablissement));
+    }
+    if matches!(role, Role::Admin | Role::Direction | Role::Cpe | Role::Administratif | Role::Accueil) {
+        d.push((PeriscolaireLire, Portee::Etablissement));
+    }
+    if matches!(role, Role::Admin | Role::Direction | Role::Administratif) {
+        d.push((TransportGerer, Portee::Etablissement));
+    }
+    if matches!(role, Role::Admin | Role::Direction | Role::Administratif | Role::Cpe | Role::Accueil) {
+        d.push((TransportLire, Portee::Etablissement));
     }
 }
 
@@ -4809,7 +4856,7 @@ mod f1_droits_fins {
         // `cahier.exporter`) sont ajoutés après eux.
         // Socle 34, lot S1 : six droits ; avant eux, les droits du socle 13 (D0 puis D1 à D10).
         // Socle 34, lot S2a : cinq droits en fin de catalogue, après ceux de S1.
-        let n = Action::TOUTES.len() - 7;
+        let n = Action::TOUTES.len() - 11;
         assert_eq!(Action::TOUTES[n], Action::SanteEnvoyer);
         assert_eq!(Action::TOUTES[n + 4], Action::SanteMouvementsLire);
         let n = n - 6;
