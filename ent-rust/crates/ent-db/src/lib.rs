@@ -76,6 +76,8 @@ pub mod examens_ex4;
 pub mod examens_ex5;
 pub mod orientation_or1;
 pub mod orientation_or2;
+pub mod orientation_or3;
+pub mod orientation_or4;
 pub mod examens_placement;
 mod evaluations_bulletin;
 pub mod evaluations_v15;
@@ -988,6 +990,10 @@ mod tests_orientation_or0;
 mod tests_orientation_or1;
 #[cfg(all(test, feature = "labo"))]
 mod tests_orientation_or2;
+#[cfg(all(test, feature = "labo"))]
+mod tests_orientation_or3;
+#[cfg(all(test, feature = "labo"))]
+mod tests_orientation_or4;
 #[cfg(all(test, feature = "labo"))]
 mod tests_examens_ex5;
 #[cfg(all(test, feature = "labo"))]

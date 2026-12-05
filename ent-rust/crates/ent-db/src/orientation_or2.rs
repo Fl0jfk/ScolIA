@@ -29,7 +29,7 @@ pub mod types {
 }
 
 /// Texte libre non vide, borné en caractères.
-fn texte_libre(t: &str, max: usize) -> bool {
+pub(crate) fn texte_libre(t: &str, max: usize) -> bool {
     !t.trim().is_empty() && t.chars().count() <= max
 }
 
@@ -145,7 +145,7 @@ fn vue(l: LigneActivite) -> ActiviteVue {
     ActiviteVue { id, annee_id, type_id, titre, description, debut, fin, lieu, capacite, mode_public, compte_demi_journee, etat, version, participants, en_attente }
 }
 
-fn erreur_garde(e: sqlx::Error) -> EntDbError {
+pub(crate) fn erreur_garde(e: sqlx::Error) -> EntDbError {
     if let sqlx::Error::Database(d) = &e {
         if d.code().as_deref() == Some("23514") {
             return refus(RefusMetier::Conflit, "L'activité n'est plus modifiable dans cet état, ou elle est complète.");
@@ -160,7 +160,7 @@ fn erreur_garde(e: sqlx::Error) -> EntDbError {
     db(e)
 }
 
-async fn annee_ou_courante(conn: &mut PgConnection, etab: Uuid, annee: Option<Uuid>) -> Result<Uuid, EntDbError> {
+pub(crate) async fn annee_ou_courante(conn: &mut PgConnection, etab: Uuid, annee: Option<Uuid>) -> Result<Uuid, EntDbError> {
     let r: Option<Uuid> = match annee {
         Some(a) => sqlx::query_scalar("SELECT id FROM ent_annee_scolaire WHERE etablissement_id = $1 AND id = $2").bind(etab).bind(a).fetch_optional(conn).await,
         None => sqlx::query_scalar("SELECT id FROM ent_annee_scolaire WHERE etablissement_id = $1 AND courante").bind(etab).fetch_optional(conn).await,

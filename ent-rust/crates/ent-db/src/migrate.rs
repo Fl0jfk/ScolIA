@@ -895,6 +895,8 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("2740_orientation_or1_referentiels"),
     // Socle 37 orientation, lot OR2 (2742, plan par niveau, activités, public, encadrants, participations ; **fin de tableau**, règle 38).
     m!("2742_orientation_or2_plan_activites"),
+    m!("2744_orientation_or3_entretiens_rencontres"),
+    m!("2745_orientation_or4_carnet"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un

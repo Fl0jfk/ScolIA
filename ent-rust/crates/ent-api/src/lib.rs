@@ -115,6 +115,8 @@ mod examens_ex4;
 mod examens_ex5;
 mod orientation_or1;
 mod orientation_or2;
+mod orientation_or3;
+mod orientation_or4;
 mod evaluations_v15;
 mod agenda;
 mod communication_s28;
