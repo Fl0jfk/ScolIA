@@ -147,6 +147,7 @@ mod inclusion_in7b;
 mod inclusion_in8a;
 mod inclusion_in8d;
 mod inclusion_in9;
+mod competences_c1;
 pub mod tenant;
 mod ui;
 
