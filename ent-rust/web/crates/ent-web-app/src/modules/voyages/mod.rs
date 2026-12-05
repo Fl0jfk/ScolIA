@@ -16,17 +16,20 @@ mod modele_bilan;
 mod modele_edition;
 mod modele_inscription;
 mod modele_jour_j;
+mod modele_programmation;
 mod modele_programme;
 mod modele_repercussions;
 mod modele_sante_sortie;
 mod modele_serie;
 mod modele_terrain;
+mod programmation;
 mod programme;
 mod repercussions;
 mod sante_sortie;
 mod serie;
 mod terrain;
 
+pub use programmation::PageProgrammation;
 pub use serie::PageNouvelleSerie;
 
 use ent_types::voyages::{
@@ -108,6 +111,7 @@ fn VuePersonnel() -> impl IntoView {
                 <LienBouton href=format!("{}/nouveau", navigation::VOYAGES)>"Nouvelle sortie"</LienBouton>
                 <LienBouton href=format!("{}/serie", navigation::VOYAGES) variante=Variante::Secondaire>"Nouvelle série hebdomadaire"</LienBouton>
             })}
+            <LienBouton href=format!("{}/programmation", navigation::VOYAGES) variante=Variante::Secondaire>"Programmation annuelle"</LienBouton>
         </div>
         <Tableau/>
         <form class="voy-filtres" role="search" on:submit=move |ev| ev.prevent_default()>

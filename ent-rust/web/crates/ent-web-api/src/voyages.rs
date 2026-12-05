@@ -12,6 +12,10 @@ use ent_types::voyages::{
     SortieSaisieDto, TableauDirectionDto, TerrainSaisieDto, TerrainVueDto, TirageInscriptionDto,
     VoyageFamilleDto,
 };
+use ent_types::voyages::{
+    IndicateursDto, ProgrammationDecisionDto, ProgrammationDto, ProgrammationListeDto,
+    ProgrammationSaisieDto,
+};
 use serde_json::json;
 use uuid::Uuid;
 
@@ -635,6 +639,55 @@ impl ApiClient {
             Some(json!({})),
         )
         .await
+    }
+}
+
+impl ApiClient {
+    /// `GET /voyages-programmation` : projets de l'année et budget validé.
+    pub async fn voyage_programmation(&self) -> Result<ProgrammationListeDto, ApiError> {
+        self.appel(Methode::Get, "/voyages-programmation", None)
+            .await
+    }
+
+    /// `POST /voyages-programmation` : propose un projet.
+    pub async fn voyage_programmation_proposer(
+        &self,
+        s: &ProgrammationSaisieDto,
+    ) -> Result<ProgrammationDto, ApiError> {
+        self.appel(Methode::Post, "/voyages-programmation", Some(corps(s)?))
+            .await
+    }
+
+    /// `POST /voyages-programmation/{id}/decision` : valider ou refuser.
+    pub async fn voyage_programmation_decider(
+        &self,
+        id: Uuid,
+        s: &ProgrammationDecisionDto,
+    ) -> Result<ProgrammationDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/voyages-programmation/{id}/decision"),
+            Some(corps(s)?),
+        )
+        .await
+    }
+
+    /// `POST /voyages-programmation/{id}/retrait`.
+    pub async fn voyage_programmation_retirer(
+        &self,
+        id: Uuid,
+    ) -> Result<ProgrammationDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/voyages-programmation/{id}/retrait"),
+            Some(json!({})),
+        )
+        .await
+    }
+
+    /// `GET /voyages-indicateurs` : indicateurs de pilotage de l'année.
+    pub async fn voyage_indicateurs(&self) -> Result<IndicateursDto, ApiError> {
+        self.appel(Methode::Get, "/voyages-indicateurs", None).await
     }
 }
 

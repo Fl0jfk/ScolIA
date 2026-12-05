@@ -695,3 +695,66 @@ pub struct ResultatAttributionDto {
     pub retenus: i64,
     pub en_liste_attente: i64,
 }
+
+/// Projet de la programmation annuelle (V10a) : aucune donnée d'élève.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProgrammationDto {
+    pub id: Uuid,
+    pub annee_id: Uuid,
+    pub titre: String,
+    pub forme: String,
+    pub destination: String,
+    pub public_vise: Option<String>,
+    pub objectifs: Option<String>,
+    pub effectif_prevu: Option<i32>,
+    pub budget_previsionnel_centimes: i64,
+    pub etat: String,
+    pub version: i32,
+    pub deliberation_le: Option<chrono::NaiveDate>,
+    pub reference_decision: Option<String>,
+    pub decision_motif: Option<String>,
+    pub sortie_id: Option<Uuid>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProgrammationListeDto {
+    pub projets: Vec<ProgrammationDto>,
+    pub budget_valide_centimes: i64,
+}
+
+/// `POST /voyages-programmation`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProgrammationSaisieDto {
+    pub titre: String,
+    pub forme: String,
+    pub destination: String,
+    pub public_vise: Option<String>,
+    pub objectifs: Option<String>,
+    pub effectif_prevu: Option<i32>,
+    pub budget_previsionnel: Option<String>,
+}
+
+/// `POST /voyages-programmation/{id}/decision`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProgrammationDecisionDto {
+    /// `valider` ou `refuser`.
+    pub decision: String,
+    pub motif: Option<String>,
+    pub deliberation_le: Option<chrono::NaiveDate>,
+    pub reference: Option<String>,
+    pub version: i32,
+}
+
+/// `GET /voyages-indicateurs` : des nombres, jamais un nom.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IndicateursDto {
+    pub sorties_par_etat: Vec<(String, i64)>,
+    pub participants: i64,
+    pub partis: i64,
+    pub taux_depart_bps: Option<i64>,
+    pub cout_moyen_centimes: Option<i64>,
+    pub aides_centimes: Option<i64>,
+    pub programmation_proposee: i64,
+    pub programmation_validee: i64,
+    pub programmation_budget_valide_centimes: i64,
+}
