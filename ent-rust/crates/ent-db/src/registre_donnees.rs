@@ -749,6 +749,7 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_edt_besoin", "emploi_du_temps_structure", Portee::Etablissement).export(),
     t("ent_edt_calendrier_ab", "emploi_du_temps_structure", Portee::Etablissement),
     t("ent_edt_contrainte", "emploi_du_temps_structure", Portee::Etablissement),
+    t("ent_edt_contrainte_etab", "emploi_du_temps_structure", Portee::Etablissement).export(),
     t("ent_edt_creneau", "emploi_du_temps_structure", Portee::Etablissement).perso().export(),
     t("ent_edt_deplacement", "emploi_du_temps_structure", Portee::Etablissement).perso().export(),
     // Archive datée des déplacements levés (A0, AR-15) : rien ne s'efface.
@@ -780,9 +781,8 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_edt_version_perimetre", "emploi_du_temps_structure", Portee::Etablissement).export(),
     // Socle 10, lot T6 : contraintes d'établissement (aucune donnée de personne), campagnes et vœux des professeurs (le
     // commentaire et le motif codé ne sont lus que par la direction et le secrétariat).
-    t("ent_edt_contrainte_etab", "emploi_du_temps_structure", Portee::Etablissement).export(),
-    t("ent_edt_voeu_campagne", "emploi_du_temps_structure", Portee::Etablissement).export(),
     t("ent_edt_voeu", "emploi_du_temps_structure", Portee::Etablissement).perso().export(),
+    t("ent_edt_voeu_campagne", "emploi_du_temps_structure", Portee::Etablissement).export(),
     t("ent_edt_voeu_journal", "emploi_du_temps_structure", Portee::Etablissement).perso().export(),
     t("ent_eleve", "dossier_eleve", Portee::Etablissement).perso().export(),
     t("ent_eleve_bourse", "finances", Portee::Etablissement).perso().export(),
