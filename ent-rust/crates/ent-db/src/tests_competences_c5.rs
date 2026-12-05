@@ -104,6 +104,14 @@ async fn la_saisie_en_liste_est_atomique_et_suit_la_portee() {
         .await
         .unwrap()
         .id;
+    // Comme tout élève du labo, il est affecté à une classe (le test de cohérence des statuts les relit tous) : une classe que
+    // le professeur n'enseigne pas.
+    let annee = ent.referentiel_annee_courante_assuree(etab).await.unwrap();
+    let autre_classe = ent
+        .referentiel_creer_classe("admin", etab, Some(annee.id), &format!("H-{}", &Uuid::new_v4().simple().to_string()[..6]), Some("Hors"), Some("4EME"))
+        .await
+        .unwrap();
+    ent.referentiel_affecter_eleve_classe("admin", etab, autre_classe.id, hors, None).await.unwrap();
     let r = ent
         .competences_attestations_saisir_for_actor(
             etab,
