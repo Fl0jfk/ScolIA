@@ -96,6 +96,10 @@ const PONT_ROLES_RESERVES: &[&str] = &["fils_non_traites"];
 /// lecture, avec la raison.
 const EXCEPTIONS_SERVICE: &[(&str, &str)] = &[
     (
+        "ecrire_mot_famille_for_actor",
+        "relit le fil qu'elle vient d'écrire pour l'avis ; lien communicant, autorité et droit « vie scolaire » relus avant l'écriture",
+    ),
+    (
         "ecrire_mot_a",
         "relit le fil qu'elle vient d'écrire pour l'avis ; droits relus avant l'écriture (`suivi.eleve`, `messagerie.eleve`)",
     ),

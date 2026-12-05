@@ -29,3 +29,6 @@ Routes (4) : `POST /messages/mots`, `GET /messages/mots/a-signer`, `POST /messag
 4. Export RGPD et purge des mots : avec M11 (tables classées `perso`, sans `export`).
 5. Durée de conservation des observations (fin de l'année suivante, §15) non appliquée : M11.
 6. Les compteurs partagés (`tests_rls.rs`) sont un point de conflit avec les autres fils : à recalculer à la fusion.
+
+## M7b (suite, migration 497) : mot écrit par la famille
+`ecrire_mot_famille_for_actor` (MSG-121, route `POST /messages/mots/famille`) : titulaire avec autorité parentale, droit « vie scolaire », lien communicant (interdiction relue) ; objet retard, absence, demande ou information ; le mot va dans le fil carnet de son foyer ; les personnels sont prévenus par l'avis neutre. Colonne `ent_msg_mot.objet` ; un mot de famille ne demande jamais de signature. Test `m7b_mot_famille_ecrit_lu_du_personnel_et_refus`. Toujours hors lot : reprise MIG-5, mot en lot (aperçu), citation disciplinaire, relance de signature.

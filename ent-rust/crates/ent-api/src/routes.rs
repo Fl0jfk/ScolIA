@@ -687,6 +687,7 @@ pub fn router() -> Router<AppState> {
         // M7a : mots du carnet et prise de connaissance signée (§18).
         .route("/messages/mots", post(ecrire_mot))
         .route("/messages/mots/a-signer", get(mots_a_signer))
+        .route("/messages/mots/famille", post(ecrire_mot_famille))
         .route("/messages/mots/{id}/signer", post(signer_mot))
         .route("/eleves/{id}/carnet-messagerie", get(carnet_messagerie))
         // M12 : flux « quelque chose a changé » (interrogation longue), identique pour le web et l'appli unique.
@@ -9926,6 +9927,34 @@ async fn ecrire_mot(
         .await
         .map_err(map_db)?;
     Ok((StatusCode::CREATED, Json(ecrits)))
+}
+
+#[derive(serde::Deserialize)]
+struct MotFamilleBody {
+    eleve_id: Uuid,
+    objet: String,
+    corps: String,
+}
+
+/// MSG-121 : la famille écrit un mot au carnet de son enfant.
+async fn ecrire_mot_famille(
+    State(state): State<AppState>,
+    session: EntSession,
+    Json(b): Json<MotFamilleBody>,
+) -> Result<(StatusCode, Json<ent_db::MotEcrit>), (StatusCode, String)> {
+    let m = state
+        .ent
+        .ecrire_mot_famille_for_actor(
+            session.etablissement_id,
+            session.user_id,
+            &session.role,
+            b.eleve_id,
+            &b.objet,
+            &b.corps,
+        )
+        .await
+        .map_err(map_db)?;
+    Ok((StatusCode::CREATED, Json(m)))
 }
 
 /// MSG-120, MSG-240 : le carnet d'un élève tel que ce compte le voit.

@@ -17540,7 +17540,7 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
     /// Prévient les personnels qu'une famille a écrit (M0b, D13) : dans l'ENT, et selon leurs
     /// préférences par la chaîne S2-8 (texte neutre, jamais le sujet ni le contenu). Jamais
     /// bloquant ; les erreurs sont journalisées.
-    async fn prevenir_personnels_famille(
+    pub(crate) async fn prevenir_personnels_famille(
         &self,
         fil: &MsgFil,
         msg: &Message,

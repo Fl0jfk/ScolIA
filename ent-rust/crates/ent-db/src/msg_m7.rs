@@ -89,6 +89,8 @@ pub struct MotVue {
     pub eleve_id: Uuid,
     pub type_mot: String,
     pub categorie: Option<String>,
+    /// `mot_famille` : retard, absence, demande ou information.
+    pub objet: Option<String>,
     pub corps: String,
     pub auteur_user_id: Uuid,
     pub cree_le: DateTime<Utc>,
@@ -168,6 +170,7 @@ struct LigneMot {
     eleve_id: Uuid,
     type_mot: String,
     categorie: Option<String>,
+    objet: Option<String>,
     signature_requise: bool,
     signature_des_deux: bool,
     responsables_seulement: bool,
@@ -232,7 +235,9 @@ impl PgEnt {
                 vie_scolaire: true,
                 ..portee
             };
-            let (fil_id, message_id) = self.poser_mot(&cmd, &corps, portee, remise).await?;
+            let (fil_id, message_id) = self
+                .poser_mot(&cmd, &corps, portee, remise, "personnel", None)
+                .await?;
             self.events
                 .publish(MetierEventDraft {
                     etablissement_id: etab,
@@ -272,6 +277,8 @@ impl PgEnt {
         corps: &str,
         portee: PorteeFil,
         remise: Option<DateTime<Utc>>,
+        origine: &str,
+        objet: Option<&str>,
     ) -> Result<(Uuid, Uuid), EntDbError> {
         let etab = cmd.etablissement_id;
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
@@ -312,7 +319,7 @@ impl PgEnt {
                 .await
                 .map_err(db)?;
                 sqlx::query(
-                    "UPDATE ent_msg_fil f SET nature = 'carnet', origine = 'personnel',
+                    "UPDATE ent_msg_fil f SET nature = 'carnet', origine = $3,
                             ouvert_par_personne_id = (SELECT pe.id FROM ent_personne pe
                                 WHERE pe.etablissement_id = f.etablissement_id AND pe.user_id = f.created_by_user_id
                                   AND pe.fusionnee_dans IS NULL),
@@ -321,6 +328,7 @@ impl PgEnt {
                 )
                 .bind(etab)
                 .bind(id)
+                .bind(origine)
                 .execute(&mut *tx)
                 .await
                 .map_err(db)?;
@@ -390,8 +398,8 @@ impl PgEnt {
         .map_err(db)?;
         sqlx::query(
             "INSERT INTO ent_msg_mot (etablissement_id, message_id, fil_id, eleve_id, type, categorie,
-                signature_requise, signature_des_deux, responsables_seulement, auteur_user_id)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
+                signature_requise, signature_des_deux, responsables_seulement, auteur_user_id, objet)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",
         )
         .bind(etab)
         .bind(message_id)
@@ -403,6 +411,7 @@ impl PgEnt {
         .bind(cmd.signature_des_deux)
         .bind(cmd.responsables_seulement)
         .bind(cmd.actor_user_id)
+        .bind(objet)
         .execute(&mut *tx)
         .await
         .map_err(db)?;
@@ -451,7 +460,7 @@ impl PgEnt {
             }
             let mids: Vec<Uuid> = messages.iter().map(|m| m.id).collect();
             let lignes: Vec<LigneMot> = sqlx::query_as(&format!(
-                "SELECT mo.message_id, mo.fil_id, mo.eleve_id, mo.type AS type_mot, mo.categorie,
+                "SELECT mo.message_id, mo.fil_id, mo.eleve_id, mo.type AS type_mot, mo.categorie, mo.objet,
                         mo.signature_requise, mo.signature_des_deux, mo.responsables_seulement,
                         (SELECT count(*) FROM ent_msg_mot_signature s
                           WHERE s.etablissement_id = mo.etablissement_id AND s.message_id = mo.message_id) AS nb_signatures,
@@ -503,6 +512,7 @@ impl PgEnt {
                     eleve_id: l.eleve_id,
                     type_mot: l.type_mot,
                     categorie: l.categorie,
+                    objet: l.objet,
                     corps: m.corps.clone(),
                     auteur_user_id: m.auteur_user_id,
                     cree_le: m.created_at,
@@ -517,6 +527,92 @@ impl PgEnt {
         }
         vues.sort_by_key(|v| (std::cmp::Reverse(v.cree_le), v.message_id));
         Ok(vues)
+    }
+
+    /// MSG-121 : la famille écrit un mot au carnet (retard prévu, absence, demande, information). Titulaire avec autorité
+    /// parentale et droit « vie scolaire », lien communicant (interdiction relue). Le mot va dans le fil carnet **de son
+    /// foyer** ; les personnels qui suivent l'élève sont prévenus par l'avis neutre de la messagerie.
+    pub async fn ecrire_mot_famille_for_actor(
+        &self,
+        etab: Uuid,
+        user: Uuid,
+        role: &str,
+        eleve_id: Uuid,
+        objet: &str,
+        corps: &str,
+    ) -> Result<MotEcrit, EntDbError> {
+        if Role::parse(role) != Some(Role::Parent) {
+            return Err(EntDbError::Forbidden);
+        }
+        let Some((lien, autorite)) = self.foyers.lien_communicant(etab, user, eleve_id).await?
+        else {
+            return Err(EntDbError::Forbidden);
+        };
+        if !autorite || !lien.peut_voir_vs {
+            return Err(EntDbError::Forbidden);
+        }
+        if !["retard", "absence", "demande", "information"].contains(&objet) {
+            return Err(DomainError::MessageVide.into());
+        }
+        let corps = corps.trim().to_string();
+        if corps.is_empty() {
+            return Err(DomainError::MessageVide.into());
+        }
+        if corps.chars().count() > MSG_CORPS_MAX_CARACTERES {
+            return Err(DomainError::MessageTropLong.into());
+        }
+        let portee = PorteeFil {
+            vie_scolaire: true,
+            foyer_lecteur_id: lien.foyer_id,
+            prive_user_id: if lien.foyer_id.is_none() {
+                Some(user)
+            } else {
+                None
+            },
+            ..PorteeFil::responsables()
+        };
+        let cmd = EcrireMot {
+            etablissement_id: etab,
+            eleve_id,
+            actor_user_id: user,
+            type_mot: "mot_famille".into(),
+            categorie: None,
+            corps: corps.clone(),
+            signature_requise: false,
+            signature_des_deux: false,
+            responsables_seulement: false,
+        };
+        let (fil_id, message_id) = self
+            .poser_mot(&cmd, &corps, portee, None, "famille", Some(objet))
+            .await?;
+        self.events
+            .publish(MetierEventDraft {
+                etablissement_id: etab,
+                type_name: types::MESSAGERIE_MOT_CREE.to_string(),
+                aggregate: AggregateKind::MsgFil,
+                aggregate_id: fil_id,
+                eleve_id: Some(eleve_id),
+                payload: json!({ "message_id": message_id, "signature_requise": false }),
+                actor_user_id: Some(user.to_string()),
+            })
+            .await?;
+        if let Some(fil) = self.messages.get_fil(etab, fil_id).await? {
+            let msg = domain_eleve::Message {
+                id: message_id,
+                etablissement_id: etab,
+                fil_id,
+                auteur_user_id: user,
+                corps,
+                created_at: Utc::now(),
+            };
+            self.prevenir_personnels_famille(&fil, &msg, Utc::now())
+                .await;
+        }
+        Ok(MotEcrit {
+            fil_id,
+            message_id,
+            remise_prevue_le: None,
+        })
     }
 
     /// MSG-117 : signer la prise de connaissance d'un mot.

@@ -389,3 +389,87 @@ async fn m7_isolation_entre_etablissements() {
         .await;
     assert!(e.is_err(), "un autre établissement ne voit pas le mot");
 }
+
+#[tokio::test]
+async fn m7b_mot_famille_ecrit_lu_du_personnel_et_refus() {
+    let Some((ent, cast)) = labo().await else {
+        return eprintln!("skip: ENT_DATABASE_URL");
+    };
+    let etab = cast.etablissement_id;
+    let (cpe, dir, lily, harry) = (
+        cast.cpe.user_id,
+        cast.direction.user_id,
+        cast.parent_lea.user_id,
+        cast.eleve_lea_id,
+    );
+    let narcissa = cast.parent_tom.user_id;
+    let p = role(Role::Parent);
+    // Témoin : le titulaire écrit.
+    let m = ent
+        .ecrire_mot_famille_for_actor(
+            etab,
+            lily,
+            p,
+            harry,
+            "retard",
+            "Harry arrivera à 9 h demain (rendez-vous médical).",
+        )
+        .await
+        .expect("mot de famille");
+    let (nature, type_msg, origine): (String, String, String) = sqlx::query_as(
+        "SELECT f.nature, m.type, f.origine FROM ent_msg m JOIN ent_msg_fil f ON f.id = m.fil_id WHERE m.id = $1",
+    )
+    .bind(m.message_id)
+    .fetch_one(ent.pool())
+    .await
+    .unwrap();
+    assert_eq!(
+        (nature.as_str(), type_msg.as_str(), origine.as_str()),
+        ("carnet", "mot", "famille")
+    );
+    // Le personnel qui suit l'élève le lit ; la famille aussi.
+    for (u, r) in [(cpe, Role::Cpe), (lily, Role::Parent)] {
+        let c = ent
+            .carnet_de_l_eleve_for_actor(etab, u, role(r), harry)
+            .await
+            .expect("lecture");
+        let v = c
+            .iter()
+            .find(|v| v.message_id == m.message_id)
+            .expect("mot lu");
+        assert_eq!(
+            (v.type_mot.as_str(), v.objet.as_deref()),
+            ("mot_famille", Some("retard"))
+        );
+    }
+    // Attaques : tiers, personnel, objet inconnu, texte vide, parent sans droit « vie scolaire ».
+    assert!(ent
+        .ecrire_mot_famille_for_actor(etab, narcissa, p, harry, "retard", "x")
+        .await
+        .is_err());
+    assert!(ent
+        .ecrire_mot_famille_for_actor(etab, cpe, role(Role::Cpe), harry, "retard", "x")
+        .await
+        .is_err());
+    assert!(ent
+        .ecrire_mot_famille_for_actor(etab, lily, p, harry, "sanction", "x")
+        .await
+        .is_err());
+    assert!(ent
+        .ecrire_mot_famille_for_actor(etab, lily, p, harry, "retard", "  ")
+        .await
+        .is_err());
+    let tom = cast.eleve_tom_id;
+    assert!(
+        ent.ecrire_mot_famille_for_actor(etab, narcissa, p, tom, "retard", "x")
+            .await
+            .is_err(),
+        "Narcissa n'a pas le droit « vie scolaire » sur Draco"
+    );
+    // D1 : interdite de communication, elle n'écrit plus.
+    poser_interdiction(&ent, etab, harry, lily, dir).await;
+    assert!(ent
+        .ecrire_mot_famille_for_actor(etab, lily, p, harry, "retard", "après")
+        .await
+        .is_err());
+}
