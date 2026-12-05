@@ -113,6 +113,22 @@ pub fn phrase(d: &DossierDto) -> String {
     )
 }
 
+/// Contrôle local du texte d'un besoin, comme le serveur : 1 à 300 points de code après trim. Le serveur refuse en
+/// plus tout texte qui nomme un trouble ou un diagnostic : on le rappelle à la saisie sans prétendre le détecter.
+pub fn verifier_besoin(texte: &str) -> Result<String, String> {
+    let n = texte.trim().chars().count();
+    if n == 0 {
+        Err("Le texte est vide.".into())
+    } else if n > ent_types::inclusion::BESOIN_TEXTE_MAX {
+        Err(format!(
+            "Le texte dépasse {} caractères ({n}).",
+            ent_types::inclusion::BESOIN_TEXTE_MAX
+        ))
+    } else {
+        Ok(texte.trim().to_string())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -203,5 +219,16 @@ mod tests {
             phrase(&l[0]),
             "Léa Martin : PPRE (programme personnalisé de réussite éducative), en préparation, échéance le 31/03/2027"
         );
+    }
+
+    #[test]
+    fn besoin_controle_comme_le_serveur() {
+        assert_eq!(verifier_besoin("  ").unwrap_err(), "Le texte est vide.");
+        assert_eq!(
+            verifier_besoin(" Perd le fil en dictée. ").unwrap(),
+            "Perd le fil en dictée."
+        );
+        assert!(verifier_besoin(&"é".repeat(300)).is_ok());
+        assert!(verifier_besoin(&"é".repeat(301)).is_err());
     }
 }

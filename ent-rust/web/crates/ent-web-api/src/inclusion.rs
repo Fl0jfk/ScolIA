@@ -4,9 +4,9 @@ use ent_types::inclusion::{
     AvisARendreDto, BesoinDto, ClorerDossierDto, CreerVersionDto, DesignerReferentDto,
     DonnerRetourDto, DossierDto, EleveAmenageDto, InviteDto, LigneJournalDto, MaConvocationDto,
     MaMesureDto, MesAccesInclusionDto, ModeleTraduitDto, ModifierParametresInclusionDto,
-    MonAccompagneDto, NoteAccompagnementDto, NouveauModeleTraduitDto, NouvelleInvitationDto,
-    NouvelleNoteAccompagnementDto, OuvrirDossierDto, ParametresInclusionDto, PersonneInvitableDto,
-    ReferentInclusionDto, SignerVersionDto, VersionDto,
+    MonAccompagneDto, NoteAccompagnementDto, NouveauBesoinDto, NouveauModeleTraduitDto,
+    NouvelleInvitationDto, NouvelleNoteAccompagnementDto, OuvrirDossierDto, ParametresInclusionDto,
+    PersonneInvitableDto, ReferentInclusionDto, SignerVersionDto, VersionDto,
 };
 
 use crate::{ApiClient, ApiError, Methode};
@@ -409,5 +409,21 @@ impl ApiClient {
         let corps = serde_json::to_value(n).map_err(|e| ApiError::Decodage(e.to_string()))?;
         self.appel(Methode::Post, "/inclusion/invites", Some(corps))
             .await
+    }
+
+    /// `POST /inclusion/besoins` (201) : signale un besoin ; 409 au-delà de 20 besoins en attente. Pas d'`Idempotency-Key`.
+    pub async fn inclusion_signaler_besoin(
+        &self,
+        eleve: uuid::Uuid,
+        texte: &str,
+    ) -> Result<(), ApiError> {
+        let corps = serde_json::to_value(NouveauBesoinDto {
+            eleve_id: eleve,
+            texte: texte.to_string(),
+        })
+        .map_err(|e| ApiError::Decodage(e.to_string()))?;
+        self.appel::<serde_json::Value>(Methode::Post, "/inclusion/besoins", Some(corps))
+            .await
+            .map(|_| ())
     }
 }

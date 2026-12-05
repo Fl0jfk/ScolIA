@@ -40,6 +40,9 @@ pub fn liens(acces: &AccesInclusion) -> Vec<(&'static str, &'static str)> {
     if acces.direction() || acces.famille() || acces.eleve() {
         v.push(("À signer", "/web/inclusion/a-signer"));
     }
+    if acces.peut_signaler() {
+        v.push(("Signaler un besoin", "/web/inclusion/signaler-un-besoin"));
+    }
     if acces.medecin() {
         v.push(("Avis à rendre", "/web/inclusion/avis-a-rendre"));
     }
@@ -90,7 +93,7 @@ mod tests {
         // La gestion ouvre aussi les réglages et les référents ; le coordonnateur seul n'a que les modèles.
         assert_eq!(
             liens(&dto(|d| d.gestion = Some("referent".into()))).len(),
-            7
+            8
         );
         assert!(liens(&dto(|d| d.coordonnateur_upe2a = true)).len() == 1);
         // Un professeur qui lit les mesures a « Mes élèves à aménagement », rien d'autre.
@@ -99,7 +102,10 @@ mod tests {
                 .iter()
                 .map(|l| l.1)
                 .collect::<Vec<_>>(),
-            vec!["/web/inclusion/mes-eleves"]
+            vec![
+                "/web/inclusion/mes-eleves",
+                "/web/inclusion/signaler-un-besoin"
+            ]
         );
         // Famille ou élève : « Mes convocations » ; un accompagnant : « Mes accompagnés ».
         for d in [dto(|d| d.famille = true), dto(|d| d.eleve = true)] {
@@ -117,7 +123,10 @@ mod tests {
                 .iter()
                 .map(|l| l.1)
                 .collect::<Vec<_>>(),
-            vec!["/web/inclusion/mes-accompagnes"]
+            vec![
+                "/web/inclusion/signaler-un-besoin",
+                "/web/inclusion/mes-accompagnes"
+            ]
         );
         assert!(liens(&AccesInclusion::default()).is_empty());
     }

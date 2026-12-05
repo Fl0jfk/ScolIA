@@ -99,4 +99,5 @@ fn inclusion_parite_listes_fermees_avec_ent_types() {
     assert_eq!(serveur, ent_types::inclusion::CATALOGUE_MESURES.to_vec());
     assert_eq!(crate::inclusion_in1::ELEVES_MAX_PAR_INVITE, ent_types::inclusion::ELEVES_MAX_PAR_INVITATION);
     assert_eq!(crate::inclusion_in1::DUREE_MAX_INVITATION, ent_types::inclusion::DUREE_MAX_INVITATION_JOURS);
+    assert_eq!(crate::inclusion_in2::TEXTE_MAX, ent_types::inclusion::BESOIN_TEXTE_MAX);
 }

@@ -46,6 +46,12 @@ impl AccesInclusion {
         self.dto.eleve
     }
 
+    /// Équipes qui peuvent signaler un besoin (menu seulement : le serveur juge élève par élève). La vie scolaire,
+    /// l'infirmerie et le psychologue n'ont pas de capacité dédiée dans la sonde : ils passent par le lien direct.
+    pub fn peut_signaler(&self) -> bool {
+        self.gere() || self.accompagnant() || self.lecture_mesures()
+    }
+
     /// Médecin du cercle de soin (indice de menu : la route juge).
     pub fn medecin(&self) -> bool {
         self.dto.medecin

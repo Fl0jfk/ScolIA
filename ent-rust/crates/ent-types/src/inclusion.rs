@@ -439,3 +439,13 @@ pub struct NouvelleInvitationDto {
 /// Nombre maximal d'élèves par invitation et durée maximale en jours (comme `ent-db::inclusion_in1`).
 pub const ELEVES_MAX_PAR_INVITATION: usize = 50;
 pub const DUREE_MAX_INVITATION_JOURS: i64 = 366;
+
+/// Longueur maximale du texte d'un besoin signalé, en points de code (comme `ent-db::inclusion_in2::TEXTE_MAX`).
+pub const BESOIN_TEXTE_MAX: usize = 300;
+
+/// Corps de `POST /inclusion/besoins` : un besoin observé en classe, sans trouble ni diagnostic nommé.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NouveauBesoinDto {
+    pub eleve_id: uuid::Uuid,
+    pub texte: String,
+}
