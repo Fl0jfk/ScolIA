@@ -1,6 +1,6 @@
 # Design system ScolIA « Académie »
 
-Statut : **squelette**. Les valeurs marquées *(à confirmer maquette)* seront fixées dès que le canevas de référence est lu. Ce document remplace la direction « Apple » décrite dans l'en-tête de `ent-rust/web/crates/ent-web-ui/style/ui.css` ; `DESIGN_SYSTEM.md` reste le document de méthode (composants, états, accessibilité).
+Statut : couleurs et mesures (étape 1) appliquées à `ui.css`, relevées sur les planches Fondations et Survols. §4 et §6 seront précisés après lecture des planches Signature et Logos. Ce document remplace la direction « Apple » décrite dans l'en-tête de `ent-rust/web/crates/ent-web-ui/style/ui.css` ; `DESIGN_SYSTEM.md` reste le document de méthode (composants, états, accessibilité).
 
 Fichier de styles partagé : `ent-rust/web/crates/ent-web-ui/style/ui.css`. Toute valeur visuelle passe par un jeton (`--c-*`, `--rayon-*`, `--font-*`) ; aucun composant ne code une couleur en dur.
 
@@ -8,15 +8,15 @@ Fichier de styles partagé : `ent-rust/web/crates/ent-web-ui/style/ui.css`. Tout
 
 | Rôle | Nom | Valeur |
 |---|---|---|
-| Fond | Marbre | *(à confirmer maquette)* |
-| Encre, texte et surfaces sombres | Basalte | *(à confirmer maquette)* |
-| Accent principal (actions, liens, focus) | Lapis | *(à confirmer maquette)* |
-| Filets d'ornement, détails de marque | Or | *(à confirmer maquette)* |
-| Tout ce qui vient de l'IA | Bronze | *(à confirmer maquette)* |
-| Présent | Pigment d'époque | *(à confirmer maquette)* |
-| Absent | Pigment d'époque | *(à confirmer maquette)* |
-| Retard | Pigment d'époque | *(à confirmer maquette)* |
-| Justifié | Pigment d'époque | *(à confirmer maquette)* |
+| Fond | Marbre | `#F3F0E8` page, `#F6F3EC` marbre de Carrare, `#FFFFFF` albâtre |
+| Encre, texte et surfaces sombres | Basalte | `#1E2024` (survol `#2B2E33`), texte secondaire « pierre » `#5A564C` |
+| Accent principal (actions, liens, focus) | Lapis-lazuli | `#23397A` (liens, sélection) |
+| Filets d'ornement, détails de marque | Or | `#A9843F`, filet `#9A7634 → #F3E2AE → #B08A43` ; ornement seul, jamais du texte |
+| Tout ce qui vient de l'IA | Bronze | `#7A5C30` (fond doux `#F4EDE1`, bord `#D9C6A3`) |
+| Présent | Vert de Vérone | `#3F6B45` |
+| Absent, danger | Terre de Sienne | `#8A3B1E` |
+| Retard, attention | Ocre | `#8A5A00` |
+| Justifié | Pourpre de Tyr | `#6B2D5C` |
 
 Règles : un seul accent (lapis) ; l'or n'est jamais un fond de texte ; le bronze est réservé à l'IA et signale son origine ; contraste texte ≥ 4,5:1 (AA) vérifié pour chaque paire ; un état (présent, absent, retard, justifié) n'est jamais porté par la couleur seule, toujours avec un libellé ou une forme.
 
@@ -70,3 +70,5 @@ Chaque étape : capture de l'application comparée à la maquette avant de passe
 
 - Licence de Michelangelus : à vérifier (lien attendu). Cormorant Garamond reste en place.
 - Citations antiques : la phrase sur Thésée et Ariane est une création ; un recueil de 15 à 20 citations à source vérifiée est requis avant la mise en production.
+
+Filets : veine `#CFC8B8` (champs, boutons), `#E0DACD` (cartes, tableaux). Le thème sombre est retiré de `ui.css` en attendant sa refonte.
