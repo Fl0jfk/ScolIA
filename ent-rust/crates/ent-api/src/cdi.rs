@@ -10,6 +10,9 @@ use ent_db::cdi::{
     AutoriteVue, ChangerStatut, CreerAutorite, CreerExemplaires, ExemplaireVue, FaitExemplaire, LocalisationVue, ModifierExemplaire,
     NoticeSaisie, NoticeVue, ParametresCdi, PoserLocalisationCdi, RechercheNotices, ReglerParametresCdi, RetirerExemplaire, SerieVue, SujetVue,
 };
+use ent_db::cdi_pret::{
+    CarteEmise, CategorieVue, EmprunteurVue, EnregistrerRetour, OuvrirPret, PretVue, ReglerCategorie, ResultatRetour,
+};
 use ent_db::EntDbError;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -37,6 +40,17 @@ pub fn routes() -> Router<AppState> {
         .route("/cdi/exemplaires/{id}/statut", post(statut_exemplaire))
         .route("/cdi/exemplaires/{id}/retrait", post(retirer_exemplaire))
         .route("/cdi/exemplaires/{id}/faits", get(faits_exemplaire))
+        .route("/cdi/categories", get(categories).post(amorcer_categories))
+        .route("/cdi/categories/{id}", axum::routing::put(regler_categorie))
+        .route("/cdi/cartes", post(emettre_carte))
+        .route("/cdi/cartes/{personne_id}/revocation", post(revoquer_carte))
+        // Le jeton d'une carte voyage dans le corps (POST), jamais dans une URL : elle finirait dans les journaux.
+        .route("/cdi/comptoir/emprunteur", post(emprunteur_par_carte))
+        .route("/cdi/comptoir/prets-en-cours", post(prets_en_cours))
+        .route("/cdi/prets", post(ouvrir_pret))
+        .route("/cdi/retours", post(enregistrer_retour))
+        .route("/cdi/prets/{id}/prolongation", post(prolonger_pret))
+        .route("/cdi/prets/deliement", post(delier_prets))
         .layer(axum::middleware::map_response(sans_cache))
 }
 
@@ -155,4 +169,59 @@ async fn retirer_exemplaire(State(st): State<AppState>, s: EntSession, Path(id):
 
 async fn faits_exemplaire(State(st): State<AppState>, s: EntSession, Path(id): Path<Uuid>) -> Res<Json<Vec<FaitExemplaire>>> {
     json(st.ent.cdi_exemplaire_faits_for_actor(s.etablissement_id, s.user_id, &s.role, id).await)
+}
+
+async fn categories(State(st): State<AppState>, s: EntSession) -> Res<Json<Vec<CategorieVue>>> {
+    json(st.ent.cdi_categories_for_actor(s.etablissement_id, s.user_id, &s.role).await)
+}
+
+async fn amorcer_categories(State(st): State<AppState>, s: EntSession) -> Res<(StatusCode, Json<Vec<CategorieVue>>)> {
+    cree(st.ent.cdi_categories_amorcer_for_actor(s.etablissement_id, s.user_id, &s.role).await)
+}
+
+async fn regler_categorie(State(st): State<AppState>, s: EntSession, Path(id): Path<Uuid>, Json(r): Json<ReglerCategorie>) -> Res<Json<CategorieVue>> {
+    json(st.ent.cdi_categorie_regler_for_actor(s.etablissement_id, s.user_id, &s.role, id, r).await)
+}
+
+#[derive(Debug, Deserialize)]
+struct CarteBody {
+    personne_id: Uuid,
+    categorie: String,
+}
+
+async fn emettre_carte(State(st): State<AppState>, s: EntSession, Json(b): Json<CarteBody>) -> Res<(StatusCode, Json<CarteEmise>)> {
+    cree(st.ent.cdi_carte_emettre_for_actor(s.etablissement_id, s.user_id, &s.role, b.personne_id, &b.categorie).await)
+}
+
+async fn revoquer_carte(State(st): State<AppState>, s: EntSession, Path(personne_id): Path<Uuid>) -> Res<StatusCode> {
+    st.ent.cdi_carte_revoquer_for_actor(s.etablissement_id, s.user_id, &s.role, personne_id).await.map(|_| StatusCode::NO_CONTENT).map_err(map_db)
+}
+
+#[derive(Debug, Deserialize)]
+struct JetonBody {
+    jeton: String,
+}
+
+async fn emprunteur_par_carte(State(st): State<AppState>, s: EntSession, Json(b): Json<JetonBody>) -> Res<Json<EmprunteurVue>> {
+    json(st.ent.cdi_emprunteur_par_carte_for_actor(s.etablissement_id, s.user_id, &s.role, &b.jeton).await)
+}
+
+async fn prets_en_cours(State(st): State<AppState>, s: EntSession, Json(b): Json<JetonBody>) -> Res<Json<Vec<PretVue>>> {
+    json(st.ent.cdi_prets_en_cours_for_actor(s.etablissement_id, s.user_id, &s.role, &b.jeton).await)
+}
+
+async fn ouvrir_pret(State(st): State<AppState>, s: EntSession, Json(o): Json<OuvrirPret>) -> Res<(StatusCode, Json<PretVue>)> {
+    cree(st.ent.cdi_pret_ouvrir_for_actor(s.etablissement_id, s.user_id, &s.role, o).await)
+}
+
+async fn enregistrer_retour(State(st): State<AppState>, s: EntSession, Json(r): Json<EnregistrerRetour>) -> Res<Json<ResultatRetour>> {
+    json(st.ent.cdi_pret_retour_for_actor(s.etablissement_id, s.user_id, &s.role, r).await)
+}
+
+async fn prolonger_pret(State(st): State<AppState>, s: EntSession, Path(id): Path<Uuid>) -> Res<Json<PretVue>> {
+    json(st.ent.cdi_pret_prolonger_for_actor(s.etablissement_id, s.user_id, &s.role, id).await)
+}
+
+async fn delier_prets(State(st): State<AppState>, s: EntSession) -> Res<Json<serde_json::Value>> {
+    json(st.ent.cdi_prets_delier_for_actor(s.etablissement_id, s.user_id, &s.role).await.map(|n| serde_json::json!({ "deliés": n })))
 }

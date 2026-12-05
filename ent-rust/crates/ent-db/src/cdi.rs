@@ -386,7 +386,7 @@ fn valider_notice(n: &NoticeSaisie) -> Result<NoticeValide, EntDbError> {
     })
 }
 
-async fn journaliser_exemplaire(
+pub(crate) async fn journaliser_exemplaire(
     c: &mut PgConnection,
     etab: Uuid,
     exemplaire: Uuid,

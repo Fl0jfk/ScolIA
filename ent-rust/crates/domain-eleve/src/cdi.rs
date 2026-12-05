@@ -322,6 +322,76 @@ pub fn code_barres_saisi_admis(code: &str) -> bool {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+// Prêt (BIB2)
+// ---------------------------------------------------------------------------------------------------------------
+
+codes! {
+    /// Catégorie d'emprunteur (§10.1).
+    CategorieEmprunteur {
+        EleveCollege => "eleve_college", EleveLycee => "eleve_lycee", EleveInterne => "eleve_interne",
+        Personnel => "personnel", Intervenant => "intervenant",
+    }
+}
+
+/// Valeurs par défaut prêtes (D-023) : (maximum de documents, durée en jours, prolongations).
+pub fn regle_par_defaut(c: CategorieEmprunteur) -> (i32, i32, i32) {
+    match c {
+        CategorieEmprunteur::Personnel => (10, 56, 1),
+        CategorieEmprunteur::Intervenant => (5, 28, 1),
+        _ => (3, 21, 1),
+    }
+}
+
+/// Durée par défaut d'une nature plus courte que la règle générale (DVD, revues : une semaine).
+pub fn duree_nature_par_defaut(n: NatureNotice) -> Option<i32> {
+    match n {
+        NatureNotice::Dvd | NatureNotice::Cd | NatureNotice::Periodique | NatureNotice::Numero => Some(7),
+        _ => None,
+    }
+}
+
+/// Contrôle d'un prêt au comptoir. Retourne le refus en phrase fixe, `None` si le prêt est permis.
+///
+/// * `en_cours` : prêts ouverts de l'emprunteur ; `en_retard` : parmi eux, ceux dont l'échéance est dépassée ;
+/// * R-CDI7 : un retard ne bloque que **le prêt suivant**, et une dérogation motivée du documentaliste le lève ;
+/// * le maximum de documents se dérogue de la même façon.
+pub fn refus_pret(
+    statut: StatutExemplaire,
+    pretable: bool,
+    maximum: i32,
+    en_cours: i32,
+    en_retard: i32,
+    derogation: bool,
+) -> Option<&'static str> {
+    match statut {
+        StatutExemplaire::Disponible => {}
+        StatutExemplaire::EnPret => return Some("l'exemplaire est déjà prêté : enregistrer son retour"),
+        StatutExemplaire::Reserve => return Some("l'exemplaire est mis de côté pour une réservation"),
+        StatutExemplaire::ExcluPret => return Some("document en consultation sur place"),
+        StatutExemplaire::EnReparation => return Some("l'exemplaire est en réparation"),
+        StatutExemplaire::Perdu => return Some("l'exemplaire est déclaré perdu"),
+        StatutExemplaire::Retire => return Some("l'exemplaire est sorti de l'inventaire"),
+    }
+    if !pretable {
+        return Some("ce type de document ne se prête pas à cette catégorie d'emprunteur");
+    }
+    if !derogation {
+        if en_retard > 0 {
+            return Some("l'emprunteur a un document en retard : le rendre, ou déroger avec un motif");
+        }
+        if en_cours >= maximum {
+            return Some("nombre maximum de documents atteint : déroger avec un motif");
+        }
+    }
+    None
+}
+
+/// Échéance : `jour` + `duree` jours.
+pub fn echeance(jour: chrono::NaiveDate, duree_jours: i32) -> chrono::NaiveDate {
+    jour + chrono::Duration::days(duree_jours.max(1) as i64)
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------------------------------------------
 
@@ -421,5 +491,29 @@ mod tests {
         assert!(!code_barres_saisi_admis("cdi1234"));
         assert!(!code_barres_saisi_admis("ab"));
         assert!(!code_barres_saisi_admis("a b c"));
+    }
+
+    #[test]
+    fn controle_du_pret() {
+        use StatutExemplaire::*;
+        assert_eq!(refus_pret(Disponible, true, 3, 0, 0, false), None);
+        assert!(refus_pret(EnPret, true, 3, 0, 0, true).is_some(), "un exemplaire prêté ne se prête pas, même avec dérogation");
+        assert!(refus_pret(ExcluPret, true, 3, 0, 0, true).is_some());
+        assert!(refus_pret(Disponible, false, 3, 0, 0, true).is_some(), "nature non prêtable");
+        assert!(refus_pret(Disponible, true, 3, 3, 0, false).is_some(), "maximum atteint");
+        assert_eq!(refus_pret(Disponible, true, 3, 3, 0, true), None, "dérogation");
+        assert!(refus_pret(Disponible, true, 3, 1, 1, false).is_some(), "R-CDI7 : le retard bloque le prêt suivant");
+        assert_eq!(refus_pret(Disponible, true, 3, 1, 1, true), None);
+    }
+
+    #[test]
+    fn regles_par_defaut() {
+        assert_eq!(regle_par_defaut(CategorieEmprunteur::EleveCollege), (3, 21, 1));
+        assert_eq!(regle_par_defaut(CategorieEmprunteur::Personnel), (10, 56, 1));
+        assert_eq!(duree_nature_par_defaut(NatureNotice::Dvd), Some(7));
+        assert_eq!(duree_nature_par_defaut(NatureNotice::Livre), None);
+        let j = chrono::NaiveDate::from_ymd_opt(2026, 12, 7).unwrap();
+        assert_eq!(echeance(j, 21), chrono::NaiveDate::from_ymd_opt(2026, 12, 28).unwrap());
+        assert_eq!(CategorieEmprunteur::TOUS.len(), 5);
     }
 }

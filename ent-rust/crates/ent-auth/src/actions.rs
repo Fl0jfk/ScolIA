@@ -806,6 +806,9 @@ pub enum Action {
     CdiCataloguer,
     /// Socle 45, lot BIB1 (CDI-131 à CDI-135) : créer des exemplaires, changer localisation, état et statut.
     CdiExemplaires,
+    /// Socle 45, lot BIB2 (CDI-150 à CDI-170) : cartes d'emprunteur, prêt, retour, prolongation au comptoir ; identité
+    /// minimale de l'emprunteur (R-CDI21). Jamais la direction par défaut : les lectures d'un élève ne la regardent pas (R-CDI1).
+    CdiPreter,
 }
 
 /// Sur quoi une action s'applique.
@@ -830,7 +833,7 @@ pub enum Portee {
 }
 
 impl Action {
-    pub const TOUTES: [Action; 333] = [
+    pub const TOUTES: [Action; 334] = [
         Action::NotesLire,
         Action::NotesSaisir,
         Action::CompetencesEvaluer,
@@ -911,6 +914,7 @@ impl Action {
         Action::CdiParametrer,
         Action::CdiCataloguer,
         Action::CdiExemplaires,
+        Action::CdiPreter,
         // Transverse « individu » (2026-11-27) : hors des 53 historiques et hors de la fin du tableau (positions testées).
         Action::PersonnesIndividuRelier,
         Action::PersonnesIndividuLever,
@@ -1213,6 +1217,7 @@ impl Action {
             Self::CdiParametrer => "cdi.parametrer",
             Self::CdiCataloguer => "cdi.cataloguer",
             Self::CdiExemplaires => "cdi.exemplaires",
+            Self::CdiPreter => "cdi.preter",
             Self::AbsencesLire => "absences.lire",
             Self::AbsencesJustifier => "absences.justifier",
             Self::DossierLire => "dossier.lire",
@@ -1552,6 +1557,7 @@ impl Action {
             Self::CdiParametrer => "Paramétrer le CDI (activation, mode, localisations)",
             Self::CdiCataloguer => "Cataloguer : notices, auteurs, sujets et séries du CDI",
             Self::CdiExemplaires => "Gérer les exemplaires du CDI (création, localisation, état, statut)",
+            Self::CdiPreter => "Prêter et rendre au comptoir du CDI (cartes, prêts, retours, prolongations)",
             Self::AbsencesLire => "Lire les absences et la vie scolaire",
             Self::AbsencesJustifier => "Traiter les justificatifs d'absence",
             Self::DossierLire => "Consulter le dossier de l'élève",
@@ -2035,6 +2041,7 @@ impl Action {
             | Self::CdiParametrer
             | Self::CdiCataloguer
             | Self::CdiExemplaires
+            | Self::CdiPreter
             | Self::SanteModuleLire
             | Self::SanteModuleGerer
             | Self::SanteModuleAttester
@@ -3481,6 +3488,11 @@ fn socle_45_cdi(role: Role, d: &mut Vec<(Action, Portee)>) {
         for a in [Action::CdiParametrer, Action::CdiCataloguer, Action::CdiExemplaires] {
             d.push((a, Portee::Etablissement));
         }
+    }
+    // R-CDI1 : la direction ne lit pas les prêts d'un élève ; le comptoir est attribué au modèle « Documentaliste » et
+    // « Comptoir CDI ». L'administrateur technique le garde pour la mise en service.
+    if role == Role::Admin {
+        d.push((Action::CdiPreter, Portee::Etablissement));
     }
     if matches!(role, Role::Admin | Role::Direction | Role::Administratif | Role::Cpe | Role::Prof | Role::Accueil | Role::Personnel) {
         d.push((Action::CdiLire, Portee::Etablissement));
