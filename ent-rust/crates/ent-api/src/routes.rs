@@ -5219,6 +5219,8 @@ async fn publier_annonce(
         .await
         .map_err(map_db)?;
     let mut v = serde_json::to_value(AnnonceDto::from(&apercu.annonce)).unwrap_or_default();
+    // Hors `AnnonceDto` : le contrat mobile des listes reste inchangé.
+    v["apercu_expire_le"] = serde_json::to_value(apercu.annonce.apercu_expire_le).unwrap_or_default();
     v["nb_eleves"] = apercu.nb_eleves.into();
     v["nb_responsables"] = apercu.nb_responsables.into();
     v["nb_eleves_sans_responsable"] = apercu.nb_eleves_sans_responsable.into();
