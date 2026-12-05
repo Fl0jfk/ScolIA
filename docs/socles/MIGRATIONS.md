@@ -812,3 +812,6 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 
 ### Socle 42, lot V6a (2026-12-05)
 **742** `sortie_appel_etape` : appels d'étape saisis hors ligne puis synchronisés (`ent_sortie_appel_etape` : clé d'appareil unique, heure de l'appareil et heure de synchronisation ; `ent_sortie_appel_etape_ligne` : présence par participant), ajout seul, RLS. Numéro sous 6434, vérifié libre sur toutes les branches distantes le 2026-12-05. Fin de tableau (règle 38), `MIGRATION_TAG` inchangé. 2 tables d'établissement avec RLS (+2 au compteur du test RLS).
+
+### Socle 44, lot M1 (2026-12-05)
+**743** `materiel_m1` : inventaire, prêts et retours, demandes d'intervention (`ent_materiel_bien`, `ent_materiel_pret`, `ent_materiel_journal` et `ent_materiel_intervention_suivi` en ajout seul, `ent_materiel_intervention`) ; RLS posée ; additive.

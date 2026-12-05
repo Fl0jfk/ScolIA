@@ -910,6 +910,8 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // Socle 42 voyages, lot V6a (742, appels d'étape saisis hors ligne puis synchronisés, ajout seul ; **fin de tableau**,
     // règle 38). Numéro sous 6434 : `MIGRATION_TAG` inchangé.
     m!("742_sortie_appel_etape"),
+    // Socle 44 (matériel), lot M1 (743 : inventaire, prêts, demandes d'intervention ; **fin de tableau**, règle 38). `MIGRATION_TAG` inchangé.
+    m!("743_materiel_m1"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
