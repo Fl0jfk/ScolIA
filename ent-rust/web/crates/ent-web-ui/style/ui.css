@@ -170,8 +170,8 @@ button { -webkit-user-select: none; user-select: none; }
 }
 
 /* Le focus clavier l'emporte toujours sur le survol et sur l'état « page courante ». */
-.ui-btn:focus-visible, .ui-coquille__lien:focus-visible { box-shadow: var(--focus); }
-.ui-champ__controle:focus-visible { box-shadow: inset 0 0 0 1px var(--c-encre), var(--focus); }
+.ui-btn:focus-visible, .ui-coquille__lien:focus-visible { box-shadow: var(--focus) !important; }
+.ui-champ__controle:focus-visible { box-shadow: inset 0 0 0 1px var(--c-encre), var(--focus) !important; }
 /* Boutons-liens : le texte reste lisible au survol. */
 a.ui-btn--primaire, a.ui-btn--primaire:hover, a.ui-btn--sombre:hover { color: #fff; }
 a.ui-btn--sombre { color: var(--c-surface); }
