@@ -19,6 +19,18 @@ enum class Module(val titre: String) {
     AESH("Mes élèves"),
     /** Inclusion (IN10a) : aménagements de l'élève, ou de l'enfant pour une famille. */
     MES_AMENAGEMENTS("Mes aménagements"),
+    /** Santé (S11) : file de l'infirmerie et registre des PAI, pour le cercle de soins. */
+    INFIRMERIE("Infirmerie"),
+    /** Santé (S11) : le PAI de l'élève, ou de l'enfant pour une famille (lecture). */
+    MON_PAI("PAI"),
+    /** Restauration (socle 40) : menus de la semaine et droit au repas de l'élève, ou de l'enfant pour une famille. */
+    REPAS("Repas"),
+    /** Internat (socle 41) : installation de la rentrée, planning, sorties de groupe de l'enfant. */
+    INTERNAT("Internat"),
+    /** Internat (socle 41, I6) : appel de nuit du surveillant (ouvrir, pointer, clore) ; validation et corrections restent sur le web. */
+    APPEL_NUIT("Appel de nuit"),
+    /** Voyages et sorties (socle 42) : mes voyages (famille, élève) ou ceux que je porte ou encadre (personnel). */
+    VOYAGES("Voyages"),
     PROFIL("Mon compte"),
 }
 
@@ -66,8 +78,8 @@ object Capacites {
         val m = linkedSetOf(Module.ACCUEIL)
         var enseigne = false
         when (profil) {
-            Profil.ELEVE -> m += listOf(Module.EDT, Module.AGENDA, Module.NOTES, Module.MESSAGERIE, Module.MES_AMENAGEMENTS)
-            Profil.FAMILLE -> m += listOf(Module.ABSENCES, Module.NOTES, Module.AGENDA, Module.MESSAGERIE, Module.EDT, Module.MES_AMENAGEMENTS)
+            Profil.ELEVE -> m += listOf(Module.EDT, Module.AGENDA, Module.NOTES, Module.MESSAGERIE, Module.MES_AMENAGEMENTS, Module.MON_PAI, Module.REPAS, Module.INTERNAT, Module.VOYAGES)
+            Profil.FAMILLE -> m += listOf(Module.ABSENCES, Module.NOTES, Module.AGENDA, Module.MESSAGERIE, Module.EDT, Module.MES_AMENAGEMENTS, Module.MON_PAI, Module.REPAS, Module.INTERNAT, Module.VOYAGES)
             Profil.PERSONNEL -> {
                 fun a(action: String, portee: (String) -> Boolean = { true }) =
                     droits.any { it.action == action && portee(it.portee) }
@@ -88,6 +100,12 @@ object Capacites {
                 // Registre des violations (socle 27) : tout personnel déclare en trente secondes ; le registre reste
                 // sur le web. Élèves et familles passent par le guichet des droits.
                 if (a("violations.declarer")) m += Module.SIGNALER
+                // Santé (S11) : la file de l'infirmerie se montre à qui saisit le registre (infirmière du cercle) ; le serveur juge.
+                if (a("sante.registre.saisir")) m += Module.INFIRMERIE
+                // Internat (I6) : l'appel de nuit se montre à qui a le droit d'appel ; le serveur juge périmètre et horaires.
+                if (a("internat.appel")) m += Module.APPEL_NUIT
+                // Voyages (S42) : la liste minimale des sorties se montre à qui y a droit ; le serveur juge le détail.
+                if (a("voyages.annuaire")) m += Module.VOYAGES
                 // Inclusion (IN10a) : aucun droit n'est émis pour l'AESH (le serveur juge sur l'affectation en cours) ;
                 // « Mes élèves » est proposé au personnel qui n'a ni appel, ni vie scolaire, ni saisie de notes.
                 if (Module.APPEL !in m && Module.VIE_SCOLAIRE !in m && !a("notes.saisir")) m += Module.AESH
@@ -111,7 +129,7 @@ object Capacites {
     private fun ordreNavigation(modules: List<Module>): List<Module> {
         val prioritaires = listOf(
             Module.ACCUEIL, Module.APPEL, Module.VIE_SCOLAIRE, Module.ABSENCES,
-            Module.MESSAGERIE, Module.NOTES, Module.EDT, Module.AGENDA, Module.SAISIE_NOTES, Module.SIGNALER,
+            Module.APPEL_NUIT, Module.INFIRMERIE, Module.MESSAGERIE, Module.NOTES, Module.EDT, Module.AGENDA, Module.SAISIE_NOTES, Module.SIGNALER,
         )
         val tri = modules.sortedBy { mod -> prioritaires.indexOf(mod).let { if (it < 0) Int.MAX_VALUE else it } }
         // « Mon compte » toujours en dernier.

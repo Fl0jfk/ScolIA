@@ -486,6 +486,10 @@ pub fn router() -> Router<AppState> {
             "/menus-cantine",
             get(list_menus_cantine).post(upsert_menu_cantine),
         )
+        // Socle 40, lot R5 (première tranche) : les 14 allergènes par ligne de menu, lus par la famille et l'élève
+        // (menus publiés), déclarés par la gestion de la restauration.
+        .route("/menus-cantine/allergenes", get(list_allergenes_menus))
+        .route("/menus-cantine/{id}/allergenes", put(declarer_allergenes_menu))
         .route(
             "/tarifs-conso",
             get(list_tarifs_conso).post(creer_tarif_conso),
@@ -5869,6 +5873,43 @@ async fn list_menus_cantine(
         .await
         .map_err(map_db)?;
     Ok(Json(list.iter().map(MenuCantineDto::from).collect()))
+}
+
+/// Allergènes des menus d'une période (même accès que `GET /menus-cantine` : une famille ou un élève ne lit que les
+/// menus publiés). Une ligne `declare = false` se lit « non renseigné ».
+async fn list_allergenes_menus(
+    State(state): State<AppState>,
+    session: EntSession,
+    Query(q): Query<MenusCantineQuery>,
+) -> Result<Json<Vec<ent_db::AllergenesMenu>>, (StatusCode, String)> {
+    let debut = q.debut.unwrap_or_else(today_utc);
+    let fin = q.fin.unwrap_or(debut + chrono::Duration::days(6));
+    let v = state
+        .ent
+        .menus_allergenes_for_actor(session.etablissement_id, &session.role, debut, fin)
+        .await
+        .map_err(map_db)?;
+    Ok(Json(v))
+}
+
+#[derive(Debug, Deserialize)]
+struct AllergenesMenuBody {
+    lignes: Vec<ent_db::AllergenesSaisis>,
+}
+
+/// Déclare les allergènes de lignes d'un menu (gestion de la restauration).
+async fn declarer_allergenes_menu(
+    State(state): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<AllergenesMenuBody>,
+) -> Result<Json<ent_db::AllergenesMenu>, (StatusCode, String)> {
+    let v = state
+        .ent
+        .menu_allergenes_declarer_for_actor(session.etablissement_id, &session.role, session.user_id, id, b.lignes)
+        .await
+        .map_err(map_db)?;
+    Ok(Json(v))
 }
 
 async fn upsert_menu_cantine(

@@ -2,7 +2,7 @@ import Foundation
 
 /// Écrans de l'appli quotidienne (D-003), dans l'ordre d'affichage par défaut.
 public enum Module: String, CaseIterable, Identifiable, Sendable {
-    case accueil, appel, vieScolaire, absences, notes, saisieNotes, agenda, edt, messagerie, signaler, aesh, mesAmenagements, profil
+    case accueil, appel, vieScolaire, absences, notes, saisieNotes, agenda, edt, messagerie, signaler, aesh, mesAmenagements, infirmerie, monPai, repas, internat, appelNuit, voyages, profil
     public var id: String { rawValue }
     public var titre: String {
         switch self {
@@ -18,6 +18,12 @@ public enum Module: String, CaseIterable, Identifiable, Sendable {
         case .signaler: return "Signaler un incident"
         case .aesh: return "Mes élèves"
         case .mesAmenagements: return "Mes aménagements"
+        case .infirmerie: return "Infirmerie"
+        case .monPai: return "PAI"
+        case .repas: return "Repas"
+        case .internat: return "Internat"
+        case .appelNuit: return "Appel de nuit"
+        case .voyages: return "Voyages"
         case .profil: return "Mon compte"
         }
     }
@@ -36,6 +42,12 @@ public enum Module: String, CaseIterable, Identifiable, Sendable {
         case .signaler: return "lock.shield"
         case .aesh: return "person.2"
         case .mesAmenagements: return "checkmark.shield"
+        case .infirmerie: return "cross.case"
+        case .monPai: return "heart.text.square"
+        case .repas: return "fork.knife"
+        case .internat: return "bed.double"
+        case .appelNuit: return "moon.stars"
+        case .voyages: return "airplane"
         case .profil: return "person.crop.circle"
         }
     }
@@ -83,8 +95,8 @@ public enum Capacites {
         var m: [Module] = [.accueil]
         var enseigne = false
         switch profil {
-        case .eleve: m += [.edt, .agenda, .notes, .messagerie, .mesAmenagements]
-        case .famille: m += [.absences, .notes, .agenda, .messagerie, .edt, .mesAmenagements]
+        case .eleve: m += [.edt, .agenda, .notes, .messagerie, .mesAmenagements, .monPai, .repas, .internat, .voyages]
+        case .famille: m += [.absences, .notes, .agenda, .messagerie, .edt, .mesAmenagements, .monPai, .repas, .internat, .voyages]
         case .personnel:
             func a(_ action: String, _ portee: (String) -> Bool = { _ in true }) -> Bool {
                 droits.contains { $0.action == action && portee($0.portee) }
@@ -105,11 +117,17 @@ public enum Capacites {
             // Registre des violations (socle 27) : tout personnel déclare en trente secondes ; le registre reste
             // sur le web. Élèves et familles passent par le guichet des droits.
             if a("violations.declarer") { m.append(.signaler) }
+            // Santé (S11) : la file de l'infirmerie se montre à qui saisit le registre (infirmière du cercle) ; le serveur juge.
+            if a("sante.registre.saisir") { m.append(.infirmerie) }
+            // Internat (I6) : l'appel de nuit se montre à qui a le droit d'appel ; le serveur juge périmètre et horaires.
+            if a("internat.appel") { m.append(.appelNuit) }
+            // Voyages (S42) : la liste minimale des sorties se montre à qui y a droit ; le serveur juge le détail.
+            if a("voyages.annuaire") { m.append(.voyages) }
             // Inclusion (IN10a) : aucun droit n'est émis pour l'AESH (le serveur juge sur l'affectation en cours) ;
             // « Mes élèves » est proposé au personnel qui n'a ni appel, ni vie scolaire, ni saisie de notes.
             if !m.contains(.appel) && !m.contains(.vieScolaire) && !a("notes.saisir") { m.append(.aesh) }
         }
-        let ordre: [Module] = [.accueil, .appel, .vieScolaire, .absences, .messagerie, .notes, .edt, .agenda, .saisieNotes, .signaler]
+        let ordre: [Module] = [.accueil, .appel, .vieScolaire, .absences, .appelNuit, .infirmerie, .messagerie, .notes, .edt, .agenda, .saisieNotes, .signaler]
         let tries = m.sorted { (ordre.firstIndex(of: $0) ?? 99) < (ordre.firstIndex(of: $1) ?? 99) }
         return Espace(profil: profil, modules: tries + [.profil], enrolementRequis: false, enseigne: enseigne)
     }
