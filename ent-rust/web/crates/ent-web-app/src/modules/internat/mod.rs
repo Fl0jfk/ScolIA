@@ -8,7 +8,9 @@
 //! la marque « à l'infirmerie » ne dit rien du motif.
 
 pub mod modele;
+pub mod modele_securite;
 pub mod modele_sorties;
+pub mod securite;
 pub mod sorties;
 
 use chrono::NaiveDate;
@@ -109,6 +111,7 @@ pub fn PageInternatNuit() -> impl IntoView {
             </Bouton>
             <a class="ui-bouton ui-bouton--secondaire" href=navigation::INTERNAT_PLAN>"Plan des lits"</a>
             <a class="ui-bouton ui-bouton--secondaire" href=navigation::INTERNAT_SORTIES>"Sorties et absences"</a>
+            <a class="ui-bouton ui-bouton--secondaire" href=navigation::INTERNAT_SECURITE>"Sécurité de nuit"</a>
         </div>
         <section class="ra-section" aria-labelledby="int-attendu">
             <h2 id="int-attendu" class="vs-section-titre">
