@@ -410,6 +410,11 @@ pub mod types {
     /// Exercice de nuit à faire (mois de la rentrée, deux de nuit par an) : bâtiment, motif, échéance. Avis aux
     /// responsables de l'internat (consommateur `i4.internat_alertes`).
     pub const INTERNAT_EXERCICE_A_FAIRE: &str = "internat.exercice_a_faire";
+    // Socle 14, lot AC0 : registre des visiteurs. Codes, compteurs et durées ; jamais un nom ni un organisme.
+    /// Arrivée d'un visiteur : motif, visite d'une personne ou d'un service, nombre d'accompagnants.
+    pub const ACCUEIL_VISITE_ARRIVEE: &str = "accueil.visite_arrivee";
+    /// Départ d'un visiteur : durée en minutes.
+    pub const ACCUEIL_VISITE_DEPART: &str = "accueil.visite_depart";
     // Socle 41, palier I8 : rentrée et installation. Identifiants, codes, dates et compteurs ; jamais de nom.
     /// Campagne d'installation configurée (année, nombre de jours et de créneaux, capacité, fenêtre).
     pub const INTERNAT_INSTALLATION_CONFIGUREE: &str = "internat.installation_configuree";
@@ -765,6 +770,8 @@ pub enum AggregateKind {
     Discipline,
     /// Instances et vie démocratique du socle 46 (lot DEM0) : instances, mandats. Charge utile : identifiants seulement.
     Instance,
+    /// Accueil et sûreté du socle 14 (lot AC0 : registre des visiteurs). Charge utile : codes et compteurs seulement.
+    Accueil,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
