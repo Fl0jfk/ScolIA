@@ -2376,3 +2376,463 @@ fn empreinte_relance(id: Uuid, numero: i16, cibles: &[(Uuid, Option<Uuid>, bool)
     u.sort();
     crate::campagnes::sha256_hex(&format!("relance|{id}|{numero}|{}", u.join(",")))
 }
+
+// ───────────────────────────── Campagnes à réponse attendue (AN4a) ─────────────────────────────
+
+/// Attentes par publication (§12.1) : au-delà, la campagne devient illisible pour une famille.
+pub const ATTENTES_MAX: i64 = 5;
+/// Prolongations d'une même attente (tracées).
+pub const PROLONGATIONS_MAX: i16 = 5;
+
+#[derive(Debug, Clone, Serialize)]
+pub struct AttenteClasse {
+    pub classe: String,
+    pub cibles: i64,
+    pub repondu: i64,
+}
+
+/// Une attente et son état. Le 17 ne lit que « répondu / pas répondu » : jamais le contenu d'une réponse (socle 18).
+#[derive(Debug, Clone, Serialize)]
+pub struct AttenteVue {
+    pub id: Uuid,
+    pub publication_id: Uuid,
+    pub type_attente: String,
+    pub formulaire_id: Uuid,
+    pub libelle: String,
+    pub echeance: DateTime<Utc>,
+    pub prolongations: i16,
+    pub cloturee_le: Option<DateTime<Utc>>,
+    pub ouverte: bool,
+    pub nb_cibles: i64,
+    pub nb_repondu: i64,
+    pub nb_non_repondu: i64,
+    pub par_classe: Vec<AttenteClasse>,
+    /// Élèves sans réponse (200 au plus).
+    pub non_repondants: Vec<NonLecteur>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct NouvelleAttente {
+    pub formulaire_id: Uuid,
+    pub libelle: String,
+    pub echeance: DateTime<Utc>,
+}
+
+/// Une ligne de l'export « à jour / pas à jour » : sans contenu de réponse.
+#[derive(Debug, Clone, Serialize)]
+pub struct LigneExportAttente {
+    pub eleve_id: Uuid,
+    pub prenom: String,
+    pub nom: String,
+    pub classe: Option<String>,
+    pub a_jour: bool,
+}
+
+type LigneEtat = (Uuid, String, String, Option<String>, bool);
+
+async fn etats_formulaire(
+    conn: &mut sqlx::PgConnection,
+    etab: Uuid,
+    formulaire: Uuid,
+) -> Result<Vec<LigneEtat>, EntDbError> {
+    Ok(sqlx::query_as(
+        "SELECT el.id, el.prenom, el.nom,
+                (SELECT c2.libelle FROM ent_affectation a JOIN ent_classe c2 ON c2.etablissement_id = a.etablissement_id AND c2.id = a.classe_id
+                  WHERE a.etablissement_id = $1 AND a.eleve_id = el.id AND a.classe_id IS NOT NULL
+                    AND a.date_debut <= ent_aujourdhui_etab($1) AND (a.date_fin IS NULL OR a.date_fin >= ent_aujourdhui_etab($1))
+                  ORDER BY a.date_debut DESC LIMIT 1) AS classe,
+                EXISTS (SELECT 1 FROM ent_frm_soumission s
+                         WHERE s.etablissement_id = $1 AND s.formulaire_id = $2 AND s.eleve_id = el.id AND s.statut = 'envoyee')
+           FROM ent_frm_cible c JOIN ent_eleve el ON el.etablissement_id = c.etablissement_id AND el.id = c.eleve_id
+          WHERE c.etablissement_id = $1 AND c.formulaire_id = $2 AND c.retire_le IS NULL
+          ORDER BY classe NULLS LAST, el.nom, el.prenom",
+    )
+    .bind(etab)
+    .bind(formulaire)
+    .fetch_all(&mut *conn)
+    .await?)
+}
+
+type LigneAttente = (Uuid, Uuid, String, Uuid, String, DateTime<Utc>, i16, Option<DateTime<Utc>>);
+
+const COLONNES_ATTENTE: &str =
+    "id, publication_id, type_attente, formulaire_id, libelle, echeance, prolongations, cloturee_le";
+
+async fn attente_vue(conn: &mut sqlx::PgConnection, etab: Uuid, a: LigneAttente) -> Result<AttenteVue, EntDbError> {
+    let (id, publication_id, type_attente, formulaire_id, libelle, echeance, prolongations, cloturee_le) = a;
+    let lignes = etats_formulaire(conn, etab, formulaire_id).await?;
+    let mut par_classe: BTreeMap<String, AttenteClasse> = BTreeMap::new();
+    let (mut repondu, mut non_repondants) = (0i64, Vec::new());
+    for (eleve_id, prenom, nom, classe, ok) in &lignes {
+        repondu += i64::from(*ok);
+        let cl = classe.clone().unwrap_or_else(|| "Sans classe".into());
+        let e = par_classe.entry(cl.clone()).or_insert(AttenteClasse { classe: cl, cibles: 0, repondu: 0 });
+        e.cibles += 1;
+        e.repondu += i64::from(*ok);
+        if !ok && non_repondants.len() < 200 {
+            non_repondants.push(NonLecteur { eleve_id: *eleve_id, prenom: prenom.clone(), nom: nom.clone(), classe: classe.clone() });
+        }
+    }
+    let nb = lignes.len() as i64;
+    Ok(AttenteVue {
+        id,
+        publication_id,
+        type_attente,
+        formulaire_id,
+        libelle,
+        echeance,
+        prolongations,
+        cloturee_le,
+        ouverte: cloturee_le.is_none(),
+        nb_cibles: nb,
+        nb_repondu: repondu,
+        nb_non_repondu: nb - repondu,
+        par_classe: par_classe.into_values().collect(),
+        non_repondants,
+    })
+}
+
+/// Jalon de relance applicable : le plus proche des J-7, J-3, J-1 dont l'échéance est entrée dans la fenêtre.
+pub fn jalon_relance(reste: chrono::Duration) -> Option<i16> {
+    if reste <= chrono::Duration::zero() {
+        return None;
+    }
+    [1i16, 3, 7].into_iter().find(|j| reste <= chrono::Duration::days(i64::from(*j)))
+}
+
+/// Qui relancer : le répondant de chaque cible sans réponse (parents titulaires joignables, ou l'élève qui décide seul).
+async fn repondants_a_relancer(
+    conn: &mut sqlx::PgConnection,
+    etab: Uuid,
+    formulaire: Uuid,
+) -> Result<Vec<(Uuid, Option<Uuid>, bool)>, EntDbError> {
+    Ok(sqlx::query_as(
+        "SELECT DISTINCT ON (u.user_id) u.user_id, u.eleve_id, u.compte_eleve FROM (
+            SELECT l.user_id, c.eleve_id, false AS compte_eleve
+              FROM ent_frm_cible c
+              JOIN ent_frm_formulaire f ON f.etablissement_id = c.etablissement_id AND f.id = c.formulaire_id
+              JOIN ent_eleve_lien_sollicitable l ON l.etablissement_id = c.etablissement_id AND l.eleve_id = c.eleve_id
+                                                AND l.autorite_parentale
+             WHERE c.etablissement_id = $1 AND c.formulaire_id = $2 AND c.retire_le IS NULL
+               AND f.unite <> 'eleve_lui_meme' AND NOT ent_eleve_decide_seul(c.etablissement_id, c.eleve_id)
+               AND NOT EXISTS (SELECT 1 FROM ent_frm_soumission s WHERE s.etablissement_id = c.etablissement_id
+                                  AND s.formulaire_id = c.formulaire_id AND s.eleve_id = c.eleve_id AND s.statut = 'envoyee')
+            UNION ALL
+            SELECT k.user_id, c.eleve_id, true
+              FROM ent_frm_cible c
+              JOIN ent_frm_formulaire f ON f.etablissement_id = c.etablissement_id AND f.id = c.formulaire_id
+              JOIN ent_eleve_compte k ON k.etablissement_id = c.etablissement_id AND k.eleve_id = c.eleve_id
+             WHERE c.etablissement_id = $1 AND c.formulaire_id = $2 AND c.retire_le IS NULL
+               AND (f.unite = 'eleve_lui_meme' OR ent_eleve_decide_seul(c.etablissement_id, c.eleve_id))
+               AND NOT EXISTS (SELECT 1 FROM ent_frm_soumission s WHERE s.etablissement_id = c.etablissement_id
+                                  AND s.formulaire_id = c.formulaire_id AND s.eleve_id = c.eleve_id AND s.statut = 'envoyee')
+         ) u ORDER BY u.user_id, u.eleve_id",
+    )
+    .bind(etab)
+    .bind(formulaire)
+    .fetch_all(&mut *conn)
+    .await?)
+}
+
+impl PgEnt {
+    async fn attente_chargee(
+        &self,
+        tx: &mut TenantTx<'_>,
+        etab: Uuid,
+        user: Uuid,
+        role: &str,
+        attente: Uuid,
+        verrou: bool,
+    ) -> Result<(LigneAttente, PublicationVue), EntDbError> {
+        let a: Option<LigneAttente> = sqlx::query_as(&format!(
+            "SELECT {COLONNES_ATTENTE} FROM ent_pub_attente WHERE etablissement_id = $1 AND id = $2{}",
+            if verrou { " FOR UPDATE" } else { "" }
+        ))
+        .bind(etab)
+        .bind(attente)
+        .fetch_optional(&mut **tx)
+        .await?;
+        let a = a.ok_or_else(introuvable)?;
+        let (v, _) = self.pub_visible(etab, user, role, a.1).await?;
+        Ok((a, v))
+    }
+
+    /// Ajoute une attente « formulaire » à une publication (brouillon ou déjà diffusée). Le formulaire doit être publié :
+    /// la cible et l'unité de réponse sont celles du formulaire (le 17 n'invente pas l'unité).
+    pub async fn pub_attente_ajouter_for_actor(
+        &self,
+        etab: Uuid,
+        user: Uuid,
+        role: &str,
+        id: Uuid,
+        n: NouvelleAttente,
+    ) -> Result<AttenteVue, EntDbError> {
+        let (v, _) = self.pub_visible(etab, user, role, id).await?;
+        if matches!(v.statut.as_str(), "retiree" | "expiree") {
+            return Err(EntDbError::ConflitDossier("publication retirée ou expirée : plus d'attente à ajouter"));
+        }
+        let libelle = n.libelle.trim().to_string();
+        if libelle.is_empty() || libelle.chars().count() > 200 {
+            return Err(EntDbError::SaisieInvalide("libellé de l'attente : 1 à 200 caractères"));
+        }
+        if n.echeance <= Utc::now() {
+            return Err(EntDbError::SaisieInvalide("l'échéance doit être dans le futur"));
+        }
+        let mut tx = TenantTx::begin(self.pool(), etab).await?;
+        charger(&mut tx, etab, id, true).await?;
+        let ok: Option<(String,)> = sqlx::query_as(
+            "SELECT statut FROM ent_frm_formulaire WHERE etablissement_id = $1 AND id = $2",
+        )
+        .bind(etab)
+        .bind(n.formulaire_id)
+        .fetch_optional(&mut *tx)
+        .await?;
+        if ok.is_none_or(|(s,)| s != "publie") {
+            return Err(EntDbError::SaisieInvalide("le formulaire doit exister et être publié"));
+        }
+        let (deja,): (i64,) = sqlx::query_as(
+            "SELECT count(*) FROM ent_pub_attente WHERE etablissement_id = $1 AND publication_id = $2",
+        )
+        .bind(etab)
+        .bind(id)
+        .fetch_one(&mut *tx)
+        .await?;
+        if deja >= ATTENTES_MAX {
+            return Err(EntDbError::Refus(RefusMetier::Conflit, "cinq attentes au plus par publication"));
+        }
+        let aid = Uuid::new_v4();
+        sqlx::query(
+            "INSERT INTO ent_pub_attente (id, etablissement_id, publication_id, type_attente, formulaire_id, libelle, echeance, cree_par_user_id)
+             VALUES ($1,$2,$3,'formulaire',$4,$5,$6,$7)
+             ON CONFLICT (etablissement_id, publication_id, formulaire_id) DO NOTHING",
+        )
+        .bind(aid)
+        .bind(etab)
+        .bind(id)
+        .bind(n.formulaire_id)
+        .bind(&libelle)
+        .bind(n.echeance)
+        .bind(user)
+        .execute(&mut *tx)
+        .await?;
+        let a: LigneAttente = sqlx::query_as(&format!(
+            "SELECT {COLONNES_ATTENTE} FROM ent_pub_attente WHERE etablissement_id = $1 AND publication_id = $2 AND formulaire_id = $3"
+        ))
+        .bind(etab)
+        .bind(id)
+        .bind(n.formulaire_id)
+        .fetch_one(&mut *tx)
+        .await?;
+        if a.0 != aid {
+            return Err(EntDbError::Refus(RefusMetier::Conflit, "ce formulaire est déjà une attente de cette publication"));
+        }
+        journal_pub(&mut tx, etab, id, "attente_ajoutee", user, Some(&libelle)).await?;
+        let vue = attente_vue(&mut tx, etab, a).await?;
+        tx.commit().await?;
+        Ok(vue)
+    }
+
+    /// Les attentes d'une publication et leur état.
+    pub async fn pub_attentes_for_actor(
+        &self,
+        etab: Uuid,
+        user: Uuid,
+        role: &str,
+        id: Uuid,
+    ) -> Result<Vec<AttenteVue>, EntDbError> {
+        self.pub_visible(etab, user, role, id).await?;
+        let mut tx = TenantTx::begin(self.pool(), etab).await?;
+        let l: Vec<LigneAttente> = sqlx::query_as(&format!(
+            "SELECT {COLONNES_ATTENTE} FROM ent_pub_attente WHERE etablissement_id = $1 AND publication_id = $2 ORDER BY echeance, cree_le"
+        ))
+        .bind(etab)
+        .bind(id)
+        .fetch_all(&mut *tx)
+        .await?;
+        let mut out = Vec::new();
+        for a in l {
+            out.push(attente_vue(&mut tx, etab, a).await?);
+        }
+        Ok(out)
+    }
+
+    /// Prolonge une attente ouverte (échéance repoussée, motif obligatoire, tracé ; 5 prolongations au plus).
+    pub async fn pub_attente_prolonger_for_actor(
+        &self,
+        etab: Uuid,
+        user: Uuid,
+        role: &str,
+        attente: Uuid,
+        nouvelle: DateTime<Utc>,
+        motif: &str,
+    ) -> Result<AttenteVue, EntDbError> {
+        let motif = motif.trim();
+        if motif.is_empty() || motif.chars().count() > 500 {
+            return Err(EntDbError::SaisieInvalide("motif de prolongation : 1 à 500 caractères"));
+        }
+        let mut tx = TenantTx::begin(self.pool(), etab).await?;
+        let (a, _) = self.attente_chargee(&mut tx, etab, user, role, attente, true).await?;
+        if a.7.is_some() {
+            return Err(EntDbError::ConflitDossier("attente clôturée : on ne la prolonge plus"));
+        }
+        if nouvelle <= a.5 {
+            return Err(EntDbError::SaisieInvalide("la nouvelle échéance doit être postérieure à l'ancienne"));
+        }
+        if a.6 >= PROLONGATIONS_MAX {
+            return Err(EntDbError::Refus(RefusMetier::Conflit, "cinq prolongations au plus"));
+        }
+        sqlx::query("UPDATE ent_pub_attente SET echeance = $3, prolongations = prolongations + 1 WHERE etablissement_id = $1 AND id = $2")
+            .bind(etab)
+            .bind(attente)
+            .bind(nouvelle)
+            .execute(&mut *tx)
+            .await?;
+        journal_pub(&mut tx, etab, a.1, "attente_prolongee", user, Some(&format!("{} : {motif}", a.4))).await?;
+        let a2: LigneAttente = sqlx::query_as(&format!(
+            "SELECT {COLONNES_ATTENTE} FROM ent_pub_attente WHERE etablissement_id = $1 AND id = $2"
+        ))
+        .bind(etab)
+        .bind(attente)
+        .fetch_one(&mut *tx)
+        .await?;
+        let vue = attente_vue(&mut tx, etab, a2).await?;
+        tx.commit().await?;
+        Ok(vue)
+    }
+
+    /// Clôture une attente : plus de relance, état figé dans le suivi.
+    pub async fn pub_attente_cloturer_for_actor(
+        &self,
+        etab: Uuid,
+        user: Uuid,
+        role: &str,
+        attente: Uuid,
+    ) -> Result<AttenteVue, EntDbError> {
+        let mut tx = TenantTx::begin(self.pool(), etab).await?;
+        let (a, _) = self.attente_chargee(&mut tx, etab, user, role, attente, true).await?;
+        if a.7.is_some() {
+            return Err(EntDbError::ConflitDossier("attente déjà clôturée"));
+        }
+        sqlx::query("UPDATE ent_pub_attente SET cloturee_le = now() WHERE etablissement_id = $1 AND id = $2")
+            .bind(etab)
+            .bind(attente)
+            .execute(&mut *tx)
+            .await?;
+        journal_pub(&mut tx, etab, a.1, "attente_cloturee", user, Some(&a.4)).await?;
+        let a2: LigneAttente = sqlx::query_as(&format!(
+            "SELECT {COLONNES_ATTENTE} FROM ent_pub_attente WHERE etablissement_id = $1 AND id = $2"
+        ))
+        .bind(etab)
+        .bind(attente)
+        .fetch_one(&mut *tx)
+        .await?;
+        let vue = attente_vue(&mut tx, etab, a2).await?;
+        tx.commit().await?;
+        Ok(vue)
+    }
+
+    /// Export « à jour / pas à jour » par élève et par classe, sans contenu de réponse ; journalisé.
+    pub async fn pub_attente_export_for_actor(
+        &self,
+        etab: Uuid,
+        user: Uuid,
+        role: &str,
+        attente: Uuid,
+    ) -> Result<Vec<LigneExportAttente>, EntDbError> {
+        let mut tx = TenantTx::begin(self.pool(), etab).await?;
+        let (a, _) = self.attente_chargee(&mut tx, etab, user, role, attente, false).await?;
+        let lignes = etats_formulaire(&mut tx, etab, a.3).await?;
+        journal_pub(&mut tx, etab, a.1, "suivi_exporte", user, Some(&format!("{} : {} lignes", a.4, lignes.len()))).await?;
+        tx.commit().await?;
+        Ok(lignes
+            .into_iter()
+            .map(|(eleve_id, prenom, nom, classe, a_jour)| LigneExportAttente { eleve_id, prenom, nom, classe, a_jour })
+            .collect())
+    }
+
+    /// Tâche planifiée : relance des seuls non-répondants à J-7, J-3 et J-1 de l'échéance (un jalon une seule fois,
+    /// publications diffusées, attentes ouvertes). Les personnes « à ne pas solliciter » sont exclues ; la plage calme
+    /// est celle du socle 8. Retourne le nombre de personnes notifiées.
+    pub async fn pub_relances_attentes_tache(&self) -> Result<usize, EntDbError> {
+        let etabs: Vec<(Uuid,)> = crate::tenant_tx::lire_par_etablissement(
+            self.pool(),
+            crate::tenant_tx::ContexteSysteme::JobPlanifie("publications_relances_attentes"),
+            "SELECT DISTINCT etablissement_id FROM ent_pub_attente
+              WHERE cloturee_le IS NULL AND echeance > now() AND echeance <= now() + interval '7 days'",
+        )
+        .await?;
+        let mut notifies = 0;
+        for (etab,) in etabs {
+            let mut tx = TenantTx::begin(self.pool(), etab).await?;
+            let dues: Vec<(Uuid, Uuid, Uuid, String, DateTime<Utc>)> = sqlx::query_as(
+                "SELECT a.id, a.publication_id, a.formulaire_id, v.titre, a.echeance
+                   FROM ent_pub_attente a
+                   JOIN ent_pub_publication p ON p.etablissement_id = a.etablissement_id AND p.id = a.publication_id
+                                             AND p.statut = 'publiee'
+                   JOIN ent_pub_version v ON v.etablissement_id = p.etablissement_id AND v.publication_id = p.id
+                                         AND v.numero = p.version_courante
+                  WHERE a.etablissement_id = $1 AND a.cloturee_le IS NULL AND a.echeance > now()
+                    AND a.echeance <= now() + interval '7 days'
+                  ORDER BY a.echeance FOR UPDATE OF a",
+            )
+            .bind(etab)
+            .fetch_all(&mut *tx)
+            .await?;
+            let maintenant = Utc::now();
+            for (aid, pid, fid, titre, echeance) in dues {
+                let Some(jalon) = jalon_relance(echeance - maintenant) else { continue };
+                let pris = sqlx::query(
+                    "INSERT INTO ent_pub_attente_relance (id, etablissement_id, attente_id, jalon, nb_destinataires)
+                     VALUES ($1,$2,$3,$4,0) ON CONFLICT DO NOTHING",
+                )
+                .bind(Uuid::new_v4())
+                .bind(etab)
+                .bind(aid)
+                .bind(jalon)
+                .execute(&mut *tx)
+                .await?
+                .rows_affected();
+                if pris == 0 {
+                    continue;
+                }
+                let cibles = repondants_a_relancer(&mut tx, etab, fid).await?;
+                for (u, e, compte_eleve) in &cibles {
+                    notifier_personne(
+                        &mut tx,
+                        EnvoiAPlanifier {
+                            etablissement_id: etab,
+                            user_id: *u,
+                            kind: "annonce",
+                            titre: &titre,
+                            corps: &format!(
+                                "Une réponse est attendue avant le {} : à compléter dans l'ENT.",
+                                echeance.format("%d/%m/%Y")
+                            ),
+                            eleve_id: *e,
+                            notification_id: None,
+                            source_type: "systeme",
+                            source_id: pid,
+                            cle_dedup: format!("pub:{pid}:attente:{aid}:j{jalon}"),
+                            droit_requis: if *compte_eleve { None } else { Some("lien") },
+                            regroupable: false,
+                            canaux_voulus: &["email", "push"],
+                        },
+                        Uuid::new_v4(),
+                        maintenant,
+                    )
+                    .await?;
+                }
+                sqlx::query("UPDATE ent_pub_attente_relance SET nb_destinataires = $4 WHERE etablissement_id = $1 AND attente_id = $2 AND jalon = $3")
+                    .bind(etab)
+                    .bind(aid)
+                    .bind(jalon)
+                    .bind(cibles.len() as i32)
+                    .execute(&mut *tx)
+                    .await?;
+                notifies += cibles.len();
+            }
+            tx.commit().await?;
+        }
+        Ok(notifies)
+    }
+}

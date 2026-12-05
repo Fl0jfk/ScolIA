@@ -231,3 +231,30 @@ pub struct ApercuRelanceDto {
     pub nb_destinataires: usize,
     pub empreinte: String,
 }
+
+/// `GET /publications/{id}/attentes` : une attente de formulaire et son état (jamais le contenu d'une réponse).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AttenteDto {
+    pub id: Uuid,
+    pub publication_id: Uuid,
+    pub type_attente: String,
+    pub formulaire_id: Uuid,
+    pub libelle: String,
+    pub echeance: String,
+    pub prolongations: i16,
+    #[serde(default)]
+    pub cloturee_le: Option<String>,
+    pub ouverte: bool,
+    pub nb_cibles: i64,
+    pub nb_repondu: i64,
+    pub nb_non_repondu: i64,
+    pub par_classe: Vec<AttenteClasseDto>,
+    pub non_repondants: Vec<NonLecteurDto>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AttenteClasseDto {
+    pub classe: String,
+    pub cibles: i64,
+    pub repondu: i64,
+}

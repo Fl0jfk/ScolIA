@@ -802,3 +802,5 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 **2346** `publications_an2c_corrections` (annonces, lot AN2c : `version_fond` sur `ent_pub_publication` (dernière version qui a changé le fond, CHECK de borne), CHECK de longueur du motif de version, acte `corrigee` au journal). Fin de tableau (règle 38), sous 6434 : `MIGRATION_TAG` inchangé.
 
 **2347** `publications_an3_suivi` (annonces, lot AN3 : table `ent_pub_relance` (une ligne par relance, 2 au plus par publication, RLS), CHECK `prise_connaissance_requise OR prise_connaissance_echeance IS NULL` sur `ent_pub_publication`, acte `relancee` au journal). Fin de tableau (règle 38), sous 6434 : `MIGRATION_TAG` inchangé.
+
+**2348** `publications_an4_campagnes` (annonces, lot AN4a : tables `ent_pub_attente` (attente « formulaire » d'une publication, échéance, prolongations, clôture, FK composites RESTRICT) et `ent_pub_attente_relance` (un jalon J-7/J-3/J-1 par attente, unique), RLS ; actes `attente_ajoutee`, `attente_prolongee`, `attente_cloturee`, `suivi_exporte` au journal). Fin de tableau (règle 38), sous 6434 : `MIGRATION_TAG` inchangé.

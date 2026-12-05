@@ -1281,6 +1281,8 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_psy_dossier", "sante", Portee::Etablissement).perso().sante().export(),
     t("ent_psy_entretien", "sante", Portee::Etablissement).perso().sante().export(),
     t("ent_psy_rdv", "sante", Portee::Etablissement).perso().sante().export(),
+    t("ent_pub_attente", "communication_technique", Portee::Etablissement),
+    t("ent_pub_attente_relance", "communication_technique", Portee::Etablissement),
     t("ent_pub_audience_critere", "communication_technique", Portee::Etablissement),
     t("ent_pub_destinataire", "communication_technique", Portee::Etablissement).perso().export(),
     t("ent_pub_journal", "communication_technique", Portee::Etablissement).perso(),

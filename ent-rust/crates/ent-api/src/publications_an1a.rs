@@ -9,7 +9,7 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use domain_eleve::publication::{CreerPublication, CritereAudience};
 use ent_db::publications::{
-    ApercuPublication, ApercuRelance, ConfirmationPublication, CorrectionPublication,
+    ApercuPublication, ApercuRelance, AttenteVue, LigneExportAttente, NouvelleAttente, ConfirmationPublication, CorrectionPublication,
     ExplicationAudience, ModifierPublication, PublicationFil, PublicationVue, RubriqueVue,
     SuiviPublication, VersionVue,
 };
@@ -37,6 +37,10 @@ pub fn routes() -> Router<AppState> {
         .route("/publications/{id}/dupliquer", post(dupliquer))
         .route("/publications/{id}/soumettre", post(soumettre))
         .route("/publications/{id}/suivi", get(suivi))
+        .route("/publications/{id}/attentes", get(attentes).post(ajouter_attente))
+        .route("/attentes/{id}/prolonger", post(prolonger_attente))
+        .route("/attentes/{id}/cloturer", post(cloturer_attente))
+        .route("/attentes/{id}/export", get(export_attente))
         .route("/publications/{id}/relance-apercu", post(relance_apercu))
         .route("/publications/{id}/relancer", post(relancer))
         .route(
@@ -443,6 +447,74 @@ async fn creer_rubrique(
 ) -> Res<Json<RubriqueVue>> {
     ent(&s)
         .pub_rubrique_creer_for_actor(se.etablissement_id, se.user_id, &se.role, &b.code, &b.libelle, b.ordre)
+        .await
+        .map(Json)
+        .map_err(map_db)
+}
+
+async fn attentes(
+    State(s): State<AppState>,
+    se: EntSession,
+    Path(id): Path<Uuid>,
+) -> Res<Json<Vec<AttenteVue>>> {
+    ent(&s)
+        .pub_attentes_for_actor(se.etablissement_id, se.user_id, &se.role, id)
+        .await
+        .map(Json)
+        .map_err(map_db)
+}
+
+async fn ajouter_attente(
+    State(s): State<AppState>,
+    se: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<NouvelleAttente>,
+) -> Res<Json<AttenteVue>> {
+    ent(&s)
+        .pub_attente_ajouter_for_actor(se.etablissement_id, se.user_id, &se.role, id, b)
+        .await
+        .map(Json)
+        .map_err(map_db)
+}
+
+#[derive(Deserialize)]
+struct ProlongerAttente {
+    echeance: chrono::DateTime<chrono::Utc>,
+    motif: String,
+}
+
+async fn prolonger_attente(
+    State(s): State<AppState>,
+    se: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<ProlongerAttente>,
+) -> Res<Json<AttenteVue>> {
+    ent(&s)
+        .pub_attente_prolonger_for_actor(se.etablissement_id, se.user_id, &se.role, id, b.echeance, &b.motif)
+        .await
+        .map(Json)
+        .map_err(map_db)
+}
+
+async fn cloturer_attente(
+    State(s): State<AppState>,
+    se: EntSession,
+    Path(id): Path<Uuid>,
+) -> Res<Json<AttenteVue>> {
+    ent(&s)
+        .pub_attente_cloturer_for_actor(se.etablissement_id, se.user_id, &se.role, id)
+        .await
+        .map(Json)
+        .map_err(map_db)
+}
+
+async fn export_attente(
+    State(s): State<AppState>,
+    se: EntSession,
+    Path(id): Path<Uuid>,
+) -> Res<Json<Vec<LigneExportAttente>>> {
+    ent(&s)
+        .pub_attente_export_for_actor(se.etablissement_id, se.user_id, &se.role, id)
         .await
         .map(Json)
         .map_err(map_db)

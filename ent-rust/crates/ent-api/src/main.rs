@@ -383,6 +383,11 @@ async fn run_api() {
                 if let Err(e) = ent.pub_expirer_tache().await {
                     tracing::warn!("expiration des publications : {e}");
                 }
+                match ent.pub_relances_attentes_tache().await {
+                    Ok(n) if n > 0 => tracing::info!(personnes = n, "relances d'attentes envoyées"),
+                    Ok(_) => {}
+                    Err(e) => tracing::warn!("relances d'attentes : {e}"),
+                }
                 tokio::time::sleep(std::time::Duration::from_secs(60)).await;
             }
         });
