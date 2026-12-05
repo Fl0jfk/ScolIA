@@ -5,10 +5,12 @@ use ent_types::voyages::{
     AlerteRemiseDto, AppelDepartSaisieDto, AppelEtapeResultatDto, AppelEtapeSaisieDto,
     AppelEtapeVueDto, BilanDecisionSaisieDto, BilanDto, BilanPedagogiqueSaisieDto, BudgetDto,
     CandidatsClasseDto, CirculaireDto, DocumentDto, EncadrantDto, EtapeDto, EtapeSaisieDto,
-    JournalDto, LigneBudgetSaisieDto, ParamsBudgetDto, ParamsCommandeDto, ParticipantDto,
-    RappelDto, RemiseSaisieDto, RepercussionDto, ResultatAjoutDto, ResultatDepartDto,
+    InscriptionDto, JournalDto, LigneBudgetSaisieDto, OuvertureInscriptionSaisieDto,
+    ParamsBudgetDto, ParamsCommandeDto, ParticipantDto, RappelDto, RemiseSaisieDto,
+    RepercussionDto, ResultatAjoutDto, ResultatAttributionDto, ResultatDepartDto,
     ResultatRetourDto, SortieDetailDto, SortieDto, SortieModifDto, SortieResumeDto,
-    SortieSaisieDto, TableauDirectionDto, TerrainSaisieDto, TerrainVueDto, VoyageFamilleDto,
+    SortieSaisieDto, TableauDirectionDto, TerrainSaisieDto, TerrainVueDto, TirageInscriptionDto,
+    VoyageFamilleDto,
 };
 use serde_json::json;
 use uuid::Uuid;
@@ -561,6 +563,76 @@ impl ApiClient {
             Methode::Post,
             &format!("/voyages/{id}/repercussions/{rid}/decision"),
             Some(json!({ "decision": decision })),
+        )
+        .await
+    }
+}
+
+impl ApiClient {
+    /// `GET /voyages/{id}/inscription`.
+    pub async fn voyage_inscription(&self, id: Uuid) -> Result<InscriptionDto, ApiError> {
+        self.appel(Methode::Get, &format!("/voyages/{id}/inscription"), None)
+            .await
+    }
+
+    /// `POST /voyages/{id}/inscription` : ouvre l'inscription des familles.
+    pub async fn voyage_inscription_ouvrir(
+        &self,
+        id: Uuid,
+        s: &OuvertureInscriptionSaisieDto,
+    ) -> Result<InscriptionDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/voyages/{id}/inscription"),
+            Some(corps(s)?),
+        )
+        .await
+    }
+
+    /// `POST /voyages/{id}/inscription/fermeture`.
+    pub async fn voyage_inscription_fermer(&self, id: Uuid) -> Result<InscriptionDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/voyages/{id}/inscription/fermeture"),
+            Some(json!({})),
+        )
+        .await
+    }
+
+    /// `POST /voyages/{id}/inscription/tirage` : tirage au sort (graine choisie par le serveur).
+    pub async fn voyage_inscription_tirer(
+        &self,
+        id: Uuid,
+    ) -> Result<TirageInscriptionDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/voyages/{id}/inscription/tirage"),
+            Some(json!({})),
+        )
+        .await
+    }
+
+    /// `POST /voyages/{id}/inscription/attribution` : `date`, `pedagogique` ou `tirage` (avec le tirage retenu).
+    pub async fn voyage_inscription_attribuer(
+        &self,
+        id: Uuid,
+        mode: &str,
+        tirage: Option<Uuid>,
+    ) -> Result<ResultatAttributionDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/voyages/{id}/inscription/attribution"),
+            Some(json!({ "mode": mode, "tirage_id": tirage })),
+        )
+        .await
+    }
+
+    /// `POST /voyages/{id}/inscription/promotion` : promeut le premier de la liste d'attente.
+    pub async fn voyage_inscription_promouvoir(&self, id: Uuid) -> Result<Option<Uuid>, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/voyages/{id}/inscription/promotion"),
+            Some(json!({})),
         )
         .await
     }

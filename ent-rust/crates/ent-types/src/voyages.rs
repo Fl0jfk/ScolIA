@@ -657,3 +657,41 @@ pub struct RepercussionDto {
     pub cree_le: DateTime<Utc>,
     pub traitee_le: Option<DateTime<Utc>>,
 }
+
+/// `GET /voyages/{id}/inscription` : état de l'inscription des familles.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct InscriptionDto {
+    /// `date` ou `pedagogique`.
+    pub critere: String,
+    pub critere_libelle: Option<String>,
+    pub ferme: bool,
+    pub attribuee: bool,
+    pub attribuee_mode: Option<String>,
+    pub places: i32,
+    pub occupees: i64,
+    pub candidats: i64,
+    pub en_liste_attente: i64,
+}
+
+/// `POST /voyages/{id}/inscription` : ouverture.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OuvertureInscriptionSaisieDto {
+    pub critere: String,
+    pub critere_libelle: Option<String>,
+}
+
+/// `POST /voyages/{id}/inscription/tirage`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TirageInscriptionDto {
+    pub id: Uuid,
+    pub graine: String,
+    pub nb_candidats: i32,
+    pub fait_le: DateTime<Utc>,
+}
+
+/// `POST /voyages/{id}/inscription/attribution`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ResultatAttributionDto {
+    pub retenus: i64,
+    pub en_liste_attente: i64,
+}
