@@ -798,6 +798,26 @@ pub enum Action {
     /// Socle 22, lot C1 (CMP-111, CMP-112) : régler, par niveau et pour l'année, le mode (notes, positionnements), l'échelle et la
     /// méthode de synthèse ; figés au premier arrêt des notes (R-C4). Direction.
     CompetencesParametrer,
+    /// Socle 30, lot CH1 (§21.1) : utiliser l'assistant. Nécessaire, jamais suffisant : l'assistant ne lit que ce que les autres droits de la personne lui ouvrent. Sans effet tant que l'établissement n'a pas activé l'assistant.
+    IaUtiliser,
+    /// Socle 30, lot CH1 : usage par les responsables, si l'établissement l'a ouvert (CH12). Aucun modèle par défaut avant CH12.
+    IaFamillesUtiliser,
+    /// Socle 30, lot CH1 : usage par les élèves de lycée, si l'établissement l'a ouvert (CH13). Aucun modèle par défaut avant CH13.
+    IaElevesUtiliser,
+    /// Socle 30, lot CH1 : activer l'assistant, choisir les tâches ouvertes, les quotas et le plafond mensuel, couper l'assistant (coupe-circuit). Administrateur.
+    IaParametrer,
+    /// Socle 30, lot CH1 : lire le journal de l'assistant (qui, quand, quelle tâche, quel volume), jamais le contenu des échanges.
+    IaJournalLire,
+    /// Socle 30, lot CH1 : valider les textes de la base documentaire de l'établissement (CH7). Direction.
+    IaDocumentationValider,
+    /// Socle 30, lot CH1 : ouvrir un incident ; ne suffit jamais à lire une conversation (double validation, CH10). Administrateur.
+    IaIncidentOuvrir,
+    /// Socle 30, lot CH1 : valider un incident ; jamais la personne qui l'a ouvert (contrôlé en base, CH10). Direction.
+    IaIncidentValider,
+    /// Socle 30, lot CH1 : poser ou lever la marque « hors IA » d'un élève (demande d'une famille ou décision de l'établissement).
+    IaExclusionPoser,
+    /// Socle 30, lot CH1 (R-CH6) : **jamais accordée** tant que la question Q-IA5 n'est pas tranchée par le DPO et Florian ; existe au catalogue pour que le garde la refuse, aucun modèle par défaut ne la donne.
+    IaDonneesSensibles,
 }
 
 /// Sur quoi une action s'applique.
@@ -822,7 +842,7 @@ pub enum Portee {
 }
 
 impl Action {
-    pub const TOUTES: [Action; 329] = [
+    pub const TOUTES: [Action; 339] = [
         Action::NotesLire,
         Action::NotesSaisir,
         Action::CompetencesEvaluer,
@@ -899,6 +919,16 @@ impl Action {
         Action::CompetencesReferentielsGerer,
         Action::CompetencesLire,
         Action::CompetencesParametrer,
+        Action::IaUtiliser,
+        Action::IaFamillesUtiliser,
+        Action::IaElevesUtiliser,
+        Action::IaParametrer,
+        Action::IaJournalLire,
+        Action::IaDocumentationValider,
+        Action::IaIncidentOuvrir,
+        Action::IaIncidentValider,
+        Action::IaExclusionPoser,
+        Action::IaDonneesSensibles,
         // Transverse « individu » (2026-11-27) : hors des 53 historiques et hors de la fin du tableau (positions testées).
         Action::PersonnesIndividuRelier,
         Action::PersonnesIndividuLever,
@@ -1197,6 +1227,16 @@ impl Action {
             Self::CompetencesReferentielsGerer => "competences.referentiels_gerer",
             Self::CompetencesLire => "competences.lire",
             Self::CompetencesParametrer => "competences.parametrer",
+            Self::IaUtiliser => "ia.utiliser",
+            Self::IaFamillesUtiliser => "ia.familles.utiliser",
+            Self::IaElevesUtiliser => "ia.eleves.utiliser",
+            Self::IaParametrer => "ia.parametrer",
+            Self::IaJournalLire => "ia.journal.lire",
+            Self::IaDocumentationValider => "ia.documentation.valider",
+            Self::IaIncidentOuvrir => "ia.incident.ouvrir",
+            Self::IaIncidentValider => "ia.incident.valider",
+            Self::IaExclusionPoser => "ia.exclusion.poser",
+            Self::IaDonneesSensibles => "ia.donnees_sensibles",
             Self::AbsencesLire => "absences.lire",
             Self::AbsencesJustifier => "absences.justifier",
             Self::DossierLire => "dossier.lire",
@@ -1532,6 +1572,16 @@ impl Action {
             Self::CompetencesReferentielsGerer => "Gérer les référentiels de compétences de l'établissement",
             Self::CompetencesLire => "Consulter le référentiel national et les référentiels de compétences de l'établissement",
             Self::CompetencesParametrer => "Régler le mode, l'échelle et la méthode de synthèse des compétences pour l'année",
+            Self::IaUtiliser => "Utiliser l'assistant (tâches ouvertes à son profil), dans la limite de ses propres droits",
+            Self::IaFamillesUtiliser => "Utiliser l'assistant en tant que responsable légal",
+            Self::IaElevesUtiliser => "Utiliser l'assistant en tant qu'élève de lycée",
+            Self::IaParametrer => "Activer l'assistant et régler ses limites pour l'établissement",
+            Self::IaJournalLire => "Lire le journal de l'assistant de l'établissement (sans contenu)",
+            Self::IaDocumentationValider => "Valider la documentation servie par l'assistant",
+            Self::IaIncidentOuvrir => "Ouvrir un incident de l'assistant (demande d'accès à une conversation)",
+            Self::IaIncidentValider => "Valider l'accès à une conversation dans un incident de l'assistant",
+            Self::IaExclusionPoser => "Marquer un élève « hors assistant »",
+            Self::IaDonneesSensibles => "Autoriser l'assistant à lire des données de santé pour soi",
             Self::AbsencesLire => "Lire les absences et la vie scolaire",
             Self::AbsencesJustifier => "Traiter les justificatifs d'absence",
             Self::DossierLire => "Consulter le dossier de l'élève",
@@ -2011,6 +2061,16 @@ impl Action {
             | Self::CompetencesReferentielsGerer
             | Self::CompetencesLire
             | Self::CompetencesParametrer
+            | Self::IaUtiliser
+            | Self::IaFamillesUtiliser
+            | Self::IaElevesUtiliser
+            | Self::IaParametrer
+            | Self::IaJournalLire
+            | Self::IaDocumentationValider
+            | Self::IaIncidentOuvrir
+            | Self::IaIncidentValider
+            | Self::IaExclusionPoser
+            | Self::IaDonneesSensibles
             | Self::SanteModuleLire
             | Self::SanteModuleGerer
             | Self::SanteModuleAttester
@@ -2349,6 +2409,7 @@ pub fn modele_par_defaut(role: Role) -> Vec<(Action, Portee)> {
     socle_07_documents(role, &mut d);
     socle_18_formulaires(role, &mut d);
     socle_22_competences(role, &mut d);
+    socle_30_ia(role, &mut d);
     socle_27_rgpd(role, &mut d);
     socle_34_sante_s1(role, &mut d);
     socle_34_sante_s2a(role, &mut d);
@@ -3444,6 +3505,30 @@ fn socle_22_competences(role: Role, d: &mut Vec<(Action, Portee)>) {
     // Consulter les référentiels : le personnel qui lit les notes (professeurs, vie scolaire, secrétariat, direction).
     if role.can_read_notes_staff() {
         d.push((Action::CompetencesLire, Portee::Etablissement));
+    }
+}
+
+/// Socle 30, lot CH1 : droits d'usage et d'administration de l'assistant (`30_ASSISTANT_IA.md` §21.1). Aucun droit sur
+/// les données : ceux-là restent ceux des autres socles. `ia.familles.utiliser`, `ia.eleves.utiliser` et
+/// `ia.donnees_sensibles` n'ont aucun modèle par défaut (familles et élèves : CH12 et CH13 ; santé : jamais, R-CH6).
+fn socle_30_ia(role: Role, d: &mut Vec<(Action, Portee)>) {
+    let etab = |a: Action| (a, Portee::Etablissement);
+    if role.is_staff() {
+        d.push(etab(Action::IaUtiliser));
+    }
+    if role == Role::Admin {
+        d.push(etab(Action::IaParametrer));
+        d.push(etab(Action::IaIncidentOuvrir));
+    }
+    if matches!(role, Role::Admin | Role::Direction) {
+        d.push(etab(Action::IaJournalLire));
+    }
+    if role == Role::Direction {
+        d.push(etab(Action::IaDocumentationValider));
+        d.push(etab(Action::IaIncidentValider));
+    }
+    if matches!(role, Role::Administratif | Role::Direction) {
+        d.push(etab(Action::IaExclusionPoser));
     }
 }
 
@@ -4858,6 +4943,35 @@ mod f1_droits_fins {
     fn portees_des_droits_financiers_etablissement_seulement() {
         for a in Action::TOUTES.iter().filter(|a| a.code().starts_with("facturation.")) {
             assert_eq!(a.portees_admises(), &[Portee::Etablissement], "{}", a.code());
+        }
+    }
+
+    /// Socle 30, lot CH1 : codes stables de l'assistant et modèles par défaut (§21.1).
+    #[test]
+    fn droits_de_l_assistant_codes_et_modeles_par_defaut() {
+        let ia: Vec<_> = Action::TOUTES.iter().filter(|a| a.code().starts_with("ia.")).collect();
+        assert_eq!(ia.len(), 10, "dix droits d'assistant au catalogue");
+        for a in &ia {
+            assert_eq!(a.portees_admises(), &[Portee::Etablissement], "{}", a.code());
+        }
+        let a_le = |r: Role, a: Action| modele_par_defaut(r).iter().any(|(x, _)| *x == a);
+        // Tout le personnel peut utiliser l'assistant ; ni les familles ni les élèves par défaut (CH12, CH13).
+        assert!(a_le(Role::Prof, Action::IaUtiliser) && a_le(Role::Cpe, Action::IaUtiliser));
+        for r in [Role::Parent, Role::Eleve] {
+            for a in &ia {
+                assert!(!a_le(r, **a), "{r:?} ne reçoit aucun droit d'assistant par défaut : {}", a.code());
+            }
+        }
+        // Administration : l'administrateur règle et ouvre les incidents ; la direction lit, valide, documente.
+        assert!(a_le(Role::Admin, Action::IaParametrer) && !a_le(Role::Direction, Action::IaParametrer));
+        assert!(a_le(Role::Admin, Action::IaIncidentOuvrir) && !a_le(Role::Direction, Action::IaIncidentOuvrir));
+        assert!(a_le(Role::Direction, Action::IaIncidentValider) && !a_le(Role::Admin, Action::IaIncidentValider));
+        assert!(a_le(Role::Direction, Action::IaDocumentationValider));
+        assert!(a_le(Role::Admin, Action::IaJournalLire) && a_le(Role::Direction, Action::IaJournalLire));
+        assert!(!a_le(Role::Prof, Action::IaParametrer) && !a_le(Role::Prof, Action::IaJournalLire));
+        // Santé : aucun profil (R-CH6).
+        for r in [Role::Admin, Role::Direction, Role::Administratif, Role::Cpe, Role::Prof, Role::Compta, Role::Infirmerie, Role::Psy, Role::Parent, Role::Eleve] {
+            assert!(!a_le(r, Action::IaDonneesSensibles), "{r:?}");
         }
     }
 }

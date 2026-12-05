@@ -631,6 +631,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "ent-ia"
+version = "0.1.0"
+dependencies = [
+ "ent-auth",
+]
+
+[[package]]
 name = "ent-lab"
 version = "0.1.0"
 dependencies = [
