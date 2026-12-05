@@ -40,6 +40,7 @@ mod bulletin_pdf;
 mod pdf_commun;
 mod periode;
 mod repas;
+mod repas_r0;
 mod retard;
 mod sortie;
 mod internat;
@@ -308,12 +309,17 @@ pub use repas::{
     inscrit_activite_kind_au_jour_avec_dispenses, plan_affecter_bourse,
     plan_annuler_dispense_repas, plan_creer_bourse_type, plan_creer_repas_activite,
     plan_decider_bourse, plan_enregistrer_passage_badge, plan_exporter_volumes_repas,
-    plan_poser_dispense_repas, plan_poser_grille_repas, render_volumes_cuisine_csv, AffecterBourse,
+    plan_annuler_passage, plan_poser_dispense_repas, plan_poser_grille_repas, render_volumes_cuisine_csv, AffecterBourse,
     BourseStatus, BourseType, CreerBourseType, CreerRepasActivite, DeciderBourse, DispenseSource,
     EleveBourse,
     EleveDispenseRepas, EleveGrilleRepas, EnregistrerPassageBadge, ExporterVolumesRepas,
     JoursMasque, PassageRepas, PassageSource, PoserDispenseRepas, PoserGrilleRepas, RepasActivite,
     RepasActiviteKind, VolumeRepasJour,
+};
+pub use repas_r0::{
+    controle_jour_dispense, controle_jour_passage, empreinte_badge, heure_limite_defaut, heure_paris,
+    CauseDispense, CausePassage, NatureRefus, RefusRepas, SaisiePosteriori, DELAI_A_POSTERIORI_JOURS,
+    HEURE_LIMITE_DEFAUT, HORIZON_DISPENSE_JOURS, PREFIXE_EMPREINTE_BADGE,
 };
 pub use continuum::{
     annee_relative, annees_continuum, assert_vanne_acompte, assert_vannes_documents,
