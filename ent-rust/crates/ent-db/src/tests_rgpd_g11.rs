@@ -43,13 +43,15 @@ async fn g11_suspension_reversible_du_compte_et_des_diffusions() {
         .execute(ent.pool_verif())
         .await
         .unwrap();
-    sqlx::query("INSERT INTO ent_eleve_compte (etablissement_id, eleve_id, user_id) VALUES ($1, $2, $3)")
-        .bind(etab)
-        .bind(eleve)
-        .bind(user)
-        .execute(ent.pool_verif())
-        .await
-        .unwrap();
+    sqlx::query(
+        "INSERT INTO ent_eleve_compte (etablissement_id, eleve_id, user_id) VALUES ($1, $2, $3)",
+    )
+    .bind(etab)
+    .bind(eleve)
+    .bind(user)
+    .execute(ent.pool_verif())
+    .await
+    .unwrap();
     let p = PortsSortieEnt::new(ent.pool().clone());
 
     assert!(!diffusions_coupees(ent.pool(), etab, eleve).await.unwrap());

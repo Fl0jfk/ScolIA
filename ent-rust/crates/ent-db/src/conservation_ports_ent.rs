@@ -25,7 +25,11 @@ impl PortsSortieEnt {
 
 /// Vrai si les diffusions futures vers cet élève sont coupées (à consulter avant toute notification, message
 /// ou annonce nominative).
-pub async fn diffusions_coupees(pool: &PgPool, etab: Uuid, eleve: Uuid) -> Result<bool, sqlx::Error> {
+pub async fn diffusions_coupees(
+    pool: &PgPool,
+    etab: Uuid,
+    eleve: Uuid,
+) -> Result<bool, sqlx::Error> {
     let mut tx = TenantTx::begin(pool, etab).await?;
     let r: Option<(i32,)> = sqlx::query_as(
         "SELECT 1 FROM eleve_diffusion_coupee WHERE etablissement_id = $1 AND eleve_id = $2",
@@ -39,7 +43,9 @@ pub async fn diffusions_coupees(pool: &PgPool, etab: Uuid, eleve: Uuid) -> Resul
 }
 
 async fn executer(pool: &PgPool, etab: Uuid, requetes: &[&str], eleve: Uuid) -> Result<(), String> {
-    let mut tx = TenantTx::begin(pool, etab).await.map_err(|_| "ouverture".to_string())?;
+    let mut tx = TenantTx::begin(pool, etab)
+        .await
+        .map_err(|_| "ouverture".to_string())?;
     for q in requetes {
         sqlx::query(q)
             .bind(etab)
@@ -52,7 +58,12 @@ async fn executer(pool: &PgPool, etab: Uuid, requetes: &[&str], eleve: Uuid) -> 
 }
 
 impl PortsSortie for PortsSortieEnt {
-    fn prevenir_famille(&self, _etab: Uuid, _eleve: Uuid, _acces_ferme_le: NaiveDate) -> PortFuture<'_> {
+    fn prevenir_famille(
+        &self,
+        _etab: Uuid,
+        _eleve: Uuid,
+        _acces_ferme_le: NaiveDate,
+    ) -> PortFuture<'_> {
         Box::pin(async { Err("socle 8 : prévenance de la famille non branchée".to_string()) })
     }
 
