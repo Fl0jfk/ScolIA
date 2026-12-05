@@ -155,3 +155,46 @@ pub struct NouvelleNoteAccompagnementDto {
 
 /// Longueur maximale d'une note d'accompagnement, en points de code (comme `ent-db::inclusion_in4a::NOTE_MAX`).
 pub const NOTE_ACCOMPAGNEMENT_MAX: usize = 600;
+
+/// Décision d'une réunion tenue, telle que le serveur la montre à un participant.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DecisionReunionDto {
+    pub decision: String,
+    #[serde(default)]
+    pub mesure_code: Option<String>,
+    #[serde(default)]
+    pub mesure_libelle: Option<String>,
+}
+
+/// Texte générique validé de la convocation dans la langue demandée (jamais de donnée d'élève).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ModeleConvocationDto {
+    pub id: uuid::Uuid,
+    pub code: String,
+    pub langue: String,
+    pub version: i32,
+    pub texte: String,
+    pub valide_le: chrono::DateTime<chrono::Utc>,
+}
+
+/// Réunion à laquelle je suis convoqué (`GET /inclusion/mes-convocations`, 100 au plus, récentes d'abord).
+/// `heure` : « HH:MM:SS » ; `modele_traduit` : famille et élève seulement, absent sans modèle validé.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MaConvocationDto {
+    pub reunion_id: uuid::Uuid,
+    pub eleve_id: uuid::Uuid,
+    pub nom: String,
+    pub prenom: String,
+    pub nature: String,
+    pub jour: chrono::NaiveDate,
+    #[serde(default)]
+    pub heure: Option<String>,
+    #[serde(default)]
+    pub lieu: Option<String>,
+    pub statut: String,
+    pub qualite: String,
+    #[serde(default)]
+    pub releve: Option<Vec<DecisionReunionDto>>,
+    #[serde(default)]
+    pub modele_traduit: Option<ModeleConvocationDto>,
+}

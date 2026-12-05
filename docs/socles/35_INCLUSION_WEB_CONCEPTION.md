@@ -105,3 +105,13 @@ Conception : proposé. W0 à W2 : à implémenter et tester (natif + CI), non va
 - **Pas encore** : le détail des mesures d'un élève, l'accusé de lecture et l'avis ; ils viennent avec W2b (« mes accompagnés » et « mes aménagements » suivent la même logique que sur mobile).
 - Q3 (convergence) : `/web/amenagements` (Santé S2-11) et cet écran coexistent ; ce dernier ne lit que les mesures diffusées par un dossier d'inclusion. À trancher avant W3.
 - 749 tests natifs d'`ent-web-app` OK ; non vérifié : rendu navigateur, clavier, lecteur d'écran ; pas de test contre le vrai backend.
+
+## Livraison W2b (2026-12-05) : « Mes accompagnés »
+- Écran `/web/inclusion/mes-accompagnes` (capacité `accompagnant`) : élèves de mes accompagnements en cours, plages (jour, heures, nature) et libellés des mesures ; notes chargées **à la demande** par élève (lecture tracée côté serveur, aucun rafraîchissement) ; nouvelle note contrôlée comme le serveur (1 à 600 points de code après trim), confirmation « inaltérable », rappel « ni trouble ni diagnostic » (le serveur refuse) ; après erreur réseau ou 5xx, les notes sont rechargées avant de proposer de réessayer (pas d'`Idempotency-Key`).
+- Types partagés `ent-types::inclusion` (`MonAccompagneDto`, `PlageAccompagnementDto`, `NoteAccompagnementDto`, `NouvelleNoteAccompagnementDto`) ; client `ent-web-api::inclusion`.
+- Non vérifié ici : rendu navigateur, clavier, lecteur d'écran, 375 px ; test contre le vrai backend non écrit.
+
+## Livraison W2c (2026-12-05) : « Mes convocations »
+- Écran `/web/inclusion/mes-convocations` : réunions (équipe éducative, ESS, suivi, bilan) où la personne est convoquée, à venir d'abord, décisions des réunions tenues pour le personnel ; famille et élève peuvent demander le texte générique de la convocation dans une langue (`?langue=`, 2 ou 3 lettres minuscules comme le serveur), affiché échappé avec `lang` et `dir` ; liste chargée une fois, rechargée seulement quand la langue change.
+- Entrée de l'accueil pour la famille et l'élève ; `mes-convocations` reste lisible par le personnel convoqué (le serveur décide).
+- Non vérifié ici : rendu navigateur, clavier, lecteur d'écran ; test contre le vrai backend non écrit. Restent W2d (« Mes aménagements » et avis de l'élève, `?eleve=` et choix de l'enfant), puis W3 à W5.

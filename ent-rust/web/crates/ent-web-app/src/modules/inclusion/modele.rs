@@ -33,6 +33,9 @@ pub fn liens(acces: &AccesInclusion) -> Vec<(&'static str, &'static str)> {
     if acces.lecture_mesures() {
         v.push(("Mes élèves à aménagement", "/web/inclusion/mes-eleves"));
     }
+    if acces.famille() || acces.eleve() {
+        v.push(("Mes convocations", "/web/inclusion/mes-convocations"));
+    }
     if acces.accompagnant() {
         v.push(("Mes accompagnés", "/web/inclusion/mes-accompagnes"));
     }
@@ -87,7 +90,20 @@ mod tests {
                 .collect::<Vec<_>>(),
             vec!["/web/inclusion/mes-eleves"]
         );
-        assert!(liens(&dto(|d| d.famille = true)).is_empty());
+        // Famille ou élève : « Mes convocations » ; un accompagnant : « Mes accompagnés ».
+        for d in [dto(|d| d.famille = true), dto(|d| d.eleve = true)] {
+            assert_eq!(
+                liens(&d).iter().map(|l| l.1).collect::<Vec<_>>(),
+                vec!["/web/inclusion/mes-convocations"]
+            );
+        }
+        assert_eq!(
+            liens(&dto(|d| d.accompagnant = true))
+                .iter()
+                .map(|l| l.1)
+                .collect::<Vec<_>>(),
+            vec!["/web/inclusion/mes-accompagnes"]
+        );
         assert!(liens(&AccesInclusion::default()).is_empty());
     }
 }

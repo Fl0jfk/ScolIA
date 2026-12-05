@@ -1,7 +1,7 @@
 //! Inclusion (socle 35) : routes `/inclusion/…` d'`ent-api`, inchangées ; types d'`ent-types::inclusion`.
 
 use ent_types::inclusion::{
-    DesignerReferentDto, EleveAmenageDto, MesAccesInclusionDto, ModeleTraduitDto,
+    DesignerReferentDto, EleveAmenageDto, MaConvocationDto, MesAccesInclusionDto, ModeleTraduitDto,
     ModifierParametresInclusionDto, MonAccompagneDto, NoteAccompagnementDto,
     NouveauModeleTraduitDto, NouvelleNoteAccompagnementDto, ParametresInclusionDto,
     ReferentInclusionDto,
@@ -116,5 +116,20 @@ impl ApiClient {
         )
         .await
         .map(|_| ())
+    }
+
+    /// `GET /inclusion/mes-convocations[?langue=xx]` : mes convocations (100 au plus). `langue` (2 ou 3 lettres ASCII
+    /// minuscules, sinon ignorée) joint le modèle traduit validé à la famille et à l'élève. Lecture tracée par élève.
+    pub async fn inclusion_mes_convocations(
+        &self,
+        langue: Option<&str>,
+    ) -> Result<Vec<MaConvocationDto>, ApiError> {
+        let chemin = match langue
+            .filter(|l| (2..=3).contains(&l.len()) && l.bytes().all(|b| b.is_ascii_lowercase()))
+        {
+            Some(l) => format!("/inclusion/mes-convocations?langue={l}"),
+            None => "/inclusion/mes-convocations".to_string(),
+        };
+        self.appel(Methode::Get, &chemin, None).await
     }
 }
