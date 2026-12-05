@@ -360,6 +360,7 @@ mod restauration_r0;
 mod tenant_tx;
 mod sortie_repo;
 mod internat_cas;
+pub mod internat_encadrement;
 mod internat_hebergement;
 mod internat_nuit;
 mod internat_reactions;
@@ -1022,6 +1023,8 @@ mod tests_documents_d6;
 mod tests_internat;
 #[cfg(all(test, feature = "labo"))]
 mod tests_internat_i2;
+#[cfg(all(test, feature = "labo"))]
+mod tests_internat_i6;
 #[cfg(all(test, feature = "labo"))]
 mod tests_internat_i3;
 #[cfg(all(test, feature = "labo"))]
