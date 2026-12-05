@@ -30,3 +30,50 @@ pub struct EcoleProfilDto {
     /// `civil` ou `glissant`.
     pub mois_signalement: String,
 }
+
+/// Corps de `POST /ecoles/appels` : ouvre (ou rend) l'appel d'une classe pour une demi-journée.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OuvrirAppelEcoleBody {
+    pub classe_id: Uuid,
+    pub jour: chrono::NaiveDate,
+    /// `matin` ou `apres_midi`.
+    pub demi_journee: String,
+}
+
+/// Ligne d'un appel d'école.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LigneAppelEcoleDto {
+    pub eleve_id: Uuid,
+    /// `present`, `absent` ou `retard`.
+    pub statut: String,
+    pub heure_arrivee: Option<chrono::NaiveTime>,
+    pub motif: String,
+}
+
+/// Appel d'une classe pour une demi-journée (réponse des routes `/ecoles/appels/*`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AppelEcoleDto {
+    pub id: Uuid,
+    pub classe_id: Uuid,
+    pub jour: chrono::NaiveDate,
+    pub demi_journee: String,
+    pub cloture: bool,
+    pub lignes: Vec<LigneAppelEcoleDto>,
+    /// Élèves attendus à l'appel ce jour-là.
+    pub attendus: Vec<Uuid>,
+}
+
+/// Ligne à saisir (corps de `POST /ecoles/appels/{id}/lignes`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LigneAppelSaisieDto {
+    pub eleve_id: Uuid,
+    pub statut: String,
+    pub heure_arrivee: Option<chrono::NaiveTime>,
+    pub motif: Option<String>,
+}
+
+/// Corps de `POST /ecoles/appels/{id}/lignes`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SaisirAppelEcoleBody {
+    pub lignes: Vec<LigneAppelSaisieDto>,
+}
