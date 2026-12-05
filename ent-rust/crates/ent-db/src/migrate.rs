@@ -900,6 +900,9 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // Socle 27, palier G6c (2555) : registre des effacements accordés (preuve, rejeu R-RG22), en fin de tableau
     // (règle 38) ; sa fonction porte `SET search_path = pg_catalog, public, pg_temp`. `MIGRATION_TAG` inchangé.
     m!("2555_rgpd_g6c_effacements"),
+    // Socle 27, palier G6d (2557) : la garde `ent_dis_eleve_gele` du socle 13 lit aussi les gels du moteur de
+    // conservation. En fin de tableau (règle 38) ; `search_path` posé. `MIGRATION_TAG` inchangé.
+    m!("2557_rgpd_g6d_gel_discipline"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un

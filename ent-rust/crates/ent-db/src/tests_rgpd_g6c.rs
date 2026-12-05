@@ -321,3 +321,69 @@ async fn g6c_rejeu_apres_restauration() {
         .await
         .is_err());
 }
+
+/// G6d : la garde du socle 13 voit les gels du 27, et le 27 voit les gels du 13.
+#[tokio::test]
+async fn g6d_gardes_gel_discipline_et_conservation_se_voient() {
+    let Some((ent, cast)) = labo().await else {
+        return;
+    };
+    let (etab, dir) = (cast.etablissement_id, cast.direction.user_id);
+    let eleve = cast.eleve_tom_id;
+    let gele = || async {
+        sqlx::query_scalar::<_, bool>("SELECT public.ent_dis_eleve_gele($1, $2)")
+            .bind(etab)
+            .bind(eleve)
+            .fetch_one(ent.pool())
+            .await
+            .unwrap()
+    };
+    assert!(!gele().await);
+    assert!(!ent.objet_gele(etab, "eleve", eleve).await.unwrap());
+    let j = ent.aujourdhui_etablissement(etab).await.unwrap();
+    let g = ent
+        .conservation_geler(
+            etab,
+            dir,
+            DIR,
+            GelSaisie {
+                objet_type: "eleve".into(),
+                objet_id: eleve,
+                motif: MotifGel::Signalement,
+                reference_id: None,
+                note: Some("signalement en cours".into()),
+                revue_le: j + Days::new(30),
+            },
+        )
+        .await
+        .unwrap();
+    assert!(
+        gele().await,
+        "la discipline n'efface rien pendant un gel du 27"
+    );
+    ent.conservation_lever_gel(etab, dir, DIR, g.id, "signalement clos")
+        .await
+        .unwrap();
+    assert!(!gele().await);
+
+    // Sens inverse : un gel de la discipline est vu par le moteur de conservation.
+    ent.discipline_geler_for_actor(
+        etab,
+        dir,
+        DIR,
+        crate::discipline_d7::GelerDossier {
+            eleve_id: eleve,
+            motif: ent_discipline::MotifGel::Recours,
+            reference: None,
+            motivation: "recours contentieux de la famille".into(),
+            debut: None,
+            revue_le: None,
+        },
+    )
+    .await
+    .expect("gel discipline");
+    assert!(
+        ent.objet_gele(etab, "eleve", eleve).await.unwrap(),
+        "un lot ne prendra pas cet élève"
+    );
+}

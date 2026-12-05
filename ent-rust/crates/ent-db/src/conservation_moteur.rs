@@ -524,7 +524,8 @@ impl PgEnt {
         Ok(ids.len())
     }
 
-    /// **Garde des sorts finaux** : cet objet porte-t-il un gel ouvert ? Les lots (G7) et les exécuteurs (G8)
+    /// **Garde des sorts finaux** : cet objet porte-t-il un gel ouvert ? Pour un élève, les gels du socle 13
+    /// (procédure, recours : `ent_dis_gel`) comptent aussi (« procédure disciplinaire en cours », §8.3.4). Les lots (G7) et les exécuteurs (G8)
     /// l'interrogent : un objet gelé n'est dans aucun lot. Appel système.
     pub async fn objet_gele(
         &self,
@@ -534,8 +535,9 @@ impl PgEnt {
     ) -> Result<bool, EntDbError> {
         let mut tx = TenantTx::begin(self.pool(), etab).await?;
         let n: i64 = sqlx::query_scalar(
-            "SELECT count(*) FROM cons_gel
-              WHERE etablissement_id = $1 AND objet_type = $2 AND objet_id = $3 AND leve_le IS NULL",
+            "SELECT (SELECT count(*) FROM cons_gel
+                      WHERE etablissement_id = $1 AND objet_type = $2 AND objet_id = $3 AND leve_le IS NULL)
+                    + CASE WHEN $2 = 'eleve' AND public.ent_dis_eleve_gele($1, $3) THEN 1 ELSE 0 END",
         )
         .bind(etab)
         .bind(objet_type)
