@@ -75,3 +75,23 @@ pub struct ModifierParametresInclusionDto {
     pub organisation_aesh_code: Option<String>,
     pub organisation_aesh_libelle: Option<String>,
 }
+
+/// Référent de l'inclusion (`GET /inclusion/referents`) : `au` vide = en fonction.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReferentInclusionDto {
+    pub id: uuid::Uuid,
+    pub agent_id: uuid::Uuid,
+    pub nom: String,
+    #[serde(default)]
+    pub prenom: Option<String>,
+    pub du: chrono::NaiveDate,
+    #[serde(default)]
+    pub au: Option<chrono::NaiveDate>,
+    pub actif: bool,
+}
+
+/// Corps de `POST /inclusion/referents` : désigne un agent (direction seule ; jamais soi-même).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DesignerReferentDto {
+    pub agent_id: uuid::Uuid,
+}

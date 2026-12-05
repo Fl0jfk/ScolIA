@@ -8,9 +8,12 @@ pub mod modeles;
 pub mod modeles_modele;
 pub mod parametres;
 pub mod parametres_modele;
+pub mod referents;
+pub mod referents_modele;
 
 pub use modeles::PageModelesTraduits;
 pub use parametres::PageParametresInclusion;
+pub use referents::PageReferentsInclusion;
 
 use ent_web_ui::{EnTetePage, EtatVide, Squelette};
 use leptos::prelude::*;

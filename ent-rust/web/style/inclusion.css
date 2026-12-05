@@ -9,3 +9,5 @@
   .inc-tableau tr { display: block; border-bottom: 1px solid var(--bordure, #d0d5dd); padding-block: 0.5rem; }
   .inc-tableau th, .inc-tableau td { display: block; border: 0; padding: 0.15rem 0; }
 }
+.inc-liste { list-style: none; padding: 0; margin: 0; }
+.inc-ligne { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.5rem 0; border-bottom: 1px solid var(--bordure, #d0d5dd); }

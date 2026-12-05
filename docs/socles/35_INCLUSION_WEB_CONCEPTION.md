@@ -93,3 +93,9 @@ Conception : proposé. W0 à W2 : à implémenter et tester (natif + CI), non va
 - Contrôles purs alignés sur le serveur (`parametres_modele.rs`, 6 tests natifs).
 - Reste de W1b : **référents** (désignation et retrait : direction seule via `in1_direction`, sélecteur d'agent à brancher sur l'annuaire du personnel, un référent ne se désigne pas lui-même).
 - Non vérifié ici : rendu navigateur, clavier, lecteur d'écran ; pas de test contre le vrai backend.
+
+## Livraison W1b-2 (2026-12-05) : référents de l'inclusion
+- Écran `/web/inclusion/referents` (lien depuis l'accueil pour la gestion) : référents en fonction (depuis le…), anciens référents (du… au…), lecture chargée une fois (tracée). **Direction seule** : désigner (choix dans l'annuaire du personnel, filtré localement, 20 candidats au plus, comptes de connexion et agents en poste, jamais un référent déjà en fonction) et retirer (confirmation nommant la personne, historique conservé). Le serveur reste juge (direction seule, jamais soi-même, agent fusionné, déjà référent) ; après erreur réseau ou 5xx, la liste est rechargée et un avertissement dit que la désignation a peut-être été faite.
+- Logique pure testée en natif (`referents_modele.rs`, 4 tests) ; 726 tests natifs du crate au total.
+- Limite : on ne se désigne pas soi-même, mais l'écran ne sait pas quel agent est « moi » (pas de lien compte → agent côté web) : l'agent de la direction est proposé et le serveur répond 409 avec son message.
+- Non vérifié ici : rendu navigateur, clavier, lecteur d'écran ; pas de test contre le vrai backend.

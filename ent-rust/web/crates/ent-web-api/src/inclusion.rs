@@ -1,8 +1,8 @@
 //! Inclusion (socle 35) : routes `/inclusion/…` d'`ent-api`, inchangées ; types d'`ent-types::inclusion`.
 
 use ent_types::inclusion::{
-    MesAccesInclusionDto, ModeleTraduitDto, ModifierParametresInclusionDto,
-    NouveauModeleTraduitDto, ParametresInclusionDto,
+    DesignerReferentDto, MesAccesInclusionDto, ModeleTraduitDto, ModifierParametresInclusionDto,
+    NouveauModeleTraduitDto, ParametresInclusionDto, ReferentInclusionDto,
 };
 
 use crate::{ApiClient, ApiError, Methode};
@@ -44,6 +44,28 @@ impl ApiClient {
     ) -> Result<ParametresInclusionDto, ApiError> {
         let corps = serde_json::to_value(m).map_err(|e| ApiError::Decodage(e.to_string()))?;
         self.appel(Methode::Put, "/inclusion/parametres", Some(corps))
+            .await
+    }
+
+    /// `GET /inclusion/referents` : en fonction d'abord, puis anciens ; lecture tracée (charger une fois).
+    pub async fn inclusion_referents(&self) -> Result<Vec<ReferentInclusionDto>, ApiError> {
+        self.appel(Methode::Get, "/inclusion/referents", None).await
+    }
+
+    /// `POST /inclusion/referents` (201) : direction seule ; 409 si déjà référent ou agent fusionné ; jamais soi-même.
+    pub async fn inclusion_designer_referent(
+        &self,
+        agent_id: uuid::Uuid,
+    ) -> Result<ReferentInclusionDto, ApiError> {
+        let corps = serde_json::to_value(DesignerReferentDto { agent_id })
+            .map_err(|e| ApiError::Decodage(e.to_string()))?;
+        self.appel(Methode::Post, "/inclusion/referents", Some(corps))
+            .await
+    }
+
+    /// `DELETE /inclusion/referents/{id}` (204) : retrait daté, la ligne reste dans l'historique.
+    pub async fn inclusion_retirer_referent(&self, id: uuid::Uuid) -> Result<(), ApiError> {
+        self.appel(Methode::Delete, &format!("/inclusion/referents/{id}"), None)
             .await
     }
 }
