@@ -184,7 +184,7 @@ impl PgEnt {
         let mut options: std::collections::HashMap<OptionMenu, Uuid> = std::collections::HashMap::new();
         for l in lignes {
             if let Some(o) = l.option {
-                if !options.contains_key(&o) {
+                if let std::collections::hash_map::Entry::Vacant(libre) = options.entry(o) {
                     let oid = Uuid::new_v4();
                     sqlx::query(
                         "INSERT INTO ent_repas_menu_option (id, etablissement_id, menu_version_id, code) VALUES ($1, $2, $3, $4)",
@@ -196,7 +196,7 @@ impl PgEnt {
                     .execute(&mut *tx)
                     .await
                     .map_err(db)?;
-                    options.insert(o, oid);
+                    libre.insert(oid);
                 }
             }
         }

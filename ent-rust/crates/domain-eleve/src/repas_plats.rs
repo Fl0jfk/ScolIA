@@ -256,7 +256,7 @@ pub fn valider_origine_viande(s: Option<&str>) -> Result<Option<String>, RefusPl
 
 /// R-RS20 : parmi des plats (libellé, déclarations), ceux qui ne sont pas publiables, avec leurs allergènes
 /// « non renseigné ». Vide : tout peut être publié.
-pub fn plats_non_publiables<'a>(plats: &'a [(String, AllergenesPlat)]) -> Vec<(&'a str, Vec<Allergene>)> {
+pub fn plats_non_publiables(plats: &[(String, AllergenesPlat)]) -> Vec<(&str, Vec<Allergene>)> {
     plats.iter().filter(|(_, a)| !a.complet()).map(|(l, a)| (l.as_str(), a.manquants())).collect()
 }
 
