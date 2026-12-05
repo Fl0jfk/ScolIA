@@ -84,6 +84,9 @@ pub const MON_AGENDA: &str = "/web/mon-agenda";
 pub const VOYAGES: &str = "/web/voyages";
 /// Évaluations, conseils, bulletins (S2-7).
 pub const EVALUATIONS: &str = "/web/evaluations";
+/// Pilotage des évaluations (socle 21, V10) : direction ; évaluations communes : personnel qui lit ou saisit des notes.
+pub const PILOTAGE_EVALUATIONS: &str = "/web/evaluations/pilotage";
+pub const EVALUATIONS_COMMUNES: &str = "/web/evaluations/communes";
 pub const MESSAGES: &str = "/web/messages";
 pub const SECURITE: &str = "/web/securite";
 pub const POLITIQUE_SECURITE: &str = "/web/direction/securite";
@@ -296,6 +299,21 @@ pub fn entrees_avec_moteur(droits: Droits, moteur: &DroitsMoteur) -> Vec<EntreeN
         || droits.mes_absences
     {
         v.push(entree("Évaluations", EVALUATIONS, NomIcone::Ecole));
+    }
+    // Socle 21 (V10) : le serveur reste juge (direction reconnue à `periodes.verrouiller`, professeur limité à ses groupes).
+    if droits.personnel && moteur.a("periodes.verrouiller") {
+        v.push(entree(
+            "Pilotage des notes",
+            PILOTAGE_EVALUATIONS,
+            NomIcone::Ecole,
+        ));
+    }
+    if droits.personnel && (moteur.a("notes.saisir") || moteur.a("notes.lire")) {
+        v.push(entree(
+            "Évaluations communes",
+            EVALUATIONS_COMMUNES,
+            NomIcone::Ecole,
+        ));
     }
     if moteur.peut_lire_sante() {
         v.push(entree("Infirmerie", INFIRMERIE, NomIcone::Personne));
