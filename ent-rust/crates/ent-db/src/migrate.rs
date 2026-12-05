@@ -902,6 +902,8 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("3006_ecole_e4_onde"),
     // Socle 50, lot E50-5 : équipe d'une classe et portée « ma classe » (ajout, annulation tracée). **Fin de tableau**.
     m!("3007_ecole_e5_equipe"),
+    // Socle 50, lot E50-6 : convention avec la commune et journal des listes remises (ajout seul). **Fin de tableau**.
+    m!("3008_ecole_e6_commune"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un

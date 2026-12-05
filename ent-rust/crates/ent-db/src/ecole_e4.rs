@@ -40,7 +40,7 @@ pub struct ExportOnde {
 }
 
 /// Sélection des affectations en école selon la nature : `$1` établissement, `$2` site, `$3` du, `$4` au.
-const SELECT_EFFECTIFS: &str = "
+pub(crate) const SELECT_EFFECTIFS: &str = "
     SELECT DISTINCT ON (a.eleve_id) a.eleve_id, a.classe_id FROM public.ent_affectation a
       JOIN public.ent_classe c ON c.etablissement_id = a.etablissement_id AND c.id = a.classe_id
      WHERE a.etablissement_id = $1 AND c.site_id = $2 AND a.date_debut <= $4

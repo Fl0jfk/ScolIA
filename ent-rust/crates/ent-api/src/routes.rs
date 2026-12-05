@@ -759,6 +759,8 @@ pub fn router() -> Router<AppState> {
         .route("/ecoles/onde/{site}/{nature}", get(exporter_onde_ecole_e4))
         .route("/ecoles/classes/{classe}/equipe", get(lister_equipe_classe_e5).post(affecter_equipe_classe_e5))
         .route("/ecoles/equipe/{id}/annuler", post(annuler_equipe_classe_e5))
+        .route("/ecoles/commune/{site}/convention", get(lire_convention_commune_e6).put(poser_convention_commune_e6))
+        .route("/ecoles/commune/{site}/liste", get(liste_commune_e6))
         .route("/ecoles/appels", post(ouvrir_appel_ecole_e1))
         .route("/ecoles/appels/{id}", get(lire_appel_ecole_e1))
         .route("/ecoles/appels/{id}/lignes", post(saisir_appel_ecole_e1))
@@ -13672,4 +13674,63 @@ async fn annuler_equipe_classe_e5(
 ) -> Result<StatusCode, (StatusCode, String)> {
     state.ent.ecole_equipe_annuler_for_actor(session.etablissement_id, &session.role, session.user_id, id).await.map_err(map_db)?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+// ── Socle 50, lot E50-6 : relation avec la commune ───────────────────────────────────────────────────────────
+
+async fn lire_convention_commune_e6(
+    State(state): State<AppState>,
+    session: EntSession,
+    Path(site): Path<Uuid>,
+) -> Result<Json<Option<ent_db::ConventionCommune>>, (StatusCode, String)> {
+    Ok(Json(state.ent.ecole_convention_lire(session.etablissement_id, &session.role, site).await.map_err(map_db)?))
+}
+
+#[derive(Debug, Deserialize)]
+struct ConventionCommuneBody {
+    libelle: String,
+    avec_naissance: bool,
+    avec_regime: bool,
+    actif: bool,
+}
+
+async fn poser_convention_commune_e6(
+    State(state): State<AppState>,
+    session: EntSession,
+    Path(site): Path<Uuid>,
+    Json(b): Json<ConventionCommuneBody>,
+) -> Result<Json<ent_db::ConventionCommune>, (StatusCode, String)> {
+    Ok(Json(
+        state
+            .ent
+            .ecole_convention_poser_for_actor(
+                session.etablissement_id,
+                &session.role,
+                ent_db::ConventionCommuneSaisie {
+                    site_id: site,
+                    libelle: b.libelle,
+                    avec_naissance: b.avec_naissance,
+                    avec_regime: b.avec_regime,
+                    actif: b.actif,
+                },
+            )
+            .await
+            .map_err(map_db)?,
+    ))
+}
+
+async fn liste_commune_e6(
+    State(state): State<AppState>,
+    session: EntSession,
+    Path(site): Path<Uuid>,
+    Query(q): Query<JourQuery>,
+) -> Result<Json<ent_db::ListeCommune>, (StatusCode, String)> {
+    let au = q.jour.unwrap_or_else(domain_eleve::horloge::jour_paris);
+    Ok(Json(
+        state
+            .ent
+            .ecole_liste_commune_exporter_for_actor(session.etablissement_id, &session.role, session.user_id, site, au)
+            .await
+            .map_err(map_db)?,
+    ))
 }

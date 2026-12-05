@@ -42,6 +42,7 @@ mod periode;
 mod ecole;
 mod ecole_appel;
 mod ecole_cahier;
+mod ecole_commune;
 mod ecole_livret;
 mod ecole_onde;
 mod repas;
@@ -331,6 +332,9 @@ pub use ecole_livret::{
 pub use ecole_onde::{
     controler as controler_export_onde, rendre_csv as rendre_csv_onde_ecole, Anomalie as AnomalieOnde,
     LigneOndeEcole, VERSION_FORMAT as VERSION_FORMAT_ONDE,
+};
+pub use ecole_commune::{
+    rendre_csv as rendre_csv_commune, LigneCommune, VERSION_FORMAT as VERSION_FORMAT_COMMUNE,
 };
 pub use ecole_appel::{
     compter_non_justifiees, motif_connu, motif_legitime, periode_comptage, valider_ligne, AbsenceDemiJournee,
