@@ -49,7 +49,7 @@ Toutes les polices sont **auto-hébergées** (fichiers `woff2` servis par notre 
 
 ## 6. Coche signature
 
-Une coche à trait fin, tracée à la main, utilisée pour présent, validé, coché. Fournie en SVG (`assets/marque/coche.svg`) et comme masque CSS pour les cases et interrupteurs. *(Tracé à reprendre de la maquette.)*
+Une coche à trait fin, tracée à la main, utilisée pour présent, validé, coché. Fournie en SVG (`ent-rust/web/assets/marque/coche.svg`) et comme masque CSS pour les cases et interrupteurs. *(Tracé à reprendre de la maquette.)*
 
 ## 7. Images de marque
 
