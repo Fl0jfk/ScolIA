@@ -328,6 +328,26 @@ public final class ApiClient: @unchecked Sendable {
         try decoder(try await envoyer("POST", "/personnels/absences/\(seg(id))/confirmer", corps: try Self.encodeur.encode(body), cle: cle))
     }
 
+    // MARK: Absences de l'équipe (direction, valideurs, vie scolaire : socle 15)
+
+    /// Qui est absent sur la période (92 jours au plus) : aucune nature, aucun motif (R-AP3).
+    public func absencesEquipe(du: String, au: String) async throws -> [AbsenceOrganisation] {
+        try await get("/personnels/absences/organisation?du=\(q(du))&au=\(q(au))")
+    }
+
+    /// File du valideur : absences déclarées ou en instruction (jamais la sienne, R-AP10).
+    public func absencesAValider() async throws -> [AbsencePersonnel] { try await get("/personnels/absences/a-valider") }
+
+    /// Valide : le traitement est celui que la nature impose ou son défaut ; le circuit externe prend en compte.
+    public func validerAbsence(_ id: String, cle: String? = nil) async throws -> AbsencePersonnel {
+        try decoder(try await envoyer("POST", "/personnels/absences/\(seg(id))/valider", corps: Data("{}".utf8), cle: cle))
+    }
+
+    /// Refuse (impossible pour une nature non discrétionnaire ou quand l'employeur décide : 409 lu proprement).
+    public func refuserAbsence(_ id: String, note: String? = nil, cle: String? = nil) async throws -> AbsencePersonnel {
+        try decoder(try await envoyer("POST", "/personnels/absences/\(seg(id))/refuser", corps: try Self.encodeur.encode(DecisionAbsenceBody(note: note)), cle: cle))
+    }
+
     // MARK: Mécanique
 
     public func getBrut(_ chemin: String) async throws -> Data { try await envoyer("GET", chemin, corps: nil) }

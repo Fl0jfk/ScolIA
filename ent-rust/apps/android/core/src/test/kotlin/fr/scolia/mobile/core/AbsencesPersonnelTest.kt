@@ -21,7 +21,7 @@ class AbsencesPersonnelTest {
     )
 
     private fun absence(etat: String = "declaree", debut: String = "2026-12-06T23:00:00Z", fin: String = "2026-12-07T23:00:00Z") =
-        AbsencePersonnel("a1", "g1", etat, debut, fin)
+        AbsencePersonnel(id = "a1", agentId = "g1", etat = etat, debut = debut, fin = fin)
 
     @Test
     fun module_pour_tout_le_personnel_et_pour_lui_seul() {
@@ -165,5 +165,69 @@ class AbsencesPersonnelTest {
         assertEquals("{}", s.recues[2].corps, "annuler : corps vide mais JSON")
         assertTrue(s.recues[3].corps!!.contains("\"fin\":\"2026-12-09\""))
         assertNull(AbsencesPersonnel.corpsFin("n'importe quoi"))
+    }
+
+    // ---------- Absences de l'équipe ----------
+
+    @Test
+    fun module_equipe_pour_les_valideurs_et_l_organisation_seulement() {
+        fun e(vararg d: String) = Capacites.espacePour(me("direction"), d.map { Droit(it, "etablissement") })
+        assertFalse(e().contient(Module.ABSENCES_EQUIPE))
+        assertTrue(e("personnels.absences.valider").contient(Module.ABSENCES_EQUIPE))
+        assertTrue(e("personnels.absences.lire_organisation").contient(Module.ABSENCES_EQUIPE))
+        assertFalse(e("absences.lire").contient(Module.ABSENCES_EQUIPE))
+        assertFalse(Capacites.espacePour(me("parent"), listOf(Droit("personnels.absences.valider", "etablissement"))).contient(Module.ABSENCES_EQUIPE))
+        assertTrue(e("personnels.absences.valider").contient(Module.MES_ABSENCES), "le valideur déclare aussi la sienne")
+    }
+
+    @Test
+    fun jours_de_l_equipe_en_heure_de_paris() {
+        // 23:30 UTC le 6 décembre = 00:30 à Paris le 7.
+        assertEquals("2026-12-07", AbsencesPersonnel.aujourdhui(Instant.parse("2026-12-06T23:30:00Z")))
+        assertEquals("2026-12-08", AbsencesPersonnel.jourDecale("2026-12-07", 1))
+        assertEquals("2026-11-30", AbsencesPersonnel.jourDecale("2026-12-01", -1))
+        assertNull(AbsencesPersonnel.jourDecale("zzz", 1))
+        assertEquals("lundi 07/12/2026", AbsencesPersonnel.jourLisible("2026-12-07"))
+        val a = AbsenceOrganisation("a1", "g1", "Severus Rogue", "2026-12-06T23:00:00Z", "2026-12-07T23:00:00Z", true)
+        assertEquals("Severus Rogue · Le 07/12/2026", AbsencesPersonnel.ligneEquipe(a))
+        assertEquals("Severus Rogue · Le 07/12/2026 · à confirmer", AbsencesPersonnel.ligneEquipe(a.copy(confirmee = false)))
+        assertEquals("Un agent · Le 07/12/2026", AbsencesPersonnel.ligneEquipe(a.copy(agentLabel = null)))
+    }
+
+    @Test
+    fun decision_du_valideur_seulement_sur_une_absence_en_attente() {
+        assertTrue(AbsencesPersonnel.peutDecider(absence("declaree")))
+        assertTrue(AbsencesPersonnel.peutDecider(absence("en_instruction")))
+        assertFalse(AbsencesPersonnel.peutDecider(absence("validee")))
+        assertFalse(AbsencesPersonnel.peutDecider(absence("signalee")), "non confirmée : rien à décider")
+        assertNull(AbsencesPersonnel.erreurNote("x".repeat(1000)))
+        assertTrue(AbsencesPersonnel.erreurNote("x".repeat(1001)) != null)
+        assertNull(AbsencesPersonnel.noteOuNull("  \t "))
+        assertEquals("pas conforme", AbsencesPersonnel.noteOuNull(" pas\tconforme "))
+        assertNotEquals(AbsencesPersonnel.intentionDecision("valider", "a1"), AbsencesPersonnel.intentionDecision("refuser", "a1"))
+        assertNotEquals(AbsencesPersonnel.intentionDecision("refuser", "a1", "x"), AbsencesPersonnel.intentionDecision("refuser", "a1", "y"))
+    }
+
+    @Test
+    fun equipe_appelle_les_bonnes_routes() = runTest {
+        val s = FauxServeur(
+            mapOf(
+                "GET /personnels/absences/organisation?du=2026-12-07&au=2026-12-07" to ReponseHttp(
+                    200,
+                    """[{"id":"a1","agent_id":"g1","agent_label":"Severus Rogue","debut":"2026-12-06T23:00:00Z","fin":"2026-12-07T23:00:00Z","confirmee":false}]""",
+                ),
+                "GET /personnels/absences/a-valider" to ReponseHttp(200, "[$absenceJson]"),
+                "POST /personnels/absences/a1/valider" to ReponseHttp(200, absenceJson),
+                "POST /personnels/absences/a1/refuser" to ReponseHttp(200, absenceJson),
+            ),
+        )
+        val c = client(s)
+        assertFalse(c.absencesEquipe("2026-12-07", "2026-12-07").single().confirmee)
+        assertEquals("a1", c.absencesAValider().single().id)
+        c.validerAbsence("a1")
+        c.refuserAbsence("a1", "dossier incomplet")
+        assertEquals("{}", s.recues[2].corps, "valider : corps vide mais JSON")
+        assertTrue(s.recues[3].corps!!.contains("\"note\":\"dossier incomplet\""))
+        assertEquals("cle-1", s.recues[2].entetes["Idempotency-Key"])
     }
 }

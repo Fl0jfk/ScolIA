@@ -21,6 +21,8 @@ enum class Module(val titre: String) {
     MES_AMENAGEMENTS("Mes aménagements"),
     /** Absences du personnel (socle 15) : déclarer mon absence, suivre, prolonger, annuler. */
     MES_ABSENCES("Mes absences"),
+    /** Absences du personnel (socle 15) : qui est absent, et la file du valideur. */
+    ABSENCES_EQUIPE("Absences de l'équipe"),
     PROFIL("Mon compte"),
 }
 
@@ -90,6 +92,11 @@ object Capacites {
                 // Absences du personnel (socle 15) : tout agent déclare la sienne, sans droit particulier ; le serveur
                 // refuse (403) qui n'a pas d'engagement en cours.
                 m += Module.MES_ABSENCES
+                // Qui est absent aujourd'hui (organisation de la journée) et file du valideur : droits du socle 15 ;
+                // le serveur filtre (confidentialité renforcée) et refuse (403) le reste.
+                if (a("personnels.absences.valider") || a("personnels.absences.lire_organisation") || a("personnels.absences.lire_nature")) {
+                    m += Module.ABSENCES_EQUIPE
+                }
                 // Registre des violations (socle 27) : tout personnel déclare en trente secondes ; le registre reste
                 // sur le web. Élèves et familles passent par le guichet des droits.
                 if (a("violations.declarer")) m += Module.SIGNALER
@@ -116,7 +123,7 @@ object Capacites {
     private fun ordreNavigation(modules: List<Module>): List<Module> {
         val prioritaires = listOf(
             Module.ACCUEIL, Module.APPEL, Module.VIE_SCOLAIRE, Module.ABSENCES,
-            Module.MESSAGERIE, Module.NOTES, Module.EDT, Module.AGENDA, Module.SAISIE_NOTES, Module.SIGNALER,
+            Module.MESSAGERIE, Module.NOTES, Module.EDT, Module.AGENDA, Module.SAISIE_NOTES, Module.ABSENCES_EQUIPE, Module.SIGNALER,
         )
         val tri = modules.sortedBy { mod -> prioritaires.indexOf(mod).let { if (it < 0) Int.MAX_VALUE else it } }
         // « Mon compte » toujours en dernier.

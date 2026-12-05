@@ -87,6 +87,10 @@ final class ContratClesTests: XCTestCase {
         "personnels_absences_ecourter": { try await $0.ecourterAbsence("a1", ChangerFinAbsenceBody(fin: "2027-09-22")) },
         "personnels_absences_confirmer": { try await $0.confirmerAbsence("a1") },
         "personnels_absences_annuler": { try await $0.annulerAbsence("a1") },
+        "personnels_absences_organisation": { try await $0.absencesEquipe(du: "2027-09-20", au: "2027-09-22") },
+        "personnels_absences_a_valider": { try await $0.absencesAValider() },
+        "personnels_absences_valider": { try await $0.validerAbsence("a1") },
+        "personnels_absences_refuser": { try await $0.refuserAbsence("a1", note: "Dossier incomplet") },
     ]
 
     /// Réponses sans corps (204) : rien à lire.

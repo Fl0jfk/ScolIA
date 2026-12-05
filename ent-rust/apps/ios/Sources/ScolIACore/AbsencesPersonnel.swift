@@ -192,12 +192,14 @@ public enum AbsencesPersonnel {
 
     /// La période en clair, en jour de l'établissement :
     /// `Du 05/12/2026 au 07/12/2026`, `Le 05/12/2026`, `Le 05/12/2026, de 08:30 à 12:00`.
-    public static func periode(_ a: AbsencePersonnel) -> String {
-        guard let d = instant(a.debut), let f = instant(a.fin) else { return "Dates inconnues" }
+    public static func periode(_ a: AbsencePersonnel) -> String { periode(debut: a.debut, fin: a.fin, finProvisoire: a.finProvisoire) }
+
+    public static func periode(debut: String, fin: String, finProvisoire: Bool = false) -> String {
+        guard let d = instant(debut), let f = instant(fin) else { return "Dates inconnues" }
         let jourEntier = estMinuit(d) && estMinuit(f)
         let j1 = jourFr(d)
         let j2 = jourFr(dernierJour(f))
-        let suite = a.finProvisoire ? " (fin provisoire)" : ""
+        let suite = finProvisoire ? " (fin provisoire)" : ""
         if jourEntier && j1 == j2 { return "Le \(j1)\(suite)" }
         if jourEntier { return "Du \(j1) au \(j2)\(suite)" }
         if j1 == jourFr(f) { return "Le \(j1), de \(heureFr(d)) à \(heureFr(f))\(suite)" }
@@ -214,5 +216,60 @@ public enum AbsencesPersonnel {
     public static func titre(_ a: AbsencePersonnel) -> String {
         if let n = a.natureLibelle, !n.isEmpty { return n }
         return "Absence"
+    }
+
+    // MARK: Absences de l'équipe (direction, valideurs, vie scolaire)
+
+    public static let noteMax = 1000
+
+    /// Jour de l'établissement (Paris) au format `AAAA-MM-JJ`.
+    public static func aujourdhui(maintenant: Date = Date()) -> String {
+        let c = calendrier.dateComponents([.year, .month, .day], from: maintenant)
+        return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
+    }
+
+    /// Jour suivant ou précédent d'un `AAAA-MM-JJ` ; `nil` si illisible.
+    public static func jourDecale(_ iso: String, _ jours: Int) -> String? {
+        let p = iso.split(separator: "-", omittingEmptySubsequences: false)
+        guard p.count == 3, p[0].count == 4, p[1].count == 2, p[2].count == 2, p.allSatisfy({ chiffres($0) }),
+              let a = Int(p[0]), let m = Int(p[1]), let j = Int(p[2]),
+              let d = calendrier.date(from: DateComponents(calendar: calendrier, timeZone: fuseau, year: a, month: m, day: j)),
+              let r = calendrier.date(byAdding: .day, value: jours, to: d) else { return nil }
+        return aujourdhui(maintenant: r)
+    }
+
+    /// Le jour en clair (`lundi 07/12/2026`) pour l'en-tête de la liste.
+    public static func jourLisible(_ iso: String) -> String {
+        guard let fr = jourDepuisSaisie(String(iso.split(separator: "-").reversed().joined(separator: "/"))),
+              fr == iso,
+              let d = instant("\(iso)T12:00:00Z") else { return iso }
+        var cal = calendrier
+        cal.locale = Locale(identifier: "fr_FR")
+        let noms = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"]
+        let jour = noms[(cal.component(.weekday, from: d) - 1 + 7) % 7]
+        return "\(jour) \(jourFr(d))"
+    }
+
+    /// Une ligne de « qui est absent » : le nom, la période, et « à confirmer » tant que l'agent n'a pas confirmé.
+    public static func ligneEquipe(_ a: AbsenceOrganisation) -> String {
+        let nom = (a.agentLabel?.trimmingCharacters(in: .whitespaces)).flatMap { $0.isEmpty ? nil : $0 } ?? "Un agent"
+        return nom + " · " + periode(debut: a.debut, fin: a.fin) + (a.confirmee ? "" : " · à confirmer")
+    }
+
+    /// L'absence attend une décision du valideur (états `declaree` et `en_instruction`).
+    public static func peutDecider(_ a: AbsencePersonnel) -> Bool { a.etat == "declaree" || a.etat == "en_instruction" }
+
+    /// Note de refus : facultative, 1 000 caractères au plus. `nil` : recevable.
+    public static func erreurNote(_ note: String) -> String? {
+        longueur(note) > noteMax ? "Note : \(noteMax) caractères au plus." : nil
+    }
+
+    public static func noteOuNil(_ note: String) -> String? {
+        let n = net(note)
+        return n.isEmpty ? nil : n
+    }
+
+    public static func intentionDecision(_ action: String, _ id: String, _ note: String? = nil) -> String {
+        [action, id, note ?? ""].joined(separator: "\u{1F}")
     }
 }

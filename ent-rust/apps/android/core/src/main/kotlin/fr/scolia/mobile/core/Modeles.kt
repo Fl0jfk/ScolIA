@@ -468,6 +468,8 @@ data class DeclarerAbsenceBody(
 data class AbsencePersonnel(
     val id: String,
     @SerialName("agent_id") val agentId: String = "",
+    /** Nom de l'agent (lu par la direction et les valideurs ; l'agent se reconnaît). */
+    @SerialName("agent_label") val agentLabel: String? = null,
     /** `signalee`, `declaree`, `en_instruction`, `validee`, `refusee`, `annulee`… */
     val etat: String,
     val debut: String,
@@ -501,8 +503,22 @@ data class ConfirmerAbsenceBody(
     @SerialName("nature_code") val natureCode: String? = null,
 )
 
-/** Corps des décisions (`annuler`) : tous les champs sont facultatifs. */
+/** Corps des décisions (`annuler`, `valider`, `refuser`) : tous les champs sont facultatifs. */
 @Serializable
 data class DecisionAbsenceBody(
     @SerialName("raison_code") val raisonCode: String? = null,
+    /** Note de 1 000 caractères, visible des seuls instructeurs. */
+    val note: String? = null,
+)
+
+/** Une absence vue par ceux qui organisent la journée (R-AP3) : **aucune nature**, aucun motif, aucun traitement. */
+@Serializable
+data class AbsenceOrganisation(
+    val id: String,
+    @SerialName("agent_id") val agentId: String = "",
+    @SerialName("agent_label") val agentLabel: String? = null,
+    val debut: String,
+    val fin: String,
+    /** `false` : signalée seulement, à ne pas annoncer à l'extérieur (R-AP46). */
+    val confirmee: Boolean = true,
 )

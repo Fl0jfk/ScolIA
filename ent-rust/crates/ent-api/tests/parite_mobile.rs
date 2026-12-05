@@ -84,6 +84,19 @@ const EXCLUES: &[(&str, &str)] = &[
     ("POST /personnels/absences/{id}/annuler", "idem : annulation avant le début par l'agent lui-même, refus d'autrui prouvé par le socle 15"),
     ("POST /personnels/absences/{id}/confirmer", "idem : confirmation par l'agent lui-même, refus d'autrui prouvé par le socle 15"),
     (
+        "GET /personnels/absences/organisation",
+        "droit `lire_organisation` ou `lire_nature` (A12) : lecture sans nature ni motif (R-AP3), refus des autres rôles prouvé par les tests ent-db du socle 15",
+    ),
+    (
+        "GET /personnels/absences/a-valider",
+        "droit `valider` (A12) : file du valideur, refus des autres rôles prouvé par les tests ent-db du socle 15",
+    ),
+    (
+        "POST /personnels/absences/{id}/valider",
+        "droit `valider`, jamais sa propre absence (R-AP10) : refus prouvés par les tests ent-db du socle 15",
+    ),
+    ("POST /personnels/absences/{id}/refuser", "idem : droit `valider`, refus prouvés par le socle 15"),
+    (
         "POST /eva/evaluations",
         "refus exacts déjà prouvés par le banc MB2 (autre professeur, parent, élève, autre établissement)",
     ),

@@ -913,6 +913,75 @@ async fn parcours() -> Option<(Banc, LaboCast, String)> {
         None,
     )
     .await;
+    // La direction lit qui est absent (aucune nature, R-AP3), la file du valideur, valide, puis refuse une seconde absence.
+    let direction = cast.direction.token.clone();
+    let equipe = b
+        .jouer(
+            "personnels_absences_organisation",
+            "GET /personnels/absences/organisation",
+            "/personnels/absences/organisation?du=2027-09-20&au=2027-09-22",
+            Some(&direction),
+            None,
+        )
+        .await;
+    assert!(
+        equipe.as_array().is_some_and(|l| !l.is_empty()),
+        "organisation vide : {equipe}"
+    );
+    for ligne in equipe.as_array().into_iter().flatten() {
+        for champ in ["nature_code", "nature_libelle", "traitement", "texte_libre", "etat"] {
+            assert!(ligne.get(champ).is_none(), "{champ} exposé à l'organisation : {ligne}");
+        }
+    }
+    let a_valider = b
+        .jouer(
+            "personnels_absences_a_valider",
+            "GET /personnels/absences/a-valider",
+            "/personnels/absences/a-valider",
+            Some(&direction),
+            None,
+        )
+        .await;
+    assert!(
+        a_valider.as_array().is_some_and(|l| l.iter().any(|a| a["id"] == absence_id.as_str())),
+        "absence absente de la file : {a_valider}"
+    );
+    let validee = b
+        .jouer(
+            "personnels_absences_valider",
+            "POST /personnels/absences/{id}/valider",
+            &format!("/personnels/absences/{absence_id}/valider"),
+            Some(&direction),
+            Some(json!({})),
+        )
+        .await;
+    assert_eq!(validee["etat"], "validee", "validation : {validee}");
+    let cle_seconde = Uuid::new_v4().to_string();
+    let r_seconde = envoyer(
+        &b.app,
+        "POST",
+        "/personnels/absences",
+        Some(&prof),
+        &[APPLI, ("idempotency-key", cle_seconde.as_str())],
+        Some(&json!({"nature_code": nature, "debut": "2027-10-04", "fin": "2027-10-04"})),
+    )
+    .await;
+    assert_eq!(r_seconde.statut, StatusCode::CREATED, "seconde absence : {}", r_seconde.texte);
+    let seconde = r_seconde.json();
+    let seconde_id = seconde["absences"][0]["id"]
+        .as_str()
+        .unwrap_or_else(|| panic!("seconde absence non créée : {seconde}"))
+        .to_string();
+    let refusee = b
+        .jouer(
+            "personnels_absences_refuser",
+            "POST /personnels/absences/{id}/refuser",
+            &format!("/personnels/absences/{seconde_id}/refuser"),
+            Some(&direction),
+            Some(json!({"note": "Dossier incomplet (banc mobile)"})),
+        )
+        .await;
+    assert_eq!(refusee["etat"], "refusee", "refus : {refusee}");
     b.jouer(
         "personnels_absences_confirmer",
         "POST /personnels/absences/{id}/confirmer",

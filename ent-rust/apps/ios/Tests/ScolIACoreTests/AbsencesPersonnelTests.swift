@@ -147,4 +147,63 @@ final class AbsencesPersonnelTests: XCTestCase {
         XCTAssertFalse(AbsencesPersonnel.messageCoupure.contains("rien n'est parti"))
         XCTAssertTrue(AbsencesPersonnel.messageCoupure.contains("peut-être"))
     }
+
+    // MARK: Absences de l'équipe
+
+    func testModuleEquipePourLesValideursEtLOrganisationSeulement() {
+        func e(_ d: String...) -> Espace { Capacites.espace(me: me("direction"), droits: d.map { Droit(action: $0, portee: "etablissement") }) }
+        XCTAssertFalse(e().contient(.absencesEquipe))
+        XCTAssertTrue(e("personnels.absences.valider").contient(.absencesEquipe))
+        XCTAssertTrue(e("personnels.absences.lire_organisation").contient(.absencesEquipe))
+        XCTAssertFalse(e("absences.lire").contient(.absencesEquipe))
+        XCTAssertFalse(Capacites.espace(me: me("parent"), droits: [Droit(action: "personnels.absences.valider", portee: "etablissement")]).contient(.absencesEquipe))
+        XCTAssertTrue(e("personnels.absences.valider").contient(.mesAbsences), "le valideur déclare aussi la sienne")
+    }
+
+    func testJoursDeLEquipeEnHeureDeParis() {
+        let iso = ISO8601DateFormatter()
+        // 23:30 UTC le 6 décembre = 00:30 à Paris le 7.
+        XCTAssertEqual(AbsencesPersonnel.aujourdhui(maintenant: iso.date(from: "2026-12-06T23:30:00Z")!), "2026-12-07")
+        XCTAssertEqual(AbsencesPersonnel.jourDecale("2026-12-07", 1), "2026-12-08")
+        XCTAssertEqual(AbsencesPersonnel.jourDecale("2026-12-01", -1), "2026-11-30")
+        XCTAssertNil(AbsencesPersonnel.jourDecale("zzz", 1))
+        XCTAssertEqual(AbsencesPersonnel.jourLisible("2026-12-07"), "lundi 07/12/2026")
+        let a = AbsenceOrganisation(id: "a1", agentId: "g1", agentLabel: "Severus Rogue", debut: "2026-12-06T23:00:00Z", fin: "2026-12-07T23:00:00Z", confirmee: true)
+        XCTAssertEqual(AbsencesPersonnel.ligneEquipe(a), "Severus Rogue · Le 07/12/2026")
+        let b = AbsenceOrganisation(id: "a1", agentLabel: "Severus Rogue", debut: a.debut, fin: a.fin, confirmee: false)
+        XCTAssertEqual(AbsencesPersonnel.ligneEquipe(b), "Severus Rogue · Le 07/12/2026 · à confirmer")
+        XCTAssertEqual(AbsencesPersonnel.ligneEquipe(AbsenceOrganisation(id: "a1", debut: a.debut, fin: a.fin)), "Un agent · Le 07/12/2026")
+    }
+
+    func testDecisionDuValideurSeulementSurUneAbsenceEnAttente() {
+        XCTAssertTrue(AbsencesPersonnel.peutDecider(absence("declaree")))
+        XCTAssertTrue(AbsencesPersonnel.peutDecider(absence("en_instruction")))
+        XCTAssertFalse(AbsencesPersonnel.peutDecider(absence("validee")))
+        XCTAssertFalse(AbsencesPersonnel.peutDecider(absence("signalee")), "non confirmée : rien à décider")
+        XCTAssertNil(AbsencesPersonnel.erreurNote(String(repeating: "x", count: 1000)))
+        XCTAssertNotNil(AbsencesPersonnel.erreurNote(String(repeating: "x", count: 1001)))
+        XCTAssertNil(AbsencesPersonnel.noteOuNil("  \t "))
+        XCTAssertEqual(AbsencesPersonnel.noteOuNil(" pas\tconforme "), "pas conforme")
+        XCTAssertNotEqual(AbsencesPersonnel.intentionDecision("valider", "a1"), AbsencesPersonnel.intentionDecision("refuser", "a1"))
+        XCTAssertNotEqual(AbsencesPersonnel.intentionDecision("refuser", "a1", "x"), AbsencesPersonnel.intentionDecision("refuser", "a1", "y"))
+    }
+
+    func testEquipeAppelleLesBonnesRoutes() async throws {
+        let s = FauxServeur([
+            "GET /personnels/absences/organisation?du=2026-12-07&au=2026-12-07": (200, #"[{"id":"a1","agent_id":"g1","agent_label":"Severus Rogue","debut":"2026-12-06T23:00:00Z","fin":"2026-12-07T23:00:00Z","confirmee":false}]"#),
+            "GET /personnels/absences/a-valider": (200, "[\(Self.absenceJson)]"),
+            "POST /personnels/absences/a1/valider": (200, Self.absenceJson),
+            "POST /personnels/absences/a1/refuser": (200, Self.absenceJson),
+        ])
+        let c = client(s)
+        let equipe = try await c.absencesEquipe(du: "2026-12-07", au: "2026-12-07")
+        XCTAssertFalse(equipe[0].confirmee)
+        let file = try await c.absencesAValider()
+        XCTAssertEqual(file.first?.id, "a1")
+        _ = try await c.validerAbsence("a1")
+        _ = try await c.refuserAbsence("a1", note: "dossier incomplet")
+        XCTAssertEqual(String(data: s.recues[2].corps ?? Data(), encoding: .utf8), "{}", "valider : corps vide mais JSON")
+        XCTAssertTrue(String(data: s.recues[3].corps ?? Data(), encoding: .utf8)!.contains("\"note\":\"dossier incomplet\""))
+        XCTAssertEqual(s.recues[2].entetes["Idempotency-Key"], "cle-1")
+    }
 }

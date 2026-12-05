@@ -98,6 +98,10 @@ final class ContratMb2Tests: XCTestCase {
         "personnels_absences_ecourter": { _ = try await $0.ecourterAbsence("a1", ChangerFinAbsenceBody(fin: "2027-09-22")) },
         "personnels_absences_confirmer": { _ = try await $0.confirmerAbsence("a1") },
         "personnels_absences_annuler": { _ = try await $0.annulerAbsence("a1") },
+        "personnels_absences_organisation": { _ = try await $0.absencesEquipe(du: "2027-09-20", au: "2027-09-22") },
+        "personnels_absences_a_valider": { _ = try await $0.absencesAValider() },
+        "personnels_absences_valider": { _ = try await $0.validerAbsence("a1") },
+        "personnels_absences_refuser": { _ = try await $0.refuserAbsence("a1", note: "Dossier incomplet") },
     ]
 
     static func gabaritVersRegex(_ route: String) -> NSRegularExpression {

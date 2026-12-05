@@ -293,6 +293,35 @@ class EcransComposeTest {
         rule.waitUntil(5_000) { rule.onAllNodesWithTag("absence-recue").fetchSemanticsNodes().isNotEmpty() }
         assertEquals(1, api.recues.count { it == "POST /personnels/absences" })
     }
+
+    @Test
+    fun le_valideur_voit_qui_est_absent_et_valide_apres_confirmation() {
+        val absence = """{"id":"a1","agent_id":"g1","agent_label":"Severus Rogue","etat":"declaree","debut":"2027-03-07T23:00:00Z","fin":"2027-03-08T23:00:00Z",
+            "fin_provisoire":false,"nature_code":"maladie","nature_libelle":"Maladie","decision":"interne"}"""
+        val api = FauxApi(
+            mapOf(
+                "GET /edt/mes-creneaux" to "[]",
+                "GET /annonces" to "[]",
+                "GET /personnels/absences/organisation" to """[{"id":"a1","agent_id":"g1","agent_label":"Severus Rogue","debut":"2027-03-07T23:00:00Z","fin":"2027-03-08T23:00:00Z","confirmee":true}]""",
+                "GET /personnels/absences/a-valider" to "[$absence]",
+                "POST /personnels/absences/a1/valider" to absence.replace("declaree", "validee"),
+            ),
+        )
+        connecter(api, "direction", listOf(Droit("personnels.absences.valider", "etablissement")))
+        modele.verrouille = false
+        afficher()
+        if (rule.onAllNodesWithTag("module-ABSENCES_EQUIPE").fetchSemanticsNodes().isEmpty()) rule.onNodeWithText("Plus").performClick()
+        rule.onNodeWithTag("module-ABSENCES_EQUIPE").performClick()
+        rule.waitUntil(5_000) { rule.onAllNodesWithTag("avalider-a1").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("equipe-a1").performScrollTo().assertIsDisplayed()
+        // Rien ne part sans confirmation.
+        rule.onNodeWithTag("valider-a1").performScrollTo().performClick()
+        rule.onNodeWithText("Valider cette absence ?").assertIsDisplayed()
+        assertTrue(api.recues.none { it == "POST /personnels/absences/a1/valider" })
+        rule.onNodeWithTag("decision-ok").performClick()
+        rule.waitUntil(5_000) { api.recues.any { it == "POST /personnels/absences/a1/valider" } }
+        assertEquals(1, api.recues.count { it == "POST /personnels/absences/a1/valider" })
+    }
 }
 
 private const val ENSEIGNEMENTS = """[{"cours_id":"c1","libelle":"Maths 4B","cible_code":"4B","matiere_id":null,"sans_matiere":false,"droit":"saisie"},

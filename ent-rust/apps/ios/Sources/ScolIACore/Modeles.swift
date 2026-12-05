@@ -457,6 +457,8 @@ public struct DeclarerAbsenceBody: Codable, Equatable, Sendable {
 public struct AbsencePersonnel: Codable, Identifiable, Equatable, Sendable {
     public let id: String
     public let agentId: String?
+    /// Nom de l'agent (lu par la direction et les valideurs ; l'agent se reconnaît).
+    public let agentLabel: String?
     /// `signalee`, `declaree`, `en_instruction`, `validee`, `refusee`, `annulee`…
     public let etat: String
     public let debut: String
@@ -469,11 +471,12 @@ public struct AbsencePersonnel: Codable, Identifiable, Equatable, Sendable {
     public let decision: String
     public let confirmeePar: String?
 
-    public init(id: String, agentId: String? = nil, etat: String, debut: String, fin: String, finProvisoire: Bool = false,
+    public init(id: String, agentId: String? = nil, agentLabel: String? = nil, etat: String, debut: String, fin: String, finProvisoire: Bool = false,
                 natureCode: String? = nil, natureLibelle: String? = nil, texteLibre: String? = nil,
                 decision: String = "interne", confirmeePar: String? = nil) {
         self.id = id
         self.agentId = agentId
+        self.agentLabel = agentLabel
         self.etat = etat
         self.debut = debut
         self.fin = fin
@@ -490,6 +493,7 @@ public struct AbsencePersonnel: Codable, Identifiable, Equatable, Sendable {
         let c = try d.container(keyedBy: CodingKeys.self)
         id = try c.decode(String.self, forKey: .id)
         agentId = try c.decodeIfPresent(String.self, forKey: .agentId)
+        agentLabel = try c.decodeIfPresent(String.self, forKey: .agentLabel)
         etat = try c.decode(String.self, forKey: .etat)
         debut = try c.decode(String.self, forKey: .debut)
         fin = try c.decode(String.self, forKey: .fin)
@@ -533,4 +537,45 @@ public struct ChangerFinAbsenceBody: Codable, Equatable, Sendable {
 public struct ConfirmerAbsenceBody: Codable, Equatable, Sendable {
     public let natureCode: String?
     public init(natureCode: String? = nil) { self.natureCode = natureCode }
+}
+
+/// Corps des décisions (`valider`, `refuser`) : tous les champs sont facultatifs.
+public struct DecisionAbsenceBody: Codable, Equatable, Sendable {
+    public let raisonCode: String?
+    /// Note de 1 000 caractères, visible des seuls instructeurs.
+    public let note: String?
+    public init(raisonCode: String? = nil, note: String? = nil) {
+        self.raisonCode = raisonCode
+        self.note = note
+    }
+}
+
+/// Une absence vue par ceux qui organisent la journée (R-AP3) : **aucune nature**, aucun motif, aucun traitement.
+public struct AbsenceOrganisation: Codable, Identifiable, Equatable, Sendable {
+    public let id: String
+    public let agentId: String?
+    public let agentLabel: String?
+    public let debut: String
+    public let fin: String
+    /// `false` : signalée seulement, à ne pas annoncer à l'extérieur (R-AP46).
+    public let confirmee: Bool
+
+    public init(id: String, agentId: String? = nil, agentLabel: String? = nil, debut: String, fin: String, confirmee: Bool = true) {
+        self.id = id
+        self.agentId = agentId
+        self.agentLabel = agentLabel
+        self.debut = debut
+        self.fin = fin
+        self.confirmee = confirmee
+    }
+
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        agentId = try c.decodeIfPresent(String.self, forKey: .agentId)
+        agentLabel = try c.decodeIfPresent(String.self, forKey: .agentLabel)
+        debut = try c.decode(String.self, forKey: .debut)
+        fin = try c.decode(String.self, forKey: .fin)
+        confirmee = try c.decodeIfPresent(Bool.self, forKey: .confirmee) ?? true
+    }
 }

@@ -95,6 +95,10 @@ class ContratMb2Test {
         "personnels_absences_ecourter" to { c -> c.ecourterAbsence("a1", ChangerFinAbsenceBody("2027-09-22")) },
         "personnels_absences_confirmer" to { c -> c.confirmerAbsence("a1") },
         "personnels_absences_annuler" to { c -> c.annulerAbsence("a1") },
+        "personnels_absences_organisation" to { c -> c.absencesEquipe("2027-09-20", "2027-09-22") },
+        "personnels_absences_a_valider" to { c -> c.absencesAValider() },
+        "personnels_absences_valider" to { c -> c.validerAbsence("a1") },
+        "personnels_absences_refuser" to { c -> c.refuserAbsence("a1", "Dossier incomplet") },
     )
 
     /** Méthodes publiques d'[ApiClient] qui ne consomment pas une fixture, avec la raison. */
@@ -170,6 +174,7 @@ class ContratMb2Test {
             "evaEnseignements", "evaPeriodes", "evaGrille", "creerEvaluation", "saisirNotes", "publierEvaluation",
             "declarerIncident", "mesDeclarations",
             "naturesAbsence", "declarerAbsence", "mesAbsencesPersonnel", "prolongerAbsence", "ecourterAbsence", "confirmerAbsence", "annulerAbsence",
+            "absencesEquipe", "absencesAValider", "validerAbsence", "refuserAbsence",
         ) + horsFixtures.keys
         val publiques = ApiClient::class.java.declaredMethods
             .filter { java.lang.reflect.Modifier.isPublic(it.modifiers) && !it.isSynthetic }

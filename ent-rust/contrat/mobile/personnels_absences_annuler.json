@@ -24,7 +24,8 @@
     "fin_provisoire": false,
     "id": "00000000-0000-4000-8000-000000000004",
     "nature_code": "asa_service",
-    "nature_libelle": "Autorisation d'absence (nécessités du service)"
+    "nature_libelle": "Autorisation d'absence (nécessités du service)",
+    "traitement": "sans_incidence"
   },
   "route": "POST /personnels/absences/{id}/annuler",
   "statut": 200

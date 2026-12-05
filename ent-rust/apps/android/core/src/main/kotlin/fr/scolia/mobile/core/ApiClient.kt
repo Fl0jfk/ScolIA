@@ -394,6 +394,34 @@ class ApiClient(
             cle = cle,
         )
 
+    // ---------- Absences de l'équipe (direction, valideurs, vie scolaire : socle 15) ----------
+
+    /** Qui est absent sur la période (92 jours au plus) : aucune nature, aucun motif (R-AP3). */
+    suspend fun absencesEquipe(du: String, au: String): List<AbsenceOrganisation> =
+        get("/personnels/absences/organisation?du=${q(du)}&au=${q(au)}", ListSerializer(AbsenceOrganisation.serializer()))
+
+    /** File du valideur : absences déclarées ou en instruction (jamais la sienne, R-AP10). */
+    suspend fun absencesAValider(): List<AbsencePersonnel> =
+        get("/personnels/absences/a-valider", ListSerializer(AbsencePersonnel.serializer()))
+
+    /** Valide : le traitement est celui que la nature impose ou son défaut ; le circuit externe prend en compte. */
+    suspend fun validerAbsence(id: String, cle: String? = null): AbsencePersonnel =
+        post(
+            "/personnels/absences/${seg(id)}/valider",
+            json.encodeToString(DecisionAbsenceBody.serializer(), DecisionAbsenceBody()),
+            AbsencePersonnel.serializer(),
+            cle = cle,
+        )
+
+    /** Refuse (impossible pour une nature non discrétionnaire ou quand l'employeur décide : 409 lu proprement). */
+    suspend fun refuserAbsence(id: String, note: String? = null, cle: String? = null): AbsencePersonnel =
+        post(
+            "/personnels/absences/${seg(id)}/refuser",
+            json.encodeToString(DecisionAbsenceBody.serializer(), DecisionAbsenceBody(note = note)),
+            AbsencePersonnel.serializer(),
+            cle = cle,
+        )
+
     // ---------- Mécanique ----------
 
     /** GET brut (JSON texte), utilisé par le cache hors ligne. */

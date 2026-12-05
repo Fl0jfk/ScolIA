@@ -158,15 +158,17 @@ object AbsencesPersonnel {
      * à minuit, le lendemain ; on affiche le dernier jour réellement absent.
      * `Du 05/12/2026 au 07/12/2026`, `Le 05/12/2026`, `Le 05/12/2026, de 08:30 à 12:00`.
      */
-    fun periode(a: AbsencePersonnel): String {
-        val d = instantOu(a.debut)?.atZone(FUSEAU) ?: return "Dates inconnues"
-        val fFin = instantOu(a.fin)?.atZone(FUSEAU) ?: return "Dates inconnues"
+    fun periode(a: AbsencePersonnel): String = periode(a.debut, a.fin, a.finProvisoire)
+
+    fun periode(debut: String, fin: String, finProvisoire: Boolean = false): String {
+        val d = instantOu(debut)?.atZone(FUSEAU) ?: return "Dates inconnues"
+        val fFin = instantOu(fin)?.atZone(FUSEAU) ?: return "Dates inconnues"
         val jourEntier = d.toLocalTime() == LocalTime.MIDNIGHT && fFin.toLocalTime() == LocalTime.MIDNIGHT
         val dernier = if (fFin.toLocalTime() == LocalTime.MIDNIGHT) fFin.toLocalDate().minusDays(1) else fFin.toLocalDate()
         val j1 = d.toLocalDate().format(JOUR_FR)
         val j2 = dernier.format(JOUR_FR)
         val heure = DateTimeFormatter.ofPattern("HH:mm")
-        val suite = if (a.finProvisoire) " (fin provisoire)" else ""
+        val suite = if (finProvisoire) " (fin provisoire)" else ""
         return when {
             jourEntier && j1 == j2 -> "Le $j1$suite"
             jourEntier -> "Du $j1 au $j2$suite"
@@ -184,4 +186,45 @@ object AbsencesPersonnel {
 
     /** Résumé court d'une absence pour une ligne de liste. */
     fun titre(a: AbsencePersonnel): String = a.natureLibelle?.takeIf { it.isNotBlank() } ?: "Absence"
+
+    // ---------- Absences de l'équipe (direction, valideurs, vie scolaire) ----------
+
+    const val NOTE_MAX = 1000
+
+    /** Jour de l'établissement (Paris) au format `AAAA-MM-JJ`. */
+    fun aujourdhui(maintenant: Instant = Instant.now()): String = maintenant.atZone(FUSEAU).toLocalDate().toString()
+
+    /** Jour suivant ou précédent d'un `AAAA-MM-JJ` ; `null` si illisible. */
+    fun jourDecale(iso: String, jours: Long): String? = try {
+        LocalDate.parse(iso).plusDays(jours).toString()
+    } catch (_: DateTimeException) {
+        null
+    }
+
+    /** Le jour en clair (`lundi 07/12/2026`) pour l'en-tête de la liste. */
+    fun jourLisible(iso: String): String = try {
+        val d = LocalDate.parse(iso)
+        val nom = d.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.FRANCE)
+        "$nom ${d.format(JOUR_FR)}"
+    } catch (_: DateTimeException) {
+        iso
+    }
+
+    /** Une ligne de « qui est absent » : le nom, la période, et « à confirmer » tant que l'agent n'a pas confirmé. */
+    fun ligneEquipe(a: AbsenceOrganisation): String =
+        (a.agentLabel?.takeIf { it.isNotBlank() } ?: "Un agent") + " · " + periode(a.debut, a.fin) + if (a.confirmee) "" else " · à confirmer"
+
+    /** L'absence attend une décision du valideur (états `declaree` et `en_instruction`). */
+    fun peutDecider(a: AbsencePersonnel): Boolean = a.etat == "declaree" || a.etat == "en_instruction"
+
+    /** Note de refus : facultative, 1 000 caractères au plus. `null` : recevable. */
+    fun erreurNote(note: String): String? {
+        val n = net(note).let { it.codePointCount(0, it.length) }
+        return if (n > NOTE_MAX) "Note : $NOTE_MAX caractères au plus." else null
+    }
+
+    fun noteOuNull(note: String): String? = net(note).ifEmpty { null }
+
+    fun intentionDecision(action: String, id: String, note: String? = null): String =
+        listOf(action, id, note.orEmpty()).joinToString("\u001F")
 }
