@@ -952,6 +952,11 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_identite_journal", "dossier_eleve", Portee::Etablissement).perso(),
     // Socle 30, CH1 (2600) : réglages de l'assistant (aucune donnée d'élève ; pas de contenu d'échange).
     t("ent_ia_fournisseur_autorise", "autre", Portee::Etablissement),
+    t("ent_ia_consommation", "autre", Portee::Etablissement).perso(),
+    t("ent_ia_journal", "autre", Portee::Etablissement).perso(),
+    t("ent_ia_journal_alerte", "autre", Portee::Etablissement),
+    t("ent_ia_journal_capacite", "autre", Portee::Etablissement).perso(),
+    t("ent_ia_journal_donnee", "autre", Portee::Etablissement),
     t("ent_ia_langue", "autre", Portee::Etablissement),
     t("ent_ia_ouverture", "autre", Portee::Etablissement),
     t("ent_ia_reglage", "autre", Portee::Etablissement),

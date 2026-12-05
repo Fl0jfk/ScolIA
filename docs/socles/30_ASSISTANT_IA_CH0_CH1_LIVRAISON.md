@@ -33,3 +33,9 @@ Le jour du copilote est le jour de l'établissement (`aujourdhui_etablissement`)
 - `ia.donnees_sensibles` existe au catalogue mais n'est « non attribuable » à un rôle libre que par convention (aucun modèle ne la donne) ; un garde d'attribution est à ajouter avec le journal (CH2) si le pilote le veut.
 - Le coupe-circuit est ouvert à `ia.journal.lire` (administrateur, direction) en plus de `ia.parametrer`, pour suivre AST-221 (« ADM, direction »).
 - Le copilote n'est pas encore soumis au réglage « assistant actif » : le rebranchement sur le registre est le lot CH4.
+
+## CH2 — journal de l'assistant (migration 2601)
+
+- Tables `ent_ia_journal` (+ `_capacite`, `_donnee`, `_alerte`) en **ajout seul** (déclencheur, y compris pour le propriétaire) et **sans contenu** ; CHECK : sensibilités C3 et C4 refusées, décision et profil en listes fermées, `fournisseur` seulement avec modèle. `ent_ia_consommation` (jour × personne × tâche, mise à jour atomique dans la transaction du journal, reconstructible). La plage prévoyait 2604 pour la consommation : elle est créée ici, 2604 est libérée.
+- `PgEnt::ia_journaliser` (écrit entrée, filles et compteur) ; `GET /ia/journal` (`ia.journal.lire`, filtres personne, tâche, période, refus et alertes, 200 lignes). Tests `tests_ia_ch2` (non exécutés ici, voir plus haut).
+- Reste de CH2 : purge du détail nominatif à un an (AST-281) et marque `origine` du journal métier, qui dépendent des brouillons (CH3) et de la tâche planifiée du socle 31.

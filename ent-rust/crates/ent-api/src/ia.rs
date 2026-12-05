@@ -21,6 +21,7 @@ type Res<T> = Result<T, (StatusCode, String)>;
 pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/ia/reglage", get(lire))
+        .route("/ia/journal", get(journal))
         .route("/ia/reglage/limites", put(limites))
         .route("/ia/reglage/aipd", put(aipd))
         .route("/ia/reglage/activer", post(activer))
@@ -76,4 +77,28 @@ async fn regler_tache(
     Json(b): Json<TacheBody>,
 ) -> Res<Json<ReglageIaVue>> {
     json(st.ent.ia_tache_regler(s.etablissement_id, s.user_id, &s.role, &code, &profil, b.ouverte).await)
+}
+
+#[derive(Deserialize)]
+struct FiltreQuery {
+    acteur_user_id: Option<uuid::Uuid>,
+    tache_code: Option<String>,
+    du: Option<NaiveDate>,
+    au: Option<NaiveDate>,
+    refus_ou_alertes: Option<bool>,
+}
+
+async fn journal(
+    State(st): State<AppState>,
+    s: EntSession,
+    axum::extract::Query(q): axum::extract::Query<FiltreQuery>,
+) -> Res<Json<Vec<ent_db::ia_journal::LigneJournalIa>>> {
+    let f = ent_db::ia_journal::FiltreJournalIa {
+        acteur_user_id: q.acteur_user_id,
+        tache_code: q.tache_code,
+        du: q.du,
+        au: q.au,
+        refus_ou_alertes: q.refus_ou_alertes,
+    };
+    json(st.ent.ia_journal_lire(s.etablissement_id, s.user_id, &s.role, f).await)
 }

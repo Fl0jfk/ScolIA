@@ -894,6 +894,9 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // défaut, activation soumise à l'AIPD attestée), fournisseurs autorisés, tâches ouvertes par profil, ouvertures
     // familles et élèves, langues. **Fin de tableau**, règle 38 ; aucune fonction. `MIGRATION_TAG` inchangé.
     m!("2600_ia_reglages"),
+    // Socle 30, lot CH2 : journal de l'assistant en ajout seul et sans contenu (+ filles : capacités, données, alertes) et
+    // compteurs de consommation. Fin de tableau, règle 38 ; la fonction d'ajout seul porte son `search_path`.
+    m!("2601_ia_journal"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
