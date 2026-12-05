@@ -637,3 +637,23 @@ pub struct BilanDto {
     pub decision: Option<BilanDecisionDto>,
     pub pret_a_clore: bool,
 }
+
+// ───────────────────────── Lot V7a : répercussions du cœur sur la sortie ─────────────────────────
+
+/// `GET /voyages/{id}/repercussions` : ni nom ni motif ; `participant_id` se résout dans la liste des participants.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RepercussionDto {
+    pub id: Uuid,
+    pub participant_id: Uuid,
+    pub eleve_id: Uuid,
+    pub evenement_type: String,
+    /// `participant_retire` ou `garder_ou_retirer`.
+    pub effet: String,
+    /// `auto` ou `tache`.
+    pub mode: String,
+    /// `appliquee`, `a_traiter`, `traitee` ou `ecartee`.
+    pub etat: String,
+    pub decision: Option<String>,
+    pub cree_le: DateTime<Utc>,
+    pub traitee_le: Option<DateTime<Utc>>,
+}

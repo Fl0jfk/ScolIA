@@ -6,9 +6,9 @@ use ent_types::voyages::{
     AppelEtapeVueDto, BilanDecisionSaisieDto, BilanDto, BilanPedagogiqueSaisieDto, BudgetDto,
     CandidatsClasseDto, CirculaireDto, DocumentDto, EncadrantDto, EtapeDto, EtapeSaisieDto,
     JournalDto, LigneBudgetSaisieDto, ParamsBudgetDto, ParamsCommandeDto, ParticipantDto,
-    RappelDto, RemiseSaisieDto, ResultatAjoutDto, ResultatDepartDto, ResultatRetourDto,
-    SortieDetailDto, SortieDto, SortieModifDto, SortieResumeDto, SortieSaisieDto,
-    TableauDirectionDto, TerrainSaisieDto, TerrainVueDto, VoyageFamilleDto,
+    RappelDto, RemiseSaisieDto, RepercussionDto, ResultatAjoutDto, ResultatDepartDto,
+    ResultatRetourDto, SortieDetailDto, SortieDto, SortieModifDto, SortieResumeDto,
+    SortieSaisieDto, TableauDirectionDto, TerrainSaisieDto, TerrainVueDto, VoyageFamilleDto,
 };
 use serde_json::json;
 use uuid::Uuid;
@@ -540,6 +540,29 @@ impl ApiClient {
     pub async fn voyage_cloture(&self, id: Uuid) -> Result<BilanDto, ApiError> {
         self.appel(Methode::Post, &format!("/voyages/{id}/cloture"), None)
             .await
+    }
+}
+
+impl ApiClient {
+    /// `GET /voyages/{id}/repercussions` : ce que le cœur a changé pour la sortie (départ, décès, changement de classe).
+    pub async fn voyage_repercussions(&self, id: Uuid) -> Result<Vec<RepercussionDto>, ApiError> {
+        self.appel(Methode::Get, &format!("/voyages/{id}/repercussions"), None)
+            .await
+    }
+
+    /// `POST /voyages/{id}/repercussions/{rid}/decision` : `garder`, `retirer` ou `ecarter`.
+    pub async fn voyage_repercussion_decider(
+        &self,
+        id: Uuid,
+        rid: Uuid,
+        decision: &str,
+    ) -> Result<(), ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/voyages/{id}/repercussions/{rid}/decision"),
+            Some(json!({ "decision": decision })),
+        )
+        .await
     }
 }
 
