@@ -116,6 +116,8 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("personnel/etats-heures") view=modules::absences_personnels::PageEtatsHeures/>
                     <Route path=path!("personnel/rcd") view=modules::absences_personnels::PageRcd/>
                     <Route path=path!("personnel/parametrage-absences") view=modules::absences_personnels::PageParametrageAbsences/>
+                    <Route path=path!("internat") view=modules::internat::PageInternatNuit/>
+                    <Route path=path!("internat/plan") view=modules::internat::PageInternatPlan/>
                     <Route path=path!("accompagnement") view=modules::accompagnement::PageAccompagnement/>
                     <Route path=path!("accompagnement/eleves/:id") view=modules::accompagnement::PageAccompagnementEleve/>
                     <Route path=path!("inclusion") view=modules::inclusion::PageInclusion/>

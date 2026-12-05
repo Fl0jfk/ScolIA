@@ -52,6 +52,7 @@ mod finances;
 mod inclusion;
 mod individu;
 mod inscriptions;
+mod internat;
 mod journee_vs;
 mod personnels_annuaire;
 mod personnels_depart;
