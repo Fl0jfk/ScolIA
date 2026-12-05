@@ -177,6 +177,8 @@ mod tests_competences_c1;
 #[cfg(all(test, feature = "labo"))]
 mod tests_competences_c2;
 #[cfg(all(test, feature = "labo"))]
+mod tests_restauration_r0;
+#[cfg(all(test, feature = "labo"))]
 mod tests_documents_d0;
 pub mod campagnes;
 pub mod formulaires;
@@ -351,6 +353,7 @@ mod tests_messagerie_p5;
 #[cfg(test)]
 mod tests_champs_chiffres;
 mod repas_repo;
+mod restauration_r0;
 mod tenant_tx;
 mod sortie_repo;
 mod internat_cas;
@@ -695,6 +698,7 @@ pub use referentiel_repo::{
     ServiceEnseignement,
 };
 pub use controle_demarrage::DroitAnnulation;
+pub use restauration_r0::{ConsigneAlimentaire, ConsignesPassage};
 pub use migrate::{apply_socle_migrations, MigrateError, MIGRATION_TAG};
 /// Corps de modification des paramètres financiers (réexporté pour le labo : F0, FD-11).
 pub use ent_types::finances::ParametresFinancesBody;
