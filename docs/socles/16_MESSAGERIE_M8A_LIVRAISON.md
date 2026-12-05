@@ -23,3 +23,6 @@ Tests M8a (5) et gardes de lecture de la messagerie verts en local ; `cargo chec
 2. **Discrétion MSG-128** (écrire à la CPE, l'infirmerie, le psychologue sans trace côté famille) : parcours court non écrit.
 3. **Indicateur de vigilance** adulte–mineur (R-M23) : M10.
 4. Le « muet » n'agit que sur les avis lus par `destinataires_famille_fil` et `personnels_a_prevenir` ; les avis émis par d'autres chemins ne le relisent pas encore.
+
+## M10a (suite, migration 4613) : indicateur de vigilance (R-M23, MSG-228, CM-27)
+Table `ent_msg_referent` (désignation par la direction, historique conservé ; +1 RLS, +1 registre). `vigilance_for_actor` : pour chaque couple adulte–élève **mineur** d'un fil individuel (hors boîte, hors C3), les **signaux** `frequence_elevee` (≥ 10 messages en 30 jours), `hors_plage` (≥ 3 hors 7 h–20 h ou week-end), `aucun_lien_avec_l_eleve` (pas de droit `suivi.eleve`), `fil_ouvert_par_l_adulte` ; rendu à partir de 2 signaux, **jamais un score ni un texte**. Réservé au référent désigné : ni l'adulte, ni l'élève, ni la direction du seul fait de son rôle. Routes : `GET /messagerie/vigilance`, `POST` et `DELETE /messagerie/vigilance/referents/{user_id}`. Test `m10_indicateur_visible_du_seul_referent_et_sans_contenu`. Non fait : journal des consultations de l'indicateur (à ajouter avec la supervision M10b), seuils paramétrables par l'établissement.

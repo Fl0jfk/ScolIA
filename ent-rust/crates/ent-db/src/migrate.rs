@@ -898,6 +898,8 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // Socle 16, lot M8a (4612, réserve 4612–4689 du §27.2 ; fin de tableau, règle 38) : fils rendus muets par leur participant.
     // Sous 6434 : `MIGRATION_TAG` inchangé.
     m!("4612_msg_m8a_eleves"),
+    // Socle 16, lot M10a (4613 ; fin de tableau, règle 38) : référents désignés de la vigilance. `MIGRATION_TAG` inchangé.
+    m!("4613_msg_m10a_referents_vigilance"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un

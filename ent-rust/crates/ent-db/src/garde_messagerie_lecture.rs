@@ -49,6 +49,10 @@ const FICHIERS_SQL_MESSAGERIE: &[(&str, &str)] = &[
         "msg_m8.rs",
         "gestes de l'élève M8a : chaque lecture par identifiant passe d'abord par `actor_can_access_fil` ; l'écriture ne touche que les participations du compte",
     ),
+    (
+        "msg_m10.rs",
+        "vigilance M10a : agrégats de comptes et de dates sur les fils individuels adulte–élève, jamais le contenu ; réservé au référent désigné",
+    ),
     ("registre_donnees.rs", "catalogue statique des tables"),
     ("migrate.rs", "migrations (rôle propriétaire)"),
     ("pra.rs", "sauvegarde / restauration (rôle propriétaire)"),

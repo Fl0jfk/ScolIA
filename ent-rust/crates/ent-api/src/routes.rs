@@ -686,6 +686,9 @@ pub fn router() -> Router<AppState> {
         .route("/messages/fils/{id}/lu", post(marquer_fil_lu))
         // M7a : mots du carnet et prise de connaissance signée (§18).
         .route("/messages/mots", post(ecrire_mot))
+        // M10a : référents de la vigilance (désignés par la direction) et indicateur sans contenu (MSG-228).
+        .route("/messagerie/vigilance", get(vigilance_messagerie))
+        .route("/messagerie/vigilance/referents/{user_id}", post(designer_referent_vigilance).delete(retirer_referent_vigilance))
         // M8a : gestes sur ses fils (muet, sortie de l'élève), mention d'encadrement, alerte de rédaction (majorité).
         .route("/messages/fils/{id}/muet", post(rendre_fil_muet))
         .route("/messages/fils/{id}/sortir", post(sortir_du_fil))
@@ -9890,6 +9893,45 @@ async fn flux_messagerie(
     };
     place.marquer_rendu(flux.tronque, &flux.curseur);
     Json(flux).into_response()
+}
+
+/// MSG-228 : l'indicateur de vigilance, pour le seul référent désigné.
+async fn vigilance_messagerie(
+    State(state): State<AppState>,
+    session: EntSession,
+) -> Result<Json<Vec<ent_db::SignalVigilance>>, (StatusCode, String)> {
+    let v = state
+        .ent
+        .vigilance_for_actor(session.etablissement_id, session.user_id, &session.role)
+        .await
+        .map_err(map_db)?;
+    Ok(Json(v))
+}
+
+async fn designer_referent_vigilance(
+    State(state): State<AppState>,
+    session: EntSession,
+    Path(user_id): Path<Uuid>,
+) -> Result<StatusCode, (StatusCode, String)> {
+    state
+        .ent
+        .designer_referent_vigilance_for_actor(session.etablissement_id, session.user_id, &session.role, user_id)
+        .await
+        .map_err(map_db)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn retirer_referent_vigilance(
+    State(state): State<AppState>,
+    session: EntSession,
+    Path(user_id): Path<Uuid>,
+) -> Result<StatusCode, (StatusCode, String)> {
+    state
+        .ent
+        .retirer_referent_vigilance_for_actor(session.etablissement_id, session.user_id, &session.role, user_id)
+        .await
+        .map_err(map_db)?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 #[derive(serde::Deserialize)]

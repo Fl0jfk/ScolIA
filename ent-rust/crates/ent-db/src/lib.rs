@@ -250,6 +250,8 @@ pub use msg_m12::{FilActif, FluxMessagerie, ReglagesFlux, FLUX_ATTENTE_MAX_SECON
 pub use msg_repo::PositionFlux;
 mod msg_m6;
 mod msg_m7;
+mod msg_m10;
+pub use msg_m10::{signaux_du_couple, SignalVigilance, HORS_PLAGE_30J_SEUIL, MESSAGES_30J_SEUIL, SIGNAUX_MINIMUM};
 mod msg_m8;
 pub use msg_m8::{detecter_donnees_eleve, AlerteRedaction, Encadrement, MENTION_FIL_ENCADRE, NATURES_SORTIE_ELEVE};
 pub use msg_m7::{valider_mot, EcrireMot, MotASigner, MotEcrit, MotVue, SignatureMot, SignatureVue, TYPES_MOT_PERSONNEL};
@@ -349,6 +351,8 @@ mod tests_messagerie_m6;
 mod tests_messagerie_m7;
 #[cfg(all(test, feature = "labo"))]
 mod tests_messagerie_m8;
+#[cfg(all(test, feature = "labo"))]
+mod tests_messagerie_m10;
 #[cfg(all(test, feature = "labo"))]
 mod tests_messagerie_corr;
 #[cfg(all(test, feature = "labo"))]
