@@ -1286,6 +1286,7 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_pub_journal", "communication_technique", Portee::Etablissement).perso(),
     t("ent_pub_lecture", "communication_technique", Portee::Etablissement).perso().export(),
     t("ent_pub_publication", "communication_technique", Portee::Etablissement),
+    t("ent_pub_relance", "communication_technique", Portee::Etablissement).perso(),
     t("ent_pub_rubrique", "communication_technique", Portee::Etablissement),
     t("ent_pub_trame", "communication_technique", Portee::ReferentielGlobal).exc(Exception::SansHorodatage, "trames fournies par ScolIA, évoluent par migration, jamais modifiées par un établissement"),
     t("ent_pub_version", "communication_technique", Portee::Etablissement),

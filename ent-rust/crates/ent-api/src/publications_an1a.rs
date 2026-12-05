@@ -9,7 +9,9 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use domain_eleve::publication::{CreerPublication, CritereAudience};
 use ent_db::publications::{
-    ApercuPublication, ConfirmationPublication, CorrectionPublication, ExplicationAudience, VersionVue, ModifierPublication, PublicationFil, PublicationVue, RubriqueVue,
+    ApercuPublication, ApercuRelance, ConfirmationPublication, CorrectionPublication,
+    ExplicationAudience, ModifierPublication, PublicationFil, PublicationVue, RubriqueVue,
+    SuiviPublication, VersionVue,
 };
 use ent_db::PgEnt;
 use serde::Deserialize;
@@ -34,6 +36,17 @@ pub fn routes() -> Router<AppState> {
         .route("/publications/{id}/lue", post(marquer_lue))
         .route("/publications/{id}/dupliquer", post(dupliquer))
         .route("/publications/{id}/soumettre", post(soumettre))
+        .route("/publications/{id}/suivi", get(suivi))
+        .route("/publications/{id}/relance-apercu", post(relance_apercu))
+        .route("/publications/{id}/relancer", post(relancer))
+        .route(
+            "/publications/{id}/prise-de-connaissance",
+            post(prendre_connaissance),
+        )
+        .route(
+            "/publications/{id}/exiger-prise-de-connaissance",
+            post(exiger_prise_de_connaissance),
+        )
         .route("/publications/{id}/corriger", post(corriger))
         .route("/publications/{id}/versions", get(versions))
         .route("/publications/{id}/programmer", post(programmer))
@@ -205,8 +218,92 @@ async fn versions(State(s): State<AppState>, se: EntSession, Path(id): Path<Uuid
     ent(&s).pub_versions_for_actor(se.etablissement_id, se.user_id, &se.role, id).await.map(Json).map_err(map_db)
 }
 
-async fn soumettre(State(s): State<AppState>, se: EntSession, Path(id): Path<Uuid>) -> Res<Json<PublicationVue>> {
-    ent(&s).pub_soumettre_for_actor(se.etablissement_id, se.user_id, &se.role, id).await.map(Json).map_err(map_db)
+async fn suivi(
+    State(s): State<AppState>,
+    se: EntSession,
+    Path(id): Path<Uuid>,
+) -> Res<Json<SuiviPublication>> {
+    ent(&s)
+        .pub_suivi_for_actor(se.etablissement_id, se.user_id, &se.role, id)
+        .await
+        .map(Json)
+        .map_err(map_db)
+}
+
+async fn relance_apercu(
+    State(s): State<AppState>,
+    se: EntSession,
+    Path(id): Path<Uuid>,
+) -> Res<Json<ApercuRelance>> {
+    ent(&s)
+        .pub_relance_apercu_for_actor(se.etablissement_id, se.user_id, &se.role, id)
+        .await
+        .map(Json)
+        .map_err(map_db)
+}
+
+async fn relancer(
+    State(s): State<AppState>,
+    se: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<ConfirmationPublication>,
+) -> Res<Json<SuiviPublication>> {
+    ent(&s)
+        .pub_relancer_for_actor(se.etablissement_id, se.user_id, &se.role, id, b)
+        .await
+        .map(Json)
+        .map_err(map_db)
+}
+
+async fn prendre_connaissance(
+    State(s): State<AppState>,
+    se: EntSession,
+    Path(id): Path<Uuid>,
+) -> Res<Json<serde_json::Value>> {
+    ent(&s)
+        .pub_prendre_connaissance_for_actor(se.etablissement_id, se.user_id, &se.role, id)
+        .await
+        .map(|_| Json(serde_json::json!({ "pris_connaissance": true })))
+        .map_err(map_db)
+}
+
+#[derive(Deserialize)]
+struct ExigerPcBody {
+    requise: bool,
+    #[serde(default)]
+    echeance: Option<chrono::NaiveDate>,
+}
+
+async fn exiger_prise_de_connaissance(
+    State(s): State<AppState>,
+    se: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<ExigerPcBody>,
+) -> Res<Json<PublicationVue>> {
+    ent(&s)
+        .pub_prise_de_connaissance_exiger_for_actor(
+            se.etablissement_id,
+            se.user_id,
+            &se.role,
+            id,
+            b.requise,
+            b.echeance,
+        )
+        .await
+        .map(Json)
+        .map_err(map_db)
+}
+
+async fn soumettre(
+    State(s): State<AppState>,
+    se: EntSession,
+    Path(id): Path<Uuid>,
+) -> Res<Json<PublicationVue>> {
+    ent(&s)
+        .pub_soumettre_for_actor(se.etablissement_id, se.user_id, &se.role, id)
+        .await
+        .map(Json)
+        .map_err(map_db)
 }
 
 async fn a_valider(State(s): State<AppState>, se: EntSession) -> Res<Json<Vec<PublicationVue>>> {
@@ -318,6 +415,8 @@ mod tests {
             soumise_le: None,
             programmee_le: None,
             epinglee_jusqu_au: None,
+            prise_connaissance_requise: false,
+            prise_connaissance_echeance: None,
             validee_par_user_id: None,
             renvoi_commentaire: None,
             version: 1,

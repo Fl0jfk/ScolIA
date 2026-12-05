@@ -300,6 +300,7 @@ pub const TABLES_ELEVE: &[TableEleve] = &[
     d("ent_psy_dossier", &["id"]),
     d("ent_psy_entretien", &["id"]),
     d("ent_psy_rdv", &["id"]),
+    d("ent_pub_audience_critere", &["id"]),
     r("ent_pub_destinataire", &["id"], "audience résolue d'une publication : preuve de ce qui a été adressé, reste sur la fiche où la publication a eu lieu"),
     r("ent_push_outbox", &["id"], "file d'envoi : notifications déjà adressées"),
     r("ent_rdv_fait", &["id"], "fil de faits d'un rendez-vous en ajout seul : reste sur la fiche où le fait a eu lieu"),

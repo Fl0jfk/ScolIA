@@ -800,3 +800,5 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 **2345** `publications_an2b_programmation` (annonces, lot AN2b : `programmee_empreinte` et `programmee_nb` sur `ent_pub_publication` avec CHECK de cohérence de l'état « programmée » ; actes `programmee`, `programmation_annulee`, `reconfirmation`, `epinglee`, `desepinglee` au journal). Fin de tableau (règle 38), sous 6434 : `MIGRATION_TAG` inchangé.
 
 **2346** `publications_an2c_corrections` (annonces, lot AN2c : `version_fond` sur `ent_pub_publication` (dernière version qui a changé le fond, CHECK de borne), CHECK de longueur du motif de version, acte `corrigee` au journal). Fin de tableau (règle 38), sous 6434 : `MIGRATION_TAG` inchangé.
+
+**2347** `publications_an3_suivi` (annonces, lot AN3 : table `ent_pub_relance` (une ligne par relance, 2 au plus par publication, RLS), CHECK `prise_connaissance_requise OR prise_connaissance_echeance IS NULL` sur `ent_pub_publication`, acte `relancee` au journal). Fin de tableau (règle 38), sous 6434 : `MIGRATION_TAG` inchangé.
