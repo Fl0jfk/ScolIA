@@ -66,6 +66,7 @@ mod rgpd_extrait;
 mod rgpd_violations;
 mod roles;
 mod sante;
+mod sante_mouvements;
 mod securite;
 mod vie_scolaire;
 mod voyages;
@@ -102,6 +103,9 @@ pub use ent_types::sante::{
 pub use roles::{
     ActionCatalogue, CatalogueRoles, ConfirmationRecuperation, DroitApi, PersonnelApi,
     PorteeCatalogue, RoleApi, SaisieRole,
+};
+pub use sante_mouvements::{
+    EleveSignale, EnvoiSuivi, EtatInfirmerie, FileInfirmerie, MouvementSante, VueVieScolaireSante,
 };
 pub use securite::EtatSession;
 pub use securite::{
