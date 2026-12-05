@@ -25,6 +25,8 @@ enum class Module(val titre: String) {
     MON_PAI("PAI"),
     /** Restauration (socle 40) : menus de la semaine et droit au repas de l'élève, ou de l'enfant pour une famille. */
     REPAS("Repas"),
+    /** Internat (socle 41) : installation de la rentrée, planning, sorties de groupe de l'enfant. */
+    INTERNAT("Internat"),
     PROFIL("Mon compte"),
 }
 
@@ -72,8 +74,8 @@ object Capacites {
         val m = linkedSetOf(Module.ACCUEIL)
         var enseigne = false
         when (profil) {
-            Profil.ELEVE -> m += listOf(Module.EDT, Module.AGENDA, Module.NOTES, Module.MESSAGERIE, Module.MES_AMENAGEMENTS, Module.MON_PAI, Module.REPAS)
-            Profil.FAMILLE -> m += listOf(Module.ABSENCES, Module.NOTES, Module.AGENDA, Module.MESSAGERIE, Module.EDT, Module.MES_AMENAGEMENTS, Module.MON_PAI, Module.REPAS)
+            Profil.ELEVE -> m += listOf(Module.EDT, Module.AGENDA, Module.NOTES, Module.MESSAGERIE, Module.MES_AMENAGEMENTS, Module.MON_PAI, Module.REPAS, Module.INTERNAT)
+            Profil.FAMILLE -> m += listOf(Module.ABSENCES, Module.NOTES, Module.AGENDA, Module.MESSAGERIE, Module.EDT, Module.MES_AMENAGEMENTS, Module.MON_PAI, Module.REPAS, Module.INTERNAT)
             Profil.PERSONNEL -> {
                 fun a(action: String, portee: (String) -> Boolean = { true }) =
                     droits.any { it.action == action && portee(it.portee) }
