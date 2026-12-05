@@ -217,3 +217,88 @@ pub struct DonnerRetourDto {
     pub code: String,
     pub avis: String,
 }
+
+/// Pistes d'un dossier d'inclusion (liste fermée, comme `ent-db::inclusion_in2::PISTES`).
+pub const PISTES_DOSSIER: [&str; 3] = ["ppre", "pap", "mdph"];
+/// Motifs de clôture d'un dossier (liste fermée, comme `ent-db::inclusion_in2::MOTIFS_FIN`).
+pub const MOTIFS_CLOTURE: [&str; 5] = ["besoin_couvert", "depart", "passage_pps", "refus", "sans_suite"];
+
+/// Besoin signalé en attente de traitement (`GET /inclusion/besoins`, 200 au plus, anciens d'abord).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BesoinDto {
+    pub id: uuid::Uuid,
+    pub eleve_id: uuid::Uuid,
+    pub nom: String,
+    pub prenom: String,
+    pub signale_le: chrono::DateTime<chrono::Utc>,
+    pub texte: String,
+}
+
+/// Corps de `POST /inclusion/dossiers` : ouvre un dossier (un seul ouvert par élève et par piste).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OuvrirDossierDto {
+    pub eleve_id: uuid::Uuid,
+    pub piste: String,
+    pub echeance: Option<chrono::NaiveDate>,
+    pub besoin_id: Option<uuid::Uuid>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EtapeDossierDto {
+    pub etape: String,
+    pub le: chrono::DateTime<chrono::Utc>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AvisDossierDto {
+    pub demande_le: chrono::DateTime<chrono::Utc>,
+    #[serde(default)]
+    pub sens: Option<String>,
+    #[serde(default)]
+    pub rendu_le: Option<chrono::DateTime<chrono::Utc>>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VersionResumeDto {
+    pub id: uuid::Uuid,
+    pub numero: i32,
+    pub cree_le: chrono::DateTime<chrono::Utc>,
+    #[serde(default)]
+    pub soumise_le: Option<chrono::DateTime<chrono::Utc>>,
+    #[serde(default)]
+    pub abandonnee_le: Option<chrono::DateTime<chrono::Utc>>,
+    #[serde(default)]
+    pub en_vigueur_du: Option<chrono::NaiveDate>,
+    #[serde(default)]
+    pub en_vigueur_au: Option<chrono::NaiveDate>,
+}
+
+/// Dossier d'inclusion (`GET /inclusion/dossiers` : sans détail ; `GET /inclusion/dossiers/{id}` : étapes, avis, versions).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DossierDto {
+    pub id: uuid::Uuid,
+    pub eleve_id: uuid::Uuid,
+    pub nom: String,
+    pub prenom: String,
+    pub piste: String,
+    pub etape: String,
+    #[serde(default)]
+    pub echeance: Option<chrono::NaiveDate>,
+    pub ouvert_le: chrono::DateTime<chrono::Utc>,
+    #[serde(default)]
+    pub clos_le: Option<chrono::DateTime<chrono::Utc>>,
+    #[serde(default)]
+    pub motif_fin: Option<String>,
+    #[serde(default)]
+    pub etapes: Vec<EtapeDossierDto>,
+    #[serde(default)]
+    pub avis: Vec<AvisDossierDto>,
+    #[serde(default)]
+    pub versions: Vec<VersionResumeDto>,
+}
+
+/// Corps de `POST /inclusion/dossiers/{id}/cloture`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ClorerDossierDto {
+    pub motif: String,
+}

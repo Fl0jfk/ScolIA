@@ -41,6 +41,8 @@ pub fn liens(acces: &AccesInclusion) -> Vec<(&'static str, &'static str)> {
         v.push(("Mes accompagnés", "/web/inclusion/mes-accompagnes"));
     }
     if acces.gere() {
+        v.push(("Besoins signalés", "/web/inclusion/besoins"));
+        v.push(("Dossiers d'inclusion", "/web/inclusion/dossiers"));
         v.push(("Réglages de l'inclusion", "/web/inclusion/parametres"));
         v.push(("Référents de l'inclusion", "/web/inclusion/referents"));
     }
@@ -80,7 +82,7 @@ mod tests {
         // La gestion ouvre aussi les réglages et les référents ; le coordonnateur seul n'a que les modèles.
         assert_eq!(
             liens(&dto(|d| d.gestion = Some("referent".into()))).len(),
-            3
+            5
         );
         assert!(liens(&dto(|d| d.coordonnateur_upe2a = true)).len() == 1);
         // Un professeur qui lit les mesures a « Mes élèves à aménagement », rien d'autre.

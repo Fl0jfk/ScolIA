@@ -1,9 +1,10 @@
 //! Inclusion (socle 35) : routes `/inclusion/…` d'`ent-api`, inchangées ; types d'`ent-types::inclusion`.
 
 use ent_types::inclusion::{
-    DesignerReferentDto, DonnerRetourDto, EleveAmenageDto, MaConvocationDto, MaMesureDto,
-    MesAccesInclusionDto, ModeleTraduitDto, ModifierParametresInclusionDto, MonAccompagneDto,
-    NoteAccompagnementDto, NouveauModeleTraduitDto, NouvelleNoteAccompagnementDto,
+    BesoinDto, ClorerDossierDto, DesignerReferentDto, DonnerRetourDto, DossierDto, EleveAmenageDto,
+    MaConvocationDto, MaMesureDto, MesAccesInclusionDto, ModeleTraduitDto,
+    ModifierParametresInclusionDto, MonAccompagneDto, NoteAccompagnementDto,
+    NouveauModeleTraduitDto, NouvelleNoteAccompagnementDto, OuvrirDossierDto,
     ParametresInclusionDto, ReferentInclusionDto,
 };
 
@@ -163,5 +164,88 @@ impl ApiClient {
         self.appel::<serde_json::Value>(Methode::Post, "/inclusion/mesures/retour", Some(corps))
             .await
             .map(|_| ())
+    }
+
+    /// `GET /inclusion/besoins` : file des besoins à traiter (gestion seule) ; lecture tracée par élève : charger une fois.
+    pub async fn inclusion_besoins(&self) -> Result<Vec<BesoinDto>, ApiError> {
+        self.appel(Methode::Get, "/inclusion/besoins", None).await
+    }
+
+    /// `POST /inclusion/besoins/{id}/sans-suite` (204).
+    pub async fn inclusion_besoin_sans_suite(&self, id: uuid::Uuid) -> Result<(), ApiError> {
+        self.appel::<serde_json::Value>(
+            Methode::Post,
+            &format!("/inclusion/besoins/{id}/sans-suite"),
+            None,
+        )
+        .await
+        .map(|_| ())
+    }
+
+    /// `GET /inclusion/dossiers[?clos=true]` : dossiers ouverts (avec les clos si demandé), sans détail.
+    pub async fn inclusion_dossiers(&self, avec_clos: bool) -> Result<Vec<DossierDto>, ApiError> {
+        let chemin = if avec_clos {
+            "/inclusion/dossiers?clos=true"
+        } else {
+            "/inclusion/dossiers"
+        };
+        self.appel(Methode::Get, chemin, None).await
+    }
+
+    /// `GET /inclusion/dossiers/{id}` : étapes, avis et versions ; lecture tracée, à la demande.
+    pub async fn inclusion_dossier(&self, id: uuid::Uuid) -> Result<DossierDto, ApiError> {
+        self.appel(Methode::Get, &format!("/inclusion/dossiers/{id}"), None)
+            .await
+    }
+
+    /// `POST /inclusion/dossiers` (201) : 409 si un dossier est déjà ouvert sur cette piste. Pas d'`Idempotency-Key`.
+    pub async fn inclusion_ouvrir_dossier(
+        &self,
+        o: &OuvrirDossierDto,
+    ) -> Result<DossierDto, ApiError> {
+        let corps = serde_json::to_value(o).map_err(|e| ApiError::Decodage(e.to_string()))?;
+        self.appel(Methode::Post, "/inclusion/dossiers", Some(corps))
+            .await
+    }
+
+    /// `POST /inclusion/dossiers/{id}/redaction` : PPRE ou MDPH en préparation passent à la rédaction.
+    pub async fn inclusion_dossier_redaction(
+        &self,
+        id: uuid::Uuid,
+    ) -> Result<DossierDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/inclusion/dossiers/{id}/redaction"),
+            None,
+        )
+        .await
+    }
+
+    /// `POST /inclusion/dossiers/{id}/avis` : demande l'avis du médecin (PAP seulement).
+    pub async fn inclusion_demander_avis(&self, id: uuid::Uuid) -> Result<DossierDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/inclusion/dossiers/{id}/avis"),
+            None,
+        )
+        .await
+    }
+
+    /// `POST /inclusion/dossiers/{id}/cloture` : les mesures cessent à la date de clôture.
+    pub async fn inclusion_clore_dossier(
+        &self,
+        id: uuid::Uuid,
+        motif: &str,
+    ) -> Result<DossierDto, ApiError> {
+        let corps = serde_json::to_value(ClorerDossierDto {
+            motif: motif.to_string(),
+        })
+        .map_err(|e| ApiError::Decodage(e.to_string()))?;
+        self.appel(
+            Methode::Post,
+            &format!("/inclusion/dossiers/{id}/cloture"),
+            Some(corps),
+        )
+        .await
     }
 }

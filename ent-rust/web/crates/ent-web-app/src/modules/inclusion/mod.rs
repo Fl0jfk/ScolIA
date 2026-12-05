@@ -7,6 +7,8 @@ pub mod accompagnes;
 pub mod accompagnes_modele;
 pub mod convocations;
 pub mod convocations_modele;
+pub mod dossiers;
+pub mod dossiers_modele;
 pub mod eleves_amenages;
 pub mod eleves_amenages_modele;
 pub mod mes_mesures;
@@ -21,6 +23,7 @@ pub mod referents_modele;
 
 pub use accompagnes::PageMesAccompagnes;
 pub use convocations::PageMesConvocations;
+pub use dossiers::{PageBesoins, PageDossiers};
 pub use eleves_amenages::PageElevesAmenages;
 pub use mes_mesures::PageMesAmenagements;
 pub use modeles::PageModelesTraduits;
