@@ -66,6 +66,7 @@ mod rgpd_extrait;
 mod rgpd_violations;
 mod roles;
 mod sante;
+mod sante_registre;
 mod securite;
 mod vie_scolaire;
 mod voyages;
@@ -103,6 +104,7 @@ pub use roles::{
     ActionCatalogue, CatalogueRoles, ConfirmationRecuperation, DroitApi, PersonnelApi,
     PorteeCatalogue, RoleApi, SaisieRole,
 };
+pub use sante_registre::{EtatFermetures, FermetureInfirmerie, LigneRegistre};
 pub use securite::EtatSession;
 pub use securite::{
     AppareilSession, ChallengeEnrolement, MoiSecurite, PasskeyCompte, PolitiqueSecurite,
