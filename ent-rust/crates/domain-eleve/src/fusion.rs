@@ -292,6 +292,8 @@ pub const TABLES_ELEVE: &[TableEleve] = &[
     d("ent_notification", &["id"]),
     d("ent_notification_envoi", &["id"]),
     d("ent_ntf_avis", &["id"]),
+    r("ent_ori_activite_public", &["id"], "cible individuelle du public d'une activité d'orientation : jamais déplacée automatiquement, la direction revoit après une fusion"),
+    r("ent_ori_participation", &["id"], "participation d'un élève à une activité d'orientation (présence pointée) : jamais déplacée automatiquement, la direction revoit après une fusion"),
     d("ent_orientation_avis", &["id"]),
     d("ent_pai", &["id"]),
     d("ent_pai_piece", &["id"]),
