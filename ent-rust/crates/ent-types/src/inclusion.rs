@@ -51,3 +51,27 @@ pub struct NouveauModeleTraduitDto {
     pub langue: String,
     pub texte: String,
 }
+
+/// Réglages d'inclusion de l'établissement (`GET /inclusion/parametres`) ; `version` 0 = rien enregistré (défauts).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ParametresInclusionDto {
+    pub mode_document: String,
+    pub rappel_jours: i32,
+    pub delai_convocation_jours: i32,
+    #[serde(default)]
+    pub organisation_aesh_code: Option<String>,
+    #[serde(default)]
+    pub organisation_aesh_libelle: Option<String>,
+    pub version: i32,
+}
+
+/// Corps de `PUT /inclusion/parametres` : `version_lue` périmée = 409.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ModifierParametresInclusionDto {
+    pub version_lue: i32,
+    pub mode_document: String,
+    pub rappel_jours: i32,
+    pub delai_convocation_jours: i32,
+    pub organisation_aesh_code: Option<String>,
+    pub organisation_aesh_libelle: Option<String>,
+}

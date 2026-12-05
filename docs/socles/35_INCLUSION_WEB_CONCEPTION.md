@@ -87,3 +87,9 @@ Conception : proposé. W0 à W2 : à implémenter et tester (natif + CI), non va
 - Écran `/web/inclusion/modeles-traduits` (lien depuis l'accueil pour la gestion et le coordonnateur UPE2A) : bandeau d'honnêteté, liste chargée une fois (filtres locaux), tableau avec `<th scope>`, texte échappé en `pre-wrap` avec `lang` et `dir`, formulaire de création pour direction et référent seulement, confirmation avant envoi, rechargement de la liste après erreur réseau ou 5xx (avertissement « la version a peut-être été créée »).
 - Contrôles purs alignés sur le serveur (`modeles_modele.rs`) : langue 2 à 3 lettres ASCII minuscules sans trim, texte trimmé de 1 à 8000 points de code ; parité de la liste des documents et de la borne vérifiée par `in8d_parite_documents_et_borne_avec_ent_types` (ent-db).
 - Non vérifié ici : rendu navigateur, clavier, lecteur d'écran, 375 px ; test contre le vrai backend (`ent-web-server/tests/`) non écrit dans cette PR.
+
+## Livraison W1b-1 (2026-12-05) : réglages de l'inclusion
+- Écran `/web/inclusion/parametres` (lien depuis l'accueil pour la gestion) : mode du document (direction seule ; le référent le voit, le serveur refuse son changement), rappel (1 à 365 jours), délai de convocation (0 à 90), organisation des AESH (type + nom facultatif d'une ligne de 120 caractères au plus). Lecture chargée une fois (tracée) ; bouton « Relire les réglages » après un conflit (409 : réglages modifiés ailleurs) ; confirmation avant de changer le mode ; `version` 0 = défauts, dit à l'écran.
+- Contrôles purs alignés sur le serveur (`parametres_modele.rs`, 6 tests natifs).
+- Reste de W1b : **référents** (désignation et retrait : direction seule via `in1_direction`, sélecteur d'agent à brancher sur l'annuaire du personnel, un référent ne se désigne pas lui-même).
+- Non vérifié ici : rendu navigateur, clavier, lecteur d'écran ; pas de test contre le vrai backend.

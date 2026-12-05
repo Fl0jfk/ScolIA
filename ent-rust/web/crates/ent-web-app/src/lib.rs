@@ -120,6 +120,7 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("accompagnement/eleves/:id") view=modules::accompagnement::PageAccompagnementEleve/>
                     <Route path=path!("inclusion") view=modules::inclusion::PageInclusion/>
                     <Route path=path!("inclusion/modeles-traduits") view=modules::inclusion::PageModelesTraduits/>
+                    <Route path=path!("inclusion/parametres") view=modules::inclusion::PageParametresInclusion/>
                     <Route path=path!("amenagements") view=modules::amenagements::PageAmenagements/>
                     <Route path=path!("sante-enfant") view=modules::sante_famille::PageSanteEnfant/>
                     <Route path=path!("infirmerie") view=modules::infirmerie::PageInfirmerie/>
