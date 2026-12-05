@@ -128,6 +128,7 @@ pub const MODELES: &[ModeleRole] = &[
             ("notes.lire", "etablissement"),
             ("notes.saisir", "etablissement"),
             ("competences.evaluer", "etablissement"),
+            ("competences.referentiels_gerer", "etablissement"),
             ("absences.lire", "etablissement"),
             ("absences.justifier", "etablissement"),
             ("dossier.lire", "etablissement"),

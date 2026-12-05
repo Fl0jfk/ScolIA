@@ -67,6 +67,12 @@ use crate::edt_contrainte_repo::PgEdtContrainteRepo;
 use crate::signal_repo::PgSignalRepo;
 use crate::url_guard::{assert_local_postgres_url, UrlGuardError};
 use chrono::{DateTime, NaiveDate, NaiveTime, Utc};
+use crate::eleve_repo::BadgeResolu;
+use crate::restauration_r0::{refus_repas, ConsignesPassage};
+use domain_eleve::{
+    controle_jour_dispense, controle_jour_passage, empreinte_badge, heure_limite_defaut, CausePassage,
+    RefusRepas, SaisiePosteriori,
+};
 use domain_eleve::{
     age_ans_au, annee_relative, annee_scolaire_de, annees_continuum, bourse_deductible_facture,
     assert_vanne_acompte, assert_vannes_documents, candidats_lot_montee,
@@ -184,7 +190,7 @@ use domain_eleve::{plan_declarer_retard, DeclarerRetard, NiveauIdentite, Retard}
 use domain_eleve::{
     plan_creer_competence_item, plan_evaluer_competence, render_livret_competences_pdf,
     CompetenceItem, CreerCompetenceItem, EvaluerCompetence, EvaluationCompetence,
-    LigneLivretCompetence, LivretCompetences, NiveauMaitrise,
+    LigneLivretCompetence, LivretCompetences,
 };
 use ent_auth::{
     generate_challenge_token, Action, Portee, generate_reset_token, generate_temp_password, hash_token, AuthError,
@@ -710,7 +716,7 @@ pub struct PgEnt {
     /// applicatif sans BYPASSRLS, strict). Voir `tests_rls_stricte.rs`.
     #[cfg(test)]
     pub(crate) pool_verif: Option<PgPool>,
-    eleves: PgEleveRepo,
+    pub(crate) eleves: PgEleveRepo,
     absences: PgAbsenceRepo,
     periodes: PgPeriodeRepo,
     pub(crate) foyers: PgFoyerRepo,
@@ -722,7 +728,7 @@ pub struct PgEnt {
     pub(crate) eleve_comptes: PgEleveCompteRepo,
     options: PgOptionRepo,
     documents: PgDocumentRepo,
-    repas: PgRepasRepo,
+    pub(crate) repas: PgRepasRepo,
     continuum: PgContinuumRepo,
     sorties: PgSortieRepo,
     pub(crate) internat: PgInternatRepo,
@@ -7033,6 +7039,10 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
 
     /// Seed le référentiel de compétences (socle commun) + évaluations T1 d'un élève.
     /// Défaut **éditable** (données établissement), pas une règle nationale figée.
+    ///
+    /// **Labo seulement** (socle 22, lot C0, CD5) : feature `labo`, absente d'un binaire de production. Le référentiel
+    /// et les niveaux sont fabriqués ; un établissement réel ne doit jamais en recevoir.
+    #[cfg(feature = "labo")]
     pub async fn seed_competences_socle(
         &self,
         etablissement_id: Uuid,
@@ -7065,9 +7075,9 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
         let items = self.competences.list_items(etablissement_id, false).await?;
         for (i, item) in items.iter().enumerate() {
             let niveau = match i % 4 {
-                0 => NiveauMaitrise::TresBonne,
-                1 | 2 => NiveauMaitrise::Satisfaisante,
-                _ => NiveauMaitrise::Fragile,
+                0 => domain_eleve::NiveauMaitrise::TresBonne,
+                1 | 2 => domain_eleve::NiveauMaitrise::Satisfaisante,
+                _ => domain_eleve::NiveauMaitrise::Fragile,
             };
             let evaluation = EvaluationCompetence {
                 id: Uuid::new_v4(),
@@ -7091,7 +7101,9 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
         role: &str,
         cmd: CreerCompetenceItem,
     ) -> Result<CompetenceItem, EntDbError> {
-        if !(Self::role_can_manage_matieres(role) || Self::role_can_manage_eleves(role)) {
+        // Socle 22, lot C0 (CD4) : action dédiée du catalogue (direction, administrateur). Un libellé modifié
+        // change la lecture de tout l'historique des positionnements ; ni `matieres.gerer` ni `eleves.gerer` n'y suffisent.
+        if !Self::peut_etablissement(role, Action::CompetencesReferentielsGerer) {
             return Err(EntDbError::Forbidden);
         }
         let item = plan_creer_competence_item(cmd)?;
@@ -7209,6 +7221,11 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
 
     /// Publie le **livret de compétences** (PDF) — déposé côté famille + notifié.
     /// Refuse un livret vide : on n'officialise pas un document sans évaluation.
+    ///
+    /// **Plus exposé** (socle 22, lot C0, CD3) : la route `POST /eleves/{id}/livret-competences` répond 410. Cette
+    /// fonction ne contrôle ni la période, ni la version, ni le droit du lien et notifie « tous les liens » à
+    /// chaque appel : elle ne sert plus qu'au labo et aux scénarios de reprise, jamais à un geste d'utilisateur.
+    /// Le livret revient avec le bilan périodique publié du socle 22 (lots C3 et C6).
     pub async fn publier_livret_competences_for_actor(
         &self,
         role: &str,
@@ -10567,7 +10584,8 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
             .ok_or(DomainError::NotFound)?;
         let actor = cmd.actor_user_id.clone();
         let grille = plan_poser_grille_repas(cmd)?;
-        self.repas.upsert_grille(&grille).await?;
+        // R0 (RR-06) : la grille précédente du même service est close la veille ; jamais de chevauchement.
+        let grille = self.repas.poser_grille_sans_chevauchement(&grille).await?;
         self.events
             .publish(MetierEventDraft {
                 etablissement_id: grille.etablissement_id,
@@ -10628,7 +10646,11 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
     pub async fn poser_dispense_repas(
         &self,
         cmd: PoserDispenseRepas,
+        maintenant: DateTime<Utc>,
     ) -> Result<EleveDispenseRepas, EntDbError> {
+        // R-RS8 : ni jour passé pour une famille, ni après l'heure limite du jour même.
+        controle_jour_dispense(cmd.source, cmd.jour, maintenant, heure_limite_defaut())
+            .map_err(refus_repas)?;
         self.eleves
             .get(cmd.etablissement_id, cmd.eleve_id)
             .await?
@@ -10653,8 +10675,9 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
             return Err(DomainError::DispenseRepasInvalide.into());
         }
         let actor = cmd.actor_user_id.clone();
+        let pose_par = actor.as_deref().and_then(|a| Uuid::parse_str(a).ok());
         let dispense = plan_poser_dispense_repas(cmd)?;
-        self.repas.insert_dispense(&dispense).await?;
+        self.repas.insert_dispense(&dispense, pose_par).await?;
         self.events
             .publish(MetierEventDraft {
                 etablissement_id: dispense.etablissement_id,
@@ -10666,7 +10689,8 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
                     "activite_id": dispense.activite_id.to_string(),
                     "jour": dispense.jour.to_string(),
                     "source": dispense.source.as_str(),
-                    "motif": dispense.motif,
+                    // R0 (RR-09) : la cause est un code ; aucun texte libre ne circule.
+                    "cause": dispense.cause.as_str(),
                 }),
                 actor_user_id: actor,
             })
@@ -10679,6 +10703,7 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
         &self,
         role: &str,
         cmd: PoserDispenseRepas,
+        maintenant: DateTime<Utc>,
     ) -> Result<EleveDispenseRepas, EntDbError> {
         let parsed = Role::parse(role).ok_or(EntDbError::Forbidden)?;
         let actor_id = cmd
@@ -10718,7 +10743,7 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
             }
             _ => return Err(EntDbError::Forbidden),
         }
-        self.poser_dispense_repas(cmd).await
+        self.poser_dispense_repas(cmd, maintenant).await
     }
 
     pub async fn annuler_dispense_repas_for_actor(
@@ -10727,6 +10752,7 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
         dispense_id: Uuid,
         actor_user_id: Uuid,
         role: &str,
+        maintenant: DateTime<Utc>,
     ) -> Result<EleveDispenseRepas, EntDbError> {
         let current = self
             .repas
@@ -10761,8 +10787,18 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
             _ if Self::role_can_manage_repas(role) => {}
             _ => return Err(EntDbError::Forbidden),
         }
+        // R-RS8 : une famille ne rend pas un repas passé ou après l'heure limite ; le personnel a le délai a posteriori.
+        let source_agissante = if matches!(parsed, Role::Parent | Role::Eleve) {
+            DispenseSource::Parent
+        } else {
+            DispenseSource::Staff
+        };
+        controle_jour_dispense(source_agissante, current.jour, maintenant, heure_limite_defaut())
+            .map_err(refus_repas)?;
         let annulee = plan_annuler_dispense_repas(&current, etablissement_id, dispense_id)?;
-        self.repas.update_dispense_annulee(&annulee).await?;
+        self.repas
+            .update_dispense_annulee(&annulee, Some(actor_user_id))
+            .await?;
         self.events
             .publish(MetierEventDraft {
                 etablissement_id,
@@ -10854,6 +10890,12 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
     }
 
     /// Pointage badge cantine : résout l'élève, contrôle grille/dispense, enregistre le passage.
+    ///
+    /// Lot R0 : le jour est celui d'aujourd'hui (Paris) ; un jour passé exige une saisie a posteriori du personnel
+    /// de gestion (cause codée, délai) ; le badge est résolu sur l'identifiant ACTIF (un badge contesté ne passe
+    /// pas) ; l'élève doit être scolarisé ce jour-là ; seule l'EMPREINTE du badge est conservée ; les consignes
+    /// alimentaires publiées (audience restauration) sont rendues avec le passage et leur lecture est journalisée.
+    #[allow(clippy::too_many_arguments)]
     pub async fn scan_badge_repas_for_actor(
         &self,
         etablissement_id: Uuid,
@@ -10862,15 +10904,34 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
         kind: RepasActiviteKind,
         jour: NaiveDate,
         actor_user_id: Uuid,
-    ) -> Result<(PassageRepas, domain_eleve::Eleve), EntDbError> {
+        maintenant: DateTime<Utc>,
+        a_posteriori: Option<CausePassage>,
+    ) -> Result<(PassageRepas, domain_eleve::Eleve, ConsignesPassage), EntDbError> {
         if !Self::role_can_scan_repas(role) {
             return Err(EntDbError::Forbidden);
         }
-        let eleve = self
-            .eleves
-            .get_by_badge(etablissement_id, badge)
-            .await?
-            .ok_or(DomainError::BadgeRepasInconnu)?;
+        if a_posteriori.is_some() && !Self::role_can_manage_repas(role) {
+            return Err(EntDbError::Forbidden);
+        }
+        controle_jour_passage(
+            jour,
+            maintenant,
+            a_posteriori.map(|cause| SaisiePosteriori { cause }),
+        )
+        .map_err(refus_repas)?;
+        // La cause « a posteriori » ne se grave que sur un jour réellement passé.
+        let a_posteriori = a_posteriori.filter(|_| jour < domain_eleve::horloge::date_paris(maintenant));
+        let eleve = match self.eleves.resoudre_badge(etablissement_id, badge).await? {
+            BadgeResolu::Eleve(e) => *e,
+            BadgeResolu::Conteste => return Err(refus_repas(RefusRepas::BadgeConteste)),
+            BadgeResolu::Inconnu => return Err(DomainError::BadgeRepasInconnu.into()),
+        };
+        if eleve.status != domain_eleve::EleveStatus::Actif
+            || eleve.date_sortie.is_some_and(|d| d < jour)
+            || eleve.date_entree.is_some_and(|d| d > jour)
+        {
+            return Err(refus_repas(RefusRepas::EleveNonScolarise));
+        }
         let activites = self.repas.list_activites(etablissement_id).await?;
         let act = activites
             .iter()
@@ -10894,15 +10955,16 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
                 eleve_id: eleve.id,
                 activite_id: act.id,
                 jour,
-                badge_lu: badge.to_string(),
+                badge_empreinte: empreinte_badge(etablissement_id, badge),
                 source: PassageSource::Badge,
+                a_posteriori,
                 actor_user_id: Some(actor_user_id.to_string()),
             },
             &grilles,
             &dispenses,
             deja,
         )?;
-        self.repas.insert_passage(&passage).await?;
+        self.repas.insert_passage(&passage, Some(actor_user_id)).await?;
         self.events
             .publish(MetierEventDraft {
                 etablissement_id,
@@ -10910,16 +10972,19 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
                 aggregate: AggregateKind::Repas,
                 aggregate_id: passage.id,
                 eleve_id: Some(eleve.id),
+                // RR-07 : ni le numéro ni l'empreinte du badge dans l'événement.
                 payload: json!({
                     "activite_id": act.id.to_string(),
                     "kind": kind.as_str(),
                     "jour": jour.to_string(),
-                    "badge": passage.badge_lu,
                 }),
                 actor_user_id: Some(actor_user_id.to_string()),
             })
             .await?;
-        Ok((passage, eleve))
+        let consignes = self
+            .consignes_pour_passage(etablissement_id, role, actor_user_id, eleve.id)
+            .await;
+        Ok((passage, eleve, consignes))
     }
 
     pub async fn list_passages_repas_jour_for_actor(
@@ -14014,8 +14079,9 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
         if !Self::role_can_manage_repas(role) {
             return Err(EntDbError::Forbidden);
         }
-        let planned = plan_upsert_menu_cantine(cmd)?;
-        self.menus.upsert(&planned).await?;
+        let mut planned = plan_upsert_menu_cantine(cmd)?;
+        // R0 (RR-05) : l'identifiant de l'événement est celui de la ligne en base (pas un nouvel UUID à chaque mise à jour).
+        planned.id = self.menus.upsert(&planned).await?;
         self.events
             .publish(MetierEventDraft {
                 etablissement_id: planned.etablissement_id,

@@ -21,7 +21,7 @@ use crate::tenant_tx::TenantTx;
 
 /// Catalogue fermé des documents pour lesquels un modèle traduit peut exister.
 pub const DOCUMENTS: [&str; 5] = ["convocation_reunion", "invitation_ess", "information_dispositif", "accord_famille", "compte_rendu_reunion"];
-const TEXTE_MAX: usize = 8000;
+pub(crate) const TEXTE_MAX: usize = 8000;
 const LISTE_MAX: i64 = 200;
 
 #[derive(Debug, Clone, Deserialize)]
@@ -47,8 +47,30 @@ pub struct FiltreModeles {
     pub langue: Option<String>,
 }
 
-fn langue_valide(l: &str) -> bool {
+pub(crate) fn langue_valide(l: &str) -> bool {
     (2..=3).contains(&l.len()) && l.bytes().all(|b| b.is_ascii_lowercase())
+}
+
+/// L'acteur est coordonnateur d'un dispositif UPE2A ouvert (agent non fusionné) : la même règle pour la lecture des modèles
+/// et pour la sonde d'accès du web.
+pub(crate) async fn est_coordonnateur_upe2a(conn: &mut sqlx::PgConnection, etab: Uuid, user: Uuid) -> Result<bool, EntDbError> {
+    sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM ent_inc_collectif c
+                          JOIN ent_agent a ON a.etablissement_id = c.etablissement_id AND a.id = c.coordonnateur_agent_id
+                          JOIN ent_personne p ON p.etablissement_id = a.etablissement_id AND p.id = a.personne_id
+                         WHERE c.etablissement_id = $1 AND c.nature = 'upe2a' AND c.ferme_le IS NULL
+                           AND a.fusionne_dans_agent_id IS NULL AND p.user_id = $2)")
+        .bind(etab).bind(user).fetch_one(conn).await.map_err(db)
+}
+
+/// Dernière version validée du modèle `code` dans `langue`, ou rien (l'appelant garde alors la langue de l'établissement).
+/// Pas de contrôle de rôle ici : l'appelant a déjà établi le droit de lecture du document auquel le modèle se joint.
+pub(crate) async fn modele_valide(conn: &mut sqlx::PgConnection, etab: Uuid, code: &str, langue: &str) -> Result<Option<ModeleVue>, EntDbError> {
+    let l: Option<(Uuid, String, String, i32, String, DateTime<Utc>)> = sqlx::query_as(
+        "SELECT id, code, langue, version, texte, valide_le FROM ent_inc_modele_traduit
+          WHERE etablissement_id = $1 AND code = $2 AND langue = $3 ORDER BY version DESC LIMIT 1")
+        .bind(etab).bind(code).bind(langue).fetch_optional(conn).await.map_err(db)?;
+    Ok(l.map(|(id, code, langue, version, texte, valide_le)| ModeleVue { id, code, langue, version, texte, valide_le }))
 }
 
 impl PgEnt {
@@ -93,13 +115,7 @@ impl PgEnt {
             Err(e) => return Err(e),
         };
         if !gestion {
-            let coordonnateur: bool = sqlx::query_scalar(
-                "SELECT EXISTS (SELECT 1 FROM ent_inc_collectif c
-                                  JOIN ent_agent a ON a.etablissement_id = c.etablissement_id AND a.id = c.coordonnateur_agent_id
-                                  JOIN ent_personne p ON p.etablissement_id = a.etablissement_id AND p.id = a.personne_id
-                                 WHERE c.etablissement_id = $1 AND c.nature = 'upe2a' AND c.ferme_le IS NULL
-                                   AND a.fusionne_dans_agent_id IS NULL AND p.user_id = $2)")
-                .bind(etab).bind(acteur).fetch_one(&mut *tx).await.map_err(db)?;
+            let coordonnateur = est_coordonnateur_upe2a(&mut tx, etab, acteur).await?;
             if !coordonnateur {
                 return Err(EntDbError::Forbidden);
             }
