@@ -17,6 +17,7 @@ use super::dossiers_modele::{
     phrase, pistes,
 };
 use super::modeles_modele::resultat_incertain;
+use super::versions::Versions;
 use crate::composants_metier::confirmation_detaillee::ConfirmationDetaillee;
 use crate::noyau::acces_inclusion::AccesInclusion;
 use crate::noyau::ecriture::{Ecriture, RetourEcriture};
@@ -353,11 +354,7 @@ fn Dossier(
                         _ => format!("Demandé le {}, en attente", date_heure_paris(a.demande_le)),
                     }}</li> }).collect_view()}</ul>
                 })}
-                {(!d.versions.is_empty()).then(|| view! {
-                    <h3>"Versions"</h3>
-                    <ul>{d.versions.iter().map(|v| view! { <li>{format!("Version {}, créée le {}{}", v.numero, date_heure_paris(v.cree_le),
-                        v.en_vigueur_du.map(|d| format!(", en vigueur depuis le {}", date_complete(d))).unwrap_or_default())}</li> }).collect_view()}</ul>
-                })}
+                <Versions dossier=d.clone() recharger=Callback::new(move |_| { fiche.refetch(); liste.refetch(); })/>
             }.into_any(),
         })}
         <ConfirmationDetaillee ouvert=confirmer_redaction id=format!("inc-d-red-{id}") titre="Passer en rédaction ?"

@@ -302,3 +302,73 @@ pub struct DossierDto {
 pub struct ClorerDossierDto {
     pub motif: String,
 }
+
+/// Nombre maximal de mesures dans une version (comme `ent-db::inclusion_in2b::MESURES_MAX`).
+pub const MESURES_VERSION_MAX: usize = 30;
+
+/// Catalogue des mesures proposables (code, libellé), le même que `ent-db::accompagnement::CATALOGUE_AMENAGEMENTS`
+/// (parité testée dans `ent-db`). Aucun libellé ne nomme un trouble ou un diagnostic.
+pub const CATALOGUE_MESURES: [(&str, &str); 14] = [
+    ("tiers_temps", "Tiers-temps"),
+    ("police_adaptee", "Police de caractères adaptée"),
+    ("agrandissement_sujets", "Sujets agrandis"),
+    ("place_premier_rang", "Place au premier rang"),
+    ("ordinateur", "Ordinateur pour écrire"),
+    ("secretaire", "Secrétaire d'examen"),
+    ("lecteur", "Consignes lues à voix haute"),
+    ("salle_separee", "Salle séparée"),
+    ("pauses_surveillees", "Pauses surveillées"),
+    ("consignes_reformulees", "Consignes reformulées"),
+    ("calculatrice", "Calculatrice autorisée"),
+    ("polycopies_fournis", "Cours polycopiés fournis"),
+    ("evaluation_orale", "Évaluation à l'oral possible"),
+    ("mise_en_page_aeree", "Évaluations en mise en page aérée"),
+];
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SignatureVersionDto {
+    pub partie: String,
+    pub signe_le: chrono::DateTime<chrono::Utc>,
+}
+
+/// Version d'un dossier (`GET /inclusion/versions/{id}`, `GET /inclusion/a-signer`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VersionDto {
+    pub id: uuid::Uuid,
+    pub dossier_id: uuid::Uuid,
+    pub eleve_id: uuid::Uuid,
+    pub nom: String,
+    pub prenom: String,
+    pub piste: String,
+    pub numero: i32,
+    pub empreinte: String,
+    #[serde(default)]
+    pub soumise_le: Option<chrono::DateTime<chrono::Utc>>,
+    #[serde(default)]
+    pub abandonnee_le: Option<chrono::DateTime<chrono::Utc>>,
+    #[serde(default)]
+    pub en_vigueur_du: Option<chrono::NaiveDate>,
+    #[serde(default)]
+    pub en_vigueur_au: Option<chrono::NaiveDate>,
+    #[serde(default)]
+    pub mesures: Vec<MesureServieDto>,
+    #[serde(default)]
+    pub signatures: Vec<SignatureVersionDto>,
+    #[serde(default)]
+    pub parties_manquantes: Vec<String>,
+    #[serde(default)]
+    pub vous_avez_signe: bool,
+}
+
+/// Corps de `POST /inclusion/dossiers/{id}/versions`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CreerVersionDto {
+    pub codes: Vec<String>,
+}
+
+/// Corps de `POST /inclusion/versions/{id}/signature` : la partie du signataire et l'empreinte qu'il a lue.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SignerVersionDto {
+    pub partie: String,
+    pub empreinte: String,
+}

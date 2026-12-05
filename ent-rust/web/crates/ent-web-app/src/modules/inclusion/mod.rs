@@ -20,6 +20,8 @@ pub mod parametres;
 pub mod parametres_modele;
 pub mod referents;
 pub mod referents_modele;
+pub mod versions;
+pub mod versions_modele;
 
 pub use accompagnes::PageMesAccompagnes;
 pub use convocations::PageMesConvocations;
@@ -29,6 +31,7 @@ pub use mes_mesures::PageMesAmenagements;
 pub use modeles::PageModelesTraduits;
 pub use parametres::PageParametresInclusion;
 pub use referents::PageReferentsInclusion;
+pub use versions::PageASigner;
 
 use ent_web_ui::{EnTetePage, EtatVide, Squelette};
 use leptos::prelude::*;

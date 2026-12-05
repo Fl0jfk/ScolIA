@@ -37,6 +37,9 @@ pub fn liens(acces: &AccesInclusion) -> Vec<(&'static str, &'static str)> {
         v.push(("Mes aménagements", "/web/inclusion/mes-amenagements"));
         v.push(("Mes convocations", "/web/inclusion/mes-convocations"));
     }
+    if acces.direction() || acces.famille() || acces.eleve() {
+        v.push(("À signer", "/web/inclusion/a-signer"));
+    }
     if acces.accompagnant() {
         v.push(("Mes accompagnés", "/web/inclusion/mes-accompagnes"));
     }
@@ -99,7 +102,8 @@ mod tests {
                 liens(&d).iter().map(|l| l.1).collect::<Vec<_>>(),
                 vec![
                     "/web/inclusion/mes-amenagements",
-                    "/web/inclusion/mes-convocations"
+                    "/web/inclusion/mes-convocations",
+                    "/web/inclusion/a-signer"
                 ]
             );
         }

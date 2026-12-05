@@ -126,6 +126,7 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("inclusion/mes-accompagnes") view=modules::inclusion::PageMesAccompagnes/>
                     <Route path=path!("inclusion/mes-convocations") view=modules::inclusion::PageMesConvocations/>
                     <Route path=path!("inclusion/mes-amenagements") view=modules::inclusion::PageMesAmenagements/>
+                    <Route path=path!("inclusion/a-signer") view=modules::inclusion::PageASigner/>
                     <Route path=path!("inclusion/besoins") view=modules::inclusion::PageBesoins/>
                     <Route path=path!("inclusion/dossiers") view=modules::inclusion::PageDossiers/>
                     <Route path=path!("amenagements") view=modules::amenagements::PageAmenagements/>

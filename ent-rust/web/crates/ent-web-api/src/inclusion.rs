@@ -1,11 +1,11 @@
 //! Inclusion (socle 35) : routes `/inclusion/…` d'`ent-api`, inchangées ; types d'`ent-types::inclusion`.
 
 use ent_types::inclusion::{
-    BesoinDto, ClorerDossierDto, DesignerReferentDto, DonnerRetourDto, DossierDto, EleveAmenageDto,
-    MaConvocationDto, MaMesureDto, MesAccesInclusionDto, ModeleTraduitDto,
+    BesoinDto, ClorerDossierDto, CreerVersionDto, DesignerReferentDto, DonnerRetourDto, DossierDto,
+    EleveAmenageDto, MaConvocationDto, MaMesureDto, MesAccesInclusionDto, ModeleTraduitDto,
     ModifierParametresInclusionDto, MonAccompagneDto, NoteAccompagnementDto,
     NouveauModeleTraduitDto, NouvelleNoteAccompagnementDto, OuvrirDossierDto,
-    ParametresInclusionDto, ReferentInclusionDto,
+    ParametresInclusionDto, ReferentInclusionDto, SignerVersionDto, VersionDto,
 };
 
 use crate::{ApiClient, ApiError, Methode};
@@ -247,5 +247,88 @@ impl ApiClient {
             Some(corps),
         )
         .await
+    }
+
+    /// `POST /inclusion/dossiers/{id}/versions` (201) : crée une version (1 à 30 mesures du catalogue, sans doublon).
+    pub async fn inclusion_creer_version(
+        &self,
+        dossier: uuid::Uuid,
+        codes: Vec<String>,
+    ) -> Result<VersionDto, ApiError> {
+        let corps = serde_json::to_value(CreerVersionDto { codes })
+            .map_err(|e| ApiError::Decodage(e.to_string()))?;
+        self.appel(
+            Methode::Post,
+            &format!("/inclusion/dossiers/{dossier}/versions"),
+            Some(corps),
+        )
+        .await
+    }
+
+    /// `POST /inclusion/dossiers/{id}/reconduction` (201) : nouvelle version à partir de celle en vigueur.
+    pub async fn inclusion_reconduire(&self, dossier: uuid::Uuid) -> Result<VersionDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/inclusion/dossiers/{dossier}/reconduction"),
+            None,
+        )
+        .await
+    }
+
+    /// `GET /inclusion/versions/{id}` : contenu, signatures, empreinte ; lecture tracée, à la demande.
+    pub async fn inclusion_version(&self, id: uuid::Uuid) -> Result<VersionDto, ApiError> {
+        self.appel(Methode::Get, &format!("/inclusion/versions/{id}"), None)
+            .await
+    }
+
+    /// `POST /inclusion/versions/{id}/soumission` : la version passe en signature.
+    pub async fn inclusion_soumettre_version(
+        &self,
+        id: uuid::Uuid,
+    ) -> Result<VersionDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/inclusion/versions/{id}/soumission"),
+            None,
+        )
+        .await
+    }
+
+    /// `POST /inclusion/versions/{id}/abandon`.
+    pub async fn inclusion_abandonner_version(
+        &self,
+        id: uuid::Uuid,
+    ) -> Result<VersionDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/inclusion/versions/{id}/abandon"),
+            None,
+        )
+        .await
+    }
+
+    /// `POST /inclusion/versions/{id}/signature` : 409 si la version a changé depuis la lecture (relire avant de signer).
+    pub async fn inclusion_signer_version(
+        &self,
+        id: uuid::Uuid,
+        partie: &str,
+        empreinte: &str,
+    ) -> Result<VersionDto, ApiError> {
+        let corps = serde_json::to_value(SignerVersionDto {
+            partie: partie.to_string(),
+            empreinte: empreinte.to_string(),
+        })
+        .map_err(|e| ApiError::Decodage(e.to_string()))?;
+        self.appel(
+            Methode::Post,
+            &format!("/inclusion/versions/{id}/signature"),
+            Some(corps),
+        )
+        .await
+    }
+
+    /// `GET /inclusion/a-signer` : versions que je dois signer (direction, titulaire d'un élève mineur, élève majeur).
+    pub async fn inclusion_a_signer(&self) -> Result<Vec<VersionDto>, ApiError> {
+        self.appel(Methode::Get, "/inclusion/a-signer", None).await
     }
 }
