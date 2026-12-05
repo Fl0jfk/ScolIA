@@ -75,6 +75,10 @@ pub fn routes() -> Router<AppState> {
         .route("/voyages/{id}/ariane/retrait", post(ariane_retirer))
         .route("/voyages/{id}/appel-depart", post(appel_depart))
         .route("/voyages/{id}/retour", post(retour))
+        // Lot V5a : événements de terrain (points de situation, retard, incidents), alerte « non remis », réunion des parents.
+        .route("/voyages/{id}/terrain", get(terrain_lister).post(terrain_declarer))
+        .route("/voyages/{id}/alerte-remise", get(alerte_remise))
+        .route("/voyages/{id}/reunion", get(reunion).post(reunion_planifier))
         .route("/voyages/{id}/encadrants", post(encadrant_ajouter))
         .route("/voyages/{id}/encadrants/{eid}", delete(encadrant_retirer))
         .route("/voyages/{id}/circulaire", post(circulaire))
@@ -940,4 +944,47 @@ async fn apel_csv(
         ],
         csv,
     ))
+}
+
+async fn terrain_lister(
+    State(s): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+) -> Res<Json<Vec<ent_db::voyages_terrain::TerrainVue>>> {
+    Ok(Json(s.ent.voyage_terrain_lister(&acteur(&session), id).await.map_err(map_db)?))
+}
+
+async fn terrain_declarer(
+    State(s): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<ent_db::voyages_terrain::TerrainSaisie>,
+) -> Res<(StatusCode, Json<ent_db::voyages_terrain::TerrainVue>)> {
+    let v = s.ent.voyage_terrain_declarer(&acteur(&session), id, b).await.map_err(map_db)?;
+    Ok((StatusCode::CREATED, Json(v)))
+}
+
+async fn alerte_remise(
+    State(s): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+) -> Res<Json<ent_db::voyages_terrain::AlerteRemise>> {
+    Ok(Json(s.ent.voyage_alerte_remise(&acteur(&session), id).await.map_err(map_db)?))
+}
+
+async fn reunion(
+    State(s): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+) -> Res<Json<Option<ent_db::voyages_terrain::ReunionVue>>> {
+    Ok(Json(s.ent.voyage_reunion(&acteur(&session), id).await.map_err(map_db)?))
+}
+
+async fn reunion_planifier(
+    State(s): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<ent_db::voyages_terrain::ReunionSaisie>,
+) -> Res<Json<ent_db::voyages_terrain::ReunionVue>> {
+    Ok(Json(s.ent.voyage_reunion_planifier(&acteur(&session), id, b).await.map_err(map_db)?))
 }
