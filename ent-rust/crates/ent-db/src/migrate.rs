@@ -890,6 +890,11 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // règle 38. Leurs fonctions portent leur `search_path`. Numéros sous 6434 : `MIGRATION_TAG` inchangé.
     m!("2803_resto_r1_services_formules"),
     m!("2804_resto_r1_non_repas"),
+    // Socle 46 (instances et vie démocratique), lot DEM0 (plage 2920–2939) : référentiel global des types (2920) ;
+    // instances, sièges, mandats (2921). **Fin de tableau**, règle 38. Fonctions avec `search_path`. Numéros sous 6434 :
+    // `MIGRATION_TAG` inchangé.
+    m!("2920_instances_referentiel"),
+    m!("2921_instances"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un

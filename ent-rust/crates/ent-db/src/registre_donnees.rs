@@ -1067,6 +1067,8 @@ pub const REGISTRE: &[ClasseTable] = &[
         // Passe 4 (M3) : un vœu **créé par une décision** (`origine = 'decision'`) porte l'offre et le rang que la famille n'a
         // pas encore lus ; il n'est exporté qu'une fois **une décision publiée** du dossier retient cette offre.
         .export_si("x.origine = 'famille' OR EXISTS (SELECT 1 FROM ent_inscription_decision d WHERE d.etablissement_id = x.etablissement_id AND d.dossier_id = x.dossier_id AND d.offre_id = x.offre_id AND d.publiee_le IS NOT NULL)"),
+    t("ent_instance", "etablissement", Portee::Etablissement),
+    t("ent_instance_siege", "etablissement", Portee::Etablissement),
     t("ent_internat_absence", "vie_pratique", Portee::Etablissement).perso().export(),
     t("ent_internat_affectation", "vie_pratique", Portee::Etablissement).perso().export(),
     t("ent_internat_appel", "vie_pratique", Portee::Etablissement).perso().export(),
@@ -1145,6 +1147,8 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_lieu", "emploi_du_temps_structure", Portee::Etablissement),
     t("ent_login_guard", "identite_acces", Portee::Technique).perso().neutralise(N_PURGE),
     t("ent_mail_outbox", "communication_technique", Portee::Etablissement).perso().neutralise(Neutralisation::JournalSeul("journal des envois déjà tentés (dry_run/sent/failed) : aucun état « à envoyer », rien à suspendre")),
+    // Mandat d'une personne (élu, membre de droit) : donnée personnelle ; l'export de portabilité des élus arrive avec DEM13 (§24.1).
+    t("ent_mandat", "etablissement", Portee::Etablissement).perso(),
     t("ent_mandat_sepa_demande", "finances", Portee::Etablissement).perso().export(),
     t("ent_matiere", "evaluations_pedagogie", Portee::Etablissement),
     t("ent_mef", "structure_scolaire", Portee::Etablissement),
@@ -1639,6 +1643,10 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ref_cmp_echelle", "evaluations_pedagogie", Portee::ReferentielGlobal).exc(Exception::SansHorodatage, "échelles nationales de positionnement, évoluent par migration, jamais modifiées par un établissement"),
     t("ref_cmp_echelle_niveau", "evaluations_pedagogie", Portee::ReferentielGlobal).exc(Exception::SansHorodatage, "niveaux des échelles nationales, évoluent par migration, jamais modifiés par un établissement"),
     t("ref_cmp_version", "evaluations_pedagogie", Portee::ReferentielGlobal).exc(Exception::SansHorodatage, "versions du référentiel national, évoluent par migration, jamais modifiées par un établissement"),
+    t("ref_instance_college", "etablissement", Portee::ReferentielGlobal).exc(Exception::SansHorodatage, "collèges des types d'instances, évoluent par migration, jamais modifiés par un établissement"),
+    t("ref_instance_regle", "etablissement", Portee::ReferentielGlobal).exc(Exception::SansHorodatage, "règles de séance des types d'instances (quorum, délais), évoluent par migration, jamais modifiées par un établissement"),
+    t("ref_instance_type", "etablissement", Portee::ReferentielGlobal).exc(Exception::SansHorodatage, "types d'instances par régime, avec source citée, évoluent par migration, jamais modifiés par un établissement"),
+    t("ref_scrutin_mode", "etablissement", Portee::ReferentielGlobal).exc(Exception::SansHorodatage, "modes de scrutin nationaux, évoluent par migration, jamais modifiés par un établissement"),
     t("ref_stage_dispositif", "stages", Portee::ReferentielGlobal),
     // Socle 28, lots R2 et R3 : pilotage de la reprise et file de rapprochement (preuve : conservation « mes.reprise », durée à décider).
     // Les résumés minimisés de la file sont mis à NULL à la purge de la zone (MSE-179).

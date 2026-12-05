@@ -798,6 +798,15 @@ pub enum Action {
     /// Socle 22, lot C1 (CMP-111, CMP-112) : régler, par niveau et pour l'année, le mode (notes, positionnements), l'échelle et la
     /// méthode de synthèse ; figés au premier arrêt des notes (R-C4). Direction.
     CompetencesParametrer,
+    /// Socle 46, lot DEM0 (IVD-103, IVD-111) : consulter les instances de l'établissement, leur composition et les
+    /// mandats en cours (nom et prénom, jamais de coordonnées). Personnels.
+    InstancesLire,
+    /// Socle 46, lot DEM0 (IVD-101 à IVD-107) : créer une instance, ses sièges, saisir, clore et remplacer des mandats.
+    /// Direction et secrétariat de direction.
+    InstancesGerer,
+    /// Socle 46, lot DEM0 (IVD-104, IVD-105) : saisir et clore des mandats, **d'élèves seulement** sans `instances.gerer`
+    /// (la CPE tient les délégués ; les mandats d'adultes restent à la direction).
+    MandatsSaisir,
 }
 
 /// Sur quoi une action s'applique.
@@ -822,7 +831,7 @@ pub enum Portee {
 }
 
 impl Action {
-    pub const TOUTES: [Action; 329] = [
+    pub const TOUTES: [Action; 332] = [
         Action::NotesLire,
         Action::NotesSaisir,
         Action::CompetencesEvaluer,
@@ -899,6 +908,9 @@ impl Action {
         Action::CompetencesReferentielsGerer,
         Action::CompetencesLire,
         Action::CompetencesParametrer,
+        Action::InstancesLire,
+        Action::InstancesGerer,
+        Action::MandatsSaisir,
         // Transverse « individu » (2026-11-27) : hors des 53 historiques et hors de la fin du tableau (positions testées).
         Action::PersonnesIndividuRelier,
         Action::PersonnesIndividuLever,
@@ -1197,6 +1209,9 @@ impl Action {
             Self::CompetencesReferentielsGerer => "competences.referentiels_gerer",
             Self::CompetencesLire => "competences.lire",
             Self::CompetencesParametrer => "competences.parametrer",
+            Self::InstancesLire => "instances.lire",
+            Self::InstancesGerer => "instances.gerer",
+            Self::MandatsSaisir => "mandats.saisir",
             Self::AbsencesLire => "absences.lire",
             Self::AbsencesJustifier => "absences.justifier",
             Self::DossierLire => "dossier.lire",
@@ -1532,6 +1547,9 @@ impl Action {
             Self::CompetencesReferentielsGerer => "Gérer les référentiels de compétences de l'établissement",
             Self::CompetencesLire => "Consulter le référentiel national et les référentiels de compétences de l'établissement",
             Self::CompetencesParametrer => "Régler le mode, l'échelle et la méthode de synthèse des compétences pour l'année",
+            Self::InstancesLire => "Consulter les instances de l'établissement, leur composition et les mandats",
+            Self::InstancesGerer => "Gérer les instances, leurs sièges et leurs mandats",
+            Self::MandatsSaisir => "Saisir et clore des mandats (délégués élèves pour la vie scolaire)",
             Self::AbsencesLire => "Lire les absences et la vie scolaire",
             Self::AbsencesJustifier => "Traiter les justificatifs d'absence",
             Self::DossierLire => "Consulter le dossier de l'élève",
@@ -2011,6 +2029,9 @@ impl Action {
             | Self::CompetencesReferentielsGerer
             | Self::CompetencesLire
             | Self::CompetencesParametrer
+            | Self::InstancesLire
+            | Self::InstancesGerer
+            | Self::MandatsSaisir
             | Self::SanteModuleLire
             | Self::SanteModuleGerer
             | Self::SanteModuleAttester
@@ -2349,6 +2370,7 @@ pub fn modele_par_defaut(role: Role) -> Vec<(Action, Portee)> {
     socle_07_documents(role, &mut d);
     socle_18_formulaires(role, &mut d);
     socle_22_competences(role, &mut d);
+    socle_46_instances(role, &mut d);
     socle_27_rgpd(role, &mut d);
     socle_34_sante_s1(role, &mut d);
     socle_34_sante_s2a(role, &mut d);
@@ -3444,6 +3466,20 @@ fn socle_22_competences(role: Role, d: &mut Vec<(Action, Portee)>) {
     // Consulter les référentiels : le personnel qui lit les notes (professeurs, vie scolaire, secrétariat, direction).
     if role.can_read_notes_staff() {
         d.push((Action::CompetencesLire, Portee::Etablissement));
+    }
+}
+
+/// Socle 46, lot DEM0 : instances et mandats (`46_INSTANCES.md` §17.1). Lecture : le personnel ; gestion : direction et
+/// secrétariat ; saisie des mandats d'élèves : la vie scolaire (la restriction « élèves seulement » est dans `ent-db`).
+fn socle_46_instances(role: Role, d: &mut Vec<(Action, Portee)>) {
+    if role.can_read_notes_staff() {
+        d.push((Action::InstancesLire, Portee::Etablissement));
+    }
+    if matches!(role, Role::Admin | Role::Direction | Role::Administratif) {
+        d.push((Action::InstancesGerer, Portee::Etablissement));
+    }
+    if matches!(role, Role::Cpe) {
+        d.push((Action::MandatsSaisir, Portee::Etablissement));
     }
 }
 

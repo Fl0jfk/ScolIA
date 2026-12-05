@@ -184,6 +184,8 @@ mod tests_competences_c3;
 #[cfg(all(test, feature = "labo"))]
 mod tests_restauration_r1;
 #[cfg(all(test, feature = "labo"))]
+mod tests_instances_dem0;
+#[cfg(all(test, feature = "labo"))]
 mod tests_documents_d0;
 pub mod campagnes;
 pub mod formulaires;
@@ -360,6 +362,7 @@ mod tests_champs_chiffres;
 mod repas_repo;
 mod restauration_r0;
 mod restauration_r1;
+pub mod instances_dem0;
 mod tenant_tx;
 mod sortie_repo;
 mod internat_cas;
