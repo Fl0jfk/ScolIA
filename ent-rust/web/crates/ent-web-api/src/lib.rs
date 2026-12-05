@@ -61,6 +61,7 @@ mod personnels_revue;
 mod portail;
 mod referentiel;
 mod referentiel_admin;
+pub mod restauration;
 mod rgpd_droits;
 mod rgpd_extrait;
 mod rgpd_violations;
