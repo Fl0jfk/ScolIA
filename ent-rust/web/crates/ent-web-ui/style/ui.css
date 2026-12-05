@@ -461,7 +461,7 @@ textarea.ui-champ__controle { min-height: 96px; resize: vertical; padding: var(-
 }
 .ui-coquille__lien--bouton { border: 0; background: transparent; cursor: pointer; text-align: left; }
 .ui-coquille__lien:hover { text-decoration: none; background: var(--c-remplissage); box-shadow: inset 0 -1.5px 0 #C9AE78; }
-.ui-coquille__lien[aria-current="page"] { background: var(--c-remplissage); color: var(--c-encre); box-shadow: inset 3px 0 0 var(--c-or); font-weight: var(--graisse-forte); }
+.ui-coquille__lien[aria-current="page"] { background: var(--c-encre); color: #fff; box-shadow: none; font-weight: var(--graisse-forte); }
 .ui-coquille__libelle { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ui-coquille__pied { margin-top: auto; padding-top: var(--esp-4); display: grid; gap: var(--esp-1); }
 .ui-coquille__compte { display: flex; align-items: center; gap: 10px; padding: var(--esp-2) 10px; min-width: 0; }
@@ -505,7 +505,7 @@ textarea.ui-champ__controle { min-height: 96px; resize: vertical; padding: var(-
     flex-direction: column; justify-content: center; gap: 2px; width: auto; height: 50px; min-height: 50px; padding: 0 var(--esp-1);
     font-size: 11px; background: transparent; color: var(--c-tertiaire);
   }
-  .ui-coquille .ui-coquille__lien[aria-current="page"] { background: transparent; color: var(--c-acc); }
+  .ui-coquille .ui-coquille__lien[aria-current="page"] { background: transparent; color: var(--c-encre); }
   .ui-coquille .ui-coquille__libelle { position: static; width: auto; height: auto; clip: auto; text-align: center; }
   .ui-coquille .ui-coquille__lien .ui-badge { position: absolute; transform: translate(14px, -14px); }
   .ui-coquille .ui-coquille__pied { margin: 0; padding: 0; display: flex; }
