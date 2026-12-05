@@ -1,0 +1,51 @@
+//! Missions du personnel (socle 6, lot P4) : routes `/personnels/missions…` et `/personnels/moi/missions`
+//! d'`ent-api`, inchangées. Lecture pour le personnel concerné, écriture avec `missions.gerer` (décidé par le
+//! serveur) ; types d'`ent-types::personnels_missions`.
+
+use chrono::NaiveDate;
+use ent_types::personnels_missions::MissionDto;
+use serde_json::json;
+use uuid::Uuid;
+
+use crate::{ApiClient, ApiError, Methode};
+
+impl ApiClient {
+    /// `GET /personnels/missions` : missions actives aujourd'hui, ou tout l'historique.
+    pub async fn missions_personnel(
+        &self,
+        avec_historique: bool,
+    ) -> Result<Vec<MissionDto>, ApiError> {
+        let chemin = if avec_historique {
+            "/personnels/missions?avec_historique=true"
+        } else {
+            "/personnels/missions"
+        };
+        self.appel(Methode::Get, chemin, None).await
+    }
+
+    /// `GET /personnels/moi/missions` : les missions de la personne connectée.
+    pub async fn mes_missions_personnel(&self) -> Result<Vec<MissionDto>, ApiError> {
+        self.appel(Methode::Get, "/personnels/moi/missions", None)
+            .await
+    }
+
+    /// `POST /personnels/missions/{id}/terminer` : fin à la date donnée, le rôle appliqué au périmètre prend fin avec.
+    pub async fn terminer_mission(&self, id: Uuid, au: NaiveDate) -> Result<MissionDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/personnels/missions/{id}/terminer"),
+            Some(json!({ "au": au })),
+        )
+        .await
+    }
+
+    /// `POST /personnels/missions/{id}/annuler` : correction d'une nomination faite par erreur.
+    pub async fn annuler_mission(&self, id: Uuid) -> Result<MissionDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/personnels/missions/{id}/annuler"),
+            None,
+        )
+        .await
+    }
+}
