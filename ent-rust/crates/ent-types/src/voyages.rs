@@ -771,3 +771,59 @@ pub struct InscriptionOuverteDto {
     pub critere_libelle: Option<String>,
     pub ferme: bool,
 }
+
+/// Une délibération du conseil d'administration (V8a) : aucune donnée d'élève.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DeliberationLigneDto {
+    pub id: Uuid,
+    /// `favorable` ou `defavorable`.
+    pub decision: String,
+    pub deliberation_le: chrono::NaiveDate,
+    pub reference: Option<String>,
+    pub transmise_le: Option<chrono::NaiveDate>,
+    pub executoire_le: Option<chrono::NaiveDate>,
+    pub cree_le: DateTime<Utc>,
+}
+
+/// `GET /voyages/{id}/deliberation`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DeliberationDto {
+    pub historique: Vec<DeliberationLigneDto>,
+    pub executoire: bool,
+    pub circuit_public: bool,
+}
+
+/// `POST /voyages/{id}/deliberation`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DeliberationSaisieDto {
+    pub decision: String,
+    pub deliberation_le: chrono::NaiveDate,
+    pub reference: Option<String>,
+    pub transmise_le: Option<chrono::NaiveDate>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ArianeLigneDto {
+    pub id: Uuid,
+    /// `declaree` ou `retiree`.
+    pub action: String,
+    pub declaree_le: Option<chrono::NaiveDate>,
+    pub reference: Option<String>,
+    pub motif: Option<String>,
+    pub cree_le: DateTime<Utc>,
+}
+
+/// `GET /voyages/{id}/ariane`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ArianeDto {
+    pub requise: bool,
+    pub declaree: bool,
+    pub historique: Vec<ArianeLigneDto>,
+}
+
+/// `POST /voyages/{id}/ariane`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ArianeSaisieDto {
+    pub declaree_le: chrono::NaiveDate,
+    pub reference: Option<String>,
+}

@@ -9,11 +9,13 @@
 mod bilan_sortie;
 mod budget;
 mod candidature;
+mod controle;
 mod edition;
 mod inscription;
 mod jour_j;
 pub mod modele;
 mod modele_bilan;
+mod modele_controle;
 mod modele_edition;
 mod modele_inscription;
 mod modele_jour_j;
@@ -471,6 +473,7 @@ fn Fiche(d: SortieDetailDto, recharger: Callback<()>) -> impl IntoView {
         <Participants d=d.clone() ecriture=ecriture/>
         <repercussions::Repercussions d=d.clone() ecriture=ecriture/>
         <inscription::Inscription d=d.clone() ecriture=ecriture/>
+        <controle::Controle d=d.clone() ecriture=ecriture/>
         <jour_j::JourJ d=d.clone() ecriture=ecriture/>
         <terrain::Terrain d=d.clone() ecriture=ecriture/>
         <sante_sortie::SanteSortie d=d.clone() ecriture=ecriture/>

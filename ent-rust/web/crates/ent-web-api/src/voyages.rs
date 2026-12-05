@@ -13,8 +13,9 @@ use ent_types::voyages::{
     VoyageFamilleDto,
 };
 use ent_types::voyages::{
-    IndicateursDto, InscriptionOuverteDto, ProgrammationDecisionDto, ProgrammationDto,
-    ProgrammationListeDto, ProgrammationSaisieDto,
+    ArianeDto, ArianeSaisieDto, DeliberationDto, DeliberationSaisieDto, IndicateursDto,
+    InscriptionOuverteDto, ProgrammationDecisionDto, ProgrammationDto, ProgrammationListeDto,
+    ProgrammationSaisieDto,
 };
 use serde_json::json;
 use uuid::Uuid;
@@ -716,6 +717,62 @@ impl ApiClient {
             Methode::Post,
             &format!("/voyages/{id}/inscription/candidature/{eleve}/retrait"),
             Some(json!({})),
+        )
+        .await
+    }
+}
+
+impl ApiClient {
+    /// `GET /voyages/{id}/deliberation`.
+    pub async fn voyage_deliberation(&self, id: Uuid) -> Result<DeliberationDto, ApiError> {
+        self.appel(Methode::Get, &format!("/voyages/{id}/deliberation"), None)
+            .await
+    }
+
+    /// `POST /voyages/{id}/deliberation`.
+    pub async fn voyage_deliberation_enregistrer(
+        &self,
+        id: Uuid,
+        s: &DeliberationSaisieDto,
+    ) -> Result<DeliberationDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/voyages/{id}/deliberation"),
+            Some(corps(s)?),
+        )
+        .await
+    }
+
+    /// `GET /voyages/{id}/ariane`.
+    pub async fn voyage_ariane(&self, id: Uuid) -> Result<ArianeDto, ApiError> {
+        self.appel(Methode::Get, &format!("/voyages/{id}/ariane"), None)
+            .await
+    }
+
+    /// `POST /voyages/{id}/ariane` : déclare.
+    pub async fn voyage_ariane_declarer(
+        &self,
+        id: Uuid,
+        s: &ArianeSaisieDto,
+    ) -> Result<ArianeDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/voyages/{id}/ariane"),
+            Some(corps(s)?),
+        )
+        .await
+    }
+
+    /// `POST /voyages/{id}/ariane/retrait` : retire la déclaration (motif obligatoire).
+    pub async fn voyage_ariane_retirer(
+        &self,
+        id: Uuid,
+        motif: &str,
+    ) -> Result<ArianeDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/voyages/{id}/ariane/retrait"),
+            Some(json!({ "motif": motif })),
         )
         .await
     }
