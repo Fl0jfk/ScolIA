@@ -61,7 +61,12 @@ Le serveur décide de tout (D-003) : la liste d'écrans n'est qu'un **affichage*
 
 **Saisie de notes (MB2 puis palier « notes eva », 2026-11-27)** : l'ancien écran appelait `POST /eleves/{id}/notes`, fermée côté serveur (410, V0 D1), et a été retiré en MB2 ; il est remplacé par l'écran « Saisir des notes » sur la grille d'évaluation `/eva/*` (cours, période, création, saisie par lot avec versions et conflits, publication confirmée ; `docs/socles/11_MB_NOTES_EVA.md`). Le banc MB2 l'a détecté, avec deux autres écrans cassés (cahier de textes du personnel sans classe : 403 ; annonces de l'établissement pour une famille ou un élève : 403), corrigés.
 
-Hors périmètre mobile (restent sur le web, D-003) : création de fil avec choix des destinataires, pièces jointes, signature du carnet, factures, internat, cantine, PAI, réinscription, séjours, décisions de vie scolaire. Ces fonctions existaient dans les prototypes ; elles pourront revenir au cas par cas, après arbitrage.
+Hors périmètre mobile (restent sur le web, D-003) : création de fil avec choix des destinataires, pièces jointes, signature du carnet, factures, internat, cantine, rédaction et signature des PAI, réinscription, séjours, décisions de vie scolaire. Ces fonctions existaient dans les prototypes ; elles pourront revenir au cas par cas, après arbitrage.
+
+**Santé (socle 34, mobile S11).** Deux écrans en lecture seule ou en saisie minimale, sur Android (Compose) et iOS (SwiftUI) :
+- **Infirmerie** (personnel avec `sante.registre.saisir`) : file « en route / à l'infirmerie / premiers secours à valider », bouton « Est arrivé(e) », issue en deux gestes (retour en classe, secours avec numéro appelé, parti sans autorisation, jamais arrivé ; la remise à la famille, à l'internat et au transport reste sur le web, contrôle d'identité) ; registre des PAI sans motif ni soin ; état d'ouverture et consigne.
+- **PAI** (élève, famille) : état, échéance, version à lire d'abord et signatures attendues. La signature et le contenu détaillé restent sur le web.
+Règles : aucune lecture de `/sante/` par le cache hors ligne, aucune copie locale, contenu masqué pendant une recopie d'écran, aucune actualisation automatique, 403 lu « Information non disponible », clés d'idempotence par intention (`Sante.intentionIssue`, `Sante.intentionArrivee`). Cœur testé : `SanteTest.kt` (JVM) et `SanteTests.swift` ; les écrans Compose et SwiftUI ne sont pas compilés dans le conteneur (comme le reste de l'interface).
 
 ## 3. Navigation
 

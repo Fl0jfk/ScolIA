@@ -17,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DateRange
@@ -283,6 +284,8 @@ fun icone(m: Module): ImageVector = when (m) {
     Module.SIGNALER -> Icons.Filled.Lock
     Module.AESH -> Icons.Filled.Person
     Module.MES_AMENAGEMENTS -> Icons.Filled.CheckCircle
+    Module.INFIRMERIE -> Icons.Filled.Add
+    Module.MON_PAI -> Icons.Filled.Info
     Module.PROFIL -> Icons.Filled.AccountCircle
 }
 
