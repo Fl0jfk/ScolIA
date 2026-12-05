@@ -254,7 +254,7 @@ impl PgEnt {
         Ok(manquants)
     }
 
-    async fn plats_lire(
+    pub(crate) async fn plats_lire(
         &self,
         etablissement_id: Uuid,
         ids: Option<&[Uuid]>,

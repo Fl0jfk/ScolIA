@@ -892,6 +892,8 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("2804_resto_r1_non_repas"),
     // Socle 40, lot R5 (menus), première tranche : plats, 14 allergènes, labels (2808). Fin de tableau, règle 38.
     m!("2808_resto_r5_plats_allergenes"),
+    // Socle 40, lot R5, deuxième tranche : menus par jour et service, versions (brouillon, publié, remplacé), options, lignes (2809).
+    m!("2809_resto_r5_menus"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
