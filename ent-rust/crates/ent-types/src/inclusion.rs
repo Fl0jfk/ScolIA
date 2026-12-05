@@ -416,3 +416,26 @@ pub struct AvisARendreDto {
     pub prenom: String,
     pub demande_le: chrono::DateTime<chrono::Utc>,
 }
+
+/// Personne qu'on peut inviter (`GET /inclusion/personnes-invitables?q=`) : nom et prénom seulement.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PersonneInvitableDto {
+    pub personne_id: uuid::Uuid,
+    pub nom: String,
+    #[serde(default)]
+    pub prenom: Option<String>,
+}
+
+/// Corps de `POST /inclusion/invites` : invite une personne à voir des élèves précis, pour une durée bornée.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NouvelleInvitationDto {
+    pub personne_id: uuid::Uuid,
+    pub qualite: String,
+    pub du: Option<chrono::NaiveDate>,
+    pub au: chrono::NaiveDate,
+    pub eleves: Vec<uuid::Uuid>,
+}
+
+/// Nombre maximal d'élèves par invitation et durée maximale en jours (comme `ent-db::inclusion_in1`).
+pub const ELEVES_MAX_PAR_INVITATION: usize = 50;
+pub const DUREE_MAX_INVITATION_JOURS: i64 = 366;

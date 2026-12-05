@@ -4,9 +4,9 @@ use ent_types::inclusion::{
     AvisARendreDto, BesoinDto, ClorerDossierDto, CreerVersionDto, DesignerReferentDto,
     DonnerRetourDto, DossierDto, EleveAmenageDto, InviteDto, LigneJournalDto, MaConvocationDto,
     MaMesureDto, MesAccesInclusionDto, ModeleTraduitDto, ModifierParametresInclusionDto,
-    MonAccompagneDto, NoteAccompagnementDto, NouveauModeleTraduitDto,
-    NouvelleNoteAccompagnementDto, OuvrirDossierDto, ParametresInclusionDto, ReferentInclusionDto,
-    SignerVersionDto, VersionDto,
+    MonAccompagneDto, NoteAccompagnementDto, NouveauModeleTraduitDto, NouvelleInvitationDto,
+    NouvelleNoteAccompagnementDto, OuvrirDossierDto, ParametresInclusionDto, PersonneInvitableDto,
+    ReferentInclusionDto, SignerVersionDto, VersionDto,
 };
 
 use crate::{ApiClient, ApiError, Methode};
@@ -375,5 +375,39 @@ impl ApiClient {
         )
         .await
         .map(|_| ())
+    }
+
+    /// `GET /inclusion/personnes-invitables?q=` : comptes qu'on peut inviter (2 à 60 caractères, 20 résultats) ; tracée.
+    pub async fn inclusion_personnes_invitables(
+        &self,
+        q: &str,
+    ) -> Result<Vec<PersonneInvitableDto>, ApiError> {
+        let q: String = q.trim().chars().take(60).collect();
+        let encode: String = q
+            .bytes()
+            .map(|b| {
+                if b.is_ascii_alphanumeric() {
+                    (b as char).to_string()
+                } else {
+                    format!("%{b:02X}")
+                }
+            })
+            .collect();
+        self.appel(
+            Methode::Get,
+            &format!("/inclusion/personnes-invitables?q={encode}"),
+            None,
+        )
+        .await
+    }
+
+    /// `POST /inclusion/invites` (201) : 409 si la personne a déjà une invitation en cours. Pas d'`Idempotency-Key`.
+    pub async fn inclusion_inviter(
+        &self,
+        n: &NouvelleInvitationDto,
+    ) -> Result<InviteDto, ApiError> {
+        let corps = serde_json::to_value(n).map_err(|e| ApiError::Decodage(e.to_string()))?;
+        self.appel(Methode::Post, "/inclusion/invites", Some(corps))
+            .await
     }
 }

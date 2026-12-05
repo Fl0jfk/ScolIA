@@ -96,6 +96,42 @@ pub fn nom_invite(i: &InviteDto) -> String {
     }
 }
 
+/// Contrôle local d'une invitation, aligné sur le serveur : qualité fermée, 1 à 50 élèves sans doublon, fin au
+/// plus une année après le début (aujourd'hui), pas de début dans le passé. `au` saisi « AAAA-MM-JJ ».
+pub fn verifier_invitation(
+    personne: Option<uuid::Uuid>,
+    qualite: &str,
+    au: &str,
+    eleves: &[uuid::Uuid],
+    aujourdhui: chrono::NaiveDate,
+) -> Result<ent_types::inclusion::NouvelleInvitationDto, String> {
+    use ent_types::inclusion::{DUREE_MAX_INVITATION_JOURS, ELEVES_MAX_PAR_INVITATION};
+    let personne = personne.ok_or("Choisissez la personne à inviter.")?;
+    if !matches!(qualite, "enseignant_referent" | "autre") {
+        return Err("Choisissez la qualité de l'invité.".into());
+    }
+    let au = chrono::NaiveDate::parse_from_str(au.trim(), "%Y-%m-%d")
+        .map_err(|_| "Écrivez la date de fin ainsi : 2027-03-31.".to_string())?;
+    if au < aujourdhui || au > aujourdhui + chrono::Duration::days(DUREE_MAX_INVITATION_JOURS) {
+        return Err("La fin de l'invitation est comprise entre aujourd'hui et un an.".into());
+    }
+    let mut v = eleves.to_vec();
+    v.sort();
+    v.dedup();
+    if v.is_empty() || v.len() > ELEVES_MAX_PAR_INVITATION {
+        return Err(format!(
+            "Désignez entre 1 et {ELEVES_MAX_PAR_INVITATION} élèves."
+        ));
+    }
+    Ok(ent_types::inclusion::NouvelleInvitationDto {
+        personne_id: personne,
+        qualite: qualite.into(),
+        du: None,
+        au,
+        eleves: v,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -167,5 +203,22 @@ mod tests {
         );
         assert_eq!(nom_invite(&invite("active", false, Some("  "))), "Durand");
         assert_eq!(libelle_etat_invite("revoquee"), "Révoquée");
+    }
+
+    #[test]
+    fn invitation_controlee_comme_le_serveur() {
+        let jour = NaiveDate::from_ymd_opt(2026, 12, 5).unwrap();
+        let p = Some(Uuid::from_u128(1));
+        let e = [Uuid::from_u128(5), Uuid::from_u128(5), Uuid::from_u128(4)];
+        let ok = verifier_invitation(p, "autre", "2027-06-30", &e, jour).unwrap();
+        assert_eq!(ok.eleves.len(), 2);
+        assert_eq!(ok.du, None);
+        assert!(verifier_invitation(None, "autre", "2027-06-30", &e, jour).is_err());
+        assert!(verifier_invitation(p, "prof", "2027-06-30", &e, jour).is_err());
+        assert!(verifier_invitation(p, "autre", "30/06/2027", &e, jour).is_err());
+        assert!(verifier_invitation(p, "autre", "2026-12-04", &e, jour).is_err());
+        assert!(verifier_invitation(p, "autre", "2027-12-07", &e, jour).is_err());
+        assert!(verifier_invitation(p, "autre", "2027-12-06", &e, jour).is_ok());
+        assert!(verifier_invitation(p, "autre", "2027-06-30", &[], jour).is_err());
     }
 }

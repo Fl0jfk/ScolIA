@@ -106,6 +106,14 @@ pub struct NouvelInvite {
     pub eleves: Vec<Uuid>,
 }
 
+/// Personne qu'on peut inviter : nom et prénom seulement.
+#[derive(Debug, Clone, Serialize, sqlx::FromRow)]
+pub struct PersonneInvitable {
+    pub personne_id: Uuid,
+    pub nom: String,
+    pub prenom: Option<String>,
+}
+
 #[derive(Debug, Clone, Serialize, sqlx::FromRow)]
 pub struct InviteVue {
     pub id: Uuid,
@@ -436,6 +444,28 @@ impl PgEnt {
         for i in &mut l {
             i.etat = etat_invite(i.du, i.au, i.revoque_le, jour);
         }
+        inc_tracer(&mut tx, etab, acteur, role, None, "invite", "lister").await?;
+        tx.commit().await.map_err(db)?;
+        Ok(l)
+    }
+
+    /// Cherche une personne à inviter (INC-103) : un compte, pas soi-même ; 2 caractères au moins, 20 résultats au plus.
+    /// Nom et prénom seulement. La recherche est tracée (« lister » sur les invités). Gestion seule.
+    pub async fn inclusion_personnes_invitables_for_actor(&self, etab: Uuid, acteur: Uuid, role: &str, q: &str)
+        -> Result<Vec<PersonneInvitable>, EntDbError> {
+        let q = q.trim();
+        if q.chars().count() < 2 || q.chars().count() > 60 {
+            return Err(refus(RefusMetier::Invalide, "Saisissez de 2 à 60 caractères."));
+        }
+        let motif = format!("%{}%", q.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_"));
+        let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
+        self.in1_gestionnaire(&mut tx, etab, acteur, role).await?;
+        let l = sqlx::query_as::<_, PersonneInvitable>(
+            "SELECT id AS personne_id, nom, prenom FROM ent_personne
+              WHERE etablissement_id = $1 AND user_id IS NOT NULL AND user_id <> $2
+                AND (nom ILIKE $3 OR prenom ILIKE $3 OR (coalesce(prenom, '') || ' ' || nom) ILIKE $3)
+              ORDER BY nom, prenom LIMIT 20")
+            .bind(etab).bind(acteur).bind(&motif).fetch_all(&mut *tx).await.map_err(db)?;
         inc_tracer(&mut tx, etab, acteur, role, None, "invite", "lister").await?;
         tx.commit().await.map_err(db)?;
         Ok(l)

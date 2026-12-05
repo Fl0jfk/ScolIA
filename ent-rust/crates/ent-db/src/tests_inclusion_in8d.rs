@@ -97,4 +97,6 @@ fn inclusion_parite_listes_fermees_avec_ent_types() {
     assert_eq!(crate::inclusion_in2b::MESURES_MAX, ent_types::inclusion::MESURES_VERSION_MAX);
     let serveur: Vec<(&str, &str)> = crate::accompagnement::CATALOGUE_AMENAGEMENTS.iter().map(|e| (e.code, e.libelle)).collect();
     assert_eq!(serveur, ent_types::inclusion::CATALOGUE_MESURES.to_vec());
+    assert_eq!(crate::inclusion_in1::ELEVES_MAX_PAR_INVITE, ent_types::inclusion::ELEVES_MAX_PAR_INVITATION);
+    assert_eq!(crate::inclusion_in1::DUREE_MAX_INVITATION, ent_types::inclusion::DUREE_MAX_INVITATION_JOURS);
 }

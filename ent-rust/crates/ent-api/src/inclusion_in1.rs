@@ -9,7 +9,7 @@ use axum::http::{header, StatusCode};
 use axum::routing::{delete, get, post};
 use axum::{Json, Router};
 use ent_db::inclusion_in1::{
-    DesignerReferent, EleveInvite, InviteVue, LigneJournal, MesAcces, ModifierParametres, NouvelInvite, Parametres, ReferentVue,
+    DesignerReferent, EleveInvite, InviteVue, PersonneInvitable, LigneJournal, MesAcces, ModifierParametres, NouvelInvite, Parametres, ReferentVue,
 };
 use ent_db::EntDbError;
 use serde::{Deserialize, Serialize};
@@ -28,6 +28,7 @@ pub fn routes() -> Router<AppState> {
         .route("/inclusion/referents", get(referents).post(designer))
         .route("/inclusion/referents/{id}", delete(retirer_referent))
         .route("/inclusion/invites", get(invites).post(inviter))
+        .route("/inclusion/personnes-invitables", get(personnes_invitables))
         .route("/inclusion/invites/{id}/revocation", post(revoquer))
         .route("/inclusion/mes-eleves", get(mes_eleves))
         .route("/inclusion/mes-eleves/{eleve}", get(ouvrir_eleve))
@@ -75,6 +76,15 @@ async fn retirer_referent(State(st): State<AppState>, s: EntSession, Path(id): P
 
 async fn invites(State(st): State<AppState>, s: EntSession) -> Res<Json<Vec<InviteVue>>> {
     json(st.ent.inclusion_invites_for_actor(s.etablissement_id, s.user_id, &s.role).await)
+}
+
+#[derive(Debug, Deserialize)]
+struct RechercheInvitable {
+    q: String,
+}
+
+async fn personnes_invitables(State(st): State<AppState>, s: EntSession, Query(r): Query<RechercheInvitable>) -> Res<Json<Vec<PersonneInvitable>>> {
+    json(st.ent.inclusion_personnes_invitables_for_actor(s.etablissement_id, s.user_id, &s.role, &r.q).await)
 }
 
 async fn inviter(State(st): State<AppState>, s: EntSession, Json(n): Json<NouvelInvite>) -> Res<(StatusCode, Json<InviteVue>)> {
