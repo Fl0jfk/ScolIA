@@ -136,3 +136,22 @@ pub struct EnveloppeDto {
     pub montant_compte_centimes: Option<i64>,
     pub motif_ecart: Option<String>,
 }
+
+// ── Bordereaux de remise de chèques (lot P1c) ───────────────────────────────────────────────────────────────────────
+
+/// `POST /paiements/remises` (PAY-160) : remet ces règlements en chèque à la banque (500 au plus, sans doublon).
+#[derive(Clone, Debug, Deserialize)]
+pub struct CreerRemiseBody {
+    pub reglement_ids: Vec<Uuid>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct RemiseDto {
+    pub id: Uuid,
+    /// Numéro du bordereau, continu par établissement.
+    pub numero: i32,
+    pub nombre: i32,
+    pub total_centimes: i64,
+    pub cree_le: DateTime<Utc>,
+    pub reglement_ids: Vec<Uuid>,
+}

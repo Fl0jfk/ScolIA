@@ -25,6 +25,8 @@ pub fn routes() -> Router<AppState> {
         .route("/paiements/sessions/{id}/journal", get(journal))
         .route("/paiements/sessions/{id}/cloture", post(cloturer))
         .route("/paiements/mouvements/{id}/contre-passation", post(contre_passer))
+        .route("/paiements/remises", get(remises).post(creer_remise))
+        .route("/paiements/remises/{id}", get(remise))
         .route("/paiements/enveloppes", get(enveloppes).post(recevoir_enveloppe))
         .route("/paiements/enveloppes/{id}/reception", post(receptionner_enveloppe))
         .route("/paiements/enveloppes/{id}/annulation", post(annuler_enveloppe))
@@ -128,4 +130,20 @@ async fn annuler_enveloppe(
     Json(b): Json<ContrePasserBody>,
 ) -> Res<Json<EnveloppeDto>> {
     s.ent.annuler_enveloppe_for_actor(se.etablissement_id, se.user_id, &se.role, id, &b).await.map(Json).map_err(map_db)
+}
+
+async fn remises(State(s): State<AppState>, se: EntSession) -> Res<Json<Vec<RemiseDto>>> {
+    s.ent.remises_for_actor(se.etablissement_id, se.user_id, &se.role).await.map(Json).map_err(map_db)
+}
+
+async fn remise(State(s): State<AppState>, se: EntSession, Path(id): Path<Uuid>) -> Res<Json<RemiseDto>> {
+    s.ent.remise_for_actor(se.etablissement_id, se.user_id, &se.role, id).await.map(Json).map_err(map_db)
+}
+
+async fn creer_remise(State(s): State<AppState>, se: EntSession, Json(b): Json<CreerRemiseBody>) -> Res<(StatusCode, Json<RemiseDto>)> {
+    s.ent
+        .creer_remise_for_actor(se.etablissement_id, se.user_id, &se.role, &b)
+        .await
+        .map(|d| (StatusCode::CREATED, Json(d)))
+        .map_err(map_db)
 }

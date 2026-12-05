@@ -871,6 +871,8 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("5500_paiements_p1a_caisses"),
     // Socle 25, lot P1b (5501) : enveloppes de l'accueil (**fin de tableau**, règle 38). Sous 6434 : `MIGRATION_TAG` inchangé.
     m!("5501_paiements_p1b_enveloppes"),
+    // Socle 25, lot P1c (5502) : bordereaux de remise de chèques (**fin de tableau**, règle 38). `MIGRATION_TAG` inchangé.
+    m!("5502_paiements_p1c_remises"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un

@@ -48,6 +48,7 @@ pub const FICHIERS_DU_SERVICE: &[&str] = &[
     "iban_histo_repo.rs",
     "paiements_caisse.rs",
     "paiements_enveloppe.rs",
+    "paiements_remise.rs",
 ];
 
 /// Chemin par lequel un geste est arrivé (colonne `ent_fin_journal.chemin`).
@@ -262,6 +263,7 @@ pub const CLES_PAR_TYPE: &[(&str, &[&str])] = &[
     ("paiements.caisse_close", &["caisse_id", "session_id", "ecart_non_nul", "double_comptage"]),
     ("paiements.enveloppe_recue", &["enveloppe_id", "moyen"]),
     ("paiements.enveloppe_receptionnee", &["enveloppe_id", "ecart_non_nul"]),
+    ("paiements.remise_cheques", &["remise_id", "nombre"]),
     ("paiements.mouvement_caisse", &["caisse_id", "session_id", "mouvement_id", "nature"]),
     ("facturation.reglement_enregistre", &["reglement_id", "foyer_id", "moyen"]),
     ("facturation.relance_proposee", &["relance_id", "facture_id", "foyer_id", "palier"]),
@@ -403,6 +405,7 @@ mod tests {
             include_str!("facturation_payeurs.rs"),
             include_str!("paiements_caisse.rs"),
             include_str!("paiements_enveloppe.rs"),
+            include_str!("paiements_remise.rs"),
             include_str!("service.rs"),
         ];
         let mut vus = 0;

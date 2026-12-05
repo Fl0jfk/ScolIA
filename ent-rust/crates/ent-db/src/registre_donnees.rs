@@ -901,6 +901,8 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_fin_reglement", "finances", Portee::Etablissement).perso().export(),
     t("ent_fin_rejet", "finances", Portee::Etablissement).perso().export(),
     t("ent_fin_relance", "finances", Portee::Etablissement).perso().neutralise(Neutralisation::JournalSeul("les relances sont proposées puis décidées par un humain : aucun envoi automatique")),
+    t("ent_fin_remise", "finances", Portee::Etablissement),
+    t("ent_fin_remise_ligne", "finances", Portee::Etablissement),
     t("ent_fin_reprise_rapport", "finances", Portee::Etablissement),
     t("ent_fin_simulation", "finances", Portee::Etablissement),
     t("ent_fin_simulation_calcul", "finances", Portee::Etablissement),
