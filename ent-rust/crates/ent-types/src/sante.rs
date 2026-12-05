@@ -463,7 +463,6 @@ pub struct DecisionPaiSaisieDto {
     pub decision: String,
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
