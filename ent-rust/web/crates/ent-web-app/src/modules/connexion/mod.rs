@@ -390,7 +390,7 @@ pub fn PageConnexion() -> impl IntoView {
         <Title text="Connexion"/>
         <main id="contenu" class="connexion">
             <div class="connexion__marque">
-                <span class="connexion__logo"><Icone nom=NomIcone::Ecole/></span>
+                <img class="connexion__logo-complet" src="/marque/logo.svg" alt="ScolIA" width="220" height="52"/>
                 <p class="connexion__etab">
                     <Suspense fallback=|| "ScolIA">
                         {move || {

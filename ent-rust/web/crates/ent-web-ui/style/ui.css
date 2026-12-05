@@ -367,7 +367,7 @@ textarea.ui-champ__controle { min-height: 96px; resize: vertical; padding: var(-
 .ui-tuile { position: relative; transition: box-shadow var(--duree) ease; }
 .ui-tuile:hover { box-shadow: 0 0 0 1px #C9AE78; }
 .ui-tuile__entete { display: flex; justify-content: space-between; align-items: baseline; gap: var(--esp-3); }
-.ui-tuile__titre { font-size: var(--taille-l); }
+.ui-tuile__titre { font-family: var(--font-etiquette); font-size: var(--taille-xs); font-weight: var(--graisse-forte); letter-spacing: 0.2em; text-transform: uppercase; color: var(--c-attenue); }
 .ui-tuile__corps { display: flex; flex-direction: column; gap: var(--esp-3); flex: 1; }
 @media (min-width: 900px) {
   .ui-tuile--4 { grid-column: span 4; }
@@ -381,7 +381,7 @@ textarea.ui-champ__controle { min-height: 96px; resize: vertical; padding: var(-
 /* Statistique (chiffre + libellé) */
 .ui-stat { padding: var(--esp-4) 18px; border-radius: var(--rayon); background: var(--c-surface); box-shadow: var(--ombre-1); display: grid; gap: 2px; min-width: 0; }
 .ui-stat__libelle { font-size: var(--taille-s); color: var(--c-attenue); }
-.ui-stat__valeur { font-size: 26px; line-height: 1.15; font-weight: var(--graisse-titre); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.ui-stat__valeur { font-family: var(--font-titre); font-size: 32px; line-height: 1.1; font-weight: var(--graisse-forte); letter-spacing: 0; font-variant-numeric: tabular-nums; }
 .ui-stat--ok .ui-stat__valeur { color: var(--c-ok); }
 .ui-stat--mal .ui-stat__valeur { color: var(--c-mal); }
 .ui-stat--avert .ui-stat__valeur { color: var(--c-avert); }
