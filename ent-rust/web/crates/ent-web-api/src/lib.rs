@@ -53,6 +53,7 @@ mod inclusion;
 mod individu;
 mod inscriptions;
 mod internat;
+mod internat_groupes;
 mod internat_hebergement;
 mod internat_rentree;
 mod internat_securite;

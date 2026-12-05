@@ -7,8 +7,10 @@
 //! refus (403). Le plan ne porte que des identifiants (jamais de nom). Aucune donnée de santé :
 //! la marque « à l'infirmerie » ne dit rien du motif.
 
+pub mod groupes;
 pub mod hebergement;
 pub mod modele;
+pub mod modele_groupes;
 pub mod modele_hebergement;
 pub mod modele_rentree;
 pub mod modele_securite;
@@ -127,6 +129,7 @@ pub fn PageInternatNuit() -> impl IntoView {
             <a class="ui-bouton ui-bouton--secondaire" href=navigation::INTERNAT_RENTREE>"Rentrée"</a>
             <a class="ui-bouton ui-bouton--secondaire" href=navigation::INTERNAT_HEBERGEMENT>"Chambres et réglages"</a>
             <a class="ui-bouton ui-bouton--secondaire" href=navigation::INTERNAT_VIGILANCES>"Vigilances"</a>
+            <a class="ui-bouton ui-bouton--secondaire" href=navigation::INTERNAT_GROUPES>"Sorties de groupe"</a>
         </div>
         <section class="ra-section" aria-labelledby="int-attendu">
             <h2 id="int-attendu" class="vs-section-titre">

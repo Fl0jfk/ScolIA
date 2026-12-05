@@ -58,6 +58,7 @@ pub const INTERNAT_TEMPS: &str = "/web/internat/temps";
 pub const INTERNAT_RENTREE: &str = "/web/internat/rentree";
 pub const INTERNAT_HEBERGEMENT: &str = "/web/internat/hebergement";
 pub const INTERNAT_VIGILANCES: &str = "/web/internat/vigilances";
+pub const INTERNAT_GROUPES: &str = "/web/internat/groupes";
 /// Accompagnement (S2-11) : PAP, PPS, aménagements ; élève : `/web/accompagnement/eleves/{id}`.
 pub const ACCOMPAGNEMENT: &str = "/web/accompagnement";
 /// Aménagements des élèves d'un professeur et contraintes publiées (S2-11).
