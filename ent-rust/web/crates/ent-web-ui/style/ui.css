@@ -226,7 +226,56 @@ textarea.ui-champ__controle { min-height: 96px; resize: vertical; padding: var(-
 .ui-champ__controle[aria-invalid="true"] { box-shadow: inset 0 0 0 2px var(--c-mal); }
 .ui-champ__controle:disabled { background: var(--c-neutre-doux); color: var(--c-attenue); }
 .ui-case { display: inline-flex; align-items: center; gap: var(--esp-2); min-height: var(--cible); cursor: pointer; }
-.ui-case input { width: 20px; height: 20px; margin: 0; accent-color: var(--c-acc); }
+/* Coche signature : la branche longue se replie en crochet, comme le S (assets/pkg/marque/coche.svg). */
+.ui-case input {
+  appearance: none; -webkit-appearance: none; flex-shrink: 0; width: 22px; height: 22px; margin: 0; cursor: pointer;
+  border: 1.5px solid var(--c-encre); border-radius: 2px; background: var(--c-surface); display: grid; place-content: center;
+}
+.ui-case input::after {
+  content: ""; width: 16px; height: 16px; background: #E9CE8F;
+  -webkit-mask: url("marque/coche.svg") center / contain no-repeat; mask: url("marque/coche.svg") center / contain no-repeat;
+  transform: scale(0); opacity: 0;
+}
+.ui-case input:hover:not(:checked):not(:disabled) { border-color: var(--c-bronze); background: var(--c-surface-2); }
+.ui-case input:hover:not(:checked):not(:disabled)::after { background: var(--c-or); opacity: 0.55; transform: scale(1); }
+.ui-case input:checked { background: var(--c-encre); }
+.ui-case input:checked::after { transform: scale(1); opacity: 1; }
+.ui-case input:indeterminate { background: var(--c-encre); }
+.ui-case input:indeterminate::after { -webkit-mask: none; mask: none; width: 10px; height: 2.6px; transform: none; opacity: 1; }
+.ui-case input:disabled { border-color: var(--c-ligne-forte); background: var(--c-fond); cursor: not-allowed; }
+.ui-case input:focus-visible { box-shadow: var(--focus); }
+
+/* Choix unique en losange */
+.ui-radio { display: inline-flex; align-items: center; gap: var(--esp-3); min-height: var(--cible); cursor: pointer; }
+.ui-radio input { appearance: none; -webkit-appearance: none; flex-shrink: 0; width: 16px; height: 16px; margin: 3px; transform: rotate(45deg); border: 1.5px solid var(--c-encre); background: var(--c-surface); cursor: pointer; display: grid; place-content: center; }
+.ui-radio input::after { content: ""; width: 8px; height: 8px; background: var(--c-or); transform: scale(0); }
+.ui-radio input:checked { background: var(--c-encre); }
+.ui-radio input:checked::after { transform: scale(1); }
+.ui-radio input:focus-visible { box-shadow: var(--focus); }
+
+/* Interrupteur : rectangle à coins de 3 px, la coche apparaît quand il est actif */
+.ui-interrupteur { position: relative; flex-shrink: 0; width: 48px; height: 26px; border: 0; border-radius: 3px; background: var(--c-ligne-forte); cursor: pointer; padding: 0; }
+.ui-interrupteur::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 2px; background: var(--c-surface); }
+.ui-interrupteur[aria-checked="true"] { background: var(--c-encre); }
+.ui-interrupteur[aria-checked="true"]::after { left: 25px; background: #E9CE8F; }
+.ui-interrupteur:focus-visible { box-shadow: var(--focus); }
+
+/* Onglets : filet or qui se dessine au survol, filet basalte sur l'onglet actif */
+.ui-onglets { display: flex; gap: var(--esp-5); border-bottom: 1px solid var(--c-ligne); margin: 0; padding: 0; list-style: none; }
+.ui-onglet { position: relative; min-height: var(--cible); padding: 0 2px; border: 0; background: transparent; color: var(--c-attenue); font-weight: var(--graisse-forte); cursor: pointer; }
+.ui-onglet::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--c-or); transform: scaleX(0); transform-origin: left; }
+.ui-onglet:hover { color: var(--c-encre); }
+.ui-onglet:hover::after, .ui-onglet[aria-selected="true"]::after { transform: scaleX(1); }
+.ui-onglet[aria-selected="true"] { color: var(--c-encre); }
+.ui-onglet[aria-selected="true"]::after { background: var(--c-encre); }
+
+/* Menu */
+.ui-menu { min-width: 220px; margin: 0; padding: var(--esp-1); list-style: none; background: var(--c-surface); border-radius: var(--rayon); box-shadow: var(--ombre-haute); }
+.ui-menu__item { display: flex; align-items: center; gap: var(--esp-3); width: 100%; min-height: 40px; padding: 0 var(--esp-3); border: 0; border-radius: 2px; background: transparent; color: var(--c-encre); text-align: left; cursor: pointer; }
+.ui-menu__item:hover { background: var(--c-fond); }
+.ui-menu__item--danger { color: var(--c-mal); }
+
+
 .ui-resume-erreurs ul { margin: var(--esp-1) 0 0; padding-left: var(--esp-5); }
 
 /* Recherche (champ avec icône, sans libellé visible : aria-label obligatoire) */
@@ -473,6 +522,8 @@ textarea.ui-champ__controle { min-height: 96px; resize: vertical; padding: var(-
 
 /* Mouvement : retours d'appui et transitions courtes, jamais sur les gestes répétés. */
 @media (prefers-reduced-motion: no-preference) {
+  .ui-case input::after { transition: transform 240ms var(--ease-out), opacity 150ms ease; }
+  .ui-onglet::after { transition: transform 240ms var(--ease-out); }
   .ui-btn, .ui-pastille, .ui-coquille__lien { transition: transform var(--duree-appui) var(--ease-out), background-color var(--duree) ease; }
   .ui-btn:active:not(:disabled), .ui-pastille:active, .ui-coquille__lien:active { transform: scale(0.97); }
   .ui-btn[aria-busy="true"]::before, .ui-chargement__rond { animation: ui-tourne 0.7s linear infinite; }
