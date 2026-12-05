@@ -302,3 +302,209 @@ pub struct DossierDto {
 pub struct ClorerDossierDto {
     pub motif: String,
 }
+
+// ── Réunions et bilans (socle 35, W4) ─────────────────────────────────────────────────────────────────────────────
+
+/// Natures de réunion acceptées par le serveur (`ent-db::inclusion_in5a::NATURES`).
+pub const NATURES_REUNION: [&str; 4] = ["equipe_educative", "ess", "suivi", "bilan"];
+/// Qualités de convoqué (`QUALITES`).
+pub const QUALITES_CONVOQUE: [&str; 10] = [
+    "famille",
+    "eleve",
+    "enseignant_referent",
+    "professeur",
+    "aesh",
+    "cpe",
+    "infirmiere",
+    "psychologue",
+    "direction",
+    "autre",
+];
+/// Motifs d'annulation (`MOTIFS_ANNULATION`).
+pub const MOTIFS_ANNULATION_REUNION: [&str; 4] =
+    ["indisponibilite", "famille_absente", "sans_objet", "autre"];
+/// Décisions codées d'un relevé (`DECISIONS`).
+pub const DECISIONS_REUNION: [&str; 5] = [
+    "mesure_ajoutee",
+    "mesure_retiree",
+    "demande_mdph",
+    "orientation",
+    "autre",
+];
+/// Longueur maximale d'un compte rendu ou d'un bilan, en points de code (`COMPTE_RENDU_MAX`, `BILAN_MAX`).
+pub const TEXTE_REUNION_MAX: usize = 4000;
+
+/// Corps de `POST /inclusion/reunions`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlanifierReunionDto {
+    pub eleve_id: uuid::Uuid,
+    pub nature: String,
+    pub jour: chrono::NaiveDate,
+    #[serde(default)]
+    pub heure: Option<chrono::NaiveTime>,
+    #[serde(default)]
+    pub lieu: Option<String>,
+    #[serde(default)]
+    pub dossier_id: Option<uuid::Uuid>,
+}
+
+/// Corps de `POST /inclusion/reunions/{id}/report`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReporterReunionDto {
+    pub jour: chrono::NaiveDate,
+    #[serde(default)]
+    pub heure: Option<chrono::NaiveTime>,
+}
+
+/// Corps de `POST /inclusion/reunions/{id}/annulation`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AnnulerReunionDto {
+    pub motif: String,
+}
+
+/// Corps de `POST /inclusion/reunions/{id}/convoques` : agent avec compte **ou** nom d'un intervenant extérieur pour
+/// le personnel ; un compte (`user_id`) pour la famille et l'élève.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AjouterConvoqueDto {
+    pub qualite: String,
+    #[serde(default)]
+    pub agent_id: Option<uuid::Uuid>,
+    #[serde(default)]
+    pub user_id: Option<uuid::Uuid>,
+    #[serde(default)]
+    pub nom_externe: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PresenceReunionDto {
+    pub participant_id: uuid::Uuid,
+    pub present: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DecisionSaisieDto {
+    pub decision: String,
+    #[serde(default)]
+    pub mesure_code: Option<String>,
+}
+
+/// Corps de `POST /inclusion/reunions/{id}/tenue`.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TenirReunionDto {
+    #[serde(default)]
+    pub presences: Vec<PresenceReunionDto>,
+    #[serde(default)]
+    pub decisions: Vec<DecisionSaisieDto>,
+}
+
+/// Convoqué d'une réunion (`libelle` : agent ou extérieur ; absent pour la famille et l'élève).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ConvoqueReunionDto {
+    pub id: uuid::Uuid,
+    pub qualite: String,
+    #[serde(default)]
+    pub libelle: Option<String>,
+    #[serde(default)]
+    pub present: Option<bool>,
+}
+
+/// Réunion d'un élève, vue de la gestion (`GET /inclusion/reunions?eleve=`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReunionDto {
+    pub id: uuid::Uuid,
+    pub eleve_id: uuid::Uuid,
+    pub nom: String,
+    pub prenom: String,
+    pub nature: String,
+    pub jour: chrono::NaiveDate,
+    #[serde(default)]
+    pub heure: Option<String>,
+    #[serde(default)]
+    pub lieu: Option<String>,
+    pub statut: String,
+    #[serde(default)]
+    pub annulee_motif: Option<String>,
+    #[serde(default)]
+    pub reports: i16,
+    #[serde(default)]
+    pub diffuse_le: Option<chrono::DateTime<chrono::Utc>>,
+    #[serde(default)]
+    pub convoques: Vec<ConvoqueReunionDto>,
+    #[serde(default)]
+    pub decisions: Vec<DecisionReunionDto>,
+}
+
+/// Compte rendu scellé d'une réunion tenue (le premier, puis les compléments).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CompteRenduReunionDto {
+    pub id: uuid::Uuid,
+    pub le: chrono::DateTime<chrono::Utc>,
+    pub texte: String,
+}
+
+/// Corps de `POST /inclusion/reunions/{id}/comptes-rendus`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NouveauCompteRenduDto {
+    pub texte: String,
+}
+
+/// Réponse (201) de `POST …/comptes-rendus` ; `avertissement` : le texte semble nommer un trouble.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CompteRenduAjouteDto {
+    pub id: uuid::Uuid,
+    #[serde(default)]
+    pub avertissement: bool,
+}
+
+/// Corps de `POST /inclusion/reunions/{id}/bilans/demande`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DemanderBilansDto {
+    #[serde(default)]
+    pub limite: Option<chrono::NaiveDate>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BilanDemandeDto {
+    pub reunion_id: uuid::Uuid,
+    #[serde(default)]
+    pub limite: Option<chrono::NaiveDate>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BilanReunionDto {
+    pub id: uuid::Uuid,
+    pub auteur: uuid::Uuid,
+    pub matiere: String,
+    pub texte: String,
+    pub le: chrono::DateTime<chrono::Utc>,
+}
+
+/// `GET /inclusion/reunions/{id}/bilans` (gestion ; lecture tracée).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BilansReunionDto {
+    #[serde(default)]
+    pub demande: Option<BilanDemandeDto>,
+    #[serde(default)]
+    pub bilans: Vec<BilanReunionDto>,
+}
+
+/// Corps de `POST /inclusion/reunions/{id}/bilans`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NouveauBilanDto {
+    pub matiere: String,
+    pub texte: String,
+}
+
+/// `GET /inclusion/mes-bilans-a-rediger` : réunions pour lesquelles on me demande un bilan.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BilanARedigerDto {
+    pub reunion_id: uuid::Uuid,
+    pub eleve_id: uuid::Uuid,
+    pub nom: String,
+    pub prenom: String,
+    pub jour: chrono::NaiveDate,
+    #[serde(default)]
+    pub limite: Option<chrono::NaiveDate>,
+    #[serde(default)]
+    pub deja_rediges: Vec<String>,
+}

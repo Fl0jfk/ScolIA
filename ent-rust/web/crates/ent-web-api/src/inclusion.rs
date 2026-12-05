@@ -1,11 +1,14 @@
 //! Inclusion (socle 35) : routes `/inclusion/…` d'`ent-api`, inchangées ; types d'`ent-types::inclusion`.
 
 use ent_types::inclusion::{
-    BesoinDto, ClorerDossierDto, DesignerReferentDto, DonnerRetourDto, DossierDto, EleveAmenageDto,
+    AjouterConvoqueDto, AnnulerReunionDto, BesoinDto, BilanARedigerDto, BilanDemandeDto,
+    BilansReunionDto, ClorerDossierDto, CompteRenduAjouteDto, CompteRenduReunionDto,
+    DemanderBilansDto, DesignerReferentDto, DonnerRetourDto, DossierDto, EleveAmenageDto,
     MaConvocationDto, MaMesureDto, MesAccesInclusionDto, ModeleTraduitDto,
-    ModifierParametresInclusionDto, MonAccompagneDto, NoteAccompagnementDto,
-    NouveauModeleTraduitDto, NouvelleNoteAccompagnementDto, OuvrirDossierDto,
-    ParametresInclusionDto, ReferentInclusionDto,
+    ModifierParametresInclusionDto, MonAccompagneDto, NoteAccompagnementDto, NouveauBilanDto,
+    NouveauCompteRenduDto, NouveauModeleTraduitDto, NouvelleNoteAccompagnementDto,
+    OuvrirDossierDto, ParametresInclusionDto, PlanifierReunionDto, ReferentInclusionDto,
+    ReporterReunionDto, ReunionDto, TenirReunionDto,
 };
 
 use crate::{ApiClient, ApiError, Methode};
@@ -247,5 +250,198 @@ impl ApiClient {
             Some(corps),
         )
         .await
+    }
+
+    // ── Réunions et bilans (W4) : aucune réponse en cache, pas d'`Idempotency-Key` ──
+
+    /// `GET /inclusion/reunions?eleve=` : historique d'un élève (gestion seule).
+    pub async fn inclusion_reunions(&self, eleve: uuid::Uuid) -> Result<Vec<ReunionDto>, ApiError> {
+        self.appel(
+            Methode::Get,
+            &format!("/inclusion/reunions?eleve={eleve}"),
+            None,
+        )
+        .await
+    }
+
+    /// `POST /inclusion/reunions` (201).
+    pub async fn inclusion_planifier_reunion(
+        &self,
+        p: &PlanifierReunionDto,
+    ) -> Result<ReunionDto, ApiError> {
+        let corps = serde_json::to_value(p).map_err(|e| ApiError::Decodage(e.to_string()))?;
+        self.appel(Methode::Post, "/inclusion/reunions", Some(corps))
+            .await
+    }
+
+    /// `POST /inclusion/reunions/{id}/report` (cinq reports au plus).
+    pub async fn inclusion_reporter_reunion(
+        &self,
+        id: uuid::Uuid,
+        r: &ReporterReunionDto,
+    ) -> Result<ReunionDto, ApiError> {
+        let corps = serde_json::to_value(r).map_err(|e| ApiError::Decodage(e.to_string()))?;
+        self.appel(
+            Methode::Post,
+            &format!("/inclusion/reunions/{id}/report"),
+            Some(corps),
+        )
+        .await
+    }
+
+    /// `POST /inclusion/reunions/{id}/annulation` (204).
+    pub async fn inclusion_annuler_reunion(
+        &self,
+        id: uuid::Uuid,
+        motif: &str,
+    ) -> Result<(), ApiError> {
+        let corps = serde_json::to_value(AnnulerReunionDto {
+            motif: motif.to_string(),
+        })
+        .map_err(|e| ApiError::Decodage(e.to_string()))?;
+        self.appel::<serde_json::Value>(
+            Methode::Post,
+            &format!("/inclusion/reunions/{id}/annulation"),
+            Some(corps),
+        )
+        .await
+        .map(|_| ())
+    }
+
+    /// `POST /inclusion/reunions/{id}/convoques`.
+    pub async fn inclusion_convoquer(
+        &self,
+        id: uuid::Uuid,
+        c: &AjouterConvoqueDto,
+    ) -> Result<ReunionDto, ApiError> {
+        let corps = serde_json::to_value(c).map_err(|e| ApiError::Decodage(e.to_string()))?;
+        self.appel(
+            Methode::Post,
+            &format!("/inclusion/reunions/{id}/convoques"),
+            Some(corps),
+        )
+        .await
+    }
+
+    /// `DELETE /inclusion/reunions/{id}/convoques/{participant}` (204).
+    pub async fn inclusion_deconvoquer(
+        &self,
+        id: uuid::Uuid,
+        participant: uuid::Uuid,
+    ) -> Result<(), ApiError> {
+        self.appel::<serde_json::Value>(
+            Methode::Delete,
+            &format!("/inclusion/reunions/{id}/convoques/{participant}"),
+            None,
+        )
+        .await
+        .map(|_| ())
+    }
+
+    /// `POST /inclusion/reunions/{id}/tenue` : présences et relevé de décisions codé.
+    pub async fn inclusion_tenir_reunion(
+        &self,
+        id: uuid::Uuid,
+        t: &TenirReunionDto,
+    ) -> Result<ReunionDto, ApiError> {
+        let corps = serde_json::to_value(t).map_err(|e| ApiError::Decodage(e.to_string()))?;
+        self.appel(
+            Methode::Post,
+            &format!("/inclusion/reunions/{id}/tenue"),
+            Some(corps),
+        )
+        .await
+    }
+
+    /// `GET /inclusion/reunions/{id}/comptes-rendus` : lecture tracée, à la demande.
+    pub async fn inclusion_comptes_rendus(
+        &self,
+        id: uuid::Uuid,
+    ) -> Result<Vec<CompteRenduReunionDto>, ApiError> {
+        self.appel(
+            Methode::Get,
+            &format!("/inclusion/reunions/{id}/comptes-rendus"),
+            None,
+        )
+        .await
+    }
+
+    /// `POST /inclusion/reunions/{id}/comptes-rendus` (201) : scellé, jamais modifié.
+    pub async fn inclusion_ajouter_compte_rendu(
+        &self,
+        id: uuid::Uuid,
+        texte: &str,
+    ) -> Result<CompteRenduAjouteDto, ApiError> {
+        let corps = serde_json::to_value(NouveauCompteRenduDto {
+            texte: texte.to_string(),
+        })
+        .map_err(|e| ApiError::Decodage(e.to_string()))?;
+        self.appel(
+            Methode::Post,
+            &format!("/inclusion/reunions/{id}/comptes-rendus"),
+            Some(corps),
+        )
+        .await
+    }
+
+    /// `POST /inclusion/reunions/{id}/diffusion` (204) : une fois, le relevé codé devient lisible des convoqués.
+    pub async fn inclusion_diffuser_reunion(&self, id: uuid::Uuid) -> Result<(), ApiError> {
+        self.appel::<serde_json::Value>(
+            Methode::Post,
+            &format!("/inclusion/reunions/{id}/diffusion"),
+            None,
+        )
+        .await
+        .map(|_| ())
+    }
+
+    /// `POST /inclusion/reunions/{id}/bilans/demande` (201) : ouvre, une fois, la collecte des bilans.
+    pub async fn inclusion_demander_bilans(
+        &self,
+        id: uuid::Uuid,
+        d: &DemanderBilansDto,
+    ) -> Result<BilanDemandeDto, ApiError> {
+        let corps = serde_json::to_value(d).map_err(|e| ApiError::Decodage(e.to_string()))?;
+        self.appel(
+            Methode::Post,
+            &format!("/inclusion/reunions/{id}/bilans/demande"),
+            Some(corps),
+        )
+        .await
+    }
+
+    /// `GET /inclusion/reunions/{id}/bilans` : lecture tracée, à la demande (gestion seule).
+    pub async fn inclusion_bilans_reunion(
+        &self,
+        id: uuid::Uuid,
+    ) -> Result<BilansReunionDto, ApiError> {
+        self.appel(
+            Methode::Get,
+            &format!("/inclusion/reunions/{id}/bilans"),
+            None,
+        )
+        .await
+    }
+
+    /// `POST /inclusion/reunions/{id}/bilans` (201) : mon bilan de matière, scellé, sans diagnostic.
+    pub async fn inclusion_saisir_bilan(
+        &self,
+        id: uuid::Uuid,
+        b: &NouveauBilanDto,
+    ) -> Result<(), ApiError> {
+        let corps = serde_json::to_value(b).map_err(|e| ApiError::Decodage(e.to_string()))?;
+        self.appel::<serde_json::Value>(
+            Methode::Post,
+            &format!("/inclusion/reunions/{id}/bilans"),
+            Some(corps),
+        )
+        .await
+        .map(|_| ())
+    }
+
+    /// `GET /inclusion/mes-bilans-a-rediger`.
+    pub async fn inclusion_mes_bilans(&self) -> Result<Vec<BilanARedigerDto>, ApiError> {
+        self.appel(Methode::Get, "/inclusion/mes-bilans-a-rediger", None)
+            .await
     }
 }

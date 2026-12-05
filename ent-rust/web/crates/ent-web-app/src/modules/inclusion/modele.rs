@@ -40,9 +40,13 @@ pub fn liens(acces: &AccesInclusion) -> Vec<(&'static str, &'static str)> {
     if acces.accompagnant() {
         v.push(("Mes accompagnés", "/web/inclusion/mes-accompagnes"));
     }
+    if acces.lecture_mesures() || acces.gere() {
+        v.push(("Mes bilans à rédiger", "/web/inclusion/mes-bilans"));
+    }
     if acces.gere() {
         v.push(("Besoins signalés", "/web/inclusion/besoins"));
         v.push(("Dossiers d'inclusion", "/web/inclusion/dossiers"));
+        v.push(("Réunions d'équipe", "/web/inclusion/reunions"));
         v.push(("Réglages de l'inclusion", "/web/inclusion/parametres"));
         v.push(("Référents de l'inclusion", "/web/inclusion/referents"));
     }
