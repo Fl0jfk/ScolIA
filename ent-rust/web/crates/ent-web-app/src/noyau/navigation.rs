@@ -50,6 +50,17 @@ pub const PLANNING_RETENUES: &str = "/web/discipline/retenues";
 pub const PROCEDURES_DISCIPLINE: &str = "/web/discipline/procedures";
 /// Infirmerie (S2-11) : tableau du jour ; fiche d'un élève : `/web/infirmerie/eleves/{id}`.
 pub const INFIRMERIE: &str = "/web/infirmerie";
+/// Internat (socle 41, I1-I2) : la nuit (attendu, appels, cas) et le plan des lits.
+pub const INTERNAT: &str = "/web/internat";
+pub const INTERNAT_PLAN: &str = "/web/internat/plan";
+pub const INTERNAT_SORTIES: &str = "/web/internat/sorties";
+pub const INTERNAT_SECURITE: &str = "/web/internat/securite";
+pub const INTERNAT_VIE: &str = "/web/internat/vie";
+pub const INTERNAT_TEMPS: &str = "/web/internat/temps";
+pub const INTERNAT_RENTREE: &str = "/web/internat/rentree";
+pub const INTERNAT_HEBERGEMENT: &str = "/web/internat/hebergement";
+pub const INTERNAT_VIGILANCES: &str = "/web/internat/vigilances";
+pub const INTERNAT_GROUPES: &str = "/web/internat/groupes";
 /// Accompagnement (S2-11) : PAP, PPS, aménagements ; élève : `/web/accompagnement/eleves/{id}`.
 pub const ACCOMPAGNEMENT: &str = "/web/accompagnement";
 /// Aménagements des élèves d'un professeur et contraintes publiées (S2-11).
@@ -347,6 +358,9 @@ pub fn entrees_avec_moteur(droits: Droits, moteur: &DroitsMoteur) -> Vec<EntreeN
     }
     if moteur.peut_lire_sante() {
         v.push(entree("Infirmerie", INFIRMERIE, NomIcone::Personne));
+    }
+    if moteur.peut_lire_internat() {
+        v.push(entree("Internat", INTERNAT, NomIcone::Ecole));
     }
     if moteur.peut_gerer_accompagnement() {
         v.push(entree("Accompagnement", ACCOMPAGNEMENT, NomIcone::Personne));

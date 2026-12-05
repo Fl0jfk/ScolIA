@@ -53,6 +53,15 @@ mod finances;
 mod inclusion;
 mod individu;
 mod inscriptions;
+mod internat;
+mod internat_groupes;
+mod internat_hebergement;
+mod internat_rentree;
+mod internat_securite;
+mod internat_sorties;
+mod internat_temps;
+mod internat_vie;
+mod internat_vigilances;
 mod journee_vs;
 mod personnels_annuaire;
 mod personnels_depart;
@@ -346,6 +355,7 @@ pub(crate) enum Methode {
     Get,
     Post,
     Put,
+    Patch,
     Delete,
 }
 
