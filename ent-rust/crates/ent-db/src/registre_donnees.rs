@@ -330,6 +330,13 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("acc_nom_communique", "conformite", Portee::Etablissement).perso(),
     t("acc_purge", "conformite", Portee::Technique),
     t("acc_trace", "conformite", Portee::Etablissement).perso(),
+    t("cmp_element", "evaluations_pedagogie", Portee::Etablissement),
+    t("cmp_element_niveau", "evaluations_pedagogie", Portee::Etablissement).exc(Exception::SansHorodatage, "table de liaison (élément, niveau), figée avec la version publiée"),
+    t("cmp_parametre_annee", "evaluations_pedagogie", Portee::Etablissement),
+    t("cmp_parametre_annee_journal", "evaluations_pedagogie", Portee::Etablissement),
+    t("cmp_referentiel", "evaluations_pedagogie", Portee::Etablissement),
+    t("cmp_referentiel_journal", "evaluations_pedagogie", Portee::Etablissement),
+    t("cmp_referentiel_version", "evaluations_pedagogie", Portee::Etablissement),
     // Socle 27, G1 : règles de conservation décidées par l'établissement ; le catalogue est dans le code.
     t("cons_regle", "conformite", Portee::Etablissement).perso(),
     t("cons_regle_journal", "conformite", Portee::Etablissement).perso(),
@@ -1618,6 +1625,11 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ref_asd_profil_academique", "assiduite", Portee::ReferentielGlobal),
     t("ref_asd_profil_niveau", "assiduite", Portee::ReferentielGlobal),
     t("ref_calendrier_officiel", "referentiel", Portee::ReferentielGlobal),
+    t("ref_cmp_attestation_type", "evaluations_pedagogie", Portee::ReferentielGlobal).exc(Exception::SansHorodatage, "catalogue national fourni par ScolIA (arrêté du 31/12/2015, art. 7), évolue par migration, jamais modifié par un établissement"),
+    t("ref_cmp_composante", "evaluations_pedagogie", Portee::ReferentielGlobal).exc(Exception::SansHorodatage, "les 8 composantes du socle (D. 311-7), évoluent par migration, jamais modifiées par un établissement"),
+    t("ref_cmp_echelle", "evaluations_pedagogie", Portee::ReferentielGlobal).exc(Exception::SansHorodatage, "échelles nationales de positionnement, évoluent par migration, jamais modifiées par un établissement"),
+    t("ref_cmp_echelle_niveau", "evaluations_pedagogie", Portee::ReferentielGlobal).exc(Exception::SansHorodatage, "niveaux des échelles nationales, évoluent par migration, jamais modifiés par un établissement"),
+    t("ref_cmp_version", "evaluations_pedagogie", Portee::ReferentielGlobal).exc(Exception::SansHorodatage, "versions du référentiel national, évoluent par migration, jamais modifiées par un établissement"),
     t("ref_stage_dispositif", "stages", Portee::ReferentielGlobal),
     // Socle 28, lots R2 et R3 : pilotage de la reprise et file de rapprochement (preuve : conservation « mes.reprise », durée à décider).
     // Les résumés minimisés de la file sont mis à NULL à la purge de la zone (MSE-179).
