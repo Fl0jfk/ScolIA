@@ -111,6 +111,7 @@ pub fn composer(s: &SaisiePublication) -> Result<NouvellePublicationBody, String
             "normale".into()
         },
         justification_importance: s.importante.then(|| justification.to_string()),
+        affiche_jusqu_au: None,
         criteres: vec![critere],
     })
 }
@@ -277,6 +278,7 @@ mod tests {
             nb_destinataires: 0,
             nb_eleves_sans_destinataire: 3,
             empreinte: "e".into(),
+            avertissements: vec![],
         };
         assert!(!peut_confirmer(&a) && obstacle(&a).is_some());
         assert_eq!(lignes_apercu(&a).len(), 3);

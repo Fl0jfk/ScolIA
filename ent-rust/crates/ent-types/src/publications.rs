@@ -1,7 +1,7 @@
 //! Publications de l'établissement (socle 17, lots AN1a et AN1b) : brouillon, aperçu, publication, retrait, fil du
 //! destinataire. JSON des structures d'`ent-db::publications` (champs inconnus ignorés). Aucune logique métier.
 
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -31,6 +31,8 @@ pub struct PublicationDto {
     pub importance: String,
     #[serde(default)]
     pub justification_importance: Option<String>,
+    #[serde(default)]
+    pub affiche_jusqu_au: Option<NaiveDate>,
     pub version: i32,
     pub auteur_user_id: Uuid,
     #[serde(default)]
@@ -56,6 +58,8 @@ pub struct NouvellePublicationBody {
     pub importance: String,
     #[serde(default)]
     pub justification_importance: Option<String>,
+    #[serde(default)]
+    pub affiche_jusqu_au: Option<NaiveDate>,
     pub criteres: Vec<CritereAudienceDto>,
 }
 
@@ -67,6 +71,9 @@ pub struct ApercuPublicationDto {
     pub nb_destinataires: usize,
     pub nb_eleves_sans_destinataire: usize,
     pub empreinte: String,
+    /// Invitations à relire (minimisation) : jamais bloquantes.
+    #[serde(default)]
+    pub avertissements: Vec<String>,
 }
 
 /// `POST /publications/{id}/publier`.
@@ -101,4 +108,23 @@ pub struct RubriquePublicationDto {
     pub libelle: String,
     pub ordre: i16,
     pub actif: bool,
+}
+
+/// `GET /publications/{id}/pourquoi/{eleve_id}` : une ligne par critère, sans rien du dossier de l'élève.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RaisonAudienceDto {
+    pub sens: String,
+    #[serde(rename = "type")]
+    pub type_: String,
+    #[serde(default)]
+    pub cible_id: Option<Uuid>,
+    pub correspond: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ExplicationAudienceDto {
+    pub eleve_id: Uuid,
+    pub retenu: bool,
+    pub raisons: Vec<RaisonAudienceDto>,
+    pub nb_destinataires: usize,
 }

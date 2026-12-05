@@ -3,7 +3,7 @@
 //! Règles pures, sans base : natures, états, public visé, critères d'audience typés (jamais de JSON), bornes de
 //! longueur **en caractères**, texte sans balisage, empreinte d'une version. La persistance, les droits et la
 //! résolution de l'audience sont dans `ent-db` (`publications.rs`).
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
@@ -24,6 +24,8 @@ pub const CORPS_MAX: usize = 8000;
 pub const JUSTIFICATION_MAX: usize = 300;
 pub const MOTIF_MAX: usize = 300;
 pub const CRITERES_MAX: usize = 20;
+/// Élèves choisis un à un (ANN-126).
+pub const ELEVES_CHOISIS_MAX: usize = 200;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -233,6 +235,8 @@ pub enum TypeCritere {
     Niveau,
     Classe,
     Groupe,
+    /// Un élève choisi (liste de 200 au plus, AN1c).
+    Eleve,
 }
 
 impl TypeCritere {
@@ -242,11 +246,13 @@ impl TypeCritere {
             Self::Niveau => "niveau",
             Self::Classe => "classe",
             Self::Groupe => "groupe",
+            Self::Eleve => "eleve",
         }
     }
 
     pub fn parse(s: &str) -> Option<Self> {
         match s {
+            "eleve" => Some(Self::Eleve),
             "etablissement" => Some(Self::Etablissement),
             "niveau" => Some(Self::Niveau),
             "classe" => Some(Self::Classe),
@@ -272,8 +278,12 @@ pub fn valider_criteres(criteres: &[CritereAudience]) -> Result<(), PublicationR
     if criteres.is_empty() || !criteres.iter().any(|c| c.sens == SensCritere::Inclure) {
         return Err(PublicationRefus("au moins un critère d'inclusion est nécessaire"));
     }
-    if criteres.len() > CRITERES_MAX {
+    let choisis = criteres.iter().filter(|c| c.type_ == TypeCritere::Eleve).count();
+    if criteres.len() - choisis > CRITERES_MAX {
         return Err(PublicationRefus("trop de critères"));
+    }
+    if choisis > ELEVES_CHOISIS_MAX {
+        return Err(PublicationRefus("200 élèves choisis au plus : visez une classe ou un groupe"));
     }
     for c in criteres {
         match (c.type_, c.cible_id) {
@@ -292,6 +302,59 @@ pub fn valider_criteres(criteres: &[CritereAudience]) -> Result<(), PublicationR
         }
     }
     Ok(())
+}
+
+/// Période d'affichage : ni dans le passé, ni au-delà d'un an.
+pub fn valider_affichage(jusqu_au: Option<NaiveDate>, aujourdhui: NaiveDate) -> Result<(), PublicationRefus> {
+    match jusqu_au {
+        None => Ok(()),
+        Some(j) if j < aujourdhui => Err(PublicationRefus("la date de fin d'affichage est déjà passée")),
+        Some(j) if j > aujourdhui + chrono::Duration::days(366) => {
+            Err(PublicationRefus("l'affichage dure un an au plus"))
+        }
+        Some(_) => Ok(()),
+    }
+}
+
+/// Avertissements de minimisation (ANN-135) : jamais bloquants, ils invitent l'auteur à relire. Cherche dans le texte
+/// ce qui n'a pas sa place dans une information diffusée à beaucoup de familles. Les noms d'élèves se contrôlent
+/// côté service (ils demandent la base).
+pub fn lint_minimisation(titre: &str, chapeau: Option<&str>, corps: &str) -> Vec<&'static str> {
+    let tout = format!("{titre}\n{}\n{corps}", chapeau.unwrap_or("")).to_lowercase();
+    let mut out = Vec::new();
+    let chiffres: String = tout.chars().filter(|c| c.is_ascii_digit()).collect();
+    if tout.contains("iban") || tout.contains("fr76") || (chiffres.len() >= 23 && tout.contains("fr")) {
+        out.push("un numéro de compte bancaire semble figurer dans le texte");
+    }
+    if tout.contains('€') || tout.contains(" euros") {
+        out.push("un montant figure dans le texte : préférez la facture ou le message individuel");
+    }
+    let mut serie = 0;
+    let mut tel = false;
+    for c in tout.chars() {
+        if c.is_ascii_digit() {
+            serie += 1;
+        } else if c != ' ' && c != '.' && c != '-' {
+            serie = 0;
+        }
+        if serie >= 10 {
+            tel = true;
+        }
+    }
+    if tel {
+        out.push("un numéro (téléphone, sécurité sociale ou autre) semble figurer dans le texte");
+    }
+    const SENSIBLES: [&str; 12] = [
+        "handicap", "pai ", "médicament", "divorce", "garde alternée", "signalement", "exclusion",
+        "conseil de discipline", "tdah", "dys", "protection de l'enfance", "décision de justice",
+    ];
+    if SENSIBLES.iter().any(|m| {
+        let m = m.trim();
+        tout.split(|c: char| !c.is_alphanumeric() && c != '\'').any(|w| w == m) || (m.contains(' ') && tout.contains(m))
+    }) {
+        out.push("un terme sensible figure dans le texte : une information diffusée à beaucoup de familles n'est pas le bon canal");
+    }
+    out
 }
 
 /// Texte d'une publication : nettoyé (espaces, caractères de contrôle) et **sans balisage** (`<balise>`).
@@ -366,6 +429,8 @@ pub struct CreerPublication {
     pub public_vise: String,
     pub importance: String,
     pub justification_importance: Option<String>,
+    /// Dernier jour d'affichage dans le fil (ANN-140) ; `None` = jusqu'au retrait.
+    pub affiche_jusqu_au: Option<NaiveDate>,
     pub criteres: Vec<CritereAudience>,
 }
 
@@ -383,6 +448,7 @@ pub struct PublicationPlanifiee {
     pub public_vise: PublicVise,
     pub importance: Importance,
     pub justification_importance: Option<String>,
+    pub affiche_jusqu_au: Option<NaiveDate>,
     pub criteres: Vec<CritereAudience>,
     pub cree_le: DateTime<Utc>,
 }
@@ -438,6 +504,7 @@ pub fn plan_creer_publication(cmd: CreerPublication) -> Result<PublicationPlanif
         }
     };
     valider_criteres(&cmd.criteres)?;
+    valider_affichage(cmd.affiche_jusqu_au, crate::horloge::jour_paris())?;
     let (titre, chapeau, corps) = plan_contenu(&cmd.titre, cmd.chapeau.as_deref(), &cmd.corps)?;
     let empreinte = empreinte_version(&titre, chapeau.as_deref(), &corps);
     Ok(PublicationPlanifiee {
@@ -452,6 +519,7 @@ pub fn plan_creer_publication(cmd: CreerPublication) -> Result<PublicationPlanif
         public_vise,
         importance,
         justification_importance: justification,
+        affiche_jusqu_au: cmd.affiche_jusqu_au,
         criteres: cmd.criteres,
         cree_le: Utc::now(),
     })
@@ -473,6 +541,7 @@ mod tests {
             public_vise: "responsables".into(),
             importance: "normale".into(),
             justification_importance: None,
+            affiche_jusqu_au: None,
             criteres: vec![CritereAudience { sens: SensCritere::Inclure, type_: TypeCritere::Etablissement, cible_id: None }],
         }
     }
@@ -549,5 +618,31 @@ mod tests {
         let b = empreinte_diffusion("x", &crit, &[(u, None), (Uuid::from_u128(6), None)]);
         assert_ne!(a, b);
         assert_eq!(a, empreinte_diffusion("x", &crit, &[(u, None)]));
+    }
+
+    #[test]
+    fn affichage_borne_et_lint() {
+        let j = NaiveDate::from_ymd_opt(2026, 12, 5).unwrap();
+        assert!(valider_affichage(None, j).is_ok());
+        assert!(valider_affichage(Some(j), j).is_ok());
+        assert!(valider_affichage(Some(j - chrono::Duration::days(1)), j).is_err());
+        assert!(valider_affichage(Some(j + chrono::Duration::days(400)), j).is_err());
+        assert!(lint_minimisation("Sortie", None, "Prévoir une carte.").is_empty());
+        assert!(!lint_minimisation("Coût", None, "Apporter 12 €").is_empty());
+        assert!(!lint_minimisation("X", None, "Appeler le 06 12 34 56 78").is_empty());
+        assert!(!lint_minimisation("X", None, "Un élève en situation de handicap").is_empty());
+        assert!(!lint_minimisation("X", None, "IBAN FR76 3000").is_empty());
+        // « pai » dans un mot courant ne déclenche rien.
+        assert!(lint_minimisation("Le paiement", None, "Une paire de chaussures").is_empty());
+    }
+
+    #[test]
+    fn eleves_choisis_bornes() {
+        let mut c: Vec<CritereAudience> = (0..201u128)
+            .map(|i| CritereAudience { sens: SensCritere::Inclure, type_: TypeCritere::Eleve, cible_id: Some(Uuid::from_u128(i + 1)) })
+            .collect();
+        assert!(valider_criteres(&c).is_err());
+        c.truncate(200);
+        assert!(valider_criteres(&c).is_ok());
     }
 }

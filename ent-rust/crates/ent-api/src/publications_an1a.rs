@@ -9,7 +9,7 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use domain_eleve::publication::{CreerPublication, CritereAudience};
 use ent_db::publications::{
-    ApercuPublication, ConfirmationPublication, ModifierPublication, PublicationFil, PublicationVue, RubriqueVue,
+    ApercuPublication, ConfirmationPublication, ExplicationAudience, ModifierPublication, PublicationFil, PublicationVue, RubriqueVue,
 };
 use ent_db::PgEnt;
 use serde::Deserialize;
@@ -31,6 +31,8 @@ pub fn routes() -> Router<AppState> {
         .route("/publications/{id}/publier", post(publier))
         .route("/publications/{id}/retirer", post(retirer))
         .route("/publications/{id}/lue", post(marquer_lue))
+        .route("/publications/{id}/dupliquer", post(dupliquer))
+        .route("/publications/{id}/pourquoi/{eleve_id}", get(pourquoi))
 }
 
 fn ent(s: &AppState) -> &PgEnt {
@@ -51,6 +53,8 @@ struct CreerBody {
     importance: String,
     #[serde(default)]
     justification_importance: Option<String>,
+    #[serde(default)]
+    affiche_jusqu_au: Option<chrono::NaiveDate>,
     criteres: Vec<CritereAudience>,
 }
 
@@ -83,6 +87,7 @@ async fn creer(State(s): State<AppState>, se: EntSession, Json(b): Json<CreerBod
         public_vise: b.public_vise,
         importance: b.importance,
         justification_importance: b.justification_importance,
+        affiche_jusqu_au: b.affiche_jusqu_au,
         criteres: b.criteres,
     };
     ent(&s).pub_creer_for_actor(se.etablissement_id, se.user_id, &se.role, cmd).await.map(Json).map_err(map_db)
@@ -103,6 +108,22 @@ async fn mes_publications(State(s): State<AppState>, se: EntSession) -> Res<Json
 
 async fn lire_une(State(s): State<AppState>, se: EntSession, Path(id): Path<Uuid>) -> Res<Json<PublicationVue>> {
     ent(&s).pub_lire_une_for_actor(se.etablissement_id, se.user_id, &se.role, id).await.map(Json).map_err(map_db)
+}
+
+async fn dupliquer(State(s): State<AppState>, se: EntSession, Path(id): Path<Uuid>) -> Res<Json<PublicationVue>> {
+    ent(&s).pub_dupliquer_for_actor(se.etablissement_id, se.user_id, &se.role, id).await.map(Json).map_err(map_db)
+}
+
+async fn pourquoi(
+    State(s): State<AppState>,
+    se: EntSession,
+    Path((id, eleve_id)): Path<(Uuid, Uuid)>,
+) -> Res<Json<ExplicationAudience>> {
+    ent(&s)
+        .pub_pourquoi_for_actor(se.etablissement_id, se.user_id, &se.role, id, eleve_id)
+        .await
+        .map(Json)
+        .map_err(map_db)
 }
 
 async fn apercu(State(s): State<AppState>, se: EntSession, Path(id): Path<Uuid>) -> Res<Json<ApercuPublication>> {
@@ -167,6 +188,7 @@ mod tests {
             public_vise: "responsables".into(),
             importance: "normale".into(),
             justification_importance: None,
+            affiche_jusqu_au: None,
             version: 1,
             auteur_user_id: Uuid::new_v4(),
             criteres: vec![],

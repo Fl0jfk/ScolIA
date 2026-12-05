@@ -13,7 +13,7 @@ use std::collections::{BTreeSet, HashSet};
 
 use chrono::{DateTime, NaiveDate, Utc};
 use domain_eleve::publication::{
-    empreinte_diffusion, empreinte_version, plan_contenu, plan_creer_publication, valider_criteres, CreerPublication,
+    empreinte_diffusion, empreinte_version, lint_minimisation, plan_contenu, plan_creer_publication, valider_criteres, CreerPublication,
     CritereAudience, PublicVise, PublicationRefus, SensCritere, StatutPublication, TypeCritere,
     MOTIF_MAX,
 };
@@ -61,6 +61,7 @@ pub struct PublicationVue {
     pub public_vise: String,
     pub importance: String,
     pub justification_importance: Option<String>,
+    pub affiche_jusqu_au: Option<NaiveDate>,
     pub version: i32,
     pub auteur_user_id: Uuid,
     pub criteres: Vec<CritereAudience>,
@@ -78,6 +79,28 @@ pub struct ApercuPublication {
     pub nb_destinataires: usize,
     pub nb_eleves_sans_destinataire: usize,
     pub empreinte: String,
+    /// Invitations à relire (minimisation, ANN-135) : jamais bloquantes.
+    pub avertissements: Vec<String>,
+}
+
+/// Pourquoi un élève est (ou n'est pas) dans l'audience (ANN-131) : un critère par ligne, sans motif de dossier.
+#[derive(Debug, Clone, Serialize)]
+pub struct RaisonAudience {
+    pub sens: SensCritere,
+    #[serde(rename = "type")]
+    pub type_: TypeCritere,
+    pub cible_id: Option<Uuid>,
+    pub correspond: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ExplicationAudience {
+    pub eleve_id: Uuid,
+    /// Inclus par au moins un critère et exclu par aucun.
+    pub retenu: bool,
+    pub raisons: Vec<RaisonAudience>,
+    /// Personnes qui seraient informées pour cet élève (responsables joignables, compte).
+    pub nb_destinataires: usize,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -95,6 +118,9 @@ pub struct ModifierPublication {
     /// Remplace les critères quand elle est fournie.
     #[serde(default)]
     pub criteres: Option<Vec<CritereAudience>>,
+    /// Remplace la période d'affichage (absente : elle est effacée).
+    #[serde(default)]
+    pub affiche_jusqu_au: Option<NaiveDate>,
 }
 
 /// Une publication telle que la voit son destinataire.
@@ -131,6 +157,7 @@ struct LignePub {
     public_vise: String,
     importance: String,
     justification_importance: Option<String>,
+    affiche_jusqu_au: Option<NaiveDate>,
     version_courante: i32,
     auteur_user_id: Uuid,
     cree_le: DateTime<Utc>,
@@ -140,7 +167,7 @@ struct LignePub {
 }
 
 const SELECT_PUB: &str = "SELECT p.id, p.nature, p.statut, r.code AS rubrique, v.titre, v.chapeau, v.corps,
-        p.public_vise, p.importance, p.justification_importance, p.version_courante, p.auteur_user_id,
+        p.public_vise, p.importance, p.justification_importance, p.affiche_jusqu_au, p.version_courante, p.auteur_user_id,
         p.cree_le, p.publiee_le,
         (SELECT count(*) FROM ent_pub_destinataire d WHERE d.etablissement_id = p.etablissement_id
             AND d.publication_id = p.id AND d.retire_le IS NULL) AS nb_destinataires,
@@ -181,6 +208,7 @@ fn vue_de(l: LignePub, criteres: Vec<CritereAudience>) -> PublicationVue {
         public_vise: l.public_vise,
         importance: l.importance,
         justification_importance: l.justification_importance,
+        affiche_jusqu_au: l.affiche_jusqu_au,
         version: l.version_courante,
         auteur_user_id: l.auteur_user_id,
         criteres,
@@ -196,8 +224,8 @@ async fn criteres_de(
     etab: Uuid,
     publication: Uuid,
 ) -> Result<Vec<CritereAudience>, EntDbError> {
-    let rows: Vec<(String, String, Option<Uuid>, Option<Uuid>, Option<Uuid>)> = sqlx::query_as(
-        "SELECT sens, type, niveau_id, classe_id, groupe_id FROM ent_pub_audience_critere
+    let rows: Vec<(String, String, Option<Uuid>, Option<Uuid>, Option<Uuid>, Option<Uuid>)> = sqlx::query_as(
+        "SELECT sens, type, niveau_id, classe_id, groupe_id, eleve_id FROM ent_pub_audience_critere
           WHERE etablissement_id = $1 AND publication_id = $2 ORDER BY type, cree_le, id",
     )
     .bind(etab)
@@ -206,11 +234,11 @@ async fn criteres_de(
     .await?;
     Ok(rows
         .into_iter()
-        .filter_map(|(sens, type_, n, c, g)| {
+        .filter_map(|(sens, type_, n, c, g, e)| {
             Some(CritereAudience {
                 sens: SensCritere::parse(&sens)?,
                 type_: TypeCritere::parse(&type_)?,
-                cible_id: n.or(c).or(g),
+                cible_id: n.or(c).or(g).or(e),
             })
         })
         .collect())
@@ -228,15 +256,16 @@ async fn ecrire_criteres(
         .execute(&mut *conn)
         .await?;
     for c in criteres {
-        let (niveau, classe, groupe) = match c.type_ {
-            TypeCritere::Niveau => (c.cible_id, None, None),
-            TypeCritere::Classe => (None, c.cible_id, None),
-            TypeCritere::Groupe => (None, None, c.cible_id),
-            TypeCritere::Etablissement => (None, None, None),
+        let (niveau, classe, groupe, eleve) = match c.type_ {
+            TypeCritere::Niveau => (c.cible_id, None, None, None),
+            TypeCritere::Classe => (None, c.cible_id, None, None),
+            TypeCritere::Groupe => (None, None, c.cible_id, None),
+            TypeCritere::Eleve => (None, None, None, c.cible_id),
+            TypeCritere::Etablissement => (None, None, None, None),
         };
         sqlx::query(
-            "INSERT INTO ent_pub_audience_critere (id, etablissement_id, publication_id, sens, type, niveau_id, classe_id, groupe_id)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8)",
+            "INSERT INTO ent_pub_audience_critere (id, etablissement_id, publication_id, sens, type, niveau_id, classe_id, groupe_id, eleve_id)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)",
         )
         .bind(Uuid::new_v4())
         .bind(etab)
@@ -246,6 +275,7 @@ async fn ecrire_criteres(
         .bind(niveau)
         .bind(classe)
         .bind(groupe)
+        .bind(eleve)
         .execute(&mut *conn)
         .await?;
     }
@@ -276,6 +306,7 @@ async fn verifier_criteres(
             }
             TypeCritere::Classe => "ent_classe",
             TypeCritere::Groupe => "ent_groupe",
+            TypeCritere::Eleve => "ent_eleve",
         };
         let (n,): (i64,) =
             sqlx::query_as(&format!("SELECT count(*) FROM {table} WHERE etablissement_id = $1 AND id = $2"))
@@ -290,6 +321,28 @@ async fn verifier_criteres(
     Ok(())
 }
 
+async fn eleves_du_critere(
+    conn: &mut sqlx::PgConnection,
+    etab: Uuid,
+    c: &CritereAudience,
+    jour: NaiveDate,
+) -> Result<BTreeSet<Uuid>, EntDbError> {
+    if c.type_ == TypeCritere::Eleve {
+        // Un élève choisi n'est visé que tant qu'il est dans l'établissement.
+        let r: Option<(Uuid,)> = sqlx::query_as(
+            "SELECT id FROM ent_eleve WHERE etablissement_id = $1 AND id = $2 AND (date_sortie IS NULL OR date_sortie > $3)",
+        )
+        .bind(etab)
+        .bind(c.cible_id)
+        .bind(jour)
+        .fetch_optional(&mut *conn)
+        .await?;
+        return Ok(r.into_iter().map(|(i,)| i).collect());
+    }
+    let cibles: Vec<Uuid> = c.cible_id.into_iter().collect();
+    crate::campagnes::eleves_de_audience(conn, etab, c.type_.as_str(), &cibles, jour).await
+}
+
 async fn eleves_des_criteres(
     conn: &mut sqlx::PgConnection,
     etab: Uuid,
@@ -299,8 +352,7 @@ async fn eleves_des_criteres(
 ) -> Result<BTreeSet<Uuid>, EntDbError> {
     let mut out = BTreeSet::new();
     for c in criteres.iter().filter(|c| c.sens == sens) {
-        let cibles: Vec<Uuid> = c.cible_id.into_iter().collect();
-        out.extend(crate::campagnes::eleves_de_audience(conn, etab, c.type_.as_str(), &cibles, jour).await?);
+        out.extend(eleves_du_critere(conn, etab, c, jour).await?);
     }
     Ok(out)
 }
@@ -446,6 +498,45 @@ async fn charger(
     })
 }
 
+/// Minimisation (ANN-135) : mots et numéros qui n'ont rien à faire dans une information de masse, et nom d'un élève
+/// de l'audience cité dans le texte.
+async fn avertissements_de(
+    conn: &mut sqlx::PgConnection,
+    etab: Uuid,
+    publication: Uuid,
+    version: i32,
+    eleves: &[Uuid],
+) -> Result<Vec<String>, EntDbError> {
+    let (titre, chapeau, corps): (String, Option<String>, String) = sqlx::query_as(
+        "SELECT titre, chapeau, corps FROM ent_pub_version WHERE etablissement_id = $1 AND publication_id = $2 AND numero = $3",
+    )
+    .bind(etab)
+    .bind(publication)
+    .bind(version)
+    .fetch_one(&mut *conn)
+    .await?;
+    let mut out: Vec<String> =
+        lint_minimisation(&titre, chapeau.as_deref(), &corps).into_iter().map(String::from).collect();
+    if !eleves.is_empty() {
+        let tout = format!("{titre} {} {corps}", chapeau.unwrap_or_default()).to_lowercase();
+        let noms: Vec<(String, String)> = sqlx::query_as(
+            "SELECT lower(prenom), lower(nom) FROM ent_eleve WHERE etablissement_id = $1 AND id = ANY($2)",
+        )
+        .bind(etab)
+        .bind(eleves)
+        .fetch_all(&mut *conn)
+        .await?;
+        if noms.iter().any(|(p, n)| {
+            p.chars().count() >= 3
+                && n.chars().count() >= 3
+                && (tout.contains(&format!("{p} {n}")) || tout.contains(&format!("{n} {p}")))
+        }) {
+            out.push("le nom d'un élève figure dans le texte : une information de masse ne nomme pas un élève".into());
+        }
+    }
+    Ok(out)
+}
+
 impl PgEnt {
     async fn pub_vue(&self, etab: Uuid, id: Uuid) -> Result<PublicationVue, EntDbError> {
         let mut conn = TenantTx::begin(self.pool(), etab).await?;
@@ -510,8 +601,8 @@ impl PgEnt {
         sqlx::query(
             "INSERT INTO ent_pub_publication
                 (id, etablissement_id, nature, rubrique_id, trame_code, auteur_user_id, statut, public_vise, importance,
-                 justification_importance, annee_scolaire_id)
-             VALUES ($1,$2,$3,$4,$5,$6,'brouillon',$7,$8,$9,$10)",
+                 justification_importance, annee_scolaire_id, affiche_jusqu_au)
+             VALUES ($1,$2,$3,$4,$5,$6,'brouillon',$7,$8,$9,$10,$11)",
         )
         .bind(plan.id)
         .bind(etab)
@@ -523,6 +614,7 @@ impl PgEnt {
         .bind(plan.importance.as_str())
         .bind(&plan.justification_importance)
         .bind(annee)
+        .bind(plan.affiche_jusqu_au)
         .execute(&mut *tx)
         .await?;
         sqlx::query(
@@ -555,6 +647,8 @@ impl PgEnt {
     ) -> Result<PublicationVue, EntDbError> {
         let limite = self.limite_publieur(etab, user, role).await?;
         let (titre, chapeau, corps) = plan_contenu(&m.titre, m.chapeau.as_deref(), &m.corps).map_err(refus)?;
+        domain_eleve::publication::valider_affichage(m.affiche_jusqu_au, domain_eleve::horloge::jour_paris())
+            .map_err(refus)?;
         let empreinte = empreinte_version(&titre, chapeau.as_deref(), &corps);
         let mut tx = TenantTx::begin(self.pool(), etab).await?;
         let b = charger(&mut tx, etab, id, true).await?;
@@ -585,11 +679,13 @@ impl PgEnt {
         .execute(&mut *tx)
         .await?;
         sqlx::query(
-            "UPDATE ent_pub_publication SET version_courante = $3, modifie_le = now() WHERE etablissement_id = $1 AND id = $2",
+            "UPDATE ent_pub_publication SET version_courante = $3, affiche_jusqu_au = $4, modifie_le = now()
+              WHERE etablissement_id = $1 AND id = $2",
         )
         .bind(etab)
         .bind(id)
         .bind(numero)
+        .bind(m.affiche_jusqu_au)
         .execute(&mut *tx)
         .await?;
         journal_pub(&mut tx, etab, id, "modifiee", user, None).await?;
@@ -670,6 +766,7 @@ impl PgEnt {
             return Err(EntDbError::SaisieInvalide("aucun destinataire : la publication n'atteindrait personne"));
         }
         let empreinte = empreinte_diffusion(&b.empreinte, &criteres, &a.destinataires);
+        let avertissements = avertissements_de(&mut tx, etab, id, b.version, &a.eleves).await?;
         journal_pub(&mut tx, etab, id, "apercu", user, None).await?;
         tx.commit().await?;
         let nb_users: BTreeSet<Uuid> = a.destinataires.iter().map(|(u, _)| *u).collect();
@@ -679,6 +776,7 @@ impl PgEnt {
             nb_destinataires: nb_users.len(),
             nb_eleves_sans_destinataire: a.eleves_sans_destinataire,
             empreinte,
+            avertissements,
         })
     }
 
@@ -886,6 +984,7 @@ impl PgEnt {
                LEFT JOIN ent_pub_lecture l ON l.etablissement_id = p.etablissement_id AND l.publication_id = p.id
                                           AND l.user_id = d.user_id
               WHERE d.etablissement_id = $1 AND d.user_id = $2 AND d.retire_le IS NULL AND {CONDITION_LIEN}
+                AND (p.affiche_jusqu_au IS NULL OR p.affiche_jusqu_au >= ent_aujourdhui_etab(p.etablissement_id))
               ORDER BY (p.importance = 'importante') DESC, p.publiee_le DESC, p.id
               LIMIT 300"
         ))
@@ -1037,5 +1136,68 @@ impl PgEnt {
         .await?;
         tx.commit().await?;
         Ok(RubriqueVue { id, code, libelle, ordre, actif })
+    }
+}
+
+impl PgEnt {
+    /// Nouveau brouillon à partir d'une publication passée (ANN-132) : texte et critères repris, audience **recalculée** à
+    /// l'aperçu, période d'affichage effacée. Les droits et la portée de l'auteur sont rejugés comme pour une création.
+    pub async fn pub_dupliquer_for_actor(
+        &self,
+        etab: Uuid,
+        user: Uuid,
+        role: &str,
+        id: Uuid,
+    ) -> Result<PublicationVue, EntDbError> {
+        let (v, _) = self.pub_visible(etab, user, role, id).await?;
+        let cmd = CreerPublication {
+            etablissement_id: etab,
+            auteur_user_id: user,
+            nature: v.nature,
+            rubrique_code: v.rubrique,
+            titre: v.titre,
+            chapeau: v.chapeau,
+            corps: v.corps,
+            public_vise: v.public_vise,
+            importance: v.importance,
+            justification_importance: v.justification_importance,
+            affiche_jusqu_au: None,
+            criteres: v.criteres,
+        };
+        self.pub_creer_for_actor(etab, user, role, cmd).await
+    }
+
+    /// « Pourquoi cette personne est (ou n'est pas) dans l'audience » (ANN-131) : critère par critère, sans rien révéler
+    /// du dossier de l'élève. Un auteur limité ne l'interroge que pour ses élèves.
+    pub async fn pub_pourquoi_for_actor(
+        &self,
+        etab: Uuid,
+        user: Uuid,
+        role: &str,
+        id: Uuid,
+        eleve: Uuid,
+    ) -> Result<ExplicationAudience, EntDbError> {
+        let (v, limite) = self.pub_visible(etab, user, role, id).await?;
+        if limite.as_ref().is_some_and(|p| !p.contains(&eleve)) {
+            return Err(introuvable());
+        }
+        let public = PublicVise::parse(&v.public_vise).ok_or(EntDbError::ConflitDossier("public inconnu"))?;
+        let mut tx = TenantTx::begin(self.pool(), etab).await?;
+        let (jour,): (NaiveDate,) =
+            sqlx::query_as("SELECT ent_aujourdhui_etab($1)").bind(etab).fetch_one(&mut *tx).await?;
+        let (mut inclus, mut exclu) = (false, false);
+        let mut raisons = Vec::with_capacity(v.criteres.len());
+        for c in &v.criteres {
+            let correspond = eleves_du_critere(&mut tx, etab, c, jour).await?.contains(&eleve);
+            match c.sens {
+                SensCritere::Inclure => inclus |= correspond,
+                SensCritere::Exclure => exclu |= correspond,
+            }
+            raisons.push(RaisonAudience { sens: c.sens, type_: c.type_, cible_id: c.cible_id, correspond });
+        }
+        let seul = [CritereAudience { sens: SensCritere::Inclure, type_: TypeCritere::Eleve, cible_id: Some(eleve) }];
+        let a = resoudre_audience_pub(&mut tx, etab, &seul, public, &None).await?;
+        let nb: BTreeSet<Uuid> = a.destinataires.iter().map(|(u, _)| *u).collect();
+        Ok(ExplicationAudience { eleve_id: eleve, retenu: inclus && !exclu, raisons, nb_destinataires: nb.len() })
     }
 }

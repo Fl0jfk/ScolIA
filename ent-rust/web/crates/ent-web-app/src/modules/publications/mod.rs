@@ -179,6 +179,14 @@ fn PanneauApercu(
             <ul>
                 {lignes_apercu(&apercu).into_iter().map(|l| view! { <li>{l}</li> }).collect_view()}
             </ul>
+            {(!apercu.avertissements.is_empty()).then(|| view! {
+                <div role="status">
+                    <p><strong>"À relire avant de publier"</strong></p>
+                    <ul>
+                        {apercu.avertissements.iter().map(|m| view! { <li>{m.clone()}</li> }).collect_view()}
+                    </ul>
+                </div>
+            })}
             {obstacle(&apercu).map(|m| view! { <p class="texte-attenue" role="status">{m}</p> })}
             <div class="ra-actions">
                 <Bouton variante=Variante::Secondaire en_cours=ecriture.en_cours on_click=abandonner>

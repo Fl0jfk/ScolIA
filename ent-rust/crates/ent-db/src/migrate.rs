@@ -887,6 +887,7 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // Socle 17, lot AN1a : brique `publications` (2341 ayant servi au retrait de campagne en AN0, les numéros du §27
     // sont décalés d'un cran). Fin de tableau (règle 38), sous 6434 : `MIGRATION_TAG` inchangé.
     m!("2342_publications_an1a_socle"),
+    m!("2343_publications_an1c"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un

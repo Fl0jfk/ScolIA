@@ -21,6 +21,7 @@ fn cmd(public: &str, criteres: Vec<CritereAudience>) -> CreerPublication {
         public_vise: public.into(),
         importance: "normale".into(),
         justification_importance: None,
+        affiche_jusqu_au: None,
         criteres,
     }
 }
@@ -81,6 +82,7 @@ async fn cycle_complet_publication_fil_lecture_retrait() {
                 chapeau: None,
                 corps: "Prévoir une carte.".into(),
                 criteres: None,
+                affiche_jusqu_au: None,
             },
         )
         .await

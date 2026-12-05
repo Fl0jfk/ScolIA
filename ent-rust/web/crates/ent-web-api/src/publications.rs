@@ -2,8 +2,8 @@
 //! l'auteur (`annonces.publier`), l'aperçu chiffré et le contrôle du lien des responsables sont jugés par le serveur.
 
 use ent_types::publications::{
-    ApercuPublicationDto, ConfirmationPublicationBody, NouvellePublicationBody, PublicationDto,
-    PublicationFilDto, RubriquePublicationDto,
+    ApercuPublicationDto, ConfirmationPublicationBody, ExplicationAudienceDto,
+    NouvellePublicationBody, PublicationDto, PublicationFilDto, RubriquePublicationDto,
 };
 use serde_json::json;
 use uuid::Uuid;
@@ -78,6 +78,30 @@ impl ApiClient {
             Methode::Post,
             &format!("/publications/{id}/lue"),
             Some(json!({})),
+        )
+        .await
+    }
+
+    /// `POST /publications/{id}/dupliquer` : nouveau brouillon à partir d'une publication passée.
+    pub async fn dupliquer_publication(&self, id: Uuid) -> Result<PublicationDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/publications/{id}/dupliquer"),
+            Some(json!({})),
+        )
+        .await
+    }
+
+    /// `GET /publications/{id}/pourquoi/{eleve_id}` : pourquoi cet élève est (ou n'est pas) dans l'audience.
+    pub async fn pourquoi_publication(
+        &self,
+        id: Uuid,
+        eleve: Uuid,
+    ) -> Result<ExplicationAudienceDto, ApiError> {
+        self.appel(
+            Methode::Get,
+            &format!("/publications/{id}/pourquoi/{eleve}"),
+            None,
         )
         .await
     }
