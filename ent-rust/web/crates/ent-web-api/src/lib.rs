@@ -56,6 +56,7 @@ mod personnels_depart;
 mod personnels_missions;
 mod personnels_repartition;
 mod personnels_revue;
+mod personnels_types_mission;
 mod portail;
 mod referentiel;
 mod referentiel_admin;
