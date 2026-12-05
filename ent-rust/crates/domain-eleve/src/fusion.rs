@@ -67,6 +67,7 @@ const fn r(table: &'static str, cle: &'static [&'static str], raison: &'static s
 
 /// Registre de toutes les tables qui portent `eleve_id` (ordre alphabétique).
 pub const TABLES_ELEVE: &[TableEleve] = &[
+    r("cmp_positionnement", &["id"], "positionnement de compétence (socle 22 C2) : élève immuable (déclencheur de 2444), historique en ajout seul ; reste sur la fiche où il a été saisi, lisible via la fusion ; la synthèse par élève conservé est une suite du lot C3"),
     d("ent_absence", &["id"]),
     d("ent_absence_declaration", &["id"]),
     d("ent_absence_seance", &["id"]),
@@ -338,7 +339,6 @@ pub const TABLES_ELEVE: &[TableEleve] = &[
     r("eva_rattrapage", &["id"], "convocation de rattrapage ou de remplacement (socle 21 V4) : élève immuable (déclencheur de 475), états en machine à états ; les convocations restent sur la fiche où elles ont été faites (lisibles via la fusion) ; le rapprochement pédagogique vers l'élève conservé est une suite du lot V3"),
     r("eva_rattrapage_autorise", &["id"], "autorisation de rattrapage versionnée, liée aux résultats de la fiche, qui restent sur la fiche où ils ont été saisis (lisibles via la fusion) ; le rapprochement pédagogique vers l'élève conservé est une suite du lot V3"),
     r("eva_rattrapage_historique", &["id"], "historique en ajout seul des convocations de rattrapage : trace, reste sur la fiche d'origine"),
-    r("cmp_positionnement", &["id"], "positionnement de compétence (socle 22 C2) : élève immuable (déclencheur de 2444), historique en ajout seul ; reste sur la fiche où il a été saisi, lisible via la fusion ; la synthèse par élève conservé est une suite du lot C3"),
     r("eva_resultat", &["id"], "résultat d'évaluation du socle 21 : élève immuable (déclencheur de 464), historique en ajout seul ; les résultats restent sur la fiche où ils ont été saisis, mais le moteur de moyennes les rattache à l'élève conservé (`eva_fiches_de_l_eleve`, contre-revue de V5) : la note suit l'élève ; le rapprochement des autres lectures pédagogiques est une suite du lot V3"),
     r("eva_resultat_externe", &["id"], "résultat obtenu hors de l'établissement : déclaré pour cette fiche, les résultats restent sur la fiche où ils ont été saisis (lisibles via la fusion) ; le rapprochement pédagogique vers l'élève conservé est une suite du lot V3"),
     r("eva_resultat_historique", &["id"], "historique en ajout seul des corrections de résultats : trace, reste sur la fiche d'origine"),
