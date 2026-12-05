@@ -758,3 +758,16 @@ pub struct IndicateursDto {
     pub programmation_validee: i64,
     pub programmation_budget_valide_centimes: i64,
 }
+
+/// `GET /voyages-inscriptions-ouvertes` : sorties dont les inscriptions sont ouvertes aux familles.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct InscriptionOuverteDto {
+    pub sortie_id: Uuid,
+    pub titre: String,
+    pub debut: DateTime<Utc>,
+    pub fin: DateTime<Utc>,
+    pub destination_libelle: Option<String>,
+    pub critere: String,
+    pub critere_libelle: Option<String>,
+    pub ferme: bool,
+}

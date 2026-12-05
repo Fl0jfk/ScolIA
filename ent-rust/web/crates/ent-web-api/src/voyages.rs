@@ -13,8 +13,8 @@ use ent_types::voyages::{
     VoyageFamilleDto,
 };
 use ent_types::voyages::{
-    IndicateursDto, ProgrammationDecisionDto, ProgrammationDto, ProgrammationListeDto,
-    ProgrammationSaisieDto,
+    IndicateursDto, InscriptionOuverteDto, ProgrammationDecisionDto, ProgrammationDto,
+    ProgrammationListeDto, ProgrammationSaisieDto,
 };
 use serde_json::json;
 use uuid::Uuid;
@@ -688,6 +688,36 @@ impl ApiClient {
     /// `GET /voyages-indicateurs` : indicateurs de pilotage de l'année.
     pub async fn voyage_indicateurs(&self) -> Result<IndicateursDto, ApiError> {
         self.appel(Methode::Get, "/voyages-indicateurs", None).await
+    }
+}
+
+impl ApiClient {
+    /// `GET /voyages-inscriptions-ouvertes` : sorties ouvertes aux candidatures de la famille.
+    pub async fn voyages_inscriptions_ouvertes(
+        &self,
+    ) -> Result<Vec<InscriptionOuverteDto>, ApiError> {
+        self.appel(Methode::Get, "/voyages-inscriptions-ouvertes", None)
+            .await
+    }
+
+    /// `POST /voyages/{id}/inscription/candidature` : candidater pour un enfant.
+    pub async fn voyage_candidater(&self, id: Uuid, eleve: Uuid) -> Result<(), ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/voyages/{id}/inscription/candidature"),
+            Some(json!({ "eleve_id": eleve })),
+        )
+        .await
+    }
+
+    /// `POST /voyages/{id}/inscription/candidature/{eleve}/retrait`.
+    pub async fn voyage_candidature_retirer(&self, id: Uuid, eleve: Uuid) -> Result<(), ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/voyages/{id}/inscription/candidature/{eleve}/retrait"),
+            Some(json!({})),
+        )
+        .await
     }
 }
 

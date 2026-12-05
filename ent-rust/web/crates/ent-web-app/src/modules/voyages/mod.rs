@@ -8,6 +8,7 @@
 
 mod bilan_sortie;
 mod budget;
+mod candidature;
 mod edition;
 mod inscription;
 mod jour_j;
@@ -219,6 +220,7 @@ fn CarteSortie(s: SortieResumeDto) -> impl IntoView {
 fn VueFamille() -> impl IntoView {
     let l = LocalResource::new(|| async { session::client().voyages_famille().await });
     view! {
+        <candidature::InscriptionsOuvertes/>
         {move || match l.get() {
             None => view! { <Squelette lignes=3 libelle="Chargement des sorties…"/> }.into_any(),
             Some(Err(ApiError::Interdit(_))) => view! { <AccesRefuse message="Cet écran est réservé aux familles et au personnel."/> }.into_any(),
