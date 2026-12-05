@@ -159,7 +159,7 @@ impl PgEnt {
             }
             None => {
                 let v: i16 = sqlx::query_scalar(
-                    "SELECT COALESCE(max(version), 0)::smallint + 1 FROM ent_repas_menu_version
+                    "SELECT (COALESCE(max(version), 0) + 1)::smallint FROM ent_repas_menu_version
                       WHERE etablissement_id = $1 AND menu_id = $2",
                 )
                 .bind(etablissement_id)
