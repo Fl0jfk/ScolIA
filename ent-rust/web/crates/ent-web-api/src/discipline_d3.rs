@@ -1,0 +1,94 @@
+//! Discipline (socle 13, lot D3) : procédure disciplinaire. Routes `/discipline/procedures*` d'
+//! `ent-api/src/discipline_d3.rs` ; types d'`ent-types::discipline_d3`. Les droits (`discipline.procedures.engager`,
+//! `discipline.procedures.lire`), les délais, les obligations d'engagement et de saisine et les transitions d'état sont
+//! décidés par le serveur.
+
+use ent_types::discipline_d3::*;
+use serde_json::json;
+use uuid::Uuid;
+
+use crate::{ApiClient, ApiError, Methode};
+
+fn corps<T: serde::Serialize>(valeur: &T) -> Result<Option<serde_json::Value>, ApiError> {
+    serde_json::to_value(valeur)
+        .map(Some)
+        .map_err(|e| ApiError::Decodage(e.to_string()))
+}
+
+impl ApiClient {
+    /// `GET /discipline/procedures` : les procédures en cours.
+    pub async fn discipline_procedures_en_cours(
+        &self,
+    ) -> Result<Vec<ProcedureEnCoursDto>, ApiError> {
+        self.appel(Methode::Get, "/discipline/procedures", None)
+            .await
+    }
+
+    /// `GET /discipline/procedures/engagements-dus`.
+    pub async fn discipline_engagements_dus(&self) -> Result<Vec<EngagementDuDto>, ApiError> {
+        self.appel(Methode::Get, "/discipline/procedures/engagements-dus", None)
+            .await
+    }
+
+    /// `GET /discipline/procedures/demandes`.
+    pub async fn discipline_demandes_procedure(
+        &self,
+    ) -> Result<Vec<DemandeProcedureDto>, ApiError> {
+        self.appel(Methode::Get, "/discipline/procedures/demandes", None)
+            .await
+    }
+
+    /// `POST /discipline/procedures/demandes`.
+    pub async fn discipline_demander_procedure(
+        &self,
+        b: &DemanderProcedureBody,
+    ) -> Result<DemandeProcedureDto, ApiError> {
+        self.appel(Methode::Post, "/discipline/procedures/demandes", corps(b)?)
+            .await
+    }
+
+    /// `POST /discipline/procedures/demandes/{id}/renoncer`.
+    pub async fn discipline_renoncer_procedure(
+        &self,
+        id: Uuid,
+        motif: &str,
+    ) -> Result<DemandeProcedureDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/discipline/procedures/demandes/{id}/renoncer"),
+            Some(json!({ "motif": motif })),
+        )
+        .await
+    }
+
+    /// `POST /discipline/procedures` : engager la procédure.
+    pub async fn discipline_engager_procedure(
+        &self,
+        b: &EngagerProcedureBody,
+    ) -> Result<ProcedureEngageeDto, ApiError> {
+        self.appel(Methode::Post, "/discipline/procedures", corps(b)?)
+            .await
+    }
+
+    /// `GET /discipline/procedures/{id}` : le dossier.
+    pub async fn discipline_procedure(&self, id: Uuid) -> Result<ProcedureDto, ApiError> {
+        self.appel(Methode::Get, &format!("/discipline/procedures/{id}"), None)
+            .await
+    }
+
+    /// `POST /discipline/procedures/{id}/terminer` : classer, abandonner, suspendre ou reprendre.
+    pub async fn discipline_terminer_procedure(
+        &self,
+        id: Uuid,
+        b: &TerminerBody,
+    ) -> Result<(), ApiError> {
+        let _: serde_json::Value = self
+            .appel(
+                Methode::Post,
+                &format!("/discipline/procedures/{id}/terminer"),
+                corps(b)?,
+            )
+            .await?;
+        Ok(())
+    }
+}
