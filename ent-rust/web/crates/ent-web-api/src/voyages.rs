@@ -2,12 +2,12 @@
 //! les états et les préconditions sont vérifiés par le serveur ; ce client n'en suppose aucun.
 
 use ent_types::voyages::{
-    AppelDepartSaisieDto, AppelEtapeResultatDto, AppelEtapeSaisieDto, AppelEtapeVueDto, BudgetDto,
-    CandidatsClasseDto, CirculaireDto, DocumentDto, EncadrantDto, EtapeDto, EtapeSaisieDto,
-    JournalDto, LigneBudgetSaisieDto, ParamsBudgetDto, ParamsCommandeDto, ParticipantDto,
-    RappelDto, RemiseSaisieDto, ResultatAjoutDto, ResultatDepartDto, ResultatRetourDto,
-    SortieDetailDto, SortieDto, SortieModifDto, SortieResumeDto, SortieSaisieDto,
-    TableauDirectionDto, VoyageFamilleDto,
+    AlerteRemiseDto, AppelDepartSaisieDto, AppelEtapeResultatDto, AppelEtapeSaisieDto,
+    AppelEtapeVueDto, BudgetDto, CandidatsClasseDto, CirculaireDto, DocumentDto, EncadrantDto,
+    EtapeDto, EtapeSaisieDto, JournalDto, LigneBudgetSaisieDto, ParamsBudgetDto, ParamsCommandeDto,
+    ParticipantDto, RappelDto, RemiseSaisieDto, ResultatAjoutDto, ResultatDepartDto,
+    ResultatRetourDto, SortieDetailDto, SortieDto, SortieModifDto, SortieResumeDto,
+    SortieSaisieDto, TableauDirectionDto, TerrainSaisieDto, TerrainVueDto, VoyageFamilleDto,
 };
 use serde_json::json;
 use uuid::Uuid;
@@ -451,6 +451,35 @@ impl ApiClient {
     /// `GET /voyages/{id}/appels-etape`.
     pub async fn voyage_appels_etape(&self, id: Uuid) -> Result<Vec<AppelEtapeVueDto>, ApiError> {
         self.appel(Methode::Get, &format!("/voyages/{id}/appels-etape"), None)
+            .await
+    }
+}
+
+impl ApiClient {
+    /// `GET /voyages/{id}/terrain` : points de situation, retards et incidents, du plus ancien au plus récent.
+    pub async fn voyage_terrain(&self, id: Uuid) -> Result<Vec<TerrainVueDto>, ApiError> {
+        self.appel(Methode::Get, &format!("/voyages/{id}/terrain"), None)
+            .await
+    }
+
+    /// `POST /voyages/{id}/terrain` : déclare un événement de terrain (rien n'est envoyé aux familles).
+    pub async fn voyage_terrain_declarer(
+        &self,
+        id: Uuid,
+        saisie: &TerrainSaisieDto,
+    ) -> Result<TerrainVueDto, ApiError> {
+        let corps = serde_json::to_value(saisie).map_err(|e| ApiError::Decodage(e.to_string()))?;
+        self.appel(
+            Methode::Post,
+            &format!("/voyages/{id}/terrain"),
+            Some(corps),
+        )
+        .await
+    }
+
+    /// `GET /voyages/{id}/alerte-remise` : alerte « non remis » (nombres seulement).
+    pub async fn voyage_alerte_remise(&self, id: Uuid) -> Result<AlerteRemiseDto, ApiError> {
+        self.appel(Methode::Get, &format!("/voyages/{id}/alerte-remise"), None)
             .await
     }
 }

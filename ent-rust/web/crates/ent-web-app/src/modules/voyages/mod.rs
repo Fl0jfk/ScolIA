@@ -14,8 +14,10 @@ mod modele_edition;
 mod modele_jour_j;
 mod modele_programme;
 mod modele_serie;
+mod modele_terrain;
 mod programme;
 mod serie;
+mod terrain;
 
 pub use serie::PageNouvelleSerie;
 
@@ -454,6 +456,7 @@ fn Fiche(d: SortieDetailDto, recharger: Callback<()>) -> impl IntoView {
         <Encadrants d=d.clone() ecriture=ecriture/>
         <Participants d=d.clone() ecriture=ecriture/>
         <jour_j::JourJ d=d.clone() ecriture=ecriture/>
+        <terrain::Terrain d=d.clone() ecriture=ecriture/>
         <budget::Budget id=id etat=s.etat.clone() version=s.version recharger=recharger/>
         <Circulaire d=d.clone()/>
         <Journal id=id/>

@@ -556,3 +556,39 @@ pub struct AppelEtapeVueDto {
     pub absents_ids: Vec<Uuid>,
     pub differe: bool,
 }
+
+// ───────────────────────── Lot V5a : pendant la sortie (terrain) ─────────────────────────
+
+/// `POST /voyages/{id}/terrain` : `type` = `point_situation`, `retard_retour`, `incident_transport` ou `incident_grave`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TerrainSaisieDto {
+    #[serde(rename = "type")]
+    pub type_: String,
+    pub texte: String,
+    /// Obligatoire (et seulement) pour `retard_retour`.
+    #[serde(default)]
+    pub nouvelle_heure_retour: Option<DateTime<Utc>>,
+    /// Proposer un avis aux familles à la direction (jamais pour un incident grave) ; rien n'est envoyé.
+    #[serde(default)]
+    pub proposer_avis: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TerrainVueDto {
+    pub id: Uuid,
+    #[serde(rename = "type")]
+    pub type_: String,
+    pub texte: String,
+    pub nouvelle_heure_retour: Option<DateTime<Utc>>,
+    pub avis_propose: bool,
+    pub fait_le: DateTime<Utc>,
+}
+
+/// `GET /voyages/{id}/alerte-remise` : des nombres seulement, jamais un nom.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AlerteRemiseDto {
+    pub en_alerte: bool,
+    pub retour_prevu: DateTime<Utc>,
+    pub alerte_a_partir_de: DateTime<Utc>,
+    pub restants: i64,
+}
