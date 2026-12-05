@@ -154,9 +154,7 @@ pub(crate) async fn role_dans_espace(
         return Ok(proprio.map(|_| RoleEspace::Animateur));
     }
     let roles: Vec<String> = sqlx::query_scalar(
-        "SELECT role FROM ent_espace_membre_effectif
-          WHERE etablissement_id = $1 AND espace_id = $2 AND personne_id = $3
-            AND debut <= $4 AND (fin IS NULL OR fin >= $4)",
+        "SELECT role FROM ent_espace_membres_a($1, $2, $4) WHERE personne_id = $3",
     )
     .bind(etab)
     .bind(espace.id)
@@ -190,9 +188,10 @@ pub(crate) fn exiger_role(role: RoleEspace, min: RoleEspace) -> Result<(), EntDb
     }
 }
 
-/// Un espace archivé est en lecture seule (lot ET2) ; en ET1 tous les espaces sont ouverts.
+/// Un espace archivé est en lecture seule (lot ET2). Un espace **proposé** (pas encore ouvert aux élèves) se prépare : les
+/// animateurs y déposent déjà leurs documents.
 pub(crate) fn exiger_ouvert(e: &EspaceLigne) -> Result<(), EntDbError> {
-    if e.etat == "ouvert" {
+    if e.etat == "ouvert" || e.etat == "propose" {
         Ok(())
     } else {
         Err(conflit("Cet espace est en lecture seule."))
@@ -366,7 +365,7 @@ pub(crate) async fn inviter(
     .await
 }
 
-fn description_propre(d: Option<String>) -> Result<Option<String>, EntDbError> {
+pub(crate) fn description_propre(d: Option<String>) -> Result<Option<String>, EntDbError> {
     match d.map(|s| s.trim().to_string()).filter(|s| !s.is_empty()) {
         None => Ok(None),
         Some(s) if s.chars().count() > 500 => Err(invalide("La description est trop longue.")),
@@ -385,7 +384,7 @@ fn choix_catalogue(v: Option<&str>, catalogue: &[&str], defaut: &'static str, ms
     }
 }
 
-async fn quota_du_profil(conn: &mut PgConnection, etab: Uuid, type_espace: &str) -> Result<i64, EntDbError> {
+pub(crate) async fn quota_du_profil(conn: &mut PgConnection, etab: Uuid, type_espace: &str) -> Result<i64, EntDbError> {
     let reglage: Option<i64> = sqlx::query_scalar(
         "SELECT octets FROM ent_espace_quota_profil WHERE etablissement_id = $1 AND profil = $2",
     )
@@ -473,9 +472,20 @@ impl PgEnt {
                           WHERE a.etablissement_id = e.etablissement_id AND a.espace_id = e.id
                             AND a.type = 'personne' AND a.personne_id = $2))
                   OR (e.type <> 'personnel' AND EXISTS (
-                         SELECT 1 FROM ent_espace_membre_effectif m
-                          WHERE m.etablissement_id = e.etablissement_id AND m.espace_id = e.id AND m.personne_id = $2
-                            AND m.debut <= $3 AND (m.fin IS NULL OR m.fin >= $3))))
+                         SELECT 1 FROM ent_espace_membres_a(e.etablissement_id, e.id, $3) m
+                          WHERE m.personne_id = $2)
+                      AND (e.type NOT IN ('cours') OR EXISTS (
+                         SELECT 1 FROM ent_espace_ancrage a
+                           JOIN ent_service_enseignement s ON s.etablissement_id = a.etablissement_id AND s.cours_id = a.cours_id
+                          WHERE a.etablissement_id = e.etablissement_id AND a.espace_id = e.id
+                            AND (EXISTS (SELECT 1 FROM ent_personne pp WHERE pp.etablissement_id = a.etablissement_id
+                                           AND pp.id = $2 AND pp.user_id = s.prof_user_id)
+                              OR EXISTS (SELECT 1 FROM ent_service_intervenant i
+                                           JOIN ent_agent ag ON ag.etablissement_id = i.etablissement_id AND ag.id = i.agent_id
+                                          WHERE i.etablissement_id = a.etablissement_id AND i.service_id = s.id
+                                            AND ag.personne_id = $2))
+                         UNION ALL SELECT 1 FROM ent_espace_membre_ajoute x
+                          WHERE x.etablissement_id = e.etablissement_id AND x.espace_id = e.id AND x.personne_id = $2))))
               ORDER BY (e.type = 'personnel') DESC, e.derniere_activite_le DESC, e.libelle"
         ))
         .bind(etab)
@@ -692,10 +702,9 @@ impl PgEnt {
             Vec::new()
         } else {
             let l = sqlx::query(
-                "SELECT m.personne_id, btrim(COALESCE(p.prenom || ' ', '') || p.nom), m.role, m.debut
-                   FROM ent_espace_membre_effectif m
-                   JOIN ent_personne p ON p.etablissement_id = m.etablissement_id AND p.id = m.personne_id
-                  WHERE m.etablissement_id = $1 AND m.espace_id = $2 AND m.debut <= $3 AND (m.fin IS NULL OR m.fin >= $3)
+                "SELECT m.personne_id, btrim(COALESCE(p.prenom || ' ', '') || p.nom), m.role, $3::date
+                   FROM ent_espace_membres_a($1, $2, $3) m
+                   JOIN ent_personne p ON p.etablissement_id = $1 AND p.id = m.personne_id
                   ORDER BY (m.role = 'animateur') DESC, lower(p.nom), lower(COALESCE(p.prenom, ''))",
             )
             .bind(etab)
@@ -1034,7 +1043,7 @@ impl PgEnt {
 
 // ───────────────────────── Membres (interne) ─────────────────────────
 
-async fn ajouter_membre_interne(
+pub(crate) async fn ajouter_membre_interne(
     conn: &mut PgConnection,
     etab: Uuid,
     espace: Uuid,
@@ -1096,7 +1105,7 @@ async fn ajouter_membre_interne(
 }
 
 /// Change le rôle d'un membre ajouté (retire la ligne active, en pose une nouvelle) ; ne touche pas aux avis.
-async fn changer_role_interne(
+pub(crate) async fn changer_role_interne(
     conn: &mut PgConnection,
     etab: Uuid,
     espace: Uuid,
@@ -1150,7 +1159,7 @@ async fn changer_role_interne(
     Ok(())
 }
 
-async fn retirer_membre_interne(
+pub(crate) async fn retirer_membre_interne(
     conn: &mut PgConnection,
     etab: Uuid,
     espace: &EspaceLigne,

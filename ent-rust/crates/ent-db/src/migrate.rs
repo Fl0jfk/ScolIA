@@ -890,6 +890,9 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // règle 38. Leurs fonctions portent leur `search_path`. Numéros sous 6434 : `MIGRATION_TAG` inchangé.
     m!("2803_resto_r1_services_formules"),
     m!("2804_resto_r1_non_repas"),
+    // Socle 32, lot ET2 (2644) : espaces de cours, membres effectifs à la date. **Fin de tableau**, règle 38 ; lit `ent_cours`
+    // (341) et `ent_service_intervenant` (355) ; fonction à `search_path` fixé ; sous 6434 : `MIGRATION_TAG` inchangé.
+    m!("2644_esp_et2_cours"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un

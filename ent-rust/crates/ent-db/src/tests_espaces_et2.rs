@@ -1,0 +1,413 @@
+//! Socle 32, lot ET2 — espaces de cours : proposition, ouverture, membres calculés à la date, exclusions, ajouts, archivage,
+//! reconduction (`32_BUREAUTIQUE.md` §8, §17.1 ; ETR-100 à ETR-102, ETR-108, ETR-109, ETR-140 à ETR-147 ; R-ET1, R-ET11, R-ET12,
+//! R-ET16 ; CET-01 à CET-05). Sans `ENT_DATABASE_URL` : ignorés en local et **en échec en CI**. Instants dérivés des dates de
+//! l'année du labo : aucun test ne dépend de l'heure réelle.
+
+use super::*;
+use crate::espaces::*;
+use crate::espaces_cours::VisibiliteArrivant;
+use crate::referentiel_repo::CreerService;
+use crate::tests_espaces_et0::*;
+use crate::tests_formulaires_fo0::classe_4b;
+use chrono::{Duration, NaiveDate, TimeZone};
+use ent_auth::Role;
+use uuid::Uuid;
+
+type Dom = domain_eleve::DomainError;
+
+fn introuvable<T: std::fmt::Debug>(r: Result<T, EntDbError>) -> bool {
+    matches!(r, Err(EntDbError::Domain(Dom::NotFound)))
+}
+
+fn conflit<T: std::fmt::Debug>(r: Result<T, EntDbError>) -> bool {
+    matches!(r, Err(EntDbError::Refus(crate::service::RefusMetier::Conflit, _)))
+}
+
+fn invalide<T: std::fmt::Debug>(r: Result<T, EntDbError>) -> bool {
+    matches!(r, Err(EntDbError::Refus(crate::service::RefusMetier::Invalide, _)))
+}
+
+struct Monde {
+    ent: PgEnt,
+    etab: Uuid,
+    annee: Uuid,
+    classe: Uuid,
+    /// Un instant en cours d'année (60 jours après la rentrée), à midi UTC.
+    maintenant: chrono::DateTime<chrono::Utc>,
+    prof: crate::seed::LaboPersona,
+    autre: crate::seed::LaboPersona,
+    cpe: crate::seed::LaboPersona,
+    direction: crate::seed::LaboPersona,
+    p_prof: Uuid,
+    p_autre: Uuid,
+    p_cpe: Uuid,
+}
+
+async fn monde() -> Option<Monde> {
+    let (ent, cast) = labo_espaces().await?;
+    let etab = cast.etablissement_id;
+    let classe = classe_4b(&ent, etab).await;
+    let (annee, debut): (Uuid, NaiveDate) = sqlx::query_as(
+        "SELECT y.id, y.date_debut FROM ent_classe c JOIN ent_annee_scolaire y ON y.id = c.annee_id AND y.etablissement_id = c.etablissement_id
+          WHERE c.etablissement_id = $1 AND c.id = $2",
+    )
+    .bind(etab)
+    .bind(classe)
+    .fetch_one(ent.pool_verif())
+    .await
+    .unwrap();
+    let j = debut + Duration::days(60);
+    let maintenant = chrono::Utc.with_ymd_and_hms(chrono::Datelike::year(&j), chrono::Datelike::month(&j), chrono::Datelike::day(&j), 11, 0, 0).unwrap();
+    // Le semis date les engagements des agents d'« aujourd'hui » : on les antidate pour que les agents soient actifs à la date de test.
+    sqlx::query("UPDATE ent_agent_engagement SET du = DATE '2020-01-01' WHERE etablissement_id = $1 AND du > DATE '2020-01-01'")
+        .bind(etab)
+        .execute(ent.pool_verif())
+        .await
+        .unwrap();
+    let (prof, autre, cpe, direction) = (cast.profs[0].clone(), cast.profs[1].clone(), cast.cpe.clone(), cast.direction.clone());
+    let p_prof = collegue(&ent, etab, prof.user_id).await;
+    let p_autre = collegue(&ent, etab, autre.user_id).await;
+    let p_cpe = collegue(&ent, etab, cpe.user_id).await;
+    collegue(&ent, etab, direction.user_id).await;
+    Some(Monde { ent, etab, annee, classe, maintenant, prof, autre, cpe, direction, p_prof, p_autre, p_cpe })
+}
+
+/// Un cours neuf (matière unique) de la classe 4B, enseigné par `prof` ; retourne l'identifiant du cours.
+async fn cours_de(m: &Monde, prof: Uuid) -> Uuid {
+    let code = format!("m{}", &Uuid::new_v4().simple().to_string()[..8]);
+    let matiere = Uuid::new_v4();
+    sqlx::query("INSERT INTO ent_matiere (id, etablissement_id, code, libelle) VALUES ($1, $2, $3, $3)")
+        .bind(matiere)
+        .bind(m.etab)
+        .bind(&code)
+        .execute(m.ent.pool_verif())
+        .await
+        .unwrap();
+    let s = m
+        .ent
+        .referentiel_creer_service(
+            Role::Direction.as_str(),
+            m.etab,
+            CreerService { prof_user_id: prof, matiere_id: Some(matiere), classe_id: Some(m.classe), groupe_id: None, professeur_principal: false },
+        )
+        .await
+        .unwrap();
+    sqlx::query_scalar("SELECT cours_id FROM ent_service_enseignement WHERE id = $1").bind(s.id).fetch_one(m.ent.pool_verif()).await.unwrap()
+}
+
+/// L'espace proposé du cours (créé par la tâche de proposition).
+async fn espace_du_cours(m: &Monde, cours: Uuid) -> Uuid {
+    m.ent.espaces_proposer_cours(m.etab, m.annee, m.maintenant).await.unwrap();
+    sqlx::query_scalar("SELECT espace_id FROM ent_espace_ancrage WHERE etablissement_id = $1 AND cours_id = $2")
+        .bind(m.etab)
+        .bind(cours)
+        .fetch_one(m.ent.pool_verif())
+        .await
+        .unwrap()
+}
+
+/// Les élèves de 4B ont une fiche « personne » (en production : créée à l'activation du compte, lot ET2b).
+async fn fiches_eleves(m: &Monde) -> Vec<(Uuid, Uuid)> {
+    let eleves: Vec<Uuid> = sqlx::query_scalar(
+        "SELECT eleve_id FROM ent_affectation WHERE etablissement_id = $1 AND classe_id = $2 AND date_fin IS NULL ORDER BY eleve_id",
+    )
+    .bind(m.etab)
+    .bind(m.classe)
+    .fetch_all(m.ent.pool_verif())
+    .await
+    .unwrap();
+    let mut out = Vec::new();
+    for e in eleves {
+        let p: Uuid = match sqlx::query_scalar("SELECT id FROM ent_personne WHERE etablissement_id = $1 AND eleve_id = $2")
+            .bind(m.etab)
+            .bind(e)
+            .fetch_optional(m.ent.pool_verif())
+            .await
+            .unwrap()
+        {
+            Some(p) => p,
+            None => {
+                let id = Uuid::new_v4();
+                sqlx::query("INSERT INTO ent_personne (id, etablissement_id, nom, prenom, eleve_id, source) VALUES ($1, $2, $3, 'Élève', $4, 'saisie')")
+                    .bind(id)
+                    .bind(m.etab)
+                    .bind(format!("Eleve{}", &Uuid::new_v4().simple().to_string()[..6]))
+                    .bind(e)
+                    .execute(m.ent.pool_verif())
+                    .await
+                    .unwrap();
+                id
+            }
+        };
+        out.push((e, p));
+    }
+    assert!(!out.is_empty(), "le labo doit avoir des élèves en 4B");
+    out
+}
+
+/// ETR-100 (CET-02) : un espace proposé par cours, idempotent, aux professeurs ; un cours sans professeur n'en reçoit pas ;
+/// les élèves ne sont membres de rien tant que l'espace n'est pas ouvert.
+#[tokio::test]
+async fn et2_proposition_idempotente_et_professeurs_animateurs() {
+    let Some(m) = monde().await else { return };
+    let cours = cours_de(&m, m.prof.user_id).await;
+    let b1 = m.ent.espaces_proposer_cours(m.etab, m.annee, m.maintenant).await.unwrap();
+    assert!(b1.proposes >= 1);
+    let b2 = m.ent.espaces_proposer_cours(m.etab, m.annee, m.maintenant).await.unwrap();
+    assert_eq!(b2.proposes, 0, "idempotent : un cours, un espace");
+    let n: i64 = sqlx::query_scalar("SELECT count(*) FROM ent_espace_ancrage WHERE etablissement_id = $1 AND cours_id = $2")
+        .bind(m.etab)
+        .bind(cours)
+        .fetch_one(m.ent.pool_verif())
+        .await
+        .unwrap();
+    assert_eq!(n, 1);
+    let espace = espace_du_cours(&m, cours).await;
+    let etat: String = sqlx::query_scalar("SELECT etat FROM ent_espace WHERE id = $1").bind(espace).fetch_one(m.ent.pool_verif()).await.unwrap();
+    assert_eq!(etat, "propose");
+    // Le professeur le voit, animateur ; un autre personnel non.
+    let r = m.prof.role.as_str();
+    let mes = m.ent.espaces_lister(m.etab, m.prof.user_id, r, m.maintenant).await.unwrap();
+    let e = mes.iter().find(|e| e.id == espace).expect("espace proposé visible du professeur");
+    assert_eq!((e.type_espace.as_str(), e.role), ("cours", RoleEspace::Animateur));
+    assert!(introuvable(m.ent.espaces_detail(m.etab, m.autre.user_id, m.autre.role.as_str(), espace, m.maintenant).await));
+    // Aucun élève n'est membre avant l'ouverture.
+    let membres = m.ent.espaces_cours_membres(m.etab, m.prof.user_id, r, espace, m.maintenant).await.unwrap();
+    assert!(membres.iter().all(|x| !x.est_eleve));
+    assert!(membres.iter().any(|x| x.personne_id == m.p_prof && x.origine.as_deref() == Some("calculee")));
+}
+
+/// ETR-101, ETR-140, CET-01 : à l'ouverture les élèves du public entrent ; le public suit la structure (un élève qui change de
+/// classe sort à la date) ; seul l'animateur voit l'origine ; un non-membre reçoit « introuvable ».
+#[tokio::test]
+async fn et2_ouverture_membres_calcules_suivent_la_structure() {
+    let Some(m) = monde().await else { return };
+    let cours = cours_de(&m, m.prof.user_id).await;
+    let espace = espace_du_cours(&m, cours).await;
+    let eleves = fiches_eleves(&m).await;
+    let r = m.prof.role.as_str();
+    // Seul un animateur ouvre.
+    assert!(introuvable(m.ent.espaces_cours_ouvrir(m.etab, m.autre.user_id, m.autre.role.as_str(), espace, None, m.maintenant).await));
+    // Une date après la fin d'année est refusée.
+    let trop_tard = m.maintenant.date_naive() + Duration::days(900);
+    assert!(invalide(m.ent.espaces_cours_ouvrir(m.etab, m.prof.user_id, r, espace, Some(trop_tard), m.maintenant).await));
+    // Ouverture à une date future : les élèves n'entrent pas encore.
+    let demain = m.maintenant.date_naive() + Duration::days(1);
+    m.ent.espaces_cours_ouvrir(m.etab, m.prof.user_id, r, espace, Some(demain), m.maintenant).await.unwrap();
+    let avant = m.ent.espaces_cours_membres(m.etab, m.prof.user_id, r, espace, m.maintenant).await.unwrap();
+    assert!(avant.iter().all(|x| !x.est_eleve), "pas d'élève avant la date d'ouverture");
+    // Le lendemain : tous les élèves du public sont là, contributeurs, jamais animateurs.
+    let apres = m.ent.espaces_cours_membres(m.etab, m.prof.user_id, r, espace, m.maintenant + Duration::days(1)).await.unwrap();
+    let nb_eleves = apres.iter().filter(|x| x.est_eleve).count();
+    assert_eq!(nb_eleves, eleves.len());
+    assert!(apres.iter().filter(|x| x.est_eleve).all(|x| x.role == RoleEspace::Contributeur));
+    // Un élève qui quitte la classe (affectation close la veille) sort de l'espace (CET-01), sans recopie.
+    let (sorti, p_sorti) = eleves[0];
+    sqlx::query("UPDATE ent_affectation SET date_fin = $3 WHERE etablissement_id = $1 AND eleve_id = $2 AND date_fin IS NULL")
+        .bind(m.etab)
+        .bind(sorti)
+        .bind(m.maintenant.date_naive())
+        .execute(m.ent.pool_verif())
+        .await
+        .unwrap();
+    let j2 = m.maintenant + Duration::days(2);
+    let l = m.ent.espaces_cours_membres(m.etab, m.prof.user_id, r, espace, j2).await.unwrap();
+    assert!(!l.iter().any(|x| x.personne_id == p_sorti), "l'élève qui a quitté la classe n'est plus membre");
+    // L'animateur voit l'origine, un co-membre ajouté en lecteur ne la voit pas.
+    assert!(l.iter().all(|x| x.origine.is_some()));
+    m.ent
+        .espaces_cours_membre_ajouter(m.etab, m.prof.user_id, r, espace, NouveauMembre { personne_id: m.p_cpe, role: RoleEspace::Lecteur }, j2)
+        .await
+        .unwrap();
+    let vu_par_lecteur = m.ent.espaces_cours_membres(m.etab, m.cpe.user_id, m.cpe.role.as_str(), espace, j2).await.unwrap();
+    assert!(vu_par_lecteur.iter().all(|x| x.origine.is_none()), "l'origine est réservée aux animateurs");
+    let _ = m.p_autre;
+}
+
+/// ETR-141 à ETR-143, ETR-145, R-ET12, R-ET16, CET-05 : ajouts nominatifs, exclusion d'un membre calculé, élève jamais animateur,
+/// un élève hors de portée du professeur refusé, jamais d'espace sans animateur.
+#[tokio::test]
+async fn et2_ajouts_exclusions_roles_et_toujours_un_animateur() {
+    let Some(m) = monde().await else { return };
+    let cours = cours_de(&m, m.prof.user_id).await;
+    let espace = espace_du_cours(&m, cours).await;
+    let eleves = fiches_eleves(&m).await;
+    let r = m.prof.role.as_str();
+    let t = m.maintenant;
+    m.ent.espaces_cours_ouvrir(m.etab, m.prof.user_id, r, espace, Some(t.date_naive()), t).await.unwrap();
+    // Co-animateur (ETR-145) : un collègue actif ; un élève est refusé comme animateur (ETR-143).
+    m.ent.espaces_cours_membre_ajouter(m.etab, m.prof.user_id, r, espace, NouveauMembre { personne_id: m.p_autre, role: RoleEspace::Animateur }, t).await.unwrap();
+    let (_, p_eleve) = eleves[0];
+    assert!(invalide(m.ent.espaces_cours_membre_ajouter(m.etab, m.prof.user_id, r, espace, NouveauMembre { personne_id: p_eleve, role: RoleEspace::Animateur }, t).await));
+    // Un élève qui n'est pas en cours chez ce professeur : refus (R-ET12) ; un identifiant inconnu : même message.
+    let hors: Uuid = {
+        let id = Uuid::new_v4();
+        let e: Uuid = sqlx::query_scalar("SELECT id FROM ent_eleve WHERE etablissement_id = $1 AND id NOT IN (SELECT eleve_id FROM ent_affectation WHERE classe_id = $2 AND date_fin IS NULL) LIMIT 1")
+            .bind(m.etab)
+            .bind(m.classe)
+            .fetch_one(m.ent.pool_verif())
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO ent_personne (id, etablissement_id, nom, eleve_id, source) VALUES ($1, $2, 'Hors', $3, 'saisie') ON CONFLICT DO NOTHING")
+            .bind(id)
+            .bind(m.etab)
+            .bind(e)
+            .execute(m.ent.pool_verif())
+            .await
+            .unwrap();
+        sqlx::query_scalar("SELECT id FROM ent_personne WHERE etablissement_id = $1 AND eleve_id = $2").bind(m.etab).bind(e).fetch_one(m.ent.pool_verif()).await.unwrap()
+    };
+    assert!(invalide(m.ent.espaces_cours_membre_ajouter(m.etab, m.prof.user_id, r, espace, NouveauMembre { personne_id: hors, role: RoleEspace::Lecteur }, t).await));
+    assert!(invalide(m.ent.espaces_cours_membre_ajouter(m.etab, m.prof.user_id, r, espace, NouveauMembre { personne_id: Uuid::new_v4(), role: RoleEspace::Lecteur }, t).await));
+    // Exclusion d'un élève calculé (ETR-142), motif codé obligatoire ; il n'est plus membre ; la ligne reste (historique).
+    assert!(invalide(m.ent.espaces_cours_membre_retirer(m.etab, m.prof.user_id, r, espace, p_eleve, "Motif libre !", t).await));
+    m.ent.espaces_cours_membre_retirer(m.etab, m.prof.user_id, r, espace, p_eleve, "decision_equipe", t).await.unwrap();
+    let l = m.ent.espaces_cours_membres(m.etab, m.prof.user_id, r, espace, t).await.unwrap();
+    assert!(!l.iter().any(|x| x.personne_id == p_eleve));
+    let n_exclus: i64 = sqlx::query_scalar("SELECT count(*) FROM ent_espace_membre_exclu WHERE espace_id = $1 AND personne_id = $2")
+        .bind(espace)
+        .bind(p_eleve)
+        .fetch_one(m.ent.pool_verif())
+        .await
+        .unwrap();
+    assert_eq!(n_exclus, 1);
+    // Rôle d'un membre calculé : pas modifiable (il suit la structure) ; d'un membre ajouté : oui.
+    assert!(conflit(m.ent.espaces_cours_membre_role(m.etab, m.prof.user_id, r, espace, eleves[1].1, RoleEspace::Lecteur, t).await));
+    m.ent.espaces_cours_membre_role(m.etab, m.prof.user_id, r, espace, m.p_autre, RoleEspace::Contributeur, t).await.unwrap();
+    // Il reste toujours un animateur adulte : exclure le seul animateur calculé est refusé ; avec un co-animateur, c'est permis.
+    m.ent.espaces_cours_membre_role(m.etab, m.prof.user_id, r, espace, m.p_autre, RoleEspace::Animateur, t).await.unwrap();
+    assert!(invalide(m.ent.espaces_cours_membre_retirer(m.etab, m.prof.user_id, r, espace, m.p_prof, "depart", t).await), "on ne se retire pas soi-même");
+    m.ent.espaces_cours_membre_retirer(m.etab, m.autre.user_id, m.autre.role.as_str(), espace, m.p_prof, "depart", t).await.unwrap();
+    assert!(introuvable(m.ent.espaces_cours_membres(m.etab, m.prof.user_id, r, espace, t).await), "le professeur exclu n'est plus membre");
+    // L'animateur restant ne peut pas se retirer ni rétrograder en laissant l'espace sans animateur.
+    assert!(conflit(m.ent.espaces_cours_membre_role(m.etab, m.autre.user_id, m.autre.role.as_str(), espace, m.p_autre, RoleEspace::Lecteur, t).await));
+    // L'historique des membres (ETR-147) garde les entrées, exclusions et motifs, pour un animateur seulement.
+    let h = m.ent.espaces_cours_historique_membres(m.etab, m.autre.user_id, m.autre.role.as_str(), espace, t).await.unwrap();
+    assert!(h.iter().any(|x| x.action == "membre.exclu" && x.detail.as_deref() == Some("decision_equipe")));
+    assert!(introuvable(m.ent.espaces_cours_historique_membres(m.etab, m.cpe.user_id, m.cpe.role.as_str(), espace, t).await));
+}
+
+/// CET-04, ETR-146 : le suppléant est animateur pendant la suppléance et le titulaire garde l'animation ; transfert d'animation.
+#[tokio::test]
+async fn et2_suppleance_et_transfert_d_animation() {
+    let Some(m) = monde().await else { return };
+    let cours = cours_de(&m, m.prof.user_id).await;
+    let espace = espace_du_cours(&m, cours).await;
+    let r = m.prof.role.as_str();
+    let t = m.maintenant;
+    // Transfert à un collègue : il devient animateur, le titulaire garde l'animation (calculée).
+    m.ent.espaces_cours_transferer(m.etab, m.prof.user_id, r, espace, m.p_autre, t).await.unwrap();
+    let l = m.ent.espaces_cours_membres(m.etab, m.prof.user_id, r, espace, t).await.unwrap();
+    assert!(l.iter().filter(|x| x.role == RoleEspace::Animateur).count() >= 2);
+    assert!(conflit(m.ent.espaces_cours_transferer(m.etab, m.prof.user_id, r, espace, m.p_autre, t).await), "déjà animateur");
+    // Un non-membre ne transfère rien.
+    assert!(introuvable(m.ent.espaces_cours_transferer(m.etab, m.cpe.user_id, m.cpe.role.as_str(), espace, m.p_cpe, t).await));
+    // Arrivée d'un élève en cours d'année : réglage de ce qu'il voit.
+    m.ent.espaces_cours_visibilite_arrivant(m.etab, m.prof.user_id, r, espace, VisibiliteArrivant::DepuisArrivee, t).await.unwrap();
+    let v: String = sqlx::query_scalar("SELECT visibilite_arrivant FROM ent_espace WHERE id = $1").bind(espace).fetch_one(m.ent.pool_verif()).await.unwrap();
+    assert_eq!(v, "depuis_arrivee");
+}
+
+/// ETR-108, ETR-109 : un espace archivé est en lecture seule (aucune écriture de membre, de dossier), garde ses membres de
+/// l'année ; la direction le rouvre dans le délai, un non-membre non-direction reçoit « introuvable ».
+#[tokio::test]
+async fn et2_archivage_lecture_seule_et_reouverture() {
+    let Some(m) = monde().await else { return };
+    let cours = cours_de(&m, m.prof.user_id).await;
+    let espace = espace_du_cours(&m, cours).await;
+    let r = m.prof.role.as_str();
+    let t = m.maintenant;
+    m.ent.espaces_cours_ouvrir(m.etab, m.prof.user_id, r, espace, Some(t.date_naive()), t).await.unwrap();
+    m.ent.espaces_dossier_creer(m.etab, m.prof.user_id, r, espace, None, "Chapitre 1", t).await.unwrap();
+    m.ent.espaces_cours_archiver(m.etab, m.prof.user_id, r, espace, t).await.unwrap();
+    assert!(conflit(m.ent.espaces_cours_archiver(m.etab, m.prof.user_id, r, espace, t).await));
+    assert!(conflit(m.ent.espaces_dossier_creer(m.etab, m.prof.user_id, r, espace, None, "Chapitre 2", t).await), "lecture seule");
+    assert!(conflit(m.ent.espaces_cours_membre_ajouter(m.etab, m.prof.user_id, r, espace, NouveauMembre { personne_id: m.p_cpe, role: RoleEspace::Lecteur }, t).await));
+    // Après la fin d'année, le professeur reste membre de son espace archivé (calcul borné à la fin d'année).
+    let apres_fin: chrono::DateTime<chrono::Utc> = {
+        let fin: NaiveDate = sqlx::query_scalar("SELECT date_fin FROM ent_annee_scolaire WHERE id = $1").bind(m.annee).fetch_one(m.ent.pool_verif()).await.unwrap();
+        let j = fin + Duration::days(40);
+        chrono::Utc.with_ymd_and_hms(chrono::Datelike::year(&j), chrono::Datelike::month(&j), chrono::Datelike::day(&j), 11, 0, 0).unwrap()
+    };
+    let l = m.ent.espaces_cours_membres(m.etab, m.prof.user_id, r, espace, apres_fin).await.unwrap();
+    assert!(l.iter().any(|x| x.personne_id == m.p_prof && x.role == RoleEspace::Animateur));
+    // Réouverture : refus pour un tiers non-direction ; la direction rouvre.
+    assert!(introuvable(m.ent.espaces_cours_rouvrir(m.etab, m.cpe.user_id, m.cpe.role.as_str(), espace, apres_fin).await));
+    m.ent.espaces_cours_rouvrir(m.etab, m.direction.user_id, m.direction.role.as_str(), espace, apres_fin).await.unwrap();
+    assert!(conflit(m.ent.espaces_cours_rouvrir(m.etab, m.direction.user_id, m.direction.role.as_str(), espace, apres_fin).await), "déjà ouvert");
+    // Délai dépassé : plus d'un an après la fin d'année, on ne rouvre plus.
+    m.ent.espaces_cours_archiver(m.etab, m.prof.user_id, r, espace, apres_fin).await.unwrap();
+    let tard = apres_fin + Duration::days(400);
+    assert!(conflit(m.ent.espaces_cours_rouvrir(m.etab, m.direction.user_id, m.direction.role.as_str(), espace, tard).await));
+}
+
+/// ETR-102 : la reconduction copie l'arborescence (sans éléments) d'une année antérieure ; refus dans la même année, vers un
+/// espace non vide ou sans être animateur des deux.
+#[tokio::test]
+async fn et2_reconduction_de_la_structure_de_dossiers() {
+    let Some(m) = monde().await else { return };
+    let cours = cours_de(&m, m.prof.user_id).await;
+    let espace = espace_du_cours(&m, cours).await;
+    let r = m.prof.role.as_str();
+    let t = m.maintenant;
+    let d1 = m.ent.espaces_dossier_creer(m.etab, m.prof.user_id, r, espace, None, "Séquence 1", t).await.unwrap();
+    let id1 = d1.id;
+    m.ent.espaces_dossier_creer(m.etab, m.prof.user_id, r, espace, Some(id1), "Documents", t).await.unwrap();
+    // Cible : un espace de cours d'une année suivante, créé à la main (aucune structure de cours n'est nécessaire).
+    let annee2 = Uuid::new_v4();
+    sqlx::query("INSERT INTO ent_annee_scolaire (id, etablissement_id, libelle, date_debut, date_fin, courante) VALUES ($1, $2, '2097-2098', DATE '2097-09-01', DATE '2098-08-31', false)")
+        .bind(annee2)
+        .bind(m.etab)
+        .execute(m.ent.pool_verif())
+        .await
+        .unwrap();
+    let cible = Uuid::new_v4();
+    sqlx::query("INSERT INTO ent_espace (id, etablissement_id, type, annee_id, libelle, etat, quota_octets, cree_par_personne_id) VALUES ($1, $2, 'cours', $3, 'Cours N+1', 'propose', 2147483648, $4)")
+        .bind(cible)
+        .bind(m.etab)
+        .bind(annee2)
+        .bind(m.p_prof)
+        .execute(m.ent.pool_verif())
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO ent_espace_membre_ajoute (id, etablissement_id, espace_id, personne_id, role, debut, motif_code, ajoute_par_personne_id) VALUES ($1, $2, $3, $4, 'animateur', DATE '2097-09-01', 'test', $4)")
+        .bind(Uuid::new_v4())
+        .bind(m.etab)
+        .bind(cible)
+        .bind(m.p_prof)
+        .execute(m.ent.pool_verif())
+        .await
+        .unwrap();
+    // Même espace : refusé ; un tiers : introuvable.
+    assert!(invalide(m.ent.espaces_cours_reconduire(m.etab, m.prof.user_id, r, espace, espace, t).await));
+    assert!(introuvable(m.ent.espaces_cours_reconduire(m.etab, m.cpe.user_id, m.cpe.role.as_str(), espace, cible, t).await));
+    // À une date où l'espace cible est actif (rentrée 2097), la structure est copiée, rattachée à sa source.
+    let t2 = chrono::Utc.with_ymd_and_hms(2097, 10, 1, 11, 0, 0).unwrap();
+    let n = m.ent.espaces_cours_reconduire(m.etab, m.prof.user_id, r, espace, cible, t2).await.unwrap();
+    assert_eq!(n, 2);
+    let noms: Vec<String> = sqlx::query_scalar("SELECT nom FROM ent_espace_dossier WHERE espace_id = $1 ORDER BY nom").bind(cible).fetch_all(m.ent.pool_verif()).await.unwrap();
+    assert_eq!(noms, vec!["Documents".to_string(), "Séquence 1".to_string()]);
+    let (src, nb_elements): (Option<Uuid>, i64) = sqlx::query_as(
+        "SELECT reconduit_de_espace_id, (SELECT count(*) FROM ent_espace_element WHERE espace_id = $1) FROM ent_espace WHERE id = $1",
+    )
+    .bind(cible)
+    .fetch_one(m.ent.pool_verif())
+    .await
+    .unwrap();
+    assert_eq!((src, nb_elements), (Some(espace), 0));
+    // Deuxième reconduction : la cible n'est plus vide.
+    assert!(conflit(m.ent.espaces_cours_reconduire(m.etab, m.prof.user_id, r, espace, cible, t2).await));
+}
+
+/// Un espace de cours n'est pas un espace libre : les commandes de membres de l'ET1 le refusent (il se gère par les commandes de
+/// cours), et un compte sans fiche ou sans le droit n'a aucune porte.
+#[tokio::test]
+async fn et2_les_commandes_libres_ne_touchent_pas_un_espace_de_cours() {
+    let Some(m) = monde().await else { return };
+    let cours = cours_de(&m, m.prof.user_id).await;
+    let espace = espace_du_cours(&m, cours).await;
+    let r = m.prof.role.as_str();
+    let t = m.maintenant;
+    assert!(conflit(m.ent.espaces_membre_ajouter(m.etab, m.prof.user_id, r, espace, NouveauMembre { personne_id: m.p_cpe, role: RoleEspace::Lecteur }, t).await));
+    assert!(conflit(m.ent.espaces_transferer_animation(m.etab, m.prof.user_id, r, espace, m.p_cpe, t).await));
+}

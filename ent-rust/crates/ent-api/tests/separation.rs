@@ -2437,6 +2437,9 @@ fn specs_domaine_espaces() -> Vec<Spec> {
         ("espaces-telechargement-inconnu", format!("/espaces/elements/{INCONNU}/telechargement")),
         ("espaces-apercu-inconnu", format!("/espaces/elements/{INCONNU}/apercu")),
         ("espaces-partages-de-inconnu", format!("/espaces/partages?element_id={INCONNU}")),
+        // Lot ET2 : espaces de cours.
+        ("espaces-cours-membres-inconnu", format!("/espaces/{INCONNU}/cours/membres")),
+        ("espaces-cours-historique-inconnu", format!("/espaces/{INCONNU}/cours/membres/historique")),
     ];
     let mut v = vec![
         lire("espaces-liste", "/espaces", ESPACES_PERSONNELS, ESPACES_PERSONNELS),
