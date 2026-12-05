@@ -819,3 +819,249 @@ pub struct LiaisonDto {
     #[serde(default)]
     pub a_repondre: bool,
 }
+
+// ── Tutorat (socle 35, W5d) ───────────────────────────────────────────────────────────────────────────────────────
+
+/// Longueur maximale de l'objectif d'un tutorat et de la note d'une rencontre, en points de code.
+pub const OBJECTIF_TUTORAT_MAX: usize = 300;
+pub const NOTE_RENCONTRE_MAX: usize = 300;
+
+/// Réponse (201) de `POST /inclusion/tutorats` et `POST …/rencontres`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IdCreeDto {
+    pub id: uuid::Uuid,
+}
+
+/// Corps de `POST /inclusion/tutorats` : un agent avec compte **ou** un élève pair (et l'accord attesté des deux familles).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DesignerTuteurDto {
+    pub eleve_id: uuid::Uuid,
+    #[serde(default)]
+    pub agent_id: Option<uuid::Uuid>,
+    #[serde(default)]
+    pub eleve_pair_id: Option<uuid::Uuid>,
+    #[serde(default)]
+    pub accord_famille_eleve: bool,
+    #[serde(default)]
+    pub accord_famille_pair: bool,
+    pub objectif: String,
+}
+
+/// Corps de `POST /inclusion/tutorats/{id}/rencontres`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NouvelleRencontreDto {
+    pub le: chrono::NaiveDate,
+    #[serde(default)]
+    pub note: Option<String>,
+}
+
+/// Tutorat d'un élève, vu de la gestion. `nature` : `adulte` ou `pair`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TutoratDto {
+    pub id: uuid::Uuid,
+    pub eleve_id: uuid::Uuid,
+    pub nature: String,
+    #[serde(default)]
+    pub tuteur_agent_id: Option<uuid::Uuid>,
+    #[serde(default)]
+    pub tuteur_eleve_id: Option<uuid::Uuid>,
+    pub objectif: String,
+    pub du: chrono::NaiveDate,
+    #[serde(default)]
+    pub au: Option<chrono::NaiveDate>,
+    #[serde(default)]
+    pub rencontres: i64,
+    #[serde(default)]
+    pub derniere_rencontre: Option<chrono::NaiveDate>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RencontreDto {
+    pub id: uuid::Uuid,
+    pub le: chrono::NaiveDate,
+    #[serde(default)]
+    pub note: Option<String>,
+    pub cree_le: chrono::DateTime<chrono::Utc>,
+}
+
+/// `GET /inclusion/mes-tutores` : les élèves que je tutore (tuteur adulte).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MonTutoreDto {
+    pub tutorat_id: uuid::Uuid,
+    pub eleve_id: uuid::Uuid,
+    pub nom: String,
+    pub prenom: String,
+    pub objectif: String,
+    pub du: chrono::NaiveDate,
+    #[serde(default)]
+    pub derniere_rencontre: Option<chrono::NaiveDate>,
+}
+
+/// `GET /inclusion/mon-tutorat?eleve=` : vue de la famille (jamais l'identité du tuteur pair, jamais les notes).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MonTutoratDto {
+    pub nature: String,
+    pub objectif: String,
+    pub du: chrono::NaiveDate,
+    #[serde(default)]
+    pub au: Option<chrono::NaiveDate>,
+    #[serde(default)]
+    pub rencontres: Vec<chrono::NaiveDate>,
+}
+
+// ── Dispositifs collectifs : ULIS, UPE2A, SEGPA (socle 35, W5e) ───────────────────────────────────────────────────
+
+pub const NATURES_COLLECTIF: [&str; 3] = ["ulis", "upe2a", "segpa"];
+pub const COMPETENCES_UPE2A: [&str; 4] = [
+    "comprehension_orale",
+    "expression_orale",
+    "comprehension_ecrite",
+    "expression_ecrite",
+];
+/// Niveaux du CECRL (`ent-db::inclusion_in8a::NIVEAUX`).
+pub const NIVEAUX_CECRL: [&str; 6] = ["pre_a1", "a1", "a2", "b1", "b2", "c1"];
+pub const LIBELLE_COLLECTIF_MAX: usize = 120;
+pub const MATIERE_INCLUSION_MAX: usize = 80;
+pub const PERIODE_BILAN_MAX: usize = 40;
+pub const TEXTE_BILAN_COLLECTIF_MAX: usize = 4000;
+
+/// Corps de `POST /inclusion/collectifs`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NouveauCollectifDto {
+    pub nature: String,
+    pub libelle: String,
+    #[serde(default)]
+    pub coordonnateur_agent_id: Option<uuid::Uuid>,
+}
+
+/// Corps de `PUT /inclusion/collectifs/{id}/coordonnateur` (`null` : retirer).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CoordonnateurDto {
+    pub agent_id: Option<uuid::Uuid>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CollectifDto {
+    pub id: uuid::Uuid,
+    pub nature: String,
+    pub libelle: String,
+    #[serde(default)]
+    pub coordonnateur_agent_id: Option<uuid::Uuid>,
+    #[serde(default)]
+    pub ferme_le: Option<chrono::NaiveDate>,
+    #[serde(default)]
+    pub eleves_en_cours: i64,
+}
+
+/// Corps de `POST /inclusion/collectifs/{id}/eleves`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EntreeCollectifDto {
+    pub eleve_id: uuid::Uuid,
+}
+
+/// Corps de `POST /inclusion/collectif-eleves/{id}/sortie` : bilan de sortie facultatif, scellé.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SortieCollectifDto {
+    #[serde(default)]
+    pub bilan: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct InclusionCollectifDto {
+    pub id: uuid::Uuid,
+    pub matiere: String,
+    pub du: chrono::NaiveDate,
+    #[serde(default)]
+    pub au: Option<chrono::NaiveDate>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MembreCollectifDto {
+    pub id: uuid::Uuid,
+    pub eleve_id: uuid::Uuid,
+    pub nom: String,
+    pub prenom: String,
+    pub du: chrono::NaiveDate,
+    #[serde(default)]
+    pub au: Option<chrono::NaiveDate>,
+    #[serde(default)]
+    pub inclusions: Vec<InclusionCollectifDto>,
+}
+
+/// Corps de `POST /inclusion/collectif-eleves/{id}/inclusions`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NouvelleInclusionDto {
+    pub matiere: String,
+    #[serde(default)]
+    pub classe_accueil_id: Option<uuid::Uuid>,
+}
+
+/// Réponse (201) de la planification : `professeurs_prevenus` = 0 quand personne n'a été trouvé.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct InclusionPlanifieeDto {
+    pub id: uuid::Uuid,
+    #[serde(default)]
+    pub professeurs_prevenus: usize,
+}
+
+/// Corps de `POST /inclusion/collectif-eleves/{id}/bilans`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NouveauBilanCollectifDto {
+    pub periode: String,
+    pub texte: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BilanCollectifDto {
+    pub id: uuid::Uuid,
+    pub periode: String,
+    pub texte: String,
+    pub cree_le: chrono::DateTime<chrono::Utc>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NiveauCompetenceDto {
+    pub competence: String,
+    pub niveau: String,
+}
+
+/// Corps de `POST /inclusion/collectif-eleves/{id}/positionnements` (UPE2A) : jamais de nationalité ni de pays.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NouveauPositionnementDto {
+    pub le: chrono::NaiveDate,
+    pub langue_scolarisation: String,
+    pub niveaux: Vec<NiveauCompetenceDto>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PositionnementDto {
+    pub le: chrono::NaiveDate,
+    pub langue_scolarisation: String,
+    pub competence: String,
+    pub niveau: String,
+}
+
+/// `GET /inclusion/upe2a/echeances` : durée d'accueil usuelle de 12 mois, renouvelable.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EcheanceUpe2aDto {
+    pub membre_id: uuid::Uuid,
+    pub eleve_id: uuid::Uuid,
+    pub nom: String,
+    pub prenom: String,
+    pub du: chrono::NaiveDate,
+    pub echeance: chrono::NaiveDate,
+    /// Négatif quand l'échéance est dépassée.
+    #[serde(default)]
+    pub jours_restants: i64,
+}
+
+/// `GET /inclusion/mon-collectif?eleve=` : l'appartenance et les matières d'inclusion, jamais les bilans.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MonCollectifDto {
+    pub nature: String,
+    pub du: chrono::NaiveDate,
+    #[serde(default)]
+    pub au: Option<chrono::NaiveDate>,
+    #[serde(default)]
+    pub matieres: Vec<String>,
+}

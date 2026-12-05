@@ -2,17 +2,21 @@
 
 use ent_types::inclusion::{
     AFaireExamenDto, AccordeExamenDto, AjouterConvoqueDto, AnnulerReunionDto, BesoinDto,
-    BilanARedigerDto, BilanDemandeDto, BilansReunionDto, CandidatExamenDto, CelluleStatDto,
-    ClorerDossierDto, CompteRenduAjouteDto, CompteRenduReunionDto, ConformiteEleveDto,
-    DecisionDemandeExamenDto, DemandeExamenDto, DemanderBilansDto, DesignerReferentDto,
-    DonnerRetourDto, DossierDto, EleveAmenageDto, LiaisonDto, MaConvocationDto, MaMesureDto,
-    MesAccesInclusionDto, ModeleTraduitDto, ModifierParametresInclusionDto, MonAccompagneDto,
-    NoteAccompagnementDto, NouveauBilanDto, NouveauCompteRenduDto, NouveauModeleTraduitDto,
-    NouvelleNoteAccompagnementDto, NouvelleSessionExamenDto, OuvrirDossierDto,
-    ParametresInclusionDto, PlanifierReunionDto, PreparerDemandeExamenDto, ProposerLiaisonDto,
-    RecevoirLiaisonDto, ReferentInclusionDto, ReponseLiaisonDto, ReporterReunionDto, ReunionDto,
-    SessionCreeeDto, SessionExamenDto, SignerDemandeExamenDto, TableauCycleDto, TenirReunionDto,
-    TransmettreLiaisonDto,
+    BilanARedigerDto, BilanCollectifDto, BilanDemandeDto, BilansReunionDto, CandidatExamenDto,
+    CelluleStatDto, ClorerDossierDto, CollectifDto, CompteRenduAjouteDto, CompteRenduReunionDto,
+    ConformiteEleveDto, CoordonnateurDto, DecisionDemandeExamenDto, DemandeExamenDto,
+    DemanderBilansDto, DesignerReferentDto, DesignerTuteurDto, DonnerRetourDto, DossierDto,
+    EcheanceUpe2aDto, EleveAmenageDto, EntreeCollectifDto, IdCreeDto, InclusionPlanifieeDto,
+    LiaisonDto, MaConvocationDto, MaMesureDto, MembreCollectifDto, MesAccesInclusionDto,
+    ModeleTraduitDto, ModifierParametresInclusionDto, MonAccompagneDto, MonCollectifDto,
+    MonTutoratDto, MonTutoreDto, NoteAccompagnementDto, NouveauBilanCollectifDto, NouveauBilanDto,
+    NouveauCollectifDto, NouveauCompteRenduDto, NouveauModeleTraduitDto, NouveauPositionnementDto,
+    NouvelleInclusionDto, NouvelleNoteAccompagnementDto, NouvelleRencontreDto,
+    NouvelleSessionExamenDto, OuvrirDossierDto, ParametresInclusionDto, PlanifierReunionDto,
+    PositionnementDto, PreparerDemandeExamenDto, ProposerLiaisonDto, RecevoirLiaisonDto,
+    ReferentInclusionDto, RencontreDto, ReponseLiaisonDto, ReporterReunionDto, ReunionDto,
+    SessionCreeeDto, SessionExamenDto, SignerDemandeExamenDto, SortieCollectifDto, TableauCycleDto,
+    TenirReunionDto, TransmettreLiaisonDto, TutoratDto,
 };
 
 use crate::{ApiClient, ApiError, Methode};
@@ -721,6 +725,287 @@ impl ApiClient {
         self.appel(
             Methode::Get,
             &format!("/inclusion/mes-liaisons?eleve={eleve}"),
+            None,
+        )
+        .await
+    }
+
+    // ── Tutorat (W5d) : aucune réponse en cache, pas d'`Idempotency-Key` ──
+
+    /// `GET /inclusion/tutorats?eleve=` : tutorats d'un élève (gestion, lecture tracée).
+    pub async fn inclusion_tutorats(&self, eleve: uuid::Uuid) -> Result<Vec<TutoratDto>, ApiError> {
+        self.appel(
+            Methode::Get,
+            &format!("/inclusion/tutorats?eleve={eleve}"),
+            None,
+        )
+        .await
+    }
+
+    /// `POST /inclusion/tutorats` (201) : 409 si ce tuteur suit déjà cet élève.
+    pub async fn inclusion_designer_tuteur(
+        &self,
+        d: &DesignerTuteurDto,
+    ) -> Result<IdCreeDto, ApiError> {
+        let corps = serde_json::to_value(d).map_err(|e| ApiError::Decodage(e.to_string()))?;
+        self.appel(Methode::Post, "/inclusion/tutorats", Some(corps))
+            .await
+    }
+
+    /// `GET /inclusion/tutorats/{id}/rencontres` : à la demande (lecture tracée).
+    pub async fn inclusion_rencontres_tutorat(
+        &self,
+        id: uuid::Uuid,
+    ) -> Result<Vec<RencontreDto>, ApiError> {
+        self.appel(
+            Methode::Get,
+            &format!("/inclusion/tutorats/{id}/rencontres"),
+            None,
+        )
+        .await
+    }
+
+    /// `POST /inclusion/tutorats/{id}/rencontres` (201) : ajout seul, un tuteur pair n'écrit pas.
+    pub async fn inclusion_noter_rencontre(
+        &self,
+        id: uuid::Uuid,
+        n: &NouvelleRencontreDto,
+    ) -> Result<IdCreeDto, ApiError> {
+        let corps = serde_json::to_value(n).map_err(|e| ApiError::Decodage(e.to_string()))?;
+        self.appel(
+            Methode::Post,
+            &format!("/inclusion/tutorats/{id}/rencontres"),
+            Some(corps),
+        )
+        .await
+    }
+
+    /// `POST /inclusion/tutorats/{id}/cloture` (204) : une seule fois.
+    pub async fn inclusion_clore_tutorat(&self, id: uuid::Uuid) -> Result<(), ApiError> {
+        self.appel::<serde_json::Value>(
+            Methode::Post,
+            &format!("/inclusion/tutorats/{id}/cloture"),
+            None,
+        )
+        .await
+        .map(|_| ())
+    }
+
+    /// `GET /inclusion/mes-tutores` : les élèves que je tutore (tuteur adulte).
+    pub async fn inclusion_mes_tutores(&self) -> Result<Vec<MonTutoreDto>, ApiError> {
+        self.appel(Methode::Get, "/inclusion/mes-tutores", None)
+            .await
+    }
+
+    /// `GET /inclusion/mon-tutorat?eleve=` : vue de la famille ou de l'élève.
+    pub async fn inclusion_mon_tutorat(
+        &self,
+        eleve: uuid::Uuid,
+    ) -> Result<Vec<MonTutoratDto>, ApiError> {
+        self.appel(
+            Methode::Get,
+            &format!("/inclusion/mon-tutorat?eleve={eleve}"),
+            None,
+        )
+        .await
+    }
+
+    // ── Dispositifs collectifs (W5e) : aucune réponse en cache, pas d'`Idempotency-Key` ──
+
+    /// `GET /inclusion/collectifs` : dispositifs (gestion ; le coordonnateur voit les siens).
+    pub async fn inclusion_collectifs(&self) -> Result<Vec<CollectifDto>, ApiError> {
+        self.appel(Methode::Get, "/inclusion/collectifs", None)
+            .await
+    }
+
+    /// `POST /inclusion/collectifs` (201) : 409 si un dispositif de cette nature porte déjà ce libellé.
+    pub async fn inclusion_creer_collectif(
+        &self,
+        n: &NouveauCollectifDto,
+    ) -> Result<IdCreeDto, ApiError> {
+        let corps = serde_json::to_value(n).map_err(|e| ApiError::Decodage(e.to_string()))?;
+        self.appel(Methode::Post, "/inclusion/collectifs", Some(corps))
+            .await
+    }
+
+    /// `PUT /inclusion/collectifs/{id}/coordonnateur` (204) : un agent avec compte, ou aucun.
+    pub async fn inclusion_coordonnateur_collectif(
+        &self,
+        id: uuid::Uuid,
+        agent: Option<uuid::Uuid>,
+    ) -> Result<(), ApiError> {
+        let corps = serde_json::to_value(CoordonnateurDto { agent_id: agent })
+            .map_err(|e| ApiError::Decodage(e.to_string()))?;
+        self.appel::<serde_json::Value>(
+            Methode::Put,
+            &format!("/inclusion/collectifs/{id}/coordonnateur"),
+            Some(corps),
+        )
+        .await
+        .map(|_| ())
+    }
+
+    /// `POST /inclusion/collectifs/{id}/fermeture` (204) : 409 tant qu'un élève y est.
+    pub async fn inclusion_fermer_collectif(&self, id: uuid::Uuid) -> Result<(), ApiError> {
+        self.appel::<serde_json::Value>(
+            Methode::Post,
+            &format!("/inclusion/collectifs/{id}/fermeture"),
+            None,
+        )
+        .await
+        .map(|_| ())
+    }
+
+    /// `GET /inclusion/collectifs/{id}/eleves` : membres (400 au plus), lecture tracée, à la demande.
+    pub async fn inclusion_membres_collectif(
+        &self,
+        id: uuid::Uuid,
+    ) -> Result<Vec<MembreCollectifDto>, ApiError> {
+        self.appel(
+            Methode::Get,
+            &format!("/inclusion/collectifs/{id}/eleves"),
+            None,
+        )
+        .await
+    }
+
+    /// `POST /inclusion/collectifs/{id}/eleves` (201) : un seul dispositif de chaque nature à la fois.
+    pub async fn inclusion_entrer_collectif(
+        &self,
+        id: uuid::Uuid,
+        eleve: uuid::Uuid,
+    ) -> Result<IdCreeDto, ApiError> {
+        let corps = serde_json::to_value(EntreeCollectifDto { eleve_id: eleve })
+            .map_err(|e| ApiError::Decodage(e.to_string()))?;
+        self.appel(
+            Methode::Post,
+            &format!("/inclusion/collectifs/{id}/eleves"),
+            Some(corps),
+        )
+        .await
+    }
+
+    /// `POST /inclusion/collectif-eleves/{membre}/sortie` (204) : met fin aux inclusions ; bilan facultatif, scellé.
+    pub async fn inclusion_sortir_collectif(
+        &self,
+        membre: uuid::Uuid,
+        bilan: Option<String>,
+    ) -> Result<(), ApiError> {
+        let corps = serde_json::to_value(SortieCollectifDto { bilan })
+            .map_err(|e| ApiError::Decodage(e.to_string()))?;
+        self.appel::<serde_json::Value>(
+            Methode::Post,
+            &format!("/inclusion/collectif-eleves/{membre}/sortie"),
+            Some(corps),
+        )
+        .await
+        .map(|_| ())
+    }
+
+    /// `POST /inclusion/collectif-eleves/{membre}/inclusions` (201) : une inclusion par matière à la fois.
+    pub async fn inclusion_planifier_inclusion(
+        &self,
+        membre: uuid::Uuid,
+        n: &NouvelleInclusionDto,
+    ) -> Result<InclusionPlanifieeDto, ApiError> {
+        let corps = serde_json::to_value(n).map_err(|e| ApiError::Decodage(e.to_string()))?;
+        self.appel(
+            Methode::Post,
+            &format!("/inclusion/collectif-eleves/{membre}/inclusions"),
+            Some(corps),
+        )
+        .await
+    }
+
+    /// `POST /inclusion/inclusions/{id}/fin` (204).
+    pub async fn inclusion_fin_inclusion(&self, id: uuid::Uuid) -> Result<(), ApiError> {
+        self.appel::<serde_json::Value>(
+            Methode::Post,
+            &format!("/inclusion/inclusions/{id}/fin"),
+            None,
+        )
+        .await
+        .map(|_| ())
+    }
+
+    /// `GET /inclusion/collectif-eleves/{membre}/bilans` : à la demande (lecture tracée).
+    pub async fn inclusion_bilans_collectif(
+        &self,
+        membre: uuid::Uuid,
+    ) -> Result<Vec<BilanCollectifDto>, ApiError> {
+        self.appel(
+            Methode::Get,
+            &format!("/inclusion/collectif-eleves/{membre}/bilans"),
+            None,
+        )
+        .await
+    }
+
+    /// `POST /inclusion/collectif-eleves/{membre}/bilans` (201) : scellé, un par période.
+    pub async fn inclusion_ajouter_bilan_collectif(
+        &self,
+        membre: uuid::Uuid,
+        b: &NouveauBilanCollectifDto,
+    ) -> Result<IdCreeDto, ApiError> {
+        let corps = serde_json::to_value(b).map_err(|e| ApiError::Decodage(e.to_string()))?;
+        self.appel(
+            Methode::Post,
+            &format!("/inclusion/collectif-eleves/{membre}/bilans"),
+            Some(corps),
+        )
+        .await
+    }
+
+    /// `GET /inclusion/collectif-eleves/{membre}/positionnements` (UPE2A) : à la demande.
+    pub async fn inclusion_positionnements(
+        &self,
+        membre: uuid::Uuid,
+    ) -> Result<Vec<PositionnementDto>, ApiError> {
+        self.appel(
+            Methode::Get,
+            &format!("/inclusion/collectif-eleves/{membre}/positionnements"),
+            None,
+        )
+        .await
+    }
+
+    /// `POST /inclusion/collectif-eleves/{membre}/positionnements` (201) : ajout seul.
+    pub async fn inclusion_positionner(
+        &self,
+        membre: uuid::Uuid,
+        p: &NouveauPositionnementDto,
+    ) -> Result<(), ApiError> {
+        let corps = serde_json::to_value(p).map_err(|e| ApiError::Decodage(e.to_string()))?;
+        self.appel::<serde_json::Value>(
+            Methode::Post,
+            &format!("/inclusion/collectif-eleves/{membre}/positionnements"),
+            Some(corps),
+        )
+        .await
+        .map(|_| ())
+    }
+
+    /// `GET /inclusion/upe2a/echeances?jours=` (0 à 366) : élèves dont la durée d'accueil arrive à échéance.
+    pub async fn inclusion_echeances_upe2a(
+        &self,
+        jours: i64,
+    ) -> Result<Vec<EcheanceUpe2aDto>, ApiError> {
+        self.appel(
+            Methode::Get,
+            &format!("/inclusion/upe2a/echeances?jours={jours}"),
+            None,
+        )
+        .await
+    }
+
+    /// `GET /inclusion/mon-collectif?eleve=` : vue de la famille ou de l'élève.
+    pub async fn inclusion_mon_collectif(
+        &self,
+        eleve: uuid::Uuid,
+    ) -> Result<Vec<MonCollectifDto>, ApiError> {
+        self.appel(
+            Methode::Get,
+            &format!("/inclusion/mon-collectif?eleve={eleve}"),
             None,
         )
         .await

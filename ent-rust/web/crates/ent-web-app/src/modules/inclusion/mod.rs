@@ -5,6 +5,8 @@
 
 pub mod accompagnes;
 pub mod accompagnes_modele;
+pub mod collectifs;
+pub mod collectifs_modele;
 pub mod convocations;
 pub mod convocations_modele;
 pub mod dossiers;
@@ -28,8 +30,11 @@ pub mod referents;
 pub mod referents_modele;
 pub mod reunions;
 pub mod reunions_modele;
+pub mod tutorat;
+pub mod tutorat_modele;
 
 pub use accompagnes::PageMesAccompagnes;
+pub use collectifs::{PageCollectifs, PageMonCollectif};
 pub use convocations::PageMesConvocations;
 pub use dossiers::{PageBesoins, PageDossiers};
 pub use eleves_amenages::PageElevesAmenages;
@@ -41,6 +46,7 @@ pub use parametres::PageParametresInclusion;
 pub use pilotage::PagePilotage;
 pub use referents::PageReferentsInclusion;
 pub use reunions::{PageMesBilans, PageReunions};
+pub use tutorat::{PageMesTutores, PageMonTutorat, PageTutorats};
 
 use ent_web_ui::{EnTetePage, EtatVide, Squelette};
 use leptos::prelude::*;
