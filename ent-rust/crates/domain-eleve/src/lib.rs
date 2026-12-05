@@ -42,6 +42,7 @@ mod periode;
 mod repas;
 mod repas_r0;
 mod repas_droit;
+pub mod pilotage;
 mod retard;
 mod sortie;
 mod internat;
