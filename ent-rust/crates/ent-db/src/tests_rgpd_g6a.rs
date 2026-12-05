@@ -431,3 +431,117 @@ async fn g6a_echeances_intermediaire_et_retour() {
         .await
         .unwrap());
 }
+
+/// G6b : une demande de droit ouverte gèle son sujet ; sa clôture lève son gel et seulement le sien.
+#[tokio::test]
+async fn g6b_gels_suivent_les_demandes_de_droit() {
+    let Some((ent, cast)) = labo().await else {
+        return;
+    };
+    let (etab, dir) = (cast.etablissement_id, cast.direction.user_id);
+    let j = jour(&ent, etab).await;
+    let v = ent
+        .droits_saisir_au_guichet(
+            etab,
+            dir,
+            DIR,
+            crate::droits_demandes::SaisieDemande {
+                canal: "courrier",
+                recue_le: j,
+                demandeur_compte_id: None,
+                demandeur_personne_id: None,
+                demandeur_nom_saisi: Some("Famille Granger"),
+                demandeur_contact: Some("courrier postal"),
+                qualite: "soi_meme",
+                sujet_type: "eleve",
+                sujet_id: Some(cast.eleve_lea_id),
+                sujet_nom_saisi: None,
+                droits: &["acces"],
+                perimetre_texte: Some("tout le dossier scolaire"),
+                perimetre_du: None,
+                perimetre_au: None,
+            },
+        )
+        .await
+        .expect("saisie");
+    let manuel = ent
+        .conservation_geler(
+            etab,
+            dir,
+            DIR,
+            gel(cast.eleve_lea_id, j + chrono::Days::new(40)),
+        )
+        .await
+        .unwrap();
+    let cr = ent
+        .conservation_synchroniser_gels_demandes(etab, j)
+        .await
+        .unwrap();
+    assert!(cr.poses >= 1);
+    assert!(ent
+        .objet_gele(etab, "eleve", cast.eleve_lea_id)
+        .await
+        .unwrap());
+    let cr2 = ent
+        .conservation_synchroniser_gels_demandes(etab, j)
+        .await
+        .unwrap();
+    assert_eq!(cr2.poses, 0, "idempotent");
+    assert_eq!(cr2.leves, 0);
+
+    // La demande est refusée : son gel tombe, le contentieux manuel reste.
+    sqlx::query(
+        "UPDATE rgp_demande SET etat = 'refusee', refus_motif = 'demande manifestement infondée',
+                close_le = now(), close_par_compte_id = $2 WHERE id = $1",
+    )
+    .bind(v.id)
+    .bind(dir)
+    .execute(ent.pool())
+    .await
+    .expect("refus");
+    let cr3 = ent
+        .conservation_synchroniser_gels_demandes(etab, j)
+        .await
+        .unwrap();
+    assert_eq!(cr3.leves, 1);
+    assert!(
+        ent.objet_gele(etab, "eleve", cast.eleve_lea_id)
+            .await
+            .unwrap(),
+        "le gel manuel subsiste"
+    );
+    ent.conservation_lever_gel(etab, dir, DIR, manuel.id, "contentieux terminé")
+        .await
+        .unwrap();
+    assert!(!ent
+        .objet_gele(etab, "eleve", cast.eleve_lea_id)
+        .await
+        .unwrap());
+}
+
+#[tokio::test]
+async fn g6b_faits_en_lot_comptent_les_categories_sans_regle() {
+    let Some((ent, cast)) = labo().await else {
+        return;
+    };
+    let etab = cast.etablissement_id;
+    let j = jour(&ent, etab).await;
+    let mk = |cat: &str| FaitGenerateur {
+        categorie: cat.into(),
+        objet_type: "eleve".into(),
+        objet_id: Uuid::new_v4(),
+        le: j,
+    };
+    let cr = ent
+        .conservation_enregistrer_faits(
+            etab,
+            vec![mk("vs.appel"), mk("vs.appel"), mk("scol.registre")],
+        )
+        .await
+        .unwrap();
+    assert_eq!(cr.enregistres + cr.sans_regle_validee, 3);
+    assert!(ent
+        .conservation_enregistrer_faits(etab, vec![mk("inconnue.x")])
+        .await
+        .is_err());
+}

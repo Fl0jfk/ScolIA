@@ -18,6 +18,7 @@
 Droits ajoutés : `conservation.geler`, `conservation.intermediaire.lire`, `conservation.intermediaire.rendre` (direction par défaut ; personne d'autre).
 
 ## Limites et suite
+- **Tranche G6b-1 (même branche)** : `conservation_synchroniser_gels_demandes` réconcilie, par tâche de fond et sans toucher au guichet G3a, les gels avec les demandes de droit (ouverte : gel du sujet ; close ou refusée : levée de ce seul gel ; rouverte : regel). `conservation_enregistrer_faits` enregistre en lot les faits générateurs d'une fin d'année ou d'une sortie (RGP-176), en comptant les catégories sans règle validée. Tests `g6b_*`. Il reste à planifier la tâche et à brancher les socles propriétaires.
 - **Non branché** : aucun socle ne déclare encore de fait générateur (`conservation_enregistrer_fait`), et la création d'une demande de droit (G3a) n'appelle pas encore `conservation_geler_pour_demandes_ouvertes` ; la clôture n'appelle pas la levée. À brancher avec G6b.
 - **Reste du G6** : fin d'année (`annee.cloturee`), sortie d'élève (RGP-171 à 176), effacements accordés (RGP-158), exécuteur des sanctions (avec 13 D7) : lot G6b, migration 2549.
 - **Validation** : tests sur base de `tests_rgpd_g6a.rs` (4) et garde-fous registre, catégories, RLS, extrait, migrations (règle 38) exécutés en local sur PostgreSQL 16 (compilation allégée : on retire temporairement les autres `mod tests_*`). Suite complète d'ent-db non exécutée : la CI la passera.

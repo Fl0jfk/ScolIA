@@ -819,6 +819,114 @@ async fn regle_validee(
     .transpose()
 }
 
+// ─── Branchements (G6b) ───────────────────────────────────────────────────────────────────────────
+
+/// Compte rendu d'une réconciliation des gels de demandes de droit.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+pub struct CompteRenduGelsDemandes {
+    pub poses: usize,
+    pub leves: usize,
+}
+
+/// Compte rendu d'un enregistrement de faits générateurs en lot.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+pub struct CompteRenduFaits {
+    pub enregistres: usize,
+    /// Faits dont la catégorie n'a pas de règle validée (R-RG1) : aucune échéance n'est créée.
+    pub sans_regle_validee: usize,
+}
+
+impl PgEnt {
+    /// R-RG19 — réconcilie les gels avec les demandes de droit : toute demande **ouverte** dont le sujet est
+    /// connu gèle les sorts finaux de ce sujet ; toute demande **close ou refusée** lève ses gels. Appel
+    /// système (tâche de fond), idempotent, sans acteur ; il tient lieu de branchement dans le guichet (G3a)
+    /// sans en modifier le code : une demande rouverte regèle à la passe suivante.
+    ///
+    /// La revue d'un gel de demande est fixée à l'échéance effective de la demande plus 30 jours (au moins
+    /// le lendemain de `jour`).
+    pub async fn conservation_synchroniser_gels_demandes(
+        &self,
+        etab: Uuid,
+        jour: NaiveDate,
+    ) -> Result<CompteRenduGelsDemandes, EntDbError> {
+        let mut tx = TenantTx::begin(self.pool(), etab).await?;
+        let ouvertes = sqlx::query(
+            "SELECT id, sujet_type, sujet_id, COALESCE(prolongee_jusqu_au, echeance_le) AS echeance
+               FROM rgp_demande
+              WHERE etablissement_id = $1 AND etat NOT IN ('close', 'refusee') AND sujet_id IS NOT NULL
+              ORDER BY recue_le, id",
+        )
+        .bind(etab)
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(db)?;
+        let mut cr = CompteRenduGelsDemandes::default();
+        for r in &ouvertes {
+            let id: Uuid = r.try_get("id").map_err(db)?;
+            let st: String = r.try_get("sujet_type").map_err(db)?;
+            let si: Uuid = r.try_get("sujet_id").map_err(db)?;
+            let ech: NaiveDate = r.try_get("echeance").map_err(db)?;
+            if !type_objet_valide(&st) {
+                continue;
+            }
+            let revue = (ech + chrono::Days::new(30)).max(jour + chrono::Days::new(1));
+            let (_, cree) = poser_gel(
+                &mut tx,
+                etab,
+                &st,
+                si,
+                MotifGel::DemandeDroit,
+                Some(id),
+                None,
+                revue,
+                None,
+            )
+            .await?;
+            if cree {
+                cr.poses += 1;
+            }
+        }
+        let a_lever: Vec<Uuid> = sqlx::query_scalar(
+            "SELECT g.id FROM cons_gel g
+               JOIN rgp_demande d ON d.etablissement_id = g.etablissement_id AND d.id = g.reference_id
+              WHERE g.etablissement_id = $1 AND g.motif = 'demande_droit' AND g.leve_le IS NULL
+                AND d.etat IN ('close', 'refusee')
+              ORDER BY g.pose_le, g.id FOR UPDATE OF g",
+        )
+        .bind(etab)
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(db)?;
+        for g in &a_lever {
+            lever_gel_ligne(&mut tx, etab, *g, "demande de droit close ou refusée", None).await?;
+            cr.leves += 1;
+        }
+        tx.commit().await?;
+        Ok(cr)
+    }
+
+    /// RGP-176 — enregistre en lot les faits générateurs d'un événement (fin d'année, sortie d'élève) déclarés
+    /// par le socle propriétaire. Chaque fait suit les règles de [`Self::conservation_enregistrer_fait`] ;
+    /// les catégories sans règle validée sont comptées, pas enregistrées. Au plus 5 000 faits par appel.
+    pub async fn conservation_enregistrer_faits(
+        &self,
+        etab: Uuid,
+        faits: Vec<FaitGenerateur>,
+    ) -> Result<CompteRenduFaits, EntDbError> {
+        if faits.len() > 5000 {
+            return Err(invalide("au plus 5 000 faits par appel"));
+        }
+        let mut cr = CompteRenduFaits::default();
+        for f in faits {
+            match self.conservation_enregistrer_fait(etab, f).await? {
+                Some(_) => cr.enregistres += 1,
+                None => cr.sans_regle_validee += 1,
+            }
+        }
+        Ok(cr)
+    }
+}
+
 // ─── Conservation intermédiaire ───────────────────────────────────────────────────────────────────
 
 /// Un objet en conservation intermédiaire.
