@@ -53,6 +53,7 @@ mod inclusion;
 mod individu;
 mod inscriptions;
 mod internat;
+mod internat_hebergement;
 mod internat_rentree;
 mod internat_securite;
 mod internat_sorties;
@@ -351,6 +352,7 @@ pub(crate) enum Methode {
     Get,
     Post,
     Put,
+    Patch,
     Delete,
 }
 
