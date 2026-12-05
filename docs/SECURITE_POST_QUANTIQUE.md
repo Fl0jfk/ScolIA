@@ -32,8 +32,12 @@ Un ordinateur quantique cryptographiquement pertinent casserait la cryptographie
 ## Applis mobiles
 Les deux applis (SwiftUI, Kotlin) n'embarquent aucune pile TLS : elles utilisent celle de l'OS. Il n'y a donc rien à coder ; le post-quantique dépend de la version d'iOS/Android de l'appareil et du serveur. **À vérifier sur appareil** avant d'affirmer qu'une version précise l'active ; ne pas ajouter de bibliothèque TLS tierce (D-062) juste pour cela. Si Android ne l'active pas, la parade est de relever la version minimale ou de basculer sur une pile qui le fait.
 
+## Vérifié : rien à migrer côté signatures et mobile
+- Signatures : `ent-oidc` ne fait que *vérifier* des jetons émis par le fournisseur SSO ; `ent-object` n'utilise que HMAC-SHA256 (symétrique). Nous n'émettons aucune signature à clé publique : rien à passer en ML-DSA aujourd'hui.
+- Mobile : Android n'a plus OkHttp (D-062, `HttpsURLConnection`) et iOS utilise `URLSession` ; `network_security_config` impose déjà HTTPS et les CA système. Aucun réglage de groupe TLS n'est exposé par ces API : le mode hybride vient de l'OS.
+
 ## Reste
-1. **TLS entrant** : vérifier auprès de Scaleway (load balancer / conteneurs serverless) et de tout CDN/WAF que X25519MLKEM768 est négocié ; sinon, activer l'option ou mettre un frontal qui le fait (Cloudflare, Caddy, nginx avec OpenSSL ≥ 3.5). Test : `openssl s_client -groups X25519MLKEM768 -connect hôte:443` (OpenSSL ≥ 3.5).
+1. **TLS entrant** : vérifier auprès de Scaleway (load balancer / conteneurs serverless) et de tout CDN/WAF que X25519MLKEM768 est négocié ; sinon, activer l'option ou mettre un frontal qui le fait (Cloudflare, Caddy, nginx avec OpenSSL ≥ 3.5). Test prêt à l'emploi : `ent-rust/scripts/verifier_tls_pq.sh hôte` (OpenSSL ≥ 3.5). Aucune configuration de terminaison TLS n'existe dans le dépôt (l'hébergeur la porte) : rien à modifier côté code tant que l'hébergeur n'est pas confirmé.
 2. **Passkeys** : WebAuthn n'a pas d'algorithme post-quantique ; attendre la spécification (FIDO/W3C) puis webauthn-rs. Les passkeys restent obligatoires (D-009) : leur risque est une falsification future, pas un déchiffrement rétroactif.
 3. **Signatures internes** : aucune signature à clé publique que nous émettons aujourd'hui (jetons opaques). Si on en crée (documents signés, journaux scellés), utiliser ML-DSA en hybride avec Ed25519 ; ne pas en inventer avant besoin.
 4. **Archives/champs chiffrés** : aucun chiffrement de champs à clé publique repéré ; si ajouté, AES-256-GCM avec clés symétriques, enveloppe ML-KEM si échange de clés nécessaire.
