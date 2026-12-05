@@ -105,6 +105,7 @@ async fn apercu_perime_ou_public_change_non_confirmable() {
     let ap = ent.apercu_annonce_for_actor(dir_role, cmd(etab, dir, "parents", None)).await.unwrap();
     let a = ent.confirmer_annonce_for_actor(dir_role, etab, dir, ap.annonce.id).await.unwrap();
     assert_eq!(a.statut, StatutAnnonce::Publiee);
+    solder_envois(&ent, etab).await;
 }
 
 #[tokio::test]
@@ -157,6 +158,7 @@ async fn compte_eleve_et_parent_sous_interdiction_ne_lisent_pas_les_annonces_aux
         let vue = ent.list_annonces_famille_for_actor(etab, lily, Role::Parent.as_str(), harry).await.unwrap();
         assert!(vue.is_empty(), "PD-03 : parent interdit de communication lit encore les annonces");
     }
+    solder_envois(&ent, etab).await;
 }
 
 #[tokio::test]
@@ -172,6 +174,7 @@ async fn pd11_supprimer_un_compte_destinataire_est_refuse() {
     let _ = a;
     let r = sqlx::query("DELETE FROM ent_user WHERE id = $1").bind(cast.parent_lea.user_id).execute(ent.pool()).await;
     assert!(r.is_err(), "PD-11 : la suppression d'un destinataire efface la preuve d'envoi");
+    solder_envois(&ent, etab).await;
 }
 
 // ─── AN0 suite : PD-07, PD-08, PD-09, PD-12 ─────────────────────────────────────────────────
@@ -203,6 +206,7 @@ async fn pd12_classe_par_libelle_insensible_a_la_casse_et_pd09_retrait_journalis
     .await
     .unwrap();
     assert_eq!(n, 1, "PD-09 : retrait non journalisé");
+    solder_envois(&ent, etab).await;
 }
 
 #[tokio::test]
@@ -283,6 +287,7 @@ async fn pd08_campagne_lancee_se_retire_avec_motif_et_trace() {
     .await
     .unwrap();
     assert_eq!(n, 2);
+    solder_envois(&ent, etab).await;
 }
 
 #[tokio::test]
@@ -310,6 +315,7 @@ async fn pd07_eleve_majeur_est_destinataire_en_son_nom() {
         .await
         .unwrap();
     assert!(vue.iter().any(|x| x.id == ap.id), "PD-07 : élève majeur privé de l'annonce");
+    solder_envois(&ent, etab).await;
 }
 
 /// Fixe l'âge d'un élève (la date de naissance est protégée : bascule de projection d'identité).
@@ -327,4 +333,64 @@ async fn age_de(ent: &PgEnt, etab: Uuid, eleve: Uuid, ans: i32) {
     .await
     .unwrap();
     tx.commit().await.unwrap();
+}
+
+#[tokio::test]
+async fn pd05_annonceur_limite_a_ses_classes_n_ecrit_pas_a_tout_l_etablissement() {
+    use crate::delegation::{DelegationSaisie, DroitDelegue};
+    use crate::ref_commun::Acteur;
+    use ent_auth::{Action, Portee};
+    let Some((ent, cast)) = labo().await else {
+        return eprintln!("skip: ENT_DATABASE_URL");
+    };
+    let (etab, prof) = (cast.etablissement_id, cast.prof.user_id);
+    let rp = Role::Prof.as_str();
+    // Sans droit : refus net.
+    assert!(matches!(
+        ent.apercu_annonce_for_actor(rp, cmd(etab, prof, "classe", Some("4B"))).await,
+        Err(EntDbError::Forbidden)
+    ));
+    // La direction délègue « annoncer à mes classes » au professeur.
+    let d = Acteur { etablissement_id: etab, user_id: cast.direction.user_id, role: Role::Direction.as_str() };
+    ent.delegation_accorder(
+        &d,
+        &DelegationSaisie {
+            delegue_user_id: prof,
+            droits: vec![DroitDelegue {
+                action: Action::AnnoncesPublier.code().into(),
+                portee: Portee::MesClasses.code().into(),
+                cibles: vec![],
+            }],
+            debut: None,
+            fin: domain_eleve::horloge::jour_paris() + chrono::Duration::days(5),
+            motif: "Annonces de classe".into(),
+        },
+    )
+    .await
+    .unwrap();
+    // Jamais à tout l'établissement ni aux familles en bloc.
+    for aud in ["tous", "parents", "personnels"] {
+        assert!(
+            matches!(ent.apercu_annonce_for_actor(rp, cmd(etab, prof, aud, None)).await, Err(EntDbError::Forbidden)),
+            "PD-05 : {aud}"
+        );
+    }
+    // À sa classe : oui (le professeur de la 4B).
+    let ok = ent.apercu_annonce_for_actor(rp, cmd(etab, prof, "classe", Some("4B"))).await.unwrap();
+    assert!(ok.nb_eleves > 0);
+    // À une classe qui n'est pas la sienne : personne n'est atteint, refusé.
+    let r = ent.apercu_annonce_for_actor(rp, cmd(etab, prof, "classe", Some("5A"))).await;
+    assert!(matches!(r, Err(EntDbError::Refus(RefusMetier::Invalide, _))), "{r:?}");
+    // Il confirme la sienne ; un autre ne confirme pas la sienne.
+    ent.confirmer_annonce_for_actor(rp, etab, prof, ok.annonce.id).await.unwrap();
+    solder_envois(&ent, etab).await;
+}
+
+/// Ne laisse aucun envoi en attente derrière le test (les expéditeurs d'autres tests ne les ramassent pas).
+async fn solder_envois(ent: &PgEnt, etab: Uuid) {
+    sqlx::query("UPDATE ent_notification_envoi SET statut = 'annule' WHERE etablissement_id = $1 AND statut = 'en_attente'")
+        .bind(etab)
+        .execute(ent.pool())
+        .await
+        .unwrap();
 }

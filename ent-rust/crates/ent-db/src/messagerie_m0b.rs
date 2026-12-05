@@ -364,6 +364,20 @@ impl PgEnt {
 
     // ─────────────────────────── Annonces (D8, D18, D27) ───────────────────────────
 
+    /// Droit d'annoncer et portée de l'auteur (PD-05) : `None` = tout l'établissement ; `Some(élèves)`
+    /// = périmètre limité. Refus si l'action `annonces.publier` n'est accordée sous aucune portée.
+    async fn limite_annonceur(
+        &self,
+        etablissement_id: Uuid,
+        user_id: Uuid,
+        role: &str,
+    ) -> Result<Option<std::collections::HashSet<Uuid>>, EntDbError> {
+        self.exiger_action_quelconque(etablissement_id, user_id, role, Action::AnnoncesPublier)
+            .await?;
+        self.eleves_autorises(etablissement_id, user_id, role, Action::AnnoncesPublier)
+            .await
+    }
+
     /// Crée l'**aperçu** d'une annonce : rien n'est envoyé. Retourne le nombre d'élèves et de
     /// responsables qui la recevraient. L'auteur confirme ensuite avec
     /// [`Self::confirmer_annonce_for_actor`].
@@ -372,10 +386,15 @@ impl PgEnt {
         role: &str,
         cmd: CreerAnnonce,
     ) -> Result<ApercuAnnonce, EntDbError> {
-        if !Self::role_can_publier_annonces(role) {
+        // PD-05 : le droit d'annoncer a une portée ; un auteur limité (ses classes, ses groupes,
+        // un périmètre désigné) ne vise que ses élèves et jamais tout l'établissement.
+        let limite = self
+            .limite_annonceur(cmd.etablissement_id, cmd.actor_user_id, role)
+            .await?;
+        let mut a = plan_creer_annonce(cmd)?;
+        if limite.is_some() && !matches!(a.audience, AudienceAnnonce::Classe) {
             return Err(EntDbError::Forbidden);
         }
-        let mut a = plan_creer_annonce(cmd)?;
         let repo = PgAnnonceRepo::new(self.pool().clone());
         if a.audience == AudienceAnnonce::Classe {
             // D18 : la classe est désignée par son identifiant ; une classe renommée ensuite
@@ -384,7 +403,7 @@ impl PgEnt {
             let libelle = a.cible_classe.clone().unwrap_or_default();
             a.classe_id = self.resoudre_classe(a.etablissement_id, &libelle).await?;
         }
-        let (eleves, par_eleve) = self.destinataires_annonce(&a).await?;
+        let (eleves, par_eleve) = self.destinataires_annonce(&a, limite.as_ref()).await?;
         let responsables: BTreeSet<Uuid> = par_eleve.values().flatten().copied().collect();
         let sans = eleves.iter().filter(|e| par_eleve.get(e).is_none_or(|u| u.is_empty())).count();
         // ANN-256 : une annonce aux familles qui n'atteindrait personne est refusée dès l'aperçu.
@@ -415,14 +434,15 @@ impl PgEnt {
         actor_user_id: Uuid,
         annonce_id: Uuid,
     ) -> Result<Annonce, EntDbError> {
-        if !Self::role_can_publier_annonces(role) {
-            return Err(EntDbError::Forbidden);
-        }
+        let limite = self.limite_annonceur(etablissement_id, actor_user_id, role).await?;
         let repo = PgAnnonceRepo::new(self.pool().clone());
         let a = repo
             .get(etablissement_id, annonce_id)
             .await?
             .ok_or(DomainError::NotFound)?;
+        if limite.is_some() && a.auteur_user_id != actor_user_id {
+            return Err(EntDbError::Forbidden);
+        }
         if a.statut != StatutAnnonce::Apercu {
             return Err(EntDbError::ConflitDossier("annonce déjà confirmée ou retirée"));
         }
@@ -436,7 +456,7 @@ impl PgEnt {
         // PD-06 / ANN-257 : le public a pu changer depuis l'aperçu (arrivées, départs, liens,
         // interdictions) ; on recompte au moment de confirmer et on refuse un écart.
         if a.audience.touche_parents() {
-            let (eleves, par_eleve) = self.destinataires_annonce(&a).await?;
+            let (eleves, par_eleve) = self.destinataires_annonce(&a, limite.as_ref()).await?;
             let responsables: BTreeSet<Uuid> = par_eleve.values().flatten().copied().collect();
             if eleves.is_empty()
                 || responsables.is_empty()
@@ -474,7 +494,7 @@ impl PgEnt {
         })
         .await?;
         if a.audience.touche_parents() {
-            if let Err(e) = self.mettre_en_file_annonce(&a).await {
+            if let Err(e) = self.mettre_en_file_annonce(&a, limite.as_ref()).await {
                 // La publication est acquise ; la mise en file se rejoue (idempotente par
                 // destinataire) : on journalise, on ne défait pas.
                 tracing::error!(canal = "annonce", annonce = %a.id, error = %e, "mise en file incomplète");
@@ -507,9 +527,7 @@ impl PgEnt {
         annonce_id: Uuid,
         motif: &str,
     ) -> Result<Annonce, EntDbError> {
-        if !Self::role_can_publier_annonces(role) {
-            return Err(EntDbError::Forbidden);
-        }
+        let limite = self.limite_annonceur(etablissement_id, actor_user_id, role).await?;
         let motif: String = motif.trim().chars().filter(|c| !c.is_control()).take(300).collect();
         if motif.is_empty() {
             return Err(EntDbError::SaisieInvalide("motif du retrait obligatoire"));
@@ -519,6 +537,9 @@ impl PgEnt {
             .get(etablissement_id, annonce_id)
             .await?
             .ok_or(DomainError::NotFound)?;
+        if limite.is_some() && a.auteur_user_id != actor_user_id {
+            return Err(EntDbError::Forbidden);
+        }
         if !repo.retirer(etablissement_id, annonce_id, actor_user_id, &motif).await? {
             return Err(EntDbError::ConflitDossier("annonce non publiée ou déjà retirée"));
         }
@@ -639,6 +660,7 @@ impl PgEnt {
     async fn destinataires_annonce(
         &self,
         a: &Annonce,
+        limite: Option<&std::collections::HashSet<Uuid>>,
     ) -> Result<(Vec<Uuid>, BTreeMap<Uuid, Vec<Uuid>>), EntDbError> {
         let etab = a.etablissement_id;
         let jour: NaiveDate = self.aujourdhui_etablissement(etab).await?;
@@ -676,6 +698,10 @@ impl PgEnt {
                 .into_iter()
                 .map(|e| e.id)
                 .collect(),
+        };
+        let eleves: Vec<Uuid> = match limite {
+            None => eleves,
+            Some(l) => eleves.into_iter().filter(|e| l.contains(e)).collect(),
         };
         let rows: Vec<(Uuid, Uuid)> = sqlx::query_as(
             "SELECT DISTINCT l.eleve_id, l.user_id FROM ent_eleve_lien_sollicitable l
@@ -721,8 +747,12 @@ impl PgEnt {
     /// Une notification par responsable (dans l'ENT, plus ses canaux externes selon ses
     /// préférences) : e-mail, SMS et push **neutres** (aucun texte de l'annonce, D27), le contenu
     /// restant dans l'ENT. Dédoublonnée par annonce et par responsable.
-    async fn mettre_en_file_annonce(&self, a: &Annonce) -> Result<(), EntDbError> {
-        let (_, par_eleve) = self.destinataires_annonce(a).await?;
+    async fn mettre_en_file_annonce(
+        &self,
+        a: &Annonce,
+        limite: Option<&std::collections::HashSet<Uuid>>,
+    ) -> Result<(), EntDbError> {
+        let (_, par_eleve) = self.destinataires_annonce(a, limite).await?;
         // Un responsable de plusieurs élèves ne reçoit qu'un avis, rattaché à son premier élève.
         let mut premier: BTreeMap<Uuid, Uuid> = BTreeMap::new();
         for (eleve, users) in &par_eleve {

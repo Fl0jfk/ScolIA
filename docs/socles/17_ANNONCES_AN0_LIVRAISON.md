@@ -24,10 +24,6 @@
 | PD-09 | Retrait d'annonce et lancement de campagne sans journal | Entrées de journal interne (acteur, motif, nombre de destinataires) pour `annonce_retiree`, `campagne_lancee`, `campagne_retiree`. |
 | PD-12 | Classe par libellé sensible à la casse | Repli par libellé insensible à la casse (la résolution par identifiant l'était déjà). |
 
-## Reporté
+## PD-05 : portée de l'auteur (fait)
 
-PD-05 (portée de l'auteur : niveau, classe, groupe) : exige une portée par action dans `ent-auth` (action `publications.rediger`), c'est le lot AN1.
-
-## Tests
-
-`ent-db/src/tests_annonces_an0.rs` : brouillons privés, zéro destinataire, longueurs, aperçu périmé, public changé, compte élève, parent sous interdiction, suppression d'un destinataire refusée. Les tests existants (`tests_messagerie_m0b`, `tests_roles`, contrat mobile) sont adaptés à l'aperçu obligatoire.
+L'action `annonces.publier` admet désormais les portées **établissement, mes classes, mes groupes et désignés** (comme `sante.envoyer`). Un auteur limité (délégation « annoncer à mes classes ») ne vise que sa classe : audiences « tous », « parents » et « personnels » refusées, destinataires filtrés sur son périmètre (une classe qui n'est pas la sienne n'atteint personne, donc refusée), confirmation et retrait réservés à l'auteur. Les critères composables (niveau, groupe, exclusions) arrivent avec AN1.
