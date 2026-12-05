@@ -46,7 +46,7 @@ pub fn PageMateriel() -> impl IntoView {
                 Some(Err(e)) => view! { <ErreurChargement erreur=e on_reessayer=Callback::new(move |_| demandes.refetch())/> }.into_any(),
                 Some(Ok(l)) if l.is_empty() => view! { <p class="texte-attenue">"Aucune demande."</p> }.into_any(),
                 Some(Ok(l)) => {
-                    let gerer = moteur.get().a("agenda.lieux_gerer");
+                    let gerer = moteur.get().a("agenda.lieux.gerer");
                     view! {
                         <ul class="voy-liste voy-liste--simple">
                             {l.into_iter().map(|i| {
@@ -64,7 +64,7 @@ pub fn PageMateriel() -> impl IntoView {
                 }
             }}
         </section>
-        {move || moteur.get().a("agenda.lieux_gerer").then(|| view! {
+        {move || moteur.get().a("agenda.lieux.gerer").then(|| view! {
             <Inventaire biens=biens ecriture=ecriture/>
             <section aria-labelledby="mat-prets">
                 <h2 id="mat-prets" class="vs-section-titre">"Prêts en cours"</h2>

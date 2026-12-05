@@ -9,7 +9,7 @@
 - Registre des données (5 tables), registre de fusion des élèves (`ent_materiel_pret`, domaine « Matériel et prêts »), compteur RLS (+5), `MIGRATIONS.md`.
 
 ## Droits
-Aucune nouvelle action de catalogue (les tests d'`ent-auth` repèrent le catalogue par position et plusieurs fils y ajoutent des droits) : gérer = `agenda.lieux_gerer`, signaler = `agenda.lieux_lire`. À remplacer par `materiel.*` quand Q-M1 sera tranchée.
+Aucune nouvelle action de catalogue (les tests d'`ent-auth` repèrent le catalogue par position et plusieurs fils y ajoutent des droits) : gérer = `agenda.lieux.gerer`, signaler = `agenda.lieux.lire`. À remplacer par `materiel.*` quand Q-M1 sera tranchée.
 
 ## Testé (local, base `ent_ci_test`)
 `tests_materiel_m1` (2 tests d'intégration : inventaire, prêts, retards, retour, réforme, ajout seul du journal ; signalement, doublons, suivi, droits) + 2 tests purs ; `registre_donnees`, `rls_politiques_presentes_et_forcees`, `domain-eleve` (380) ; clippy `-D warnings` sur ent-db, ent-api, domain-eleve.
