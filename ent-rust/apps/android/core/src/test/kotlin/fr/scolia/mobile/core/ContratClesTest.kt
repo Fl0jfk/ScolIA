@@ -85,6 +85,13 @@ class ContratClesTest {
         "eva_saisie_lot" to SaisieEvaRetour.serializer(),
         "rgpd_violations_declarer" to MaDeclaration.serializer(),
         "rgpd_violations_mes_declarations" to ListSerializer(MaDeclaration.serializer()),
+        "personnels_absences_natures" to ListSerializer(NatureAbsence.serializer()),
+        "personnels_absences_declarer" to DeclarationAbsence.serializer(),
+        "personnels_absences_moi" to ListSerializer(AbsencePersonnel.serializer()),
+        "personnels_absences_prolonger" to AbsencePersonnel.serializer(),
+        "personnels_absences_ecourter" to AbsencePersonnel.serializer(),
+        "personnels_absences_confirmer" to AbsencePersonnel.serializer(),
+        "personnels_absences_annuler" to AbsencePersonnel.serializer(),
     )
 
     /** Réponses sans corps (204) : rien à lire. */

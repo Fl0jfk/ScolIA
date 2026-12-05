@@ -2,7 +2,7 @@ import Foundation
 
 /// Écrans de l'appli quotidienne (D-003), dans l'ordre d'affichage par défaut.
 public enum Module: String, CaseIterable, Identifiable, Sendable {
-    case accueil, appel, vieScolaire, absences, notes, saisieNotes, agenda, edt, messagerie, signaler, aesh, mesAmenagements, profil
+    case accueil, appel, vieScolaire, absences, notes, saisieNotes, agenda, edt, messagerie, signaler, aesh, mesAmenagements, mesAbsences, profil
     public var id: String { rawValue }
     public var titre: String {
         switch self {
@@ -15,6 +15,7 @@ public enum Module: String, CaseIterable, Identifiable, Sendable {
         case .agenda: return "Cahier de textes"
         case .edt: return "Emploi du temps"
         case .messagerie: return "Messages"
+        case .mesAbsences: return "Mes absences"
         case .signaler: return "Signaler un incident"
         case .aesh: return "Mes élèves"
         case .mesAmenagements: return "Mes aménagements"
@@ -33,6 +34,7 @@ public enum Module: String, CaseIterable, Identifiable, Sendable {
         case .agenda: return "book"
         case .edt: return "calendar"
         case .messagerie: return "envelope"
+        case .mesAbsences: return "calendar.badge.clock"
         case .signaler: return "lock.shield"
         case .aesh: return "person.2"
         case .mesAmenagements: return "checkmark.shield"
@@ -102,6 +104,9 @@ public enum Capacites {
             if a("notes.saisir") { m.append(.saisieNotes) }
             if enseigne { m.append(.agenda) }
             m += [.messagerie, .edt]
+            // Absences du personnel (socle 15) : tout agent déclare la sienne, sans droit particulier ; le serveur
+            // refuse (403) qui n'a pas d'engagement en cours.
+            m.append(.mesAbsences)
             // Registre des violations (socle 27) : tout personnel déclare en trente secondes ; le registre reste
             // sur le web. Élèves et familles passent par le guichet des droits.
             if a("violations.declarer") { m.append(.signaler) }
@@ -109,7 +114,7 @@ public enum Capacites {
             // « Mes élèves » est proposé au personnel qui n'a ni appel, ni vie scolaire, ni saisie de notes.
             if !m.contains(.appel) && !m.contains(.vieScolaire) && !a("notes.saisir") { m.append(.aesh) }
         }
-        let ordre: [Module] = [.accueil, .appel, .vieScolaire, .absences, .messagerie, .notes, .edt, .agenda, .saisieNotes, .signaler]
+        let ordre: [Module] = [.accueil, .appel, .vieScolaire, .absences, .messagerie, .notes, .edt, .agenda, .saisieNotes, .signaler, .aesh, .mesAbsences]
         let tries = m.sorted { (ordre.firstIndex(of: $0) ?? 99) < (ordre.firstIndex(of: $1) ?? 99) }
         return Espace(profil: profil, modules: tries + [.profil], enrolementRequis: false, enseigne: enseigne)
     }

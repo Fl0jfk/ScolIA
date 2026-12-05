@@ -850,6 +850,88 @@ async fn parcours() -> Option<(Banc, LaboCast, String)> {
     )
     .await;
 
+    // --- Mes absences (absences du personnel, socle 15, lot A12) ------------------------------------------------
+    // Le professeur déclare la sienne (un jour lointain, donc encore annulable), la prolonge, reprend plus tôt, puis
+    // l'annule. « Confirmer » (absence signalée par un collègue) est jouée sur sa propre absence déjà déclarée : le serveur
+    // répond alors sans rien changer (idempotent), ce qui suffit à figer la forme de la réponse.
+    let natures = b
+        .jouer(
+            "personnels_absences_natures",
+            "GET /personnels/absences/natures",
+            "/personnels/absences/natures",
+            Some(&prof),
+            None,
+        )
+        .await;
+    let nature = natures
+        .as_array()
+        .and_then(|a| a.first())
+        .and_then(|n| n["code"].as_str())
+        .unwrap_or_else(|| panic!("aucune nature proposée au professeur : {natures}"))
+        .to_string();
+    let declaree = b
+        .jouer(
+            "personnels_absences_declarer",
+            "POST /personnels/absences",
+            "/personnels/absences",
+            Some(&prof),
+            Some(json!({
+                "nature_code": nature,
+                "debut": "2027-09-20",
+                "fin": "2027-09-21",
+                "fin_provisoire": true,
+            })),
+        )
+        .await;
+    let absence_id = declaree["absences"][0]["id"]
+        .as_str()
+        .unwrap_or_else(|| panic!("absence non créée : {declaree}"))
+        .to_string();
+    let prolongee = b
+        .jouer(
+            "personnels_absences_prolonger",
+            "POST /personnels/absences/{id}/prolonger",
+            &format!("/personnels/absences/{absence_id}/prolonger"),
+            Some(&prof),
+            Some(json!({"fin": "2027-09-23"})),
+        )
+        .await;
+    assert_eq!(prolongee["etat"], "declaree", "prolongation : {prolongee}");
+    b.jouer(
+        "personnels_absences_ecourter",
+        "POST /personnels/absences/{id}/ecourter",
+        &format!("/personnels/absences/{absence_id}/ecourter"),
+        Some(&prof),
+        Some(json!({"fin": "2027-09-22"})),
+    )
+    .await;
+    b.jouer(
+        "personnels_absences_moi",
+        "GET /personnels/absences/moi",
+        "/personnels/absences/moi",
+        Some(&prof),
+        None,
+    )
+    .await;
+    b.jouer(
+        "personnels_absences_confirmer",
+        "POST /personnels/absences/{id}/confirmer",
+        &format!("/personnels/absences/{absence_id}/confirmer"),
+        Some(&prof),
+        Some(json!({})),
+    )
+    .await;
+    let annulee = b
+        .jouer(
+            "personnels_absences_annuler",
+            "POST /personnels/absences/{id}/annuler",
+            &format!("/personnels/absences/{absence_id}/annuler"),
+            Some(&prof),
+            Some(json!({})),
+        )
+        .await;
+    assert_eq!(annulee["etat"], "annulee", "annulation : {annulee}");
+
     // Annonces : la direction en publie une pour tous et une pour les familles de la classe de Harry (sinon les
     // fixtures n'auraient que des listes vides, que tout modèle décode).
     for corps in [

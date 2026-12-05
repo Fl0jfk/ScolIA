@@ -60,3 +60,14 @@ POST /eva/evaluations/{id}/publication
 # et suit l'avancement de ses déclarations (référence et avancement seulement, R-RG32). Le registre reste sur le web.
 POST /rgpd/violations/declarations
 GET /rgpd/violations/declarations
+
+# Mes absences (absences du personnel, socle 15, lot A12) : tout agent déclare la sienne, la suit, la prolonge, reprend
+# plus tôt, l'annule, ou confirme celle qu'un collègue a signalée. Valider, requalifier, les pièces, le remplacement et
+# les compteurs restent sur le web.
+GET /personnels/absences/natures
+GET /personnels/absences/moi
+POST /personnels/absences
+POST /personnels/absences/{id}/prolonger
+POST /personnels/absences/{id}/ecourter
+POST /personnels/absences/{id}/annuler
+POST /personnels/absences/{id}/confirmer

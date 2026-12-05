@@ -339,6 +339,61 @@ class ApiClient(
     suspend fun mesDeclarations(): List<MaDeclaration> =
         get("/rgpd/violations/declarations", ListSerializer(MaDeclaration.serializer()))
 
+    // ---------- Mes absences (absences du personnel, socle 15) ----------
+
+    /** Natures proposées à l'agent connecté pour son engagement. */
+    suspend fun naturesAbsence(): List<NatureAbsence> =
+        get("/personnels/absences/natures", ListSerializer(NatureAbsence.serializer()))
+
+    /** Mes absences (cercle RH : la nature y figure si j'ai le droit de la lire). */
+    suspend fun mesAbsencesPersonnel(): List<AbsencePersonnel> =
+        get("/personnels/absences/moi", ListSerializer(AbsencePersonnel.serializer()))
+
+    /** 201 : une absence par engagement touché ; les chevauchements sont une proposition, jamais un blocage. */
+    suspend fun declarerAbsence(body: DeclarerAbsenceBody, cle: String? = null): DeclarationAbsence =
+        post(
+            "/personnels/absences",
+            json.encodeToString(DeclarerAbsenceBody.serializer(), body),
+            DeclarationAbsence.serializer(),
+            cle = cle,
+        )
+
+    /** « Saisie par erreur » ou « n'a pas eu lieu » : rien n'est supprimé, l'absence passe à `annulee`. */
+    suspend fun annulerAbsence(id: String, cle: String? = null): AbsencePersonnel =
+        post(
+            "/personnels/absences/${seg(id)}/annuler",
+            json.encodeToString(DecisionAbsenceBody.serializer(), DecisionAbsenceBody()),
+            AbsencePersonnel.serializer(),
+            cle = cle,
+        )
+
+    /** « Je prolonge » : nouvelle dernière journée, plus tard que l'ancienne. */
+    suspend fun prolongerAbsence(id: String, body: ChangerFinAbsenceBody, cle: String? = null): AbsencePersonnel =
+        post(
+            "/personnels/absences/${seg(id)}/prolonger",
+            json.encodeToString(ChangerFinAbsenceBody.serializer(), body),
+            AbsencePersonnel.serializer(),
+            cle = cle,
+        )
+
+    /** « Je reprends plus tôt » : nouvelle dernière journée, plus tôt que l'ancienne. */
+    suspend fun ecourterAbsence(id: String, body: ChangerFinAbsenceBody, cle: String? = null): AbsencePersonnel =
+        post(
+            "/personnels/absences/${seg(id)}/ecourter",
+            json.encodeToString(ChangerFinAbsenceBody.serializer(), body),
+            AbsencePersonnel.serializer(),
+            cle = cle,
+        )
+
+    /** L'agent confirme une absence signalée par un collègue (et peut en préciser la nature). */
+    suspend fun confirmerAbsence(id: String, body: ConfirmerAbsenceBody = ConfirmerAbsenceBody(), cle: String? = null): AbsencePersonnel =
+        post(
+            "/personnels/absences/${seg(id)}/confirmer",
+            json.encodeToString(ConfirmerAbsenceBody.serializer(), body),
+            AbsencePersonnel.serializer(),
+            cle = cle,
+        )
+
     // ---------- Mécanique ----------
 
     /** GET brut (JSON texte), utilisé par le cache hors ligne. */

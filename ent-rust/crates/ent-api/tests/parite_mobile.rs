@@ -65,6 +65,25 @@ const EXCLUES: &[(&str, &str)] = &[
         "propre à la session : signalement déclaré par la personne elle-même (G5 complément), aucun objet d'autrui visé",
     ),
     (
+        "GET /personnels/absences/natures",
+        "propre à la session : natures proposées à l'agent connecté pour son engagement (A12), aucun objet d'autrui visé",
+    ),
+    (
+        "GET /personnels/absences/moi",
+        "propre à la session : l'agent relit ses propres absences (A12), aucun objet d'autrui visé",
+    ),
+    (
+        "POST /personnels/absences",
+        "propre à la session : l'agent déclare la sienne (sans `agent_id`, A12) ; le refus de déclarer pour un collègue sans droit est prouvé par les tests ent-db du socle 15",
+    ),
+    (
+        "POST /personnels/absences/{id}/prolonger",
+        "absence de l'agent lui-même ; le refus d'une absence d'autrui (404 uniforme hors du cercle RH) est prouvé par les tests ent-db du socle 15",
+    ),
+    ("POST /personnels/absences/{id}/ecourter", "idem : absence de l'agent lui-même, refus d'autrui prouvé par le socle 15"),
+    ("POST /personnels/absences/{id}/annuler", "idem : annulation avant le début par l'agent lui-même, refus d'autrui prouvé par le socle 15"),
+    ("POST /personnels/absences/{id}/confirmer", "idem : confirmation par l'agent lui-même, refus d'autrui prouvé par le socle 15"),
+    (
         "POST /eva/evaluations",
         "refus exacts déjà prouvés par le banc MB2 (autre professeur, parent, élève, autre établissement)",
     ),

@@ -433,3 +433,76 @@ data class MaDeclaration(
     val avancement: String,
     val message: String = "",
 )
+
+// ---------- Mes absences (absences du personnel, socle 15) ----------
+// Source : `ent-types/src/absences_personnels.rs` (`DeclarerAbsenceBody`, `AbsenceDto`, `NatureDto`, `DeclarationDto`).
+
+/** Une nature d'absence proposée à l'agent pour son engagement (liste courte, dans ses mots). */
+@Serializable
+data class NatureAbsence(
+    val code: String,
+    val libelle: String,
+    val famille: String = "",
+    /** Le texte libre est permis pour cette nature (jamais pour une nature sensible). */
+    @SerialName("texte_libre_permis") val texteLibrePermis: Boolean = false,
+    @SerialName("piece_attendue") val pieceAttendue: String = "",
+)
+
+/** Corps de `POST /personnels/absences` : l'agent connecté déclare sa propre absence (dates inclusives). */
+@Serializable
+data class DeclarerAbsenceBody(
+    @SerialName("nature_code") val natureCode: String? = null,
+    /** `AAAA-MM-JJ`, jour de l'établissement. */
+    val debut: String,
+    val fin: String,
+    /** `HH:MM:SS` ; sans heures : journée entière. */
+    @SerialName("heure_debut") val heureDebut: String? = null,
+    @SerialName("heure_fin") val heureFin: String? = null,
+    @SerialName("texte_libre") val texteLibre: String? = null,
+    /** « Je prolongerai » : la fin est une estimation. */
+    @SerialName("fin_provisoire") val finProvisoire: Boolean = false,
+)
+
+/** Une absence vue par l'agent lui-même (cercle RH). */
+@Serializable
+data class AbsencePersonnel(
+    val id: String,
+    @SerialName("agent_id") val agentId: String = "",
+    /** `signalee`, `declaree`, `en_instruction`, `validee`, `refusee`, `annulee`… */
+    val etat: String,
+    val debut: String,
+    val fin: String,
+    @SerialName("fin_provisoire") val finProvisoire: Boolean = false,
+    @SerialName("nature_code") val natureCode: String? = null,
+    @SerialName("nature_libelle") val natureLibelle: String? = null,
+    @SerialName("texte_libre") val texteLibre: String? = null,
+    /** `interne` : la direction décide ; `externe` : l'employeur décide. */
+    val decision: String = "interne",
+    @SerialName("confirmee_par") val confirmeePar: String? = null,
+)
+
+/** Réponse d'une déclaration : une absence par engagement touché, et les chevauchements à confirmer. */
+@Serializable
+data class DeclarationAbsence(
+    val absences: List<AbsencePersonnel> = emptyList(),
+    val chevauchements: List<String> = emptyList(),
+)
+
+/** Corps de `POST /personnels/absences/{id}/prolonger` ou `/ecourter` : nouvelle dernière journée (inclusive). */
+@Serializable
+data class ChangerFinAbsenceBody(
+    val fin: String,
+    @SerialName("heure_fin") val heureFin: String? = null,
+)
+
+/** Corps de `POST /personnels/absences/{id}/confirmer` : l'agent confirme une absence signalée et précise la nature. */
+@Serializable
+data class ConfirmerAbsenceBody(
+    @SerialName("nature_code") val natureCode: String? = null,
+)
+
+/** Corps des décisions (`annuler`) : tous les champs sont facultatifs. */
+@Serializable
+data class DecisionAbsenceBody(
+    @SerialName("raison_code") val raisonCode: String? = null,
+)

@@ -66,3 +66,17 @@ ios messages_repondre:nb_accuses — modèle iOS en retard sur Android (le cœur
 ios note_periodes:[].date_debut — modèle iOS en retard sur Android (le cœur Kotlin la lit) : à aligner, voir docs/socles/11_MB2_PARITE_COMPLETE.md
 ios note_periodes:[].date_fin — modèle iOS en retard sur Android (le cœur Kotlin la lit) : à aligner, voir docs/socles/11_MB2_PARITE_COMPLETE.md
 ios vs_absences:[].etablissement_id — modèle iOS en retard sur Android (le cœur Kotlin la lit) : à aligner, voir docs/socles/11_MB2_PARITE_COMPLETE.md
+
+# Mes absences (socle 15, A12).
+tous personnels_absences_declarer:absences[].agent_label — son propre nom : l'agent se reconnaît, l'appli ne l'affiche pas
+tous personnels_absences_declarer:absences[].circuit — circuit de validation figé (valideurs, instructeurs) : suivi de la direction, reste sur le web
+tous personnels_absences_moi:[].agent_label — son propre nom : l'agent se reconnaît, l'appli ne l'affiche pas
+tous personnels_absences_moi:[].circuit — circuit de validation figé (valideurs, instructeurs) : suivi de la direction, reste sur le web
+tous personnels_absences_prolonger:agent_label — son propre nom : l'agent se reconnaît, l'appli ne l'affiche pas
+tous personnels_absences_prolonger:circuit — circuit de validation figé (valideurs, instructeurs) : suivi de la direction, reste sur le web
+tous personnels_absences_ecourter:agent_label — son propre nom : l'agent se reconnaît, l'appli ne l'affiche pas
+tous personnels_absences_ecourter:circuit — circuit de validation figé (valideurs, instructeurs) : suivi de la direction, reste sur le web
+tous personnels_absences_confirmer:agent_label — son propre nom : l'agent se reconnaît, l'appli ne l'affiche pas
+tous personnels_absences_confirmer:circuit — circuit de validation figé (valideurs, instructeurs) : suivi de la direction, reste sur le web
+tous personnels_absences_annuler:agent_label — son propre nom : l'agent se reconnaît, l'appli ne l'affiche pas
+tous personnels_absences_annuler:circuit — circuit de validation figé (valideurs, instructeurs) : suivi de la direction, reste sur le web

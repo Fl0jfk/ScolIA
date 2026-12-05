@@ -19,6 +19,8 @@ enum class Module(val titre: String) {
     AESH("Mes élèves"),
     /** Inclusion (IN10a) : aménagements de l'élève, ou de l'enfant pour une famille. */
     MES_AMENAGEMENTS("Mes aménagements"),
+    /** Absences du personnel (socle 15) : déclarer mon absence, suivre, prolonger, annuler. */
+    MES_ABSENCES("Mes absences"),
     PROFIL("Mon compte"),
 }
 
@@ -85,6 +87,9 @@ object Capacites {
                 if (a("notes.saisir")) m += Module.SAISIE_NOTES
                 if (enseigne) m += Module.AGENDA
                 m += listOf(Module.MESSAGERIE, Module.EDT)
+                // Absences du personnel (socle 15) : tout agent déclare la sienne, sans droit particulier ; le serveur
+                // refuse (403) qui n'a pas d'engagement en cours.
+                m += Module.MES_ABSENCES
                 // Registre des violations (socle 27) : tout personnel déclare en trente secondes ; le registre reste
                 // sur le web. Élèves et familles passent par le guichet des droits.
                 if (a("violations.declarer")) m += Module.SIGNALER

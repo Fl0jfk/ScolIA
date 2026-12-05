@@ -295,6 +295,39 @@ public final class ApiClient: @unchecked Sendable {
     /// Mes déclarations : référence et avancement seulement (R-RG32).
     public func mesDeclarations() async throws -> [MaDeclaration] { try await get("/rgpd/violations/declarations") }
 
+    // MARK: Mes absences (absences du personnel, socle 15)
+
+    /// Natures proposées à l'agent connecté pour son engagement.
+    public func naturesAbsence() async throws -> [NatureAbsence] { try await get("/personnels/absences/natures") }
+
+    /// Mes absences (cercle RH : la nature y figure si j'ai le droit de la lire).
+    public func mesAbsencesPersonnel() async throws -> [AbsencePersonnel] { try await get("/personnels/absences/moi") }
+
+    /// 201 : une absence par engagement touché ; les chevauchements sont une proposition, jamais un blocage.
+    public func declarerAbsence(_ body: DeclarerAbsenceBody, cle: String? = nil) async throws -> DeclarationAbsence {
+        try decoder(try await envoyer("POST", "/personnels/absences", corps: try Self.encodeur.encode(body), cle: cle))
+    }
+
+    /// « Saisie par erreur » ou « n'a pas eu lieu » : rien n'est supprimé, l'absence passe à `annulee`.
+    public func annulerAbsence(_ id: String, cle: String? = nil) async throws -> AbsencePersonnel {
+        try decoder(try await envoyer("POST", "/personnels/absences/\(seg(id))/annuler", corps: Data("{}".utf8), cle: cle))
+    }
+
+    /// « Je prolonge » : nouvelle dernière journée, plus tard que l'ancienne.
+    public func prolongerAbsence(_ id: String, _ body: ChangerFinAbsenceBody, cle: String? = nil) async throws -> AbsencePersonnel {
+        try decoder(try await envoyer("POST", "/personnels/absences/\(seg(id))/prolonger", corps: try Self.encodeur.encode(body), cle: cle))
+    }
+
+    /// « Je reprends plus tôt » : nouvelle dernière journée, plus tôt que l'ancienne.
+    public func ecourterAbsence(_ id: String, _ body: ChangerFinAbsenceBody, cle: String? = nil) async throws -> AbsencePersonnel {
+        try decoder(try await envoyer("POST", "/personnels/absences/\(seg(id))/ecourter", corps: try Self.encodeur.encode(body), cle: cle))
+    }
+
+    /// L'agent confirme une absence signalée par un collègue (et peut en préciser la nature).
+    public func confirmerAbsence(_ id: String, _ body: ConfirmerAbsenceBody = ConfirmerAbsenceBody(), cle: String? = nil) async throws -> AbsencePersonnel {
+        try decoder(try await envoyer("POST", "/personnels/absences/\(seg(id))/confirmer", corps: try Self.encodeur.encode(body), cle: cle))
+    }
+
     // MARK: Mécanique
 
     public func getBrut(_ chemin: String) async throws -> Data { try await envoyer("GET", chemin, corps: nil) }

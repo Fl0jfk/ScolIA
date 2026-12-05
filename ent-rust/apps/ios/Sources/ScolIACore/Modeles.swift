@@ -405,3 +405,132 @@ public struct MaDeclaration: Codable, Identifiable, Sendable {
     public let avancement: String
     public let message: String
 }
+
+// MARK: Mes absences (absences du personnel, socle 15)
+// Source : `ent-types/src/absences_personnels.rs` (`DeclarerAbsenceBody`, `AbsenceDto`, `NatureDto`, `DeclarationDto`).
+
+/// Une nature d'absence proposée à l'agent pour son engagement (liste courte, dans ses mots).
+public struct NatureAbsence: Codable, Identifiable, Equatable, Sendable {
+    public let code: String
+    public let libelle: String
+    public let famille: String
+    /// Le texte libre est permis pour cette nature (jamais pour une nature sensible).
+    public let texteLibrePermis: Bool
+    public let pieceAttendue: String
+    public var id: String { code }
+
+    public init(code: String, libelle: String, famille: String = "", texteLibrePermis: Bool = false, pieceAttendue: String = "") {
+        self.code = code
+        self.libelle = libelle
+        self.famille = famille
+        self.texteLibrePermis = texteLibrePermis
+        self.pieceAttendue = pieceAttendue
+    }
+}
+
+/// Corps de `POST /personnels/absences` : l'agent connecté déclare sa propre absence (dates inclusives).
+public struct DeclarerAbsenceBody: Codable, Equatable, Sendable {
+    public let natureCode: String?
+    /// `AAAA-MM-JJ`, jour de l'établissement.
+    public let debut: String
+    public let fin: String
+    /// `HH:MM:SS` ; sans heures : journée entière.
+    public let heureDebut: String?
+    public let heureFin: String?
+    public let texteLibre: String?
+    /// « Je prolongerai » : la fin est une estimation.
+    public let finProvisoire: Bool
+
+    public init(natureCode: String? = nil, debut: String, fin: String, heureDebut: String? = nil, heureFin: String? = nil,
+                texteLibre: String? = nil, finProvisoire: Bool = false) {
+        self.natureCode = natureCode
+        self.debut = debut
+        self.fin = fin
+        self.heureDebut = heureDebut
+        self.heureFin = heureFin
+        self.texteLibre = texteLibre
+        self.finProvisoire = finProvisoire
+    }
+}
+
+/// Une absence vue par l'agent lui-même (cercle RH).
+public struct AbsencePersonnel: Codable, Identifiable, Equatable, Sendable {
+    public let id: String
+    public let agentId: String?
+    /// `signalee`, `declaree`, `en_instruction`, `validee`, `refusee`, `annulee`…
+    public let etat: String
+    public let debut: String
+    public let fin: String
+    public let finProvisoire: Bool
+    public let natureCode: String?
+    public let natureLibelle: String?
+    public let texteLibre: String?
+    /// `interne` : la direction décide ; `externe` : l'employeur décide.
+    public let decision: String
+    public let confirmeePar: String?
+
+    public init(id: String, agentId: String? = nil, etat: String, debut: String, fin: String, finProvisoire: Bool = false,
+                natureCode: String? = nil, natureLibelle: String? = nil, texteLibre: String? = nil,
+                decision: String = "interne", confirmeePar: String? = nil) {
+        self.id = id
+        self.agentId = agentId
+        self.etat = etat
+        self.debut = debut
+        self.fin = fin
+        self.finProvisoire = finProvisoire
+        self.natureCode = natureCode
+        self.natureLibelle = natureLibelle
+        self.texteLibre = texteLibre
+        self.decision = decision
+        self.confirmeePar = confirmeePar
+    }
+
+    // Décodage tolérant : seuls `id`, `etat`, `debut` et `fin` sont indispensables.
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        agentId = try c.decodeIfPresent(String.self, forKey: .agentId)
+        etat = try c.decode(String.self, forKey: .etat)
+        debut = try c.decode(String.self, forKey: .debut)
+        fin = try c.decode(String.self, forKey: .fin)
+        finProvisoire = try c.decodeIfPresent(Bool.self, forKey: .finProvisoire) ?? false
+        natureCode = try c.decodeIfPresent(String.self, forKey: .natureCode)
+        natureLibelle = try c.decodeIfPresent(String.self, forKey: .natureLibelle)
+        texteLibre = try c.decodeIfPresent(String.self, forKey: .texteLibre)
+        decision = try c.decodeIfPresent(String.self, forKey: .decision) ?? "interne"
+        confirmeePar = try c.decodeIfPresent(String.self, forKey: .confirmeePar)
+    }
+}
+
+/// Réponse d'une déclaration : une absence par engagement touché, et les chevauchements à confirmer.
+public struct DeclarationAbsence: Codable, Equatable, Sendable {
+    public let absences: [AbsencePersonnel]
+    public let chevauchements: [String]
+
+    public init(absences: [AbsencePersonnel] = [], chevauchements: [String] = []) {
+        self.absences = absences
+        self.chevauchements = chevauchements
+    }
+
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        absences = try c.decodeIfPresent([AbsencePersonnel].self, forKey: .absences) ?? []
+        chevauchements = try c.decodeIfPresent([String].self, forKey: .chevauchements) ?? []
+    }
+}
+
+/// Corps de `POST /personnels/absences/{id}/prolonger` ou `/ecourter` : nouvelle dernière journée (inclusive).
+public struct ChangerFinAbsenceBody: Codable, Equatable, Sendable {
+    public let fin: String
+    public let heureFin: String?
+    public init(fin: String, heureFin: String? = nil) {
+        self.fin = fin
+        self.heureFin = heureFin
+    }
+}
+
+/// Corps de `POST /personnels/absences/{id}/confirmer` : l'agent confirme une absence signalée et précise la nature.
+public struct ConfirmerAbsenceBody: Codable, Equatable, Sendable {
+    public let natureCode: String?
+    public init(natureCode: String? = nil) { self.natureCode = natureCode }
+}

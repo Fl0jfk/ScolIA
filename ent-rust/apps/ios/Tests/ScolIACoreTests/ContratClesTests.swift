@@ -78,6 +78,15 @@ final class ContratClesTests: XCTestCase {
             try await $0.declarerIncident(Signalement.corps(intitule: "Clé USB perdue", description: "", sansDonneePersonnelle: false))
         },
         "rgpd_violations_mes_declarations": { try await $0.mesDeclarations() },
+        "personnels_absences_natures": { try await $0.naturesAbsence() },
+        "personnels_absences_declarer": {
+            try await $0.declarerAbsence(AbsencesPersonnel.corps(.init(debut: "20/09/2027", fin: "21/09/2027")))
+        },
+        "personnels_absences_moi": { try await $0.mesAbsencesPersonnel() },
+        "personnels_absences_prolonger": { try await $0.prolongerAbsence("a1", ChangerFinAbsenceBody(fin: "2027-09-23")) },
+        "personnels_absences_ecourter": { try await $0.ecourterAbsence("a1", ChangerFinAbsenceBody(fin: "2027-09-22")) },
+        "personnels_absences_confirmer": { try await $0.confirmerAbsence("a1") },
+        "personnels_absences_annuler": { try await $0.annulerAbsence("a1") },
     ]
 
     /// Réponses sans corps (204) : rien à lire.
