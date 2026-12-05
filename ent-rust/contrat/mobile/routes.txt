@@ -78,3 +78,8 @@ GET /personnels/absences/organisation
 GET /personnels/absences/a-valider
 POST /personnels/absences/{id}/valider
 POST /personnels/absences/{id}/refuser
+
+# Annuaire interne et Mon service (personnels, socle 6, lot P12) : retrouver un collègue (jamais de téléphone) et relire
+# ses propres services et heures. L'organisation des services reste sur le web.
+GET /personnels/annuaire
+GET /personnels/moi/services

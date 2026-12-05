@@ -522,3 +522,47 @@ data class AbsenceOrganisation(
     /** `false` : signalée seulement, à ne pas annoncer à l'extérieur (R-AP46). */
     val confirmee: Boolean = true,
 )
+
+// ---------- Annuaire et mon service (personnels, socle 6, lot P12) ----------
+// Source : `ent-types/src/personnels.rs` (`AgentResumeDto`) et `personnels_services.rs` (`MesServicesDto`, `ServiceDto`).
+
+/** Une ligne de l'annuaire interne : jamais de téléphone ; l'e-mail est réservé à l'annuaire interne. */
+@Serializable
+data class AgentResume(
+    @SerialName("agent_id") val agentId: String,
+    @SerialName("nom_affiche") val nomAffiche: String,
+    @SerialName("fonction_libelle") val fonctionLibelle: String? = null,
+    /** `prevu`, `actif`, `suspendu`, `parti`. */
+    val etat: String = "actif",
+    val email: String? = null,
+    @SerialName("identite_restreinte") val identiteRestreinte: Boolean = false,
+)
+
+/** Un service de l'agent connecté (matière, modalité, volume horaire). */
+@Serializable
+data class ServiceAgent(
+    val id: String,
+    @SerialName("matiere_libelle") val matiereLibelle: String = "",
+    val modalite: String = "",
+    val code: String? = null,
+    @SerialName("heures_hebdo") val heuresHebdo: Double? = null,
+    @SerialName("heures_annuelles") val heuresAnnuelles: Double? = null,
+    val du: String? = null,
+    val au: String? = null,
+    val etat: String = "",
+    val vacant: Boolean = false,
+)
+
+/** Alerte de cohérence : jamais bloquante. */
+@Serializable
+data class AlerteService(val code: String)
+
+/** `GET /personnels/moi/services` : mes services, mes heures attribuées et dues. */
+@Serializable
+data class MesServices(
+    val le: String,
+    val services: List<ServiceAgent> = emptyList(),
+    @SerialName("heures_attribuees") val heuresAttribuees: Double = 0.0,
+    @SerialName("heures_dues") val heuresDues: Double? = null,
+    val alertes: List<AlerteService> = emptyList(),
+)

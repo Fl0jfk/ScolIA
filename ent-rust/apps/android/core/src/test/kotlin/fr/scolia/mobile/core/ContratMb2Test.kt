@@ -99,6 +99,8 @@ class ContratMb2Test {
         "personnels_absences_a_valider" to { c -> c.absencesAValider() },
         "personnels_absences_valider" to { c -> c.validerAbsence("a1") },
         "personnels_absences_refuser" to { c -> c.refuserAbsence("a1", "Dossier incomplet") },
+        "personnels_annuaire" to { c -> c.annuaire("") },
+        "personnels_mes_services" to { c -> c.mesServices() },
     )
 
     /** Méthodes publiques d'[ApiClient] qui ne consomment pas une fixture, avec la raison. */
@@ -175,6 +177,7 @@ class ContratMb2Test {
             "declarerIncident", "mesDeclarations",
             "naturesAbsence", "declarerAbsence", "mesAbsencesPersonnel", "prolongerAbsence", "ecourterAbsence", "confirmerAbsence", "annulerAbsence",
             "absencesEquipe", "absencesAValider", "validerAbsence", "refuserAbsence",
+            "annuaire", "mesServices",
         ) + horsFixtures.keys
         val publiques = ApiClient::class.java.declaredMethods
             .filter { java.lang.reflect.Modifier.isPublic(it.modifiers) && !it.isSynthetic }

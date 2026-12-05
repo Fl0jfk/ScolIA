@@ -283,6 +283,8 @@ fun icone(m: Module): ImageVector = when (m) {
     Module.SIGNALER -> Icons.Filled.Lock
     Module.MES_ABSENCES -> Icons.Filled.DateRange
     Module.ABSENCES_EQUIPE -> Icons.Filled.Person
+    Module.ANNUAIRE -> Icons.Filled.Person
+    Module.MON_SERVICE -> Icons.Filled.DateRange
     Module.AESH -> Icons.Filled.Person
     Module.MES_AMENAGEMENTS -> Icons.Filled.CheckCircle
     Module.PROFIL -> Icons.Filled.AccountCircle

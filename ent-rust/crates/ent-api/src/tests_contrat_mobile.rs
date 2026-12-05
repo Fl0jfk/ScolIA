@@ -1001,6 +1001,26 @@ async fn parcours() -> Option<(Banc, LaboCast, String)> {
         .await;
     assert_eq!(annulee["etat"], "annulee", "annulation : {annulee}");
 
+    // Annuaire interne (la direction cherche un collègue) et « Mon service » (l'enseignant relit ses heures).
+    let annuaire = b
+        .jouer(
+            "personnels_annuaire",
+            "GET /personnels/annuaire",
+            "/personnels/annuaire?q=&limite=50",
+            Some(&direction),
+            None,
+        )
+        .await;
+    assert!(annuaire.is_array(), "annuaire : {annuaire}");
+    b.jouer(
+        "personnels_mes_services",
+        "GET /personnels/moi/services",
+        "/personnels/moi/services",
+        Some(&prof),
+        None,
+    )
+    .await;
+
     // Annonces : la direction en publie une pour tous et une pour les familles de la classe de Harry (sinon les
     // fixtures n'auraient que des listes vides, que tout modèle décode).
     for corps in [

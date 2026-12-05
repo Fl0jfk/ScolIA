@@ -97,6 +97,14 @@ const EXCLUES: &[(&str, &str)] = &[
     ),
     ("POST /personnels/absences/{id}/refuser", "idem : droit `valider`, refus prouvés par le socle 15"),
     (
+        "GET /personnels/annuaire",
+        "droit `personnels.annuaire` (P12) : annuaire interne des agents en poste, sans téléphone, refus des autres rôles prouvé par les tests ent-api du socle 6",
+    ),
+    (
+        "GET /personnels/moi/services",
+        "propre à la session : l'enseignant relit ses propres services et heures (P12), aucun objet d'autrui visé",
+    ),
+    (
         "POST /eva/evaluations",
         "refus exacts déjà prouvés par le banc MB2 (autre professeur, parent, élève, autre établissement)",
     ),

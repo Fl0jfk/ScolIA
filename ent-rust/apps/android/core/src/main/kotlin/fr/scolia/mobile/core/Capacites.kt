@@ -23,6 +23,10 @@ enum class Module(val titre: String) {
     MES_ABSENCES("Mes absences"),
     /** Absences du personnel (socle 15) : qui est absent, et la file du valideur. */
     ABSENCES_EQUIPE("Absences de l'équipe"),
+    /** Personnels (socle 6, P12) : annuaire interne des collègues. */
+    ANNUAIRE("Annuaire"),
+    /** Personnels (socle 6, P12) : mes services et mes heures. */
+    MON_SERVICE("Mon service"),
     PROFIL("Mon compte"),
 }
 
@@ -92,6 +96,9 @@ object Capacites {
                 // Absences du personnel (socle 15) : tout agent déclare la sienne, sans droit particulier ; le serveur
                 // refuse (403) qui n'a pas d'engagement en cours.
                 m += Module.MES_ABSENCES
+                // Annuaire interne (P12) : droit `personnels.annuaire` ; mes services : l'enseignant voit ses heures.
+                if (a("personnels.annuaire")) m += Module.ANNUAIRE
+                if (enseigne) m += Module.MON_SERVICE
                 // Qui est absent aujourd'hui (organisation de la journée) et file du valideur : droits du socle 15 ;
                 // le serveur filtre (confidentialité renforcée) et refuse (403) le reste.
                 if (a("personnels.absences.valider") || a("personnels.absences.lire_organisation") || a("personnels.absences.lire_nature")) {

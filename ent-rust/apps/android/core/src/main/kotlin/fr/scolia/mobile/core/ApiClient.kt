@@ -422,6 +422,15 @@ class ApiClient(
             cle = cle,
         )
 
+    // ---------- Annuaire et mon service (personnels, socle 6, lot P12) ----------
+
+    /** Annuaire interne des agents en poste (`personnels.annuaire`) ; `q` : nom ou fonction, `limite` : 50 au plus côté écran. */
+    suspend fun annuaire(recherche: String, limite: Int = 50): List<AgentResume> =
+        get("/personnels/annuaire?q=${q(recherche)}&limite=$limite", ListSerializer(AgentResume.serializer()))
+
+    /** Mes services de l'année, mes heures attribuées et dues (portée « moi » : tout le personnel). */
+    suspend fun mesServices(): MesServices = get("/personnels/moi/services", MesServices.serializer())
+
     // ---------- Mécanique ----------
 
     /** GET brut (JSON texte), utilisé par le cache hors ligne. */

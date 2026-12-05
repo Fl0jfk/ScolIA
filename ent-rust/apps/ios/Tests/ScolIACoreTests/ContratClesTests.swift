@@ -91,6 +91,8 @@ final class ContratClesTests: XCTestCase {
         "personnels_absences_a_valider": { try await $0.absencesAValider() },
         "personnels_absences_valider": { try await $0.validerAbsence("a1") },
         "personnels_absences_refuser": { try await $0.refuserAbsence("a1", note: "Dossier incomplet") },
+        "personnels_annuaire": { try await $0.annuaire(recherche: "") },
+        "personnels_mes_services": { try await $0.mesServices() },
     ]
 
     /// Réponses sans corps (204) : rien à lire.

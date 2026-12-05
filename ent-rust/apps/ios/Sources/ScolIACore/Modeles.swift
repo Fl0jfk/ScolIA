@@ -579,3 +579,111 @@ public struct AbsenceOrganisation: Codable, Identifiable, Equatable, Sendable {
         confirmee = try c.decodeIfPresent(Bool.self, forKey: .confirmee) ?? true
     }
 }
+
+// MARK: Annuaire et mon service (personnels, socle 6, lot P12)
+// Source : `ent-types/src/personnels.rs` (`AgentResumeDto`) et `personnels_services.rs` (`MesServicesDto`, `ServiceDto`).
+
+/// Une ligne de l'annuaire interne : jamais de téléphone ; l'e-mail est réservé à l'annuaire interne.
+public struct AgentResume: Codable, Identifiable, Equatable, Sendable {
+    public let agentId: String
+    public let nomAffiche: String
+    public let fonctionLibelle: String?
+    /// `prevu`, `actif`, `suspendu`, `parti`.
+    public let etat: String
+    public let email: String?
+    public let identiteRestreinte: Bool
+    public var id: String { agentId }
+
+    public init(agentId: String, nomAffiche: String, fonctionLibelle: String? = nil, etat: String = "actif", email: String? = nil, identiteRestreinte: Bool = false) {
+        self.agentId = agentId
+        self.nomAffiche = nomAffiche
+        self.fonctionLibelle = fonctionLibelle
+        self.etat = etat
+        self.email = email
+        self.identiteRestreinte = identiteRestreinte
+    }
+
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        agentId = try c.decode(String.self, forKey: .agentId)
+        nomAffiche = try c.decode(String.self, forKey: .nomAffiche)
+        fonctionLibelle = try c.decodeIfPresent(String.self, forKey: .fonctionLibelle)
+        etat = try c.decodeIfPresent(String.self, forKey: .etat) ?? "actif"
+        email = try c.decodeIfPresent(String.self, forKey: .email)
+        identiteRestreinte = try c.decodeIfPresent(Bool.self, forKey: .identiteRestreinte) ?? false
+    }
+}
+
+/// Un service de l'agent connecté (matière, modalité, volume horaire).
+public struct ServiceAgent: Codable, Identifiable, Equatable, Sendable {
+    public let id: String
+    public let matiereLibelle: String
+    public let modalite: String
+    public let code: String?
+    public let heuresHebdo: Double?
+    public let heuresAnnuelles: Double?
+    public let du: String?
+    public let au: String?
+    public let etat: String
+    public let vacant: Bool
+
+    public init(id: String, matiereLibelle: String = "", modalite: String = "", code: String? = nil, heuresHebdo: Double? = nil,
+                heuresAnnuelles: Double? = nil, du: String? = nil, au: String? = nil, etat: String = "", vacant: Bool = false) {
+        self.id = id
+        self.matiereLibelle = matiereLibelle
+        self.modalite = modalite
+        self.code = code
+        self.heuresHebdo = heuresHebdo
+        self.heuresAnnuelles = heuresAnnuelles
+        self.du = du
+        self.au = au
+        self.etat = etat
+        self.vacant = vacant
+    }
+
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        matiereLibelle = try c.decodeIfPresent(String.self, forKey: .matiereLibelle) ?? ""
+        modalite = try c.decodeIfPresent(String.self, forKey: .modalite) ?? ""
+        code = try c.decodeIfPresent(String.self, forKey: .code)
+        heuresHebdo = try c.decodeIfPresent(Double.self, forKey: .heuresHebdo)
+        heuresAnnuelles = try c.decodeIfPresent(Double.self, forKey: .heuresAnnuelles)
+        du = try c.decodeIfPresent(String.self, forKey: .du)
+        au = try c.decodeIfPresent(String.self, forKey: .au)
+        etat = try c.decodeIfPresent(String.self, forKey: .etat) ?? ""
+        vacant = try c.decodeIfPresent(Bool.self, forKey: .vacant) ?? false
+    }
+}
+
+/// Alerte de cohérence : jamais bloquante.
+public struct AlerteService: Codable, Equatable, Sendable {
+    public let code: String
+    public init(code: String) { self.code = code }
+}
+
+/// `GET /personnels/moi/services` : mes services, mes heures attribuées et dues.
+public struct MesServices: Codable, Equatable, Sendable {
+    public let le: String
+    public let services: [ServiceAgent]
+    public let heuresAttribuees: Double
+    public let heuresDues: Double?
+    public let alertes: [AlerteService]
+
+    public init(le: String, services: [ServiceAgent] = [], heuresAttribuees: Double = 0, heuresDues: Double? = nil, alertes: [AlerteService] = []) {
+        self.le = le
+        self.services = services
+        self.heuresAttribuees = heuresAttribuees
+        self.heuresDues = heuresDues
+        self.alertes = alertes
+    }
+
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        le = try c.decode(String.self, forKey: .le)
+        services = try c.decodeIfPresent([ServiceAgent].self, forKey: .services) ?? []
+        heuresAttribuees = try c.decodeIfPresent(Double.self, forKey: .heuresAttribuees) ?? 0
+        heuresDues = try c.decodeIfPresent(Double.self, forKey: .heuresDues)
+        alertes = try c.decodeIfPresent([AlerteService].self, forKey: .alertes) ?? []
+    }
+}

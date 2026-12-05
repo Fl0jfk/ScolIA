@@ -348,6 +348,16 @@ public final class ApiClient: @unchecked Sendable {
         try decoder(try await envoyer("POST", "/personnels/absences/\(seg(id))/refuser", corps: try Self.encodeur.encode(DecisionAbsenceBody(note: note)), cle: cle))
     }
 
+    // MARK: Annuaire et mon service (personnels, socle 6, lot P12)
+
+    /// Annuaire interne des agents en poste (`personnels.annuaire`) ; `recherche` : nom ou fonction.
+    public func annuaire(recherche: String, limite: Int = 50) async throws -> [AgentResume] {
+        try await get("/personnels/annuaire?q=\(q(recherche))&limite=\(limite)")
+    }
+
+    /// Mes services de l'année, mes heures attribuées et dues (portée « moi » : tout le personnel).
+    public func mesServices() async throws -> MesServices { try await get("/personnels/moi/services") }
+
     // MARK: Mécanique
 
     public func getBrut(_ chemin: String) async throws -> Data { try await envoyer("GET", chemin, corps: nil) }
