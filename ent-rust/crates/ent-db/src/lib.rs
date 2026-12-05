@@ -294,6 +294,8 @@ mod tests_rgpd_g3a;
 #[cfg(all(test, feature = "labo"))]
 mod tests_rgpd_g5;
 #[cfg(all(test, feature = "labo"))]
+mod tests_rgpd_g6a;
+#[cfg(all(test, feature = "labo"))]
 mod tests_rgpd_g3a_correctifs;
 #[cfg(all(test, feature = "labo"))]
 mod tests_rgpd_g9;
@@ -483,6 +485,7 @@ mod oidc_repo;
 mod pra;
 pub mod conservation;
 pub mod conservation_regles;
+pub mod conservation_moteur;
 pub mod droits_demandes;
 pub mod conformite_aipd;
 pub mod droits_extrait;

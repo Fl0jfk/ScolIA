@@ -650,6 +650,12 @@ pub enum Action {
     /// ★ Socle 27 : valider une règle de conservation. Rôle paramétrable (D-017) : le DPO en général ;
     /// aucun profil historique ne la porte, une règle non validée n'autorise aucune destruction (R-RG1).
     ConservationReglesValider,
+    /// Socle 27, palier G6a (RGP-272, RGP-273) : poser, prolonger la revue et lever un gel des sorts finaux sur un objet.
+    ConservationGeler,
+    /// Socle 27, palier G6a (RGP-275) : consulter les objets en conservation intermédiaire (lecture tracée).
+    ConservationIntermediaireLire,
+    /// Socle 27, palier G6a (RGP-178) : rendre un objet à l'utilité courante (erreur, retour d'un élève), avec motif.
+    ConservationIntermediaireRendre,
     /// ★ Socle 27, lot G2 : valider une version du registre des traitements et publier les mentions d'information.
     ConformiteValider,
     /// Socle 27, lot G2 : déclarer les sous-traitants propres à l'établissement et objecter à une annonce de la plateforme.
@@ -822,7 +828,7 @@ pub enum Portee {
 }
 
 impl Action {
-    pub const TOUTES: [Action; 329] = [
+    pub const TOUTES: [Action; 332] = [
         Action::NotesLire,
         Action::NotesSaisir,
         Action::CompetencesEvaluer,
@@ -1014,6 +1020,9 @@ impl Action {
         Action::ConformiteGerer,
         Action::ConservationReglesProposer,
         Action::ConservationReglesValider,
+        Action::ConservationGeler,
+        Action::ConservationIntermediaireLire,
+        Action::ConservationIntermediaireRendre,
         Action::ConformiteValider,
         Action::SoustraitantsGerer,
         // Socle 27, lot G3a : guichet des demandes de droits.
@@ -1469,6 +1478,9 @@ impl Action {
             Self::ConformiteGerer => "conformite.gerer",
             Self::ConservationReglesProposer => "conservation.regles.proposer",
             Self::ConservationReglesValider => "conservation.regles.valider",
+            Self::ConservationGeler => "conservation.geler",
+            Self::ConservationIntermediaireLire => "conservation.intermediaire.lire",
+            Self::ConservationIntermediaireRendre => "conservation.intermediaire.rendre",
             Self::ConformiteValider => "conformite.valider",
             Self::SoustraitantsGerer => "soustraitants.gerer",
             Self::DroitsRecevoir => "droits.recevoir",
@@ -1806,6 +1818,9 @@ impl Action {
             Self::ConformiteGerer => "Désigner le DPO, compléter le registre et les documents de conformité",
             Self::ConservationReglesProposer => "Ajuster une règle de conservation dans ses bornes, avec motif",
             Self::ConservationReglesValider => "Valider une règle de conservation (DPO ou rôle désigné par l'établissement)",
+            Self::ConservationGeler => "Poser, revoir et lever un gel des sorts finaux sur un objet (contentieux, recours, signalement)",
+            Self::ConservationIntermediaireLire => "Consulter les objets en conservation intermédiaire (lecture tracée)",
+            Self::ConservationIntermediaireRendre => "Rendre un objet en conservation intermédiaire à l'utilité courante, avec motif",
             Self::ConformiteValider => "Valider une version du registre des traitements et publier les mentions d'information",
             Self::SoustraitantsGerer => "Déclarer les sous-traitants de l'établissement et objecter à une annonce de la plateforme",
             Self::DroitsRecevoir => "Enregistrer une demande de droit et vérifier l'identité du demandeur",
@@ -2193,6 +2208,9 @@ impl Action {
             | Self::ConformiteGerer
             | Self::ConservationReglesProposer
             | Self::ConservationReglesValider
+            | Self::ConservationGeler
+            | Self::ConservationIntermediaireLire
+            | Self::ConservationIntermediaireRendre
             | Self::ConformiteValider
             | Self::SoustraitantsGerer
             | Self::DroitsRecevoir
@@ -3161,6 +3179,11 @@ fn socle_27_rgpd(role: Role, d: &mut Vec<(Action, Portee)>) {
         d.push(etab(ConformiteLire));
         d.push(etab(ConformiteGerer));
         d.push(etab(ConservationReglesProposer));
+        // Palier G6a : la direction pose et lève un gel, lit la conservation intermédiaire et rend un objet à
+        // l'utilité courante ; la validation des règles reste celle du DPO (rôle D-017).
+        d.push(etab(ConservationGeler));
+        d.push(etab(ConservationIntermediaireLire));
+        d.push(etab(ConservationIntermediaireRendre));
         d.push(etab(ConformiteValider));
         d.push(etab(SoustraitantsGerer));
         // Lot G3a, guichet des droits (§12.1) : la direction reçoit, traite, remet et arbitre.
@@ -3529,7 +3552,8 @@ mod tests {
         ] {
             for x in [
                 ConformiteLire, ConformiteGerer, ConformiteValider, SoustraitantsGerer,
-                ConservationReglesProposer, ConservationReglesValider,
+                ConservationReglesProposer, ConservationReglesValider, ConservationGeler,
+                ConservationIntermediaireLire, ConservationIntermediaireRendre,
             ] {
                 assert!(!a(r, x), "{r:?} ne doit pas avoir {x:?} par défaut");
             }
@@ -3572,6 +3596,9 @@ mod tests {
         assert!(a(Role::Direction, ConformiteGerer));
         assert!(a(Role::Direction, ConservationReglesProposer));
         assert!(a(Role::Direction, ConformiteValider));
+        for x in [ConservationGeler, ConservationIntermediaireLire, ConservationIntermediaireRendre] {
+            assert!(a(Role::Direction, x), "la direction a {x:?} par défaut (G6a)");
+        }
         assert!(a(Role::Direction, SoustraitantsGerer));
         assert!(!a(Role::Direction, ConservationReglesValider), "la validation est celle du DPO");
         // Palier G5 : tout personnel déclare ; seule la direction gère et décide (le DPO par un rôle D-017).

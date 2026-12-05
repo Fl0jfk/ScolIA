@@ -793,3 +793,6 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 **2444** `competences_c2_positionnements` (socle 22, lot C2a : positionnements d'observation, historique des valeurs remplacées par déclencheur, suppression refusée, RLS). Fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé. 2 tables d'établissement avec RLS (+2 au compteur du test RLS).
 
 **2446** `competences_c3_syntheses` (socle 22, lot C3a : synthèses de période et historique des valeurs remplacées, suppression refusée, RLS). Fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé. 2 tables d'établissement avec RLS (+2 au compteur du test RLS).
+
+## Mise à jour du 2026-12-05 (socle 27, palier G6a, branche `claude/rgpd-g6a`, issue de `ENT`)
+Consommée : **2548** `rgpd_g6a_gels_intermediaire` : `cons_gel` (un gel ouvert par objet, motif et référence ; objet, motif et pose figés par trigger ; jamais supprimé), `cons_gel_journal` (ajout seul), `cons_echeance` (une ligne par objet et catégorie, version de règle conservée, R-RG39), `cons_intermediaire`, `cons_execution` (registre des exécutions, rejeu R-RG22), RLS par `ent_rls_poser`. **2549** (seconde migration du G6 dans la conception : fin d'année, sortie d'élève, effacements accordés) **non consommée**. `MIGRATION_TAG` inchangé. Exceptions D-036 : aucune.

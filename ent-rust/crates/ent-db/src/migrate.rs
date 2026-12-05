@@ -890,6 +890,10 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // règle 38. Leurs fonctions portent leur `search_path`. Numéros sous 6434 : `MIGRATION_TAG` inchangé.
     m!("2803_resto_r1_services_formules"),
     m!("2804_resto_r1_non_repas"),
+    // Socle 27, palier G6a (2548, plage 2540–2559) : moteur de conservation, première tranche — gels (journal en ajout
+    // seul), échéances, conservation intermédiaire, registre des exécutions. En fin de tableau (règle 38) ; chacune de
+    // ses fonctions porte `SET search_path = pg_catalog, public, pg_temp`. `MIGRATION_TAG` inchangé (sous 3808).
+    m!("2548_rgpd_g6a_gels_intermediaire"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
