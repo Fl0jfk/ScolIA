@@ -866,11 +866,27 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // Socle 42 voyages, lot V7a (730, répercussions du cœur sur les séjours : journal avec source, tâches à décider ; **fin de
     // tableau**, règle 38). Sa fonction porte son `search_path`. Numéro sous 6429 : `MIGRATION_TAG` inchangé.
     m!("730_sortie_repercussions"),
+    // Socle 22, lot C0 (2440, correctifs urgents : journal en ajout seul des écrasements de positionnements, CD1 ;
+    // **fin de tableau**, règle 38). Ses fonctions portent leur `search_path`. Numéro sous 6429 : `MIGRATION_TAG` inchangé.
+    m!("2440_competences_c0_journal"),
+    // Socle 40 (restauration), lot R0 (plage 2800–2819) : intégrité (clés composites, grilles sans chevauchement),
+    // cause codée des dispenses (motif libre gelé), passages (empreinte de badge, annulation motivée, journal des
+    // lectures de consignes). Règle 38 : en fin de tableau. Sous 3808 : `MIGRATION_TAG` inchangé.
+    m!("2800_resto_r0_integrite"),
+    m!("2801_resto_r0_dispense_cause"),
+    m!("2802_resto_r0_passages"),
+    // Socle 22, lot C1 (2441 : référentiel national, 2442 : paramètres de l'année, 2443 : référentiels versionnés de l'établissement ;
+    // **fin de tableau**, règle 38). Leurs fonctions portent leur `search_path`. Numéros sous 6429 : `MIGRATION_TAG` inchangé.
+    m!("2441_competences_c1_national"),
+    m!("2442_competences_c1_parametres"),
+    m!("2443_competences_c1_referentiels"),
     // Socle 42 voyages, lot V10a (731, programmation annuelle des sorties et voyages : projets soumis à validation, historique ajout seul ;
     // **fin de tableau**, règle 38). Numéro sous 6429 : `MIGRATION_TAG` inchangé.
     m!("731_sortie_programmation"),
     // Socle 42 voyages, lot V3a (732, appel de départ et constat du retour, ajout seul ; **fin de tableau**, règle 38). Sous 6429 : `MIGRATION_TAG` inchangé.
     m!("732_sortie_appel"),
+    // Socle 42 voyages, lot V3a suite (735, remise tracée au retour, garde de l'état remplacée ; **fin de tableau**, règle 38). `MIGRATION_TAG` inchangé.
+    m!("735_sortie_remise"),
     // Socle 42 voyages, lot V8a (733, délibération du CA et délai exécutoire, ajout seul ; **fin de tableau**, règle 38). Sous 6429 : `MIGRATION_TAG` inchangé.
     m!("733_sortie_deliberation"),
 ];

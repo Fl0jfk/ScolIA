@@ -9,7 +9,7 @@ use axum::http::{header, StatusCode};
 use axum::routing::{delete, get, post};
 use axum::{Json, Router};
 use ent_db::inclusion_in1::{
-    DesignerReferent, EleveInvite, InviteVue, LigneJournal, ModifierParametres, NouvelInvite, Parametres, ReferentVue,
+    DesignerReferent, EleveInvite, InviteVue, LigneJournal, MesAcces, ModifierParametres, NouvelInvite, Parametres, ReferentVue,
 };
 use ent_db::EntDbError;
 use serde::{Deserialize, Serialize};
@@ -23,6 +23,7 @@ type Res<T> = Result<T, (StatusCode, String)>;
 
 pub fn routes() -> Router<AppState> {
     Router::new()
+        .route("/inclusion/mes-acces", get(mes_acces))
         .route("/inclusion/parametres", get(parametres).put(modifier_parametres))
         .route("/inclusion/referents", get(referents).post(designer))
         .route("/inclusion/referents/{id}", delete(retirer_referent))
@@ -42,6 +43,10 @@ async fn sans_cache(mut r: axum::response::Response) -> axum::response::Response
 
 fn json<T: Serialize>(r: Result<T, EntDbError>) -> Res<Json<T>> {
     r.map(Json).map_err(map_db)
+}
+
+async fn mes_acces(State(st): State<AppState>, s: EntSession) -> Res<Json<MesAcces>> {
+    json(st.ent.inclusion_mes_acces_for_actor(s.etablissement_id, s.user_id, &s.role).await)
 }
 
 async fn parametres(State(st): State<AppState>, s: EntSession) -> Res<Json<Parametres>> {

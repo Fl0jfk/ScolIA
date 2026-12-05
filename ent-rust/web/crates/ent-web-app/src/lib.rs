@@ -90,6 +90,10 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("changements-edt") view=modules::changements_edt::PageChangementsEdt/>
                     <Route path=path!("delegations") view=modules::delegations::PageDelegations/>
                     <Route path=path!("personnels/agents/:id/depart") view=modules::personnels_depart::PageDepartAgent/>
+                    <Route path=path!("personnels/annuaire") view=modules::personnels_annuaire::PageAnnuaire/>
+                    <Route path=path!("personnels/agents/:id") view=modules::personnels_annuaire::PageFicheAgent/>
+                    <Route path=path!("personnels/missions") view=modules::personnels_missions::PageMissions/>
+                    <Route path=path!("personnels/repartition") view=modules::personnels_repartition::PageRepartition/>
                     <Route path=path!("personnels/revue-acces") view=modules::personnels_revue::PageRevueAcces/>
                     <Route path=path!("appel") view=modules::appel::PageAppel/>
                     <Route path=path!("classes") view=modules::classes::PageClasses/>
@@ -114,6 +118,8 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("personnel/parametrage-absences") view=modules::absences_personnels::PageParametrageAbsences/>
                     <Route path=path!("accompagnement") view=modules::accompagnement::PageAccompagnement/>
                     <Route path=path!("accompagnement/eleves/:id") view=modules::accompagnement::PageAccompagnementEleve/>
+                    <Route path=path!("inclusion") view=modules::inclusion::PageInclusion/>
+                    <Route path=path!("inclusion/modeles-traduits") view=modules::inclusion::PageModelesTraduits/>
                     <Route path=path!("amenagements") view=modules::amenagements::PageAmenagements/>
                     <Route path=path!("sante-enfant") view=modules::sante_famille::PageSanteEnfant/>
                     <Route path=path!("infirmerie") view=modules::infirmerie::PageInfirmerie/>
@@ -175,6 +181,15 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("rgpd/violations") view=modules::rgpd_violations::PageRegistreViolations/>
                     <Route path=path!("rgpd/violations/saisir") view=modules::rgpd_violations::PageSaisirViolation/>
                     <Route path=path!("rgpd/violations/:id") view=modules::rgpd_violations::PageViolation/>
+                    // Socle 13, lot D1 : discipline (déclarer, file de traitement, fiche d'un incident).
+                    <Route path=path!("discipline") view=modules::discipline::PageFileDiscipline/>
+                    <Route path=path!("discipline/declarer") view=modules::discipline::PageDeclarerIncident/>
+                    <Route path=path!("discipline/incidents/:id") view=modules::discipline::PageIncident/>
+                    <Route path=path!("discipline/punitions/donner") view=modules::discipline::PageDonnerPunition/>
+                    <Route path=path!("discipline/punitions") view=modules::discipline::PageMesPunitions/>
+                    <Route path=path!("discipline/punitions/a-suivre") view=modules::discipline::PageASuivre/>
+                    <Route path=path!("discipline/retenues") view=modules::discipline::PagePlanningRetenues/>
+                    <Route path=path!("discipline/retenues/:id") view=modules::discipline::PageSeanceRetenue/>
                     <Route path=path!("signalements") view=modules::assiduite_vs::signalements::PageSignalements/>
                     <Route path=path!("evaluations") view=modules::evaluations::PageEvaluations/>
                     <Route path=path!("evaluations/grille") view=modules::evaluations::PageGrilleV3/>
@@ -182,6 +197,11 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("evaluations/classes/:id") view=modules::evaluations::PageVueClasse/>
                     <Route path=path!("evaluations/conseils/:id") view=modules::evaluations::PageConseil/>
                     <Route path=path!("evaluations/bulletins") view=modules::evaluations::PageBulletins/>
+                    // Socle 21, lot V10 : pilotage, évaluations communes, charge d'évaluations.
+                    <Route path=path!("evaluations/pilotage") view=modules::evaluations_pilotage::PagePilotage/>
+                    <Route path=path!("evaluations/communes") view=modules::evaluations_pilotage::PageCommunes/>
+                    <Route path=path!("evaluations/communes/:id") view=modules::evaluations_pilotage::PageCommune/>
+                    <Route path=path!("evaluations/charge") view=modules::evaluations_pilotage::PageCharge/>
                     <Route path=path!("evaluations/eleves/:id") view=modules::evaluations::PageEvaluationsEleve/>
                     <Route path=path!("referentiel") view=modules::referentiel_admin::PageReferentiel/>
                     <Route path=path!("referentiel/annees") view=modules::referentiel_admin::PageAnnees/>
