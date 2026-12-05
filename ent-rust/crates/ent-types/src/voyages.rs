@@ -592,3 +592,48 @@ pub struct AlerteRemiseDto {
     pub alerte_a_partir_de: DateTime<Utc>,
     pub restants: i64,
 }
+
+// ───────────────────────── Lot V11a : bilan et clôture ─────────────────────────
+
+/// `POST /voyages/{id}/bilan/pedagogique`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BilanPedagogiqueSaisieDto {
+    pub pedagogique: String,
+    #[serde(default)]
+    pub incidents: Option<String>,
+    /// `true` : bilan pédagogique terminé (condition de la clôture).
+    #[serde(default)]
+    pub termine: bool,
+}
+
+/// `POST /voyages/{id}/bilan/decision` : `type` = `excedent_rembourse`, `excedent_affecte` ou `deficit_etablissement`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BilanDecisionSaisieDto {
+    #[serde(rename = "type")]
+    pub type_: String,
+    #[serde(default)]
+    pub motif: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BilanDecisionDto {
+    #[serde(rename = "type")]
+    pub type_: String,
+    pub montant_centimes: i64,
+    pub motif: Option<String>,
+    pub decide_le: DateTime<Utc>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BilanDto {
+    pub etat_sortie: String,
+    pub pedagogique: Option<String>,
+    pub incidents: Option<String>,
+    pub pedagogique_termine: bool,
+    /// Les chiffres ne sont rendus qu'à la comptabilité et à la direction.
+    pub cout_reel_centimes: Option<i64>,
+    pub recettes_centimes: Option<i64>,
+    pub solde_centimes: Option<i64>,
+    pub decision: Option<BilanDecisionDto>,
+    pub pret_a_clore: bool,
+}

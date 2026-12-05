@@ -6,10 +6,12 @@
 //! (`SortieDetailDto::commandes`), qui revérifie le droit, l'étape et la version à chaque appel ;
 //! un refus (403/409/422) est affiché tel quel. Les familles ne voient que leur enfant.
 
+mod bilan_sortie;
 mod budget;
 mod edition;
 mod jour_j;
 pub mod modele;
+mod modele_bilan;
 mod modele_edition;
 mod modele_jour_j;
 mod modele_programme;
@@ -457,6 +459,7 @@ fn Fiche(d: SortieDetailDto, recharger: Callback<()>) -> impl IntoView {
         <Participants d=d.clone() ecriture=ecriture/>
         <jour_j::JourJ d=d.clone() ecriture=ecriture/>
         <terrain::Terrain d=d.clone() ecriture=ecriture/>
+        <bilan_sortie::Bilan d=d.clone() ecriture=ecriture/>
         <budget::Budget id=id etat=s.etat.clone() version=s.version recharger=recharger/>
         <Circulaire d=d.clone()/>
         <Journal id=id/>

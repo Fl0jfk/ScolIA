@@ -3,11 +3,12 @@
 
 use ent_types::voyages::{
     AlerteRemiseDto, AppelDepartSaisieDto, AppelEtapeResultatDto, AppelEtapeSaisieDto,
-    AppelEtapeVueDto, BudgetDto, CandidatsClasseDto, CirculaireDto, DocumentDto, EncadrantDto,
-    EtapeDto, EtapeSaisieDto, JournalDto, LigneBudgetSaisieDto, ParamsBudgetDto, ParamsCommandeDto,
-    ParticipantDto, RappelDto, RemiseSaisieDto, ResultatAjoutDto, ResultatDepartDto,
-    ResultatRetourDto, SortieDetailDto, SortieDto, SortieModifDto, SortieResumeDto,
-    SortieSaisieDto, TableauDirectionDto, TerrainSaisieDto, TerrainVueDto, VoyageFamilleDto,
+    AppelEtapeVueDto, BilanDecisionSaisieDto, BilanDto, BilanPedagogiqueSaisieDto, BudgetDto,
+    CandidatsClasseDto, CirculaireDto, DocumentDto, EncadrantDto, EtapeDto, EtapeSaisieDto,
+    JournalDto, LigneBudgetSaisieDto, ParamsBudgetDto, ParamsCommandeDto, ParticipantDto,
+    RappelDto, RemiseSaisieDto, ResultatAjoutDto, ResultatDepartDto, ResultatRetourDto,
+    SortieDetailDto, SortieDto, SortieModifDto, SortieResumeDto, SortieSaisieDto,
+    TableauDirectionDto, TerrainSaisieDto, TerrainVueDto, VoyageFamilleDto,
 };
 use serde_json::json;
 use uuid::Uuid;
@@ -480,6 +481,64 @@ impl ApiClient {
     /// `GET /voyages/{id}/alerte-remise` : alerte « non remis » (nombres seulement).
     pub async fn voyage_alerte_remise(&self, id: Uuid) -> Result<AlerteRemiseDto, ApiError> {
         self.appel(Methode::Get, &format!("/voyages/{id}/alerte-remise"), None)
+            .await
+    }
+}
+
+impl ApiClient {
+    /// `GET /voyages/{id}/bilan`.
+    pub async fn voyage_bilan(&self, id: Uuid) -> Result<BilanDto, ApiError> {
+        self.appel(Methode::Get, &format!("/voyages/{id}/bilan"), None)
+            .await
+    }
+
+    /// `POST /voyages/{id}/bilan/pedagogique`.
+    pub async fn voyage_bilan_pedagogique(
+        &self,
+        id: Uuid,
+        saisie: &BilanPedagogiqueSaisieDto,
+    ) -> Result<BilanDto, ApiError> {
+        let corps = serde_json::to_value(saisie).map_err(|e| ApiError::Decodage(e.to_string()))?;
+        self.appel(
+            Methode::Post,
+            &format!("/voyages/{id}/bilan/pedagogique"),
+            Some(corps),
+        )
+        .await
+    }
+
+    /// `POST /voyages/{id}/bilan/cout-reel` : coût réel total, en euros (« 12500,50 »), contrôlé par le serveur.
+    pub async fn voyage_bilan_cout_reel(
+        &self,
+        id: Uuid,
+        cout_reel: &str,
+    ) -> Result<BilanDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/voyages/{id}/bilan/cout-reel"),
+            Some(json!({ "cout_reel": cout_reel })),
+        )
+        .await
+    }
+
+    /// `POST /voyages/{id}/bilan/decision` : décision sur l'excédent ou le déficit.
+    pub async fn voyage_bilan_decision(
+        &self,
+        id: Uuid,
+        saisie: &BilanDecisionSaisieDto,
+    ) -> Result<BilanDto, ApiError> {
+        let corps = serde_json::to_value(saisie).map_err(|e| ApiError::Decodage(e.to_string()))?;
+        self.appel(
+            Methode::Post,
+            &format!("/voyages/{id}/bilan/decision"),
+            Some(corps),
+        )
+        .await
+    }
+
+    /// `POST /voyages/{id}/cloture` : clôture la sortie (bilan terminé, coût réel saisi, solde traité).
+    pub async fn voyage_cloture(&self, id: Uuid) -> Result<BilanDto, ApiError> {
+        self.appel(Methode::Post, &format!("/voyages/{id}/cloture"), None)
             .await
     }
 }
