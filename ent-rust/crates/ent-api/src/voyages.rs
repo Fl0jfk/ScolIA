@@ -96,6 +96,12 @@ pub fn routes() -> Router<AppState> {
         .route("/voyages/{id}/inscription/tirage/{tid}/verification", get(tirage_verifier))
         .route("/voyages/{id}/inscription/attribution", post(inscription_attribuer))
         .route("/voyages/{id}/inscription/promotion", post(inscription_promouvoir))
+        // Lot V15a : conservation et purge (direction).
+        .route("/voyages-conservation", get(conservation_regles))
+        .route("/voyages-conservation/echeances", get(conservation_echeances))
+        .route("/voyages-conservation/purges", get(conservation_purges))
+        .route("/voyages-conservation/{categorie}", put(conservation_regler))
+        .route("/voyages-conservation/{categorie}/purge", post(conservation_purger))
         .route("/voyages/{id}/encadrants", post(encadrant_ajouter))
         .route("/voyages/{id}/encadrants/{eid}", delete(encadrant_retirer))
         .route("/voyages/{id}/circulaire", post(circulaire))
@@ -1113,4 +1119,32 @@ async fn inscription_attribuer(
 
 async fn inscription_promouvoir(State(s): State<AppState>, session: EntSession, Path(id): Path<Uuid>) -> Res<Json<Option<Uuid>>> {
     Ok(Json(s.ent.voyage_inscription_promouvoir(&acteur(&session), id).await.map_err(map_db)?))
+}
+
+// ───────────────────────── Lot V15a : conservation ─────────────────────────
+
+async fn conservation_regles(State(s): State<AppState>, session: EntSession) -> Res<Json<Vec<ent_db::voyages_conservation::RegleVue>>> {
+    Ok(Json(s.ent.voyage_conservation_regles(&acteur(&session)).await.map_err(map_db)?))
+}
+
+async fn conservation_echeances(State(s): State<AppState>, session: EntSession) -> Res<Json<Vec<ent_db::voyages_conservation::EcheanceVue>>> {
+    Ok(Json(s.ent.voyage_conservation_echeances(&acteur(&session)).await.map_err(map_db)?))
+}
+
+async fn conservation_purges(State(s): State<AppState>, session: EntSession) -> Res<Json<Vec<ent_db::voyages_conservation::PurgeTrace>>> {
+    Ok(Json(s.ent.voyage_conservation_purges(&acteur(&session)).await.map_err(map_db)?))
+}
+
+async fn conservation_regler(
+    State(s): State<AppState>,
+    session: EntSession,
+    Path(categorie): Path<String>,
+    Json(b): Json<ent_db::voyages_conservation::RegleSaisie>,
+) -> Res<StatusCode> {
+    s.ent.voyage_conservation_regler(&acteur(&session), &categorie, b).await.map_err(map_db)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn conservation_purger(State(s): State<AppState>, session: EntSession, Path(categorie): Path<String>) -> Res<Json<ent_db::voyages_conservation::PurgeVue>> {
+    Ok(Json(s.ent.voyage_conservation_purger(&acteur(&session), &categorie).await.map_err(map_db)?))
 }
