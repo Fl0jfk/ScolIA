@@ -798,6 +798,11 @@ pub enum Action {
     /// Socle 22, lot C1 (CMP-111, CMP-112) : régler, par niveau et pour l'année, le mode (notes, positionnements), l'échelle et la
     /// méthode de synthèse ; figés au premier arrêt des notes (R-C4). Direction.
     CompetencesParametrer,
+    /// Socle 22, lot C5 (CMP-180, CMP-186) : enregistrer une attestation (ASSN, ASSR, PSC, Pix…) pour un élève ou une liste.
+    /// Professeur sur les élèves de ses classes ; secrétariat et direction sur l'établissement.
+    CompetencesAttestationsSaisir,
+    /// Socle 22, lot C5 (CMP-183) : corriger, renouveler ou annuler une attestation, avec motif. Secrétariat et direction.
+    CompetencesAttestationsCorriger,
 }
 
 /// Sur quoi une action s'applique.
@@ -822,7 +827,7 @@ pub enum Portee {
 }
 
 impl Action {
-    pub const TOUTES: [Action; 329] = [
+    pub const TOUTES: [Action; 331] = [
         Action::NotesLire,
         Action::NotesSaisir,
         Action::CompetencesEvaluer,
@@ -899,6 +904,8 @@ impl Action {
         Action::CompetencesReferentielsGerer,
         Action::CompetencesLire,
         Action::CompetencesParametrer,
+        Action::CompetencesAttestationsSaisir,
+        Action::CompetencesAttestationsCorriger,
         // Transverse « individu » (2026-11-27) : hors des 53 historiques et hors de la fin du tableau (positions testées).
         Action::PersonnesIndividuRelier,
         Action::PersonnesIndividuLever,
@@ -1197,6 +1204,8 @@ impl Action {
             Self::CompetencesReferentielsGerer => "competences.referentiels_gerer",
             Self::CompetencesLire => "competences.lire",
             Self::CompetencesParametrer => "competences.parametrer",
+            Self::CompetencesAttestationsSaisir => "competences.attestations_saisir",
+            Self::CompetencesAttestationsCorriger => "competences.attestations_corriger",
             Self::AbsencesLire => "absences.lire",
             Self::AbsencesJustifier => "absences.justifier",
             Self::DossierLire => "dossier.lire",
@@ -1532,6 +1541,8 @@ impl Action {
             Self::CompetencesReferentielsGerer => "Gérer les référentiels de compétences de l'établissement",
             Self::CompetencesLire => "Consulter le référentiel national et les référentiels de compétences de l'établissement",
             Self::CompetencesParametrer => "Régler le mode, l'échelle et la méthode de synthèse des compétences pour l'année",
+            Self::CompetencesAttestationsSaisir => "Enregistrer des attestations (savoir nager, sécurité routière, Pix…) pour des élèves",
+            Self::CompetencesAttestationsCorriger => "Corriger, renouveler ou annuler une attestation d'élève",
             Self::AbsencesLire => "Lire les absences et la vie scolaire",
             Self::AbsencesJustifier => "Traiter les justificatifs d'absence",
             Self::DossierLire => "Consulter le dossier de l'élève",
@@ -2011,6 +2022,7 @@ impl Action {
             | Self::CompetencesReferentielsGerer
             | Self::CompetencesLire
             | Self::CompetencesParametrer
+            | Self::CompetencesAttestationsCorriger
             | Self::SanteModuleLire
             | Self::SanteModuleGerer
             | Self::SanteModuleAttester
@@ -3440,6 +3452,15 @@ fn socle_22_competences(role: Role, d: &mut Vec<(Action, Portee)>) {
     if matches!(role, Role::Admin | Role::Direction) {
         d.push((Action::CompetencesReferentielsGerer, Portee::Etablissement));
         d.push((Action::CompetencesParametrer, Portee::Etablissement));
+    }
+    // Attestations (C5) : le secrétariat et la direction saisissent et corrigent pour tout l'établissement ; le professeur
+    // saisit pour les élèves de ses classes (ASSN, PSC) et ne corrige pas.
+    if matches!(role, Role::Admin | Role::Direction | Role::Administratif) {
+        d.push((Action::CompetencesAttestationsSaisir, Portee::Etablissement));
+        d.push((Action::CompetencesAttestationsCorriger, Portee::Etablissement));
+    }
+    if role == Role::Prof {
+        d.push((Action::CompetencesAttestationsSaisir, Portee::MesClasses));
     }
     // Consulter les référentiels : le personnel qui lit les notes (professeurs, vie scolaire, secrétariat, direction).
     if role.can_read_notes_staff() {
