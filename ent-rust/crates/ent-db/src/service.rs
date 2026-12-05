@@ -20275,7 +20275,7 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
         role: &str,
         question: &str,
     ) -> Result<ReponseCopilote, EntDbError> {
-        let jour = today_utc();
+        let jour = self.aujourdhui_etablissement(etablissement_id).await?;
         let (reponse, volume) = self
             .copilote_calculer(etablissement_id, actor_user_id, role, question, jour)
             .await?;

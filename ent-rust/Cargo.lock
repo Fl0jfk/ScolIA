@@ -590,6 +590,7 @@ dependencies = [
  "ent-brain",
  "ent-discipline",
  "ent-events",
+ "ent-ia",
  "ent-mail",
  "ent-object",
  "ent-oidc",

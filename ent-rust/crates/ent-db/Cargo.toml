@@ -15,6 +15,7 @@ labo = []
 chrono = { workspace = true }
 domain-eleve = { path = "../domain-eleve" }
 ent-auth = { path = "../ent-auth" }
+ent-ia = { path = "../ent-ia" }
 ent-brain = { path = "../ent-brain" }
 ent-events = { path = "../ent-events" }
 # Brique discipline (socle 13, D-026) : vocabulaire, règles et projections pures.

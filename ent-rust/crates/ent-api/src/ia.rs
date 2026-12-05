@@ -1,0 +1,79 @@
+//! Routes du socle 30 (assistant IA), lot CH1 : réglages de l'établissement et coupe-circuit.
+//!
+//! L'autorité est `ent-db` (`ia_reglages.rs`). **Aucun contrôle de rôle codé en dur ici.** Aucune réponse n'est mise en
+//! cache. Pour une tâche refusée, le corps du refus ne contient que le code du motif (jamais un nom ni un texte saisi).
+
+use axum::extract::{Path, State};
+use axum::http::{header, StatusCode};
+use axum::routing::{get, post, put};
+use axum::{Json, Router};
+use chrono::NaiveDate;
+use ent_db::ia_reglages::{ModifierLimitesIa, ReglageIaVue};
+use ent_db::EntDbError;
+use serde::{Deserialize, Serialize};
+
+use crate::auth::EntSession;
+use crate::routes::map_db;
+use crate::AppState;
+
+type Res<T> = Result<T, (StatusCode, String)>;
+
+pub fn routes() -> Router<AppState> {
+    Router::new()
+        .route("/ia/reglage", get(lire))
+        .route("/ia/reglage/limites", put(limites))
+        .route("/ia/reglage/aipd", put(aipd))
+        .route("/ia/reglage/activer", post(activer))
+        .route("/ia/reglage/coupe-circuit", post(coupe_circuit))
+        .route("/ia/taches/{code}/{profil}", put(regler_tache))
+        .layer(axum::middleware::map_response(sans_cache))
+}
+
+async fn sans_cache(mut r: axum::response::Response) -> axum::response::Response {
+    r.headers_mut().insert(header::CACHE_CONTROL, header::HeaderValue::from_static("no-store"));
+    r
+}
+
+fn json<T: Serialize>(r: Result<T, EntDbError>) -> Res<Json<T>> {
+    r.map(Json).map_err(map_db)
+}
+
+async fn lire(State(st): State<AppState>, s: EntSession) -> Res<Json<ReglageIaVue>> {
+    json(st.ent.ia_reglage_lire(s.etablissement_id, s.user_id, &s.role).await)
+}
+
+async fn limites(State(st): State<AppState>, s: EntSession, Json(m): Json<ModifierLimitesIa>) -> Res<Json<ReglageIaVue>> {
+    json(st.ent.ia_limites_modifier(s.etablissement_id, s.user_id, &s.role, m).await)
+}
+
+#[derive(Deserialize)]
+struct AipdBody {
+    attestee_le: NaiveDate,
+    revue_avant: NaiveDate,
+}
+
+async fn aipd(State(st): State<AppState>, s: EntSession, Json(b): Json<AipdBody>) -> Res<Json<ReglageIaVue>> {
+    json(st.ent.ia_aipd_attester(s.etablissement_id, s.user_id, &s.role, b.attestee_le, b.revue_avant).await)
+}
+
+async fn activer(State(st): State<AppState>, s: EntSession) -> Res<Json<ReglageIaVue>> {
+    json(st.ent.ia_activer(s.etablissement_id, s.user_id, &s.role).await)
+}
+
+async fn coupe_circuit(State(st): State<AppState>, s: EntSession) -> Res<Json<ReglageIaVue>> {
+    json(st.ent.ia_coupe_circuit(s.etablissement_id, s.user_id, &s.role).await)
+}
+
+#[derive(Deserialize)]
+struct TacheBody {
+    ouverte: bool,
+}
+
+async fn regler_tache(
+    State(st): State<AppState>,
+    s: EntSession,
+    Path((code, profil)): Path<(String, String)>,
+    Json(b): Json<TacheBody>,
+) -> Res<Json<ReglageIaVue>> {
+    json(st.ent.ia_tache_regler(s.etablissement_id, s.user_id, &s.role, &code, &profil, b.ouverte).await)
+}

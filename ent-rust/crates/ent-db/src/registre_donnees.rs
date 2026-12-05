@@ -950,6 +950,12 @@ pub const REGISTRE: &[ClasseTable] = &[
     // pas des données de la personne), vidé à la restauration (une écriture non rejouée est réémise par l'appareil).
     t("ent_idempotence_cle", "identite_acces", Portee::Etablissement).perso().neutralise(N_PURGE),
     t("ent_identite_journal", "dossier_eleve", Portee::Etablissement).perso(),
+    // Socle 30, CH1 (2600) : réglages de l'assistant (aucune donnée d'élève ; pas de contenu d'échange).
+    t("ent_ia_fournisseur_autorise", "autre", Portee::Etablissement),
+    t("ent_ia_langue", "autre", Portee::Etablissement),
+    t("ent_ia_ouverture", "autre", Portee::Etablissement),
+    t("ent_ia_reglage", "autre", Portee::Etablissement),
+    t("ent_ia_tache_ouverte", "autre", Portee::Etablissement),
     t("ent_import_ligne", "dossier_eleve", Portee::Etablissement).perso().export(),
     t("ent_import_lot", "dossier_eleve", Portee::Etablissement).perso().fichiers(Fichiers::Reference).export(),
     // Socle 35, lot IN1 (6417) : réglages, référents, invités extérieurs, journal des accès (sans contenu).
