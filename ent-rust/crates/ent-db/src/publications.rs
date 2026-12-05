@@ -63,6 +63,8 @@ pub struct PublicationVue {
     pub justification_importance: Option<String>,
     pub affiche_jusqu_au: Option<NaiveDate>,
     pub soumise_le: Option<DateTime<Utc>>,
+    pub programmee_le: Option<DateTime<Utc>>,
+    pub epinglee_jusqu_au: Option<NaiveDate>,
     pub validee_par_user_id: Option<Uuid>,
     /// Commentaire du valideur quand la publication a été renvoyée.
     pub renvoi_commentaire: Option<String>,
@@ -141,6 +143,8 @@ pub struct PublicationFil {
     pub publiee_le: Option<DateTime<Utc>>,
     pub eleve_id: Option<Uuid>,
     pub lue: bool,
+    /// Épinglée : affichée en tête du fil jusqu'à sa date de fin.
+    pub epinglee: bool,
 }
 
 struct Audience {
@@ -165,6 +169,8 @@ struct LignePub {
     justification_importance: Option<String>,
     affiche_jusqu_au: Option<NaiveDate>,
     soumise_le: Option<DateTime<Utc>>,
+    programmee_le: Option<DateTime<Utc>>,
+    epinglee_jusqu_au: Option<NaiveDate>,
     validee_par_user_id: Option<Uuid>,
     renvoi_commentaire: Option<String>,
     version_courante: i32,
@@ -176,7 +182,7 @@ struct LignePub {
 }
 
 const SELECT_PUB: &str = "SELECT p.id, p.nature, p.statut, r.code AS rubrique, v.titre, v.chapeau, v.corps,
-        p.public_vise, p.importance, p.justification_importance, p.affiche_jusqu_au, p.soumise_le, p.validee_par_user_id, p.renvoi_commentaire, p.version_courante, p.auteur_user_id,
+        p.public_vise, p.importance, p.justification_importance, p.affiche_jusqu_au, p.soumise_le, p.programmee_le, p.epinglee_jusqu_au, p.validee_par_user_id, p.renvoi_commentaire, p.version_courante, p.auteur_user_id,
         p.cree_le, p.publiee_le,
         (SELECT count(*) FROM ent_pub_destinataire d WHERE d.etablissement_id = p.etablissement_id
             AND d.publication_id = p.id AND d.retire_le IS NULL) AS nb_destinataires,
@@ -198,6 +204,7 @@ struct LigneFil {
     publiee_le: Option<DateTime<Utc>>,
     eleve_id: Option<Uuid>,
     lue: bool,
+    epinglee: bool,
 }
 
 /// Lien « communicant » (PD-03) pour un responsable : sans lui, la ligne n'est pas lisible.
@@ -219,6 +226,8 @@ fn vue_de(l: LignePub, criteres: Vec<CritereAudience>) -> PublicationVue {
         justification_importance: l.justification_importance,
         affiche_jusqu_au: l.affiche_jusqu_au,
         soumise_le: l.soumise_le,
+        programmee_le: l.programmee_le,
+        epinglee_jusqu_au: l.epinglee_jusqu_au,
         validee_par_user_id: l.validee_par_user_id,
         renvoi_commentaire: l.renvoi_commentaire,
         version: l.version_courante,
@@ -510,6 +519,123 @@ async fn charger(
         auteur,
         validee_empreinte,
     })
+}
+
+/// Écrit la diffusion : destinataires résolus, état publié, journal, événement et notifications neutres. Partagée par la
+/// publication immédiate et par la publication programmée.
+async fn diffuser(
+    tx: &mut TenantTx<'_>,
+    etab: Uuid,
+    id: Uuid,
+    acteur: Uuid,
+    version: i32,
+    a: &Audience,
+) -> Result<(), EntDbError> {
+    let nb_users: BTreeSet<Uuid> = a.destinataires.iter().map(|(u, _)| *u).collect();
+        for (u, e) in &a.destinataires {
+            sqlx::query(
+                "INSERT INTO ent_pub_destinataire (id, etablissement_id, publication_id, user_id, eleve_id)
+                 VALUES ($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING",
+            )
+            .bind(Uuid::new_v4())
+            .bind(etab)
+            .bind(id)
+            .bind(u)
+            .bind(e)
+            .execute(&mut **tx)
+            .await?;
+        }
+        sqlx::query(
+            "UPDATE ent_pub_publication SET statut = 'publiee', publiee_le = now(), publiee_par_user_id = $3, modifie_le = now()
+              WHERE etablissement_id = $1 AND id = $2",
+        )
+        .bind(etab)
+        .bind(id)
+        .bind(acteur)
+        .execute(&mut **tx)
+        .await?;
+        journal_pub(tx, etab, id, "publiee", acteur, None).await?;
+        let (titre,): (String,) = sqlx::query_as(
+            "SELECT titre FROM ent_pub_version WHERE etablissement_id = $1 AND publication_id = $2 AND numero = $3",
+        )
+        .bind(etab)
+        .bind(id)
+        .bind(version)
+        .fetch_one(&mut **tx)
+        .await?;
+        crate::accords_service::publier_evt(
+            tx,
+            etab,
+            types_pub::PUBLICATION_PUBLIEE,
+            id,
+            None,
+            acteur,
+            serde_json::json!({ "publication_id": id, "destinataires": nb_users.len() }),
+        )
+        .await?;
+        let maintenant = Utc::now();
+        let mut vus: BTreeSet<Uuid> = BTreeSet::new();
+        for (u, e) in &a.destinataires {
+            if !vus.insert(*u) {
+                continue;
+            }
+            let compte_eleve = a.comptes_eleves.contains(u);
+            notifier_personne(
+                tx,
+                EnvoiAPlanifier {
+                    etablissement_id: etab,
+                    user_id: *u,
+                    kind: "annonce",
+                    titre: &titre,
+                    corps: "Information de l'établissement, à lire dans l'ENT.",
+                    eleve_id: *e,
+                    notification_id: None,
+                    source_type: "systeme",
+                    source_id: id,
+                    cle_dedup: format!("pub:{id}"),
+                    droit_requis: if compte_eleve { None } else { Some("lien") },
+                    regroupable: false,
+                    canaux_voulus: &["email", "push"],
+                },
+                id,
+                maintenant,
+            )
+            .await?;
+        }
+    Ok(())
+}
+
+/// Ce que doit réunir une diffusion (immédiate ou programmée) : au moins un destinataire, la validation exigée par le
+/// seuil, l'empreinte validée si la publication a été validée, et l'empreinte que l'auteur a confirmée.
+fn exiger_confirmation(
+    b: &Brouillon,
+    criteres: &[CritereAudience],
+    a: &Audience,
+    conf: &ConfirmationPublication,
+) -> Result<(), EntDbError> {
+    let nb_users: BTreeSet<Uuid> = a.destinataires.iter().map(|(u, _)| *u).collect();
+    let empreinte = empreinte_diffusion(&b.empreinte, criteres, &a.destinataires);
+    if a.destinataires.is_empty() {
+        return Err(EntDbError::SaisieInvalide("aucun destinataire"));
+    }
+    if b.statut == "brouillon" && domain_eleve::publication::validation_requise(criteres, nb_users.len()) {
+        return Err(EntDbError::Refus(
+            RefusMetier::Conflit,
+            "cette publication se valide d'abord par une autre personne : soumettez-la",
+        ));
+    }
+    if b.statut == "validee" && b.validee_empreinte.as_deref() != Some(empreinte.as_str()) {
+        return Err(EntDbError::Refus(
+            RefusMetier::Conflit,
+            "le texte ou les destinataires ont changé depuis la validation : à soumettre de nouveau",
+        ));
+    }
+    if conf.empreinte != empreinte || conf.nb_destinataires != nb_users.len() {
+        return Err(EntDbError::ConflitDossier(
+            "les destinataires ou le texte ont changé depuis l'aperçu : refaire l'aperçu",
+        ));
+    }
+    Ok(())
 }
 
 /// Minimisation (ANN-135) : mots et numéros qui n'ont rien à faire dans une information de masse, et nom d'un élève
@@ -825,98 +951,8 @@ impl PgEnt {
             return Err(EntDbError::ConflitDossier("transition interdite"));
         }
         let (a, criteres) = self.calculer_audience_pub(etab, &limite, id, b.public, &mut tx).await?;
-        let nb_users: BTreeSet<Uuid> = a.destinataires.iter().map(|(u, _)| *u).collect();
-        let empreinte = empreinte_diffusion(&b.empreinte, &criteres, &a.destinataires);
-        if a.destinataires.is_empty() {
-            return Err(EntDbError::SaisieInvalide("aucun destinataire"));
-        }
-        if b.statut == "brouillon" && domain_eleve::publication::validation_requise(&criteres, nb_users.len()) {
-            return Err(EntDbError::Refus(
-                RefusMetier::Conflit,
-                "cette publication se valide d'abord par une autre personne : soumettez-la",
-            ));
-        }
-        if b.statut == "validee" && b.validee_empreinte.as_deref() != Some(empreinte.as_str()) {
-            return Err(EntDbError::Refus(
-                RefusMetier::Conflit,
-                "le texte ou les destinataires ont changé depuis la validation : à soumettre de nouveau",
-            ));
-        }
-        if conf.empreinte != empreinte || conf.nb_destinataires != nb_users.len() {
-            return Err(EntDbError::ConflitDossier(
-                "les destinataires ou le texte ont changé depuis l'aperçu : refaire l'aperçu",
-            ));
-        }
-        for (u, e) in &a.destinataires {
-            sqlx::query(
-                "INSERT INTO ent_pub_destinataire (id, etablissement_id, publication_id, user_id, eleve_id)
-                 VALUES ($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING",
-            )
-            .bind(Uuid::new_v4())
-            .bind(etab)
-            .bind(id)
-            .bind(u)
-            .bind(e)
-            .execute(&mut *tx)
-            .await?;
-        }
-        sqlx::query(
-            "UPDATE ent_pub_publication SET statut = 'publiee', publiee_le = now(), publiee_par_user_id = $3, modifie_le = now()
-              WHERE etablissement_id = $1 AND id = $2",
-        )
-        .bind(etab)
-        .bind(id)
-        .bind(user)
-        .execute(&mut *tx)
-        .await?;
-        journal_pub(&mut tx, etab, id, "publiee", user, None).await?;
-        let (titre,): (String,) = sqlx::query_as(
-            "SELECT titre FROM ent_pub_version WHERE etablissement_id = $1 AND publication_id = $2 AND numero = $3",
-        )
-        .bind(etab)
-        .bind(id)
-        .bind(b.version)
-        .fetch_one(&mut *tx)
-        .await?;
-        crate::accords_service::publier_evt(
-            &mut tx,
-            etab,
-            types_pub::PUBLICATION_PUBLIEE,
-            id,
-            None,
-            user,
-            serde_json::json!({ "publication_id": id, "destinataires": nb_users.len() }),
-        )
-        .await?;
-        let maintenant = Utc::now();
-        let mut vus: BTreeSet<Uuid> = BTreeSet::new();
-        for (u, e) in &a.destinataires {
-            if !vus.insert(*u) {
-                continue;
-            }
-            let compte_eleve = a.comptes_eleves.contains(u);
-            notifier_personne(
-                &mut tx,
-                EnvoiAPlanifier {
-                    etablissement_id: etab,
-                    user_id: *u,
-                    kind: "annonce",
-                    titre: &titre,
-                    corps: "Information de l'établissement, à lire dans l'ENT.",
-                    eleve_id: *e,
-                    notification_id: None,
-                    source_type: "systeme",
-                    source_id: id,
-                    cle_dedup: format!("pub:{id}"),
-                    droit_requis: if compte_eleve { None } else { Some("lien") },
-                    regroupable: false,
-                    canaux_voulus: &["email", "push"],
-                },
-                id,
-                maintenant,
-            )
-            .await?;
-        }
+        exiger_confirmation(&b, &criteres, &a, &conf)?;
+        diffuser(&mut tx, etab, id, user, b.version, &a).await?;
         tx.commit().await?;
         self.pub_vue(etab, id).await
     }
@@ -1008,7 +1044,8 @@ impl PgEnt {
         let mut conn = TenantTx::begin(self.pool(), etab).await?;
         let rows: Vec<LigneFil> = sqlx::query_as(&format!(
             "SELECT p.id, p.nature, p.importance, v.titre, v.chapeau, v.corps, p.publiee_le, d.eleve_id,
-                    (l.user_id IS NOT NULL) AS lue
+                    (l.user_id IS NOT NULL) AS lue,
+                    COALESCE(p.epinglee_jusqu_au >= ent_aujourdhui_etab(p.etablissement_id), false) AS epinglee
                FROM ent_pub_destinataire d
                JOIN ent_pub_publication p ON p.etablissement_id = d.etablissement_id AND p.id = d.publication_id
                                          AND p.statut = 'publiee'
@@ -1018,7 +1055,7 @@ impl PgEnt {
                                           AND l.user_id = d.user_id
               WHERE d.etablissement_id = $1 AND d.user_id = $2 AND d.retire_le IS NULL AND {CONDITION_LIEN}
                 AND (p.affiche_jusqu_au IS NULL OR p.affiche_jusqu_au >= ent_aujourdhui_etab(p.etablissement_id))
-              ORDER BY (p.importance = 'importante') DESC, p.publiee_le DESC, p.id
+              ORDER BY epinglee DESC, (p.importance = 'importante') DESC, p.publiee_le DESC, p.id
               LIMIT 300"
         ))
         .bind(etab)
@@ -1040,6 +1077,7 @@ impl PgEnt {
                 publiee_le: r.publiee_le,
                 eleve_id: r.eleve_id,
                 lue: r.lue,
+                epinglee: r.epinglee,
             })
             .collect())
     }
@@ -1419,5 +1457,294 @@ impl PgEnt {
         journal_pub(&mut tx, etab, id, "renvoyee", user, Some(&commentaire)).await?;
         tx.commit().await?;
         self.pub_vue(etab, id).await
+    }
+}
+
+// ───────────────────────────── Programmation, épingle, expiration (AN2b) ─────────────────────────────
+
+impl PgEnt {
+    /// Programme la diffusion à une date et une heure, sur la confirmation de l'aperçu (mêmes garde-fous qu'une
+    /// publication immédiate : validation au-dessus du seuil, empreinte confirmée). À l'heure dite l'audience est
+    /// recalculée (`pub_programmees_tache`).
+    pub async fn pub_programmer_for_actor(
+        &self,
+        etab: Uuid,
+        user: Uuid,
+        role: &str,
+        id: Uuid,
+        quand: DateTime<Utc>,
+        conf: ConfirmationPublication,
+    ) -> Result<PublicationVue, EntDbError> {
+        let limite = self.limite_publieur(etab, user, role).await?;
+        domain_eleve::publication::valider_programmation(quand, Utc::now()).map_err(refus)?;
+        let mut tx = TenantTx::begin(self.pool(), etab).await?;
+        let b = charger(&mut tx, etab, id, true).await?;
+        if b.auteur != user {
+            return Err(introuvable());
+        }
+        if b.statut != "brouillon" && b.statut != "validee" {
+            return Err(EntDbError::ConflitDossier("seul un brouillon ou une publication validée se programme"));
+        }
+        let (a, criteres) = self.calculer_audience_pub(etab, &limite, id, b.public, &mut tx).await?;
+        exiger_confirmation(&b, &criteres, &a, &conf)?;
+        let empreinte = empreinte_diffusion(&b.empreinte, &criteres, &a.destinataires);
+        let nb: BTreeSet<Uuid> = a.destinataires.iter().map(|(u, _)| *u).collect();
+        sqlx::query(
+            "UPDATE ent_pub_publication
+                SET statut = 'programmee', programmee_le = $3, programmee_empreinte = $4, programmee_nb = $5, modifie_le = now()
+              WHERE etablissement_id = $1 AND id = $2",
+        )
+        .bind(etab)
+        .bind(id)
+        .bind(quand)
+        .bind(&empreinte)
+        .bind(nb.len() as i32)
+        .execute(&mut *tx)
+        .await?;
+        journal_pub(&mut tx, etab, id, "programmee", user, None).await?;
+        tx.commit().await?;
+        self.pub_vue(etab, id).await
+    }
+
+    /// Annule une programmation : retour à l'état d'avant (validée si la validation porte encore sur cette audience).
+    pub async fn pub_annuler_programmation_for_actor(
+        &self,
+        etab: Uuid,
+        user: Uuid,
+        role: &str,
+        id: Uuid,
+    ) -> Result<PublicationVue, EntDbError> {
+        let limite = self.limite_publieur(etab, user, role).await?;
+        let mut tx = TenantTx::begin(self.pool(), etab).await?;
+        let b = charger(&mut tx, etab, id, true).await?;
+        if b.auteur != user && limite.is_some() {
+            return Err(introuvable());
+        }
+        if b.statut != "programmee" {
+            return Err(EntDbError::ConflitDossier("la publication n'est pas programmée"));
+        }
+        sqlx::query(
+            "UPDATE ent_pub_publication
+                SET statut = CASE WHEN validee_empreinte IS NOT NULL AND validee_empreinte = programmee_empreinte
+                                  THEN 'validee' ELSE 'brouillon' END,
+                    programmee_le = NULL, programmee_empreinte = NULL, programmee_nb = NULL, modifie_le = now()
+              WHERE etablissement_id = $1 AND id = $2",
+        )
+        .bind(etab)
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+        journal_pub(&mut tx, etab, id, "programmation_annulee", user, None).await?;
+        tx.commit().await?;
+        self.pub_vue(etab, id).await
+    }
+
+    /// Épingle une publication diffusée en tête du fil (2 au plus par public, 30 jours au plus).
+    pub async fn pub_epingler_for_actor(
+        &self,
+        etab: Uuid,
+        user: Uuid,
+        role: &str,
+        id: Uuid,
+        jusqu_au: NaiveDate,
+    ) -> Result<PublicationVue, EntDbError> {
+        let limite = self.limite_publieur(etab, user, role).await?;
+        let mut tx = TenantTx::begin(self.pool(), etab).await?;
+        let (aujourdhui,): (NaiveDate,) =
+            sqlx::query_as("SELECT ent_aujourdhui_etab($1)").bind(etab).fetch_one(&mut *tx).await?;
+        domain_eleve::publication::valider_epingle(jusqu_au, aujourdhui).map_err(refus)?;
+        let b = charger(&mut tx, etab, id, true).await?;
+        if b.auteur != user && limite.is_some() {
+            return Err(introuvable());
+        }
+        if b.statut != "publiee" {
+            return Err(EntDbError::ConflitDossier("seule une publication diffusée s'épingle"));
+        }
+        let (autres,): (i64,) = sqlx::query_as(
+            "SELECT count(*) FROM ent_pub_publication
+              WHERE etablissement_id = $1 AND public_vise = $2 AND statut = 'publiee' AND id <> $3
+                AND epinglee_jusqu_au >= $4",
+        )
+        .bind(etab)
+        .bind(b.public.as_str())
+        .bind(id)
+        .bind(aujourdhui)
+        .fetch_one(&mut *tx)
+        .await?;
+        if autres >= domain_eleve::publication::EPINGLES_MAX {
+            return Err(EntDbError::Refus(RefusMetier::Conflit, "deux publications épinglées au plus pour ce public"));
+        }
+        sqlx::query("UPDATE ent_pub_publication SET epinglee_jusqu_au = $3, modifie_le = now() WHERE etablissement_id = $1 AND id = $2")
+            .bind(etab)
+            .bind(id)
+            .bind(jusqu_au)
+            .execute(&mut *tx)
+            .await?;
+        journal_pub(&mut tx, etab, id, "epinglee", user, Some(&jusqu_au.to_string())).await?;
+        tx.commit().await?;
+        self.pub_vue(etab, id).await
+    }
+
+    pub async fn pub_desepingler_for_actor(
+        &self,
+        etab: Uuid,
+        user: Uuid,
+        role: &str,
+        id: Uuid,
+    ) -> Result<PublicationVue, EntDbError> {
+        let limite = self.limite_publieur(etab, user, role).await?;
+        let mut tx = TenantTx::begin(self.pool(), etab).await?;
+        let b = charger(&mut tx, etab, id, true).await?;
+        if b.auteur != user && limite.is_some() {
+            return Err(introuvable());
+        }
+        sqlx::query("UPDATE ent_pub_publication SET epinglee_jusqu_au = NULL, modifie_le = now() WHERE etablissement_id = $1 AND id = $2")
+            .bind(etab)
+            .bind(id)
+            .execute(&mut *tx)
+            .await?;
+        journal_pub(&mut tx, etab, id, "desepinglee", user, None).await?;
+        tx.commit().await?;
+        self.pub_vue(etab, id).await
+    }
+
+    /// Tâche planifiée : diffuse les publications dont l'heure est venue. Rejouable : une publication déjà diffusée n'est
+    /// plus « programmée ». Renvoie le nombre de publications traitées (diffusées ou remises à confirmer).
+    pub async fn pub_programmees_tache(&self) -> Result<usize, EntDbError> {
+        let dues: Vec<(Uuid, Uuid)> = crate::tenant_tx::lire_par_etablissement(
+            self.pool(),
+            crate::tenant_tx::ContexteSysteme::JobPlanifie("publications_programmees"),
+            "SELECT etablissement_id, id FROM ent_pub_publication WHERE statut = 'programmee' AND programmee_le <= now()",
+        )
+        .await?;
+        let mut n = 0;
+        for (etab, id) in dues {
+            match self.pub_diffuser_programmee(etab, id).await {
+                Ok(true) => n += 1,
+                Ok(false) => {}
+                Err(e) => tracing::warn!(error = %e, "publication programmée non traitée"),
+            }
+        }
+        Ok(n)
+    }
+
+    /// Diffuse une publication programmée : audience recalculée avec les droits **actuels** de l'auteur. Écart de plus
+    /// de 5 % (ou audience vide, ou droit perdu) : retour en brouillon avec explication, et l'auteur est prévenu.
+    async fn pub_diffuser_programmee(&self, etab: Uuid, id: Uuid) -> Result<bool, EntDbError> {
+        let mut tx = TenantTx::begin(self.pool(), etab).await?;
+        let b = charger(&mut tx, etab, id, true).await?;
+        if b.statut != "programmee" {
+            return Ok(false);
+        }
+        let (programmee_nb, titre): (Option<i32>, String) = sqlx::query_as(
+            "SELECT p.programmee_nb, v.titre FROM ent_pub_publication p
+               JOIN ent_pub_version v ON v.etablissement_id = p.etablissement_id AND v.publication_id = p.id
+                                     AND v.numero = p.version_courante
+              WHERE p.etablissement_id = $1 AND p.id = $2",
+        )
+        .bind(etab)
+        .bind(id)
+        .fetch_one(&mut *tx)
+        .await?;
+        let role: Option<(String,)> = sqlx::query_as(
+            "SELECT role FROM ent_membership WHERE etablissement_id = $1 AND user_id = $2 ORDER BY role LIMIT 1",
+        )
+        .bind(etab)
+        .bind(b.auteur)
+        .fetch_optional(&mut *tx)
+        .await?;
+        let mut raison: Option<&'static str> = None;
+        let mut audience = None;
+        match role {
+            None => raison = Some("l'auteur n'a plus de compte dans l'établissement"),
+            Some((role,)) => match self.limite_publieur(etab, b.auteur, &role).await {
+                Err(EntDbError::Forbidden) => raison = Some("l'auteur n'a plus le droit de publier"),
+                Err(e) => return Err(e),
+                Ok(limite) => match self.calculer_audience_pub(etab, &limite, id, b.public, &mut tx).await {
+                    Err(EntDbError::Forbidden) => raison = Some("l'audience sort du périmètre de l'auteur"),
+                    Err(e) => return Err(e),
+                    Ok((a, _)) => {
+                        let nb = a.destinataires.iter().map(|(u, _)| *u).collect::<BTreeSet<_>>().len();
+                        if domain_eleve::publication::variation_acceptable(programmee_nb.unwrap_or(0) as usize, nb) {
+                            audience = Some(a);
+                        } else {
+                            raison = Some("l'audience a varié de plus de 5 % depuis la confirmation");
+                        }
+                    }
+                },
+            },
+        }
+        match (audience, raison) {
+            (Some(a), _) => {
+                diffuser(&mut tx, etab, id, b.auteur, b.version, &a).await?;
+            }
+            (None, raison) => {
+                let raison = raison.unwrap_or("audience introuvable");
+                let commentaire = format!("Programmation suspendue : {raison}. Revoyez l'aperçu et reprogrammez.");
+                sqlx::query(
+                    "UPDATE ent_pub_publication
+                        SET statut = 'brouillon', programmee_le = NULL, programmee_empreinte = NULL, programmee_nb = NULL,
+                            validee_empreinte = NULL, renvoi_commentaire = $3, modifie_le = now()
+                      WHERE etablissement_id = $1 AND id = $2",
+                )
+                .bind(etab)
+                .bind(id)
+                .bind(&commentaire)
+                .execute(&mut *tx)
+                .await?;
+                journal_pub(&mut tx, etab, id, "reconfirmation", b.auteur, Some(&commentaire)).await?;
+                notifier_personne(
+                    &mut tx,
+                    EnvoiAPlanifier {
+                        etablissement_id: etab,
+                        user_id: b.auteur,
+                        kind: "annonce",
+                        titre: &titre,
+                        corps: "Une publication programmée attend votre confirmation.",
+                        eleve_id: None,
+                        notification_id: None,
+                        source_type: "systeme",
+                        source_id: id,
+                        cle_dedup: format!("pub:reconfirmation:{id}"),
+                        droit_requis: None,
+                        regroupable: false,
+                        canaux_voulus: &["email", "push"],
+                    },
+                    Uuid::new_v4(),
+                    Utc::now(),
+                )
+                .await?;
+            }
+        }
+        tx.commit().await?;
+        Ok(true)
+    }
+
+    /// Tâche planifiée : une publication dont la date d'affichage est passée quitte le fil (état « expirée »). L'historique
+    /// de la personne reste (ses destinataires et ses lectures ne sont pas touchés).
+    pub async fn pub_expirer_tache(&self) -> Result<usize, EntDbError> {
+        let etabs: Vec<(Uuid,)> = crate::tenant_tx::lire_par_etablissement(
+            self.pool(),
+            crate::tenant_tx::ContexteSysteme::JobPlanifie("publications_expiration"),
+            "SELECT DISTINCT etablissement_id FROM ent_pub_publication
+              WHERE statut = 'publiee' AND affiche_jusqu_au IS NOT NULL
+                AND affiche_jusqu_au < ent_aujourdhui_etab(etablissement_id)",
+        )
+        .await?;
+        let mut n = 0;
+        for (etab,) in etabs {
+            let mut tx = TenantTx::begin(self.pool(), etab).await?;
+            let r = sqlx::query(
+                "UPDATE ent_pub_publication SET statut = 'expiree', modifie_le = now()
+                  WHERE etablissement_id = $1 AND statut = 'publiee' AND affiche_jusqu_au IS NOT NULL
+                    AND affiche_jusqu_au < ent_aujourdhui_etab(etablissement_id)",
+            )
+            .bind(etab)
+            .execute(&mut *tx)
+            .await?;
+            tx.commit().await?;
+            n += r.rows_affected() as usize;
+        }
+        Ok(n)
     }
 }

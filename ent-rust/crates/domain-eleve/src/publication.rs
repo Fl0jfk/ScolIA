@@ -150,6 +150,14 @@ impl StatutPublication {
                 | (Self::Renvoyee, Self::Retiree)
                 | (Self::Validee, Self::Publiee)
                 | (Self::Validee, Self::Retiree)
+                // Programmation, expiration (AN2b).
+                | (Self::Brouillon, Self::Programmee)
+                | (Self::Validee, Self::Programmee)
+                | (Self::Programmee, Self::Publiee)
+                | (Self::Programmee, Self::Brouillon)
+                | (Self::Programmee, Self::Validee)
+                | (Self::Programmee, Self::Retiree)
+                | (Self::Publiee, Self::Expiree)
         )
     }
 }
@@ -323,6 +331,36 @@ pub const SEUIL_VALIDATION: usize = 200;
 pub fn validation_requise(criteres: &[CritereAudience], nb_destinataires: usize) -> bool {
     nb_destinataires > SEUIL_VALIDATION
         || criteres.iter().any(|c| c.sens == SensCritere::Inclure && c.type_ == TypeCritere::Etablissement)
+}
+
+/// Épingles : au plus 2 par public, 30 jours au plus (§9.3).
+pub const EPINGLES_MAX: i64 = 2;
+
+/// Programmation : dans au moins 5 minutes, dans 90 jours au plus.
+pub fn valider_programmation(quand: DateTime<Utc>, maintenant: DateTime<Utc>) -> Result<(), PublicationRefus> {
+    if quand < maintenant + chrono::Duration::minutes(5) {
+        return Err(PublicationRefus("la programmation se place au moins 5 minutes plus tard"));
+    }
+    if quand > maintenant + chrono::Duration::days(90) {
+        return Err(PublicationRefus("la programmation ne dépasse pas 90 jours"));
+    }
+    Ok(())
+}
+
+/// Épingle : de aujourd'hui à 30 jours au plus.
+pub fn valider_epingle(jusqu_au: NaiveDate, aujourdhui: NaiveDate) -> Result<(), PublicationRefus> {
+    if jusqu_au < aujourdhui {
+        return Err(PublicationRefus("la fin d'épingle est déjà passée"));
+    }
+    if jusqu_au > aujourdhui + chrono::Duration::days(30) {
+        return Err(PublicationRefus("une publication s'épingle 30 jours au plus"));
+    }
+    Ok(())
+}
+
+/// À l'heure dite, l'audience peut avoir varié de 5 % au plus (et rester non vide) sans nouvelle confirmation.
+pub fn variation_acceptable(confirme: usize, maintenant: usize) -> bool {
+    maintenant > 0 && confirme > 0 && maintenant.abs_diff(confirme) * 20 <= confirme
 }
 
 /// Période d'affichage : ni dans le passé, ni au-delà d'un an.
@@ -679,5 +717,22 @@ mod tests {
         assert!(validation_requise(&tout, 3));
         assert!(!validation_requise(&classe, 200));
         assert!(validation_requise(&classe, 201));
+    }
+
+    #[test]
+    fn programmation_epingle_et_variation() {
+        let t = Utc::now();
+        assert!(valider_programmation(t + chrono::Duration::minutes(2), t).is_err());
+        assert!(valider_programmation(t + chrono::Duration::hours(2), t).is_ok());
+        assert!(valider_programmation(t + chrono::Duration::days(91), t).is_err());
+        let j = NaiveDate::from_ymd_opt(2026, 12, 5).unwrap();
+        assert!(valider_epingle(j + chrono::Duration::days(30), j).is_ok());
+        assert!(valider_epingle(j + chrono::Duration::days(31), j).is_err());
+        assert!(valider_epingle(j - chrono::Duration::days(1), j).is_err());
+        assert!(variation_acceptable(100, 105) && variation_acceptable(100, 95));
+        assert!(!variation_acceptable(100, 106) && !variation_acceptable(100, 0) && !variation_acceptable(0, 5));
+        use StatutPublication::*;
+        assert!(Validee.peut_passer_a(Programmee) && Programmee.peut_passer_a(Publiee) && Publiee.peut_passer_a(Expiree));
+        assert!(!Soumise.peut_passer_a(Programmee) && !Expiree.peut_passer_a(Retiree));
     }
 }

@@ -34,6 +34,10 @@ pub fn routes() -> Router<AppState> {
         .route("/publications/{id}/lue", post(marquer_lue))
         .route("/publications/{id}/dupliquer", post(dupliquer))
         .route("/publications/{id}/soumettre", post(soumettre))
+        .route("/publications/{id}/programmer", post(programmer))
+        .route("/publications/{id}/annuler-programmation", post(annuler_programmation))
+        .route("/publications/{id}/epingler", post(epingler))
+        .route("/publications/{id}/desepingler", post(desepingler))
         .route("/publications/{id}/apercu-validation", post(apercu_validation))
         .route("/publications/{id}/valider", post(valider))
         .route("/publications/{id}/renvoyer", post(renvoyer))
@@ -129,6 +133,61 @@ async fn pourquoi(
         .await
         .map(Json)
         .map_err(map_db)
+}
+
+#[derive(Deserialize)]
+struct ProgrammerBody {
+    quand: chrono::DateTime<chrono::Utc>,
+    empreinte: String,
+    nb_destinataires: usize,
+}
+
+async fn programmer(
+    State(s): State<AppState>,
+    se: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<ProgrammerBody>,
+) -> Res<Json<PublicationVue>> {
+    let conf = ConfirmationPublication { empreinte: b.empreinte, nb_destinataires: b.nb_destinataires };
+    ent(&s)
+        .pub_programmer_for_actor(se.etablissement_id, se.user_id, &se.role, id, b.quand, conf)
+        .await
+        .map(Json)
+        .map_err(map_db)
+}
+
+async fn annuler_programmation(
+    State(s): State<AppState>,
+    se: EntSession,
+    Path(id): Path<Uuid>,
+) -> Res<Json<PublicationVue>> {
+    ent(&s)
+        .pub_annuler_programmation_for_actor(se.etablissement_id, se.user_id, &se.role, id)
+        .await
+        .map(Json)
+        .map_err(map_db)
+}
+
+#[derive(Deserialize)]
+struct EpinglerBody {
+    jusqu_au: chrono::NaiveDate,
+}
+
+async fn epingler(
+    State(s): State<AppState>,
+    se: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<EpinglerBody>,
+) -> Res<Json<PublicationVue>> {
+    ent(&s)
+        .pub_epingler_for_actor(se.etablissement_id, se.user_id, &se.role, id, b.jusqu_au)
+        .await
+        .map(Json)
+        .map_err(map_db)
+}
+
+async fn desepingler(State(s): State<AppState>, se: EntSession, Path(id): Path<Uuid>) -> Res<Json<PublicationVue>> {
+    ent(&s).pub_desepingler_for_actor(se.etablissement_id, se.user_id, &se.role, id).await.map(Json).map_err(map_db)
 }
 
 async fn soumettre(State(s): State<AppState>, se: EntSession, Path(id): Path<Uuid>) -> Res<Json<PublicationVue>> {
@@ -242,6 +301,8 @@ mod tests {
             justification_importance: None,
             affiche_jusqu_au: None,
             soumise_le: None,
+            programmee_le: None,
+            epinglee_jusqu_au: None,
             validee_par_user_id: None,
             renvoi_commentaire: None,
             version: 1,

@@ -36,6 +36,10 @@ pub struct PublicationDto {
     #[serde(default)]
     pub soumise_le: Option<DateTime<Utc>>,
     #[serde(default)]
+    pub programmee_le: Option<DateTime<Utc>>,
+    #[serde(default)]
+    pub epinglee_jusqu_au: Option<NaiveDate>,
+    #[serde(default)]
     pub validee_par_user_id: Option<Uuid>,
     /// Commentaire du valideur quand la publication a été renvoyée.
     #[serde(default)]
@@ -108,6 +112,9 @@ pub struct PublicationFilDto {
     #[serde(default)]
     pub eleve_id: Option<Uuid>,
     pub lue: bool,
+    /// Épinglée : en tête du fil jusqu'à sa date de fin.
+    #[serde(default)]
+    pub epinglee: bool,
 }
 
 /// `GET /publications/rubriques`.

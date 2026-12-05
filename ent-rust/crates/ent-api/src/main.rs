@@ -369,6 +369,24 @@ async fn run_api() {
             }
         });
     }
+    // Socle 17 (AN2b) : diffusion des publications programmées dont l'heure est venue (audience recalculée) et
+    // expiration des publications dont la date d'affichage est passée. Rejouables : sans effet sur ce qui est fait.
+    {
+        let ent = state.ent.clone();
+        tokio::spawn(async move {
+            loop {
+                match ent.pub_programmees_tache().await {
+                    Ok(n) if n > 0 => tracing::info!(publications = n, "publications programmées traitées"),
+                    Ok(_) => {}
+                    Err(e) => tracing::warn!("publications programmées : {e}"),
+                }
+                if let Err(e) = ent.pub_expirer_tache().await {
+                    tracing::warn!("expiration des publications : {e}");
+                }
+                tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+            }
+        });
+    }
     // Socle 12 (AS4) : arrêt du décompte du mois terminé, au jour métier de chaque établissement. Idempotent :
     // un mois déjà arrêté n'est jamais réécrit, la tâche peut tourner à chaque passage.
     {

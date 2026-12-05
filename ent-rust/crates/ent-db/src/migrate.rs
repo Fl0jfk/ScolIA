@@ -889,6 +889,7 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("2342_publications_an1a_socle"),
     m!("2343_publications_an1c"),
     m!("2344_publications_an2a_validation"),
+    m!("2345_publications_an2b_programmation"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un

@@ -796,3 +796,5 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 **2343** `publications_an1c` (annonces, lot AN1c : colonne `eleve_id` et type de critère « élève » sur `ent_pub_audience_critere` (CHECK de colonne refaits, FK composite RESTRICT), colonne `affiche_jusqu_au` sur `ent_pub_publication`). Fin de tableau (règle 38), sous 6434 : `MIGRATION_TAG` inchangé.
 
 **2344** `publications_an2a_validation` (annonces, lot AN2a : colonnes de soumission, de validation (valideur, instant, empreinte vue) et de commentaire de renvoi sur `ent_pub_publication` ; CHECK quatre yeux `validee_par_user_id IS DISTINCT FROM auteur_user_id` ; actes `soumise`, `validee`, `renvoyee` au journal). Fin de tableau (règle 38), sous 6434 : `MIGRATION_TAG` inchangé.
+
+**2345** `publications_an2b_programmation` (annonces, lot AN2b : `programmee_empreinte` et `programmee_nb` sur `ent_pub_publication` avec CHECK de cohérence de l'état « programmée » ; actes `programmee`, `programmation_annulee`, `reconfirmation`, `epinglee`, `desepinglee` au journal). Fin de tableau (règle 38), sous 6434 : `MIGRATION_TAG` inchangé.
