@@ -804,3 +804,5 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 **738** `sortie_inscription` : ouverture de l'inscription aux familles, candidatures et tirages au sort conservés (graine et ordre, ajout seul), RLS sur les trois. Fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé.
 
 **739** `sortie_conservation` : règles de conservation par établissement (durées raccourcies, jamais au-delà du plafond du code) et trace des purges (ajout seul), RLS sur les deux. Fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé.
+
+**740** `sortie_ia_appel` : journal des appels IA du module voyages (capacité, taille, issue ; ajout seul, sans contenu), RLS. Fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé.
