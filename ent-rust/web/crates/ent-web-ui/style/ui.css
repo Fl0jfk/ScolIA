@@ -48,7 +48,7 @@
   --c-tertiaire: #5A564C;
   --c-ligne: #E0DACD;         /* veine, filets */
   --c-ligne-forte: #CFC8B8;
-  --c-bord-champ: #CFC8B8;
+  --c-bord-champ: #8F887A;       /* ≥ 3:1 sur albâtre (WCAG 1.4.11) */
   --c-acc: #23397A;           /* lapis-lazuli : liens, sélection */
   --c-acc-fort: #1B2D63;
   --c-acc-doux: #E8EBF4;
@@ -159,7 +159,7 @@ h3 { font-size: var(--taille-m); margin: 0; font-weight: var(--graisse-forte); }
 p { margin: 0; }
 a { color: var(--c-acc); text-decoration: none; }
 a:hover { color: var(--c-encre); text-decoration: underline; text-decoration-color: var(--c-or); text-decoration-thickness: 2px; text-underline-offset: 6px; }
-:focus-visible { outline: none; box-shadow: var(--focus); border-radius: var(--rayon-pastille); }
+:focus-visible { outline: 2px solid transparent; box-shadow: var(--focus); border-radius: var(--rayon-pastille); }
 input, select, textarea, button { font: inherit; color: inherit; }
 button { -webkit-user-select: none; user-select: none; }
 .ui-nombres { font-variant-numeric: tabular-nums; }
@@ -168,6 +168,13 @@ button { -webkit-user-select: none; user-select: none; }
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
 }
+
+/* Le focus clavier l'emporte toujours sur le survol et sur l'état « page courante ». */
+.ui-btn:focus-visible, .ui-coquille__lien:focus-visible { box-shadow: var(--focus); }
+.ui-champ__controle:focus-visible { box-shadow: inset 0 0 0 1px var(--c-encre), var(--focus); }
+/* Boutons-liens : le texte reste lisible au survol. */
+a.ui-btn--primaire, a.ui-btn--primaire:hover, a.ui-btn--sombre:hover { color: #fff; }
+a.ui-btn--sombre { color: var(--c-surface); }
 
 /* 3. Composants ------------------------------------------------------------- */
 
@@ -505,7 +512,7 @@ textarea.ui-champ__controle { min-height: 96px; resize: vertical; padding: var(-
     flex-direction: column; justify-content: center; gap: 2px; width: auto; height: 50px; min-height: 50px; padding: 0 var(--esp-1);
     font-size: 11px; background: transparent; color: var(--c-tertiaire);
   }
-  .ui-coquille .ui-coquille__lien[aria-current="page"] { background: transparent; color: var(--c-encre); }
+  .ui-coquille .ui-coquille__lien[aria-current="page"] { background: transparent; color: var(--c-encre); box-shadow: inset 0 2px 0 var(--c-or); }
   .ui-coquille .ui-coquille__libelle { position: static; width: auto; height: auto; clip: auto; text-align: center; }
   .ui-coquille .ui-coquille__lien .ui-badge { position: absolute; transform: translate(14px, -14px); }
   .ui-coquille .ui-coquille__pied { margin: 0; padding: 0; display: flex; }
