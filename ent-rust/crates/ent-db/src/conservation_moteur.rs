@@ -680,7 +680,8 @@ impl PgEnt {
     /// propriétaire.
     ///
     /// * **Catégorie validée seulement** (R-RG1) : sans règle validée, refus (`Ok(None)`) et aucune échéance.
-    /// * **Idempotent** : un objet déjà suivi garde son échéance — la règle changée ne le déplace pas en
+    /// * **Idempotent** : un objet déjà suivi garde son échéance (sauf s'il a été rendu à l'utilité courante : un
+    ///   nouveau fait le fait repartir) — la règle changée ne le déplace pas en
     ///   silence (R-RG39). Le recalcul est un geste explicite ([`Self::conservation_recalculer_echeance`]).
     /// * Ne copie aucune donnée de l'objet.
     pub async fn conservation_enregistrer_fait(
@@ -711,12 +712,36 @@ impl PgEnt {
         .fetch_optional(&mut *tx)
         .await
         .map_err(db)?;
+        let e = calculer_echeance(fait.le, utilite, inter)?;
         if let Some(r) = existant {
+            let v = echeance_de(&r)?;
+            if v.etat != "exclu" {
+                tx.commit().await?;
+                return Ok(Some(v));
+            }
+            // Objet rendu à l'utilité courante (retour d'un élève) puis frappé d'un NOUVEAU fait : l'échéance
+            // repart de ce fait, avec la règle validée aujourd'hui.
+            let r = sqlx::query(&format!(
+                "UPDATE cons_echeance SET fait_generateur_le = $5, intermediaire_le = $6, sort_le = $7,
+                        regle_version = $8, etat = 'actif', calcule_le = now(), modifie_le = now()
+                  WHERE etablissement_id = $1 AND categorie_code = $2 AND objet_type = $3 AND objet_id = $4
+                  RETURNING {COL_ECH}"
+            ))
+            .bind(etab)
+            .bind(&fait.categorie)
+            .bind(&fait.objet_type)
+            .bind(fait.objet_id)
+            .bind(fait.le)
+            .bind(e.intermediaire_le)
+            .bind(e.sort_le)
+            .bind(version)
+            .fetch_one(&mut *tx)
+            .await
+            .map_err(db)?;
             let v = echeance_de(&r)?;
             tx.commit().await?;
             return Ok(Some(v));
         }
-        let e = calculer_echeance(fait.le, utilite, inter)?;
         let r = sqlx::query(&format!(
             "INSERT INTO cons_echeance (id, etablissement_id, categorie_code, objet_type, objet_id,
                                         fait_generateur_le, intermediaire_le, sort_le, regle_version, etat)

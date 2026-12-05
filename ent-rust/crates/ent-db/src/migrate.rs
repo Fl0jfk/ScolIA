@@ -894,6 +894,9 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // seul), échéances, conservation intermédiaire, registre des exécutions. En fin de tableau (règle 38) ; chacune de
     // ses fonctions porte `SET search_path = pg_catalog, public, pg_temp`. `MIGRATION_TAG` inchangé (sous 3808).
     m!("2548_rgpd_g6a_gels_intermediaire"),
+    // Socle 27, palier G6b (2549) : sortie d'un élève (étapes datées, idempotentes), en fin de tableau (règle 38).
+    // Aucune fonction SQL ; `MIGRATION_TAG` inchangé (sous 3808).
+    m!("2549_rgpd_g6b_sortie_eleve"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un

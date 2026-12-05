@@ -131,7 +131,7 @@ CREATE TABLE IF NOT EXISTS cons_execution (
     etablissement_id UUID NOT NULL
         CHECK (etablissement_id <> '00000000-0000-0000-0000-000000000000'::uuid),
     nature TEXT NOT NULL CHECK (nature IN (
-        'intermediaire', 'lot', 'effacement_droit', 'purge_traces', 'purge_ephemere', 'rejeu')),
+        'intermediaire', 'sortie', 'lot', 'effacement_droit', 'purge_traces', 'purge_ephemere', 'rejeu')),
     reference_id UUID,
     debut_le TIMESTAMPTZ NOT NULL DEFAULT now(),
     fin_le TIMESTAMPTZ,
