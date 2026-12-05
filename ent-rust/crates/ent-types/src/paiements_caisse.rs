@@ -99,3 +99,40 @@ pub struct CloturerBody {
     #[serde(default)]
     pub motif_ecart: Option<String>,
 }
+
+// ── Enveloppes de l'accueil (lot P1b) ───────────────────────────────────────────────────────────────────────────────
+
+/// `POST /paiements/enveloppes` (PAY-156) : l'accueil enregistre une enveloppe « à remettre ».
+#[derive(Clone, Debug, Deserialize)]
+pub struct RecevoirEnveloppeBody {
+    /// `cheque`, `especes` ou `autre`.
+    pub moyen: String,
+    pub montant_declare_centimes: i64,
+    /// Compte du payeur présumé, s'il est connu.
+    #[serde(default)]
+    pub compte_id: Option<Uuid>,
+}
+
+/// `POST /paiements/enveloppes/{id}/reception` (PAY-157) : la comptabilité compte ce qu'elle reçoit.
+#[derive(Clone, Debug, Deserialize)]
+pub struct ReceptionnerEnveloppeBody {
+    pub montant_compte_centimes: i64,
+    /// Exigé quand le montant compté diffère du montant déclaré (CF-62).
+    #[serde(default)]
+    pub motif_ecart: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct EnveloppeDto {
+    pub id: Uuid,
+    pub moyen: String,
+    pub montant_declare_centimes: i64,
+    /// Numéro du reçu d'accueil remis au déposant.
+    pub numero_recu: i32,
+    pub compte_id: Option<Uuid>,
+    /// `a_remettre`, `receptionnee` ou `annulee`.
+    pub statut: String,
+    pub recue_le: DateTime<Utc>,
+    pub montant_compte_centimes: Option<i64>,
+    pub motif_ecart: Option<String>,
+}

@@ -780,3 +780,5 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 
 ### Socle 25, lot P1a (2026-12-04)
 **5500** `paiements_p1a_caisses` (plage 5500–5599 du socle 25, règle « 3000 + 100 × socle ») : caisses, sessions, mouvements en ajout seul, comptages par coupures (4 tables avec RLS, aucun JSON, aucun `CASCADE`), gardes SQL (une seule transition de session, ajout seul, contre-passation cohérente) et index d'appui `(etablissement_id, id)` sur `ent_fin_reglement`. Fin de tableau (règle 38) ; ses fonctions portent leur `search_path`. Numéro sous 6434 : `MIGRATION_TAG` inchangé.
+
+**5501** `paiements_p1b_enveloppes` (socle 25, lot P1b) : une table avec RLS, `ent_fin_enveloppe` (enveloppes de l'accueil : à remettre, réceptionnée avec montant compté et écart motivé, annulée ; numéro de reçu unique par établissement ; une seule transition, pas de suppression). Fin de tableau (règle 38) ; sa fonction porte son `search_path` ; `MIGRATION_TAG` inchangé. Aucune colonne JSON.

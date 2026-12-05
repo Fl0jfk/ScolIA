@@ -25,6 +25,9 @@ pub fn routes() -> Router<AppState> {
         .route("/paiements/sessions/{id}/journal", get(journal))
         .route("/paiements/sessions/{id}/cloture", post(cloturer))
         .route("/paiements/mouvements/{id}/contre-passation", post(contre_passer))
+        .route("/paiements/enveloppes", get(enveloppes).post(recevoir_enveloppe))
+        .route("/paiements/enveloppes/{id}/reception", post(receptionner_enveloppe))
+        .route("/paiements/enveloppes/{id}/annulation", post(annuler_enveloppe))
 }
 
 async fn lister(State(s): State<AppState>, se: EntSession) -> Res<Json<Vec<CaisseDto>>> {
@@ -91,4 +94,38 @@ async fn contre_passer(
         .await
         .map(|d| (StatusCode::CREATED, Json(d)))
         .map_err(map_db)
+}
+
+async fn enveloppes(State(s): State<AppState>, se: EntSession) -> Res<Json<Vec<EnveloppeDto>>> {
+    s.ent.enveloppes_for_actor(se.etablissement_id, se.user_id, &se.role).await.map(Json).map_err(map_db)
+}
+
+async fn recevoir_enveloppe(
+    State(s): State<AppState>,
+    se: EntSession,
+    Json(b): Json<RecevoirEnveloppeBody>,
+) -> Res<(StatusCode, Json<EnveloppeDto>)> {
+    s.ent
+        .recevoir_enveloppe_for_actor(se.etablissement_id, se.user_id, &se.role, &b)
+        .await
+        .map(|d| (StatusCode::CREATED, Json(d)))
+        .map_err(map_db)
+}
+
+async fn receptionner_enveloppe(
+    State(s): State<AppState>,
+    se: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<ReceptionnerEnveloppeBody>,
+) -> Res<Json<EnveloppeDto>> {
+    s.ent.receptionner_enveloppe_for_actor(se.etablissement_id, se.user_id, &se.role, id, &b).await.map(Json).map_err(map_db)
+}
+
+async fn annuler_enveloppe(
+    State(s): State<AppState>,
+    se: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<ContrePasserBody>,
+) -> Res<Json<EnveloppeDto>> {
+    s.ent.annuler_enveloppe_for_actor(se.etablissement_id, se.user_id, &se.role, id, &b).await.map(Json).map_err(map_db)
 }

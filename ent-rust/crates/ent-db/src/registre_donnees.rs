@@ -884,6 +884,7 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_fin_designation", "finances", Portee::Etablissement).perso().export(),
     t("ent_fin_echeancier_type", "finances", Portee::Etablissement).exc(Exception::SansHorodatage, "paramétrage financier sans historique"),
     t("ent_fin_entite_facturation", "finances", Portee::Etablissement),
+    t("ent_fin_enveloppe", "finances", Portee::Etablissement).perso().export(),
     t("ent_fin_export", "finances", Portee::Etablissement).perso().export(),
     t("ent_fin_export_piece", "finances", Portee::Etablissement).perso().export().exc(Exception::SansHorodatage, "ligne fille : datée par ent_fin_export"),
     t("ent_fin_famille_type", "finances", Portee::Etablissement),
