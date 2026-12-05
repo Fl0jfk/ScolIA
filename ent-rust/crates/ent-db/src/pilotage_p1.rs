@@ -62,7 +62,9 @@ impl PgEnt {
         if fin < debut || !valeur.is_finite() {
             return Err(invalide("période ou valeur invalide"));
         }
-        let mut tx = TenantTx::begin(self.pool(), etablissement_id).await.map_err(db)?;
+        let mut tx = TenantTx::begin(self.pool(), etablissement_id)
+            .await
+            .map_err(db)?;
         let reglage: Option<i32> =
             sqlx::query("SELECT seuil FROM ent_pilotage_indicateur WHERE etablissement_id = $1 AND code = $2 AND actif")
                 .bind(etablissement_id)
@@ -140,7 +142,9 @@ impl PgEnt {
         if pil::trouver(code).is_none() {
             return Err(invalide("indicateur inconnu du catalogue"));
         }
-        let mut tx = TenantTx::begin(self.pool(), etablissement_id).await.map_err(db)?;
+        let mut tx = TenantTx::begin(self.pool(), etablissement_id)
+            .await
+            .map_err(db)?;
         let r = sqlx::query(
             "SELECT id, indicateur, perimetre_type, perimetre_id, periode_debut, periode_fin, version,
                     valeur::float8 AS valeur, effectif, masquee, raison_masque

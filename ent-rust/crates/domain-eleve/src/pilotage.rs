@@ -34,7 +34,14 @@ impl Perimetre {
     }
 
     pub fn parse(s: &str) -> Option<Self> {
-        [Self::Etablissement, Self::Niveau, Self::Classe, Self::Groupe].into_iter().find(|p| p.code() == s)
+        [
+            Self::Etablissement,
+            Self::Niveau,
+            Self::Classe,
+            Self::Groupe,
+        ]
+        .into_iter()
+        .find(|p| p.code() == s)
     }
 }
 
@@ -73,7 +80,12 @@ pub struct DefIndicateur {
     pub perimetres: &'static [Perimetre],
 }
 
-const TOUS: &[Perimetre] = &[Perimetre::Etablissement, Perimetre::Niveau, Perimetre::Classe, Perimetre::Groupe];
+const TOUS: &[Perimetre] = &[
+    Perimetre::Etablissement,
+    Perimetre::Niveau,
+    Perimetre::Classe,
+    Perimetre::Groupe,
+];
 const STRUCTURE: &[Perimetre] = &[Perimetre::Etablissement];
 
 /// Catalogue de départ (P0) ; les socles propriétaires y ajoutent les leurs aux lots P2 et P6.
@@ -171,9 +183,19 @@ pub struct ValeurMasquee {
 /// Masquage primaire (R-PI2) : un effectif sous le seuil masque la valeur, avec sa raison.
 pub fn masquer(valeur: f64, effectif: u32, seuil: u32) -> ValeurMasquee {
     if effectif < seuil {
-        ValeurMasquee { valeur: None, effectif, masquee: true, raison: Some("petit_effectif") }
+        ValeurMasquee {
+            valeur: None,
+            effectif,
+            masquee: true,
+            raison: Some("petit_effectif"),
+        }
     } else {
-        ValeurMasquee { valeur: Some(valeur), effectif, masquee: false, raison: None }
+        ValeurMasquee {
+            valeur: Some(valeur),
+            effectif,
+            masquee: false,
+            raison: None,
+        }
     }
 }
 
@@ -215,10 +237,18 @@ pub fn variation(avant: &ValeurMasquee, apres: &ValeurMasquee) -> Variation {
     match (avant.valeur, apres.valeur) {
         (Some(a), Some(b)) => Variation {
             absolue: Some(b - a),
-            relative: if a == 0.0 { None } else { Some((b - a) / a * 100.0) },
+            relative: if a == 0.0 {
+                None
+            } else {
+                Some((b - a) / a * 100.0)
+            },
             masquee: false,
         },
-        _ => Variation { absolue: None, relative: None, masquee: true },
+        _ => Variation {
+            absolue: None,
+            relative: None,
+            masquee: true,
+        },
     }
 }
 
@@ -243,12 +273,19 @@ mod tests {
     fn personnels_et_sensible_restent_agreges() {
         for d in CATALOGUE {
             if matches!(d.source, Source::Personnels | Source::Sensible) {
-                assert_eq!(d.perimetres, STRUCTURE, "{} doit rester à l'échelle de la structure", d.code);
+                assert_eq!(
+                    d.perimetres, STRUCTURE,
+                    "{} doit rester à l'échelle de la structure",
+                    d.code
+                );
             }
         }
         let d = trouver("heures_absence_personnel").unwrap();
         assert!(!perimetre_permis(d, Perimetre::Classe));
-        assert!(perimetre_permis(trouver("effectif_eleves").unwrap(), Perimetre::Classe));
+        assert!(perimetre_permis(
+            trouver("effectif_eleves").unwrap(),
+            Perimetre::Classe
+        ));
     }
 
     #[test]
@@ -279,7 +316,11 @@ mod tests {
 
     #[test]
     fn masquage_secondaire_evite_la_soustraction() {
-        let mut v = vec![masquer(2.0, 2, 5), masquer(10.0, 10, 5), masquer(30.0, 30, 5)];
+        let mut v = vec![
+            masquer(2.0, 2, 5),
+            masquer(10.0, 10, 5),
+            masquer(30.0, 30, 5),
+        ];
         assert_eq!(masquage_secondaire(&mut v, true), 1);
         assert!(v[1].masquee && !v[2].masquee);
         assert_eq!(v[1].raison, Some("masquage_secondaire"));
