@@ -194,6 +194,8 @@ mod tests_ecole_e3;
 #[cfg(all(test, feature = "labo"))]
 mod tests_ecole_e4;
 #[cfg(all(test, feature = "labo"))]
+mod tests_ecole_e5;
+#[cfg(all(test, feature = "labo"))]
 mod tests_documents_d0;
 pub mod campagnes;
 pub mod formulaires;
@@ -373,6 +375,7 @@ mod ecole_e1;
 mod ecole_e2;
 mod ecole_e3;
 mod ecole_e4;
+mod ecole_e5;
 mod restauration_r0;
 mod restauration_r1;
 mod tenant_tx;
@@ -720,6 +723,7 @@ pub use referentiel_repo::{
 };
 pub use controle_demarrage::DroitAnnulation;
 pub use ecole_e0::{ClasseNiveau, EcoleProfil, EcoleProfilSaisi};
+pub use ecole_e5::{MembreEquipeClasse, MembreEquipeSaisi};
 pub use ecole_e4::{AnomalieExportOnde, ExportOnde};
 pub use ecole_e3::{LivretPeriode, PositionLivret};
 pub use ecole_e2::{EntreeCahierJournal, EntreeCahierSaisie, PageCahierJournal};

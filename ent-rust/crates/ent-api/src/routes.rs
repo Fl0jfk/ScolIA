@@ -757,6 +757,8 @@ pub fn router() -> Router<AppState> {
         .route("/ecoles/livret/{annee}/{eleve}/{periode}/viser", post(viser_livret_e3))
         .route("/ecoles/livret/{annee}/{eleve}/{periode}/rouvrir", post(rouvrir_livret_e3))
         .route("/ecoles/onde/{site}/{nature}", get(exporter_onde_ecole_e4))
+        .route("/ecoles/classes/{classe}/equipe", get(lister_equipe_classe_e5).post(affecter_equipe_classe_e5))
+        .route("/ecoles/equipe/{id}/annuler", post(annuler_equipe_classe_e5))
         .route("/ecoles/appels", post(ouvrir_appel_ecole_e1))
         .route("/ecoles/appels/{id}", get(lire_appel_ecole_e1))
         .route("/ecoles/appels/{id}/lignes", post(saisir_appel_ecole_e1))
@@ -13498,7 +13500,7 @@ async fn lire_cahier_journal_e2(
     session: EntSession,
     Path((classe, jour)): Path<(Uuid, NaiveDate)>,
 ) -> Result<Json<Option<ent_db::PageCahierJournal>>, (StatusCode, String)> {
-    Ok(Json(state.ent.ecole_cahier_journal_lire(session.etablissement_id, &session.role, classe, jour).await.map_err(map_db)?))
+    Ok(Json(state.ent.ecole_cahier_journal_lire(session.etablissement_id, &session.role, session.user_id, classe, jour).await.map_err(map_db)?))
 }
 
 #[derive(Debug, Deserialize)]
@@ -13546,7 +13548,7 @@ async fn lire_livret_e3(
     session: EntSession,
     Path((annee, eleve, periode)): Path<(Uuid, Uuid, String)>,
 ) -> Result<Json<ent_db::LivretPeriode>, (StatusCode, String)> {
-    Ok(Json(state.ent.ecole_livret_lire(session.etablissement_id, &session.role, annee, eleve, &periode).await.map_err(map_db)?))
+    Ok(Json(state.ent.ecole_livret_lire(session.etablissement_id, &session.role, session.user_id, annee, eleve, &periode).await.map_err(map_db)?))
 }
 
 #[derive(Debug, Deserialize)]
@@ -13636,4 +13638,38 @@ async fn exporter_onde_ecole_e4(
             .await
             .map_err(map_db)?,
     ))
+}
+
+// ── Socle 50, lot E50-5 : équipe d'une classe (portée « ma classe ») ─────────────────────────────────────────
+
+async fn lister_equipe_classe_e5(
+    State(state): State<AppState>,
+    session: EntSession,
+    Path(classe): Path<Uuid>,
+) -> Result<Json<Vec<ent_db::MembreEquipeClasse>>, (StatusCode, String)> {
+    Ok(Json(state.ent.ecole_equipe_lister(session.etablissement_id, &session.role, classe).await.map_err(map_db)?))
+}
+
+async fn affecter_equipe_classe_e5(
+    State(state): State<AppState>,
+    session: EntSession,
+    Path(classe): Path<Uuid>,
+    Json(b): Json<ent_db::MembreEquipeSaisi>,
+) -> Result<Json<ent_db::MembreEquipeClasse>, (StatusCode, String)> {
+    Ok(Json(
+        state
+            .ent
+            .ecole_equipe_affecter_for_actor(session.etablissement_id, &session.role, session.user_id, classe, b)
+            .await
+            .map_err(map_db)?,
+    ))
+}
+
+async fn annuler_equipe_classe_e5(
+    State(state): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+) -> Result<StatusCode, (StatusCode, String)> {
+    state.ent.ecole_equipe_annuler_for_actor(session.etablissement_id, &session.role, session.user_id, id).await.map_err(map_db)?;
+    Ok(StatusCode::NO_CONTENT)
 }

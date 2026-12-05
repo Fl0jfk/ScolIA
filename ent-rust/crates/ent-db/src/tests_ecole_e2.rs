@@ -24,13 +24,13 @@ async fn cahier_journal_ecriture_visa_et_gel() {
 
     // Droits : une famille n'écrit ni ne lit.
     assert!(matches!(ent.ecole_cahier_journal_ecrire_for_actor(etab, "parent", user, c, hier, &[e("matin", "francais", "Dictée")]).await, Err(EntDbError::Forbidden)));
-    assert!(matches!(ent.ecole_cahier_journal_lire(etab, "parent", c, hier).await, Err(EntDbError::Forbidden)));
+    assert!(matches!(ent.ecole_cahier_journal_lire(etab, "parent", user, c, hier).await, Err(EntDbError::Forbidden)));
     // Refus de saisie.
     for mauvaise in [e("soir", "francais", "x"), e("matin", "maths", "x"), e("matin", "francais", "  ")] {
         assert!(ent.ecole_cahier_journal_ecrire_for_actor(etab, "direction", user, c, hier, &[mauvaise]).await.is_err());
     }
     assert!(ent.ecole_cahier_journal_ecrire_for_actor(etab, "direction", user, c, hier + Duration::days(10), &[e("matin", "francais", "x")]).await.is_err());
-    assert!(ent.ecole_cahier_journal_lire(etab, "direction", c, hier).await.unwrap().is_none());
+    assert!(ent.ecole_cahier_journal_lire(etab, "direction", user, c, hier).await.unwrap().is_none());
 
     // Écriture, puis remplacement complet (pas de cumul).
     let p = ent.ecole_cahier_journal_ecrire_for_actor(etab, "direction", user, c, hier, &[e("matin", "francais", "Dictée"), e("apres_midi", "arts", "Arts visuels")]).await.unwrap();

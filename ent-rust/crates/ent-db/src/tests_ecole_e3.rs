@@ -40,7 +40,7 @@ async fn livret_positions_domaines_du_cycle_visa_et_gel() {
 
     // Droits.
     assert!(matches!(ent.ecole_livret_positionner_for_actor(etab, "parent", user, annee, lea, "T1", &[pos("francais", "atteints")]).await, Err(EntDbError::Forbidden)));
-    assert!(matches!(ent.ecole_livret_lire(etab, "parent", annee, lea, "T1").await, Err(EntDbError::Forbidden)));
+    assert!(matches!(ent.ecole_livret_lire(etab, "parent", user, annee, lea, "T1").await, Err(EntDbError::Forbidden)));
     // Refus de saisie : période, maîtrise, domaine du cycle 1 pour un CE2.
     assert!(ent.ecole_livret_positionner_for_actor(etab, "direction", user, annee, lea, "T4", &[pos("francais", "atteints")]).await.is_err());
     assert!(ent.ecole_livret_positionner_for_actor(etab, "direction", user, annee, lea, "T1", &[pos("francais", "bien")]).await.is_err());

@@ -179,6 +179,8 @@ impl PgEnt {
             }
         }
         let mut tx = TenantTx::begin(self.pool(), etablissement_id).await.map_err(db)?;
+        let classe = Self::classe_de_eleve(&mut tx, etablissement_id, annee_id, eleve_id).await?;
+        Self::acces_classe(&mut tx, etablissement_id, role, user_id, classe, domain_eleve::horloge::jour_paris(), Action::CompetencesEvaluer).await?;
         let niveaux = Self::livret_niveaux(&mut tx, etablissement_id, annee_id, eleve_id).await?;
         for p in positions {
             if !niveaux.iter().any(|n| domaine_du_niveau(n, &p.domaine)) {
@@ -229,6 +231,8 @@ impl PgEnt {
             return Err(invalide("appréciation : 1 à 600 caractères"));
         }
         let mut tx = TenantTx::begin(self.pool(), etablissement_id).await.map_err(db)?;
+        let classe = Self::classe_de_eleve(&mut tx, etablissement_id, annee_id, eleve_id).await?;
+        Self::acces_classe(&mut tx, etablissement_id, role, user_id, classe, domain_eleve::horloge::jour_paris(), Action::CompetencesEvaluer).await?;
         Self::livret_niveaux(&mut tx, etablissement_id, annee_id, eleve_id).await?;
         Self::livret_exiger_ouvert(&mut tx, etablissement_id, annee_id, eleve_id, periode).await?;
         sqlx::query(
@@ -256,6 +260,7 @@ impl PgEnt {
         &self,
         etablissement_id: Uuid,
         role: &str,
+        user_id: Uuid,
         annee_id: Uuid,
         eleve_id: Uuid,
         periode: &str,
@@ -265,6 +270,8 @@ impl PgEnt {
             return Err(invalide("période : T1, T2, T3, S1 ou S2"));
         }
         let mut tx = TenantTx::begin(self.pool(), etablissement_id).await.map_err(db)?;
+        let classe = Self::classe_de_eleve(&mut tx, etablissement_id, annee_id, eleve_id).await?;
+        Self::acces_classe(&mut tx, etablissement_id, role, user_id, classe, domain_eleve::horloge::jour_paris(), Action::CompetencesLire).await?;
         Self::livret_lire_tx(&mut tx, etablissement_id, annee_id, eleve_id, periode).await
     }
 

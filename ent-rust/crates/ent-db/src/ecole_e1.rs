@@ -65,7 +65,7 @@ pub struct CompteAbsences {
 
 impl PgEnt {
     fn exiger_appel_ecole_faire(role: &str) -> Result<(), EntDbError> {
-        if Self::peut_etablissement(role, Action::AppelFaireTout) {
+        if Self::porte_classe_ouverte(role, Action::AppelFaireTout) {
             Ok(())
         } else {
             Err(EntDbError::Forbidden)
@@ -159,6 +159,7 @@ impl PgEnt {
             return Err(invalide("pas d'appel pour un jour à venir"));
         }
         let mut tx = TenantTx::begin(self.pool(), etablissement_id).await.map_err(db)?;
+        Self::acces_classe(&mut tx, etablissement_id, role, user_id, classe_id, jour, Action::AppelFaireTout).await?;
         let profil = sqlx::query(
             "SELECT p.ouvert_lun, p.ouvert_mar, p.ouvert_mer, p.ouvert_jeu, p.ouvert_ven, p.ouvert_sam, p.ouvert_dim
                FROM public.ent_classe c
@@ -245,6 +246,7 @@ impl PgEnt {
         }
         let mut tx = TenantTx::begin(self.pool(), etablissement_id).await.map_err(db)?;
         let a = Self::appel_lire_tx(&mut tx, etablissement_id, appel_id).await?;
+        Self::acces_classe(&mut tx, etablissement_id, role, user_id, a.classe_id, a.jour, Action::AppelFaireTout).await?;
         if a.cloture {
             return Err(conflit("appel clôturé : le rouvrir d'abord"));
         }
@@ -297,6 +299,7 @@ impl PgEnt {
         Self::exiger_appel_ecole_faire(role)?;
         let mut tx = TenantTx::begin(self.pool(), etablissement_id).await.map_err(db)?;
         let a = Self::appel_lire_tx(&mut tx, etablissement_id, appel_id).await?;
+        Self::acces_classe(&mut tx, etablissement_id, role, user_id, a.classe_id, a.jour, Action::AppelFaireTout).await?;
         if a.cloture {
             return Err(conflit("appel déjà clôturé"));
         }

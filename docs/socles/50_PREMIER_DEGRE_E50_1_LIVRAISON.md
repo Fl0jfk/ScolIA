@@ -11,7 +11,7 @@
 | API | `POST /ecoles/appels`, `GET /ecoles/appels/{id}`, `POST …/lignes`, `…/cloturer`, `…/rouvrir`, `GET /eleves/{id}/ecole/absences?jour=`. |
 
 ## Choix par défaut, à relire
-1. **Droits** : faire l'appel = `appel.faire_tout` (direction, vie scolaire, secrétariat, administrateur) ; un professeur seul (`appel.faire`) ne l'a pas encore pour une classe quelconque, car la portée « ma classe » vient avec le service partagé (E50-5). Lecture : `appel.faire_tout`, `appel.corriger` ou `assiduite.suivre`.
+1. **Droits** : faire l'appel = `appel.faire_tout` (direction, vie scolaire, secrétariat, administrateur) ; un professeur n'a la main que sur ses classes, par la portée « ma classe » d'E50-5. Lecture : `appel.faire_tout`, `appel.corriger` ou `assiduite.suivre`.
 2. **Comptage** : `autre` et `inconnu` ne sont pas des motifs légitimes tant que la direction ne les a pas requalifiés (la requalification est un lot suivant) ; seuil de signalement lu à l'école, 4 par défaut.
 3. Pas d'alerte automatique ni de courrier à ce lot : le compteur est lu, la décision de signalement reste humaine.
 

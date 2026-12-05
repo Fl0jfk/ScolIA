@@ -102,7 +102,9 @@ impl PgEnt {
         jour: NaiveDate,
         entrees: &[EntreeCahierSaisie],
     ) -> Result<PageCahierJournal, EntDbError> {
-        Self::exiger_cahier_journal(role, Action::CahierEcrire)?;
+        if !Self::porte_classe_ouverte(role, Action::CahierEcrire) {
+            return Err(EntDbError::Forbidden);
+        }
         if entrees.len() > ENTREES_MAX {
             return Err(invalide("quarante entrées au plus par page"));
         }
@@ -121,6 +123,7 @@ impl PgEnt {
             return Err(invalide("pas de page au-delà de demain"));
         }
         let mut tx = TenantTx::begin(self.pool(), etablissement_id).await.map_err(db)?;
+        Self::acces_classe(&mut tx, etablissement_id, role, user_id, classe_id, jour, Action::CahierEcrire).await?;
         let ecole: Option<Uuid> = sqlx::query_scalar(
             "SELECT p.id FROM public.ent_classe c
                JOIN public.ent_ecole_profil p ON p.etablissement_id = c.etablissement_id AND p.site_id = c.site_id
@@ -192,11 +195,15 @@ impl PgEnt {
         &self,
         etablissement_id: Uuid,
         role: &str,
+        user_id: Uuid,
         classe_id: Uuid,
         jour: NaiveDate,
     ) -> Result<Option<PageCahierJournal>, EntDbError> {
-        Self::exiger_cahier_journal(role, Action::CahierLire)?;
+        if !Self::porte_classe_ouverte(role, Action::CahierLire) {
+            return Err(EntDbError::Forbidden);
+        }
         let mut tx = TenantTx::begin(self.pool(), etablissement_id).await.map_err(db)?;
+        Self::acces_classe(&mut tx, etablissement_id, role, user_id, classe_id, jour, Action::CahierLire).await?;
         let id: Option<Uuid> = sqlx::query_scalar(
             "SELECT id FROM public.ent_ecole_cahier_journal WHERE etablissement_id = $1 AND classe_id = $2 AND jour = $3",
         )
