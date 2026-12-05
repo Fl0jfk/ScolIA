@@ -12,6 +12,9 @@ on:
   pull_request:
     branches: [ENT]
     paths: ["ent-rust/**", ".github/workflows/ent-rust.yml"]
+    # 5-12 : file d'attente des runners saturée (une quinzaine de PR x ~50 jobs). Une PR en brouillon ne lance
+    # que formatage et audits ; la CI complète démarre quand elle passe « prête pour relecture » (ready_for_review).
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
 permissions:
@@ -87,6 +90,7 @@ jobs:
   # ---------------------------------------------------------------------------------------------
   backend-lint:
     name: Backend — clippy, compilation production, séparation L4
+    if: github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     timeout-minutes: 45
     defaults:
@@ -123,6 +127,7 @@ jobs:
 
   backend-archive:
     name: Backend — compilation des binaires de test (archives nextest)
+    if: github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     timeout-minutes: 80
     env:
@@ -374,7 +379,7 @@ jobs:
   backend:
     # Nom conservé : c'est le contrôle que la règle 6 de PILOTAGE.md attend.
     name: Backend (clippy, compilation, tests)
-    if: always()
+    if: always() && github.event.pull_request.draft != true
     needs: [backend-lint, backend-archive, tests-labo, tests-sans-labo, tests-rls-stricte, portee, frontend]
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -487,6 +492,12 @@ jobs:
         run: |
           requis=true
           mobile=true
+          if [ "${{ github.event.pull_request.draft }}" = "true" ]; then
+            echo "PR en brouillon : CI lourde sautée (relecture : passer la PR en « prête » pour la lancer)"
+            echo "frontend=false" >> "$GITHUB_OUTPUT"
+            echo "mobile=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if [ "${{ github.ref }}" != "refs/heads/ENT" ] && git fetch --no-tags origin ENT:refs/remotes/origin/ENT 2>/dev/null; then
             if fichiers=$(git diff --name-only origin/ENT...HEAD) && [ -n "$fichiers" ]; then
               echo "$fichiers" | head -n 50
@@ -945,7 +956,7 @@ jobs:
   # Ce job commente le résultat sur la pull request elle-même, ce qui réveille le pilote abonné. Jeton du run, aucun secret.
   veille-pilote-pr:
     name: Veille du pilote (commentaire sur la pull request du lot)
-    if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    if: always() && github.event_name == 'pull_request' && github.event.pull_request.draft != true && github.event.pull_request.head.repo.full_name == github.repository
     needs: [formatage, audits, backend, mobile-android, mobile-ios-coeur]
     runs-on: ubuntu-latest
     timeout-minutes: 5
