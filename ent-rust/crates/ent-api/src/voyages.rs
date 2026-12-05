@@ -85,6 +85,17 @@ pub fn routes() -> Router<AppState> {
         .route("/voyages/{id}/bilan/cout-reel", post(bilan_cout_reel))
         .route("/voyages/{id}/bilan/decision", post(bilan_decision))
         .route("/voyages/{id}/cloture", post(cloture))
+        // Lot V14a : inscription des familles (places, candidatures, tirage au sort, liste d'attente).
+        .route("/voyages-inscriptions-ouvertes", get(inscriptions_ouvertes))
+        .route("/voyages/{id}/inscription", get(inscription).post(inscription_ouvrir))
+        .route("/voyages/{id}/inscription/candidature", post(candidater))
+        .route("/voyages/{id}/inscription/candidature/{eleve}/retrait", post(candidature_retirer))
+        .route("/voyages/{id}/inscription/fermeture", post(inscription_fermer))
+        .route("/voyages/{id}/inscription/classement", post(inscription_classer))
+        .route("/voyages/{id}/inscription/tirage", post(inscription_tirer))
+        .route("/voyages/{id}/inscription/tirage/{tid}/verification", get(tirage_verifier))
+        .route("/voyages/{id}/inscription/attribution", post(inscription_attribuer))
+        .route("/voyages/{id}/inscription/promotion", post(inscription_promouvoir))
         .route("/voyages/{id}/encadrants", post(encadrant_ajouter))
         .route("/voyages/{id}/encadrants/{eid}", delete(encadrant_retirer))
         .route("/voyages/{id}/circulaire", post(circulaire))
@@ -1028,4 +1039,78 @@ async fn bilan_decision(
 
 async fn cloture(State(s): State<AppState>, session: EntSession, Path(id): Path<Uuid>) -> Res<Json<ent_db::voyages_bilan::BilanVue>> {
     Ok(Json(s.ent.voyage_cloturer(&acteur(&session), id).await.map_err(map_db)?))
+}
+
+async fn inscriptions_ouvertes(State(s): State<AppState>, session: EntSession) -> Res<Json<Vec<ent_db::voyages_inscription::OuverteFamille>>> {
+    Ok(Json(s.ent.voyages_inscriptions_ouvertes(&acteur(&session)).await.map_err(map_db)?))
+}
+
+async fn inscription(State(s): State<AppState>, session: EntSession, Path(id): Path<Uuid>) -> Res<Json<ent_db::voyages_inscription::InscriptionVue>> {
+    Ok(Json(s.ent.voyage_inscription(&acteur(&session), id).await.map_err(map_db)?))
+}
+
+async fn inscription_ouvrir(
+    State(s): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<ent_db::voyages_inscription::OuvertureSaisie>,
+) -> Res<(StatusCode, Json<ent_db::voyages_inscription::InscriptionVue>)> {
+    let v = s.ent.voyage_inscription_ouvrir(&acteur(&session), id, b).await.map_err(map_db)?;
+    Ok((StatusCode::CREATED, Json(v)))
+}
+
+async fn candidater(
+    State(s): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<ent_db::voyages_inscription::CandidatureSaisie>,
+) -> Res<StatusCode> {
+    s.ent.voyage_candidater(&acteur(&session), id, b).await.map_err(map_db)?;
+    Ok(StatusCode::CREATED)
+}
+
+async fn candidature_retirer(State(s): State<AppState>, session: EntSession, Path((id, eleve)): Path<(Uuid, Uuid)>) -> Res<StatusCode> {
+    s.ent.voyage_candidature_retirer(&acteur(&session), id, eleve).await.map_err(map_db)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn inscription_fermer(State(s): State<AppState>, session: EntSession, Path(id): Path<Uuid>) -> Res<Json<ent_db::voyages_inscription::InscriptionVue>> {
+    Ok(Json(s.ent.voyage_inscription_fermer(&acteur(&session), id).await.map_err(map_db)?))
+}
+
+async fn inscription_classer(
+    State(s): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<ent_db::voyages_inscription::ClassementSaisie>,
+) -> Res<StatusCode> {
+    s.ent.voyage_inscription_classer(&acteur(&session), id, b).await.map_err(map_db)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn inscription_tirer(
+    State(s): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<ent_db::voyages_inscription::TirageSaisie>,
+) -> Res<(StatusCode, Json<ent_db::voyages_inscription::TirageVue>)> {
+    let v = s.ent.voyage_inscription_tirer(&acteur(&session), id, b).await.map_err(map_db)?;
+    Ok((StatusCode::CREATED, Json(v)))
+}
+
+async fn tirage_verifier(State(s): State<AppState>, session: EntSession, Path((id, tid)): Path<(Uuid, Uuid)>) -> Res<Json<bool>> {
+    Ok(Json(s.ent.voyage_inscription_tirage_verifier(&acteur(&session), id, tid).await.map_err(map_db)?))
+}
+
+async fn inscription_attribuer(
+    State(s): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<ent_db::voyages_inscription::AttributionSaisie>,
+) -> Res<Json<ent_db::voyages_inscription::ResultatAttribution>> {
+    Ok(Json(s.ent.voyage_inscription_attribuer(&acteur(&session), id, b).await.map_err(map_db)?))
+}
+
+async fn inscription_promouvoir(State(s): State<AppState>, session: EntSession, Path(id): Path<Uuid>) -> Res<Json<Option<Uuid>>> {
+    Ok(Json(s.ent.voyage_inscription_promouvoir(&acteur(&session), id).await.map_err(map_db)?))
 }

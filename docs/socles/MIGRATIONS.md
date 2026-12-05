@@ -798,3 +798,5 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 **736** `sortie_terrain` : événements de terrain d'une sortie (point de situation, retard, incidents ; ajout seul) et réunion des parents, RLS sur les deux. Fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé.
 
 **737** `sortie_bilan` : bilan d'une sortie (pédagogique, incidents, coût réel) et décision de traitement du solde (ajout seul), RLS sur les deux. Fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé.
+
+**738** `sortie_inscription` : ouverture de l'inscription aux familles, candidatures et tirages au sort conservés (graine et ordre, ajout seul), RLS sur les trois. Fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé.
