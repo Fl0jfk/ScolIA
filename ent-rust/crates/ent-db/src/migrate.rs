@@ -903,6 +903,10 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // Socle 27, palier G6d (2557) : la garde `ent_dis_eleve_gele` du socle 13 lit aussi les gels du moteur de
     // conservation. En fin de tableau (règle 38) ; `search_path` posé. `MIGRATION_TAG` inchangé.
     m!("2557_rgpd_g6d_gel_discipline"),
+    // Socle 27, lot G7 (2550) : lots d'élimination (proposition, échantillon, double validation, visa, journal en ajout
+    // seul), gardes de validation et de visa posées en base. En fin de tableau (règle 38) ; `search_path` posé sur
+    // chaque fonction. `MIGRATION_TAG` inchangé.
+    m!("2550_rgpd_g7_lots"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un

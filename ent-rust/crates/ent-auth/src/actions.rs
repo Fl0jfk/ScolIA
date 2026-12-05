@@ -656,6 +656,13 @@ pub enum Action {
     ConservationIntermediaireLire,
     /// Socle 27, palier G6a (RGP-178) : rendre un objet à l'utilité courante (erreur, retour d'un élève), avec motif.
     ConservationIntermediaireRendre,
+    /// Socle 27, lot G7 (RGP-261, RGP-263, RGP-269, RGP-270) : proposer, simuler, amender et annuler un lot d'élimination.
+    ConservationLotsProposer,
+    /// ★ Socle 27, lot G7 (RGP-262, RGP-264) : relire un lot (échantillon) et le valider. Rôle paramétrable (D-017) : le
+    /// DPO en général ; aucun profil historique ne la porte. Deux personnes distinctes pour détruire des dossiers d'élèves.
+    ConservationLotsValider,
+    /// Socle 27, lot G7 (RGP-266) : saisir la référence et la date du visa d'un lot et joindre la pièce.
+    ConservationVisaSaisir,
     /// ★ Socle 27, lot G2 : valider une version du registre des traitements et publier les mentions d'information.
     ConformiteValider,
     /// Socle 27, lot G2 : déclarer les sous-traitants propres à l'établissement et objecter à une annonce de la plateforme.
@@ -828,7 +835,7 @@ pub enum Portee {
 }
 
 impl Action {
-    pub const TOUTES: [Action; 332] = [
+    pub const TOUTES: [Action; 335] = [
         Action::NotesLire,
         Action::NotesSaisir,
         Action::CompetencesEvaluer,
@@ -1023,6 +1030,9 @@ impl Action {
         Action::ConservationGeler,
         Action::ConservationIntermediaireLire,
         Action::ConservationIntermediaireRendre,
+        Action::ConservationLotsProposer,
+        Action::ConservationLotsValider,
+        Action::ConservationVisaSaisir,
         Action::ConformiteValider,
         Action::SoustraitantsGerer,
         // Socle 27, lot G3a : guichet des demandes de droits.
@@ -1481,6 +1491,9 @@ impl Action {
             Self::ConservationGeler => "conservation.geler",
             Self::ConservationIntermediaireLire => "conservation.intermediaire.lire",
             Self::ConservationIntermediaireRendre => "conservation.intermediaire.rendre",
+            Self::ConservationLotsProposer => "conservation.lots.proposer",
+            Self::ConservationLotsValider => "conservation.lots.valider",
+            Self::ConservationVisaSaisir => "conservation.visa.saisir",
             Self::ConformiteValider => "conformite.valider",
             Self::SoustraitantsGerer => "soustraitants.gerer",
             Self::DroitsRecevoir => "droits.recevoir",
@@ -1821,6 +1834,9 @@ impl Action {
             Self::ConservationGeler => "Poser, revoir et lever un gel des sorts finaux sur un objet (contentieux, recours, signalement)",
             Self::ConservationIntermediaireLire => "Consulter les objets en conservation intermédiaire (lecture tracée)",
             Self::ConservationIntermediaireRendre => "Rendre un objet en conservation intermédiaire à l'utilité courante, avec motif",
+            Self::ConservationLotsProposer => "Proposer, simuler, amender et annuler un lot d'élimination",
+            Self::ConservationLotsValider => "Relire un lot d'élimination (échantillon) et le valider (DPO ou rôle désigné)",
+            Self::ConservationVisaSaisir => "Saisir la référence et la date du visa d'un lot et joindre la pièce",
             Self::ConformiteValider => "Valider une version du registre des traitements et publier les mentions d'information",
             Self::SoustraitantsGerer => "Déclarer les sous-traitants de l'établissement et objecter à une annonce de la plateforme",
             Self::DroitsRecevoir => "Enregistrer une demande de droit et vérifier l'identité du demandeur",
@@ -2211,6 +2227,9 @@ impl Action {
             | Self::ConservationGeler
             | Self::ConservationIntermediaireLire
             | Self::ConservationIntermediaireRendre
+            | Self::ConservationLotsProposer
+            | Self::ConservationLotsValider
+            | Self::ConservationVisaSaisir
             | Self::ConformiteValider
             | Self::SoustraitantsGerer
             | Self::DroitsRecevoir
@@ -3184,6 +3203,9 @@ fn socle_27_rgpd(role: Role, d: &mut Vec<(Action, Portee)>) {
         d.push(etab(ConservationGeler));
         d.push(etab(ConservationIntermediaireLire));
         d.push(etab(ConservationIntermediaireRendre));
+        // Lot G7 : la direction propose, amende et annule un lot et saisit le visa ; la validation est celle du DPO.
+        d.push(etab(ConservationLotsProposer));
+        d.push(etab(ConservationVisaSaisir));
         d.push(etab(ConformiteValider));
         d.push(etab(SoustraitantsGerer));
         // Lot G3a, guichet des droits (§12.1) : la direction reçoit, traite, remet et arbitre.
@@ -3553,7 +3575,8 @@ mod tests {
             for x in [
                 ConformiteLire, ConformiteGerer, ConformiteValider, SoustraitantsGerer,
                 ConservationReglesProposer, ConservationReglesValider, ConservationGeler,
-                ConservationIntermediaireLire, ConservationIntermediaireRendre,
+                ConservationIntermediaireLire, ConservationIntermediaireRendre, ConservationLotsProposer,
+                ConservationLotsValider, ConservationVisaSaisir,
             ] {
                 assert!(!a(r, x), "{r:?} ne doit pas avoir {x:?} par défaut");
             }
@@ -3599,6 +3622,8 @@ mod tests {
         for x in [ConservationGeler, ConservationIntermediaireLire, ConservationIntermediaireRendre] {
             assert!(a(Role::Direction, x), "la direction a {x:?} par défaut (G6a)");
         }
+        assert!(a(Role::Direction, ConservationLotsProposer) && a(Role::Direction, ConservationVisaSaisir));
+        assert!(!a(Role::Direction, ConservationLotsValider), "la validation des lots est celle du DPO");
         assert!(a(Role::Direction, SoustraitantsGerer));
         assert!(!a(Role::Direction, ConservationReglesValider), "la validation est celle du DPO");
         // Palier G5 : tout personnel déclare ; seule la direction gère et décide (le DPO par un rôle D-017).
