@@ -780,3 +780,6 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 
 ### Socle 22, lot C0 (2026-12-04)
 **2440** `competences_c0_journal` : journal en ajout seul des positionnements remplacés (`ent_competence_evaluation_journal`, déclencheur de copie de l'ancienne valeur, RLS). Plage 2440–2459 du socle 22 (`22_COMPETENCES.md` §23.2). Fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé.
+
+### Socle 40, lot R0 (2026-12-04)
+**2800** `resto_r0_integrite` (clé `(etablissement_id, id)` sur les services de repas, clés composites passage, grille et dispense vers l'élève et le service, posées `NOT VALID` puis validées ; résorption des grilles qui se chevauchent puis contrainte d'exclusion), **2801** `resto_r0_dispense_cause` (cause codée des dispenses, motif libre gelé par déclencheur, auteur et instant d'annulation), **2802** `resto_r0_passages` (`badge_lu` renommé `badge_empreinte` et converti en `h1:` + SHA-256, `actor_user_id` en UUID, saisie a posteriori et annulation motivée, passage figé par déclencheur, journal en ajout seul des lectures de consignes `ent_repas_consigne_lecture`, RLS). Plage 2800–2819 du socle 40 ; 2803 à 2818 restent réservées (lots R1 à R12), 2819 au retrait des colonnes héritées. Fin de tableau (règle 38), numéros sous 6434 : `MIGRATION_TAG` inchangé. Les fonctions portent leur `search_path`.
