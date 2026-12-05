@@ -4,6 +4,10 @@
 //! `docs/socles/35_INCLUSION_WEB_CONCEPTION.md`. Aucun lien vers un écran qui n'existe pas encore.
 
 pub mod modele;
+pub mod modeles;
+pub mod modeles_modele;
+
+pub use modeles::PageModelesTraduits;
 
 use ent_web_ui::{EnTetePage, EtatVide, Squelette};
 use leptos::prelude::*;
@@ -12,7 +16,7 @@ use leptos_meta::Title;
 use crate::noyau::acces_inclusion::AccesInclusion;
 use crate::noyau::erreurs::ErreurChargement;
 use crate::noyau::session;
-use modele::{accueil, Accueil};
+use modele::{accueil, liens, Accueil};
 
 #[component]
 pub fn PageInclusion() -> impl IntoView {
@@ -27,23 +31,30 @@ pub fn PageInclusion() -> impl IntoView {
         {move || match acces.get() {
             None => view! { <Squelette lignes=3 libelle="Vérification de vos accès…"/> }.into_any(),
             Some(Err(e)) => view! { <ErreurChargement erreur=e on_reessayer=Callback::new(move |_| acces.refetch())/> }.into_any(),
-            Some(Ok(dto)) => match accueil(&AccesInclusion::new(dto)) {
+            Some(Ok(dto)) => { let dto2 = dto.clone(); match accueil(&AccesInclusion::new(dto)) {
                 Accueil::Aucun => view! {
                     <EtatVide
                         titre="Aucun accès à l'inclusion".to_string()
                         message="Votre profil n'a pas d'accès à l'inclusion. Si vous pensez que c'est une erreur, adressez-vous à la direction.".to_string()
                     />
                 }.into_any(),
-                Accueil::Capacites(phrases) => view! {
+                Accueil::Capacites(phrases) => {
+                    let liens = liens(&AccesInclusion::new(dto2));
+                    view! {
                     <section aria-labelledby="inc-acces">
                         <h2 id="inc-acces" class="vs-section-titre">"Votre rôle"</h2>
                         <ul>
                             {phrases.into_iter().map(|p| view! { <li>{p}</li> }).collect_view()}
                         </ul>
-                        <p class="texte-attenue">"Les écrans de l'inclusion s'ouvrent ici au fur et à mesure."</p>
+                        <nav aria-label="Écrans de l'inclusion">
+                            <ul>
+                                {liens.into_iter().map(|(libelle, href)| view! { <li><a href=href>{libelle}</a></li> }).collect_view()}
+                            </ul>
+                        </nav>
+                        <p class="texte-attenue">"Les autres écrans de l'inclusion s'ouvrent ici au fur et à mesure."</p>
                     </section>
-                }.into_any(),
-            },
+                }.into_any()},
+            }},
         }}
     }
 }
