@@ -892,6 +892,8 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("2804_resto_r1_non_repas"),
     // Socle 50 (premier degré), lot E50-0 (plage 3000–3019) : profil d'école, niveaux d'une classe. **Fin de tableau**.
     m!("3000_ecole_e0_profil"),
+    // Socle 50, lot E50-1 : appel par demi-journée (séances, lignes, journal en ajout seul). **Fin de tableau**.
+    m!("3001_ecole_e1_appel"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un

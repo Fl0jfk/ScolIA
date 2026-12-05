@@ -748,6 +748,12 @@ pub fn router() -> Router<AppState> {
         // Socle 40, lot R1 : droit au repas (services, formules, non-repas, calendrier des droits).
         .route("/eleves/{id}/repas/droits", get(droits_repas_eleve))
         .route("/ecoles", get(list_ecoles_e0).post(poser_ecole_e0))
+        .route("/ecoles/appels", post(ouvrir_appel_ecole_e1))
+        .route("/ecoles/appels/{id}", get(lire_appel_ecole_e1))
+        .route("/ecoles/appels/{id}/lignes", post(saisir_appel_ecole_e1))
+        .route("/ecoles/appels/{id}/cloturer", post(cloturer_appel_ecole_e1))
+        .route("/ecoles/appels/{id}/rouvrir", post(rouvrir_appel_ecole_e1))
+        .route("/eleves/{id}/ecole/absences", get(absences_ecole_e1))
         .route("/classes/{classe}/niveaux-ecole", get(list_classe_niveaux_e0).put(poser_classe_niveaux_e0))
         .route("/repas/points-service", get(list_points_service_repas).post(poser_point_service_repas))
         .route("/repas/services/{id}/horaires", post(poser_horaires_service_repas))
@@ -13372,4 +13378,106 @@ async fn poser_classe_niveaux_e0(
             .await
             .map_err(map_db)?,
     ))
+}
+
+// ── Socle 50, lot E50-1 : appel par demi-journée ─────────────────────────────────────────────────────────────
+
+#[derive(Debug, Deserialize)]
+struct OuvrirAppelEcoleBody {
+    classe_id: Uuid,
+    jour: NaiveDate,
+    demi_journee: String,
+}
+
+async fn ouvrir_appel_ecole_e1(
+    State(state): State<AppState>,
+    session: EntSession,
+    Json(b): Json<OuvrirAppelEcoleBody>,
+) -> Result<Json<ent_db::AppelEcole>, (StatusCode, String)> {
+    Ok(Json(
+        state
+            .ent
+            .ecole_appel_ouvrir_for_actor(
+                session.etablissement_id,
+                &session.role,
+                session.user_id,
+                b.classe_id,
+                b.jour,
+                &b.demi_journee,
+            )
+            .await
+            .map_err(map_db)?,
+    ))
+}
+
+async fn lire_appel_ecole_e1(
+    State(state): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+) -> Result<Json<ent_db::AppelEcole>, (StatusCode, String)> {
+    Ok(Json(state.ent.ecole_appel_lire(session.etablissement_id, &session.role, id).await.map_err(map_db)?))
+}
+
+#[derive(Debug, Deserialize)]
+struct SaisirAppelEcoleBody {
+    lignes: Vec<ent_db::LigneAppelSaisie>,
+}
+
+async fn saisir_appel_ecole_e1(
+    State(state): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<SaisirAppelEcoleBody>,
+) -> Result<Json<ent_db::AppelEcole>, (StatusCode, String)> {
+    Ok(Json(
+        state
+            .ent
+            .ecole_appel_saisir_for_actor(session.etablissement_id, &session.role, session.user_id, id, &b.lignes)
+            .await
+            .map_err(map_db)?,
+    ))
+}
+
+async fn cloturer_appel_ecole_e1(
+    State(state): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+) -> Result<Json<ent_db::AppelEcole>, (StatusCode, String)> {
+    Ok(Json(
+        state
+            .ent
+            .ecole_appel_cloturer_for_actor(session.etablissement_id, &session.role, session.user_id, id)
+            .await
+            .map_err(map_db)?,
+    ))
+}
+
+#[derive(Debug, Deserialize)]
+struct RouvrirAppelEcoleBody {
+    motif: String,
+}
+
+async fn rouvrir_appel_ecole_e1(
+    State(state): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<RouvrirAppelEcoleBody>,
+) -> Result<Json<ent_db::AppelEcole>, (StatusCode, String)> {
+    Ok(Json(
+        state
+            .ent
+            .ecole_appel_rouvrir_for_actor(session.etablissement_id, &session.role, session.user_id, id, &b.motif)
+            .await
+            .map_err(map_db)?,
+    ))
+}
+
+async fn absences_ecole_e1(
+    State(state): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+    Query(q): Query<JourQuery>,
+) -> Result<Json<ent_db::CompteAbsences>, (StatusCode, String)> {
+    let jour = q.jour.unwrap_or_else(domain_eleve::horloge::jour_paris);
+    Ok(Json(state.ent.ecole_absences_compter(session.etablissement_id, &session.role, id, jour).await.map_err(map_db)?))
 }

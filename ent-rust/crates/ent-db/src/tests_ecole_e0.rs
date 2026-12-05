@@ -5,7 +5,7 @@ use crate::tests_evaluations::labo;
 use domain_eleve::JoursMasque;
 use uuid::Uuid;
 
-async fn site(ent: &PgEnt, etab: Uuid) -> Uuid {
+pub(crate) async fn site(ent: &PgEnt, etab: Uuid) -> Uuid {
     let id = Uuid::new_v4();
     sqlx::query("INSERT INTO ent_site (id, etablissement_id, code, libelle) VALUES ($1, $2, $3, 'École E0')")
         .bind(id)
@@ -38,7 +38,7 @@ async fn niveau(ent: &PgEnt, etab: Uuid, code: &str) -> Uuid {
         .unwrap()
 }
 
-async fn classe(ent: &PgEnt, etab: Uuid, site: Uuid) -> Uuid {
+pub(crate) async fn classe(ent: &PgEnt, etab: Uuid, site: Uuid) -> Uuid {
     let annee: Uuid = sqlx::query_scalar(
         "INSERT INTO ent_annee_scolaire (id, etablissement_id, libelle, date_debut, date_fin)
          VALUES (gen_random_uuid(), $1, $2, '2090-09-01', '2091-06-30') RETURNING id",
@@ -62,7 +62,7 @@ async fn classe(ent: &PgEnt, etab: Uuid, site: Uuid) -> Uuid {
     id
 }
 
-fn saisie(site: Uuid, type_ecole: &str) -> EcoleProfilSaisi {
+pub(crate) fn saisie(site: Uuid, type_ecole: &str) -> EcoleProfilSaisi {
     EcoleProfilSaisi {
         site_id: site,
         type_ecole: type_ecole.into(),
