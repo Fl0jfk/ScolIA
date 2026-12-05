@@ -1,6 +1,9 @@
 //! Inclusion (socle 35) : routes `/inclusion/…` d'`ent-api`, inchangées ; types d'`ent-types::inclusion`.
 
-use ent_types::inclusion::{MesAccesInclusionDto, ModeleTraduitDto, NouveauModeleTraduitDto};
+use ent_types::inclusion::{
+    MesAccesInclusionDto, ModeleTraduitDto, ModifierParametresInclusionDto,
+    NouveauModeleTraduitDto, ParametresInclusionDto,
+};
 
 use crate::{ApiClient, ApiError, Methode};
 
@@ -25,6 +28,22 @@ impl ApiClient {
     ) -> Result<ModeleTraduitDto, ApiError> {
         let corps = serde_json::to_value(n).map_err(|e| ApiError::Decodage(e.to_string()))?;
         self.appel(Methode::Post, "/inclusion/modeles-traduits", Some(corps))
+            .await
+    }
+
+    /// `GET /inclusion/parametres` : direction ou référent ; la lecture est tracée (charger une fois).
+    pub async fn inclusion_parametres(&self) -> Result<ParametresInclusionDto, ApiError> {
+        self.appel(Methode::Get, "/inclusion/parametres", None)
+            .await
+    }
+
+    /// `PUT /inclusion/parametres` : 409 si la version lue est périmée ; le mode du document est réservé à la direction.
+    pub async fn inclusion_modifier_parametres(
+        &self,
+        m: &ModifierParametresInclusionDto,
+    ) -> Result<ParametresInclusionDto, ApiError> {
+        let corps = serde_json::to_value(m).map_err(|e| ApiError::Decodage(e.to_string()))?;
+        self.appel(Methode::Put, "/inclusion/parametres", Some(corps))
             .await
     }
 }

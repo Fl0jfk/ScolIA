@@ -30,6 +30,9 @@ pub fn liens(acces: &AccesInclusion) -> Vec<(&'static str, &'static str)> {
             "/web/inclusion/modeles-traduits",
         ));
     }
+    if acces.gere() {
+        v.push(("Réglages de l'inclusion", "/web/inclusion/parametres"));
+    }
     v
 }
 
@@ -63,7 +66,11 @@ mod tests {
             f(&mut d);
             AccesInclusion::new(d)
         };
-        assert!(liens(&dto(|d| d.gestion = Some("referent".into()))).len() == 1);
+        // La gestion ouvre aussi les réglages ; le coordonnateur seul n'a que les modèles.
+        assert_eq!(
+            liens(&dto(|d| d.gestion = Some("referent".into()))).len(),
+            2
+        );
         assert!(liens(&dto(|d| d.coordonnateur_upe2a = true)).len() == 1);
         assert!(liens(&dto(|d| d.famille = true)).is_empty());
         assert!(liens(&AccesInclusion::default()).is_empty());
