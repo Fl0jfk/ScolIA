@@ -69,6 +69,13 @@ pub mod evaluations_v8;
 pub mod evaluations_v10;
 pub mod evaluations_v11;
 pub mod evaluations_v16;
+pub mod examens_ex1;
+pub mod examens_ex2;
+pub mod examens_ex3;
+pub mod examens_ex4;
+pub mod examens_ex5;
+pub mod orientation_or1;
+pub mod examens_placement;
 mod evaluations_bulletin;
 pub mod evaluations_v15;
 mod enseignements;
@@ -966,6 +973,20 @@ mod tests_inclusion_in5a;
 mod tests_inclusion_in5b;
 #[cfg(all(test, feature = "labo"))]
 mod tests_inclusion_in6;
+#[cfg(all(test, feature = "labo"))]
+mod tests_examens_ex1;
+#[cfg(all(test, feature = "labo"))]
+mod tests_examens_ex2;
+#[cfg(all(test, feature = "labo"))]
+mod tests_examens_ex3;
+#[cfg(all(test, feature = "labo"))]
+mod tests_examens_ex4;
+#[cfg(all(test, feature = "labo"))]
+mod tests_orientation_or0;
+#[cfg(all(test, feature = "labo"))]
+mod tests_orientation_or1;
+#[cfg(all(test, feature = "labo"))]
+mod tests_examens_ex5;
 #[cfg(all(test, feature = "labo"))]
 mod tests_inclusion_in7a;
 #[cfg(all(test, feature = "labo"))]
