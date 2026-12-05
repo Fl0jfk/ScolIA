@@ -39,7 +39,7 @@ const NATURES_ACTION: [&str; 5] = ["appel", "rendez_vous", "commission", "cio", 
 const MOTIFS_CLOTURE: [&str; 6] = ["inscrit_lycee", "apprentissage", "emploi", "depart_hors_academie", "injoignable_signale", "autre_solution"];
 
 /// Élèves dont le professeur principal est l'acteur (affectation et mission du jour) : fragment commun aux listes limitées au PP.
-const EST_PP_DE: &str = "EXISTS (
+pub(crate) const EST_PP_DE: &str = "EXISTS (
     SELECT 1 FROM ent_mission m
       JOIN ent_mission_type t ON t.id = m.type_id AND t.code = 'professeur_principal'
       JOIN ent_mission_perimetre p ON p.etablissement_id = m.etablissement_id AND p.mission_id = m.id
