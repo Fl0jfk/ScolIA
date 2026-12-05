@@ -112,6 +112,9 @@ pub struct PublicationFilDto {
     #[serde(default)]
     pub eleve_id: Option<Uuid>,
     pub lue: bool,
+    /// Numéro de version : plus de 1 = corrigée depuis sa publication.
+    #[serde(default)]
+    pub version: i32,
     /// Épinglée : en tête du fil jusqu'à sa date de fin.
     #[serde(default)]
     pub epinglee: bool,
@@ -144,4 +147,32 @@ pub struct ExplicationAudienceDto {
     pub retenu: bool,
     pub raisons: Vec<RaisonAudienceDto>,
     pub nb_destinataires: usize,
+}
+
+/// `GET /publications/{id}/versions` : une version, la plus récente d'abord.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VersionPublicationDto {
+    pub numero: i32,
+    pub titre: String,
+    #[serde(default)]
+    pub chapeau: Option<String>,
+    pub corps: String,
+    #[serde(default)]
+    pub type_correction: Option<String>,
+    #[serde(default)]
+    pub motif: Option<String>,
+    pub cree_par_user_id: Uuid,
+    pub cree_le: DateTime<Utc>,
+}
+
+/// `POST /publications/{id}/corriger`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CorrectionPublicationBody {
+    pub titre: String,
+    #[serde(default)]
+    pub chapeau: Option<String>,
+    pub corps: String,
+    /// `forme` | `fond`.
+    pub type_correction: String,
+    pub motif: String,
 }

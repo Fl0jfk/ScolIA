@@ -143,6 +143,8 @@ pub struct PublicationFil {
     pub publiee_le: Option<DateTime<Utc>>,
     pub eleve_id: Option<Uuid>,
     pub lue: bool,
+    /// Corrigée après sa publication : `version` > 1 (l'historique se lit côté auteur).
+    pub version: i32,
     /// Épinglée : affichée en tête du fil jusqu'à sa date de fin.
     pub epinglee: bool,
 }
@@ -204,6 +206,7 @@ struct LigneFil {
     publiee_le: Option<DateTime<Utc>>,
     eleve_id: Option<Uuid>,
     lue: bool,
+    version: i32,
     epinglee: bool,
 }
 
@@ -1044,7 +1047,8 @@ impl PgEnt {
         let mut conn = TenantTx::begin(self.pool(), etab).await?;
         let rows: Vec<LigneFil> = sqlx::query_as(&format!(
             "SELECT p.id, p.nature, p.importance, v.titre, v.chapeau, v.corps, p.publiee_le, d.eleve_id,
-                    (l.user_id IS NOT NULL) AS lue,
+                    (l.user_id IS NOT NULL AND COALESCE(l.version_numero, 0) >= p.version_fond) AS lue,
+                    p.version_courante AS version,
                     COALESCE(p.epinglee_jusqu_au >= ent_aujourdhui_etab(p.etablissement_id), false) AS epinglee
                FROM ent_pub_destinataire d
                JOIN ent_pub_publication p ON p.etablissement_id = d.etablissement_id AND p.id = d.publication_id
@@ -1077,6 +1081,7 @@ impl PgEnt {
                 publiee_le: r.publiee_le,
                 eleve_id: r.eleve_id,
                 lue: r.lue,
+                version: r.version,
                 epinglee: r.epinglee,
             })
             .collect())
@@ -1109,7 +1114,9 @@ impl PgEnt {
         let (version,) = ok.ok_or_else(introuvable)?;
         sqlx::query(
             "INSERT INTO ent_pub_lecture (etablissement_id, publication_id, user_id, lu_le, version_numero)
-             VALUES ($1,$2,$3, ent_aujourdhui_etab($1), $4) ON CONFLICT DO NOTHING",
+             VALUES ($1,$2,$3, ent_aujourdhui_etab($1), $4)
+             ON CONFLICT (etablissement_id, publication_id, user_id)
+             DO UPDATE SET version_numero = EXCLUDED.version_numero, lu_le = EXCLUDED.lu_le",
         )
         .bind(etab)
         .bind(id)
@@ -1746,5 +1753,176 @@ impl PgEnt {
             n += r.rows_affected() as usize;
         }
         Ok(n)
+    }
+}
+
+// ───────────────────────────── Corrections après publication (AN2c) ─────────────────────────────
+
+/// Une version d'une publication, telle que la lit son auteur (l'ancienne reste lisible, barrée côté écran).
+#[derive(Debug, Clone, Serialize)]
+pub struct VersionVue {
+    pub numero: i32,
+    pub titre: String,
+    pub chapeau: Option<String>,
+    pub corps: String,
+    pub type_correction: Option<String>,
+    pub motif: Option<String>,
+    pub cree_par_user_id: Uuid,
+    pub cree_le: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct CorrectionPublication {
+    pub titre: String,
+    #[serde(default)]
+    pub chapeau: Option<String>,
+    pub corps: String,
+    /// `forme` ou `fond`.
+    pub type_correction: String,
+    pub motif: String,
+}
+
+impl PgEnt {
+    /// Historique des versions, de la plus récente à la plus ancienne (auteur, ou publieur d'établissement).
+    pub async fn pub_versions_for_actor(
+        &self,
+        etab: Uuid,
+        user: Uuid,
+        role: &str,
+        id: Uuid,
+    ) -> Result<Vec<VersionVue>, EntDbError> {
+        self.pub_visible(etab, user, role, id).await?;
+        let rows: Vec<(i32, String, Option<String>, String, Option<String>, Option<String>, Uuid, DateTime<Utc>)> =
+            sqlx::query_as(
+                "SELECT numero, titre, chapeau, corps, type_correction, motif, cree_par_user_id, cree_le
+                   FROM ent_pub_version WHERE etablissement_id = $1 AND publication_id = $2 ORDER BY numero DESC",
+            )
+            .bind(etab)
+            .bind(id)
+            .fetch_all(&mut *TenantTx::begin(self.pool(), etab).await?)
+            .await?;
+        Ok(rows
+            .into_iter()
+            .map(|(numero, titre, chapeau, corps, type_correction, motif, cree_par_user_id, cree_le)| VersionVue {
+                numero,
+                titre,
+                chapeau,
+                corps,
+                type_correction,
+                motif,
+                cree_par_user_id,
+                cree_le,
+            })
+            .collect())
+    }
+
+    /// Correction d'une publication **déjà diffusée** : nouvelle version avec motif ; l'audience ne change pas.
+    /// « Forme » : rien n'est renvoyé. « Fond » : la publication redevient « à lire » et le correctif est notifié aux seuls
+    /// lecteurs et notifiés.
+    pub async fn pub_corriger_for_actor(
+        &self,
+        etab: Uuid,
+        user: Uuid,
+        role: &str,
+        id: Uuid,
+        c: CorrectionPublication,
+    ) -> Result<PublicationVue, EntDbError> {
+        let limite = self.limite_publieur(etab, user, role).await?;
+        let type_correction = domain_eleve::publication::TypeCorrection::parse(&c.type_correction)
+            .ok_or(EntDbError::SaisieInvalide("type de correction : forme ou fond"))?;
+        let mut tx = TenantTx::begin(self.pool(), etab).await?;
+        let b = charger(&mut tx, etab, id, true).await?;
+        if b.auteur != user && limite.is_some() {
+            return Err(introuvable());
+        }
+        if b.statut != "publiee" {
+            return Err(EntDbError::ConflitDossier("seule une publication diffusée se corrige"));
+        }
+        let (titre, chapeau, corps, empreinte, motif) = domain_eleve::publication::plan_correction(
+            &c.titre,
+            c.chapeau.as_deref(),
+            &c.corps,
+            &c.motif,
+            &b.empreinte,
+        )
+        .map_err(refus)?;
+        let numero = b.version + 1;
+        sqlx::query(
+            "INSERT INTO ent_pub_version
+                (id, etablissement_id, publication_id, numero, titre, chapeau, corps, empreinte, type_correction, motif, cree_par_user_id)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",
+        )
+        .bind(Uuid::new_v4())
+        .bind(etab)
+        .bind(id)
+        .bind(numero)
+        .bind(&titre)
+        .bind(&chapeau)
+        .bind(&corps)
+        .bind(&empreinte)
+        .bind(type_correction.as_str())
+        .bind(&motif)
+        .bind(user)
+        .execute(&mut *tx)
+        .await?;
+        let fond = type_correction == domain_eleve::publication::TypeCorrection::Fond;
+        sqlx::query(
+            "UPDATE ent_pub_publication
+                SET version_courante = $3, version_fond = CASE WHEN $4 THEN $3 ELSE version_fond END, modifie_le = now()
+              WHERE etablissement_id = $1 AND id = $2",
+        )
+        .bind(etab)
+        .bind(id)
+        .bind(numero)
+        .bind(fond)
+        .execute(&mut *tx)
+        .await?;
+        journal_pub(&mut tx, etab, id, "corrigee", user, Some(&format!("{} : {motif}", type_correction.as_str()))).await?;
+        if fond {
+            // Lecteurs et notifiés seulement : ceux qui n'ont rien vu n'ont rien à rectifier.
+            let cibles: Vec<(Uuid, Option<Uuid>, bool)> = sqlx::query_as(
+                "SELECT DISTINCT ON (d.user_id) d.user_id, d.eleve_id,
+                        EXISTS (SELECT 1 FROM ent_membership m WHERE m.etablissement_id = d.etablissement_id
+                                   AND m.user_id = d.user_id AND m.role = 'eleve') AS compte_eleve
+                   FROM ent_pub_destinataire d
+                  WHERE d.etablissement_id = $1 AND d.publication_id = $2 AND d.retire_le IS NULL
+                    AND (d.user_id IN (SELECT l.user_id FROM ent_pub_lecture l
+                                        WHERE l.etablissement_id = $1 AND l.publication_id = $2)
+                         OR d.user_id IN (SELECT e.destinataire_user_id FROM ent_notification_envoi e
+                                           WHERE e.etablissement_id = $1 AND e.source_type = 'systeme' AND e.source_id = $2
+                                             AND e.statut IN ('envoye', 'simule')))
+                  ORDER BY d.user_id, d.ajoute_le",
+            )
+            .bind(etab)
+            .bind(id)
+            .fetch_all(&mut *tx)
+            .await?;
+            let maintenant = Utc::now();
+            for (u, e, compte_eleve) in cibles {
+                notifier_personne(
+                    &mut tx,
+                    EnvoiAPlanifier {
+                        etablissement_id: etab,
+                        user_id: u,
+                        kind: "annonce",
+                        titre: &titre,
+                        corps: "Une information de l'établissement a été corrigée : à relire dans l'ENT.",
+                        eleve_id: e,
+                        notification_id: None,
+                        source_type: "systeme",
+                        source_id: id,
+                        cle_dedup: format!("pub:{id}:correctif:{numero}"),
+                        droit_requis: if compte_eleve { None } else { Some("lien") },
+                        regroupable: false,
+                        canaux_voulus: &["email", "push"],
+                    },
+                    Uuid::new_v4(),
+                    maintenant,
+                )
+                .await?;
+            }
+        }
+        tx.commit().await?;
+        self.pub_vue(etab, id).await
     }
 }

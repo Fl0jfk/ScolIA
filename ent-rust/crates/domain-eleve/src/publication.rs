@@ -363,6 +363,53 @@ pub fn variation_acceptable(confirme: usize, maintenant: usize) -> bool {
     maintenant > 0 && confirme > 0 && maintenant.abs_diff(confirme) * 20 <= confirme
 }
 
+/// Nature d'une correction après publication (§9.4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TypeCorrection {
+    /// Coquille, mise en forme : rien n'est renvoyé.
+    Forme,
+    /// Le sens change : le correctif est notifié aux lecteurs et notifiés.
+    Fond,
+}
+
+impl TypeCorrection {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Forme => "forme",
+            Self::Fond => "fond",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "forme" => Some(Self::Forme),
+            "fond" => Some(Self::Fond),
+            _ => None,
+        }
+    }
+}
+
+/// Correction validée : nouveau contenu, empreinte, motif. Refuse une correction qui ne change rien.
+pub fn plan_correction(
+    titre: &str,
+    chapeau: Option<&str>,
+    corps: &str,
+    motif: &str,
+    empreinte_actuelle: &str,
+) -> Result<(String, Option<String>, String, String, String), PublicationRefus> {
+    let (titre, chapeau, corps) = plan_contenu(titre, chapeau, corps)?;
+    let motif = assainir_texte(motif, false)?;
+    if motif.is_empty() || motif.chars().count() > MOTIF_MAX {
+        return Err(PublicationRefus("motif de la correction : 1 à 300 caractères"));
+    }
+    let empreinte = empreinte_version(&titre, chapeau.as_deref(), &corps);
+    if empreinte == empreinte_actuelle {
+        return Err(PublicationRefus("la correction ne change rien au texte"));
+    }
+    Ok((titre, chapeau, corps, empreinte, motif))
+}
+
 /// Période d'affichage : ni dans le passé, ni au-delà d'un an.
 pub fn valider_affichage(jusqu_au: Option<NaiveDate>, aujourdhui: NaiveDate) -> Result<(), PublicationRefus> {
     match jusqu_au {
@@ -734,5 +781,17 @@ mod tests {
         use StatutPublication::*;
         assert!(Validee.peut_passer_a(Programmee) && Programmee.peut_passer_a(Publiee) && Publiee.peut_passer_a(Expiree));
         assert!(!Soumise.peut_passer_a(Programmee) && !Expiree.peut_passer_a(Retiree));
+    }
+
+    #[test]
+    fn correction_exige_un_changement_et_un_motif() {
+        let e0 = empreinte_version("Titre", None, "Texte");
+        assert!(plan_correction("Titre", None, "Texte", "coquille", &e0).is_err(), "rien ne change");
+        assert!(plan_correction("Titre", None, "Texte corrigé", " ", &e0).is_err(), "motif obligatoire");
+        let (t, _, c, e, m) = plan_correction(" Titre ", None, "Texte corrigé", "date erronée", &e0).unwrap();
+        assert_eq!((t.as_str(), c.as_str(), m.as_str()), ("Titre", "Texte corrigé", "date erronée"));
+        assert_ne!(e, e0);
+        assert_eq!(TypeCorrection::parse("fond"), Some(TypeCorrection::Fond));
+        assert!(TypeCorrection::parse("autre").is_none());
     }
 }

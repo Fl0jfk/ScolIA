@@ -9,7 +9,7 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use domain_eleve::publication::{CreerPublication, CritereAudience};
 use ent_db::publications::{
-    ApercuPublication, ConfirmationPublication, ExplicationAudience, ModifierPublication, PublicationFil, PublicationVue, RubriqueVue,
+    ApercuPublication, ConfirmationPublication, CorrectionPublication, ExplicationAudience, VersionVue, ModifierPublication, PublicationFil, PublicationVue, RubriqueVue,
 };
 use ent_db::PgEnt;
 use serde::Deserialize;
@@ -34,6 +34,8 @@ pub fn routes() -> Router<AppState> {
         .route("/publications/{id}/lue", post(marquer_lue))
         .route("/publications/{id}/dupliquer", post(dupliquer))
         .route("/publications/{id}/soumettre", post(soumettre))
+        .route("/publications/{id}/corriger", post(corriger))
+        .route("/publications/{id}/versions", get(versions))
         .route("/publications/{id}/programmer", post(programmer))
         .route("/publications/{id}/annuler-programmation", post(annuler_programmation))
         .route("/publications/{id}/epingler", post(epingler))
@@ -188,6 +190,19 @@ async fn epingler(
 
 async fn desepingler(State(s): State<AppState>, se: EntSession, Path(id): Path<Uuid>) -> Res<Json<PublicationVue>> {
     ent(&s).pub_desepingler_for_actor(se.etablissement_id, se.user_id, &se.role, id).await.map(Json).map_err(map_db)
+}
+
+async fn corriger(
+    State(s): State<AppState>,
+    se: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<CorrectionPublication>,
+) -> Res<Json<PublicationVue>> {
+    ent(&s).pub_corriger_for_actor(se.etablissement_id, se.user_id, &se.role, id, b).await.map(Json).map_err(map_db)
+}
+
+async fn versions(State(s): State<AppState>, se: EntSession, Path(id): Path<Uuid>) -> Res<Json<Vec<VersionVue>>> {
+    ent(&s).pub_versions_for_actor(se.etablissement_id, se.user_id, &se.role, id).await.map(Json).map_err(map_db)
 }
 
 async fn soumettre(State(s): State<AppState>, se: EntSession, Path(id): Path<Uuid>) -> Res<Json<PublicationVue>> {

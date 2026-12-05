@@ -798,3 +798,5 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 **2344** `publications_an2a_validation` (annonces, lot AN2a : colonnes de soumission, de validation (valideur, instant, empreinte vue) et de commentaire de renvoi sur `ent_pub_publication` ; CHECK quatre yeux `validee_par_user_id IS DISTINCT FROM auteur_user_id` ; actes `soumise`, `validee`, `renvoyee` au journal). Fin de tableau (règle 38), sous 6434 : `MIGRATION_TAG` inchangé.
 
 **2345** `publications_an2b_programmation` (annonces, lot AN2b : `programmee_empreinte` et `programmee_nb` sur `ent_pub_publication` avec CHECK de cohérence de l'état « programmée » ; actes `programmee`, `programmation_annulee`, `reconfirmation`, `epinglee`, `desepinglee` au journal). Fin de tableau (règle 38), sous 6434 : `MIGRATION_TAG` inchangé.
+
+**2346** `publications_an2c_corrections` (annonces, lot AN2c : `version_fond` sur `ent_pub_publication` (dernière version qui a changé le fond, CHECK de borne), CHECK de longueur du motif de version, acte `corrigee` au journal). Fin de tableau (règle 38), sous 6434 : `MIGRATION_TAG` inchangé.
