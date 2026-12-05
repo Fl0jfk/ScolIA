@@ -198,3 +198,22 @@ pub struct MaConvocationDto {
     #[serde(default)]
     pub modele_traduit: Option<ModeleConvocationDto>,
 }
+
+/// Mesure d'un élève expliquée avec des mots simples (`GET /inclusion/mes-mesures?eleve=`). `avis` : dernier avis de
+/// l'élève (`aide`, `gene`, `ne_sait_pas`), rendu **à l'élève seulement** ; la famille ne le voit jamais.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MaMesureDto {
+    pub code: String,
+    pub libelle: String,
+    pub explication: String,
+    #[serde(default)]
+    pub avis: Option<String>,
+}
+
+/// Corps de `POST /inclusion/mesures/retour` : l'avis de l'élève sur une mesure (l'élève lui-même seulement).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DonnerRetourDto {
+    pub eleve_id: uuid::Uuid,
+    pub code: String,
+    pub avis: String,
+}

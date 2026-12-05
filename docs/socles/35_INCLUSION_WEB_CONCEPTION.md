@@ -115,3 +115,8 @@ Conception : proposé. W0 à W2 : à implémenter et tester (natif + CI), non va
 - Écran `/web/inclusion/mes-convocations` : réunions (équipe éducative, ESS, suivi, bilan) où la personne est convoquée, à venir d'abord, décisions des réunions tenues pour le personnel ; famille et élève peuvent demander le texte générique de la convocation dans une langue (`?langue=`, 2 ou 3 lettres minuscules comme le serveur), affiché échappé avec `lang` et `dir` ; liste chargée une fois, rechargée seulement quand la langue change.
 - Entrée de l'accueil pour la famille et l'élève ; `mes-convocations` reste lisible par le personnel convoqué (le serveur décide).
 - Non vérifié ici : rendu navigateur, clavier, lecteur d'écran ; test contre le vrai backend non écrit. Restent W2d (« Mes aménagements » et avis de l'élève, `?eleve=` et choix de l'enfant), puis W3 à W5.
+
+## Livraison W2d (2026-12-05) : « Mes aménagements »
+- Écran `/web/inclusion/mes-amenagements` : mesures de l'élève expliquées en mots simples. L'élève voit son propre dossier et donne son avis (« Ça m'aide », « Ça me gêne », « Je ne sais pas ») ; la famille choisit d'abord l'enfant (`ChoixEnfant`) et n'a ni l'avis ni les touches d'avis (le serveur ne lui rend jamais l'avis). Une lecture par enfant choisi (tracée côté serveur) ; l'avis donné s'affiche localement sans relire ; aucun identifiant d'élève dans l'adresse (le web passe `?eleve=` à l'API seulement).
+- Reste : W3 à W5 (dossiers et signatures, réunions, examens, liaisons, tutorat, collectifs, pilotage), chacun après sa conception détaillée ; Q2 (âge et accord des responsables pour l'avis de l'élève) toujours à confirmer au pilote.
+- Non vérifié ici : rendu navigateur, clavier, lecteur d'écran ; test contre le vrai backend non écrit.

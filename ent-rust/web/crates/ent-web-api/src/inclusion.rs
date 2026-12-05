@@ -1,10 +1,10 @@
 //! Inclusion (socle 35) : routes `/inclusion/…` d'`ent-api`, inchangées ; types d'`ent-types::inclusion`.
 
 use ent_types::inclusion::{
-    DesignerReferentDto, EleveAmenageDto, MaConvocationDto, MesAccesInclusionDto, ModeleTraduitDto,
-    ModifierParametresInclusionDto, MonAccompagneDto, NoteAccompagnementDto,
-    NouveauModeleTraduitDto, NouvelleNoteAccompagnementDto, ParametresInclusionDto,
-    ReferentInclusionDto,
+    DesignerReferentDto, DonnerRetourDto, EleveAmenageDto, MaConvocationDto, MaMesureDto,
+    MesAccesInclusionDto, ModeleTraduitDto, ModifierParametresInclusionDto, MonAccompagneDto,
+    NoteAccompagnementDto, NouveauModeleTraduitDto, NouvelleNoteAccompagnementDto,
+    ParametresInclusionDto, ReferentInclusionDto,
 };
 
 use crate::{ApiClient, ApiError, Methode};
@@ -131,5 +131,37 @@ impl ApiClient {
             None => "/inclusion/mes-convocations".to_string(),
         };
         self.appel(Methode::Get, &chemin, None).await
+    }
+
+    /// `GET /inclusion/mes-mesures?eleve=` : mesures de l'élève avec une explication simple ; l'avis n'est rendu qu'à
+    /// l'élève lui-même. Lecture tracée : charger une fois.
+    pub async fn inclusion_mes_mesures(
+        &self,
+        eleve: uuid::Uuid,
+    ) -> Result<Vec<MaMesureDto>, ApiError> {
+        self.appel(
+            Methode::Get,
+            &format!("/inclusion/mes-mesures?eleve={eleve}"),
+            None,
+        )
+        .await
+    }
+
+    /// `POST /inclusion/mesures/retour` (201) : avis de l'élève sur une mesure ; les avis s'ajoutent (le dernier compte).
+    pub async fn inclusion_donner_retour(
+        &self,
+        eleve: uuid::Uuid,
+        code: &str,
+        avis: &str,
+    ) -> Result<(), ApiError> {
+        let corps = serde_json::to_value(DonnerRetourDto {
+            eleve_id: eleve,
+            code: code.to_string(),
+            avis: avis.to_string(),
+        })
+        .map_err(|e| ApiError::Decodage(e.to_string()))?;
+        self.appel::<serde_json::Value>(Methode::Post, "/inclusion/mesures/retour", Some(corps))
+            .await
+            .map(|_| ())
     }
 }
