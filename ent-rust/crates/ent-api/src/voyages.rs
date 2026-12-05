@@ -75,6 +75,8 @@ pub fn routes() -> Router<AppState> {
         .route("/voyages/{id}/ariane/retrait", post(ariane_retirer))
         .route("/voyages/{id}/appel-depart", post(appel_depart))
         .route("/voyages/{id}/retour", post(retour))
+        // Lot V6a : appels d'étape, saisis hors ligne puis synchronisés par lots (clé d'appareil, heure du geste).
+        .route("/voyages/{id}/appels-etape", get(appels_etape_lister).post(appels_etape_synchroniser))
         // Lot V5a : événements de terrain (points de situation, retard, incidents), alerte « non remis », réunion des parents.
         .route("/voyages/{id}/terrain", get(terrain_lister).post(terrain_declarer))
         .route("/voyages/{id}/alerte-remise", get(alerte_remise))
@@ -1147,4 +1149,21 @@ async fn conservation_regler(
 
 async fn conservation_purger(State(s): State<AppState>, session: EntSession, Path(categorie): Path<String>) -> Res<Json<ent_db::voyages_conservation::PurgeVue>> {
     Ok(Json(s.ent.voyage_conservation_purger(&acteur(&session), &categorie).await.map_err(map_db)?))
+}
+
+async fn appels_etape_synchroniser(
+    State(s): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<Vec<ent_db::voyages_appel_etape::AppelEtapeSaisie>>,
+) -> Res<Json<Vec<ent_db::voyages_appel_etape::AppelEtapeResultat>>> {
+    Ok(Json(s.ent.voyage_appels_etape_synchroniser(&acteur(&session), id, b).await.map_err(map_db)?))
+}
+
+async fn appels_etape_lister(
+    State(s): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+) -> Res<Json<Vec<ent_db::voyages_appel_etape::AppelEtapeVue>>> {
+    Ok(Json(s.ent.voyage_appels_etape_lister(&acteur(&session), id).await.map_err(map_db)?))
 }

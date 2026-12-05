@@ -806,7 +806,9 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 **739** `sortie_conservation` : règles de conservation par établissement (durées raccourcies, jamais au-delà du plafond du code) et trace des purges (ajout seul), RLS sur les deux. Fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé.
 
 **740** `sortie_ia_appel` : journal des appels IA du module voyages (capacité, taille, issue ; ajout seul, sans contenu), RLS. Fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé.
-**2446** `competences_c3_syntheses` (socle 22, lot C3a : synthèses de période et historique des valeurs remplacées, suppression refusée, RLS). Fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé. 2 tables d'établissement avec RLS (+2 au compteur du test RLS).
 
 ### Socle 42, lot V4b (2026-12-05)
 **741** `sante_s7b_sorties_suite` (volet santé d'une sortie, suite : `ent_san_sortie_pai_decision`, décision de participation quand un PAI conditionne la sortie, ajout seul, sans cause ; `ent_san_sortie_secours`, premiers secours saisis par l'encadrant pendant la sortie, mesures par codes, ajout seul ; RLS). Numéro sous 6434, vérifié libre sur toutes les branches distantes le 2026-12-05 (731 à 740 sont pris par les lots V10a à V12a en PR). Ajoutée **à la fin** du tableau de `migrate.rs` (règle 38) ; `MIGRATION_TAG` **inchangé**.
+
+### Socle 42, lot V6a (2026-12-05)
+**742** `sortie_appel_etape` : appels d'étape saisis hors ligne puis synchronisés (`ent_sortie_appel_etape` : clé d'appareil unique, heure de l'appareil et heure de synchronisation ; `ent_sortie_appel_etape_ligne` : présence par participant), ajout seul, RLS. Numéro sous 6434, vérifié libre sur toutes les branches distantes le 2026-12-05. Fin de tableau (règle 38), `MIGRATION_TAG` inchangé. 2 tables d'établissement avec RLS (+2 au compteur du test RLS).

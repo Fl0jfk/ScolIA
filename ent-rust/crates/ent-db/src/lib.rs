@@ -602,6 +602,7 @@ pub mod voyages_journal_repo;
 pub mod voyages_rappels;
 pub mod voyages_reactions;
 pub mod voyages_appel;
+pub mod voyages_appel_etape;
 pub mod voyages_ariane;
 pub mod voyages_terrain;
 pub mod voyages_bilan;
@@ -1095,6 +1096,8 @@ mod tests_voyages_v3;
 mod tests_voyages_v10;
 #[cfg(test)]
 mod tests_voyages_v3a;
+#[cfg(test)]
+mod tests_voyages_v6a;
 #[cfg(test)]
 mod tests_voyages_v8;
 #[cfg(test)]
