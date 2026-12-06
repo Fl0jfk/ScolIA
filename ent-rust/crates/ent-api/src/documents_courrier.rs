@@ -10,8 +10,10 @@ use axum::http::{header, HeaderValue, StatusCode};
 use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use chrono::{NaiveDate, Utc};
-use ent_db::documents_courrier::{
-    Acteur, CourrierLu, FiltreCourrier, SaisieArrivee, SaisieDepart, SuiteCourrier,
+use ent_db::documents_courrier::Acteur;
+use ent_types::documents_courrier::{
+    AffectationCourrierBody, CourrierDto, FiltreCourrier, SaisieArrivee, SaisieDepart,
+    SuiteCourrier,
 };
 use serde::Deserialize;
 use uuid::Uuid;
@@ -57,26 +59,26 @@ async fn arrivee(
     State(s): State<AppState>,
     se: EntSession,
     Json(b): Json<SaisieArrivee>,
-) -> Res<(StatusCode, Json<CourrierLu>)> {
+) -> Res<(StatusCode, Json<CourrierDto>)> {
     let c = s
         .ent
         .enregistrer_courrier_arrive_for_actor(&acteur(&se), &b, Utc::now())
         .await
         .map_err(map_db)?;
-    Ok((StatusCode::CREATED, Json(c)))
+    Ok((StatusCode::CREATED, Json(c.into())))
 }
 
 async fn depart(
     State(s): State<AppState>,
     se: EntSession,
     Json(b): Json<SaisieDepart>,
-) -> Res<(StatusCode, Json<CourrierLu>)> {
+) -> Res<(StatusCode, Json<CourrierDto>)> {
     let c = s
         .ent
         .enregistrer_courrier_parti_for_actor(&acteur(&se), &b, Utc::now())
         .await
         .map_err(map_db)?;
-    Ok((StatusCode::CREATED, Json(c)))
+    Ok((StatusCode::CREATED, Json(c.into())))
 }
 
 async fn lister(
@@ -89,7 +91,9 @@ async fn lister(
         .lister_courriers_for_actor(&acteur(&se), &f)
         .await
         .map_err(map_db)?;
-    Ok(sans_cache(l))
+    Ok(sans_cache(
+        l.into_iter().map(CourrierDto::from).collect::<Vec<_>>(),
+    ))
 }
 
 async fn mon_courrier(State(s): State<AppState>, se: EntSession) -> Res<axum::response::Response> {
@@ -98,7 +102,9 @@ async fn mon_courrier(State(s): State<AppState>, se: EntSession) -> Res<axum::re
         .mon_courrier_for_actor(&acteur(&se))
         .await
         .map_err(map_db)?;
-    Ok(sans_cache(l))
+    Ok(sans_cache(
+        l.into_iter().map(CourrierDto::from).collect::<Vec<_>>(),
+    ))
 }
 
 async fn en_retard(State(s): State<AppState>, se: EntSession) -> Res<axum::response::Response> {
@@ -107,27 +113,23 @@ async fn en_retard(State(s): State<AppState>, se: EntSession) -> Res<axum::respo
         .courriers_en_retard_for_actor(&acteur(&se))
         .await
         .map_err(map_db)?;
-    Ok(sans_cache(l))
-}
-
-#[derive(Debug, Deserialize)]
-struct AffectationBody {
-    user_id: Option<Uuid>,
-    service: Option<String>,
+    Ok(sans_cache(
+        l.into_iter().map(CourrierDto::from).collect::<Vec<_>>(),
+    ))
 }
 
 async fn affecter(
     State(s): State<AppState>,
     se: EntSession,
     Path(id): Path<Uuid>,
-    Json(b): Json<AffectationBody>,
+    Json(b): Json<AffectationCourrierBody>,
 ) -> Res<axum::response::Response> {
     let c = s
         .ent
         .affecter_courrier_for_actor(&acteur(&se), id, b.user_id, b.service, Utc::now())
         .await
         .map_err(map_db)?;
-    Ok(sans_cache(c))
+    Ok(sans_cache(CourrierDto::from(c)))
 }
 
 #[derive(Debug, Deserialize)]
@@ -146,7 +148,7 @@ async fn suite(
         .changer_suite_courrier_for_actor(&acteur(&se), id, b.suite, Utc::now())
         .await
         .map_err(map_db)?;
-    Ok(sans_cache(c))
+    Ok(sans_cache(CourrierDto::from(c)))
 }
 
 #[derive(Debug, Deserialize)]
@@ -165,7 +167,7 @@ async fn scan(
         .joindre_scan_courrier_for_actor(&acteur(&se), id, b.document_id, Utc::now())
         .await
         .map_err(map_db)?;
-    Ok(sans_cache(c))
+    Ok(sans_cache(CourrierDto::from(c)))
 }
 
 #[derive(Debug, Deserialize)]
@@ -185,5 +187,5 @@ async fn avis_reception(
         .joindre_ar_courrier_for_actor(&acteur(&se), id, b.document_id, b.recu_le, Utc::now())
         .await
         .map_err(map_db)?;
-    Ok(sans_cache(c))
+    Ok(sans_cache(CourrierDto::from(c)))
 }
