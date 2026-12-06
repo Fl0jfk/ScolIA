@@ -347,11 +347,14 @@ pub fn valider(b: &BulletinTrame) -> Vec<ErreurTrame> {
                 });
             }
         }
-        let incompatible = match (&x.resultat, b.trame) {
-            (Resultat::Moyenne(_), Trame::SansNote) => true,
-            (Resultat::Positionnement(_), Trame::LyceeGeneralTechno | Trame::LyceePro) => true,
-            _ => false,
-        };
+        let incompatible = matches!(
+            (&x.resultat, b.trame),
+            (Resultat::Moyenne(_), Trame::SansNote)
+                | (
+                    Resultat::Positionnement(_),
+                    Trame::LyceeGeneralTechno | Trame::LyceePro
+                )
+        );
         if incompatible {
             e.push(ErreurTrame::ResultatIncompatible {
                 enseignement: x.libelle.clone(),
@@ -632,7 +635,7 @@ pub fn rendre(
     })
 }
 
-fn par_rubrique<'a>(b: &'a BulletinTrame) -> Vec<(Rubrique, Vec<&'a Enseignement>)> {
+fn par_rubrique(b: &BulletinTrame) -> Vec<(Rubrique, Vec<&Enseignement>)> {
     let mut v: Vec<(Rubrique, Vec<&Enseignement>)> = Vec::new();
     for x in &b.enseignements {
         match v.iter_mut().find(|(r, _)| *r == x.rubrique) {
