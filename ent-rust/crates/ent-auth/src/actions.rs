@@ -632,6 +632,8 @@ pub enum Action {
     DocumentsSignaturesGerer,
     /// Socle 7, lot D6 : constater une signature au guichet (agent identifié, identité vue, confirmation).
     DocumentsSignaturesConstater,
+    /// Socle 7, lot D10 : tenir le registre du courrier (arrivée, départ, affectation, suite, recommandés).
+    DocumentsCourrierGerer,
     // ── Socle 18, lots FO0–FO1 : accords, autorisations et consentements (`18_FORMULAIRES.md` §23.1) ──
     /// Lire les **verdicts** d'accord (peut / ne peut pas / en attente) des élèves de sa portée, sans motif
     /// ni décideur (R-FC39). Portées : établissement, mes classes, périmètre, désignés.
@@ -1100,6 +1102,7 @@ impl Action {
         Action::DocumentsPiecesControler,
         Action::DocumentsSignaturesGerer,
         Action::DocumentsSignaturesConstater,
+        Action::DocumentsCourrierGerer,
         // Socle 16, lots M3 et M4 (en fin de catalogue).
         Action::MessagerieBoitesGerer,
         Action::MessagerieBoiteTraiter,
@@ -1472,6 +1475,7 @@ impl Action {
             Self::DocumentsPiecesControler => "documents.pieces.controler",
             Self::DocumentsSignaturesGerer => "documents.signatures.gerer",
             Self::DocumentsSignaturesConstater => "documents.signatures.constater",
+            Self::DocumentsCourrierGerer => "documents.courrier.gerer",
             Self::AutorisationsLire => "autorisations.lire",
             Self::AutorisationsGerer => "autorisations.gerer",
             Self::AutorisationsParametrer => "autorisations.parametrer",
@@ -1811,6 +1815,7 @@ impl Action {
             Self::DocumentsPiecesDemander => "Demander, relancer ou annuler une pièce justificative ; voir ce qui manque à un dossier",
             Self::DocumentsPiecesControler => "Contrôler les pièces déposées : accepter, refuser avec motif, déclarer sans objet",
             Self::DocumentsSignaturesGerer => "Lancer, suivre, relancer ou annuler un circuit de signature ; valider un papier signé",
+            Self::DocumentsCourrierGerer => "Tenir le registre du courrier (arrivée, départ, affectation, suite, recommandés)",
             Self::DocumentsSignaturesConstater => "Constater une signature au guichet (agent identifié, identité vue, confirmation)",
             Self::AutorisationsLire => "Lire les verdicts d'accord (peut / ne peut pas / en attente) des élèves de sa portée",
             Self::AutorisationsGerer => "Lire les décisions, preuves et désaccords ; corriger ou annuler une saisie",
@@ -2203,6 +2208,7 @@ impl Action {
             | Self::DocumentsPiecesControler
             | Self::DocumentsSignaturesGerer
             | Self::DocumentsSignaturesConstater
+            | Self::DocumentsCourrierGerer
             | Self::AutorisationsGerer
             | Self::AutorisationsParametrer
             | Self::FormulairesValider => &[Portee::Etablissement],
@@ -3449,6 +3455,10 @@ fn socle_07_documents(role: Role, d: &mut Vec<(Action, Portee)>) {
     }
     if matches!(role, Role::Administratif | Role::Cpe | Role::Direction | Role::Accueil) {
         d.push(etab(DocumentsSignaturesConstater));
+    }
+    // Lot D10 : registre du courrier (secrétariat, accueil, vie scolaire pour les recommandés, direction).
+    if matches!(role, Role::Administratif | Role::Cpe | Role::Direction | Role::Accueil) {
+        d.push(etab(DocumentsCourrierGerer));
     }
 }
 
@@ -4745,7 +4755,7 @@ mod oracle_a1 {
             assert!(modele_par_defaut(r).iter().all(|(x, _)| !x.code().starts_with("documents.emettre")), "{r:?}");
         }
         for x in [DocumentsEmettre, DocumentsAnnuler, DocumentsRegistreLire, DocumentsModelesParametrer,
-                  DocumentsRestreintsLire, DocumentsFinancierLire, DocumentsPersonnelsLire] {
+                  DocumentsRestreintsLire, DocumentsFinancierLire, DocumentsPersonnelsLire, DocumentsCourrierGerer] {
             assert!(x.code().starts_with("documents."));
             assert_eq!(Action::parse(x.code()), Some(x));
             assert_eq!(x.portees_admises(), &[Portee::Etablissement]);
