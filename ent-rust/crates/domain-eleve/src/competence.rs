@@ -59,10 +59,7 @@ impl NiveauMaitrise {
             .trim()
             .to_ascii_lowercase()
             .replace([' ', '\u{00a0}'], "_");
-        match norm
-            .trim_start_matches("maitrise_")
-            .trim_start_matches("maîtrise_")
-        {
+        match norm.trim_start_matches("maitrise_").trim_start_matches("maîtrise_") {
             "1" | "insuffisante" => Some(Self::Insuffisante),
             "2" | "fragile" => Some(Self::Fragile),
             "3" | "satisfaisante" => Some(Self::Satisfaisante),
@@ -97,7 +94,9 @@ const DOMAINE_MAX: usize = 16;
 const CODE_MAX: usize = 40;
 const LIBELLE_MAX: usize = 300;
 
-pub fn plan_creer_competence_item(cmd: CreerCompetenceItem) -> Result<CompetenceItem, DomainError> {
+pub fn plan_creer_competence_item(
+    cmd: CreerCompetenceItem,
+) -> Result<CompetenceItem, DomainError> {
     if cmd.etablissement_id.is_nil() {
         return Err(DomainError::Event(
             ent_events::EventBusError::MissingEtablissement,
@@ -278,10 +277,7 @@ mod tests {
     fn niveau_maitrise_codes_lsu() {
         assert_eq!(NiveauMaitrise::Insuffisante.code_lsu(), "1");
         assert_eq!(NiveauMaitrise::TresBonne.code_lsu(), "4");
-        assert_eq!(
-            NiveauMaitrise::parse("3"),
-            Some(NiveauMaitrise::Satisfaisante)
-        );
+        assert_eq!(NiveauMaitrise::parse("3"), Some(NiveauMaitrise::Satisfaisante));
         assert_eq!(
             NiveauMaitrise::parse("maîtrise fragile"),
             Some(NiveauMaitrise::Fragile)

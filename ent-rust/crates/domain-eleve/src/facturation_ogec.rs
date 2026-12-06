@@ -70,7 +70,9 @@ fn euros_fr(centimes: i64) -> String {
 /// CSV UTF-8 avec BOM + en-tête FR (séparateur `;`).
 pub fn render_ogec_csv(lignes: &[OgecLigneExport]) -> Vec<u8> {
     let mut out = String::from("\u{FEFF}");
-    out.push_str("date;piece;libelle;foyer_id;quittance;moyen;reference;montant_eur;nature\n");
+    out.push_str(
+        "date;piece;libelle;foyer_id;quittance;moyen;reference;montant_eur;nature\n",
+    );
     for l in lignes {
         let date = l.encaisse_at.format("%Y-%m-%d").to_string();
         let piece = csv_escape(&l.facture_numero);
@@ -81,7 +83,11 @@ pub fn render_ogec_csv(lignes: &[OgecLigneExport]) -> Vec<u8> {
             .map(csv_escape)
             .unwrap_or_default();
         let moyen = l.moyen.as_str();
-        let reference = l.reference.as_deref().map(csv_escape).unwrap_or_default();
+        let reference = l
+            .reference
+            .as_deref()
+            .map(csv_escape)
+            .unwrap_or_default();
         let nature = l
             .nature_facture
             .as_deref()

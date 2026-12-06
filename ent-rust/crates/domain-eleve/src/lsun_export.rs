@@ -19,7 +19,9 @@ pub struct LigneLsun {
 }
 
 pub fn render_lsun_csv(lignes: &[LigneLsun]) -> String {
-    let mut out = String::from("ine;nom;prenom;classe;domaine;item;niveau;periode\n");
+    let mut out = String::from(
+        "ine;nom;prenom;classe;domaine;item;niveau;periode\n",
+    );
     for l in lignes {
         out.push_str(&format!(
             "{};{};{};{};{};{};{};{}\n",
@@ -42,11 +44,7 @@ pub fn render_lsun_csv(lignes: &[LigneLsun]) -> String {
 /// préfixe d'une apostrophe.
 fn csv_esc(s: &str) -> String {
     let proteger = s.starts_with(['=', '+', '-', '@', '\t', '\r']);
-    let s = if proteger {
-        format!("'{s}")
-    } else {
-        s.to_string()
-    };
+    let s = if proteger { format!("'{s}") } else { s.to_string() };
     if s.contains(';') || s.contains('"') || s.contains('\n') || s.contains('\r') {
         format!("\"{}\"", s.replace('"', "\"\""))
     } else {
