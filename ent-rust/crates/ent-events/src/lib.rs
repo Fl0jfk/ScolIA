@@ -415,6 +415,13 @@ pub mod types {
     pub const ACCUEIL_VISITE_ARRIVEE: &str = "accueil.visite_arrivee";
     /// Départ d'un visiteur : durée en minutes.
     pub const ACCUEIL_VISITE_DEPART: &str = "accueil.visite_depart";
+    // Socle 14, lot AC4a : alerte de mise en sûreté. Codes et compteurs ; jamais un nom, un lieu ni un identifiant d'élève.
+    /// Alerte déclenchée : type (`confinement`, `evacuation`, `intrusion`) et exercice oui / non.
+    pub const ACCUEIL_ALERTE_DECLENCHEE: &str = "accueil.alerte_declenchee";
+    /// Appel d'urgence d'un adulte : effectifs seulement (présents, manquants, blessés, besoin).
+    pub const ACCUEIL_ALERTE_APPEL: &str = "accueil.alerte_appel";
+    /// Alerte levée : durée en minutes et nombre d'adultes ayant signalé leur groupe.
+    pub const ACCUEIL_ALERTE_LEVEE: &str = "accueil.alerte_levee";
     // Socle 41, palier I8 : rentrée et installation. Identifiants, codes, dates et compteurs ; jamais de nom.
     /// Campagne d'installation configurée (année, nombre de jours et de créneaux, capacité, fenêtre).
     pub const INTERNAT_INSTALLATION_CONFIGUREE: &str = "internat.installation_configuree";

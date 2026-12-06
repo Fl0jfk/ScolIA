@@ -250,6 +250,10 @@ pub enum Action {
     AccueilVisiteurs,
     /// Socle 14, lot AC0 : relire le registre des visiteurs (noms d'adultes ; lecture journalisée).
     AccueilRegistre,
+    /// Socle 14, lot AC4a : déclencher et lever une alerte de mise en sûreté (PPMS), suivre la situation en direct.
+    AccueilAlerte,
+    /// Socle 14, lot AC4a : signaler l'appel d'urgence de son groupe pendant une alerte (tout adulte de l'établissement).
+    AccueilAppelUrgence,
     /// Gérer les sorties (règles, autorisations, demandes exceptionnelles).
     SortiesGerer,
     /// Contrôler les sorties au portail (scan de badge).
@@ -826,7 +830,7 @@ pub enum Portee {
 }
 
 impl Action {
-    pub const TOUTES: [Action; 331] = [
+    pub const TOUTES: [Action; 333] = [
         Action::NotesLire,
         Action::NotesSaisir,
         Action::CompetencesEvaluer,
@@ -1128,6 +1132,8 @@ impl Action {
         Action::InternatSecurite,
         Action::AccueilVisiteurs,
         Action::AccueilRegistre,
+        Action::AccueilAlerte,
+        Action::AccueilAppelUrgence,
         Action::FacturationGuichet,
         Action::FacturationEmettre,
         Action::FacturationAvoirs,
@@ -1304,6 +1310,8 @@ impl Action {
             Self::InternatSecurite => "internat.securite",
             Self::AccueilVisiteurs => "accueil.visiteurs",
             Self::AccueilRegistre => "accueil.registre",
+            Self::AccueilAlerte => "accueil.alerte",
+            Self::AccueilAppelUrgence => "accueil.appel_urgence",
             Self::SortiesGerer => "sorties.gerer",
             Self::SortiesControler => "sorties.controler",
             Self::ElevesGerer => "eleves.gerer",
@@ -1641,6 +1649,8 @@ impl Action {
             Self::InternatSecurite => "Produire les présents de nuit, tracer les exercices d'évacuation de l'internat",
             Self::AccueilVisiteurs => "Enregistrer l'arrivée et le départ des visiteurs, voir qui est dans l'établissement",
             Self::AccueilRegistre => "Relire le registre des visiteurs",
+            Self::AccueilAlerte => "Déclencher et lever une alerte de mise en sûreté (PPMS), suivre les appels d'urgence",
+            Self::AccueilAppelUrgence => "Signaler l'effectif de son groupe et les élèves manquants pendant une alerte",
             Self::SortiesGerer => "Gérer les sorties (règles, autorisations, demandes)",
             Self::SortiesControler => "Contrôler les sorties au portail",
             Self::ElevesGerer => "Gérer les élèves, foyers, liens et comptes",
@@ -2055,7 +2065,10 @@ impl Action {
                 &[Portee::Etablissement, Portee::Designes]
             }
             // Socle 14, lot AC0 : le registre des visiteurs est celui de l'établissement entier.
-            Self::AccueilVisiteurs | Self::AccueilRegistre => &[Portee::Etablissement],
+            Self::AccueilVisiteurs
+            | Self::AccueilRegistre
+            | Self::AccueilAlerte
+            | Self::AccueilAppelUrgence => &[Portee::Etablissement],
             // E1 : lectures d'identité par groupe, 4 portées (comme `_` ci-dessous) ;
             // les écritures et la gouvernance sont d'établissement entier.
             Self::ElevesAnnuaire
@@ -3253,6 +3266,14 @@ fn socle_14_accueil(role: Role, d: &mut Vec<(Action, Portee)>) {
     }
     if matches!(role, Role::Admin | Role::Direction) {
         d.push((AccueilRegistre, Portee::Etablissement));
+    }
+    // Lot AC4a : l'alerte se déclenche par l'accueil, la vie scolaire, le secrétariat et la direction ; tout adulte du
+    // personnel signale son groupe (un parent ou un élève jamais).
+    if matches!(role, Role::Admin | Role::Direction | Role::Administratif | Role::Cpe | Role::Accueil) {
+        d.push((AccueilAlerte, Portee::Etablissement));
+    }
+    if !matches!(role, Role::Parent | Role::Eleve) {
+        d.push((AccueilAppelUrgence, Portee::Etablissement));
     }
 }
 

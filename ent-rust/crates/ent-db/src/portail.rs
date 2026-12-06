@@ -12,7 +12,7 @@
 //!   l'autorité parentale ne reçoit aucune tâche de décision (R-PO8).
 //! * Le jour vient de l'appelant (`maintenant`, heure de l'établissement) : aucune horloge ici.
 
-use crate::portail_modes::{self as modes, AucuneAlerte, PortAlerte, Public};
+use crate::portail_modes::{self as modes, PortAlerte, Public};
 use crate::service::{EntDbError, PgEnt};
 use crate::structure_calendrier::{calendrier, Cible, Jour};
 use chrono::{NaiveDate, NaiveDateTime};
@@ -103,7 +103,7 @@ pub fn profil_du_role(role: Role) -> ProfilPortail {
 impl PgEnt {
     /// `GET /portail/aujourdhui` : la page d'accueil de l'acteur, sous ses droits.
     /// `maintenant` : heure locale de l'établissement ([`PgEnt::maintenant_local`]).
-    /// Tant que le socle 14 n'existe pas, aucune alerte n'est jamais déclenchée ([`AucuneAlerte`]).
+    /// L'alerte en cours vient du socle 14 (lot AC4a : `PgEnt` tient le port [`PortAlerte`]).
     pub async fn portail_aujourdhui(
         &self,
         etablissement_id: Uuid,
@@ -111,7 +111,7 @@ impl PgEnt {
         role: &str,
         maintenant: NaiveDateTime,
     ) -> Result<PortailAujourdhui, EntDbError> {
-        self.portail_aujourdhui_avec(etablissement_id, user_id, role, maintenant, &AucuneAlerte)
+        self.portail_aujourdhui_avec(etablissement_id, user_id, role, maintenant, self)
             .await
     }
 
