@@ -275,6 +275,9 @@ pub fn PageGrille() -> impl IntoView {
             .and_then(|s| Uuid::parse_str(&s).ok())
     };
     let version = RwSignal::new(0u32);
+    // La grille publiée se montre après le rechargement du détail (le succès d'une écriture le recharge et recrée
+    // `DetailGrille`) : le signal vit donc ici, au-dessus du détail, sinon le tableau publié disparaît aussitôt.
+    let publication = RwSignal::new(None::<PublicationGrilleDto>);
     let detail = LocalResource::new(move || {
         let _ = version.get();
         let i = id();
@@ -301,20 +304,23 @@ pub fn PageGrille() -> impl IntoView {
                 Some(Ok(None)) => view! {
                     <EtatVide titre="Grille introuvable" message="L'adresse ne désigne aucune version."/>
                 }.into_any(),
-                Some(Ok(Some(d))) => view! { <DetailGrille detail=d version=version/> }.into_any(),
+                Some(Ok(Some(d))) => view! { <DetailGrille detail=d version=version publication=publication/> }.into_any(),
             }
         }}
     }
 }
 
 #[component]
-fn DetailGrille(detail: GrilleDetailDto, version: RwSignal<u32>) -> impl IntoView {
+fn DetailGrille(
+    detail: GrilleDetailDto,
+    version: RwSignal<u32>,
+    publication: RwSignal<Option<PublicationGrilleDto>>,
+) -> impl IntoView {
     let moteur = use_droits_moteur();
     let v = detail.version.clone();
     let a = actions_possibles(&v.statut);
     let id = v.id;
     let ecriture = Ecriture::nouveau(Callback::new(move |_| version.update(|n| *n += 1)));
-    let publication = RwSignal::new(None::<PublicationGrilleDto>);
     let gerer = move || moteur.get().peut_gerer_facturation();
     let tarifs = detail.tarifs.clone();
     view! {
