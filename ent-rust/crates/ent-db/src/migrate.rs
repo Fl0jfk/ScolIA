@@ -432,6 +432,8 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("3900_echanges_parametres"),
     m!("3901_echanges_reception_lot"),
     m!("3902_echanges_enregistrements"),
+    // Lot X2a : correspondances confirmées, mémoire de la source (empreintes).
+    m!("3903_echanges_correspondance"),
     // Socle 8 (notifications), plage 3800–3899 : lot N1 (brique et contrat).
     m!("3800_ntf_parametres"),
     m!("3801_ntf_avis"),
