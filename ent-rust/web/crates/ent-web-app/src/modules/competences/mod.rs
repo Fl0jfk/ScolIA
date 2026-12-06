@@ -41,8 +41,8 @@ use modele::{
     libelle_nature, libelle_origine, modes_proposes, niveau_de_troisieme, obstacles_publication,
     options_echelles, options_methodes, options_natures, parents_possibles, peut_ouvrir_brouillon,
     phrase_element, phrase_parametre, resultat_incertain, resume_versions, verifier_element,
-    verifier_referentiel, verifier_reglage, version_en_vigueur, versions_recentes, GesteElement,
-    SaisieReglage, ECHELLE_DEFAUT, METHODE_DEFAUT, MODE_DEFAUT, OUVERTURE_DEFAUT, SEUIL_DEFAUT,
+    verifier_referentiel, verifier_reglage, versions_recentes, GesteElement, SaisieReglage,
+    ECHELLE_DEFAUT, METHODE_DEFAUT, MODE_DEFAUT, OUVERTURE_DEFAUT, SEUIL_DEFAUT,
 };
 
 const RACINE: &str = "/web/competences";
@@ -298,7 +298,6 @@ fn VueReferentiel(r: ReferentielDto, recharge: RwSignal<u32>) -> impl IntoView {
         .into_iter()
         .cloned()
         .collect::<Vec<_>>();
-    let en_vigueur = version_en_vigueur(&r).map(|v| v.numero);
     view! {
         <EnTetePage
             surtitre="Compétences".to_string()
@@ -344,13 +343,12 @@ fn VueReferentiel(r: ReferentielDto, recharge: RwSignal<u32>) -> impl IntoView {
                                     _ => "—".to_string(),
                                 };
                                 let publiee = v.publie_le.map(date_heure_paris).unwrap_or_else(|| "—".to_string());
-                                let en_cours = en_vigueur == Some(v.numero);
                                 view! {
                                     <tr>
                                         <th scope="row">
                                             <a href=format!("{RACINE}/versions/{}", v.id)>{format!("Version {}", v.numero)}</a>
                                         </th>
-                                        <td><Badge libelle=libelle_etat(&v.etat) ton=ton_etat(&v.etat)/>{en_cours.then_some("")}</td>
+                                        <td><Badge libelle=libelle_etat(&v.etat) ton=ton_etat(&v.etat)/></td>
                                         <td>{v.nb_elements}</td>
                                         <td>{valable}</td>
                                         <td>{publiee}</td>
@@ -849,6 +847,13 @@ fn ReglerNiveau(
         );
         erreurs.set(Default::default());
     });
+    // En 3e le mode « positionnements seuls » n'existe pas : un mode devenu impossible revient aux notes.
+    Effect::new(move |_| {
+        let code = code_niveau.get().map(|(c, _)| c).unwrap_or_default();
+        if niveau_de_troisieme(&code) && mode.get_untracked() == "positionnements" {
+            mode.set(MODE_DEFAUT.to_string());
+        }
+    });
     let fige = Memo::new(move |_| courant.get().is_some_and(|p| p.fige));
     let ecriture = Ecriture::nouveau(Callback::new(move |_| recharge.update(|v| *v += 1)));
     let options_niveaux: Vec<(String, String)> = niveaux.with_value(|v| {
@@ -903,10 +908,6 @@ fn ReglerNiveau(
             <Selection id="cmp-par-niveau" libelle="Niveau" valeur=niveau options=options_niveaux/>
             {move || {
                 let code = code_niveau.get().map(|(c, _)| c).unwrap_or_default();
-                // En 3e le mode « positionnements seuls » n'existe pas : un mode devenu impossible revient aux notes.
-                if niveau_de_troisieme(&code) && mode.get_untracked() == "positionnements" {
-                    mode.set(MODE_DEFAUT.to_string());
-                }
                 view! {
                     <Selection id="cmp-par-mode" libelle="Mode de suivi" valeur=mode options=modes_proposes(&code) erreur=err_mode
                         aide=if niveau_de_troisieme(&code) { "En 3e, les notes restent obligatoires." } else { "Notes, positionnements, ou les deux." }/>
