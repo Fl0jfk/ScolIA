@@ -10,10 +10,15 @@
 
 pub mod catalogue;
 pub mod garde_fous;
+pub mod rapprochement;
 
 pub use catalogue::{
     Canal, Catalogue, ConnecteurDecl, ErreurCatalogue, Famille, ProfilEtab, Sens, StatutConnecteur,
 };
 pub use garde_fous::{
     empreinte_sha256, evaluer_fichier, ContexteEtablissement, Identification, Motif, Verdict,
+};
+pub use rapprochement::{
+    dedoublonner_lot, rapprocher, viser_la_meme_entite, Candidat, CleCorrespondance, Domaine,
+    Entrant, Identite, Memoire, Nature, Rapprochement, TypeEntite,
 };
