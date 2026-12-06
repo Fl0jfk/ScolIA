@@ -48,6 +48,7 @@ mod edt_s2;
 mod eleves;
 mod evaluations;
 mod evaluations_v10;
+mod evaluations_v11;
 mod evaluations_v3;
 mod evaluations_v4;
 mod evaluations_v7;

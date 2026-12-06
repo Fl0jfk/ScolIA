@@ -64,3 +64,17 @@ async fn dispenses_dans_la_coquille() {
         assert!(page.contains(attendu), "{attendu}");
     }
 }
+
+#[tokio::test]
+async fn alertes_precoces_dans_la_coquille() {
+    let base = demarrer().await;
+    let page = html(&base, "/web/evaluations/alertes").await;
+    for attendu in [
+        "Alertes précoces",
+        "Ce que ces alertes sont",
+        "Chargement des périodes",
+        "Réglage et journal",
+    ] {
+        assert!(page.contains(attendu), "{attendu}");
+    }
+}

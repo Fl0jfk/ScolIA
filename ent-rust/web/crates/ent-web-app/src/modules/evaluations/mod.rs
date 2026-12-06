@@ -189,6 +189,8 @@ fn AccueilPersonnel() -> impl IntoView {
     view! {
         <p class="dis-actions">
             <LienBouton href="/web/evaluations/dispenses" variante=Variante::Secondaire>"Dispenses et absences aux évaluations"</LienBouton>
+            " "
+            <LienBouton href="/web/evaluations/alertes" variante=Variante::Secondaire>"Alertes précoces"</LienBouton>
         </p>
         {move || match periodes.get() {
             None => view! { <Squelette lignes=2 libelle="Chargement des périodes…"/> }.into_any(),

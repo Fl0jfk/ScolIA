@@ -213,6 +213,7 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("evaluations/corrections") view=modules::evaluations_periode::PageCorrections/>
                     <Route path=path!("evaluations/rattrapages/:id") view=modules::evaluations_rattrapages::PageRattrapages/>
                     <Route path=path!("evaluations/dispenses") view=modules::evaluations_rattrapages::PageDispenses/>
+                    <Route path=path!("evaluations/alertes") view=modules::evaluations_alertes::PageAlertes/>
                     <Route path=path!("referentiel") view=modules::referentiel_admin::PageReferentiel/>
                     <Route path=path!("referentiel/annees") view=modules::referentiel_admin::PageAnnees/>
                     <Route path=path!("referentiel/structure") view=modules::referentiel_admin::PageStructure/>
