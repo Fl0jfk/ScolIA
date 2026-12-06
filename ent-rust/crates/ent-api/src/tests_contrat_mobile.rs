@@ -878,9 +878,15 @@ async fn parcours() -> Option<(Banc, LaboCast, String)> {
             })),
         )
         .await;
-    assert_eq!(declaration["avancement"], "recue", "déclaration : {declaration}");
+    assert_eq!(
+        declaration["avancement"], "recue",
+        "déclaration : {declaration}"
+    );
     for champ in ["risque", "echeance_cnil_le", "chronologie"] {
-        assert!(declaration.get(champ).is_none(), "{champ} exposé au déclarant : {declaration}");
+        assert!(
+            declaration.get(champ).is_none(),
+            "{champ} exposé au déclarant : {declaration}"
+        );
     }
     b.jouer(
         "rgpd_violations_mes_declarations",

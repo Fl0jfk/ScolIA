@@ -682,7 +682,11 @@ fn sessions_conformes(web: &Value, appli: &Value) -> bool {
             .collect()
     };
     let (cw, ca) = (courante(web), courante(appli));
-    ids(web) == ids(appli) && stable(web) == stable(appli) && cw.len() == 1 && ca.len() == 1 && cw != ca
+    ids(web) == ids(appli)
+        && stable(web) == stable(appli)
+        && cw.len() == 1
+        && ca.len() == 1
+        && cw != ca
 }
 
 macro_rules! monde_ou_skip {
