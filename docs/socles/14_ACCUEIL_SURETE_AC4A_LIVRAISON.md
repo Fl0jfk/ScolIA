@@ -1,10 +1,10 @@
 # Socle 14, lot AC4a « alerte de mise en sûreté et appel d'urgence » : livraison
 
-**Date :** 2026-12-06. **Conception :** `docs/socles/14_ACCUEIL_SURETE.md` §5. **Statut :** implémenté, 6 tests exécutés en local (Postgres 16) ; ni validé par Florian, ni prêt pilote. **Frontend et mobile :** non touchés. **Migration :** 2281 (plage 2280–2299). `MIGRATION_TAG` inchangé.
+**Date :** 2026-12-06. **Conception :** `docs/socles/14_ACCUEIL_SURETE.md` §5. **Statut :** implémenté, 6 tests exécutés en local (Postgres 16) ; ni validé par Florian, ni prêt pilote. **Frontend et mobile :** non touchés. **Migration :** 2285 (plage 2280–2299). `MIGRATION_TAG` inchangé.
 
 ## 1. Livré
 
-* **Migration 2281** : `ent_accueil_alerte` (une alerte ouverte à la fois par index unique partiel ; déclencheur : pas de suppression, seule la levée modifie), `ent_accueil_alerte_appel` et `ent_accueil_alerte_manquant` (ajout seul), objet `alerte` ajouté au journal des lectures d'AC0. RLS, `BEFORE TRUNCATE`.
+* **Migration 2285** : `ent_accueil_alerte` (une alerte ouverte à la fois par index unique partiel ; déclencheur : pas de suppression, seule la levée modifie), `ent_accueil_alerte_appel` et `ent_accueil_alerte_manquant` (ajout seul), objet `alerte` ajouté au journal des lectures d'AC0. RLS, `BEFORE TRUNCATE`.
 * **Routes** : `POST /accueil/alertes` (201), `GET /accueil/alertes` (historique), `GET /accueil/alertes/en-cours` (situation, 204 sans alerte), `POST /accueil/alertes/en-cours/lever`, `GET` et `POST /accueil/alertes/en-cours/mon-appel` (tout adulte). Réponses en `Cache-Control: no-store`. Les routes visent « l'alerte en cours » : personne n'a d'identifiant à chercher sous stress.
 * **Droits** : `accueil.alerte` et `accueil.appel_urgence` (Action::TOUTES 331 → 333). Défauts : alerte pour administration, direction, secrétariat, vie scolaire, accueil ; appel pour tout le personnel.
 * **Port du portail** : `PgEnt` implémente `PortAlerte` ; `portail_aujourdhui` lit désormais l'alerte réelle (plus `AucuneAlerte`). La liste « élèves en charge » reste vide jusqu'à AC4b.

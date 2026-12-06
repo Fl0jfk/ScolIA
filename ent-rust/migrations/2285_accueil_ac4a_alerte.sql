@@ -1,4 +1,4 @@
--- Socle 14 (accueil, sorties et sûreté), lot AC4a « alerte de mise en sûreté et appel d'urgence » — migration 2281 (plage 2280–2299).
+-- Socle 14 (accueil, sorties et sûreté), lot AC4a « alerte de mise en sûreté et appel d'urgence » — migration 2285 (plage 2280–2299).
 -- Réf. : docs/socles/14_ACCUEIL_SURETE.md §5 (R-AC9 à R-AC13) ; livraison : docs/socles/14_ACCUEIL_SURETE_AC4A_LIVRAISON.md.
 --
 -- Contenu :

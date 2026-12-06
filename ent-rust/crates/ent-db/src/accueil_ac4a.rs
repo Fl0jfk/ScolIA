@@ -178,10 +178,11 @@ async fn appels_derniers(
     Ok(res)
 }
 
-async fn alerte_ouverte(tx: &mut TenantTx<'_>, etab: Uuid, verrou: bool) -> Result<Option<LigneAlerte>, EntDbError> {
+/// `verrou` : `""` (lecture), `" FOR SHARE"` (un appel : plusieurs adultes en même temps, mais jamais pendant la levée) ou
+/// `" FOR UPDATE"` (déclenchement, levée).
+async fn alerte_ouverte(tx: &mut TenantTx<'_>, etab: Uuid, verrou: &str) -> Result<Option<LigneAlerte>, EntDbError> {
     sqlx::query_as(&format!(
-        "SELECT {COLONNES_ALERTE} FROM ent_accueil_alerte WHERE etablissement_id = $1 AND levee_le IS NULL{}",
-        if verrou { " FOR UPDATE" } else { "" }
+        "SELECT {COLONNES_ALERTE} FROM ent_accueil_alerte WHERE etablissement_id = $1 AND levee_le IS NULL{verrou}"
     ))
     .bind(etab)
     .fetch_optional(&mut **tx)
@@ -206,7 +207,7 @@ impl PgEnt {
         let consigne = consigne_officielle(&b.type_alerte, b.exercice).ok_or_else(|| refus("type d'alerte inconnu"))?;
         let precision = texte_opt(&b.precision, 200, "précision invalide (200 caractères au plus, sans caractère de contrôle)")?;
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
-        if alerte_ouverte(&mut tx, etab, true).await?.is_some() {
+        if alerte_ouverte(&mut tx, etab, " FOR UPDATE").await?.is_some() {
             return Err(conflit("une alerte est déjà en cours : la lever avant d'en déclencher une autre"));
         }
         let id = Uuid::new_v4();
@@ -260,7 +261,7 @@ impl PgEnt {
         self.fin_exiger(etab, actor, role, Action::AccueilAlerte).await?;
         let bilan = texte_opt(&b.bilan, 2000, "bilan invalide (2000 caractères au plus)")?;
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
-        let ouverte = alerte_ouverte(&mut tx, etab, true)
+        let ouverte = alerte_ouverte(&mut tx, etab, " FOR UPDATE")
             .await?
             .ok_or_else(|| conflit("aucune alerte en cours"))?;
         if maintenant < ouverte.declenchee_le {
@@ -337,7 +338,7 @@ impl PgEnt {
             return Err(refus("plus d'élèves manquants identifiés que de manquants annoncés"));
         }
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
-        let ouverte = alerte_ouverte(&mut tx, etab, false)
+        let ouverte = alerte_ouverte(&mut tx, etab, " FOR SHARE")
             .await?
             .ok_or_else(|| conflit("aucune alerte en cours"))?;
         if !ids.is_empty() {
@@ -416,7 +417,7 @@ impl PgEnt {
     ) -> Result<Option<MonAppelDto>, EntDbError> {
         self.fin_exiger(etab, actor, role, Action::AccueilAppelUrgence).await?;
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
-        let Some(a) = alerte_ouverte(&mut tx, etab, false).await? else {
+        let Some(a) = alerte_ouverte(&mut tx, etab, "").await? else {
             return Ok(None);
         };
         let mon = appels_derniers(&mut tx, etab, a.id, Some(actor)).await?.into_iter().next();
@@ -435,7 +436,7 @@ impl PgEnt {
         self.fin_exiger(etab, actor, role, Action::AccueilAlerte).await?;
         let liste_visiteurs = self.a_action_etablissement(etab, actor, role, Action::AccueilVisiteurs).await?;
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
-        let Some(a) = alerte_ouverte(&mut tx, etab, false).await? else {
+        let Some(a) = alerte_ouverte(&mut tx, etab, "").await? else {
             return Ok(None);
         };
         let appels = appels_derniers(&mut tx, etab, a.id, None).await?;
@@ -518,7 +519,7 @@ impl PortAlerte for PgEnt {
     fn alerte_en_cours(&self, etab: Uuid) -> Futur<'_, Result<Option<AlerteEnCours>, EntDbError>> {
         Box::pin(async move {
             let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
-            let l = alerte_ouverte(&mut tx, etab, false).await?;
+            let l = alerte_ouverte(&mut tx, etab, "").await?;
             tx.commit().await.map_err(db)?;
             Ok(l.map(|l| AlerteEnCours {
                 consigne: match l.precision_texte {

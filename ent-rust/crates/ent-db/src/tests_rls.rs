@@ -452,7 +452,7 @@ async fn rls_politiques_presentes_et_forcees() {
     // niveaux concernés, journal des gestes).
     // + 2 du socle 22, lot C2a (migration 2444 : positionnements, historique des valeurs remplacées).
     // + 2 du socle 22, lot C3a (migration 2446 : synthèses de période et leur historique).
-    // + 3 du socle 14, lot AC4a (migration 2281 : alertes, appels d'urgence, élèves manquants).
+    // + 3 du socle 14, lot AC4a (migration 2285 : alertes, appels d'urgence, élèves manquants).
     // + 4 du socle 40, lot R5 (migration 2809 : menus, versions, options, lignes).
     // + 3 du socle 40, lot R5 (migration 2808 : plats, déclarations d'allergènes, labels).
     // + 3 du socle 40, lot R1 (migrations 2803 et 2804 : points de service, formules, non-repas).

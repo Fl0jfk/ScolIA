@@ -896,8 +896,8 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("2809_resto_r5_menus"),
     // Socle 14, lot AC0 (2280 : registre des visiteurs ; **fin de tableau**, règle 38). Fonctions avec leur `search_path`.
     m!("2280_accueil_ac0_visiteurs"),
-    // Socle 14, lot AC4a (2281 : alerte de mise en sûreté, appels d'urgence ; **fin de tableau**, règle 38).
-    m!("2281_accueil_ac4a_alerte"),
+    // Socle 14, lot AC4a (2285 : alerte de mise en sûreté, appels d'urgence ; **fin de tableau**, règle 38).
+    m!("2285_accueil_ac4a_alerte"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
