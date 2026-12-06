@@ -256,6 +256,7 @@ async fn machine_d_etats_et_verrou_en_base() {
     );
     // La classe et la période ne changent jamais.
     assert!(maj("UPDATE cns_conseil SET classe_id = (SELECT id FROM ent_classe WHERE id <> cns_conseil.classe_id LIMIT 1) WHERE id = $1").await.is_err());
+    // Un report n'est possible qu'avant la séance : en base aussi, la date ne bouge plus une fois en séance.
     // Chemin légitime : planifié → préparé → en séance → tenu.
     maj("UPDATE cns_conseil SET etat = 'prepare' WHERE id = $1")
         .await

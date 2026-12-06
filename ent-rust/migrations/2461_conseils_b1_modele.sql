@@ -212,6 +212,15 @@ BEGIN
     IF NEW.version < OLD.version THEN
         RAISE EXCEPTION 'cns_conseil : la version ne recule pas' USING ERRCODE = '23514';
     END IF;
+    -- Verrou (R-B2) : passé « prepare », la date, la présidence, la salle, le secrétaire et la série ne changent plus,
+    -- même au cours d'un changement d'état. Seule une réouverture motivée rouvre l'examen, jamais le planning.
+    IF OLD.etat NOT IN ('planifie', 'prepare') AND (
+        NEW.debut IS DISTINCT FROM OLD.debut OR NEW.fin IS DISTINCT FROM OLD.fin
+        OR NEW.salle_id IS DISTINCT FROM OLD.salle_id OR NEW.president_user_id IS DISTINCT FROM OLD.president_user_id
+        OR NEW.secretaire_user_id IS DISTINCT FROM OLD.secretaire_user_id OR NEW.serie_id IS DISTINCT FROM OLD.serie_id) THEN
+        RAISE EXCEPTION 'cns_conseil : un conseil % est verrouillé (réouverture motivée pour un conseil tenu)', OLD.etat
+            USING ERRCODE = '23514';
+    END IF;
     IF NEW.etat IS DISTINCT FROM OLD.etat THEN
         ok := (OLD.etat, NEW.etat) IN (
             ('planifie', 'prepare'), ('planifie', 'annule'),
@@ -225,9 +234,13 @@ BEGIN
         INSERT INTO public.cns_conseil_transition (etablissement_id, conseil_id, de, vers, par_user_id, motif)
         VALUES (NEW.etablissement_id, NEW.id, OLD.etat, NEW.etat, NEW.modifie_par, NEW.motif_etat_texte);
     ELSIF OLD.etat IN ('tenu', 'clos', 'annule') THEN
-        -- Verrou : un conseil tenu, clos ou annulé ne change plus (date, présidence, salle, secrétaire).
         RAISE EXCEPTION 'cns_conseil : un conseil % est verrouillé (réouverture motivée pour un conseil tenu)', OLD.etat
             USING ERRCODE = '23514';
+    ELSIF NEW.debut IS DISTINCT FROM OLD.debut OR NEW.fin IS DISTINCT FROM OLD.fin
+          OR NEW.salle_id IS DISTINCT FROM OLD.salle_id THEN
+        -- Un report (même état, autre créneau) laisse sa trace et son motif.
+        INSERT INTO public.cns_conseil_transition (etablissement_id, conseil_id, de, vers, par_user_id, motif)
+        VALUES (NEW.etablissement_id, NEW.id, OLD.etat, NEW.etat, NEW.modifie_par, NEW.motif_etat_texte);
     END IF;
     RETURN NEW;
 END;

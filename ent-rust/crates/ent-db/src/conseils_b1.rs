@@ -806,7 +806,7 @@ impl PgEnt {
         .await?;
         let cible: Option<(Uuid,)> = if let Some(c) = b.conseil_id {
             let r: Option<(String,)> = sqlx::query_as(
-                "SELECT etat FROM cns_conseil WHERE etablissement_id = $1 AND id = $2",
+                "SELECT etat FROM cns_conseil WHERE etablissement_id = $1 AND id = $2 FOR UPDATE",
             )
             .bind(etab)
             .bind(c)
@@ -998,6 +998,11 @@ impl PgEnt {
         if !ROLES_PARTICIPANT.contains(&b.role.as_str()) {
             return Err(refus("rôle de participant inconnu"));
         }
+        if matches!(b.role.as_str(), "delegue_parents" | "delegue_eleves") {
+            return Err(refus(
+                "les délégués seront convoqués avec le socle 46 (instances et délégués)",
+            ));
+        }
         if (b.role == "invite_cas") != b.eleve_cas_id.is_some() {
             return Err(refus("un invité pour un cas porte l'élève concerné ; les autres participants n'en portent pas"));
         }
@@ -1176,6 +1181,20 @@ async fn planifier_dans(
             .map_err(db)?;
     if classe.is_none() {
         return Err(refus("classe inconnue"));
+    }
+    if let Some(serie) = b.serie_id {
+        let ok: Option<(Uuid,)> = sqlx::query_as(
+            "SELECT id FROM cns_serie WHERE etablissement_id = $1 AND id = $2 AND periode_ref_id = $3",
+        )
+        .bind(etab)
+        .bind(serie)
+        .bind(b.periode_id)
+        .fetch_optional(&mut **tx)
+        .await
+        .map_err(db)?;
+        if ok.is_none() {
+            return Err(refus("la série n'existe pas pour cette période"));
+        }
     }
     let arret = date_arret(tx, etab, b.periode_id, b.classe_id)
         .await
