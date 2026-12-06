@@ -32,6 +32,14 @@ const NON_JOUEES: &[(&str, &str)] = &[
         "POST /auth/passkey/register/finish",
         "cérémonie WebAuthn : demande un authentificateur réel (MB4)",
     ),
+    (
+        "POST /assiduite/alertes/{id}/prendre",
+        "exige une alerte, créée par la tâche de vérification (AS6) : la forme (AlerteAsd) est figée par les tests des cœurs",
+    ),
+    (
+        "POST /assiduite/alertes/{id}/traiter",
+        "idem : exige une alerte ouverte ; clôtures `CLOTURES_ALERTE` testées par les cœurs et par les tests ent-db du socle 12",
+    ),
 ];
 
 fn dossier() -> PathBuf {
@@ -549,6 +557,39 @@ async fn parcours() -> Option<(Banc, LaboCast, String)> {
         &format!("/vs/absences?jour={jour}"),
         Some(&cpe),
         None,
+    )
+    .await;
+
+    // --- Vie scolaire du jour (assiduité, socle 12, AS6 et AS14b-bis) ---------------------------------------------
+    // La file du matin et les exclus du jour se lisent ; « prévenir maintenant » émet un avis du moteur de notifications
+    // (jamais d'envoi direct). « Je prends » et « traiter » exigent une alerte, créée par la tâche de vérification
+    // (non jouée ici : voir NON_JOUEES) ; leur forme est figée par les tests des cœurs.
+    let file = b
+        .jouer(
+            "assiduite_file_du_matin",
+            "GET /assiduite/file-du-matin",
+            &format!("/assiduite/file-du-matin?jour={jour}"),
+            Some(&cpe),
+            None,
+        )
+        .await;
+    assert!(file["entrees"].is_array(), "file du matin : {file}");
+    let exclus = b
+        .jouer(
+            "assiduite_exclus_du_jour",
+            "GET /assiduite/exclus-du-jour",
+            "/assiduite/exclus-du-jour",
+            Some(&cpe),
+            None,
+        )
+        .await;
+    assert!(exclus["exclus"].is_array(), "exclus du jour : {exclus}");
+    b.jouer(
+        "assiduite_prevenir_maintenant",
+        "POST /assiduite/eleves/{id}/prevenir-maintenant",
+        &format!("/assiduite/eleves/{lea}/prevenir-maintenant"),
+        Some(&cpe),
+        Some(json!({"raison_code": "autre_urgence"})),
     )
     .await;
 

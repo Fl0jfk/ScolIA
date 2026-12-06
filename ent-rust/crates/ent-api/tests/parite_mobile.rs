@@ -65,6 +65,23 @@ const EXCLUES: &[(&str, &str)] = &[
         "propre à la session : signalement déclaré par la personne elle-même (G5 complément), aucun objet d'autrui visé",
     ),
     (
+        "GET /assiduite/file-du-matin",
+        "droits `appel.verifier` et `absences.lire` (AS6) : file de l'établissement, refus des autres rôles prouvé par les tests ent-db du socle 12",
+    ),
+    (
+        "GET /assiduite/exclus-du-jour",
+        "mêmes droits que la file du matin (AS14b-bis) : refus des autres rôles prouvé par les tests ent-db du socle 12",
+    ),
+    (
+        "POST /assiduite/alertes/{id}/prendre",
+        "droit `assiduite.suivre` (AS6) : une alerte d'un autre établissement ou inexistante reçoit la même réponse (R-AS35), prouvé par les tests ent-db du socle 12",
+    ),
+    ("POST /assiduite/alertes/{id}/traiter", "idem : droit `assiduite.suivre`, clôtures fermées, prouvé par le socle 12"),
+    (
+        "POST /assiduite/eleves/{id}/prevenir-maintenant",
+        "droit `assiduite.alerter` (AS6) : élève d'un autre établissement ou inexistant, même réponse (R-AS35), prouvé par les tests ent-db du socle 12",
+    ),
+    (
         "POST /eva/evaluations",
         "refus exacts déjà prouvés par le banc MB2 (autre professeur, parent, élève, autre établissement)",
     ),

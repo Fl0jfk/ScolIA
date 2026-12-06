@@ -66,3 +66,6 @@ ios messages_repondre:nb_accuses — modèle iOS en retard sur Android (le cœur
 ios note_periodes:[].date_debut — modèle iOS en retard sur Android (le cœur Kotlin la lit) : à aligner, voir docs/socles/11_MB2_PARITE_COMPLETE.md
 ios note_periodes:[].date_fin — modèle iOS en retard sur Android (le cœur Kotlin la lit) : à aligner, voir docs/socles/11_MB2_PARITE_COMPLETE.md
 ios vs_absences:[].etablissement_id — modèle iOS en retard sur Android (le cœur Kotlin la lit) : à aligner, voir docs/socles/11_MB2_PARITE_COMPLETE.md
+
+# Vie scolaire du jour (socle 12, AS6).
+tous assiduite_file_du_matin:compteurs — recomptés depuis les entrées par les deux cœurs (la conversion snake_case de JSONDecoder altère les clés d'un dictionnaire côté Swift)
