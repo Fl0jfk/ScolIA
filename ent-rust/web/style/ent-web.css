@@ -15,6 +15,9 @@
 @import "personnels-repartition.css";
 @import "inclusion.css";
 @import "personnels-revue.css";
+@import "edt-publication.css";
+@import "structure-lieux.css";
+@import "personnels-signature.css";
 @import "grille-notes.css";
 @import "rgpd-droits.css";
 @import "discipline.css";

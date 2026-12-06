@@ -87,6 +87,7 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("emploi-du-temps") view=modules::edt::PageEmploiDuTemps/>
                     <Route path=path!("edt/semaine") view=modules::edt_semaine::PageSemaineEdt/>
                     <Route path=path!("edt/remplacements") view=modules::remplacements::PageRemplacements/>
+                    <Route path=path!("edt/publications") view=modules::edt_publication::PageEdtPublication/>
                     <Route path=path!("changements-edt") view=modules::changements_edt::PageChangementsEdt/>
                     <Route path=path!("delegations") view=modules::delegations::PageDelegations/>
                     <Route path=path!("personnels/agents/:id/depart") view=modules::personnels_depart::PageDepartAgent/>
@@ -94,6 +95,7 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("personnels/agents/:id") view=modules::personnels_annuaire::PageFicheAgent/>
                     <Route path=path!("personnels/missions") view=modules::personnels_missions::PageMissions/>
                     <Route path=path!("personnels/repartition") view=modules::personnels_repartition::PageRepartition/>
+                    <Route path=path!("personnels/signature") view=modules::personnels_signature::PagePouvoirsSignature/>
                     <Route path=path!("personnels/revue-acces") view=modules::personnels_revue::PageRevueAcces/>
                     <Route path=path!("appel") view=modules::appel::PageAppel/>
                     <Route path=path!("classes") view=modules::classes::PageClasses/>
@@ -222,6 +224,7 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("referentiel/classes") view=modules::referentiel_admin::PageClassesAdmin/>
                     <Route path=path!("referentiel/calendrier") view=modules::referentiel_admin::PageCalendrier/>
                     <Route path=path!("referentiel/grille") view=modules::referentiel_admin::PageGrille/>
+                    <Route path=path!("structure/salles") view=modules::structure_lieux::PageStructureLieux/>
                     <Route path=path!("direction/securite") view=modules::securite::PagePolitiqueSecurite/>
                     <Route path=path!("direction/protections") view=modules::protections::PageProtections/>
                     <Route path=path!("direction/fiches-reliees") view=modules::individu::PageFichesReliees/>
