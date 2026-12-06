@@ -101,6 +101,10 @@ pub const FIN_DE_PERIODE: &str = "/web/evaluations/fin-de-periode";
 /// Enseignements externes (socle 21, V16) : `notes.corriger` ou `livrets.exporter` ; contrôle du bac : `periodes.verrouiller`.
 /// Appréciations (socle 21, V6) : saisie en série, relecture, remarques, banque de phrases.
 pub const APPRECIATIONS: &str = "/web/evaluations/appreciations";
+/// Bulletins du logiciel tiers (socle 21, V14) : `livrets.exporter` ou `periodes.verrouiller`.
+pub const BULLETINS_TIERS: &str = "/web/evaluations/bulletins-tiers";
+/// Barème détaillé (socle 21, V3f) : professeur.
+pub const BAREME_DETAILLE: &str = "/web/evaluations/bareme-detaille";
 pub const ENSEIGNEMENTS_EXTERNES: &str = "/web/evaluations/externes";
 pub const CONTROLE_BAC: &str = "/web/evaluations/controle-bac";
 pub const CORRECTIONS_NOTES: &str = "/web/evaluations/corrections";
@@ -373,9 +377,15 @@ pub fn entrees_avec_moteur(droits: Droits, moteur: &DroitsMoteur) -> Vec<EntreeN
             ENSEIGNEMENTS_EXTERNES,
             NomIcone::Ecole,
         ));
+        v.push(entree(
+            "Bulletins du logiciel tiers",
+            BULLETINS_TIERS,
+            NomIcone::Ecole,
+        ));
     }
     if droits.personnel && (moteur.a("notes.saisir") || moteur.a("notes.lire")) {
         v.push(entree("Appréciations", APPRECIATIONS, NomIcone::Ecole));
+        v.push(entree("Barème détaillé", BAREME_DETAILLE, NomIcone::Ecole));
         v.push(entree(
             "Évaluations communes",
             EVALUATIONS_COMMUNES,

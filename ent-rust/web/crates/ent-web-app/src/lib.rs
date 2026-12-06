@@ -213,6 +213,10 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("evaluations/relecture-appreciations") view=modules::evaluations_appreciations::PageRelecture/>
                     <Route path=path!("evaluations/remarques-appreciations") view=modules::evaluations_appreciations::PageRemarques/>
                     <Route path=path!("evaluations/banque-phrases") view=modules::evaluations_appreciations::PageBanque/>
+                    // Socle 21, lot V14 : cohabitation de l'an 1 (bulletins du logiciel tiers).
+                    <Route path=path!("evaluations/bulletins-tiers") view=modules::evaluations_cohabitation::PageBulletinsTiers/>
+                    // Socle 21, lot V3f : barème détaillé, détail des points, conversion.
+                    <Route path=path!("evaluations/bareme-detaille") view=modules::evaluations_bareme::PageBaremeDetaille/>
                     <Route path=path!("evaluations/externes") view=modules::evaluations_externes::PageExternes/>
                     <Route path=path!("evaluations/controle-bac") view=modules::evaluations_externes::PageControleBac/>
                     <Route path=path!("evaluations/eleves/:id") view=modules::evaluations::PageEvaluationsEleve/>

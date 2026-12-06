@@ -26,6 +26,8 @@ pub mod edt_semaine;
 pub mod eleves;
 pub mod evaluations;
 pub mod evaluations_appreciations;
+pub mod evaluations_bareme;
+pub mod evaluations_cohabitation;
 pub mod evaluations_externes;
 pub mod evaluations_famille;
 pub mod evaluations_periode;
