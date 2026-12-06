@@ -31,7 +31,7 @@ pub mod types {
 const LIBELLE_MAX: usize = 120;
 const MOTIF_MAX: usize = 300;
 const REFERENCE_MAX: usize = 80;
-const MONTANT_MAX: i64 = 100_000_000;
+const MONTANT_MAX: i64 = 500_000;
 const LISTE_MAX: i64 = 1000;
 
 // ───────────────────────────── Vues ─────────────────────────────

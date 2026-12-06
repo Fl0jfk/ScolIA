@@ -1,10 +1,12 @@
 # Socle 26 — Bourses et aides financières (conception courte)
 
-> **Statut : conception à valider.** Rédigée par le fil de code 46 le 2026-12-06 faute de conception antérieure (état des lieux du 4 déc. : « 26 Bourses, 18 lots, tout à faire »). Elle s'appuie sur la fiche de `SOCLES.md` (domaine 26), sur les tables existantes (017, 033, 200, 582) et sur le socle 24. Les règles réglementaires sont des **hypothèses [H]** à vérifier sur les textes officiels (D-019) avant le lot qui les code. Un fil de conception sur Opus pourra la remplacer ; les lots ci-dessous restent compatibles.
+> **Statut : conception à valider.** Rédigée par le fil de code 46 le 2026-12-06 faute de conception antérieure (état des lieux du 4 déc. : « 26 Bourses, 18 lots, tout à faire »). Elle s'appuie sur la fiche de `SOCLES.md` (domaine 26), sur les tables existantes (017, 033, 200, 582) et sur le socle 24. Un fil de conception sur Opus pourra la remplacer ; les lots ci-dessous restent compatibles.
+>
+> **Contre-revue du 2026-12-06 (fil 39)** : les règles de la bourse nationale de collège et de lycée ont été recoupées avec la page officielle [education.gouv.fr, « Les bourses de collège et de lycée »](https://www.education.gouv.fr/les-bourses-de-college-et-de-lycee-326728) (montants et dates de la campagne 2024-2025 ; le détail annuel est au BO, circulaire de juin). Ce qui est vérifié est marqué **[V]** ; le reste (plafonds de ressources, échelons 2 à 5 du lycée, montants de l'année en cours) reste **[H]** et se lit au BO de l'année avant B2. Les corrections apportées au texte d'origine sont listées en §8.
 
 ## 1. Périmètre
 
-Bourses nationales (campagne, dossier, échelon, déduction ou versement) [H] ; fonds sociaux (commission, décision anonymisée) ; aides locales (région, département) ; quotient familial ; primes [H]. Hors socle : encaissements et prélèvements (25) ; facturation (24) ; comptabilité (48).
+Bourses nationales de collège (**3 échelons**) et de lycée (**6 échelons**) [V] : campagne, dossier, échelon, déduction ou versement ; primes attachées à la bourse (§3 bis) ; fonds sociaux (commission, décision anonymisée) ; aides locales (région, département) ; quotient familial ; primes [H]. Hors socle : encaissements et prélèvements (25) ; facturation (24) ; comptabilité (48).
 
 ## 2. Existant à respecter
 
@@ -14,6 +16,14 @@ Bourses nationales (campagne, dossier, échelon, déduction ou versement) [H] ; 
 | `ent_fin_bourse_bareme` (200) | montant annuel par (type, échelon, année) | Source du montant proposé à l'accord (B2). |
 | `ent_echeance_bourse` (033) | échéance de versement | Lot B4 (versement). |
 | Action `bourses.gerer` | direction, administrateur, comptabilité | **Droit unique de ce socle pour le personnel** ; réutilisé tel quel. |
+
+## 3 bis. Règles réglementaires vérifiées [V]
+
+- **Échelons selon le cycle** : collège 1 à 3, lycée 1 à 6. Le niveau de l'élève borne donc l'échelon (contrôle au lot B2, quand le niveau est fiable ; B0 accepte 1 à 6).
+- **Versement en trois fois, un par trimestre** (collège et lycée). Le « montant annuel » de l'accord se répartit donc en trois échéances (B4) ; la déduction sur facture se fait par trimestre (B3), pas en une fois.
+- **Calendrier** : la demande se fait de la rentrée à la mi-octobre (17 octobre en 2024) ; le CNED a une date propre (31 octobre) ; les établissements privés n'utilisent que le dossier papier déposé au secrétariat. Le consentement automatique à la reconduction se donne à la réinscription (juin à début juillet). Des demandes tardives ou pour changement de situation existent hors de ces dates : une campagne close n'interdit donc pas toute demande (voir Q4).
+- **Qui dépose, qui paie** : la famille dépose (téléservice, ou papier) ; l'établissement instruit et saisit. Dans un établissement privé, les parents peuvent **autoriser le chef d'établissement à percevoir la bourse** (procuration) : `mode = deduction` reste donc possible en privé (réponse à Q3).
+- **Primes qui s'ajoutent à la bourse** : prime d'internat (collège et lycée, déduite des frais de pension, trois fois) ; prime d'équipement (lycée, une fois, au premier trimestre, certaines formations de première année) ; prime de reprise d'études (16 à 18 ans, interruption de cinq mois au moins) ; bourse au mérite (lycée, accordée d'office aux élèves avec mention Bien ou Très bien au brevet). Chacune a son propre montant et sa propre règle : B7 les modélise comme **lignes d'accord distinctes** et non comme un échelon.
 
 ## 3. Principes
 
@@ -41,17 +51,28 @@ Gardes de la base : pas de suppression ; élève et campagne figés ; refusé et
 |---|---|---|
 | **B0** | campagnes, dossiers, instruction, accord, refus, annulation, historique (API, base, RLS, tests) | ce lot |
 | B1 | lecture par la famille et l'élève majeur ; notification de décision ; pièces justificatives (socle 7) | à faire |
-| B2 | barème par échelon par campagne (reprise de `ent_fin_bourse_bareme`), montant proposé à l'accord, échelons selon le niveau [H] | à faire |
-| B3 | branchement sur la facturation : déduction de l'accord (`mode = deduction`), fin de la double source `ent_eleve_bourse` | à faire |
-| B4 | versement à la famille, échéances (`ent_echeance_bourse`), rapprochement avec le socle 25 | à faire |
+| B2 | barème par échelon par campagne (reprise de `ent_fin_bourse_bareme`), montant proposé à l'accord, **échelon borné par le cycle (collège 1 à 3, lycée 1 à 6)**, plafonds de ressources de l'année [H] | à faire |
+| B3 | branchement sur la facturation : déduction de l'accord (`mode = deduction`) **par trimestre**, fin de la double source `ent_eleve_bourse` | à faire |
+| B4 | versement à la famille **en trois échéances trimestrielles** (`ent_echeance_bourse`), reliquat après déduction, rapprochement avec le socle 25 | à faire |
 | B5 | fonds social : commission, décision anonymisée, plafond annuel | à faire |
 | B6 | aides locales (région, département), quotient familial | à faire |
-| B7 | primes [H] ; reprise des bourses de l'ancien modèle | à faire |
+| B7 | primes (internat, équipement, reprise d'études, mérite : §3 bis) ; reprise des bourses de l'ancien modèle | à faire |
+| B7b | recours et nouvelle demande après refus ou changement de situation (Q4) | à faire |
 | B8 | écrans web (Leptos) et mobile | à faire |
 | B9 | tableau de bord : taux de dossiers instruits, délais, montants par échelon ; export | à faire |
 
 ## 7. Questions ouvertes
 
-- Q1 : barème et échelons exacts (collège, lycée) et seuils de ressources : à vérifier sur les textes officiels avant B2 [H].
-- Q2 : la bourse nationale est-elle déposée par la famille auprès de l'administration (l'ENT ne fait alors que suivre) ou saisie par l'établissement ? B0 permet les deux (saisie par le personnel, référence externe).
-- Q3 : établissements privés sous contrat : la procuration de versement à l'établissement existe-t-elle toujours (cas de `avec_procuration` en 017) ? À confirmer avec Florian.
+- Q1 : montants par échelon (lycée, échelons 2 à 5) et plafonds de ressources de l'année : à lire au BO de l'année avant B2 [H].
+- Q2 : **réponse [V]** : la famille dépose (téléservice ou papier) ; l'établissement instruit et saisit. B0 le permet (saisie par le personnel, référence externe). Un dépôt direct par la famille dans l'ENT relève de B1 et reste à décider.
+- Q3 : **réponse [V]** : la procuration au chef d'établissement existe en privé ; `avec_procuration` de 017 reste pertinent. Reste à confirmer avec Florian le cas des établissements concernés.
+- Q4 : le refus est définitif dans B0 et bloque une nouvelle demande dans la même campagne (un seul dossier non annulé par élève). Or une famille peut contester un refus ou changer de situation en cours d'année : à trancher avec Florian (lot B7b : recours, ou dossier de remplacement lié au premier).
+- Q5 : le motif de refus ou d'annulation est du texte libre vu par la direction, l'administrateur et la comptabilité ; il ne doit contenir ni revenus ni éléments de santé. Faut-il des motifs codés (plafond dépassé, dépôt tardif, pièces manquantes) ? Recommandé à B1, avant toute lecture par la famille.
+
+## 8. Corrections de la contre-revue (2026-12-06)
+
+1. Cadre réglementaire vérifié et ajouté (§3 bis) ; Q2 et Q3 répondues.
+2. Plafond du montant annuel ramené de 1 000 000 € à 5 000 € (code et migration 2610, non encore versée) : le cumul bourse de lycée au maximum, internat, équipement, reprise d'études et mérite reste sous 4 000 €.
+3. Échelon et trimestres : lots B2 à B4 précisés ; B0 garde 1 à 6, faute de niveau fiable (`ent_classe.niveau` est un texte libre).
+4. Ajout de Q4 (recours) et Q5 (motifs codés).
+5. Constaté sans correction : la liste des dossiers fait une requête par ligne (1 000 au plus) ; à regrouper en une seule requête au lot B1.
