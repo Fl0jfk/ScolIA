@@ -375,6 +375,7 @@ mod internat_reactions;
 mod internat_rentree;
 mod internat_repo;
 mod accueil_ac0;
+mod visio_vi1;
 mod accueil_ac1;
 mod internat_securite;
 mod internat_sorties;
