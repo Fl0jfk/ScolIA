@@ -53,6 +53,8 @@ pub const EXECUTION_DISCIPLINE: &str = "/web/discipline/execution";
 pub const ACCUEIL_DISCIPLINE: &str = "/web/discipline/accueil";
 pub const SUIVIS_DISCIPLINE: &str = "/web/discipline/suivis";
 pub const COMMISSION_DISCIPLINE: &str = "/web/discipline/commission";
+pub const HARCELEMENT_DISCIPLINE: &str = "/web/discipline/harcelement";
+pub const SIGNALER_HARCELEMENT: &str = "/web/discipline/signaler";
 pub const PROCEDURE_FAMILLE: &str = "/web/discipline/famille";
 /// Infirmerie (S2-11) : tableau du jour ; fiche d'un élève : `/web/infirmerie/eleves/{id}`.
 pub const INFIRMERIE: &str = "/web/infirmerie";
@@ -367,6 +369,13 @@ pub fn entrees_avec_moteur(droits: Droits, moteur: &DroitsMoteur) -> Vec<EntreeN
             NomIcone::Personne,
         ));
     }
+    if droits.personnel && moteur.a("discipline.harcelement.gerer") {
+        v.push(entree(
+            "Harcèlement",
+            HARCELEMENT_DISCIPLINE,
+            NomIcone::Personne,
+        ));
+    }
     // Évaluations : personnel qui lit ou saisit des notes (moteur), familles, élèves.
     if (droits.personnel && (moteur.a("notes.saisir") || moteur.a("notes.lire")))
         || droits.portail_famille
@@ -413,6 +422,11 @@ pub fn entrees_avec_moteur(droits: Droits, moteur: &DroitsMoteur) -> Vec<EntreeN
     }
     if droits.personnel {
         v.push(entree("Délégations", DELEGATIONS, NomIcone::Passkey));
+        v.push(entree(
+            "Signaler un harcèlement",
+            SIGNALER_HARCELEMENT,
+            NomIcone::Personne,
+        ));
     }
     if droits.personnel {
         v.push(entree(
@@ -595,6 +609,7 @@ mod tests {
                 PROGRESSIONS,
                 MES_CLASSES,
                 DELEGATIONS,
+                SIGNALER_HARCELEMENT,
                 ANNUAIRE_PERSONNEL,
                 MISSIONS_PERSONNEL,
                 MES_ABSENCES_PERSONNEL,
@@ -624,6 +639,7 @@ mod tests {
                 VIE_SCOLAIRE,
                 JOURNEE,
                 DELEGATIONS,
+                SIGNALER_HARCELEMENT,
                 ANNUAIRE_PERSONNEL,
                 MISSIONS_PERSONNEL,
                 MES_ABSENCES_PERSONNEL,
@@ -649,6 +665,7 @@ mod tests {
                 EDT_SEMAINE,
                 CLASSES,
                 DELEGATIONS,
+                SIGNALER_HARCELEMENT,
                 ANNUAIRE_PERSONNEL,
                 MISSIONS_PERSONNEL,
                 MES_ABSENCES_PERSONNEL,
@@ -705,6 +722,7 @@ mod tests {
                 VIE_SCOLAIRE,
                 JOURNEE,
                 DELEGATIONS,
+                SIGNALER_HARCELEMENT,
                 ANNUAIRE_PERSONNEL,
                 MISSIONS_PERSONNEL,
                 MES_ABSENCES_PERSONNEL,
