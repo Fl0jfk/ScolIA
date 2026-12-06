@@ -19,6 +19,10 @@ enum class Module(val titre: String) {
     AESH("Mes élèves"),
     /** Inclusion (IN10a) : aménagements de l'élève, ou de l'enfant pour une famille. */
     MES_AMENAGEMENTS("Mes aménagements"),
+    /** Relevé expliqué, évaluations à venir et rattrapages (socle 21, V7) : élève et famille. */
+    RELEVE("Relevé expliqué"),
+    /** Procédures disciplinaires vues par la famille et l'élève (socle 13, D3c). */
+    DISCIPLINE("Discipline"),
     PROFIL("Mon compte"),
 }
 
@@ -66,8 +70,8 @@ object Capacites {
         val m = linkedSetOf(Module.ACCUEIL)
         var enseigne = false
         when (profil) {
-            Profil.ELEVE -> m += listOf(Module.EDT, Module.AGENDA, Module.NOTES, Module.MESSAGERIE, Module.MES_AMENAGEMENTS)
-            Profil.FAMILLE -> m += listOf(Module.ABSENCES, Module.NOTES, Module.AGENDA, Module.MESSAGERIE, Module.EDT, Module.MES_AMENAGEMENTS)
+            Profil.ELEVE -> m += listOf(Module.EDT, Module.AGENDA, Module.NOTES, Module.MESSAGERIE, Module.MES_AMENAGEMENTS, Module.RELEVE, Module.DISCIPLINE)
+            Profil.FAMILLE -> m += listOf(Module.ABSENCES, Module.NOTES, Module.AGENDA, Module.MESSAGERIE, Module.EDT, Module.MES_AMENAGEMENTS, Module.RELEVE, Module.DISCIPLINE)
             Profil.PERSONNEL -> {
                 fun a(action: String, portee: (String) -> Boolean = { true }) =
                     droits.any { it.action == action && portee(it.portee) }

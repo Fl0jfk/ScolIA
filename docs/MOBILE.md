@@ -56,6 +56,8 @@ Le serveur décide de tout (D-003) : la liste d'écrans n'est qu'un **affichage*
 | Cahier de textes | `GET /cahier-texte?eleve_id=` (élève, famille), `GET /cahier-texte?classe=` (personnel : le serveur exige la classe) |
 | EDT | `GET /eleves/{id}/edt?jour=`, `GET /edt/mes-creneaux?jour=` |
 | Messagerie | `GET /messages/fils`, `GET /messages/fils/{id}`, `POST /messages/fils/{id}/repondre` (**confirmation** avant envoi) |
+| Relevé expliqué (élève, famille) | `GET /evaluations/periodes`, `GET /eva/v7/eleves/{id}/releve?periode_id=`, `GET /eva/v7/eleves/{id}/a-venir` (évaluations annoncées, rattrapages, dispenses), `GET /eva/v7/glossaire`. Moyennes, explications et statistiques viennent du serveur (millièmes de point, rien n'est recalculé) ; moyenne provisoire signalée ; des statistiques, jamais un classement ; lues à chaque ouverture, hors cache hors ligne |
+| Discipline (élève, famille) | `GET /eleves/{id}/discipline/procedures-famille`, `POST /discipline/procedures/{id}/famille/ouvrir` (remise des pièces datée par l'ouverture, confirmée par la passkey de la session), `POST /discipline/procedures/{id}/observations` (**une intention = une clé d'idempotence**, message versé au dossier non modifiable). Lues à chaque ouverture, hors cache hors ligne, contenu masqué pendant une recopie d'écran (iOS) |
 | Mon compte | `GET /auth/sessions`, `DELETE /auth/sessions/{id}` (révoquer un autre appareil), `POST /auth/logout` ; ajout d'une passkey (mot de passe actuel) tant qu'il n'y en a aucune |
 | Mise à jour requise (426) | aucune : écran bloquant, lien vers le magasin d'applis |
 
@@ -218,3 +220,9 @@ Restant (non bloquant, à traiter ; la compilation Android est faite, celle d'iO
 - une seule instance de transport HTTP à partager (OkHttp / URLSession) ;
 - iOS au-delà de 5 onglets (famille : 7) : onglet « Plus » système, à remplacer éventuellement par un menu maison comme sur Android ;
 - clé du jeton non liée à la biométrie (§4).
+
+## Relevé expliqué et discipline côté famille (2026-12-06)
+
+Android : `core/FamilleEvaluations.kt`, `core/FamilleDiscipline.kt`, `app/ecrans/Famille.kt`, tests `FamilleTest`, `FamilleComposeTest`. iOS : `ScolIACore/FamilleEvaluations.swift`, `FamilleDiscipline.swift`, `ScolIAUI/Famille.swift`, tests `FamilleTests`. Modules `RELEVE` et `DISCIPLINE` pour l'élève et la famille seulement ; le personnel garde le web (D-003).
+
+**Niveau atteint** : implémenté, tests écrits ; **non compilés ni exécutés dans le conteneur** (Gradle et Swift indisponibles, comme pour l'inclusion) : la CI de la PR en est la première exécution. Non fait, volontairement : demande de révision d'une note et simulation (web seulement pour l'instant), dépôt de pièces jointes, demandes d'effacement et contestation des faits (écrans web `/web/discipline/effacement/mes-demandes` et `/web/discipline/contestations/:id`). Les routes ne sont pas encore dans la liste blanche `contrat/mobile/routes.txt` (comme celles de l'inclusion) : à ajouter avec leur banc quand le contrat MB2 sera étendu.
