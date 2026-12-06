@@ -53,27 +53,43 @@ pub struct ParametresStageDto {
 /// explicite = effacer. `version` : celle lue (omise à la première écriture).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ModifierParametresStageBody {
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub version: Option<i32>,
-    #[serde(default, deserialize_with = "double_option")]
+    #[serde(
+        default,
+        deserialize_with = "double_option",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub assurance: Option<Option<AssuranceBody>>,
-    #[serde(default, deserialize_with = "double_option")]
+    #[serde(
+        default,
+        deserialize_with = "double_option",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub deliberation: Option<Option<DeliberationBody>>,
-    #[serde(default, deserialize_with = "double_option")]
+    #[serde(
+        default,
+        deserialize_with = "double_option",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub max_stagiaires_referent: Option<Option<i16>>,
-    #[serde(default, deserialize_with = "double_option")]
+    #[serde(
+        default,
+        deserialize_with = "double_option",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub max_stagiaires_organisme: Option<Option<i16>>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub relance_ouverture_j: Option<i16>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub relance_sans_lieu_j: Option<i16>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub conservation_contacts_annees: Option<i16>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub etablissement_signe_en_dernier: Option<bool>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub accord_titulaires: Option<String>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stage_famille: Option<String>,
 }
 
@@ -123,17 +139,29 @@ pub struct OrganismeStageDto {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ModifierOrganismeBody {
     pub version: i32,
-    #[serde(default, rename = "type")]
+    #[serde(default, rename = "type", skip_serializing_if = "Option::is_none")]
     pub type_organisme: Option<String>,
-    #[serde(default, deserialize_with = "double_option")]
+    #[serde(
+        default,
+        deserialize_with = "double_option",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub enseigne: Option<Option<String>>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub adresse: Option<String>,
-    #[serde(default, deserialize_with = "double_option")]
+    #[serde(
+        default,
+        deserialize_with = "double_option",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub code_postal: Option<Option<String>>,
-    #[serde(default, deserialize_with = "double_option")]
+    #[serde(
+        default,
+        deserialize_with = "double_option",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub commune: Option<Option<String>>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pays: Option<String>,
 }
 
@@ -286,4 +314,95 @@ pub struct FiltrePeriodesStage {
     pub annee_id: Option<Uuid>,
     #[serde(default)]
     pub etat: Option<String>,
+}
+
+/// Ligne du carnet d'organismes (`GET /entreprises`, route historique) : de quoi choisir un organisme.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OrganismeListeDto {
+    pub id: Uuid,
+    pub raison_sociale: String,
+    #[serde(default)]
+    pub siret: Option<String>,
+    #[serde(default)]
+    pub adresse: String,
+}
+
+/// `POST /entreprises` (route historique) : ajouter un organisme au carnet.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CreerOrganismeBody {
+    pub raison_sociale: String,
+    pub siret: Option<String>,
+    pub adresse: Option<String>,
+}
+
+// ── Listes fermées (code, libellé), copiées d'`domain-eleve::stage_param` et gardées par un test d'`ent-api` ───
+
+pub const TYPES_ORGANISME: [(&str, &str); 8] = [
+    ("entreprise", "Entreprise"),
+    ("association", "Association"),
+    ("administration", "Administration"),
+    ("collectivite", "Collectivité"),
+    ("etablissement_scolaire", "Établissement scolaire"),
+    ("sante", "Santé"),
+    ("etranger", "Étranger"),
+    ("autre", "Autre"),
+];
+
+pub const ETATS_ORGANISME: [(&str, &str); 5] = [
+    ("actif", "Actif"),
+    ("a_verifier", "À vérifier"),
+    ("ferme", "Fermé"),
+    ("deconseille", "Déconseillé"),
+    ("interdit", "Interdit"),
+];
+
+pub const MOTIFS_ETAT_ORGANISME: [(&str, &str); 5] = [
+    ("securite", "Sécurité"),
+    ("encadrement_insuffisant", "Encadrement insuffisant"),
+    (
+        "refus_discriminatoire_signale",
+        "Refus discriminatoire signalé",
+    ),
+    ("non_respect_horaires", "Horaires non respectés"),
+    ("autre", "Autre"),
+];
+
+pub const ACCORDS_TITULAIRES: [(&str, &str); 2] = [
+    ("un", "L'accord d'un seul titulaire suffit"),
+    ("tous", "L'accord de tous les titulaires est exigé"),
+];
+
+pub const STAGES_FAMILLE: [(&str, &str); 2] = [
+    ("autorise_avec_alerte", "Autorisé, avec une alerte"),
+    ("interdit", "Interdit"),
+];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Un champ absent n'est pas envoyé : le serveur lit `null` comme « effacer » (double option).
+    #[test]
+    fn un_champ_absent_n_est_pas_envoye() {
+        let vide = serde_json::to_value(ModifierParametresStageBody::default()).unwrap();
+        assert_eq!(vide, serde_json::json!({}));
+        let efface = ModifierParametresStageBody {
+            assurance: Some(None),
+            max_stagiaires_referent: Some(Some(8)),
+            ..Default::default()
+        };
+        assert_eq!(
+            serde_json::to_value(efface).unwrap(),
+            serde_json::json!({ "assurance": null, "max_stagiaires_referent": 8 })
+        );
+        let org = ModifierOrganismeBody {
+            version: 3,
+            commune: Some(None),
+            ..Default::default()
+        };
+        assert_eq!(
+            serde_json::to_value(org).unwrap(),
+            serde_json::json!({ "version": 3, "commune": null })
+        );
+    }
 }
