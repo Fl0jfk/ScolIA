@@ -71,6 +71,7 @@ mod rgpd_violations;
 mod roles;
 mod sante;
 mod securite;
+mod structure_lieux;
 mod vie_scolaire;
 mod voyages;
 mod voyages_series;

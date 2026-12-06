@@ -39,6 +39,8 @@ pub const ASSIDUITE: &str = "/web/assiduite";
 /// Accueil : situation d'un élève avant de déclarer (AS-216).
 pub const ACCUEIL_ELEVE: &str = "/web/assiduite/accueil";
 pub const REFERENTIEL: &str = "/web/referentiel";
+/// Sites, bâtiments et salles (socle 5, S2) : proposés à qui gère le référentiel.
+pub const SITES_SALLES: &str = "/web/structure/salles";
 pub const SIGNALEMENTS: &str = "/web/signalements";
 /// Discipline (socle 13, D1) : file de traitement (`discipline.incidents.traiter`) et déclaration (`incidents.declarer`).
 pub const DISCIPLINE: &str = "/web/discipline";
@@ -276,6 +278,9 @@ pub fn entrees_avec_moteur(droits: Droits, moteur: &DroitsMoteur) -> Vec<EntreeN
     // reste accessible à tout le personnel par « Classes » ; l'adresse directe consulte sans écrire.
     if moteur.peut_gerer_referentiel() {
         v.push(entree("Référentiel", REFERENTIEL, NomIcone::Salle));
+    }
+    if droits.personnel && moteur.peut_gerer_referentiel() {
+        v.push(entree("Sites et salles", SITES_SALLES, NomIcone::Salle));
     }
     if droits.trancher_justificatif {
         v.push(entree("Vie scolaire", VIE_SCOLAIRE, NomIcone::Personne));
@@ -809,6 +814,25 @@ mod tests {
         }
         // Chemins disjoints : « Délégations » ne s'allume pas sur la revue.
         assert!(!ent_web_ui::lien_actif(DELEGATIONS, REVUE_ACCES_PERSONNEL));
+    }
+
+    #[test]
+    fn les_sites_et_salles_suivent_la_gestion_du_referentiel() {
+        let gestion = DroitsMoteur::new(vec![droit("referentiel.gerer", "etablissement")]);
+        let v = adresses(droits_du_role("admin"), &gestion);
+        assert!(v.contains(&SITES_SALLES.to_string()));
+        // Lecture seule ou sans réponse du moteur : aucune entrée ; famille et élève : jamais.
+        let lecture = DroitsMoteur::new(vec![droit("referentiel.lire", "etablissement")]);
+        assert!(!adresses(droits_du_role("admin"), &lecture).contains(&SITES_SALLES.to_string()));
+        assert!(!adresses(droits_du_role("admin"), &DroitsMoteur::default())
+            .contains(&SITES_SALLES.to_string()));
+        for role in ["parent", "eleve"] {
+            let v = adresses(droits_du_role(role), &gestion);
+            assert!(!v.contains(&SITES_SALLES.to_string()), "{role}");
+        }
+        // Chemins disjoints : « Référentiel » ne s'allume pas sur les sites et salles.
+        assert!(!ent_web_ui::lien_actif(REFERENTIEL, SITES_SALLES));
+        assert!(!ent_web_ui::lien_actif(SITES_SALLES, REFERENTIEL));
     }
 
     #[test]
