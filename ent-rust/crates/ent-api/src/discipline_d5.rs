@@ -698,3 +698,124 @@ async fn dossier_appel(
         .map(Json)
         .map_err(map_db)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Les vues serveur se relisent dans les types d'`ent-types` que l'écran web utilise : une dérive de champ casse ici.
+    #[test]
+    fn les_vues_serveur_se_relisent_dans_les_types_partages() {
+        use ent_types::discipline_d5 as t;
+        let id = Uuid::nil();
+        let jour = NaiveDate::from_ymd_opt(2026, 12, 7).unwrap();
+        let instant = DateTime::<Utc>::from_timestamp(1_790_000_000, 0).unwrap();
+        let membre = MembreVue {
+            id,
+            user_id: id,
+            nom: Some("Camille Martin".into()),
+            qualite: "cpe".into(),
+            titulaire: true,
+            suppleant_de: None,
+            debut: jour,
+            fin: None,
+        };
+        let lu: t::MembreDto = serde_json::from_value(serde_json::to_value(&membre).unwrap()).unwrap();
+        assert_eq!(lu.qualite, "cpe");
+        let seance = SeanceVue {
+            id,
+            numero: "CD-2026-001".into(),
+            instance: "conseil".into(),
+            formation: "college".into(),
+            debut: instant,
+            lieu: "Salle des professeurs".into(),
+            delocalisee: false,
+            delocalisation_motif: None,
+            president_user_id: id,
+            secretaire_user_id: None,
+            seconde_reunion: false,
+            report_de: None,
+            urgence_motif: None,
+            etat: "planifiee".into(),
+            etat_motif: None,
+            presents: None,
+            quorum_atteint: None,
+            ouverte_le: None,
+            tenue_le: None,
+            pv_texte: None,
+            pv_president_le: None,
+            pv_secretaire_le: None,
+            copie_recteur_due_le: None,
+            copie_recteur_le: None,
+        };
+        let lu: t::SeanceConseilDto = serde_json::from_value(serde_json::to_value(&seance).unwrap()).unwrap();
+        assert_eq!(lu.numero, "CD-2026-001");
+        let vote = VoteVue {
+            id,
+            procedure_id: id,
+            tour: 1,
+            categorie: "exclusion_classe".into(),
+            duree_jours: Some(3),
+            avec_sursis: false,
+            proposition: "Exclusion de 3 jours".into(),
+            pour: 5,
+            contre: 2,
+            blancs_nuls: 0,
+            preponderante: false,
+            adoptee: true,
+        };
+        let lu: t::VoteDto = serde_json::from_value(serde_json::to_value(&vote).unwrap()).unwrap();
+        assert_eq!((lu.pour, lu.adoptee), (5, true));
+        let detail = SeanceDetail {
+            seance: seance.clone(),
+            quorum: 5,
+            consultatif: false,
+            composition_complete: true,
+            procedures: vec![],
+            sieges: vec![],
+            sieges_vacants: vec![],
+            convocations: vec![],
+            convocations_a_temps_manquantes: vec![],
+            auditions: vec![],
+            votes: vec![vote.clone()],
+        };
+        let lu: t::SeanceDetailDto = serde_json::from_value(serde_json::to_value(&detail).unwrap()).unwrap();
+        assert_eq!((lu.quorum, lu.votes.len()), (5, 1));
+        let recours = RecoursVue {
+            id,
+            sanction_id: id,
+            eleve_id: id,
+            nature: "appel_recteur".into(),
+            auteur: "representant".into(),
+            forme_le: jour,
+            au_plus_tard: Some(jour),
+            dans_le_delai: true,
+            decision_due_le: None,
+            gel_id: None,
+            issue: None,
+            issue_le: None,
+            issue_motif: None,
+            sanction_nouvelle_id: None,
+        };
+        let lu: t::RecoursDto = serde_json::from_value(serde_json::to_value(&recours).unwrap()).unwrap();
+        assert!(lu.dans_le_delai);
+        let taches = TachesConseil {
+            seances_a_venir: vec![seance],
+            copies_recteur_dues: vec![],
+            recours_a_trancher: vec![recours],
+        };
+        let lu: t::TachesConseilDto = serde_json::from_value(serde_json::to_value(&taches).unwrap()).unwrap();
+        assert_eq!((lu.seances_a_venir.len(), lu.recours_a_trancher.len()), (1, 1));
+        let avis = AvisVue {
+            procedure_id: id,
+            seance_id: id,
+            seance_numero: "CD-2026-001".into(),
+            rendu_le: jour,
+            vote: Some(vote),
+            motif_sans_sanction: None,
+            decision_attendue: true,
+        };
+        let lu: t::AvisDto = serde_json::from_value(serde_json::to_value(&avis).unwrap()).unwrap();
+        assert!(lu.decision_attendue && lu.vote.is_some());
+    }
+}

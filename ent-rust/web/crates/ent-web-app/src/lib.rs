@@ -192,6 +192,16 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("discipline/retenues/:id") view=modules::discipline::PageSeanceRetenue/>
                     <Route path=path!("discipline/procedures") view=modules::discipline::PageProcedures/>
                     <Route path=path!("discipline/procedures/:id") view=modules::discipline::PageProcedure/>
+                    <Route path=path!("discipline/execution") view=modules::discipline::PageExecution/>
+                    <Route path=path!("discipline/execution/:id") view=modules::discipline::PageExecutionSanction/>
+                    <Route path=path!("discipline/accueil") view=modules::discipline::PageAccueil/>
+                    <Route path=path!("discipline/conseil") view=modules::discipline::PageConseil/>
+                    <Route path=path!("discipline/conseil/seances/:id") view=modules::discipline::PageSeanceConseil/>
+                    <Route path=path!("discipline/recours/:sanction") view=modules::discipline::PageRecours/>
+                    <Route path=path!("discipline/effacement") view=modules::discipline::PageEffacement/>
+                    <Route path=path!("discipline/effacement/mes-demandes") view=modules::discipline::PageMesDemandesEffacement/>
+                    <Route path=path!("discipline/dossier/:eleve") view=modules::discipline::PageDossierDroits/>
+                    <Route path=path!("discipline/contestations/:id") view=modules::discipline::PageContestations/>
                     <Route path=path!("discipline/remises") view=modules::discipline::PageRemises/>
                     <Route path=path!("discipline/famille") view=modules::discipline::PageProcedureFamille/>
                     <Route path=path!("discipline/saisines") view=modules::discipline::PageSaisines/>
@@ -211,6 +221,10 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("evaluations/eleves/:id/detail") view=modules::evaluations_famille::PageReleveExplique/>
                     <Route path=path!("evaluations/fin-de-periode") view=modules::evaluations_periode::PageFinDePeriode/>
                     <Route path=path!("evaluations/corrections") view=modules::evaluations_periode::PageCorrections/>
+                    <Route path=path!("evaluations/rattrapages/:id") view=modules::evaluations_rattrapages::PageRattrapages/>
+                    <Route path=path!("evaluations/dispenses") view=modules::evaluations_rattrapages::PageDispenses/>
+                    <Route path=path!("evaluations/alertes") view=modules::evaluations_alertes::PageAlertes/>
+                    <Route path=path!("evaluations/seances") view=modules::evaluations_seances::PageSeances/>
                     <Route path=path!("referentiel") view=modules::referentiel_admin::PageReferentiel/>
                     <Route path=path!("referentiel/annees") view=modules::referentiel_admin::PageAnnees/>
                     <Route path=path!("referentiel/structure") view=modules::referentiel_admin::PageStructure/>

@@ -12,8 +12,8 @@
 use ent_types::discipline_d3::{PieceFamilleDto, ProcedureFamilleDto};
 use ent_web_api::Enfant;
 use ent_web_ui::{
-    AccesRefuse, Alerte, Badge, Bouton, Dialogue, EnTetePage, EtatVide, Niveau, Selection,
-    Squelette, TonEtat, Variante, ZoneTexte,
+    AccesRefuse, Alerte, Badge, Bouton, Dialogue, EnTetePage, EtatVide, LienBouton, Niveau,
+    Selection, Squelette, TonEtat, Variante, ZoneTexte,
 };
 use leptos::prelude::*;
 use leptos_meta::Title;
@@ -38,6 +38,9 @@ pub fn PageProcedureFamille() -> impl IntoView {
             titre="Procédure disciplinaire".to_string()
             sous_titre="Où en est la procédure, ce qui vous est adressé et ce que vous pouvez faire.".to_string()
         />
+        <p>
+            <LienBouton href="/web/discipline/effacement/mes-demandes" variante=Variante::Secondaire>"Mes demandes d'effacement"</LienBouton>
+        </p>
         {move || match ctx.moi.get() {
             None => view! { <Squelette lignes=4 libelle="Chargement…"/> }.into_any(),
             Some(Err(e)) => view! { <ErreurChargement erreur=e on_reessayer=Callback::new(move |_| ctx.moi.refetch())/> }.into_any(),

@@ -1,0 +1,443 @@
+//! Discipline, lot D4 : accueil des exclus de la classe, liste du jour, suspension conservatoire de l'accès et remise
+//! contrôlée d'un élève (socle 13) : `/web/discipline/accueil`.
+//!
+//! Règles d'écran : la liste du jour ne montre que des noms et des classes (**jamais un motif ni une date de fin**,
+//! R-DS41) ; le nombre de places, les droits (`discipline.eleves.remettre`…), les délais et les refus sont ceux du
+//! serveur, que l'écran montre tels quels. Une suspension conservatoire n'a aucun effet sur le dossier de l'élève.
+
+use chrono::Duration;
+use ent_types::discipline_d4::{ListeAccueilDto, ListeDuJourDto, SeanceAccueilDto, SuspensionDto};
+use ent_web_ui::{
+    Alerte, Badge, Bouton, Case, ChampTexte, Dialogue, EnTetePage, EtatVide, Niveau, Selection,
+    Squelette, TonEtat, Variante,
+};
+use leptos::prelude::*;
+use leptos_meta::Title;
+use uuid::Uuid;
+
+use super::modele_d3::options;
+use super::modele_d4::{
+    corps_affectation, corps_geste_suspension, corps_pointage, corps_remise_eleve,
+    corps_seance_accueil, corps_suspension, libelle_motif_suspension, places_restantes,
+    MOTIFS_REMISE, MOTIFS_SUSPENSION, QUALITES_SUSPENDU,
+};
+use crate::composants_metier::nom_eleve::NomEleve;
+use crate::composants_metier::recherche_eleve::RechercheEleve;
+use crate::noyau::ecriture::{Ecriture, RetourEcriture};
+use crate::noyau::erreurs::ErreurChargement;
+use crate::noyau::session;
+use crate::noyau::temps::{aujourdhui, date_heure_paris, date_longue};
+
+#[component]
+pub fn PageAccueil() -> impl IntoView {
+    view! {
+        <Title text="Accueil des élèves exclus"/>
+        <EnTetePage
+            surtitre="Discipline".to_string()
+            titre="Accueil et accès".to_string()
+            sous_titre="Qui n'entre pas aujourd'hui, accueil des exclus de la classe, suspension de l'accès, remise d'un élève.".to_string()
+        />
+        <ListeDuJour/>
+        <Seances/>
+        <Suspension/>
+        <Remise/>
+    }
+}
+
+// ═══════════════════════════ Liste du jour ═══════════════════════════
+
+#[component]
+fn ListeDuJour() -> impl IntoView {
+    let liste = LocalResource::new(|| async { session::client().discipline_liste_du_jour().await });
+    view! {
+        <section class="ra-section" aria-labelledby="acc-jour">
+            <h2 id="acc-jour" class="vs-section-titre">"Qui n'entre pas aujourd'hui"</h2>
+            {move || match liste.get() {
+                None => view! { <Squelette lignes=3 libelle="Chargement de la liste du jour…"/> }.into_any(),
+                Some(Err(e)) => view! { <ErreurChargement erreur=e on_reessayer=Callback::new(move |_| liste.refetch())/> }.into_any(),
+                Some(Ok(l)) => view! { <ContenuListeDuJour l=l/> }.into_any(),
+            }}
+        </section>
+    }
+}
+
+#[component]
+fn ContenuListeDuJour(l: ListeDuJourDto) -> impl IntoView {
+    let vide = l.eleves.is_empty() && l.parents.is_empty();
+    view! {
+        <p class="texte-attenue">{date_longue(l.jour)}" : noms et classes seulement, sans motif."</p>
+        {vide.then(|| view! { <p class="texte-attenue">"Personne n'est interdit d'accès aujourd'hui."</p> })}
+        {(!l.eleves.is_empty()).then(|| view! {
+            <h3>"Élèves"</h3>
+            <ul class="dis-personnes">
+                {l.eleves.iter().map(|p| view! {
+                    <li class="dis-personne">
+                        <strong>{format!("{} {}", p.prenom.clone().unwrap_or_default(), p.nom)}</strong>
+                        {p.classe.clone().map(|c| format!(" · {c}"))}
+                    </li>
+                }).collect_view()}
+            </ul>
+        })}
+        {(!l.parents.is_empty()).then(|| view! {
+            <h3>"Parents"</h3>
+            <ul class="dis-personnes">
+                {l.parents.iter().map(|p| view! {
+                    <li class="dis-personne">{format!("{} {}", p.prenom.clone().unwrap_or_default(), p.nom)}</li>
+                }).collect_view()}
+            </ul>
+        })}
+    }
+}
+
+// ═══════════════════════════ Séances d'accueil ═══════════════════════════
+
+#[component]
+fn Seances() -> impl IntoView {
+    let version = RwSignal::new(0u32);
+    let ecriture = Ecriture::nouveau(Callback::new(move |_| version.update(|v| *v += 1)));
+    let liste = LocalResource::new(move || {
+        let _ = version.get();
+        async move {
+            let j = aujourdhui();
+            session::client()
+                .discipline_seances_accueil(j, j + Duration::days(30))
+                .await
+        }
+    });
+    let choisie = RwSignal::new(None::<Uuid>);
+    let jour = RwSignal::new(String::new());
+    let debut = RwSignal::new(String::new());
+    let fin = RwSignal::new(String::new());
+    let lieu = RwSignal::new(String::new());
+    let capacite = RwSignal::new(String::new());
+    let creer = move |_| match corps_seance_accueil(
+        &jour.get_untracked(),
+        &debut.get_untracked(),
+        &fin.get_untracked(),
+        &lieu.get_untracked(),
+        &capacite.get_untracked(),
+    ) {
+        Ok(corps) => ecriture.lancer(async move {
+            session::client()
+                .discipline_creer_seance_accueil(&corps)
+                .await
+                .map(|_| "Séance d'accueil créée.".to_string())
+        }),
+        Err(m) => ecriture.erreur.set(Some(m)),
+    };
+    view! {
+        <section class="ra-section" aria-labelledby="acc-seances">
+            <h2 id="acc-seances" class="vs-section-titre">"Accueil des exclus de la classe"</h2>
+            <p class="texte-attenue">"Séances des 30 prochains jours. Pour y affecter un élève, ouvrez sa sanction depuis l'exécution des sanctions."</p>
+            <RetourEcriture ecriture=ecriture/>
+            {move || match liste.get() {
+                None => view! { <Squelette lignes=3 libelle="Chargement des séances d'accueil…"/> }.into_any(),
+                Some(Err(e)) => view! { <ErreurChargement erreur=e on_reessayer=Callback::new(move |_| liste.refetch())/> }.into_any(),
+                Some(Ok(l)) if l.is_empty() => view! { <EtatVide titre="Aucune séance".to_string()>"Aucune séance d'accueil prévue."</EtatVide> }.into_any(),
+                Some(Ok(l)) => view! {
+                    <ul class="dis-personnes">
+                        {l.into_iter().map(|s| view! { <LigneSeance s=s choisie=choisie/> }).collect_view()}
+                    </ul>
+                }.into_any(),
+            }}
+            {move || choisie.get().map(|id| view! { <Detail id=id choisie=choisie/> })}
+            <h3>"Créer une séance d'accueil"</h3>
+            <ChampTexte id="acc-jour-s" libelle="Jour" valeur=jour genre="date" requis=true/>
+            <ChampTexte id="acc-debut" libelle="Début" valeur=debut genre="time" requis=true/>
+            <ChampTexte id="acc-fin" libelle="Fin" valeur=fin genre="time" requis=true/>
+            <ChampTexte id="acc-lieu" libelle="Lieu (facultatif)" valeur=lieu/>
+            <ChampTexte id="acc-cap" libelle="Places" valeur=capacite genre="number" requis=true/>
+            <div class="dis-actions">
+                <Bouton variante=Variante::Primaire on_click=Callback::new(creer)>"Créer la séance"</Bouton>
+            </div>
+        </section>
+    }
+}
+
+#[component]
+fn LigneSeance(s: SeanceAccueilDto, choisie: RwSignal<Option<Uuid>>) -> impl IntoView {
+    let id = s.id;
+    view! {
+        <li class="dis-personne">
+            <p>
+                <strong>{date_longue(s.jour)}</strong>" · "{date_heure_paris(s.debut)}" – "{date_heure_paris(s.fin)}
+                " "<Badge libelle=format!("{} place(s) libre(s)", places_restantes(s.capacite, s.accueillis)) ton=TonEtat::Info/>
+            </p>
+            {s.lieu.clone().map(|l| view! { <p class="texte-attenue">{l}</p> })}
+            <div class="dis-actions">
+                <Bouton variante=Variante::Secondaire on_click=Callback::new(move |_| choisie.set(Some(id)))>"Ouvrir la liste"</Bouton>
+            </div>
+        </li>
+    }
+}
+
+#[component]
+fn Detail(id: Uuid, choisie: RwSignal<Option<Uuid>>) -> impl IntoView {
+    let version = RwSignal::new(0u32);
+    let ecriture = Ecriture::nouveau(Callback::new(move |_| version.update(|v| *v += 1)));
+    let liste = LocalResource::new(move || {
+        let _ = version.get();
+        async move { session::client().discipline_liste_accueil(id).await }
+    });
+    view! {
+        <div class="dis-personne">
+            <h3>"Liste de la séance"</h3>
+            <RetourEcriture ecriture=ecriture/>
+            {move || match liste.get() {
+                None => view! { <Squelette lignes=3 libelle="Chargement de la liste…"/> }.into_any(),
+                Some(Err(e)) => view! { <ErreurChargement erreur=e on_reessayer=Callback::new(move |_| liste.refetch())/> }.into_any(),
+                Some(Ok(l)) => view! { <ContenuListeAccueil l=l ecriture=ecriture/> }.into_any(),
+            }}
+            <div class="dis-actions">
+                <Bouton variante=Variante::Secondaire on_click=Callback::new(move |_| choisie.set(None))>"Fermer"</Bouton>
+            </div>
+        </div>
+    }
+}
+
+#[component]
+fn ContenuListeAccueil(l: ListeAccueilDto, ecriture: Ecriture) -> impl IntoView {
+    let vide = l.eleves.is_empty();
+    view! {
+        {vide.then(|| view! { <p class="texte-attenue">"Aucun élève affecté."</p> })}
+        <ul class="dis-personnes">
+            {l.eleves.into_iter().map(|e| {
+                let id = e.id;
+                let pointer = move |code: &'static str| {
+                    match corps_pointage(code) {
+                        Ok(corps) => ecriture.lancer(async move {
+                            session::client()
+                                .discipline_pointer_accueil(id, &corps)
+                                .await
+                                .map(|_| "Présence pointée.".to_string())
+                        }),
+                        Err(m) => ecriture.erreur.set(Some(m)),
+                    };
+                };
+                let presence = match e.presence.as_deref() {
+                    Some("present") => "Présent",
+                    Some("absent") => "Absent",
+                    _ => "Pas encore pointé",
+                };
+                view! {
+                    <li class="dis-personne">
+                        <p>
+                            <strong>{e.eleve_nom.clone()}</strong>
+                            {e.classe.clone().map(|c| format!(" · {c}"))}
+                            {e.travail_prevu.then_some(" · travail prévu")}
+                        </p>
+                        <p class="texte-attenue">{presence}</p>
+                        <div class="dis-actions">
+                            <Bouton variante=Variante::Primaire on_click=Callback::new(move |_| pointer("present"))>"Présent"</Bouton>
+                            <Bouton variante=Variante::Secondaire on_click=Callback::new(move |_| pointer("absent"))>"Absent"</Bouton>
+                        </div>
+                    </li>
+                }
+            }).collect_view()}
+        </ul>
+    }
+}
+
+/// Depuis une sanction d'exclusion de la classe : l'affecter à une séance d'accueil prévue dans les 30 jours.
+#[component]
+pub fn AffecterAccueil(sanction: Uuid, ecriture: Ecriture) -> impl IntoView {
+    let ouvert = RwSignal::new(false);
+    let seance = RwSignal::new(String::new());
+    let travail = RwSignal::new(false);
+    let liste = LocalResource::new(|| async {
+        let j = aujourdhui();
+        session::client()
+            .discipline_seances_accueil(j, j + Duration::days(30))
+            .await
+    });
+    let valider = move |_| match (
+        Uuid::parse_str(seance.get_untracked().trim()),
+        corps_affectation(&sanction.to_string(), travail.get_untracked()),
+    ) {
+        (Ok(s), Ok(corps)) => {
+            ouvert.set(false);
+            ecriture.lancer(async move {
+                session::client()
+                    .discipline_affecter_accueil(s, &corps)
+                    .await
+                    .map(|_| "Élève affecté à la séance d'accueil.".to_string())
+            });
+        }
+        _ => ecriture
+            .erreur
+            .set(Some("Choisissez une séance.".to_string())),
+    };
+    view! {
+        <div class="dis-actions">
+            <Bouton variante=Variante::Secondaire on_click=Callback::new(move |_| ouvert.set(true))>"Affecter à une séance d'accueil"</Bouton>
+        </div>
+        <Dialogue ouvert=ouvert titre="Affecter à une séance d'accueil".to_string() id="acc-dialogue-affecter".to_string()>
+            {move || match liste.get() {
+                None => view! { <Squelette lignes=1 libelle="Chargement des séances…"/> }.into_any(),
+                Some(Err(e)) => view! { <ErreurChargement erreur=e on_reessayer=Callback::new(move |_| liste.refetch())/> }.into_any(),
+                Some(Ok(l)) => {
+                    let options: Vec<(String, String)> = std::iter::once((String::new(), "Choisir…".to_string()))
+                        .chain(l.into_iter().map(|s| (
+                            s.id.to_string(),
+                            format!("{} · {} place(s) libre(s)", date_longue(s.jour), places_restantes(s.capacite, s.accueillis)),
+                        )))
+                        .collect();
+                    view! { <Selection id="acc-aff-seance" libelle="Séance" valeur=seance options=options requis=true/> }.into_any()
+                }
+            }}
+            <Case id="acc-aff-travail" libelle="Du travail est prévu" coche=travail/>
+            <div class="ui-dialogue__actions">
+                <Bouton variante=Variante::Secondaire on_click=Callback::new(move |_| ouvert.set(false))>"Retour"</Bouton>
+                <Bouton variante=Variante::Primaire on_click=Callback::new(valider)>"Affecter"</Bouton>
+            </div>
+        </Dialogue>
+    }
+}
+
+// ═══════════════════════════ Suspension conservatoire ═══════════════════════════
+
+#[component]
+fn Suspension() -> impl IntoView {
+    let version = RwSignal::new(0u32);
+    let ecriture = Ecriture::nouveau(Callback::new(move |_| version.update(|v| *v += 1)));
+    let eleve = RwSignal::new(None::<(Uuid, String)>);
+    let choisir = Callback::new(move |(id, nom): (Uuid, String)| eleve.set(Some((id, nom))));
+    let qualite = RwSignal::new("eleve".to_string());
+    let motif = RwSignal::new(String::new());
+    let debut = RwSignal::new(String::new());
+    let fin = RwSignal::new(String::new());
+    let saisine = RwSignal::new(String::new());
+    let derniere = RwSignal::new(None::<SuspensionDto>);
+    let suspendre = move |_| {
+        let Some((id, _)) = eleve.get_untracked() else {
+            ecriture.erreur.set(Some("Choisissez l'élève.".to_string()));
+            return;
+        };
+        match corps_suspension(
+            &qualite.get_untracked(),
+            id,
+            &debut.get_untracked(),
+            &fin.get_untracked(),
+            &motif.get_untracked(),
+            &saisine.get_untracked(),
+        ) {
+            Ok(corps) => ecriture.lancer(async move {
+                let v = session::client().discipline_suspendre_acces(&corps).await?;
+                derniere.set(Some(v));
+                Ok("Accès suspendu.".to_string())
+            }),
+            Err(m) => ecriture.erreur.set(Some(m)),
+        }
+    };
+    let mut motifs = vec![(String::new(), "Choisir…".to_string())];
+    motifs.extend(options(MOTIFS_SUSPENSION));
+    view! {
+        <section class="ra-section" aria-labelledby="acc-susp">
+            <h2 id="acc-susp" class="vs-section-titre">"Suspension conservatoire de l'accès"</h2>
+            <p class="texte-attenue">"Motif codé, sans texte libre : aucun effet sur le dossier de l'élève. Le DASEN doit être saisi."</p>
+            <RetourEcriture ecriture=ecriture/>
+            <RechercheEleve id="acc-susp-q" libelle="Rechercher l'élève (nom, prénom ou classe)" action="Suspendre l'accès de" on_choisir=choisir/>
+            {move || eleve.get().map(|(_, nom)| view! { <p>"Élève choisi : "<strong>{nom}</strong></p> })}
+            <Selection id="acc-susp-qualite" libelle="Qui est suspendu" valeur=qualite options=options(QUALITES_SUSPENDU)/>
+            <Selection id="acc-susp-motif" libelle="Motif" valeur=motif options=motifs requis=true/>
+            <ChampTexte id="acc-susp-debut" libelle="Du" valeur=debut genre="date" requis=true/>
+            <ChampTexte id="acc-susp-fin" libelle="Au" valeur=fin genre="date" requis=true/>
+            <ChampTexte id="acc-susp-saisine" libelle="DASEN saisi le (facultatif)" valeur=saisine genre="date"/>
+            <div class="dis-actions">
+                <Bouton variante=Variante::Danger on_click=Callback::new(suspendre)>"Suspendre l'accès"</Bouton>
+            </div>
+            {move || derniere.get().map(|s| view! { <SuiteSuspension s=s derniere=derniere ecriture=ecriture/> })}
+        </section>
+    }
+}
+
+#[component]
+fn SuiteSuspension(
+    s: SuspensionDto,
+    derniere: RwSignal<Option<SuspensionDto>>,
+    ecriture: Ecriture,
+) -> impl IntoView {
+    let id = s.id;
+    let levee = s.levee_le.is_some();
+    let saisine = RwSignal::new(String::new());
+    let geste = move |lever: bool| {
+        match corps_geste_suspension(&saisine.get_untracked(), lever) {
+            Ok(corps) => ecriture.lancer(async move {
+                let v = session::client()
+                    .discipline_geste_suspension(id, &corps)
+                    .await?;
+                derniere.set(Some(v));
+                Ok(if lever {
+                    "Suspension levée."
+                } else {
+                    "Saisine du DASEN enregistrée."
+                }
+                .to_string())
+            }),
+            Err(m) => ecriture.erreur.set(Some(m)),
+        };
+    };
+    view! {
+        <Alerte niveau=Niveau::Info titre="Suspension enregistrée".to_string()>
+            <p>
+                <NomEleve eleve=s.eleve_id/>" · "{libelle_motif_suspension(&s.motif_code)}
+                {format!(" · du {} au {}", date_longue(s.debut), date_longue(s.fin))}
+            </p>
+            <p class="texte-attenue">
+                {match s.saisine_dasen_le {
+                    Some(d) => format!("DASEN saisi le {}", date_longue(d)),
+                    None => "DASEN pas encore saisi".to_string(),
+                }}
+                {levee.then_some(" · suspension levée")}
+            </p>
+            {(!levee).then(|| view! {
+                <ChampTexte id="acc-susp-geste-saisine" libelle="DASEN saisi le" valeur=saisine genre="date"/>
+                <div class="dis-actions">
+                    <Bouton variante=Variante::Secondaire on_click=Callback::new(move |_| geste(false))>"Enregistrer la saisine"</Bouton>
+                    <Bouton variante=Variante::Secondaire on_click=Callback::new(move |_| geste(true))>"Lever la suspension"</Bouton>
+                </div>
+            })}
+        </Alerte>
+    }
+}
+
+// ═══════════════════════════ Remise contrôlée d'un élève ═══════════════════════════
+
+#[component]
+fn Remise() -> impl IntoView {
+    let version = RwSignal::new(0u32);
+    let ecriture = Ecriture::nouveau(Callback::new(move |_| version.update(|v| *v += 1)));
+    let eleve = RwSignal::new(None::<(Uuid, String)>);
+    let choisir = Callback::new(move |(id, nom): (Uuid, String)| eleve.set(Some((id, nom))));
+    let motif = RwSignal::new(String::new());
+    let remettre = move |_| {
+        let Some((id, _)) = eleve.get_untracked() else {
+            ecriture.erreur.set(Some("Choisissez l'élève.".to_string()));
+            return;
+        };
+        match corps_remise_eleve(id, &motif.get_untracked(), "") {
+            Ok(corps) => ecriture.lancer(async move {
+                session::client()
+                    .discipline_remettre_eleve(&corps)
+                    .await
+                    .map(|r| format!("Remise enregistrée le {}.", date_heure_paris(r.remis_le)))
+            }),
+            Err(m) => ecriture.erreur.set(Some(m)),
+        }
+    };
+    let mut motifs = vec![(String::new(), "Choisir…".to_string())];
+    motifs.extend(options(MOTIFS_REMISE));
+    view! {
+        <section class="ra-section" aria-labelledby="acc-remise">
+            <h2 id="acc-remise" class="vs-section-titre">"Remise contrôlée d'un élève"</h2>
+            <p class="texte-attenue">"Pour un élève exclu, sous mesure conservatoire ou suspendu : le serveur contrôle à qui il peut être remis et refuse sinon."</p>
+            <RetourEcriture ecriture=ecriture/>
+            <RechercheEleve id="acc-remise-q" libelle="Rechercher l'élève (nom, prénom ou classe)" action="Remettre" on_choisir=choisir/>
+            {move || eleve.get().map(|(_, nom)| view! { <p>"Élève choisi : "<strong>{nom}</strong></p> })}
+            <Selection id="acc-remise-motif" libelle="Motif de la remise" valeur=motif options=motifs requis=true/>
+            <div class="dis-actions">
+                <Bouton variante=Variante::Primaire on_click=Callback::new(remettre)>"Enregistrer la remise"</Bouton>
+            </div>
+        </section>
+    }
+}

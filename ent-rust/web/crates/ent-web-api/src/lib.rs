@@ -40,6 +40,9 @@ mod demandes;
 mod discipline_d1;
 mod discipline_d2;
 mod discipline_d3;
+mod discipline_d4;
+mod discipline_d5;
+mod discipline_d7;
 mod discipline_vs;
 mod dossier;
 mod droits_moteur;
@@ -48,7 +51,10 @@ mod edt_s2;
 mod eleves;
 mod evaluations;
 mod evaluations_v10;
+mod evaluations_v11;
 mod evaluations_v3;
+mod evaluations_v4;
+mod evaluations_v4b;
 mod evaluations_v7;
 mod evaluations_v8;
 mod finances;
@@ -102,6 +108,7 @@ pub use ent_types::sante::{
     PersonneUrgenceDto, PlanifierReunionBody, ProtocoleSanteDto, PublierContrainteBody,
     ReunionEquipeDto, ReviserDispositifBody, SignaturePaiDto, SignerPaiBody,
 };
+pub use evaluations_v4::MatiereCatalogue;
 pub use roles::{
     ActionCatalogue, CatalogueRoles, ConfirmationRecuperation, DroitApi, PersonnelApi,
     PorteeCatalogue, RoleApi, SaisieRole,
