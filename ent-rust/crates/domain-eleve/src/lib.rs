@@ -41,6 +41,7 @@ mod pdf_commun;
 mod periode;
 mod repas;
 mod repas_r0;
+mod repas_badge;
 mod repas_droit;
 mod repas_menus;
 mod repas_plats;
@@ -318,6 +319,9 @@ pub use repas::{
     EleveDispenseRepas, EleveGrilleRepas, EnregistrerPassageBadge, ExporterVolumesRepas,
     JoursMasque, PassageRepas, PassageSource, PoserDispenseRepas, PoserGrilleRepas, RepasActivite,
     RepasActiviteKind, VolumeRepasJour,
+};
+pub use repas_badge::{
+    code_badge_depuis_octets, fin_affichee_badge, normaliser_code_badge, CauseFinBadge, LONGUEUR_CODE_BADGE,
 };
 pub use repas_menus::{
     a_un_choix_vegetarien, controler_publication, semaine_a_un_choix_vegetarien, ControlePublication,

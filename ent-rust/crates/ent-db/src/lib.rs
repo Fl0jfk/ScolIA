@@ -184,6 +184,8 @@ mod tests_competences_c3;
 #[cfg(all(test, feature = "labo"))]
 mod tests_restauration_r1;
 #[cfg(all(test, feature = "labo"))]
+mod tests_restauration_r2;
+#[cfg(all(test, feature = "labo"))]
 mod tests_restauration_r5;
 #[cfg(all(test, feature = "labo"))]
 mod tests_restauration_r5_menus;
@@ -364,6 +366,7 @@ mod tests_champs_chiffres;
 mod repas_repo;
 mod restauration_r0;
 mod restauration_r1;
+mod restauration_r2;
 mod restauration_r5;
 mod restauration_r5_menus;
 mod tenant_tx;
@@ -713,6 +716,7 @@ pub use referentiel_repo::{
 };
 pub use controle_demarrage::DroitAnnulation;
 pub use restauration_r0::{ConsigneAlimentaire, ConsignesPassage};
+pub use restauration_r2::{AppareilVue, BadgeEmis, BadgeVue};
 pub use restauration_r5::{PlatSaisi, PlatVue};
 pub use restauration_r5_menus::{LigneMenuSaisie, LigneMenuVue, MenuVue, PublicationMenu, VersionMenuVue};
 pub use restauration_r1::{FormuleRepas, FormuleSaisie, LigneDroit, NonRepasSaisi, PointService};

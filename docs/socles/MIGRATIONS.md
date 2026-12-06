@@ -787,6 +787,9 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 ### Socle 40, lot R1 (2026-12-05)
 **2803** `resto_r1_services_formules` (horaires et jours d'ouverture sur les services de repas, points de service `ent_repas_point_service`, formules `ent_repas_formule` : forfait / réservation / ticket, RLS), **2804** `resto_r1_non_repas` (non-repas `ent_repas_non_repas` à cause codée, idempotents, annulables et jamais supprimés par déclencheur ; vue `ent_repas_non_repas_v` qui unit ces faits et les dispenses de R0, RLS). Socle 40, lot R1 ; 2805 à 2818 restent réservées (lots R2 à R12), 2819 au retrait des colonnes héritées. Fin de tableau (règle 38), numéros sous 6434 : `MIGRATION_TAG` inchangé. Les fonctions portent leur `search_path`.
 
+### Socle 40, lot R2 (self), première tranche (2026-12-05)
+**2805** `resto_r2_badges_appareils` (`ent_repas_badge` : code aléatoire propre à la restauration stocké sous forme d'empreinte `h1:` avec ses 4 derniers caractères, un seul badge actif par élève, clôture avec cause codée, jamais supprimé ni réécrit par déclencheur ; `ent_repas_appareil` : tablettes et lecteurs du self, RLS). Fin de tableau (règle 38), `MIGRATION_TAG` inchangé.
+
 ### Socle 40, lot R5, première et deuxième tranches (2026-12-05)
 **2808** `resto_r5_plats_allergenes` (référentiels globaux `ent_repas_allergene` : 14 allergènes réglementaires, `ent_repas_label` ; `ent_repas_plat`, `ent_repas_plat_allergene` : 14 lignes par plat, « non renseigné » par défaut, `ent_repas_plat_label`, RLS), **2809** `resto_r5_menus` (`ent_repas_menu`, `ent_repas_menu_version` brouillon / publié / remplacé, un brouillon et une version publiée au plus par menu, `ent_repas_menu_option`, `ent_repas_menu_ligne`, version publiée figée par déclencheur, RLS). 2810 à 2818 restent réservées, 2819 au retrait des colonnes héritées. Fin de tableau (règle 38), `MIGRATION_TAG` inchangé.
 
