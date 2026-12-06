@@ -1249,6 +1249,51 @@ async fn sepa_rejets_reglements_relances_export() {
         Err(EntDbError::ConflitDossier(_))
     ));
 
+    // CG0 (KD-01) : le fichier est conservé et re-téléchargeable à l'identique.
+    let relu = ent
+        .export_comptable_contenu_for_actor(etab, u, r, exp.id)
+        .await
+        .unwrap();
+    assert_eq!(relu.empreinte, exp.empreinte);
+    assert_eq!(relu.contenu.as_deref(), Some(contenu.as_str()));
+    // CG0 (KD-05) : tiers lisibles, plus de « F » + UUID.
+    assert!(contenu.contains("|C000001|"), "tiers lisible");
+    // CG0 (R-CG14) : annulation tracée (motif obligatoire), puis ré-export avec numérotation continue.
+    assert!(matches!(
+        ent.annuler_export_comptable_for_actor(etab, u, r, exp.id, "x").await,
+        Err(EntDbError::SaisieInvalide(_))
+    ));
+    let annule = ent
+        .annuler_export_comptable_for_actor(etab, u, r, exp.id, "fichier perdu chez le cabinet")
+        .await
+        .unwrap();
+    assert!(annule.annule_le.is_some());
+    assert!(matches!(
+        ent.annuler_export_comptable_for_actor(etab, u, r, exp.id, "fichier perdu chez le cabinet")
+            .await,
+        Err(EntDbError::ConflitDossier(_))
+    ));
+    let second = ent
+        .exporter_comptabilite_for_actor(
+            etab,
+            u,
+            r,
+            &ExportComptableBody {
+                debut: hier - Duration::days(5),
+                fin: hier,
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(second.nb_ecritures, exp.nb_ecritures, "mêmes pièces ré-exportées");
+    let premier_num = |c: &str| -> u32 {
+        c.lines().nth(1).unwrap().split('|').nth(2).unwrap().parse().unwrap()
+    };
+    assert!(
+        premier_num(second.contenu.as_deref().unwrap()) > premier_num(&contenu),
+        "la numérotation continue d'un export à l'autre"
+    );
+
     // Espace famille : le payeur A voit ses pièces émises, IBAN masqué, paiement en ligne désactivé.
     let fam = ent
         .espace_finances_famille(etab, c.parent_lea.user_id)
