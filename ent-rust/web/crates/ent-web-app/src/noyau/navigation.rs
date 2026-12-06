@@ -46,6 +46,10 @@ pub const DONNER_PUNITION: &str = "/web/discipline/punitions/donner";
 pub const MES_PUNITIONS: &str = "/web/discipline/punitions";
 pub const PUNITIONS_A_SUIVRE: &str = "/web/discipline/punitions/a-suivre";
 pub const PLANNING_RETENUES: &str = "/web/discipline/retenues";
+/// Discipline (D3) : procédures.
+pub const PROCEDURES_DISCIPLINE: &str = "/web/discipline/procedures";
+pub const REMISES_DISCIPLINE: &str = "/web/discipline/remises";
+pub const PROCEDURE_FAMILLE: &str = "/web/discipline/famille";
 /// Infirmerie (S2-11) : tableau du jour ; fiche d'un élève : `/web/infirmerie/eleves/{id}`.
 pub const INFIRMERIE: &str = "/web/infirmerie";
 /// Accompagnement (S2-11) : PAP, PPS, aménagements ; élève : `/web/accompagnement/eleves/{id}`.
@@ -92,6 +96,9 @@ pub const EVALUATIONS: &str = "/web/evaluations";
 /// Pilotage des évaluations (socle 21, V10) : direction ; évaluations communes : personnel qui lit ou saisit des notes.
 pub const PILOTAGE_EVALUATIONS: &str = "/web/evaluations/pilotage";
 pub const EVALUATIONS_COMMUNES: &str = "/web/evaluations/communes";
+/// Fin de période (socle 21, V8) : direction (`periodes.verrouiller`).
+pub const FIN_DE_PERIODE: &str = "/web/evaluations/fin-de-periode";
+pub const CORRECTIONS_NOTES: &str = "/web/evaluations/corrections";
 pub const MESSAGES: &str = "/web/messages";
 pub const SECURITE: &str = "/web/securite";
 pub const POLITIQUE_SECURITE: &str = "/web/direction/securite";
@@ -315,6 +322,18 @@ pub fn entrees_avec_moteur(droits: Droits, moteur: &DroitsMoteur) -> Vec<EntreeN
             NomIcone::Personne,
         ));
     }
+    if droits.personnel
+        && (moteur.a("discipline.procedures.lire") || moteur.a("discipline.procedures.engager"))
+    {
+        v.push(entree("Procédures", PROCEDURES_DISCIPLINE, NomIcone::Ecole));
+    }
+    if droits.personnel && moteur.a("discipline.pieces.remettre") {
+        v.push(entree(
+            "Remises à suivre",
+            REMISES_DISCIPLINE,
+            NomIcone::Annonce,
+        ));
+    }
     if droits.personnel && moteur.a("discipline.retenues.gerer") {
         v.push(entree("Retenues", PLANNING_RETENUES, NomIcone::Agenda));
     }
@@ -331,6 +350,12 @@ pub fn entrees_avec_moteur(droits: Droits, moteur: &DroitsMoteur) -> Vec<EntreeN
             "Pilotage des notes",
             PILOTAGE_EVALUATIONS,
             NomIcone::Ecole,
+        ));
+        v.push(entree("Fin de période", FIN_DE_PERIODE, NomIcone::Agenda));
+        v.push(entree(
+            "Corrections après l'arrêt",
+            CORRECTIONS_NOTES,
+            NomIcone::Annonce,
         ));
     }
     if droits.personnel && (moteur.a("notes.saisir") || moteur.a("notes.lire")) {
@@ -351,6 +376,7 @@ pub fn entrees_avec_moteur(droits: Droits, moteur: &DroitsMoteur) -> Vec<EntreeN
     }
     if droits.portail_famille || droits.mes_absences {
         v.push(entree("Absences", ABSENCES, NomIcone::Personne));
+        v.push(entree("Discipline", PROCEDURE_FAMILLE, NomIcone::Ecole));
     }
     if moteur.peut_gerer_edt() {
         v.push(entree("Remplacements", REMPLACEMENTS, NomIcone::Personne));
@@ -626,6 +652,7 @@ mod tests {
                 MON_CAHIER,
                 EVALUATIONS,
                 ABSENCES,
+                PROCEDURE_FAMILLE,
                 RENDEZ_VOUS,
                 FORMULAIRES,
                 SANTE_ENFANT,
@@ -684,6 +711,7 @@ mod tests {
                 MON_CAHIER,
                 EVALUATIONS,
                 ABSENCES,
+                PROCEDURE_FAMILLE,
                 FORMULAIRES,
                 VOYAGES,
                 MESSAGES
@@ -983,6 +1011,7 @@ mod tests {
                 MON_CAHIER,
                 EVALUATIONS,
                 ABSENCES,
+                PROCEDURE_FAMILLE,
                 RENDEZ_VOUS,
                 FORMULAIRES,
                 SANTE_ENFANT,
