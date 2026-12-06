@@ -15,13 +15,16 @@
 pub mod famille;
 pub mod fiche;
 pub mod modele;
+pub mod modele_d10;
 pub mod modele_d2;
 pub mod modele_d3;
+pub mod pilotage;
 pub mod procedure_actions;
 pub mod procedures;
 pub mod punitions;
 pub mod remises;
 pub mod retenues;
+pub mod vigilance;
 
 use ent_web_api::discipline_types::{
     CategorieFaitDto, IncidentDeclareDto, LigneFileDto, RapportAttenduDto, RetourDeclarantDto,
@@ -49,10 +52,12 @@ use modele::{
 
 pub use famille::PageProcedureFamille;
 pub use fiche::PageIncident;
+pub use pilotage::{PagePilotage, PageSyntheseConseil};
 pub use procedures::{PageProcedure, PageProcedures};
 pub use punitions::{PageASuivre, PageDonnerPunition, PageMesPunitions};
 pub use remises::{PageRemises, PageSaisines};
 pub use retenues::{PagePlanningRetenues, PageSeanceRetenue};
+pub use vigilance::PageVigilance;
 
 fn ton(code: &str) -> TonEtat {
     match ton_gravite(code) {
