@@ -69,6 +69,7 @@ mod tarif_conso;
 mod notanet_export;
 mod parcoursup_export;
 mod stage;
+pub mod stage_dossier;
 mod stage_param;
 mod edt_contrainte;
 mod absence_rh;
@@ -279,6 +280,7 @@ pub use notanet_export::{
 pub use parcoursup_export::{
     plan_exporter_parcoursup, render_parcoursup_csv, ExporterParcoursup, LigneParcoursup,
 };
+pub use stage_dossier as dossier_stage;
 pub use stage_param::{
     periode as periode_stage, valider_contact, valider_etat_organisme, valider_organisme,
     valider_parametres, valider_periode, valider_publics, valider_site, ContactSaisie,

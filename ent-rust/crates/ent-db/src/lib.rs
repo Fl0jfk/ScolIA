@@ -518,6 +518,7 @@ pub mod absences_personnels_ports;
 pub mod absences_rh;
 mod stage_repo;
 mod stages_st1;
+mod stages_st1b;
 mod edt_contrainte_repo;
 #[cfg(feature = "labo")]
 mod seed;
@@ -804,6 +805,8 @@ mod tests_revue_finale;
 mod tests_stages_st0;
 #[cfg(all(test, feature = "labo"))]
 mod tests_stages_st1a;
+#[cfg(all(test, feature = "labo"))]
+mod tests_stages_st1b;
 #[cfg(all(test, feature = "labo"))]
 #[cfg(all(test, feature = "labo"))]
 mod tests_discipline_d1;
