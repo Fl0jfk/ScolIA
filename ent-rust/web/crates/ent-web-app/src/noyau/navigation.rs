@@ -98,6 +98,11 @@ pub const PILOTAGE_EVALUATIONS: &str = "/web/evaluations/pilotage";
 pub const EVALUATIONS_COMMUNES: &str = "/web/evaluations/communes";
 /// Fin de période (socle 21, V8) : direction (`periodes.verrouiller`).
 pub const FIN_DE_PERIODE: &str = "/web/evaluations/fin-de-periode";
+/// Enseignements externes (socle 21, V16) : `notes.corriger` ou `livrets.exporter` ; contrôle du bac : `periodes.verrouiller`.
+/// Appréciations (socle 21, V6) : saisie en série, relecture, remarques, banque de phrases.
+pub const APPRECIATIONS: &str = "/web/evaluations/appreciations";
+pub const ENSEIGNEMENTS_EXTERNES: &str = "/web/evaluations/externes";
+pub const CONTROLE_BAC: &str = "/web/evaluations/controle-bac";
 pub const CORRECTIONS_NOTES: &str = "/web/evaluations/corrections";
 pub const MESSAGES: &str = "/web/messages";
 pub const SECURITE: &str = "/web/securite";
@@ -355,8 +360,22 @@ pub fn entrees_avec_moteur(droits: Droits, moteur: &DroitsMoteur) -> Vec<EntreeN
             CORRECTIONS_NOTES,
             NomIcone::Annonce,
         ));
+        v.push(entree(
+            "Contrôle du baccalauréat",
+            CONTROLE_BAC,
+            NomIcone::Ecole,
+        ));
+    }
+    // Socle 21 (V16) : moyennes attendues des enseignements externes, direction et secrétariat (le serveur juge).
+    if droits.personnel && (moteur.a("periodes.verrouiller") || moteur.a("livrets.exporter")) {
+        v.push(entree(
+            "Enseignements externes",
+            ENSEIGNEMENTS_EXTERNES,
+            NomIcone::Ecole,
+        ));
     }
     if droits.personnel && (moteur.a("notes.saisir") || moteur.a("notes.lire")) {
+        v.push(entree("Appréciations", APPRECIATIONS, NomIcone::Ecole));
         v.push(entree(
             "Évaluations communes",
             EVALUATIONS_COMMUNES,

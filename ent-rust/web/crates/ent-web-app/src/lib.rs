@@ -207,6 +207,14 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("evaluations/communes") view=modules::evaluations_pilotage::PageCommunes/>
                     <Route path=path!("evaluations/communes/:id") view=modules::evaluations_pilotage::PageCommune/>
                     <Route path=path!("evaluations/charge") view=modules::evaluations_pilotage::PageCharge/>
+                    // Socle 21, lot V16 : enseignements externes et contrôle du baccalauréat.
+                    // Socle 21, lot V6 : appréciations (saisie en série, relecture, remarques, banque de phrases).
+                    <Route path=path!("evaluations/appreciations") view=modules::evaluations_appreciations::PageAppreciations/>
+                    <Route path=path!("evaluations/relecture-appreciations") view=modules::evaluations_appreciations::PageRelecture/>
+                    <Route path=path!("evaluations/remarques-appreciations") view=modules::evaluations_appreciations::PageRemarques/>
+                    <Route path=path!("evaluations/banque-phrases") view=modules::evaluations_appreciations::PageBanque/>
+                    <Route path=path!("evaluations/externes") view=modules::evaluations_externes::PageExternes/>
+                    <Route path=path!("evaluations/controle-bac") view=modules::evaluations_externes::PageControleBac/>
                     <Route path=path!("evaluations/eleves/:id") view=modules::evaluations::PageEvaluationsEleve/>
                     <Route path=path!("evaluations/eleves/:id/detail") view=modules::evaluations_famille::PageReleveExplique/>
                     <Route path=path!("evaluations/fin-de-periode") view=modules::evaluations_periode::PageFinDePeriode/>
