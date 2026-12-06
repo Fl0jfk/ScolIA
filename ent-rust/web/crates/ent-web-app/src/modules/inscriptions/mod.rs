@@ -15,6 +15,8 @@ mod decisions;
 mod famille;
 pub mod modele;
 pub mod modele_decisions;
+pub mod modele_pieces;
+mod pieces;
 mod validation;
 
 pub use decisions::PagePropositions;
@@ -434,6 +436,7 @@ fn DetailDossier(dossier: DossierDto, recharger: Callback<()>) -> impl IntoView 
                 })))>"Relancer les pièces manquantes"</Bouton>
             })}
         </div>
+        {a("pieces").then(|| view! { <pieces::PanneauPieces dossier_id=id recharger=recharger/> <pieces::PanneauAccords dossier_id=id recharger=recharger/> })}
         {a("decider").then(|| view! { <decisions::PanneauDecisions dossier_id=id recharger=recharger/> })}
         {a("valider").then(|| view! {
             <validation::ValidationDossier id=id noms=noms.get_value() recharger=recharger/>
