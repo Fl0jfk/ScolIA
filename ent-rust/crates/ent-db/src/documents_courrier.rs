@@ -25,7 +25,8 @@ use uuid::Uuid;
 
 use crate::documents_coffre::jour_etab;
 use crate::documents_repo::{publier, texte};
-use crate::ref_commun::{conflit, db, introuvable, invalide, Acteur};
+pub use crate::ref_commun::Acteur;
+use crate::ref_commun::{conflit, db, introuvable, invalide};
 use crate::service::{EntDbError, PgEnt};
 use crate::tenant_tx::TenantTx;
 
@@ -53,7 +54,8 @@ impl SensCourrier {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum SuiteCourrier {
     ATraiter,
     Traite,
@@ -70,7 +72,8 @@ impl SuiteCourrier {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum ModeEnvoi {
     Lettre,
     RecommandeAr,
@@ -99,7 +102,7 @@ fn rang_sensibilite(s: &str) -> Option<u8> {
 }
 
 /// Courrier arrivé à enregistrer (DCT-115). `date` : jour de réception (par défaut aujourd'hui, jamais futur).
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Deserialize)]
 pub struct SaisieArrivee {
     pub date: Option<NaiveDate>,
     pub correspondant: String,
@@ -111,7 +114,7 @@ pub struct SaisieArrivee {
 }
 
 /// Courrier parti à enregistrer (DCT-117, DCT-118).
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Deserialize)]
 pub struct SaisieDepart {
     pub date: Option<NaiveDate>,
     pub correspondant: String,
@@ -122,7 +125,7 @@ pub struct SaisieDepart {
     pub recommande_numero: Option<String>,
 }
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, serde::Deserialize)]
 pub struct FiltreCourrier {
     pub sens: Option<String>,
     pub suite: Option<String>,
@@ -132,7 +135,7 @@ pub struct FiltreCourrier {
     pub texte: Option<String>,
 }
 
-#[derive(Debug, Clone, sqlx::FromRow)]
+#[derive(Debug, Clone, sqlx::FromRow, serde::Serialize)]
 pub struct CourrierLu {
     pub id: Uuid,
     pub sens: String,
