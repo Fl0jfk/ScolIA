@@ -193,6 +193,7 @@ fn Contenu(evaluation: Uuid, cours: Option<Uuid>) -> impl IntoView {
         <Planifier evaluation=evaluation ecriture=ecriture/>
         <Propositions evaluation=evaluation cours=cours version=version ecriture=ecriture/>
         <Amenagements evaluation=evaluation/>
+        <super::evaluations_seances::SectionsEvaluation evaluation=evaluation/>
     }
 }
 
@@ -343,6 +344,7 @@ fn Ligne(r: RattrapageDto, ecriture: Ecriture) -> impl IntoView {
                     <Bouton variante=Variante::Primaire on_click=Callback::new(move |_| dialogue_noter.set(true))>"Saisir le résultat"</Bouton>
                     <Bouton variante=Variante::Secondaire on_click=Callback::new(move |_| dialogue_deplacer.set(true))>"Déplacer"</Bouton>
                     <Bouton variante=Variante::Secondaire on_click=Callback::new(move |_| dialogue_annuler.set(true))>"Annuler"</Bouton>
+                    <super::evaluations_seances::InscrireSeance rattrapage=id ecriture=ecriture/>
                 })}
                 {reconvoquable.then(|| view! {
                     <Bouton variante=Variante::Secondaire on_click=Callback::new(move |_| dialogue_reconvoquer.set(true))>"Convoquer de nouveau"</Bouton>

@@ -30,6 +30,7 @@ pub mod evaluations_famille;
 pub mod evaluations_periode;
 pub mod evaluations_pilotage;
 pub mod evaluations_rattrapages;
+pub mod evaluations_seances;
 pub mod finances;
 pub mod formulaires;
 pub mod inclusion;

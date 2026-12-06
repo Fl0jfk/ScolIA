@@ -78,3 +78,17 @@ async fn alertes_precoces_dans_la_coquille() {
         assert!(page.contains(attendu), "{attendu}");
     }
 }
+
+#[tokio::test]
+async fn seances_de_rattrapage_dans_la_coquille() {
+    let base = demarrer().await;
+    let page = html(&base, "/web/evaluations/seances").await;
+    for attendu in [
+        "Séances de rattrapage",
+        "Organiser une séance",
+        "Conflits d",
+        "Chargement des séances",
+    ] {
+        assert!(page.contains(attendu), "{attendu}");
+    }
+}
