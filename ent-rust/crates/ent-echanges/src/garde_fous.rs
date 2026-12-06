@@ -128,11 +128,10 @@ pub fn evaluer_fichier(
         None if decl.uai_obligatoire => refus.push(Motif::UaiAbsente),
         None => {}
         Some(u) if !uai_bien_formee(&u) => refus.push(Motif::UaiMalFormee),
-        Some(u) => {
-            if !ctx.uai_sites.iter().any(|s| normaliser_uai(s) == u) {
-                refus.push(Motif::UaiEtrangere { uai_fichier: u });
-            }
+        Some(u) if !ctx.uai_sites.iter().any(|s| normaliser_uai(s) == u) => {
+            refus.push(Motif::UaiEtrangere { uai_fichier: u })
         }
+        Some(_) => {}
     }
 
     match id.annee {
