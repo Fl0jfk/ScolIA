@@ -420,6 +420,13 @@ fn Recapitulatif(
                 <Bouton variante=Variante::Primaire en_cours=etat.en_cours on_click=Callback::new(lancer)>
                     {move || if etat.commence() { "Reprendre l'arrivée" } else { "Enregistrer l'arrivée" }}
                 </Bouton>
+                // La saisie ne se modifie plus une fois la personne créée : si une étape suivante est refusée (chevauchement
+                // d'engagement, fonction inconnue…), la fiche de l'agent est la seule voie pour la corriger à la main.
+                {move || etat.avancement.get().agent.map(|id| view! {
+                    <LienBouton href=format!("/web/personnels/agents/{id}") variante=Variante::Secondaire>
+                        "Terminer depuis la fiche de l'agent"
+                    </LienBouton>
+                })}
             </div>
         </section>
     }
