@@ -11,3 +11,4 @@ chrono = { workspace = true }
 sha2 = "0.10"
 thiserror = { workspace = true }
 uuid = { workspace = true }
+unicode-normalization = "0.1"

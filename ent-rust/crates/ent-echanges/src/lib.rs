@@ -10,6 +10,7 @@
 
 pub mod catalogue;
 pub mod garde_fous;
+pub mod memoire_source;
 pub mod rapprochement;
 
 pub use catalogue::{
@@ -17,6 +18,10 @@ pub use catalogue::{
 };
 pub use garde_fous::{
     empreinte_sha256, evaluer_fichier, ContexteEtablissement, Identification, Motif, Verdict,
+};
+pub use memoire_source::{
+    empreinte_champ, normaliser, ChampSource, FonctionHmac, Normalisation, VERSION_CLE,
+    VERSION_NORMALISATION,
 };
 pub use rapprochement::{
     dedoublonner_lot, rapprocher, viser_la_meme_entite, Candidat, CleCorrespondance, Domaine,
