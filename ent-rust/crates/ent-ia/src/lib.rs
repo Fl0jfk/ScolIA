@@ -10,12 +10,15 @@
 //! - [`taches`] : le catalogue fermé des tâches et ce qu'elles ont le droit d'appeler.
 //! - [`politique`] : réglages de l'établissement, décision d'autorisation, coupe-circuit.
 //! - [`brouillon`] : empreinte canonique et valeurs typées des brouillons d'action.
+//! - [`fournisseur`] : fournisseur nul et simulé (CH4) ; [`sortie`] : validation des sorties, pseudonymes.
 //! - [`garde`] : contrôles du registre (droit obligatoire, commande sans simulation refusée, sensibilité).
 
 pub mod brouillon;
+pub mod fournisseur;
 pub mod garde;
 pub mod politique;
 pub mod registre;
+pub mod sortie;
 pub mod taches;
 pub mod types;
 

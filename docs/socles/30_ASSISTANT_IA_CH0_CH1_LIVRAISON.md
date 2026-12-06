@@ -48,3 +48,9 @@ Le jour du copilote est le jour de l'établissement (`aujourdhui_etablissement`)
 - Routes : `GET /ia/brouillons/{id}`, `PUT …/elements/{rang}`, `POST …/abandonner`, `POST …/confirmer`. La confirmation N3 reste impossible côté route tant que le témoin de ré-authentification n'est pas branché (sûr par défaut).
 - Aucune commande métier branchée en CH3 (seule `essai.noop` en test) : les socles propriétaires brancheront leurs exécuteurs.
 - Non vérifié localement : exécution des tests labo (compilés seulement) ; à confirmer par la CI.
+
+## CH4 (1re tranche) : fournisseur nul et simulé, validation des sorties
+
+- `ent-ia::fournisseur` : trait `Fournisseur`, `Nul` (défaut, AST-262) et `Simule` (scripté pour CI). Aucun réseau.
+- `ent-ia::sortie` : pseudonymes `[Pn]` par requête, rejet d'un nombre absent des sources ou d'un jeton inconnu, suppression des liens externes.
+- Reste en CH4 : orchestrateur d'intentions, résolution des noms dans la portée, table « hors IA » (2605), copilote en façade.
