@@ -55,6 +55,7 @@ mod finances;
 mod inclusion;
 mod individu;
 mod inscriptions;
+mod inscriptions_decisions;
 mod journee_vs;
 mod personnels_annuaire;
 mod personnels_depart;
@@ -147,6 +148,7 @@ pub use ent_types::edt::EdtCreneauDto as Creneau;
 pub use ent_types::finances as types_finances;
 /// Types des inscriptions (S2-3), partagés avec `ent-api`.
 pub use ent_types::inscriptions as types_inscriptions;
+pub use ent_types::inscriptions_decisions as types_inscriptions_decisions;
 pub use ent_types::portail as types_portail;
 pub use ent_types::referentiel::{
     ClasseDetailDto as ClasseDetailApi, ClasseDto as ClasseApi, EleveClasseDto as EleveClasseApi,
