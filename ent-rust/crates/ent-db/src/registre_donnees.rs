@@ -344,6 +344,12 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("cmp_synthese_historique", "evaluations_pedagogie", Portee::Etablissement).perso().export()
         .hors_export_par_eleve("valeurs successives d'une synthèse de période, sans eleve_id : l'extrait d'un élève lit la synthèse par sa fiche, jamais cette table seule"),
     // Socle 27, G1 : règles de conservation décidées par l'établissement ; le catalogue est dans le code.
+    t("cns_conseil", "evaluations_pedagogie", Portee::Etablissement).perso(),
+    t("cns_conseil_transition", "evaluations_pedagogie", Portee::Etablissement).perso(),
+    t("cns_delegation", "evaluations_pedagogie", Portee::Etablissement).perso(),
+    t("cns_mention_type", "evaluations_pedagogie", Portee::Etablissement),
+    t("cns_participant", "evaluations_pedagogie", Portee::Etablissement).perso(),
+    t("cns_serie", "evaluations_pedagogie", Portee::Etablissement),
     t("cons_regle", "conformite", Portee::Etablissement).perso(),
     t("cons_regle_journal", "conformite", Portee::Etablissement).perso(),
     t("ent_absence", "assiduite", Portee::Etablissement).perso().export(),

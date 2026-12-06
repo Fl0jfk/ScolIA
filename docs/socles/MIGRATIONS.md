@@ -799,3 +799,6 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 
 ### Socle 14, lot AC0 (2026-12-05)
 **2280** `accueil_ac0_visiteurs` (registre des visiteurs : `ent_accueil_visite` avec déclencheur d'ajout seul, départ unique et anonymisation définitive ; `ent_accueil_lecture` journal d'ajout seul ; RLS, `BEFORE TRUNCATE`). Plage du socle 14 : 2280–2299 ; 2281–2299 libres. **Fin de tableau** de `migrate.rs` (règle 38). `MIGRATION_TAG` inchangé (6434).
+
+### Socle 23, lot B1 (2026-12-06)
+**2461** `conseils_b1_modele` (conseils de classe : `cns_mention_type` (CHECK contre « avertissement » et « blâme »), `cns_serie`, `cns_conseil` avec machine d'états et verrou en base (déclencheur), `cns_conseil_transition` journal d'ajout seul écrit par le déclencheur, `cns_delegation` d'ajout seul, `cns_participant` ; RLS). Plage du socle 23 : 2460–2479 ; 2460 (B0) en PR 271 ; 2462–2479 libres. **Fin de tableau** de `migrate.rs` (règle 38). `MIGRATION_TAG` inchangé. +6 tables avec RLS au compteur du test RLS.
