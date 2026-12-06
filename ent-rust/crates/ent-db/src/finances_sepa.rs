@@ -1475,6 +1475,13 @@ impl PgEnt {
             return Err(invalide("période close seulement (fin avant aujourd'hui)"));
         }
         let mut tx = self.fin_tx(etab).await?;
+        // Deux exports simultanés choisiraient les mêmes pièces : le second échouerait sur l'index
+        // unique des pièces actives. On sérialise les exports d'un établissement.
+        sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended('ent_fin_export:' || $1::TEXT, 0))")
+            .bind(etab)
+            .execute(&mut *tx)
+            .await
+            .map_err(db)?;
         let p = params_tx(&mut tx, etab).await?;
         // KD-06 : les dates sont celles du fuseau de l'établissement (Europe/Paris par défaut).
         let fuseau: String = sqlx::query_scalar(
@@ -1839,6 +1846,11 @@ impl PgEnt {
             return Err(invalide("motif d'annulation : de 5 à 500 caractères"));
         }
         let mut tx = self.fin_tx(etab).await?;
+        sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended('ent_fin_export:' || $1::TEXT, 0))")
+            .bind(etab)
+            .execute(&mut *tx)
+            .await
+            .map_err(db)?;
         let r: Option<(Option<DateTime<Utc>>,)> = sqlx::query_as(
             "SELECT annule_le FROM ent_fin_export WHERE etablissement_id = $1 AND id = $2 FOR UPDATE",
         )
