@@ -6,6 +6,29 @@ Légende des étapes d'un socle (D-021) : C = conception Opus, Pe = passe person
 
 ---
 
+
+## 2026-12-06 (dimanche soir, 18 h 45 Paris) — point du jour
+
+Point court (consigne d'économie du quota). Pas de veille de la PR 93 : les verdicts viennent des runs d'ENT relevés ce soir.
+
+**Sur ENT.** ENT = **4ce47707** (PR 349, socle 33 visio, 18 h 44 Paris). **Pas de verdict sur cette tête** : son run « ENT Rust » (47680887367) est en attente. **Dernier run « ENT Rust » vert : 202e19bf** (run 47623253075), qui contient la PR 304. Depuis ce vert, six PR ont été versées sans verdict intermédiaire (règle de grappe voulue par Florian) : 331 (design, cache des polices), 345 (test individu), 350 (socle 9 X0 interopérabilité), 351 (écrans qualité des fiches élèves), 341 (mobile, formulaires à remplir), 349 (visio). Le workflow « CI » est vert sur ENT depuis la 305 (actionlint corrigé).
+
+Versées depuis hier soir : 303 (design Académie), 306 (discipline D3b-d, évaluations V7 et V8), 293 (registre des visiteurs AC1), 304 (restauration R5), puis les six ci-dessus, soit dix PR de lot, plus la 305 (CI).
+
+**Prêt mais pas encore sur ENT** : 65 PR ouvertes vers ENT, dont quatorze hors brouillon (CI complète) : 373, 367, 366, 354, 352, 348, 344, 343, 340, 317, 299, 296, 281, 275. La 366 est le correctif de CI du disque (voir « ce qui a coincé »). Les autres brouillons n'ont que formatage et audits.
+
+**En cours** : une vingtaine de fils de code (compétences, discipline et évaluations, inclusion, annonces, examens, personnels, paiements, accueil, restauration, voyages, mobile, web, RGPD, santé, vie scolaire, messagerie, visio, restauration web).
+
+**Conçu mais pas codé** : la file écrite sur ent-mc0hoe n'a pas été remise à jour depuis le 26.
+
+**Décisions attendues de Florian** : aucune bloquante. Il a donné l'autorisation permanente de versement et choisi le rythme : grappes jusqu'à cinq PR vertes entre deux verdicts d'ENT Rust, retour à une seule PR au premier rouge.
+
+**À fournir par Florian plus tard** : rien de nouveau depuis hier (F-08 Scaleway, F-09 comptes Apple et Google Play avant mars 2027, exports anonymisés Charlemagne ; voir `A_FOURNIR_PAR_FLORIAN.md`).
+
+**Ce qui a coincé** : les runners GitHub saturés une grande partie de la journée (ENT Rust resté 3 h en file derrière une vingtaine de CI de PR ; les fils ont remis des PR en brouillon). ENT Rust rouge une fois sur c7b42415 (archives nextest perdues, puis un artefact en digest-mismatch) : relancé, vert. Trois PR (344, 352, 317) échouent sur « No space left on device » à l'inventaire du job d'archive frontend : le disque est à 101 Go sur 145 après l'archive et l'inventaire la dépaquette ; correctif dans la PR 366 (suppression de la cible avant l'inventaire), en CI.
+
+---
+
 ## 2026-12-05 (samedi soir, 18 h 45 Paris) — point du jour
 
 Point court (consigne d'économie du quota). Pas de veille de la PR 93 : les verdicts viennent des runs d'ENT relevés ce soir.
