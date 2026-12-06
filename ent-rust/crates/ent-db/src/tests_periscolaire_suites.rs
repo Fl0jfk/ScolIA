@@ -342,3 +342,32 @@ async fn tache_de_fond_verrou_passage_et_refus_non_declaree() {
     let _ = tx.send(());
     assert_eq!(long.await.unwrap().unwrap(), crate::auto_taches::Passage::Execute);
 }
+
+#[tokio::test]
+async fn automatismes_page_reglage_bornes_et_obligatoires() {
+    let Some(c) = Cadre::nouveau().await else { return };
+    let prof = compte(&c.ent, c.etab, "prof").await;
+    // Un professeur ne voit pas la page.
+    assert!(c.ent.automatismes_for_actor(c.etab, prof, "prof").await.is_err());
+    let l = c.ent.automatismes_for_actor(c.etab, c.direction, "direction").await.unwrap();
+    let relance = l.iter().find(|x| x.code == "assiduite.relance_appel").unwrap();
+    assert_eq!((relance.mode.as_str(), relance.actif, relance.params[0].valeur), ("reglable", true, 15));
+    use ent_types::automatismes::*;
+    let corps = |actif: Option<bool>, v: Option<i32>| ReglerAutomatismeBody { actif, params: v.map(|valeur| vec![ValeurParamBody { code: "delai_minutes".into(), valeur }]).unwrap_or_default() };
+    // Bornes (5 à 60) et paramètre inconnu.
+    assert!(c.ent.regler_automatisme_for_actor(c.etab, c.direction, "direction", "assiduite.relance_appel", &corps(None, Some(4))).await.is_err());
+    assert!(c.ent.regler_automatisme_for_actor(c.etab, c.direction, "direction", "assiduite.relance_appel", &corps(None, Some(61))).await.is_err());
+    assert!(c.ent.regler_automatisme_for_actor(c.etab, c.direction, "direction", "inconnu.code", &corps(None, None)).await.is_err());
+    // Obligatoire : jamais désactivable. Réglable : désactivé puis réglé.
+    assert!(c.ent.regler_automatisme_for_actor(c.etab, c.direction, "direction", "delegation.balayage", &corps(Some(false), None)).await.is_err());
+    c.ent.regler_automatisme_for_actor(c.etab, c.direction, "direction", "assiduite.relance_appel", &corps(Some(false), Some(30))).await.unwrap();
+    assert!(!c.ent.automatisme_actif(c.etab, "assiduite.relance_appel").await.unwrap());
+    assert_eq!(c.ent.automatisme_param(c.etab, "assiduite.relance_appel", "delai_minutes").await.unwrap(), 30);
+    assert!(c.ent.automatisme_actif(c.etab, "delegation.balayage").await.unwrap());
+    // Un autre établissement garde les défauts.
+    let autre = Uuid::new_v4();
+    assert_eq!(c.ent.automatisme_param(autre, "assiduite.relance_appel", "delai_minutes").await.unwrap(), 15);
+    // Réglage sans changer `actif` : conservé.
+    c.ent.regler_automatisme_for_actor(c.etab, c.direction, "direction", "assiduite.relance_appel", &corps(None, Some(20))).await.unwrap();
+    assert!(!c.ent.automatisme_actif(c.etab, "assiduite.relance_appel").await.unwrap());
+}

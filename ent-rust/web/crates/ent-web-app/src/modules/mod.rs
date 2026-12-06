@@ -42,6 +42,7 @@ pub mod personnels_annuaire;
 pub mod personnels_depart;
 pub mod personnels_missions;
 pub mod personnels_repartition;
+pub mod automatismes;
 pub mod periscolaire;
 pub mod personnels_revue;
 pub mod protections;

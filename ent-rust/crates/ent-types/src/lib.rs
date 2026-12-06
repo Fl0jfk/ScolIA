@@ -79,6 +79,7 @@ pub mod personnels_depart;
 pub mod personnels_equipes;
 pub mod personnels_missions;
 pub mod personnels_planning;
+pub mod automatismes;
 pub mod periscolaire;
 pub mod personnels_renouvellement;
 pub mod personnels_repartition;

@@ -57,6 +57,7 @@ mod personnels_annuaire;
 mod personnels_depart;
 mod personnels_missions;
 mod personnels_repartition;
+mod automatismes;
 mod periscolaire;
 mod personnels_revue;
 mod portail;

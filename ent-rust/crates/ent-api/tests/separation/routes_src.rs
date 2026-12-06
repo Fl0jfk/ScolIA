@@ -20,7 +20,7 @@ const METHODES: [(&str, &str); 5] = [
 /// Toutes les sources qui déclarent des routes (routeurs fusionnés par
 /// `routes.rs` : cahier, communication_s28, dossier, edt_s2, évaluations, finances, inscriptions, santé, référentiel, référentiel S2-2, rôles,
 /// vie scolaire, personnels, services d'enseignement). Une nouvelle source de routes doit être ajoutée ici (le test d'inventaire compare avec les fichiers de `src/`).
-pub const SOURCES: [&str; 135] = [
+pub const SOURCES: [&str; 136] = [
     include_str!("../../src/routes.rs"),
     include_str!("../../src/competences_c1.rs"),
     include_str!("../../src/competences_c2.rs"),
@@ -99,6 +99,7 @@ pub const SOURCES: [&str; 135] = [
     include_str!("../../src/personnels_delegations.rs"),
     include_str!("../../src/personnels_depart.rs"),
     include_str!("../../src/periscolaire.rs"),
+    include_str!("../../src/automatismes.rs"),
     include_str!("../../src/personnels_planning.rs"),
     include_str!("../../src/personnels_renouvellement.rs"),
     include_str!("../../src/personnels_repartition.rs"),
@@ -159,7 +160,7 @@ pub const SOURCES: [&str; 135] = [
 ];
 
 /// Fichiers de `src/` contenant `.route(` : doit être couvert par `SOURCES`.
-pub const NOMS_SOURCES: [&str; 135] = [
+pub const NOMS_SOURCES: [&str; 136] = [
     "routes.rs",
     "competences_c1.rs",
     "competences_c2.rs",
@@ -238,6 +239,7 @@ pub const NOMS_SOURCES: [&str; 135] = [
     "personnels_delegations.rs",
     "personnels_depart.rs",
     "periscolaire.rs",
+    "automatismes.rs",
     "personnels_planning.rs",
     "personnels_renouvellement.rs",
     "personnels_repartition.rs",

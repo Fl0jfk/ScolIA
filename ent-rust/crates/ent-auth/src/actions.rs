@@ -812,6 +812,11 @@ pub enum Action {
     /// Socle 22, lot C1 (CMP-111, CMP-112) : régler, par niveau et pour l'année, le mode (notes, positionnements), l'échelle et la
     /// méthode de synthèse ; figés au premier arrêt des notes (R-C4). Direction.
     CompetencesParametrer,
+    // ── Socle 31 : automatisations (`31_AUTOMATISATIONS.md` §8) ──
+    /// Voir la page « Ce que ScolIA fait automatiquement ici » (AUT-100).
+    AutomatismesLire,
+    /// Activer, désactiver et régler les automatismes réglables de l'établissement (AUT-101, AUT-102).
+    AutomatismesRegler,
 }
 
 /// Sur quoi une action s'applique.
@@ -836,7 +841,7 @@ pub enum Portee {
 }
 
 impl Action {
-    pub const TOUTES: [Action; 335] = [
+    pub const TOUTES: [Action; 337] = [
         Action::NotesLire,
         Action::NotesSaisir,
         Action::CompetencesEvaluer,
@@ -913,6 +918,9 @@ impl Action {
         Action::CompetencesReferentielsGerer,
         Action::CompetencesLire,
         Action::CompetencesParametrer,
+        // Socle 31 : hors de la fin du tableau (positions testées).
+        Action::AutomatismesLire,
+        Action::AutomatismesRegler,
         // Transverse « individu » (2026-11-27) : hors des 53 historiques et hors de la fin du tableau (positions testées).
         Action::PersonnesIndividuRelier,
         Action::PersonnesIndividuLever,
@@ -1539,6 +1547,8 @@ impl Action {
             Self::PeriscolaireLire => "periscolaire.lire",
             Self::TransportGerer => "transport.gerer",
             Self::TransportLire => "transport.lire",
+            Self::AutomatismesLire => "automatismes.lire",
+            Self::AutomatismesRegler => "automatismes.regler",
             Self::EquipesGerer => "equipes.gerer",
             Self::SignatureHabiliter => "signature.habiliter",
             Self::StructureGerer => "structure.gerer",
@@ -1882,6 +1892,8 @@ impl Action {
             Self::PeriscolaireLire => "Voir les activités périscolaires, leurs places et leurs listes",
             Self::TransportGerer => "Gérer les lignes, arrêts et abonnements de transport scolaire",
             Self::TransportLire => "Voir qui monte à quel arrêt de transport",
+            Self::AutomatismesLire => "Voir ce que ScolIA fait automatiquement dans l'établissement",
+            Self::AutomatismesRegler => "Activer, désactiver et régler les automatismes réglables",
             Self::EquipesGerer => "Constituer, modifier et clore les équipes (conseil pédagogique, cellule de veille, équipe éducative) — sans droit sur les élèves",
             Self::SignatureHabiliter => "Habiliter à signer au nom de l'établissement et organiser l'intérim de direction",
             Self::StructureGerer => "Gérer les groupes et leurs classes d'origine (créer, générer, modifier, fermer)",
@@ -1933,6 +1945,7 @@ impl Action {
             Self::PlanningLire => &[Self::PlanningGerer],
             Self::PeriscolaireLire => &[Self::PeriscolaireGerer],
             Self::TransportLire => &[Self::TransportGerer],
+            Self::AutomatismesLire => &[Self::AutomatismesRegler],
             Self::PersonnelsServicesLire => &[Self::ServicesGerer],
             // Socle 5, S6 (§13.2) : `referentiel.gerer` reste un raccourci qui les couvre toutes ; composer son
             // groupe et créer une activité sont aussi couverts par les droits de gestion correspondants.
@@ -2186,6 +2199,8 @@ impl Action {
             | Self::PeriscolaireLire
             | Self::TransportGerer
             | Self::TransportLire
+            | Self::AutomatismesLire
+            | Self::AutomatismesRegler
             | Self::AccesRevue => &[Portee::Etablissement],
             // Socle 5, S6 : affecter peut être délégué à des classes ou groupes désignés (un adjoint « niveau 6e ») ;
             // composer son groupe : établissement, mes groupes, désignés.
@@ -2391,6 +2406,7 @@ pub fn modele_par_defaut(role: Role) -> Vec<(Action, Portee)> {
     socle_06_personnels(role, &mut d);
     socle_06_planning(role, &mut d);
     socle_43_periscolaire(role, &mut d);
+    socle_31_automatismes(role, &mut d);
     socle_07_documents(role, &mut d);
     socle_18_formulaires(role, &mut d);
     socle_22_competences(role, &mut d);
@@ -3175,6 +3191,14 @@ fn socle_43_periscolaire(role: Role, d: &mut Vec<(Action, Portee)>) {
     }
     if matches!(role, Role::Admin | Role::Direction | Role::Administratif | Role::Cpe | Role::Accueil) {
         d.push((TransportLire, Portee::Etablissement));
+    }
+}
+
+/// Socle 31 : la transparence des automatismes et leur réglage appartiennent à l'administration et à la direction.
+fn socle_31_automatismes(role: Role, d: &mut Vec<(Action, Portee)>) {
+    if matches!(role, Role::Admin | Role::Direction) {
+        d.push((Action::AutomatismesLire, Portee::Etablissement));
+        d.push((Action::AutomatismesRegler, Portee::Etablissement));
     }
 }
 
