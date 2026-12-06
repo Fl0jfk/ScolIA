@@ -73,6 +73,7 @@ pub const TABLES_ELEVE: &[TableEleve] = &[
     d("ent_absence_declaration", &["id"]),
     d("ent_absence_seance", &["id"]),
     d("ent_absence_signal", &["id"]),
+    r("ent_accueil_remise", &["id"], "remise d'un élève à une personne : preuve datée en ajout seul (qui l'a emmené, qui l'a vérifié), qui reste sur la fiche concernée"),
     d("ent_aesh_affectation", &["id"]),
     r("ent_afaire", &["id"], "index des tâches du socle 29 : projection reconstructible, jamais une source de vérité ; le rapprochement ré-attache chaque tâche à l'élève conservé à partir de son propriétaire"),
     d("ent_affectation", &["id"]),
