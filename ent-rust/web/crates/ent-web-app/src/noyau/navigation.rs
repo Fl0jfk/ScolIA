@@ -98,13 +98,13 @@ pub const PILOTAGE_EVALUATIONS: &str = "/web/evaluations/pilotage";
 pub const EVALUATIONS_COMMUNES: &str = "/web/evaluations/communes";
 /// Fin de période (socle 21, V8) : direction (`periodes.verrouiller`).
 pub const FIN_DE_PERIODE: &str = "/web/evaluations/fin-de-periode";
-/// Enseignements externes (socle 21, V16) : `notes.corriger` ou `livrets.exporter` ; contrôle du bac : `periodes.verrouiller`.
 /// Appréciations (socle 21, V6) : saisie en série, relecture, remarques, banque de phrases.
 pub const APPRECIATIONS: &str = "/web/evaluations/appreciations";
 /// Bulletins du logiciel tiers (socle 21, V14) : `livrets.exporter` ou `periodes.verrouiller`.
 pub const BULLETINS_TIERS: &str = "/web/evaluations/bulletins-tiers";
 /// Barème détaillé (socle 21, V3f) : professeur.
 pub const BAREME_DETAILLE: &str = "/web/evaluations/bareme-detaille";
+/// Enseignements externes (socle 21, V16) : `periodes.verrouiller` ou `livrets.exporter` ; contrôle du bac : `periodes.verrouiller`.
 pub const ENSEIGNEMENTS_EXTERNES: &str = "/web/evaluations/externes";
 pub const CONTROLE_BAC: &str = "/web/evaluations/controle-bac";
 pub const CORRECTIONS_NOTES: &str = "/web/evaluations/corrections";

@@ -380,7 +380,7 @@ fn ZoneLot(id: Uuid) -> impl IntoView {
                         {if bulletins.is_empty() {
                             view! { <p class="texte-attenue">"Aucun bulletin déposé."</p> }.into_any()
                         } else {
-                            view! { <TableBulletins bulletins=bulletins version=version/> }.into_any()
+                            view! { <TableBulletins bulletins=bulletins version=version controle=controle/> }.into_any()
                         }}
                         <h3>"Distribution aux familles"</h3>
                         <p class="texte-attenue">
@@ -409,11 +409,17 @@ fn ZoneLot(id: Uuid) -> impl IntoView {
 }
 
 #[component]
-fn TableBulletins(bulletins: Vec<BulletinTiersDto>, version: RwSignal<u32>) -> impl IntoView {
+fn TableBulletins(
+    bulletins: Vec<BulletinTiersDto>,
+    version: RwSignal<u32>,
+    controle: RwSignal<Option<RapportDistributionDto>>,
+) -> impl IntoView {
     let cible = RwSignal::new(None::<(BulletinTiersDto, Action)>);
     let ecriture = Ecriture::nouveau(Callback::new(move |_| {
         version.update(|v| *v += 1);
         cible.set(None);
+        // Un rapprochement, un écart ou un retrait change ce qui sera distribué : le contrôle lu avant ne vaut plus.
+        controle.set(None);
     }));
     view! {
         <table class="ui-tableau evc14-tableau">

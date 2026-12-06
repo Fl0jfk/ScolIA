@@ -540,6 +540,9 @@ fn SectionConversion(id: Uuid, b: BaremeDetailleDto, version: RwSignal<u32>) -> 
         nouveau.set(String::new());
         exercice.set(String::new());
     }));
+    // L'aperçu n'écrit rien : son succès ne doit ni recharger le barème ni effacer l'aperçu qu'il vient de rendre
+    // (le rappel de `ecriture` remet la demande à zéro, il ne vaut que pour la conversion appliquée).
+    let ecriture_apercu = Ecriture::nouveau(Callback::new(|_| {}));
     let previsualiser = move |_| match corps_conversion(
         version_lue,
         &nouveau.get_untracked(),
@@ -548,7 +551,7 @@ fn SectionConversion(id: Uuid, b: BaremeDetailleDto, version: RwSignal<u32>) -> 
         Err(m) => erreur.set(Some(m)),
         Ok(demande) => {
             erreur.set(None);
-            ecriture.lancer(async move {
+            ecriture_apercu.lancer(async move {
                 let a = session::client()
                     .eva3f_apercu_conversion(id, &demande)
                     .await?;
@@ -597,9 +600,10 @@ fn SectionConversion(id: Uuid, b: BaremeDetailleDto, version: RwSignal<u32>) -> 
                 <Selection id="evb-annuler".to_string() libelle="Ou annuler l'exercice".to_string() valeur=exercice options=options/>
             </div>
             {move || erreur.get().map(|m| view! { <Alerte niveau=Niveau::Erreur titre=m/> })}
-            <Bouton variante=Variante::Secondaire en_cours=ecriture.en_cours on_click=Callback::new(previsualiser)>
+            <Bouton variante=Variante::Secondaire en_cours=ecriture_apercu.en_cours on_click=Callback::new(previsualiser)>
                 "Prévisualiser la conversion"
             </Bouton>
+            <RetourEcriture ecriture=ecriture_apercu/>
             {move || apercu.get().map(|(_, a)| {
                 let phrase = phrase_apercu(&a);
                 view! {
