@@ -83,7 +83,10 @@ async fn aucune_donnee_d_etablissement_dans_le_html_du_serveur() {
                     "{chemin} : route interne {interdit}"
                 );
             } else {
-                assert!(!page.contains(interdit), "{chemin} : code interne {interdit}");
+                assert!(
+                    !page.contains(interdit),
+                    "{chemin} : code interne {interdit}"
+                );
             }
         }
     }
