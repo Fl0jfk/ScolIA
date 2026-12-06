@@ -41,7 +41,7 @@ async fn parcours_d_un_dossier_de_la_demande_a_l_accord_puis_l_annulation() {
     let perime = ent.bourses_dossier_instruire_for_actor(etab, compta, "compta", d.id, InstruireDossier { version: 1 }).await;
     assert!(matches!(perime, Err(EntDbError::Refus(RefusMetier::Conflit, _))));
     let ac = |version, echelon, montant, mode: &str| AccorderDossier { version, echelon, montant_annuel_centimes: montant, mode_versement: mode.into() };
-    for mauvais in [ac(2, 0, 10_000, "famille"), ac(2, 3, 0, "famille"), ac(2, 3, 10_000, "cash")] {
+    for mauvais in [ac(2, 0, 10_000, "famille"), ac(2, 3, 0, "famille"), ac(2, 3, 500_001, "famille"), ac(2, 3, 10_000, "cash")] {
         assert!(matches!(ent.bourses_dossier_accorder_for_actor(etab, compta, "compta", d.id, mauvais).await, Err(EntDbError::Refus(RefusMetier::Invalide, _))));
     }
     let d = ent.bourses_dossier_accorder_for_actor(etab, compta, "compta", d.id, ac(2, 3, 45_000, "deduction")).await.unwrap();

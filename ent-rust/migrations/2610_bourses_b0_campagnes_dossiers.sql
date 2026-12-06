@@ -28,7 +28,7 @@ CREATE TABLE IF NOT EXISTS public.brs_dossier (
     eleve_id UUID NOT NULL,
     statut TEXT NOT NULL DEFAULT 'demande' CHECK (statut IN ('demande', 'instruction', 'accordee', 'refusee', 'annulee')),
     echelon SMALLINT CHECK (echelon IS NULL OR echelon BETWEEN 1 AND 6),
-    montant_annuel_centimes BIGINT CHECK (montant_annuel_centimes IS NULL OR montant_annuel_centimes BETWEEN 1 AND 100000000),
+    montant_annuel_centimes BIGINT CHECK (montant_annuel_centimes IS NULL OR montant_annuel_centimes BETWEEN 1 AND 500000),
     mode_versement TEXT CHECK (mode_versement IS NULL OR mode_versement IN ('deduction', 'famille')),
     motif TEXT CHECK (motif IS NULL OR (char_length(btrim(motif)) BETWEEN 1 AND 300 AND motif !~ '[\r\n]')),
     reference_externe TEXT CHECK (reference_externe IS NULL OR (char_length(reference_externe) BETWEEN 1 AND 80 AND reference_externe !~ '[\r\n]')),
