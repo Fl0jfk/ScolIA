@@ -123,6 +123,6 @@ Restent ouverts : R-V43 (parent sans exercice de l'autorité sans « voir les no
 `/web/evaluations/secretariat` (contrôle avant publication, publication programmée et annulation motivée, lot d'impression
 avec bordereau PDF, registre annuel) et `/web/evaluations/guichet-bulletins` (recherche dans les archives, « qui peut
 recevoir un document », duplicata demandé après lecture du guichet, dossier de transfert). Modèle d'écran testé en natif
-(11 tests) ; test de rendu `ent-web-server/tests/evaluations_v15.rs` ; clippy SSR et wasm32 `-D warnings` verts en local.
+(11 tests) ; test de rendu dans `ent-web-server/tests/evaluations_v10.rs` (pas de nouveau binaire de test : l'archive nextest sature le disque du runner) ; clippy SSR et wasm32 `-D warnings` verts en local.
 **Niveau : implémenté ; test de rendu contre le serveur non lancé en local (mémoire), CI de la PR.** Aucun motif de
 protection n'est affiché (R-N51) ; le serveur reste juge des droits (403 affiché par `ErreurChargement`).
