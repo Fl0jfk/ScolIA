@@ -901,6 +901,8 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("2748_orientation_or7_parcoursup"),
     m!("2750_orientation_or8_admission_suivi"),
     m!("2752_orientation_or9_devenir"),
+    // Socle 38 examens, lot EX6 (2765, émargement, incidents ; **fin de tableau**, règle 38). Numéro sous 6429 : `MIGRATION_TAG` inchangé.
+    m!("2765_examens_ex6_jour_j"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
