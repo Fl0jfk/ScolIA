@@ -49,6 +49,7 @@ mod eleves;
 mod evaluations;
 mod evaluations_v10;
 mod evaluations_v3;
+mod evaluations_v4;
 mod evaluations_v7;
 mod evaluations_v8;
 mod finances;
@@ -102,6 +103,7 @@ pub use ent_types::sante::{
     PersonneUrgenceDto, PlanifierReunionBody, ProtocoleSanteDto, PublierContrainteBody,
     ReunionEquipeDto, ReviserDispositifBody, SignaturePaiDto, SignerPaiBody,
 };
+pub use evaluations_v4::MatiereCatalogue;
 pub use roles::{
     ActionCatalogue, CatalogueRoles, ConfirmationRecuperation, DroitApi, PersonnelApi,
     PorteeCatalogue, RoleApi, SaisieRole,
