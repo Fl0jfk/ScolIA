@@ -138,11 +138,11 @@ pub enum Decision {
 /// B n'est **jamais** mis à jour à la réception : il prend E quand la différence est décidée.
 /// `true` si B := E à ce stade. (`Memoriser` écrit B := E sans proposition.)
 pub fn b_devient_e(action: Action, decision: Option<Decision>) -> bool {
-    match (action, decision) {
-        (Action::Memoriser, _) => true,
-        (_, Some(Decision::Acceptee | Decision::Refusee | Decision::AppliqueeParRegle)) => true,
-        _ => false,
-    }
+    action == Action::Memoriser
+        || matches!(
+            decision,
+            Some(Decision::Acceptee | Decision::Refusee | Decision::AppliqueeParRegle)
+        )
 }
 
 #[cfg(test)]
