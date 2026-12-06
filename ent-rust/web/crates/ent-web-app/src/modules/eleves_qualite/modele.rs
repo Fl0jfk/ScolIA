@@ -56,6 +56,9 @@ pub fn libelle_source(source: &str) -> &'static str {
         "import" => "Un import de fichier",
         "educonnect" => "EduConnect",
         "systeme" => "Le système",
+        "ancien_etablissement" => "L'ancien établissement",
+        "admission" => "Un dossier d'admission",
+        "verification_campagne" => "Une campagne de vérification",
         _ => "Source inconnue",
     }
 }
@@ -194,6 +197,12 @@ pub fn motifs_de_nature(nature: &str) -> Vec<(String, String)> {
 }
 
 pub fn libelle_refus(code: &str) -> String {
+    match code {
+        "remplacee" => return "Remplacée par une proposition plus récente".to_string(),
+        "retiree" => return "Retirée par le déposant".to_string(),
+        "expiree" => return "Expirée sans décision".to_string(),
+        _ => {}
+    }
     MOTIFS_REFUS
         .iter()
         .find(|(c, _)| *c == code)
@@ -338,8 +347,11 @@ pub fn libelle_raison_doublon(code: &str) -> String {
         "identite_exacte" => "Nom, prénom et date de naissance identiques",
         "nom_prenom_proches" => "Nom et prénom très proches",
         "meme_naissance" => "Même date de naissance",
-        "meme_classe" => "Même classe",
-        "meme_responsable" => "Même responsable légal",
+        "ine_different" => "INE différents",
+        "nom_prenom_exacts" => "Nom et prénom identiques",
+        "nom_et_prenom_inverses" => "Nom et prénom inversés",
+        "naissance_proche" => "Dates de naissance proches",
+        "naissance_inconnue" => "Date de naissance inconnue d'un côté",
         autre => return autre.replace('_', " "),
     }
     .to_string()

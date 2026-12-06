@@ -39,7 +39,8 @@ pub fn PageDoublonsEleves() -> impl IntoView {
         liste.refetch();
     });
     let ecriture = Ecriture::nouveau(recharger);
-    let peut_agir = Memo::new(move |_| {
+    let peut_agir = Memo::new(move |_| droits.with(|d| d.a("eleves.identite.modifier")));
+    let peut_relancer = Memo::new(move |_| {
         droits.with(|d| d.a("eleves.identite.modifier") || d.a("eleves.fusionner"))
     });
     Effect::new(move |_| {
@@ -94,7 +95,7 @@ pub fn PageDoublonsEleves() -> impl IntoView {
         </nav>
         {move || ecriture.erreur.get().map(|m| view! { <ent_web_ui::Alerte niveau=ent_web_ui::Niveau::Erreur titre=m/> })}
         <div class="qualite-actions">
-            <Show when=move || peut_agir.get()>
+            <Show when=move || peut_relancer.get()>
                 <Bouton variante=Variante::Secondaire en_cours=occupe on_click=relancer>
                     "Relancer la détection"
                 </Bouton>

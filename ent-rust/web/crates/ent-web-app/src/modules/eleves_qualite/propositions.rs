@@ -232,6 +232,12 @@ fn FormulaireDecision(
     let nature = RwSignal::new("correction".to_string());
     let motif_code = RwSignal::new(String::new());
     let motif = RwSignal::new(String::new());
+    Effect::new(move |precedent: Option<()>| {
+        nature.track();
+        if precedent.is_some() {
+            motif_code.set(String::new());
+        }
+    });
     let refus_code = RwSignal::new(String::new());
     let refus_motif = RwSignal::new(String::new());
     let erreur = RwSignal::new(None::<String>);

@@ -5,9 +5,7 @@
 //! le formulaire est absent et la page se limite à la lecture.
 
 use ent_web_api::ReglagePlageCalme;
-use ent_web_ui::{
-    Alerte, Annonce, Bouton, Case, ChampTexte, EnTetePage, Niveau, Selection, Squelette,
-};
+use ent_web_ui::{Alerte, Bouton, Case, ChampTexte, EnTetePage, Niveau, Selection, Squelette};
 use leptos::prelude::*;
 use leptos_meta::Title;
 
@@ -74,7 +72,6 @@ fn Formulaire(initial: ReglagePlageCalme, recharger: Callback<()>) -> impl IntoV
         }
     };
     view! {
-        <Annonce message=Signal::derive(move || ecriture.annonce.get())/>
         <section aria-labelledby="plage-en-vigueur">
             <h2 id="plage-en-vigueur">"En vigueur"</h2>
             <p>{en_vigueur}</p>
