@@ -896,6 +896,9 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("2809_resto_r5_menus"),
     // Socle 14, lot AC0 (2280 : registre des visiteurs ; **fin de tableau**, règle 38). Fonctions avec leur `search_path`.
     m!("2280_accueil_ac0_visiteurs"),
+    // Socle 33 (visio), lot VI1 (plage 2660–2679) : salles, sessions, participations, invités, journal en ajout seul,
+    // réglages (2660). **Fin de tableau**, règle 38. Sa fonction porte son `search_path`. Sous 6434 : `MIGRATION_TAG` inchangé.
+    m!("2660_visio_vi1_salles"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
