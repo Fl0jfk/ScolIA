@@ -7,7 +7,7 @@
 
 use ent_types::discipline_d3::MesureConservatoireDto;
 use ent_web_ui::{
-    Alerte, Bouton, Case, ChampTexte, Dialogue, Niveau, Selection, Variante, ZoneTexte,
+    Alerte, Bouton, Case, ChampTexte, Dialogue, LienBouton, Niveau, Selection, Variante, ZoneTexte,
 };
 use leptos::prelude::*;
 use uuid::Uuid;
@@ -42,11 +42,33 @@ pub fn ActionsProcedure(
                 <DialogueDefense id=id ecriture=ecriture/>
                 <DialogueMesure id=id ecriture=ecriture/>
                 <DialogueDecision id=id ecriture=ecriture/>
+                <SaisirConseil id=id ecriture=ecriture/>
+                <LienBouton href=super::conseil::RACINE variante=Variante::Secondaire>"Conseil de discipline"</LienBouton>
             </div>
             <ul class="dis-personnes">
                 {mesures.into_iter().map(|m| view! { <LigneMesure m=m ecriture=ecriture/> }).collect_view()}
             </ul>
         </section>
+    }
+}
+
+// ─── Saisir le conseil de discipline ───
+
+#[component]
+fn SaisirConseil(id: Uuid, ecriture: Ecriture) -> impl IntoView {
+    let saisir = move |_| {
+        ecriture.lancer(async move {
+            session::client()
+                .discipline_saisir_conseil(id)
+                .await
+                .map(|_| {
+                    "Conseil de discipline saisi : la procédure peut être inscrite à une séance."
+                        .to_string()
+                })
+        });
+    };
+    view! {
+        <Bouton variante=Variante::Secondaire on_click=Callback::new(saisir)>"Saisir le conseil de discipline"</Bouton>
     }
 }
 

@@ -352,6 +352,7 @@ fn ContenuSanction(e: ExecutionDto, ecriture: Ecriture) -> impl IntoView {
                     {e.sursis_echu.then_some(" · sursis échu")}
                 </p>
             })}
+            <LienBouton href=super::conseil::lien_recours(sanction) variante=Variante::Secondaire>"Recours et dossier d'appel"</LienBouton>
         </section>
         {(!e.jours.is_empty()).then(|| view! {
             <section class="ra-section" aria-labelledby="exe-jours">

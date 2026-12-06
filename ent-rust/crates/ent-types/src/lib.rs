@@ -38,6 +38,7 @@ pub mod discipline_d1;
 pub mod discipline_d2;
 pub mod discipline_d3;
 pub mod discipline_d4;
+pub mod discipline_d5;
 pub mod dossier;
 pub mod edt;
 pub mod edt_s2;
