@@ -177,7 +177,7 @@ jobs:
         # d'archive ci-dessous réessaie à -j1. Non bloquant si le paquet n'est pas installable.
         run: |
           sudo apt-get install -y --no-install-recommends earlyoom || { echo "::warning::earlyoom indisponible"; exit 0; }
-          sudo nohup earlyoom -m 6 -s 40 -r 0 --avoid '(^|/)(Runner\.Listener|Runner\.Worker|dotnet)$' > "$RUNNER_TEMP/earlyoom.log" 2>&1 &
+          nohup sudo earlyoom -m 6 -s 40 -r 0 --avoid '(^|/)(Runner\.Listener|Runner\.Worker|dotnet)$' > "$RUNNER_TEMP/earlyoom.log" 2>&1 &
           sleep 1
           pgrep -a earlyoom || echo "::warning::earlyoom non démarré"
       - name: Archive des binaires de test AVEC la feature labo (tous les paquets)
@@ -687,7 +687,7 @@ jobs:
         # d'archive ci-dessous réessaie à -j1. Non bloquant si le paquet n'est pas installable.
         run: |
           sudo apt-get install -y --no-install-recommends earlyoom || { echo "::warning::earlyoom indisponible"; exit 0; }
-          sudo nohup earlyoom -m 6 -s 40 -r 0 --avoid '(^|/)(Runner\.Listener|Runner\.Worker|dotnet)$' > "$RUNNER_TEMP/earlyoom.log" 2>&1 &
+          nohup sudo earlyoom -m 6 -s 40 -r 0 --avoid '(^|/)(Runner\.Listener|Runner\.Worker|dotnet)$' > "$RUNNER_TEMP/earlyoom.log" 2>&1 &
           sleep 1
           pgrep -a earlyoom || echo "::warning::earlyoom non démarré"
       - name: Archive des binaires de test (serveur + session, feature labo)
