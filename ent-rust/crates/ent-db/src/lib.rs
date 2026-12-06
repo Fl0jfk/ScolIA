@@ -1044,6 +1044,8 @@ mod tests_internat_i4;
 #[cfg(all(test, feature = "labo"))]
 mod tests_accueil_ac0;
 #[cfg(all(test, feature = "labo"))]
+mod tests_visio_vi1;
+#[cfg(all(test, feature = "labo"))]
 mod tests_accueil_ac1;
 #[cfg(all(test, feature = "labo"))]
 mod tests_accueil_ac2;

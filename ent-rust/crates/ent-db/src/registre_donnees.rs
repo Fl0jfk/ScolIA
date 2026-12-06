@@ -1473,6 +1473,13 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_travail_eleve", "evaluations_pedagogie", Portee::Etablissement).perso().export(),
     t("ent_travail_remise", "evaluations_pedagogie", Portee::Etablissement).perso().export(),
     t("ent_user", "identite_acces", Portee::CompteMultiEtablissement).perso().export(),
+    // Socle 33 (visio), lot VI1 (2660) : salles issues d'un contexte, sessions, participations, invités, journal, réglages.
+    t("ent_visio_invite", "messagerie", Portee::Etablissement).perso(),
+    t("ent_visio_journal", "messagerie", Portee::Etablissement).perso(),
+    t("ent_visio_participation", "messagerie", Portee::Etablissement).perso(),
+    t("ent_visio_reglage", "messagerie", Portee::Etablissement),
+    t("ent_visio_salle", "messagerie", Portee::Etablissement),
+    t("ent_visio_session", "messagerie", Portee::Etablissement).perso(),
     t("ent_voeu_inscription", "inscriptions", Portee::Etablissement).perso().export(),
     t("ent_vs_regle_assiduite", "assiduite", Portee::Etablissement),
     t("eva_aesh_indisponibilite_port", "evaluations_pedagogie", Portee::Etablissement).perso(),
