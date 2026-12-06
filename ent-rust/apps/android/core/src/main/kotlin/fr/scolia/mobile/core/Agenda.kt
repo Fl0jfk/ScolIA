@@ -152,6 +152,9 @@ object AgendaMobile {
     /** Durée de la plage affichée (le serveur refuse 42 jours ou plus). */
     const val JOURS_AFFICHES = 14
 
+    /** Sources demandées : `echeances`, `partages` et `sorties` ne sont pas encore branchées côté serveur (message permanent sinon). */
+    const val SOURCES = "evenements,rendez_vous,edt,calendrier,semaine_etablissement"
+
     fun hhmm(h: String?): String? = h?.takeIf { it.length >= 5 }?.take(5)
 
     fun plage(depuis: LocalDate, jours: Int = JOURS_AFFICHES): Pair<String, String> =
@@ -223,8 +226,8 @@ object AgendaMobile {
     /** Seuls les événements ont un détail et une invitation (`GET /agenda/evenements/{id}`). */
     fun ouvrable(e: ElementAgenda): Boolean = e.source == "evenements" && !e.id.isNullOrBlank()
 
-    /** Réponse possible : publié, pas organisateur. Le serveur refuse tout autre cas (404 ou 409). */
-    fun peutRepondre(e: EvenementAgenda): Boolean = e.statut == "publie" && !e.jeSuisOrganisateur
+    /** Réponse possible : publié, invité (une réponse existe, au moins « en attente »), pas organisateur. Le serveur refuse tout autre cas (404 ou 409). */
+    fun peutRepondre(e: EvenementAgenda): Boolean = e.statut == "publie" && !e.jeSuisOrganisateur && e.maReponse != null
 
     fun sourcesAbsentes(v: VueAgenda): String? =
         v.sourcesIndisponibles.map { libelleNature(it.source) }.distinct().takeIf { it.isNotEmpty() }
@@ -293,7 +296,7 @@ object AgendaMobile {
 
 suspend fun ApiClient.agenda(du: String, au: String, eleveId: String? = null): VueAgenda =
     get(
-        "/agenda?du=${ApiClient.q(du)}&au=${ApiClient.q(au)}" + (eleveId?.let { "&eleve_id=${ApiClient.q(it)}" } ?: ""),
+        "/agenda?du=${ApiClient.q(du)}&au=${ApiClient.q(au)}&sources=${AgendaMobile.SOURCES}" + (eleveId?.let { "&eleve_id=${ApiClient.q(it)}" } ?: ""),
         VueAgenda.serializer(),
     )
 

@@ -123,7 +123,7 @@ private struct DetailEvenement: View {
                 }
             }
         }
-        if let k = e.coupon {
+        if let k = e.coupon, AgendaMobile.peutRepondre(e) {
             Section(k.question) {
                 ForEach(Array(k.choix.enumerated()), id: \.offset) { i, libelle in
                     Button {
@@ -150,6 +150,8 @@ private struct DetailEvenement: View {
                 maj = try await modele.cles.executer(intention, famille: famille) { k in try await appel(k) }
             } catch ErreurApi.nonAuthentifie {
                 modele.sessionPerdue()
+            } catch ErreurApi.appliTropAncienne(let m) {
+                modele.miseAJourRequise = m
             } catch is CancellationError {
             } catch {
                 erreur = error.localizedDescription
@@ -168,6 +170,7 @@ struct TravauxAFaireSection: View {
     let peutCocher: Bool
     @State private var erreur: String?
     @State private var rechargement = 0
+    @State private var enCours = false
 
     var body: some View {
         Section("À faire") {
@@ -194,7 +197,7 @@ struct TravauxAFaireSection: View {
             if AgendaMobile.remiseSurLeWeb(a) { Text("À rendre en ligne : ouvrez ScolIA sur un ordinateur.").font(.footnote) }
         }
         if peutCocher {
-            Button { basculer(a) } label: {
+            Button { if !enCours { basculer(a) } } label: {
                 HStack {
                     Image(systemName: a.fait ? "checkmark.circle.fill" : "circle")
                     contenu
@@ -215,8 +218,10 @@ struct TravauxAFaireSection: View {
 
     private func basculer(_ a: TravailAFaire) {
         erreur = nil
+        enCours = true
         let fait = !a.fait
         Task { @MainActor in
+            defer { enCours = false }
             do {
                 try await modele.cles.executer(AgendaMobile.intentionFait(a.travail.id, fait), famille: "cahier-fait:\(a.travail.id):") { k in
                     try await modele.client!.marquerTravailFait(a.travail.id, fait: fait, cle: k)
@@ -224,6 +229,8 @@ struct TravauxAFaireSection: View {
                 rechargement += 1
             } catch ErreurApi.nonAuthentifie {
                 modele.sessionPerdue()
+            } catch ErreurApi.appliTropAncienne(let m) {
+                modele.miseAJourRequise = m
             } catch is CancellationError {
             } catch {
                 erreur = error.localizedDescription

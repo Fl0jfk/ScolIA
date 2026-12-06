@@ -234,6 +234,9 @@ public enum AgendaMobile {
     /// Durée de la plage affichée (le serveur refuse 42 jours ou plus).
     public static let joursAffiches = 14
 
+    /// Sources demandées : `echeances`, `partages` et `sorties` ne sont pas encore branchées côté serveur (message permanent sinon).
+    public static let sources = "evenements,rendez_vous,edt,calendrier,semaine_etablissement"
+
     static let calendrier: Calendar = {
         var c = Calendar(identifier: .gregorian)
         c.timeZone = TimeZone(identifier: "UTC")!
@@ -350,7 +353,7 @@ public enum AgendaMobile {
     public static func ouvrable(_ e: ElementAgenda) -> Bool { e.source == "evenements" && !(e.identifiant ?? "").isEmpty }
 
     /// Réponse possible : publié, pas organisateur. Le serveur refuse tout autre cas (404 ou 409).
-    public static func peutRepondre(_ e: EvenementAgenda) -> Bool { e.statut == "publie" && !e.jeSuisOrganisateur }
+    public static func peutRepondre(_ e: EvenementAgenda) -> Bool { e.statut == "publie" && !e.jeSuisOrganisateur && e.maReponse != nil }
 
     public static func sourcesAbsentes(_ v: VueAgenda) -> String? {
         var vus: [String] = []
@@ -437,7 +440,7 @@ public enum AgendaMobile {
 
 public extension ApiClient {
     func agenda(du: String, au: String, eleveId: String? = nil) async throws -> VueAgenda {
-        try await get("/agenda?du=\(q(du))&au=\(q(au))" + (eleveId.map { "&eleve_id=\(q($0))" } ?? ""))
+        try await get("/agenda?du=\(q(du))&au=\(q(au))&sources=\(AgendaMobile.sources)" + (eleveId.map { "&eleve_id=\(q($0))" } ?? ""))
     }
 
     func evenementAgenda(_ id: String) async throws -> EvenementAgenda { try await get("/agenda/evenements/\(seg(id))") }

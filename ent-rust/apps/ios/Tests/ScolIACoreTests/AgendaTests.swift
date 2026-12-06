@@ -26,7 +26,7 @@ final class AgendaTests: XCTestCase {
     """
 
     func testDecodeLaVueEtClasseParJour() async throws {
-        let s = FauxServeur(["GET /agenda?du=2026-12-07&au=2026-12-20&eleve_id=e1": (200, vue)])
+        let s = FauxServeur(["GET /agenda?du=2026-12-07&au=2026-12-20&sources=evenements,rendez_vous,edt,calendrier,semaine_etablissement&eleve_id=e1": (200, vue)])
         let v = try await client(s).agenda(du: "2026-12-07", au: "2026-12-20", eleveId: "e1")
         XCTAssertEqual(v.elements.count, 3)
         let jours = AgendaMobile.parJour(v)
@@ -83,6 +83,8 @@ final class AgendaTests: XCTestCase {
         let annule = detail.replacingOccurrences(of: #""statut":"publie""#, with: #""statut":"annule""#)
         XCTAssertFalse(AgendaMobile.peutRepondre(try ApiClient.decodeur.decode(EvenementAgenda.self, from: Data(organisateur.utf8))))
         XCTAssertFalse(AgendaMobile.peutRepondre(try ApiClient.decodeur.decode(EvenementAgenda.self, from: Data(annule.utf8))))
+        let nonInvite = detail.replacingOccurrences(of: #""ma_reponse":"oui""#, with: #""ma_reponse":null"#)
+        XCTAssertFalse(AgendaMobile.peutRepondre(try ApiClient.decodeur.decode(EvenementAgenda.self, from: Data(nonInvite.utf8))), "non invité : le serveur répondrait 404")
     }
 
     let travaux = """

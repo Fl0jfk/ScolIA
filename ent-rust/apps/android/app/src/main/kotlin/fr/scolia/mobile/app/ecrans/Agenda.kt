@@ -175,7 +175,7 @@ private fun DetailEvenement(modele: AppModele, element: ElementAgenda, retour: (
                     ReponseAgenda.entries.forEach { r ->
                         val choisie = e.maReponse == r.code
                         val action = {
-                            lancer(AgendaMobile.intentionReponse(id, r), "agenda-reponse:$id:") { k -> client.repondreInvitation(id, r, k) }
+                            if (!envoi) lancer(AgendaMobile.intentionReponse(id, r), "agenda-reponse:$id:") { k -> client.repondreInvitation(id, r, k) }
                             Unit
                         }
                         val modif = Modifier.weight(1f).heightIn(min = 48.dp).semantics {
@@ -187,13 +187,13 @@ private fun DetailEvenement(modele: AppModele, element: ElementAgenda, retour: (
                     }
                 }
             }
-            e.coupon?.let { k ->
+            e.coupon?.takeIf { AgendaMobile.peutRepondre(e) }?.let { k ->
                 Text(k.question, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
                 k.choix.forEachIndexed { i, libelle ->
                     val n = i + 1
                     val choisi = k.monChoix == n
                     val action = {
-                        lancer(AgendaMobile.intentionCoupon(id, n), "agenda-coupon:$id:") { cle -> client.repondreCoupon(id, n, cle) }
+                        if (!envoi) lancer(AgendaMobile.intentionCoupon(id, n), "agenda-coupon:$id:") { cle -> client.repondreCoupon(id, n, cle) }
                         Unit
                     }
                     val modif = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("coupon-$n")
@@ -215,6 +215,7 @@ private fun DetailEvenement(modele: AppModele, element: ElementAgenda, retour: (
 fun TravauxAFaire(modele: AppModele, eleveId: String?, peutCocher: Boolean) {
     val client = modele.client!!
     var erreur by remember(eleveId) { mutableStateOf<String?>(null) }
+    var enCours by remember(eleveId) { mutableStateOf(false) }
     val portee = rememberCoroutineScope()
     Titre("À faire")
     MessageErreur(erreur)
@@ -223,7 +224,8 @@ fun TravauxAFaire(modele: AppModele, eleveId: String?, peutCocher: Boolean) {
         direct(client.travauxAFaire(du, au, eleveId))
     }) { liste, recharger ->
         if (liste.isEmpty()) Text("Rien à faire pour les prochains jours.")
-        AgendaMobile.trier(liste).forEach { a -> LigneTravail(a, peutCocher) { fait ->
+        AgendaMobile.trier(liste).forEach { a -> LigneTravail(a, peutCocher && !enCours) { fait ->
+            enCours = true
             portee.launch {
                 erreur = null
                 try {
@@ -239,6 +241,8 @@ fun TravauxAFaire(modele: AppModele, eleveId: String?, peutCocher: Boolean) {
                     throw e
                 } catch (e: Exception) {
                     erreur = e.message
+                } finally {
+                    enCours = false
                 }
             }
         } }
@@ -282,10 +286,11 @@ fun ChangementsEdt(modele: AppModele, eleveId: String) {
             Card(Modifier.fillMaxWidth().padding(bottom = 8.dp).testTag("edt-changements")) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("Changements à venir", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-                    avenir.forEach { ch ->
+                    avenir.take(6).forEach { ch ->
                         Text("${AgendaMobile.titreJour(ch.jour)} · ${AgendaMobile.libelleChangement(ch)}", style = MaterialTheme.typography.bodyLarge)
                         AgendaMobile.detailChangement(ch).takeIf { it.isNotBlank() }?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
+                    if (avenir.size > 6) Text("et ${avenir.size - 6} autre(s) changement(s) : voir le web.", style = MaterialTheme.typography.bodySmall)
                 }
             }
         }

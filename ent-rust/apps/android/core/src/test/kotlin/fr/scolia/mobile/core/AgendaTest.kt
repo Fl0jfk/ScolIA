@@ -28,7 +28,7 @@ class AgendaTest {
 
     @Test
     fun decode_la_vue_et_classe_par_jour() = runTest {
-        val s = FauxServeur(mapOf("GET /agenda?du=2026-12-07&au=2026-12-20&eleve_id=e1" to ReponseHttp(200, vue)))
+        val s = FauxServeur(mapOf("GET /agenda?du=2026-12-07&au=2026-12-20&sources=evenements,rendez_vous,edt,calendrier,semaine_etablissement&eleve_id=e1" to ReponseHttp(200, vue)))
         val v = client(s).agenda("2026-12-07", "2026-12-20", "e1")
         assertEquals(3, v.elements.size)
         val jours = AgendaMobile.parJour(v)
@@ -82,6 +82,7 @@ class AgendaTest {
         val base = Json.decodeDetail(detail)
         assertFalse(AgendaMobile.peutRepondre(base.copy(jeSuisOrganisateur = true)))
         assertFalse(AgendaMobile.peutRepondre(base.copy(statut = "annule")))
+        assertFalse(AgendaMobile.peutRepondre(base.copy(maReponse = null)), "non invité : le serveur répondrait 404")
     }
 
     private val travaux = """[
