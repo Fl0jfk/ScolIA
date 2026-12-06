@@ -5,6 +5,7 @@
 
 use axum::extract::{Path, Query, State};
 use axum::http::{header, HeaderValue, StatusCode};
+use axum::response::IntoResponse;
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use chrono::{NaiveDate, Utc};
@@ -22,6 +23,7 @@ pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/accueil/visites", get(registre).post(arrivee))
         .route("/accueil/visites/presents", get(presents))
+        .route("/accueil/visites/csv", get(registre_csv))
         .route("/accueil/visites/{id}/depart", post(depart))
 }
 
@@ -111,4 +113,35 @@ async fn registre(
         .await
         .map_err(map_db)?;
     Ok(sans_cache(v))
+}
+
+async fn registre_csv(
+    State(s): State<AppState>,
+    se: EntSession,
+    Query(p): Query<Periode>,
+) -> Res<axum::response::Response> {
+    let csv = s
+        .ent
+        .registre_visites_csv_a(
+            se.etablissement_id,
+            se.user_id,
+            &se.role,
+            p.du,
+            p.au,
+            Utc::now(),
+        )
+        .await
+        .map_err(map_db)?;
+    Ok((
+        [
+            (header::CONTENT_TYPE, "text/csv; charset=utf-8"),
+            (
+                header::CONTENT_DISPOSITION,
+                "attachment; filename=\"registre-visiteurs.csv\"",
+            ),
+            (header::CACHE_CONTROL, "no-store"),
+        ],
+        csv,
+    )
+        .into_response())
 }
