@@ -769,7 +769,7 @@ Exceptions D-036 : **aucune**.
 ### 28.2 Soumis à Florian
 | N° | Question | Recommandation |
 |---|---|---|
-| Q-VI1 | **Brique média** | LiveKit auto-hébergé (Apache-2.0), TURN intégré, sans LiveKit Cloud ; repli Galène ; décision après la preuve VI0 |
+| Q-VI1 | **Brique média** | **TRANCHÉE par Florian le 2026-12-06 : LiveKit auto-hébergé** (Apache-2.0), TURN intégré, sans LiveKit Cloud ; d'abord sur la **même machine Scaleway que l'ENT, dans un processus séparé** (instance dédiée à rediscuter après l'essai de charge VI0, Q-VI3) ; repli Galène conservé derrière le port `visio` |
 | Q-VI2 | **Client web** : SDK JavaScript officiel dans un îlot isolé (exception à D-002), ou client Rust/WASM maison | Îlot JavaScript figé et isolé pour la V1 ; client Rust étudié ensuite |
 | Q-VI3 | **Coût** : instance média dédiée et bande passante sortante | Chiffrage après l'essai de charge VI0 |
 | Q-VI4 | **STUN Google dans Next.js** (IP des personnels transmise à Google) | À traiter par vous dans Next.js (STUN auto-hébergé ou désactivation des appels) ou à inscrire au registre ; le pilote ne touche pas Next.js |
