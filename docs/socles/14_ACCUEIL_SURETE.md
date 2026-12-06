@@ -20,7 +20,7 @@
 | AC1 | Avis à la personne visitée à l'arrivée (notification, consommateur dédié) ; rendez-vous attendus (lien avec l'agenda, socle 19) ; pré-enregistrement ; export CSV du registre. | à faire |
 | AC2 | Remise d'un élève à une personne autorisée, vérifiée contre le socle 4 (liens, interdictions, autorité) ; sortie anticipée avec avis aux responsables. | à faire |
 | AC3 | Régimes et autorisations de sortie (niveau, régime, emploi du temps), contrôle aux portes (reprend sorties 062–065 et badge 036). | à faire |
-| AC4 | Mise en sûreté PPMS : déclenchement d'une alerte, liste des présents en temps réel (élèves via l'appel du socle 12, internes via le port d'I5, visiteurs via AC0, personnels), appel d'urgence par adulte. | à faire |
+| AC4 | **AC4a fait** (alerte, appel d'urgence par adulte, situation ; `14_ACCUEIL_SURETE_AC4A_LIVRAISON.md`) ; reste AC4b (élèves attendus par groupe via l'appel du socle 12, personnels sur site, hors-ligne). Mise en sûreté PPMS : déclenchement d'une alerte, liste des présents en temps réel (élèves via l'appel du socle 12, internes via le port d'I5, visiteurs via AC0, personnels), appel d'urgence par adulte. | à faire |
 | AC5 | Comptes rendus d'exercice PPMS et registre de sécurité ; rappels des exercices obligatoires. | à faire |
 | AC6 | Main courante de l'accueil. | à faire |
 | AC7 | Écrans Leptos (accueil, présents, alerte), mobile. | à faire |
@@ -38,3 +38,11 @@
 ## 4. Choix par défaut (D-069)
 
 6 mois de conservation de l'identité ; 18 h de visite ouverte ; accueil sans droit de relecture du registre.
+
+## 5. Règles du lot AC4a (alerte de mise en sûreté)
+
+* **R-AC9** Une seule alerte ouverte à la fois par établissement (`confinement`, `evacuation`, `intrusion` ; réelle ou exercice). La consigne officielle est un texte fixe selon le type (« EXERCICE. » en tête pour un exercice) ; la direction peut y ajouter une précision de 200 caractères, visible de tous. L'accueil des portails (socle 29) la lit par le port `PortAlerte`.
+* **R-AC10** Une alerte ne se supprime jamais ; sa levée (une fois, avec un bilan sans nom) est la seule modification. Droit `accueil.alerte` (administration, direction, secrétariat, vie scolaire, accueil).
+* **R-AC11** Tout adulte du personnel (`accueil.appel_urgence`) signale l'effectif de son groupe, les élèves manquants (identifiants vérifiés dans l'établissement), les blessés et son besoin (`rien`, `aide`, `secours`). Son dernier appel fait foi ; les précédents restent (ajout seul).
+* **R-AC12** La situation en direct (appels classés secours puis aide puis manquants, totaux, visiteurs et accompagnants sur site, présents de l'internat par le port du socle 41) est réservée à `accueil.alerte` et journalisée ; la liste nominative des visiteurs exige aussi `accueil.visiteurs`.
+* **R-AC13** Les événements (`accueil.alerte_declenchee`, `accueil.alerte_appel`, `accueil.alerte_levee`) portent des codes et des effectifs, jamais un nom, un lieu ni un identifiant d'élève.
