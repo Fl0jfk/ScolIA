@@ -13,6 +13,8 @@ enum class Module(val titre: String) {
     SAISIE_NOTES("Saisir des notes"),
     AGENDA("Cahier de textes"),
     EDT("Emploi du temps"),
+    /** Agenda (socle 19) : événements, rendez-vous et échéances de la personne, ou de l'enfant pour une famille. */
+    CALENDRIER("Agenda"),
     MESSAGERIE("Messages"),
     SIGNALER("Signaler un incident"),
     /** Inclusion (IN10a) : élèves accompagnés par l'AESH connecté. */
@@ -66,8 +68,8 @@ object Capacites {
         val m = linkedSetOf(Module.ACCUEIL)
         var enseigne = false
         when (profil) {
-            Profil.ELEVE -> m += listOf(Module.EDT, Module.AGENDA, Module.NOTES, Module.MESSAGERIE, Module.MES_AMENAGEMENTS)
-            Profil.FAMILLE -> m += listOf(Module.ABSENCES, Module.NOTES, Module.AGENDA, Module.MESSAGERIE, Module.EDT, Module.MES_AMENAGEMENTS)
+            Profil.ELEVE -> m += listOf(Module.EDT, Module.AGENDA, Module.CALENDRIER, Module.NOTES, Module.MESSAGERIE, Module.MES_AMENAGEMENTS)
+            Profil.FAMILLE -> m += listOf(Module.ABSENCES, Module.NOTES, Module.AGENDA, Module.CALENDRIER, Module.MESSAGERIE, Module.EDT, Module.MES_AMENAGEMENTS)
             Profil.PERSONNEL -> {
                 fun a(action: String, portee: (String) -> Boolean = { true }) =
                     droits.any { it.action == action && portee(it.portee) }
@@ -84,7 +86,7 @@ object Capacites {
                 // `POST /eleves/{id}/notes` reste fermée (410, V0 D1). Le serveur ne rend que les cours du compte.
                 if (a("notes.saisir")) m += Module.SAISIE_NOTES
                 if (enseigne) m += Module.AGENDA
-                m += listOf(Module.MESSAGERIE, Module.EDT)
+                m += listOf(Module.MESSAGERIE, Module.EDT, Module.CALENDRIER)
                 // Registre des violations (socle 27) : tout personnel déclare en trente secondes ; le registre reste
                 // sur le web. Élèves et familles passent par le guichet des droits.
                 if (a("violations.declarer")) m += Module.SIGNALER
@@ -111,7 +113,7 @@ object Capacites {
     private fun ordreNavigation(modules: List<Module>): List<Module> {
         val prioritaires = listOf(
             Module.ACCUEIL, Module.APPEL, Module.VIE_SCOLAIRE, Module.ABSENCES,
-            Module.MESSAGERIE, Module.NOTES, Module.EDT, Module.AGENDA, Module.SAISIE_NOTES, Module.SIGNALER,
+            Module.MESSAGERIE, Module.NOTES, Module.EDT, Module.AGENDA, Module.CALENDRIER, Module.SAISIE_NOTES, Module.SIGNALER,
         )
         val tri = modules.sortedBy { mod -> prioritaires.indexOf(mod).let { if (it < 0) Int.MAX_VALUE else it } }
         // « Mon compte » toujours en dernier.

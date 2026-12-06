@@ -2,7 +2,7 @@ import Foundation
 
 /// Écrans de l'appli quotidienne (D-003), dans l'ordre d'affichage par défaut.
 public enum Module: String, CaseIterable, Identifiable, Sendable {
-    case accueil, appel, vieScolaire, absences, notes, saisieNotes, agenda, edt, messagerie, signaler, aesh, mesAmenagements, profil
+    case accueil, appel, vieScolaire, absences, notes, saisieNotes, agenda, edt, calendrier, messagerie, signaler, aesh, mesAmenagements, profil
     public var id: String { rawValue }
     public var titre: String {
         switch self {
@@ -14,6 +14,7 @@ public enum Module: String, CaseIterable, Identifiable, Sendable {
         case .saisieNotes: return "Saisir des notes"
         case .agenda: return "Cahier de textes"
         case .edt: return "Emploi du temps"
+        case .calendrier: return "Agenda"
         case .messagerie: return "Messages"
         case .signaler: return "Signaler un incident"
         case .aesh: return "Mes élèves"
@@ -32,6 +33,7 @@ public enum Module: String, CaseIterable, Identifiable, Sendable {
         case .saisieNotes: return "square.and.pencil"
         case .agenda: return "book"
         case .edt: return "calendar"
+        case .calendrier: return "calendar.badge.clock"
         case .messagerie: return "envelope"
         case .signaler: return "lock.shield"
         case .aesh: return "person.2"
@@ -83,8 +85,8 @@ public enum Capacites {
         var m: [Module] = [.accueil]
         var enseigne = false
         switch profil {
-        case .eleve: m += [.edt, .agenda, .notes, .messagerie, .mesAmenagements]
-        case .famille: m += [.absences, .notes, .agenda, .messagerie, .edt, .mesAmenagements]
+        case .eleve: m += [.edt, .agenda, .calendrier, .notes, .messagerie, .mesAmenagements]
+        case .famille: m += [.absences, .notes, .agenda, .calendrier, .messagerie, .edt, .mesAmenagements]
         case .personnel:
             func a(_ action: String, _ portee: (String) -> Bool = { _ in true }) -> Bool {
                 droits.contains { $0.action == action && portee($0.portee) }
@@ -101,7 +103,7 @@ public enum Capacites {
             // `POST /eleves/{id}/notes` reste fermée (410, V0 D1). Le serveur ne rend que les cours du compte.
             if a("notes.saisir") { m.append(.saisieNotes) }
             if enseigne { m.append(.agenda) }
-            m += [.messagerie, .edt]
+            m += [.messagerie, .edt, .calendrier]
             // Registre des violations (socle 27) : tout personnel déclare en trente secondes ; le registre reste
             // sur le web. Élèves et familles passent par le guichet des droits.
             if a("violations.declarer") { m.append(.signaler) }
@@ -109,7 +111,7 @@ public enum Capacites {
             // « Mes élèves » est proposé au personnel qui n'a ni appel, ni vie scolaire, ni saisie de notes.
             if !m.contains(.appel) && !m.contains(.vieScolaire) && !a("notes.saisir") { m.append(.aesh) }
         }
-        let ordre: [Module] = [.accueil, .appel, .vieScolaire, .absences, .messagerie, .notes, .edt, .agenda, .saisieNotes, .signaler]
+        let ordre: [Module] = [.accueil, .appel, .vieScolaire, .absences, .messagerie, .notes, .edt, .agenda, .calendrier, .saisieNotes, .signaler]
         let tries = m.sorted { (ordre.firstIndex(of: $0) ?? 99) < (ordre.firstIndex(of: $1) ?? 99) }
         return Espace(profil: profil, modules: tries + [.profil], enrolementRequis: false, enseigne: enseigne)
     }

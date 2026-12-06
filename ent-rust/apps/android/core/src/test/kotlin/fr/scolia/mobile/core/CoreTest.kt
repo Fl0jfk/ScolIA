@@ -163,13 +163,17 @@ class CapacitesTest {
     @Test
     fun sans_droit_le_personnel_n_a_que_le_socle() {
         val e = Capacites.espacePour(me("direction"), emptyList())
-        assertEquals(listOf(Module.ACCUEIL, Module.MESSAGERIE, Module.EDT, Module.AESH, Module.PROFIL), e.modules)
+        assertEquals(listOf(Module.ACCUEIL, Module.MESSAGERIE, Module.EDT, Module.CALENDRIER, Module.AESH, Module.PROFIL), e.modules)
     }
 
     @Test
     fun inclusion_mes_amenagements_pour_l_eleve_et_la_famille_mes_eleves_pour_le_personnel_sans_appel() {
         assertTrue(Capacites.espacePour(me("parent"), emptyList()).contient(Module.MES_AMENAGEMENTS))
         assertTrue(Capacites.espacePour(me("eleve", "el1"), emptyList()).contient(Module.MES_AMENAGEMENTS))
+        // Agenda (socle 19) : tous les profils.
+        assertTrue(Capacites.espacePour(me("parent"), emptyList()).contient(Module.CALENDRIER))
+        assertTrue(Capacites.espacePour(me("eleve", "el1"), emptyList()).contient(Module.CALENDRIER))
+        assertTrue(Capacites.espacePour(me("prof"), droitsProf).contient(Module.CALENDRIER))
         assertFalse(Capacites.espacePour(me("prof"), droitsProf).contient(Module.AESH), "un professeur passe par l'appel")
         assertFalse(Capacites.espacePour(me("cpe"), listOf(Droit("appel.verifier", "etablissement"))).contient(Module.AESH))
         assertFalse(Capacites.espacePour(me("parent"), emptyList()).contient(Module.AESH))
@@ -180,7 +184,7 @@ class CapacitesTest {
     fun saisie_de_notes_par_la_grille_avec_le_droit() {
         // Palier « notes eva » : la saisie passe par `/eva/*` (l'ancienne `POST /eleves/{id}/notes` reste fermée, 410).
         val e = Capacites.espacePour(me("x"), listOf(Droit("notes.saisir", "designes", listOf("c1"))))
-        assertEquals(listOf(Module.ACCUEIL, Module.MESSAGERIE, Module.EDT, Module.SAISIE_NOTES, Module.PROFIL), e.modules)
+        assertEquals(listOf(Module.ACCUEIL, Module.MESSAGERIE, Module.EDT, Module.CALENDRIER, Module.SAISIE_NOTES, Module.PROFIL), e.modules)
         // Sans le droit, pas d'écran (le serveur refuserait de toute façon).
         assertFalse(Capacites.espacePour(me("x"), listOf(Droit("notes.lire", "etablissement"))).contient(Module.SAISIE_NOTES))
     }
