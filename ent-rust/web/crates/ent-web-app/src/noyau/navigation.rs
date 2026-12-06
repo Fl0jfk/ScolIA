@@ -27,6 +27,8 @@ pub const MISSIONS_PERSONNEL: &str = "/web/personnels/missions";
 pub const REPARTITION_PERSONNEL: &str = "/web/personnels/repartition";
 /// Revue des accès du personnel et qualité (socle 6, P11g) : réservée à `acces.revue`.
 pub const REVUE_ACCES_PERSONNEL: &str = "/web/personnels/revue-acces";
+/// Pouvoirs de signature et délégations par objet (socle 6, P6) : tout le personnel (ses pouvoirs, déléguer).
+pub const POUVOIRS_SIGNATURE: &str = "/web/personnels/signature";
 /// Inclusion (socle 35) : accueil du module, selon `GET /inclusion/mes-acces` (entrée proposée à qui a une capacité).
 pub const INCLUSION: &str = "/web/inclusion";
 pub const APPEL: &str = "/web/appel";
@@ -405,6 +407,13 @@ pub fn entrees_avec_moteur(droits: Droits, moteur: &DroitsMoteur) -> Vec<EntreeN
             "Répartition N+1",
             REPARTITION_PERSONNEL,
             NomIcone::Agenda,
+        ));
+    }
+    if droits.personnel && (moteur.peut_habiliter_signature() || moteur.peut_gerer_delegations()) {
+        v.push(entree(
+            "Pouvoirs de signature",
+            POUVOIRS_SIGNATURE,
+            NomIcone::Passkey,
         ));
     }
     if droits.personnel && moteur.peut_revoir_acces() {
@@ -814,6 +823,33 @@ mod tests {
         }
         // Chemins disjoints : « Délégations » ne s'allume pas sur la revue.
         assert!(!ent_web_ui::lien_actif(DELEGATIONS, REVUE_ACCES_PERSONNEL));
+    }
+
+    #[test]
+    fn les_pouvoirs_de_signature_suivent_le_moteur() {
+        let chef = DroitsMoteur::new(vec![droit("signature.habiliter", "etablissement")]);
+        let gestion = DroitsMoteur::new(vec![droit("delegations.gerer", "etablissement")]);
+        for moteur in [&chef, &gestion] {
+            for role in ["admin", "direction"] {
+                let v = adresses(droits_du_role(role), moteur);
+                assert!(v.contains(&POUVOIRS_SIGNATURE.to_string()), "{role}");
+            }
+        }
+        // Sans le droit, ou sans réponse du moteur : aucune entrée (l'adresse reste ouverte au personnel) ;
+        // famille et élève : jamais.
+        let sans = adresses(droits_du_role("admin"), &DroitsMoteur::default());
+        assert!(!sans.contains(&POUVOIRS_SIGNATURE.to_string()));
+        for role in ["parent", "eleve"] {
+            let v = adresses(droits_du_role(role), &chef);
+            assert!(!v.contains(&POUVOIRS_SIGNATURE.to_string()), "{role}");
+        }
+        // Chemins disjoints : « Revue des accès » et « Délégations » ne s'allument pas sur les pouvoirs.
+        assert!(!ent_web_ui::lien_actif(
+            REVUE_ACCES_PERSONNEL,
+            POUVOIRS_SIGNATURE
+        ));
+        assert!(!ent_web_ui::lien_actif(DELEGATIONS, POUVOIRS_SIGNATURE));
+        assert!(!ent_web_ui::lien_actif(POUVOIRS_SIGNATURE, DELEGATIONS));
     }
 
     #[test]

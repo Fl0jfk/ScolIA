@@ -106,6 +106,11 @@ impl DroitsMoteur {
         self.a("delegations.gerer")
     }
 
+    /// Habiliter à signer et organiser l'intérim de direction (`signature.habiliter`, chef d'établissement).
+    pub fn peut_habiliter_signature(&self) -> bool {
+        self.a("signature.habiliter")
+    }
+
     /// Fiche d'organisation d'un agent (`personnels.lire`, direction et secrétariat).
     pub fn peut_lire_personnels(&self) -> bool {
         self.a("personnels.lire")

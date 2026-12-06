@@ -46,6 +46,7 @@ pub mod personnels_depart;
 pub mod personnels_missions;
 pub mod personnels_repartition;
 pub mod personnels_revue;
+pub mod personnels_signature;
 pub mod protections;
 pub mod recherche;
 pub mod recuperation;
