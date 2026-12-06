@@ -15,6 +15,7 @@
 
 pub mod absences_personnels;
 pub mod acces_traces;
+pub mod accueil;
 pub mod afaire;
 pub mod agenda;
 pub mod appel;
@@ -35,6 +36,7 @@ pub mod demandes;
 pub mod discipline;
 pub mod discipline_d1;
 pub mod discipline_d2;
+pub mod discipline_d3;
 pub mod dossier;
 pub mod edt;
 pub mod edt_s2;
