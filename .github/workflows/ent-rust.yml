@@ -1,0 +1,979 @@
+# CI de l'ENT Rust (backend `ent-rust/` + frontend Leptos `ent-rust/web/`) — D-015.
+# Indépendante des workflows Next.js : déclenchée uniquement sur la branche ENT.
+# Aucun secret, aucun déploiement, aucune base distante : PostgreSQL éphémère local
+# au runner (127.0.0.1), données fictives de labo uniquement.
+
+name: ENT Rust
+
+on:
+  push:
+    branches: [ENT]
+    paths: ["ent-rust/**", ".github/workflows/ent-rust.yml"]
+  pull_request:
+    branches: [ENT]
+    paths: ["ent-rust/**", ".github/workflows/ent-rust.yml"]
+    # 5-12 : file d'attente des runners saturée (une quinzaine de PR x ~50 jobs). Une PR en brouillon ne lance
+    # que formatage et audits ; la CI complète démarre quand elle passe « prête pour relecture » (ready_for_review).
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # Un nouveau run annule l'ancien sur la même branche de lot ; JAMAIS sur ENT (règle 27 de PILOTAGE.md).
+  group: ent-rust-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/ENT' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"          # inutile en CI, alourdit le cache
+  CARGO_PROFILE_DEV_DEBUG: "0"    # pas d'info de débogage en CI
+  RUST_MIN_STACK: "16777216"      # même réglage qu'ent-api (ui.rs)
+  RUST_TOOLCHAIN: "1.99.0"
+
+jobs:
+  formatage:
+    name: Formatage (cargo fmt)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+          components: rustfmt
+      - name: Frontend Leptos et ent-types (bloquant)
+        run: |
+          # -p explicite : `--all` formaterait aussi les crates du backend (dépendances par chemin).
+          cargo fmt --manifest-path ent-rust/web/Cargo.toml -p ent-web-ui -p ent-web-api -p ent-web-app -p ent-web-server -p ent-web-session --check
+          cargo fmt --manifest-path ent-rust/Cargo.toml -p ent-types --check
+      - name: Backend existant (dette de formatage connue, non bloquant)
+        # 706 écarts recensés le 2026-11-03 (code antérieur jamais formaté).
+        # Rendu bloquant après le commit de formatage dédié (décision en attente).
+        continue-on-error: true
+        run: cargo fmt --manifest-path ent-rust/Cargo.toml --all --check
+
+  audits:
+    name: Audits des dépendances
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny@0.20.2,cargo-audit@0.22.2
+      - name: cargo deny (vulnérabilités, licences, doublons, provenance)
+        run: |
+          cargo deny --manifest-path ent-rust/Cargo.toml check
+          cargo deny --manifest-path ent-rust/web/Cargo.toml check
+      - name: cargo audit — backend
+        working-directory: ent-rust
+        run: cargo audit
+      - name: cargo audit — frontend
+        working-directory: ent-rust/web
+        run: cargo audit
+
+  # ---------------------------------------------------------------------------------------------
+  # Backend en parallèle (cf. docs/PILOTAGE.md, règle 4). Avant : un seul job de 1 h 45 à 3 h 30
+  # (suite complète d'un bloc, un seul fil, une seule base). Maintenant :
+  #   backend-lint     clippy (avec / sans labo, ent-types -D warnings), compilation production,
+  #                    séparation labo / production (L4)                                 ┐ en parallèle
+  #   backend-archive  compile UNE fois les binaires de test (avec labo, sans labo) et les publie  ┘
+  #   tests-labo       20 tranches (cargo nextest, partition count:i/20), chacune sur son PostgreSQL
+  #   tests-sans-labo  tests `-p ent-api -p ent-db` sans la feature labo (comme avant)
+  #   backend          job final : agrège les résultats ET vérifie que chaque test listé a été exécuté.
+  # Le nom du dernier job reste « Backend (clippy, compilation, tests) » (contrôle stable).
+  # ---------------------------------------------------------------------------------------------
+  backend-lint:
+    name: Backend — clippy, compilation production, séparation L4
+    if: github.event.pull_request.draft != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: ent-rust
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "ent-rust -> target"
+          shared-key: backend-lint
+      - name: Clippy (bloquant sur les avertissements)
+        run: |
+          cargo clippy --locked --workspace --all-targets -- -D warnings
+          cargo clippy --locked --workspace --all-targets --features ent-api/labo,ent-lab/labo -- -D warnings
+          cargo clippy --locked -p ent-types --all-targets -- -D warnings
+      - name: "Compilation (profil production, SANS la feature labo)"
+        run: cargo build --locked --workspace
+      - name: Séparation labo / production (L4, le binaire sans feature ne contient aucun code de labo)
+        run: |
+          set -eu
+          test -f target/debug/ent-api
+          for motif in 'DevLocalPass1!' '/labo/bootstrap' '/auth/register' 'seed_labo_cast' '/mobile/labo'; do
+            if grep -aqF -- "$motif" target/debug/ent-api; then
+              echo "::error::le binaire ent-api (sans feature labo) contient « $motif »"
+              exit 1
+            fi
+          done
+          echo "OK : ent-api sans feature labo ne contient ni mot de passe public ni route de labo."
+
+  backend-archive:
+    name: Backend — compilation des binaires de test (archives nextest)
+    if: github.event.pull_request.draft != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    env:
+      # Mémoire (2026-11-16) : à 4 compilations simultanées, l'archive « avec labo » dépasse la mémoire du
+      # runner (16 Go) depuis que ent-db a grossi : job tué en ~3 min, sans journal (runs 308, 317, 318).
+      # Reproduit en local (4 cœurs, 15 Go) : tué à -j4, passe en 4 min 10 s à -j2.
+      CARGO_BUILD_JOBS: "2"
+    defaults:
+      run:
+        working-directory: ent-rust
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "ent-rust -> target"
+          shared-key: backend-archive
+      - name: cargo-nextest (version épinglée, binaire vérifié par install-action)
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest@0.9.150
+      - name: Libérer du disque (archives, copie extraite pour l'inventaire et cache saturent les 14 Go libres)
+        # 4-12 : « No space left on device » sur les jobs d'archive nextest. Ces répertoires d'image du runner
+        # ne servent pas à la compilation Rust.
+        working-directory: /
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+      - name: Fichier d'échange de 8 Go (pointe mémoire de l'archive « avec labo »)
+        # 19-11 : « runner lost communication » 4 fois en 24 h, toujours pendant l'archive « avec labo »
+        # (même pointe mémoire qu'en novembre, ent-db a encore grossi). On ajoute de l'échange plutôt que
+        # de passer à -j1 (deux fois plus lent) ; l'échange existant du runner est conservé.
+        working-directory: /
+        run: |
+          sudo fallocate -l 8G /mnt/ent-swapfile
+          sudo chmod 600 /mnt/ent-swapfile
+          sudo mkswap /mnt/ent-swapfile
+          sudo swapon /mnt/ent-swapfile
+          free -h
+      - name: Garde mémoire earlyoom, tuer rustc avant que le runner ne s'étouffe
+        # 5-12 : ce job meurt une fois sur deux après ~49 min, sans journal (« runner perdu », runs 47396233471,
+        # 47492986812) ; la relance passe en 21 min (archive « avec labo » : 12 min). C'est un blocage mémoire
+        # (échange saturé) qui coupe le dialogue du runner, pas une lenteur. earlyoom tue le plus gros processus
+        # (rustc) dès que la mémoire ET l'échange sont presque pleins ; cargo échoue alors proprement et l'étape
+        # d'archive ci-dessous réessaie à -j1. Non bloquant si le paquet n'est pas installable.
+        run: |
+          sudo apt-get install -y --no-install-recommends earlyoom || { echo "::warning::earlyoom indisponible"; exit 0; }
+          nohup sudo earlyoom -m 6 -s 40 -r 0 --avoid '(^|/)(Runner\.Listener|Runner\.Worker|dotnet)$' > "$RUNNER_TEMP/earlyoom.log" 2>&1 &
+          sleep 1
+          pgrep -a earlyoom || echo "::warning::earlyoom non démarré"
+      - name: Archive des binaires de test AVEC la feature labo (tous les paquets)
+        run: |
+          # Un essai à -j2 borné à 30 min (le cas sain dure 12 min) ; blocage ou tué par earlyoom : un seul nouvel essai à -j1.
+          archive() { cargo nextest archive --locked --workspace --features ent-api/labo,ent-lab/labo --archive-file "$RUNNER_TEMP/labo.tar.zst"; }
+          export -f archive
+          timeout 30m bash -c archive || {
+            echo "::warning::archive échouée ou bloquée, nouvel essai à -j1"
+            CARGO_BUILD_JOBS=1 timeout 30m bash -c archive
+          }
+      - name: Archive des binaires de test SANS la feature labo (ent-api, ent-db)
+        run: |
+          # Un essai à -j2 borné à 30 min (le cas sain dure 12 min) ; blocage ou tué par earlyoom : un seul nouvel essai à -j1.
+          archive() { cargo nextest archive --locked -p ent-api -p ent-db --archive-file "$RUNNER_TEMP/sans-labo.tar.zst"; }
+          export -f archive
+          timeout 30m bash -c archive || {
+            echo "::warning::archive échouée ou bloquée, nouvel essai à -j1"
+            CARGO_BUILD_JOBS=1 timeout 30m bash -c archive
+          }
+      - name: Inventaire des tests (références du contrôle de couverture)
+        run: |
+          set -eu
+          mkdir -p "$RUNNER_TEMP/inventaire"
+          for v in labo sans-labo; do
+            cargo nextest list --color never --archive-file "$RUNNER_TEMP/$v.tar.zst" --workspace-remap . --message-format oneline > "$RUNNER_TEMP/inventaire/liste-$v.txt"
+            cargo nextest list --color never --archive-file "$RUNNER_TEMP/$v.tar.zst" --workspace-remap . --message-format oneline --run-ignored ignored-only > "$RUNNER_TEMP/inventaire/ignores-$v.txt"
+            echo "$v : $(wc -l < "$RUNNER_TEMP/inventaire/liste-$v.txt") tests listés, $(wc -l < "$RUNNER_TEMP/inventaire/ignores-$v.txt") ignorés"
+          done
+      - name: Tests de documentation (cargo test --doc, non couverts par nextest)
+        run: |
+          cargo test --locked --workspace --features ent-api/labo,ent-lab/labo --doc
+          cargo test --locked -p ent-api -p ent-db --doc
+      - uses: actions/upload-artifact@v7
+        with:
+          name: archives-nextest
+          path: |
+            ${{ runner.temp }}/labo.tar.zst
+            ${{ runner.temp }}/sans-labo.tar.zst
+          retention-days: 1
+          compression-level: 0     # déjà compressé en zstd
+      - uses: actions/upload-artifact@v7
+        with:
+          name: inventaire
+          path: ${{ runner.temp }}/inventaire
+          retention-days: 7
+
+  tests-labo:
+    name: Backend — tests avec labo (tranche ${{ matrix.tranche }}/20)
+    needs: backend-archive
+    runs-on: ubuntu-latest
+    # 90 min (et non 60) : les tranches grossissent à chaque lot ; la tranche 1 du run 306 a passé ses 161 tests en 59 min 10 s puis a été coupée.
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false      # voir tous les échecs d'un coup
+      matrix:
+        tranche: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: ent_ci
+          POSTGRES_DB: ent_ci_test
+          POSTGRES_HOST_AUTH_METHOD: trust   # conteneur jetable, accessible au seul runner
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ent_ci -d ent_ci_test" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      ENT_DATABASE_URL: postgres://ent_ci@127.0.0.1:5432/ent_ci_test
+      ENT_ENV: test   # gate_open fail-closed (1b5b1b47) : POST /auth/register des tests L2 exige un env non productif
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest@0.9.150
+      - uses: actions/download-artifact@v8
+        with:
+          name: archives-nextest
+          path: ${{ runner.temp }}/archives
+      - name: Tests avec la feature labo — tranche ${{ matrix.tranche }} sur 20 (un fil, base propre à la tranche)
+        working-directory: ent-rust
+        run: |
+          set -o pipefail
+          cargo nextest run --archive-file "$RUNNER_TEMP/archives/labo.tar.zst" --workspace-remap . \
+            --partition count:${{ matrix.tranche }}/20 --test-threads 1 --no-fail-fast --color never \
+            2>&1 | tee "$RUNNER_TEMP/execution-labo-${{ matrix.tranche }}.log"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: execution-labo-${{ matrix.tranche }}
+          path: ${{ runner.temp }}/execution-labo-${{ matrix.tranche }}.log
+          retention-days: 7
+
+  # RLS stricte (docs/securite/RLS_STRICTE.md §5) : les suites des domaines CONVERTIS rejouées avec
+  # ENT_RLS_MODE=strict (un seul domaine à ce stade : élèves et responsables ; les autres restent en mode permissif). Le harnais (tests_rls_stricte.rs) prépare la base avec le rôle propriétaire puis fait
+  # tourner le code testé sur un rôle applicatif non propriétaire, sans BYPASSRLS, `app.rls_strict = on` au
+  # niveau du rôle : tout accès qui oublie le contexte d'établissement voit 0 ligne et ne peut rien écrire.
+  # Un domaine n'entre dans ce filtre qu'une fois converti ET vert ; la liste des domaines restants est dans
+  # docs/securite/RLS_STRICTE.md §7. Ces tests sont AUSSI exécutés (en mode normal) par tests-labo : le contrôle
+  # de couverture ne regarde que les journaux `execution-labo*` et `execution-sans-labo*`.
+  tests-rls-stricte:
+    name: Backend — suites de domaine en RLS stricte (tranche ${{ matrix.tranche }}/12)
+    needs: backend-archive
+    if: github.ref == 'refs/heads/ENT'    # règle 27 : seul ENT rejoue la RLS stricte (les mêmes tests tournent en mode normal dans tests-labo)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        tranche: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: ent_ci
+          POSTGRES_DB: ent_ci_test
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ent_ci -d ent_ci_test" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      ENT_DATABASE_URL: postgres://ent_ci@127.0.0.1:5432/ent_ci_test
+      ENT_ENV: test
+      ENT_RLS_MODE: strict
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest@0.9.150
+      - uses: actions/download-artifact@v8
+        with:
+          name: archives-nextest
+          path: ${{ runner.temp }}/archives
+      - name: Suites converties en mode strict — tranche ${{ matrix.tranche }} sur 12 (un fil, base propre à la tranche)
+        working-directory: ent-rust
+        run: |
+          set -o pipefail
+          cargo nextest run --archive-file "$RUNNER_TEMP/archives/labo.tar.zst" --workspace-remap . \
+            -E 'test(/^tests_(eleve_[a-z]+|dossier_personnes|rls_stricte)::/)' \
+            --partition count:${{ matrix.tranche }}/12 --test-threads 1 --no-fail-fast --color never \
+            2>&1 | tee "$RUNNER_TEMP/execution-rls-stricte-${{ matrix.tranche }}.log"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: execution-rls-stricte-${{ matrix.tranche }}
+          path: ${{ runner.temp }}/execution-rls-stricte-${{ matrix.tranche }}.log
+          retention-days: 7
+
+  tests-sans-labo:
+    name: Backend — tests sans la feature labo (404 labo / register, /login sans mot de passe)
+    needs: backend-archive
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: ent_ci
+          POSTGRES_DB: ent_ci_test
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ent_ci -d ent_ci_test" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      ENT_DATABASE_URL: postgres://ent_ci@127.0.0.1:5432/ent_ci_test
+      ENT_ENV: test
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest@0.9.150
+      - uses: actions/download-artifact@v8
+        with:
+          name: archives-nextest
+          path: ${{ runner.temp }}/archives
+      - name: Tests sans la feature labo (ent-api, ent-db)
+        working-directory: ent-rust
+        run: |
+          set -o pipefail
+          cargo nextest run --archive-file "$RUNNER_TEMP/archives/sans-labo.tar.zst" --workspace-remap . \
+            --test-threads 1 --no-fail-fast --color never \
+            2>&1 | tee "$RUNNER_TEMP/execution-sans-labo.log"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: execution-sans-labo
+          path: ${{ runner.temp }}/execution-sans-labo.log
+          retention-days: 7
+
+  backend:
+    # Nom conservé : c'est le contrôle que la règle 6 de PILOTAGE.md attend.
+    name: Backend (clippy, compilation, tests)
+    if: always() && github.event.pull_request.draft != true
+    needs: [backend-lint, backend-archive, tests-labo, tests-sans-labo, tests-rls-stricte, portee, frontend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: "{inventaire,execution-*}"
+          path: ${{ runner.temp }}/resultats
+      - name: Aucun test ne disparaît (tout test listé est exécuté, une seule fois)
+        if: always() && needs.backend-archive.result == 'success'
+        run: |
+          python3 -I - "$RUNNER_TEMP/resultats" <<'PY'
+          import re, sys, glob, collections
+          racine = sys.argv[1]
+
+          def lire(chemin):
+              with open(chemin, encoding="utf8") as f:
+                  return [l.strip() for l in f if l.strip()]
+
+          ok = True
+          resume = []
+          detail = []
+          for variante in ("labo", "sans-labo"):
+              listes = lire(f"{racine}/inventaire/liste-{variante}.txt")
+              ignores = set(lire(f"{racine}/inventaire/ignores-{variante}.txt"))
+              attendus = set(listes) - ignores
+              motif = re.compile(r"^\s*(PASS|FAIL|FLAKY \d+/\d+|TIMEOUT|SIG\w+|LEAK|EXECFAIL)\s+\[[^\]]*\]\s+(?:\(\s*\d+/\d+\)\s+)?(\S+)\s+(\S+)\s*$")
+              vus = collections.Counter()
+              echecs = []
+              fichiers = sorted(glob.glob(f"{racine}/execution-{variante}*/*.log"))
+              for fic in fichiers:
+                  # nextest répète les échecs dans son récapitulatif final : un test = une fois par journal.
+                  deja = set()
+                  for l in lire(fic):
+                      m = motif.match(l)
+                      if m:
+                          cle = f"{m.group(2)} {m.group(3)}"
+                          if cle in deja:
+                              continue
+                          deja.add(cle)
+                          vus[cle] += 1
+                          if not m.group(1).startswith(("PASS", "FLAKY")):
+                              echecs.append(cle)
+              par_binaire = collections.OrderedDict()
+              for k in sorted(listes):
+                  b = k.split(" ", 1)[0]
+                  par_binaire.setdefault(b, [0, 0])[0] += 1
+                  if k in vus:
+                      par_binaire[b][1] += 1
+              detail.append(f"#### {variante}\n\n| binaire de test | listés | exécutés |\n|---|---|---|\n" + "\n".join(f"| {b} | {n[0]} | {n[1]} |" for b, n in par_binaire.items()))
+              manquants = sorted(attendus - set(vus))
+              inconnus = sorted(set(vus) - set(listes))
+              doubles = sorted(k for k, n in vus.items() if n > 1)
+              resume.append(f"| {variante} | {len(listes)} | {len(ignores)} | {sum(vus.values())} | {len(fichiers)} | {len(manquants)} | {len(doubles)} | {len(echecs)} |")
+              for titre, lot in (("NON EXÉCUTÉS", manquants), ("EXÉCUTÉS SANS ÊTRE LISTÉS", inconnus), ("EXÉCUTÉS PLUSIEURS FOIS", doubles), ("EN ÉCHEC", echecs)):
+                  if lot:
+                      ok = False
+                      print(f"::error::{variante} — {titre} ({len(lot)}) :")
+                      for k in lot[:50]:
+                          print("   ", k)
+              if not fichiers:
+                  ok = False
+                  print(f"::error::{variante} — aucun journal d'exécution")
+          tableau = "| variante | listés | ignorés | exécutés | journaux | manquants | doublons | échecs |\n|---|---|---|---|---|---|---|---|\n" + "\n".join(resume)
+          print(tableau)
+          print("\n\n".join(detail))
+          with open(__import__("os").environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf8") as f:
+              f.write("### Couverture des tests du backend\n\n" + tableau + "\n\n" + "\n\n".join(detail) + "\n")
+          sys.exit(0 if ok else 1)
+          PY
+      - name: Verdict (tous les jobs requis verts)
+        if: always()
+        run: |
+          set -eu
+          echo "lint=${{ needs.backend-lint.result }} archive=${{ needs.backend-archive.result }} labo=${{ needs.tests-labo.result }} sans-labo=${{ needs.tests-sans-labo.result }} rls-stricte=${{ needs.tests-rls-stricte.result }} portee=${{ needs.portee.result }} frontend=${{ needs.frontend.result }} (frontend requis : ${{ needs.portee.outputs.frontend }})"
+          for r in "${{ needs.backend-lint.result }}" "${{ needs.backend-archive.result }}" "${{ needs.tests-labo.result }}" "${{ needs.tests-sans-labo.result }}" "${{ needs.portee.result }}"; do
+            if [ "$r" != "success" ]; then
+              echo "::error::un job requis n'est pas vert ($r) — voir les jobs ci-dessus"
+              exit 1
+            fi
+          done
+          # RLS stricte : requise sur ENT seulement (règle 27). Sur une branche, « ignoré » est attendu.
+          if [ "${{ github.ref }}" = "refs/heads/ENT" ]; then
+            [ "${{ needs.tests-rls-stricte.result }}" = "success" ] || { echo "::error::RLS stricte non verte sur ENT (${{ needs.tests-rls-stricte.result }})"; exit 1; }
+          else
+            case "${{ needs.tests-rls-stricte.result }}" in skipped|success) ;; *) echo "::error::RLS stricte : ${{ needs.tests-rls-stricte.result }}"; exit 1;; esac
+          fi
+          # Frontend : requis sauf si `portee` a dit « non requis » (job ignoré = non requis, pas un échec).
+          if [ "${{ needs.portee.outputs.frontend }}" = "true" ]; then
+            [ "${{ needs.frontend.result }}" = "success" ] || { echo "::error::frontend requis mais ${{ needs.frontend.result }}"; exit 1; }
+          else
+            case "${{ needs.frontend.result }}" in skipped|success) ;; *) echo "::error::frontend : ${{ needs.frontend.result }}"; exit 1;; esac
+          fi
+
+  # Portée d'une branche (règle 27) : le frontend n'est requis que si le diff contre origin/ENT touche
+  # ent-rust/web/**, ent-rust/crates/ent-types/**, ent-rust/crates/ent-api/** ou ce workflow. ENT : toujours requis. Au moindre doute
+  # (fetch ou diff en échec, diff vide), requis.
+  portee:
+    name: Portée du run (frontend requis ?)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      frontend: ${{ steps.calcul.outputs.frontend }}
+      mobile: ${{ steps.calcul.outputs.mobile }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: calcul
+        run: |
+          requis=true
+          mobile=true
+          if [ "${{ github.event.pull_request.draft }}" = "true" ]; then
+            echo "PR en brouillon : CI lourde sautée (relecture : passer la PR en « prête » pour la lancer)"
+            echo "frontend=false" >> "$GITHUB_OUTPUT"
+            echo "mobile=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "${{ github.ref }}" != "refs/heads/ENT" ] && git fetch --no-tags origin ENT:refs/remotes/origin/ENT 2>/dev/null; then
+            if fichiers=$(git diff --name-only origin/ENT...HEAD) && [ -n "$fichiers" ]; then
+              echo "$fichiers" | head -n 50
+              if ! echo "$fichiers" | grep -qE '^(ent-rust/web/|ent-rust/crates/ent-types/|ent-rust/crates/ent-api/|\.github/workflows/ent-rust\.yml$)'; then
+                requis=false
+              fi
+              # Applis mobiles (socle 11, MB1) : requises si le diff touche ent-rust/apps/**, les fixtures du contrat
+              # mobile (ent-rust/contrat/**, MB2 : les cœurs les décodent) ou ce workflow.
+              if ! echo "$fichiers" | grep -qE '^(ent-rust/apps/|ent-rust/contrat/|\.github/workflows/ent-rust\.yml$)'; then
+                mobile=false
+              fi
+            fi
+          fi
+          echo "frontend=$requis" >> "$GITHUB_OUTPUT"
+          echo "mobile=$mobile" >> "$GITHUB_OUTPUT"
+          echo "Frontend requis : $requis ; applis mobiles requises : $mobile"
+
+  # Frontend en jobs parallèles (lot ent-ci-frontend-rapide). Le job unique de 74-78 min (run 391/396) est
+  # découpé ; aucune vérification retirée. Les jobs ci-dessous ne tournent que si `portee` le demande (règle 27) ;
+  # le job `frontend` (nom conservé) en fait la synthèse.
+  frontend-lint:
+    name: Frontend — clippy, tests unitaires, wasm32
+    needs: portee
+    if: needs.portee.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      # Mémoire (2026-12-04) : ces jobs compilent ent-api/ent-db (très gros) ; à 4 compilations simultanées le
+      # runner (16 Go) est tué (« runner perdu » après ~50 min, sans journal). Même remède que backend-archive.
+      CARGO_BUILD_JOBS: "2"
+      LEPTOS_OUTPUT_NAME: ent-web
+      LEPTOS_SITE_PKG_DIR: pkg
+    defaults:
+      run:
+        working-directory: ent-rust/web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+          targets: wasm32-unknown-unknown
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "ent-rust/web -> target"
+          shared-key: frontend-lint
+      - name: ent-types compile pour le navigateur (wasm32)
+        run: cargo build --locked --manifest-path ../Cargo.toml -p ent-types --target wasm32-unknown-unknown
+      - name: Clippy (bloquant sur les avertissements)
+        run: |
+          cargo clippy --locked -p ent-web-ui -p ent-web-api -p ent-web-app --all-targets --features ent-web-app/ssr -- -D warnings
+          cargo clippy --locked -p ent-web-server -p ent-web-session --all-targets -- -D warnings
+          cargo clippy --locked -p ent-web-server -p ent-web-session --all-targets --features ent-web-server/labo -- -D warnings
+          cargo clippy --locked -p ent-web-app --lib --target wasm32-unknown-unknown --features hydrate -- -D warnings
+      - name: Tests unitaires (design system, client API, modèle d'appel)
+        run: cargo test --locked -p ent-web-ui -p ent-web-api -p ent-web-app --features ent-web-app/ssr
+      - name: En-têtes de sécurité et parité des droits SANS la feature labo (configuration de production, sans base ni backend)
+        # Même commande que l'ancien job unique : l'archive des tests est compilée AVEC labo, cette étape garde
+        # la vérification de la CSP à nonce et de la parité des droits dans la configuration réelle.
+        run: cargo test --locked -p ent-web-server --test entetes_securite --test droits_parite
+
+  # Build de production du WebAssembly (profil wasm-release, wasm-opt, précompression) : seule vérification
+  # du paquet envoyé au navigateur. Indépendant du serveur natif (compilé dans frontend-build-serveur).
+  frontend-build-wasm:
+    name: Frontend — build release WebAssembly + précompression
+    needs: portee
+    if: needs.portee.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      LEPTOS_OUTPUT_NAME: ent-web
+      LEPTOS_SITE_PKG_DIR: pkg
+    defaults:
+      run:
+        working-directory: ent-rust/web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "ent-rust/web -> target"
+          shared-key: frontend-build-wasm
+      - name: Outils Leptos (versions épinglées, D-010)
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-leptos@0.3.11,wasm-bindgen-cli@0.2.130
+      - name: wasm-opt (binaryen version_123)
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -sSL --fail --retry 15 --retry-delay 20 --retry-max-time 420 --retry-all-errors -o binaryen.tar.gz https://github.com/WebAssembly/binaryen/releases/download/version_123/binaryen-version_123-x86_64-linux.tar.gz
+          tar xzf binaryen.tar.gz
+          echo "${{ runner.temp }}/binaryen-version_123/bin" >> "$GITHUB_PATH"
+      - name: Build Leptos du WebAssembly (release, fichiers précompressés)
+        run: cargo leptos build --release --precompress --frontend-only
+      - name: Taille des fichiers envoyés au navigateur
+        run: |
+          ls -l target/site/pkg
+          compgen -G 'target/site/pkg/*.wasm.br' > /dev/null || { echo "::error::wasm précompressé (.br) absent"; exit 1; }
+          compgen -G 'target/site/pkg/*.wasm.gz' > /dev/null || { echo "::error::wasm précompressé (.gz) absent"; exit 1; }
+
+  # Build de production du serveur natif (ent-api + pages Leptos rendues côté serveur), mêmes options qu'avant.
+  frontend-build-serveur:
+    name: Frontend — build release du serveur
+    needs: portee
+    if: needs.portee.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      # Mémoire (2026-12-04) : ces jobs compilent ent-api/ent-db (très gros) ; à 4 compilations simultanées le
+      # runner (16 Go) est tué (« runner perdu » après ~50 min, sans journal). Même remède que backend-archive.
+      CARGO_BUILD_JOBS: "2"
+      LEPTOS_OUTPUT_NAME: ent-web
+      LEPTOS_SITE_PKG_DIR: pkg
+    defaults:
+      run:
+        working-directory: ent-rust/web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "ent-rust/web -> target"
+          shared-key: frontend-build-serveur
+      - name: Outils Leptos (versions épinglées, D-010)
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-leptos@0.3.11,wasm-bindgen-cli@0.2.130
+      - name: Build Leptos du serveur (release)
+        run: cargo leptos build --release --server-only
+
+  # Compile UNE fois les binaires de test (une seule configuration de features : labo), en archive nextest.
+  frontend-archive:
+    name: Frontend — compilation des binaires de test (archive nextest)
+    needs: portee
+    if: needs.portee.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    # 4-12 : à froid (cache absent), l'archive dépasse 60 min sur un runner lent (annulée à 65 min, run 47341602277) ;
+    # 120 min laissent le premier run finir et remplir le cache, les suivants repassent à ~30 min.
+    timeout-minutes: 120
+    env:
+      # Mémoire (2026-12-04) : ces jobs compilent ent-api/ent-db (très gros) ; à 4 compilations simultanées le
+      # runner (16 Go) est tué (« runner perdu » après ~50 min, sans journal). Même remède que backend-archive.
+      CARGO_BUILD_JOBS: "2"
+      LEPTOS_OUTPUT_NAME: ent-web
+      LEPTOS_SITE_PKG_DIR: pkg
+    defaults:
+      run:
+        working-directory: ent-rust/web
+    steps:
+      - name: Libérer du disque (l'archive, sa copie extraite et le cache saturent les 14 Go libres)
+        # 4-12 : « No space left on device » à l'extraction de l'archive pour l'inventaire (run 47369472442), après 25 min
+        # de compilation. Ces répertoires d'image du runner ne servent pas à la compilation Rust.
+        working-directory: /
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "ent-rust/web -> target"
+          shared-key: frontend-archive
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest@0.9.150
+      - name: Fichier d'échange de 8 Go (pointe mémoire de l'archive, comme backend-archive)
+        working-directory: /
+        run: |
+          sudo fallocate -l 8G /mnt/ent-swapfile
+          sudo chmod 600 /mnt/ent-swapfile
+          sudo mkswap /mnt/ent-swapfile
+          sudo swapon /mnt/ent-swapfile
+          free -h
+      - name: Garde mémoire earlyoom, tuer rustc avant que le runner ne s'étouffe
+        # 5-12 : ce job meurt une fois sur deux après ~49 min, sans journal (« runner perdu », runs 47396233471,
+        # 47492986812) ; la relance passe en 21 min (archive « avec labo » : 12 min). C'est un blocage mémoire
+        # (échange saturé) qui coupe le dialogue du runner, pas une lenteur. earlyoom tue le plus gros processus
+        # (rustc) dès que la mémoire ET l'échange sont presque pleins ; cargo échoue alors proprement et l'étape
+        # d'archive ci-dessous réessaie à -j1. Non bloquant si le paquet n'est pas installable.
+        run: |
+          sudo apt-get install -y --no-install-recommends earlyoom || { echo "::warning::earlyoom indisponible"; exit 0; }
+          nohup sudo earlyoom -m 6 -s 40 -r 0 --avoid '(^|/)(Runner\.Listener|Runner\.Worker|dotnet)$' > "$RUNNER_TEMP/earlyoom.log" 2>&1 &
+          sleep 1
+          pgrep -a earlyoom || echo "::warning::earlyoom non démarré"
+      - name: Archive des binaires de test (serveur + session, feature labo)
+        run: |
+          # Un essai à -j2 borné à 30 min (le cas sain dure 12 min) ; blocage ou tué par earlyoom : un seul nouvel essai à -j1.
+          archive() { cargo nextest archive --locked -p ent-web-server -p ent-web-session --features ent-web-server/labo,ent-api/labo --archive-file "$RUNNER_TEMP/frontend.tar.zst"; }
+          export -f archive
+          timeout 30m bash -c archive || {
+            echo "::warning::archive échouée ou bloquée, nouvel essai à -j1"
+            CARGO_BUILD_JOBS=1 timeout 30m bash -c archive
+          }
+      - name: Inventaire des tests
+        run: |
+          mkdir -p "$RUNNER_TEMP/inventaire-frontend"
+          cargo nextest list --color never --archive-file "$RUNNER_TEMP/frontend.tar.zst" --workspace-remap . --message-format oneline > "$RUNNER_TEMP/inventaire-frontend/liste.txt"
+          echo "$(wc -l < "$RUNNER_TEMP/inventaire-frontend/liste.txt") tests listés"
+      - name: Tests de documentation (cargo test --doc, non couverts par nextest)
+        run: cargo test --locked -p ent-web-server -p ent-web-session --features ent-web-server/labo,ent-api/labo --doc
+      - uses: actions/upload-artifact@v7
+        with:
+          name: archive-frontend
+          path: ${{ runner.temp }}/frontend.tar.zst
+          retention-days: 1
+          compression-level: 0
+      - uses: actions/upload-artifact@v7
+        with:
+          name: inventaire-frontend
+          path: ${{ runner.temp }}/inventaire-frontend
+          retention-days: 7
+
+  # En-têtes de sécurité, parité des droits, tests contre le vrai backend, session par cookie : mêmes tests
+  # qu'avant, répartis en tranches (un fil et un PostgreSQL éphémère par tranche, comme tests-labo).
+  frontend-tests:
+    name: Frontend — tests (tranche ${{ matrix.tranche }}/6)
+    needs: frontend-archive
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        tranche: [1, 2, 3, 4, 5, 6]
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: ent_ci
+          POSTGRES_DB: ent_ci_test
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ent_ci -d ent_ci_test" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      ENT_DATABASE_URL: postgres://ent_ci@127.0.0.1:5432/ent_ci_test
+      ENT_ENV: lab
+      ENT_ALLOW_LABO: "1"
+    defaults:
+      run:
+        working-directory: ent-rust/web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest@0.9.150
+      - uses: actions/download-artifact@v8
+        with:
+          name: archive-frontend
+          path: ${{ runner.temp }}/archives
+      - name: Tests — tranche ${{ matrix.tranche }} sur 6 (un fil, base propre à la tranche)
+        run: |
+          set -o pipefail
+          cargo nextest run --archive-file "$RUNNER_TEMP/archives/frontend.tar.zst" --workspace-remap . \
+            --partition count:${{ matrix.tranche }}/6 --test-threads 1 --no-fail-fast --color never \
+            2>&1 | tee "$RUNNER_TEMP/execution-frontend-${{ matrix.tranche }}.log"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: execution-frontend-${{ matrix.tranche }}
+          path: ${{ runner.temp }}/execution-frontend-${{ matrix.tranche }}.log
+          retention-days: 7
+
+  # Synthèse : nom et condition conservés (le job `backend` et la règle 27 lisent ce résultat).
+  frontend:
+    name: Frontend Leptos (clippy, tests, build, tests contre le backend)
+    needs: [portee, frontend-lint, frontend-build-wasm, frontend-build-serveur, frontend-archive, frontend-tests]
+    if: always() && needs.portee.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v8
+        if: always() && needs.frontend-archive.result == 'success'
+        with:
+          pattern: "{inventaire-frontend,execution-frontend-*}"
+          path: ${{ runner.temp }}/resultats
+      - name: Aucun test du frontend ne disparaît (tout test listé est exécuté, une seule fois)
+        if: always() && needs.frontend-archive.result == 'success'
+        run: |
+          python3 -I - "$RUNNER_TEMP/resultats" <<'PY'
+          import re, sys, glob, collections, os
+          racine = sys.argv[1]
+          def lire(c):
+              with open(c, encoding="utf8") as f:
+                  return [l.strip() for l in f if l.strip()]
+          listes = lire(f"{racine}/inventaire-frontend/liste.txt")
+          motif = re.compile(r"^\s*(PASS|FAIL|FLAKY \d+/\d+|TIMEOUT|SIG\w+|LEAK|EXECFAIL)\s+\[[^\]]*\]\s+(?:\(\s*\d+/\d+\)\s+)?(\S+)\s+(\S+)\s*$")
+          vus = collections.Counter(); echecs = []
+          fichiers = sorted(glob.glob(f"{racine}/execution-frontend-*/*.log"))
+          for fic in fichiers:
+              deja = set()
+              for l in lire(fic):
+                  m = motif.match(l)
+                  if m:
+                      cle = f"{m.group(2)} {m.group(3)}"
+                      if cle in deja: continue
+                      deja.add(cle); vus[cle] += 1
+                      if not m.group(1).startswith(("PASS", "FLAKY")): echecs.append(cle)
+          par = collections.OrderedDict()
+          for k in sorted(listes):
+              b = k.split(" ", 1)[0]
+              par.setdefault(b, [0, 0])[0] += 1
+              if k in vus: par[b][1] += 1
+          manquants = sorted(set(listes) - set(vus)); inconnus = sorted(set(vus) - set(listes))
+          doubles = sorted(k for k, n in vus.items() if n > 1)
+          tab = "| binaire de test | listés | exécutés |\n|---|---|---|\n" + "\n".join(f"| {b} | {n[0]} | {n[1]} |" for b, n in par.items())
+          tot = f"TOTAL : {len(listes)} listés, {sum(vus.values())} exécutés, {len(fichiers)} journaux, {len(manquants)} manquants, {len(doubles)} doublons, {len(echecs)} échecs"
+          print(tab); print(tot)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf8") as f:
+              f.write("### Couverture des tests du frontend\n\n" + tab + "\n\n" + tot + "\n")
+          ok = fichiers and not (manquants or inconnus or doubles or echecs)
+          for t, lot in (("NON EXÉCUTÉS", manquants), ("EXÉCUTÉS SANS ÊTRE LISTÉS", inconnus), ("EXÉCUTÉS PLUSIEURS FOIS", doubles), ("EN ÉCHEC", echecs)):
+              if lot:
+                  print(f"::error::frontend — {t} ({len(lot)}) :")
+                  for k in lot[:50]: print("   ", k)
+          sys.exit(0 if ok else 1)
+          PY
+      - run: |
+          echo "lint=${{ needs.frontend-lint.result }} wasm=${{ needs.frontend-build-wasm.result }} serveur=${{ needs.frontend-build-serveur.result }} archive=${{ needs.frontend-archive.result }} tests=${{ needs.frontend-tests.result }}"
+          for r in "${{ needs.frontend-lint.result }}" "${{ needs.frontend-build-wasm.result }}" "${{ needs.frontend-build-serveur.result }}" "${{ needs.frontend-archive.result }}" "${{ needs.frontend-tests.result }}"; do
+            [ "$r" = "success" ] || { echo "::error::une partie du frontend n'est pas verte ($r)"; exit 1; }
+          done
+
+  # ---------------------------------------------------------------------------------------------
+  # Applis mobiles (socle 11, lot MB1) : Linux seulement (11_APPLICATIONS_MOBILES.md §10). Requises sur ENT,
+  # et sur une branche dont le diff touche ent-rust/apps/** ou ce workflow (job `portee`). L'interface SwiftUI,
+  # la signature et le simulateur restent en passe Mac (docs/MOBILE.md).
+  # ---------------------------------------------------------------------------------------------
+  mobile-android:
+    name: Appli Android (cœur, tests Robolectric, lint, build release)
+    needs: portee
+    if: needs.portee.outputs.mobile == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: ent-rust/apps/android
+    env:
+      # Maven Central limite le débit (429) : plus de tentatives, attente initiale de 2 s (exponentielle).
+      GRADLE_RESEAU: -Dorg.gradle.internal.repository.max.retries=6 -Dorg.gradle.internal.repository.initial.backoff=2000
+    steps:
+      - uses: actions/checkout@v7
+      - name: Wrapper Gradle authentique (somme de contrôle officielle)
+        uses: gradle/actions/wrapper-validation@v5
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      # Cache Gradle (dépendances, distribution du wrapper, image Robolectric) avec clés de repli :
+      # une modification d'un *.gradle.kts réutilise le cache précédent au lieu de tout retélécharger
+      # depuis Maven Central (429 Too Many Requests au run ENT 748). Écriture autorisée hors branche
+      # par défaut (main = production Next.js, jamais construite ici), sinon le cache ne serait jamais écrit.
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          cache-read-only: false
+      - name: SDK Android (API 36)
+        run: |
+          sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          yes | "$sdk/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$sdk/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null
+      - name: Cœur Kotlin (JVM)
+        run: |
+          # shellcheck disable=SC2086
+          ./gradlew --no-daemon --stacktrace $GRADLE_RESEAU :core:test
+      - name: Appli (tests Compose sans appareil, Robolectric)
+        run: |
+          # shellcheck disable=SC2086
+          ./gradlew --no-daemon --stacktrace $GRADLE_RESEAU :app:testDebugUnitTest
+      - name: Lint Android
+        run: |
+          # shellcheck disable=SC2086
+          ./gradlew --no-daemon --stacktrace $GRADLE_RESEAU :app:lintDebug
+      - name: Build release (R8, non signé)
+        run: |
+          # shellcheck disable=SC2086
+          ./gradlew --no-daemon --stacktrace $GRADLE_RESEAU :app:assembleRelease
+      - name: Comptes de tests
+        if: always()
+        run: |
+          python3 -I - <<'PY'
+          import glob, re, os
+          for nom, motif in (("cœur", "core/build/test-results/test/*.xml"), ("appli", "app/build/test-results/testDebugUnitTest/*.xml")):
+              t = f = 0
+              for p in glob.glob(motif):
+                  s = open(p, encoding="utf8").read()
+                  m = re.search(r'tests="(\d+)" skipped="\d+" failures="(\d+)" errors="(\d+)"', s)
+                  if m:
+                      t += int(m.group(1)); f += int(m.group(2)) + int(m.group(3))
+              ligne = f"Android {nom} : {t} tests, {f} en échec"
+              print(ligne)
+              with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf8") as o:
+                  o.write(ligne + "\n\n")
+          PY
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: rapports-android
+          path: |
+            ent-rust/apps/android/*/build/reports/
+          retention-days: 7
+
+  mobile-ios-coeur:
+    name: Cœur iOS (swift test, Linux)
+    needs: portee
+    if: needs.portee.outputs.mobile == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Image officielle Swift (Docker Hub) : même chaîne qu'en local (Swift 6.1, Ubuntu 24.04).
+    container: swift:6.1-noble
+    defaults:
+      run:
+        # bash explicite : `-eo pipefail` (un `swift test` en échec derrière `tee` fait échouer le job).
+        shell: bash
+        working-directory: ent-rust/apps/ios
+    steps:
+      - uses: actions/checkout@v7
+      - name: swift test (ScolIACore ; ScolIAUI est réservé à iOS)
+        run: |
+          swift --version
+          swift test 2>&1 | tee "$RUNNER_TEMP/swift-test.log"
+          grep -E "Executed [0-9]+ tests" "$RUNNER_TEMP/swift-test.log" | tail -n 1 >> "$GITHUB_STEP_SUMMARY" || true
+
+  # Règle 35 (PILOTAGE.md) : à la fin d'un run sur ENT (push), écrire le résultat sur la pull request
+  # de veille n° 93 (jamais fusionnée), à laquelle la session pilote est abonnée : elle se réveille
+  # sans ronde à l'aveugle. Jeton automatique du run, aucun secret ; seul droit : commenter.
+  veille-pilote:
+    name: Veille du pilote (commentaire sur la PR 93)
+    if: always() && github.ref == 'refs/heads/ENT' && github.event_name == 'push'
+    needs: [formatage, audits, backend, mobile-android, mobile-ios-coeur]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Commenter le résultat du run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RESULTATS: "formatage=${{ needs.formatage.result }} audits=${{ needs.audits.result }} backend=${{ needs.backend.result }} android=${{ needs.mobile-android.result }} ios=${{ needs.mobile-ios-coeur.result }}"
+        run: |
+          verdict=vert
+          case "$RESULTATS" in *failure*|*cancelled*) verdict=rouge;; esac
+          gh pr comment 93 --body "Run ENT n° ${{ github.run_number }} (id ${{ github.run_id }}) sur \`${GITHUB_SHA::8}\` : **${verdict}** — ${RESULTATS}"
+
+  # Règle 35 : une CI verte sur une pull request de lot ne réveille pas le pilote (GitHub ne signale que les échecs).
+  # Ce job commente le résultat sur la pull request elle-même, ce qui réveille le pilote abonné. Jeton du run, aucun secret.
+  veille-pilote-pr:
+    name: Veille du pilote (commentaire sur la pull request du lot)
+    if: always() && github.event_name == 'pull_request' && github.event.pull_request.draft != true && github.event.pull_request.head.repo.full_name == github.repository
+    needs: [formatage, audits, backend, mobile-android, mobile-ios-coeur]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Commenter le résultat du run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          TETE: ${{ github.event.pull_request.head.sha }}
+          RESULTATS: "formatage=${{ needs.formatage.result }} audits=${{ needs.audits.result }} backend=${{ needs.backend.result }} android=${{ needs.mobile-android.result }} ios=${{ needs.mobile-ios-coeur.result }}"
+        run: |
+          verdict=vert
+          case "$RESULTATS" in *failure*) verdict=rouge;; *cancelled*) verdict=annulé;; esac
+          # Un run remplacé par un push plus récent finit en « failure » sur le job de synthèse : on le dit.
+          actuel=$(gh pr view "$PR" --json headRefOid -q .headRefOid || echo inconnu)
+          if [ "$actuel" != "$TETE" ]; then verdict="remplacé par ${actuel::8} (ignorer)"; fi
+          gh pr comment "$PR" --body "Run n° ${{ github.run_number }} (id ${{ github.run_id }}) sur \`${TETE::8}\` : **${verdict}** — ${RESULTATS}"

@@ -1,0 +1,7 @@
+/* Missions du personnel (socle 6, P11e). Classes préfixées `mis-`. */
+.mis-section { margin-block: 1.5rem; }
+.mis-liste { list-style: none; padding: 0; margin: 0; }
+.mis-ligne { border: 1px solid var(--ui-bordure, #d0d5dd); border-radius: 0.5rem; padding: 0.75rem 1rem; margin-bottom: 0.75rem; }
+.mis-ligne__tete { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
+.mis-avertissements { margin: 0.5rem 0 0; padding-left: 1.25rem; }
+.mis-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }

@@ -1,0 +1,8 @@
+/* Départ guidé d'un agent (socle 6, P11c). Classes préfixées `dpa-`. */
+.dpa-section { margin-block: 1.5rem; }
+.dpa-formulaire { display: grid; gap: 1rem; max-width: 28rem; }
+.dpa-departs, .dpa-recap { list-style: none; padding: 0; margin: 0; }
+.dpa-depart { border: 1px solid var(--ui-bordure, #d0d5dd); border-radius: 0.5rem; padding: 0.75rem 1rem; margin-bottom: 0.75rem; }
+.dpa-depart__tete { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
+.dpa-recap li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.25rem 0; border-bottom: 1px solid var(--ui-bordure, #d0d5dd); }
+.dpa-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }

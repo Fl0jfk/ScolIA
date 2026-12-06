@@ -1,0 +1,1245 @@
+//! Registre de navigation : les modules déclarent leurs entrées, filtrées par les droits.
+//! La même liste sert à la barre latérale, au rail et à la barre d'onglets.
+
+use ent_web_ui::{EntreeNav, NomIcone};
+
+use super::acces_inclusion::AccesInclusion;
+use super::droits::Droits;
+use super::droits_moteur::DroitsMoteur;
+
+pub const ACCUEIL: &str = "/web";
+pub const EMPLOI_DU_TEMPS: &str = "/web/emploi-du-temps";
+/// EDT de la semaine (personnel, classe, salle, élève) : S2-5.
+pub const EDT_SEMAINE: &str = "/web/edt/semaine";
+/// Absences de personnel et remplacements (`edt.gerer`) : S2-5.
+pub const REMPLACEMENTS: &str = "/web/edt/remplacements";
+/// Changements d'emploi du temps vus par l'élève et sa famille : S2-5.
+pub const CHANGEMENTS_EDT: &str = "/web/changements-edt";
+/// Délégations de droits (« mes délégations » pour le personnel, gestion avec `delegations.gerer`).
+pub const DELEGATIONS: &str = "/web/delegations";
+/// Annuaire du personnel (socle 6, P11a) : ouvert à tout le personnel.
+pub const ANNUAIRE_PERSONNEL: &str = "/web/personnels/annuaire";
+/// Missions du personnel (socle 6, P11e) : lecture pour tout le personnel, écriture selon `missions.gerer`.
+pub const MISSIONS_PERSONNEL: &str = "/web/personnels/missions";
+/// Préparation de la répartition N+1 (socle 6, P11d) : réservée à `services.gerer`.
+pub const REPARTITION_PERSONNEL: &str = "/web/personnels/repartition";
+/// Revue des accès du personnel et qualité (socle 6, P11g) : réservée à `acces.revue`.
+pub const REVUE_ACCES_PERSONNEL: &str = "/web/personnels/revue-acces";
+/// Inclusion (socle 35) : accueil du module, selon `GET /inclusion/mes-acces` (entrée proposée à qui a une capacité).
+pub const INCLUSION: &str = "/web/inclusion";
+pub const APPEL: &str = "/web/appel";
+pub const CLASSES: &str = "/web/classes";
+pub const MES_CLASSES: &str = "/web/mes-classes";
+pub const VIE_SCOLAIRE: &str = "/web/vie-scolaire";
+pub const JOURNEE: &str = "/web/journee";
+/// Assiduité de la vie scolaire (socle 12, AS14b) : absences à qualifier, justificatifs, relances, avis aux familles.
+pub const ASSIDUITE: &str = "/web/assiduite";
+/// Accueil : situation d'un élève avant de déclarer (AS-216).
+pub const ACCUEIL_ELEVE: &str = "/web/assiduite/accueil";
+pub const REFERENTIEL: &str = "/web/referentiel";
+pub const SIGNALEMENTS: &str = "/web/signalements";
+/// Discipline (socle 13, D1) : file de traitement (`discipline.incidents.traiter`) et déclaration (`incidents.declarer`).
+pub const DISCIPLINE: &str = "/web/discipline";
+pub const DECLARER_INCIDENT: &str = "/web/discipline/declarer";
+/// Discipline (D2) : punitions et retenues.
+pub const DONNER_PUNITION: &str = "/web/discipline/punitions/donner";
+pub const MES_PUNITIONS: &str = "/web/discipline/punitions";
+pub const PUNITIONS_A_SUIVRE: &str = "/web/discipline/punitions/a-suivre";
+pub const PLANNING_RETENUES: &str = "/web/discipline/retenues";
+/// Discipline (D3) : procédures.
+pub const PROCEDURES_DISCIPLINE: &str = "/web/discipline/procedures";
+pub const REMISES_DISCIPLINE: &str = "/web/discipline/remises";
+pub const PROCEDURE_FAMILLE: &str = "/web/discipline/famille";
+/// Infirmerie (S2-11) : tableau du jour ; fiche d'un élève : `/web/infirmerie/eleves/{id}`.
+pub const INFIRMERIE: &str = "/web/infirmerie";
+/// Accompagnement (S2-11) : PAP, PPS, aménagements ; élève : `/web/accompagnement/eleves/{id}`.
+pub const ACCOMPAGNEMENT: &str = "/web/accompagnement";
+/// Aménagements des élèves d'un professeur et contraintes publiées (S2-11).
+pub const AMENAGEMENTS: &str = "/web/amenagements";
+/// Santé de l'enfant côté famille : PAI à signer, passages visibles, aménagements (S2-11).
+pub const SANTE_ENFANT: &str = "/web/sante-enfant";
+pub const ABSENCES: &str = "/web/absences";
+/// Absences des personnels (socle 15, A11) : mes absences, déclarer, files, fiche, « ce matin », mes remplacements.
+pub const MES_ABSENCES_PERSONNEL: &str = "/web/personnel/absences";
+pub const DECLARER_ABSENCE_PERSONNEL: &str = "/web/personnel/absences/declarer";
+pub const FILES_ABSENCES_PERSONNEL: &str = "/web/personnel/instruction-absences";
+pub const CE_MATIN: &str = "/web/personnel/ce-matin";
+pub const SIGNALER_ABSENCE: &str = "/web/personnel/signaler-absence";
+pub const MES_REMPLACEMENTS: &str = "/web/personnel/remplacements";
+/// Heures, remplacement de courte durée et paramétrage (socle 15, A11d à A11f). « Mes heures » et le volontariat
+/// se rejoignent par « Mes remplacements » ; seuls les écrans de gestion ont une entrée de menu, selon le moteur.
+pub const MES_HEURES: &str = "/web/personnel/mes-heures";
+pub const ETATS_HEURES: &str = "/web/personnel/etats-heures";
+pub const RCD: &str = "/web/personnel/rcd";
+pub const PARAMETRAGE_ABSENCES: &str = "/web/personnel/parametrage-absences";
+pub const CAHIER: &str = "/web/cahier";
+/// Lot C6 : reports proposés, élèves en continuité.
+pub const CONTINUITE: &str = "/web/cahier/continuite";
+/// Lot C9 : progressions (plan privé de l'année, partage, planification, reconduction).
+pub const PROGRESSIONS: &str = "/web/cahier/progressions";
+/// Lot C8 : tenue des cahiers et visa de la direction (`cahier.viser`).
+pub const TENUE_VISA: &str = "/web/cahier/visa";
+/// Lot C8 : accès d'inspection (`cahier.acces_inspection`).
+pub const ACCES_INSPECTION: &str = "/web/cahier/inspection";
+/// Lot C8 : clôture du cahier (`cahier.cloturer`), archives, exports figés (`cahier.exporter`).
+pub const ARCHIVES_CAHIER: &str = "/web/cahier/archives";
+pub const AGENDA: &str = "/web/agenda";
+/// Cahier de l'élève et de la famille (socle 20, lot C3) : agenda, ce que j'ai manqué, la semaine, calendrier.
+pub const MON_CAHIER: &str = "/web/cahier/agenda";
+/// Mon agenda (socle 19, lot AG1) : événements, rendez-vous, cours et fermetures de la semaine.
+/// (`/web/agenda` reste « Travail à faire », cahier de textes.)
+pub const MON_AGENDA: &str = "/web/mon-agenda";
+/// Sorties et voyages (socle 42, lot V0a) : personnel selon le moteur de droits, familles et élèves.
+pub const VOYAGES: &str = "/web/voyages";
+/// Évaluations, conseils, bulletins (S2-7).
+pub const EVALUATIONS: &str = "/web/evaluations";
+/// Pilotage des évaluations (socle 21, V10) : direction ; évaluations communes : personnel qui lit ou saisit des notes.
+pub const PILOTAGE_EVALUATIONS: &str = "/web/evaluations/pilotage";
+pub const EVALUATIONS_COMMUNES: &str = "/web/evaluations/communes";
+/// Fin de période (socle 21, V8) : direction (`periodes.verrouiller`).
+pub const FIN_DE_PERIODE: &str = "/web/evaluations/fin-de-periode";
+pub const CORRECTIONS_NOTES: &str = "/web/evaluations/corrections";
+pub const MESSAGES: &str = "/web/messages";
+pub const SECURITE: &str = "/web/securite";
+pub const POLITIQUE_SECURITE: &str = "/web/direction/securite";
+/// Confirmation des liens de responsabilité déclarés par l'établissement (tous les profils connectés).
+pub const MES_LIENS: &str = "/web/mes-liens";
+/// À-faire unifié (socle 29, lot P3) : familles et élèves majeurs.
+pub const A_FAIRE: &str = "/web/a-faire";
+/// Files des personnels (socle 29, lot P4) : « Mes files » et supervision par nombres.
+pub const MES_FILES: &str = "/web/mes-files";
+pub const SUPERVISION_FILES: &str = "/web/supervision-files";
+/// Recherche globale (socle 29, lot P5) et blocages anti-énumération (administrateur).
+pub const RECHERCHE: &str = "/web/recherche";
+pub const BLOCAGES_RECHERCHE: &str = "/web/blocages-recherche";
+/// Demandes (socle N1, lot N1-4) : « Faire une demande » (porte unique), « Mes demandes », « Ma file », HSE, copies.
+pub const DEMANDES: &str = "/web/demandes";
+pub const MES_DEMANDES: &str = "/web/demandes/mes";
+pub const MA_FILE: &str = "/web/demandes/file";
+pub const DEMANDES_HSE: &str = "/web/demandes/hse";
+pub const DEMANDES_COPIES: &str = "/web/demandes/copies";
+/// Protections (adresses à protéger, « ne pas solliciter ») : direction, le serveur reste juge.
+pub const PROTECTIONS: &str = "/web/direction/protections";
+/// Fiches reliées (transverse « individu ») : `personnes.individu.relier` ; « Mes autres comptes » sous le compte.
+pub const FICHES_RELIEES: &str = "/web/direction/fiches-reliees";
+pub const MES_COMPTES: &str = "/web/securite/mes-comptes";
+pub const ROLES: &str = "/web/direction/roles";
+pub const ROLES_NOUVEAU: &str = "/web/direction/roles/nouveau";
+pub const ROLES_GROUPES: &str = "/web/direction/roles/groupes";
+/// Inscriptions (S2-3) : personnel, réinscription famille, préinscription publique.
+pub const INSCRIPTIONS: &str = "/web/inscriptions";
+pub const REINSCRIPTION: &str = "/web/reinscription";
+pub const PREINSCRIPTION: &str = "/web/preinscription";
+pub const NOTIFICATIONS: &str = "/web/notifications";
+pub const CAMPAGNES: &str = "/web/campagnes";
+pub const RENCONTRES: &str = "/web/rencontres";
+pub const RENDEZ_VOUS: &str = "/web/rendez-vous";
+pub const FORMULAIRES: &str = "/web/formulaires";
+/// Finances (S2-9) : comptabilité (personnel) et factures des payeurs (familles).
+pub const COMPTABILITE: &str = "/web/comptabilite";
+pub const MES_FACTURES: &str = "/web/mes-factures";
+/// Élèves : liste `/web/eleves` (E9a), fiche hub `/web/eleves/{id}` (E9b), dossier 360° `/web/eleves/{id}/dossier` (S2-1).
+pub const ELEVES: &str = "/web/eleves";
+/// Qualité des fiches (E9d, E9e) : propositions de modification et doublons. Chemins disjoints de `/web/eleves`
+/// (`lien_actif` fonctionne par préfixe) ; atteints depuis la liste des élèves, sans entrée de menu propre.
+pub const FICHES_PROPOSITIONS: &str = "/web/fiches/propositions";
+pub const FICHES_DOUBLONS: &str = "/web/fiches/doublons";
+/// Suivi de la messagerie (socle 16) : atteints depuis la boîte de messages, sans entrée de menu propre.
+pub const MESSAGES_NON_TRAITES: &str = "/web/messages/non-traites";
+pub const MESSAGES_LIENS: &str = "/web/messages/liens-a-verifier";
+pub const MESSAGERIE_PLAGE_CALME: &str = "/web/parametres/messagerie";
+
+fn entree(libelle: &str, href: &str, icone: NomIcone) -> EntreeNav {
+    EntreeNav {
+        libelle: libelle.into(),
+        href: href.into(),
+        icone,
+        badge: None,
+    }
+}
+
+/// Entrées visibles pour le profil de base seul (avant la réponse du moteur de droits).
+/// Ajoute « Inclusion » à la fin de la liste quand la sonde du serveur donne au moins une capacité (aucune entrée
+/// tant qu'elle n'a pas répondu ou si elle échoue : rien n'est deviné).
+pub fn avec_inclusion(mut entrees: Vec<EntreeNav>, acces: &AccesInclusion) -> Vec<EntreeNav> {
+    if acces.a_une_entree() {
+        entrees.push(entree("Inclusion", INCLUSION, NomIcone::Personne));
+    }
+    entrees
+}
+
+pub fn entrees(droits: Droits) -> Vec<EntreeNav> {
+    entrees_avec_moteur(droits, &DroitsMoteur::default())
+}
+
+/// Entrées visibles pour le profil de base **et** les droits effectifs du moteur (rôles
+/// paramétrés compris), dans l'ordre d'affichage. Le serveur revérifie chaque route.
+pub fn entrees_avec_moteur(droits: Droits, moteur: &DroitsMoteur) -> Vec<EntreeNav> {
+    let mut v = vec![entree("Aujourd'hui", ACCUEIL, NomIcone::Accueil)];
+    // Socle 29 (P3) : la seule liste transverse de ce que la famille (ou l'élève) doit faire.
+    if droits.portail_famille || droits.mes_absences {
+        v.push(entree("À faire", A_FAIRE, NomIcone::Annonce));
+    }
+    // Socle 29 (P4) : les files dont on est membre (membres calculés côté serveur, qui reste juge). Proposées
+    // à qui a un droit de file ; rien tant que le moteur de droits n'a pas répondu.
+    if moteur.a("afaire.file.prendre")
+        && (droits.trancher_justificatif
+            || moteur.a("absences.justifier")
+            || moteur.a("liens.suspendre")
+            || moteur.a("responsables.protege.gerer"))
+    {
+        v.push(entree("Mes files", MES_FILES, NomIcone::Personne));
+    }
+    if droits.personnel && moteur.a("recherche.globale") {
+        v.push(entree("Recherche", RECHERCHE, NomIcone::Personne));
+    }
+    // Socle 2 (E9a) : la liste des élèves, pour qui a l'annuaire. Le serveur reste juge du périmètre
+    // (un professeur n'y voit que ses classes) et de chaque fiche.
+    if droits.personnel && moteur.a("eleves.annuaire") {
+        v.push(entree("Élèves", ELEVES, NomIcone::Personne));
+    }
+    if moteur.a("recherche.debloquer") {
+        v.push(entree(
+            "Recherches bloquées",
+            BLOCAGES_RECHERCHE,
+            NomIcone::Passkey,
+        ));
+    }
+    if moteur.a("afaire.superviser") {
+        v.push(entree(
+            "Supervision des files",
+            SUPERVISION_FILES,
+            NomIcone::Salle,
+        ));
+    }
+    // Demandes (N1-4) : la porte unique et « Mes demandes » sont ouvertes à tous les profils connectés ; « Ma file »,
+    // HSE et copies au personnel (le serveur répond 403 à qui n'a ni file ni droit).
+    v.push(entree("Faire une demande", DEMANDES, NomIcone::Messages));
+    v.push(entree("Mes demandes", MES_DEMANDES, NomIcone::Annonce));
+    if droits.personnel {
+        v.push(entree("Ma file", MA_FILE, NomIcone::Personne));
+        v.push(entree(
+            "Heures supplémentaires",
+            DEMANDES_HSE,
+            NomIcone::Agenda,
+        ));
+        v.push(entree("Copies", DEMANDES_COPIES, NomIcone::Ecole));
+    }
+    if droits.personnel || droits.portail_famille || droits.mes_absences {
+        v.push(entree("Mon agenda", MON_AGENDA, NomIcone::Agenda));
+    }
+    if droits.emploi_du_temps {
+        v.push(entree("Emploi du temps", EMPLOI_DU_TEMPS, NomIcone::Agenda));
+    }
+    if droits.personnel {
+        v.push(entree("EDT de la semaine", EDT_SEMAINE, NomIcone::Agenda));
+    }
+    if droits.portail_famille || droits.mes_absences {
+        v.push(entree(
+            "Changements d'EDT",
+            CHANGEMENTS_EDT,
+            NomIcone::Agenda,
+        ));
+    }
+    if droits.faire_appel {
+        v.push(entree("Appel", APPEL, NomIcone::Appel));
+    }
+    if droits.cahier_ecrire {
+        v.push(entree("Cahier de textes", CAHIER, NomIcone::Annonce));
+        v.push(entree("Continuité", CONTINUITE, NomIcone::Annonce));
+        v.push(entree("Progressions", PROGRESSIONS, NomIcone::Annonce));
+    }
+    // Lot C8 : la direction lit la tenue des cahiers, vise, accorde les accès d'inspection, clôture et archive. Le serveur
+    // revérifie chaque route ; l'inspecteur n'a pas d'entrée de menu (il arrive par le lien de son accès).
+    if moteur.a("cahier.viser") {
+        v.push(entree("Tenue et visa", TENUE_VISA, NomIcone::Annonce));
+    }
+    if moteur.a("cahier.acces_inspection") {
+        v.push(entree(
+            "Accès d'inspection",
+            ACCES_INSPECTION,
+            NomIcone::Annonce,
+        ));
+    }
+    if moteur.a("cahier.exporter") || moteur.a("cahier.cloturer") {
+        v.push(entree(
+            "Archives du cahier",
+            ARCHIVES_CAHIER,
+            NomIcone::Annonce,
+        ));
+    }
+    if droits.agenda {
+        v.push(entree("Travail à faire", AGENDA, NomIcone::Agenda));
+        v.push(entree("Mon cahier", MON_CAHIER, NomIcone::Annonce));
+    }
+    if droits.mes_classes {
+        v.push(entree("Mes classes", MES_CLASSES, NomIcone::Ecole));
+    }
+    if droits.voir_classes {
+        v.push(entree("Classes", CLASSES, NomIcone::Ecole));
+    }
+    // Écrans d'administration : proposés à qui gère le référentiel. La lecture (classes, effectifs)
+    // reste accessible à tout le personnel par « Classes » ; l'adresse directe consulte sans écrire.
+    if moteur.peut_gerer_referentiel() {
+        v.push(entree("Référentiel", REFERENTIEL, NomIcone::Salle));
+    }
+    if droits.trancher_justificatif {
+        v.push(entree("Vie scolaire", VIE_SCOLAIRE, NomIcone::Personne));
+    }
+    if droits.trancher_justificatif
+        || moteur.peut_verifier_appels()
+        || moteur.peut_declarer_absence()
+    {
+        v.push(entree("Journée", JOURNEE, NomIcone::Agenda));
+    }
+    // Socle 12 (AS14b) : le serveur reste juge (`absences.lire_motif`, `absences.declarer`).
+    if moteur.a("absences.lire_motif") {
+        v.push(entree("Assiduité", ASSIDUITE, NomIcone::Personne));
+    }
+    if moteur.peut_declarer_absence() {
+        v.push(entree("Accueil : élève", ACCUEIL_ELEVE, NomIcone::Personne));
+    }
+    if moteur.peut_signaler_assiduite() {
+        v.push(entree("Signalements", SIGNALEMENTS, NomIcone::Annonce));
+    }
+    // Socle 13 (D1) : le serveur reste juge ; la file suit le droit de traitement, la déclaration celui de déclarer.
+    if droits.personnel && moteur.a("discipline.incidents.traiter") {
+        v.push(entree("Discipline", DISCIPLINE, NomIcone::Personne));
+    }
+    if droits.personnel && moteur.a("incidents.declarer") {
+        v.push(entree(
+            "Déclarer un incident",
+            DECLARER_INCIDENT,
+            NomIcone::Annonce,
+        ));
+    }
+    if droits.personnel && moteur.a("punitions.donner") {
+        v.push(entree(
+            "Donner une punition",
+            DONNER_PUNITION,
+            NomIcone::Annonce,
+        ));
+        v.push(entree("Mes punitions", MES_PUNITIONS, NomIcone::Personne));
+    }
+    if droits.personnel && moteur.a("discipline.retenues.gerer") {
+        v.push(entree(
+            "Punitions à suivre",
+            PUNITIONS_A_SUIVRE,
+            NomIcone::Personne,
+        ));
+    }
+    if droits.personnel
+        && (moteur.a("discipline.procedures.lire") || moteur.a("discipline.procedures.engager"))
+    {
+        v.push(entree("Procédures", PROCEDURES_DISCIPLINE, NomIcone::Ecole));
+    }
+    if droits.personnel && moteur.a("discipline.pieces.remettre") {
+        v.push(entree(
+            "Remises à suivre",
+            REMISES_DISCIPLINE,
+            NomIcone::Annonce,
+        ));
+    }
+    if droits.personnel && moteur.a("discipline.retenues.gerer") {
+        v.push(entree("Retenues", PLANNING_RETENUES, NomIcone::Agenda));
+    }
+    // Évaluations : personnel qui lit ou saisit des notes (moteur), familles, élèves.
+    if (droits.personnel && (moteur.a("notes.saisir") || moteur.a("notes.lire")))
+        || droits.portail_famille
+        || droits.mes_absences
+    {
+        v.push(entree("Évaluations", EVALUATIONS, NomIcone::Ecole));
+    }
+    // Socle 21 (V10) : le serveur reste juge (direction reconnue à `periodes.verrouiller`, professeur limité à ses groupes).
+    if droits.personnel && moteur.a("periodes.verrouiller") {
+        v.push(entree(
+            "Pilotage des notes",
+            PILOTAGE_EVALUATIONS,
+            NomIcone::Ecole,
+        ));
+        v.push(entree("Fin de période", FIN_DE_PERIODE, NomIcone::Agenda));
+        v.push(entree(
+            "Corrections après l'arrêt",
+            CORRECTIONS_NOTES,
+            NomIcone::Annonce,
+        ));
+    }
+    if droits.personnel && (moteur.a("notes.saisir") || moteur.a("notes.lire")) {
+        v.push(entree(
+            "Évaluations communes",
+            EVALUATIONS_COMMUNES,
+            NomIcone::Ecole,
+        ));
+    }
+    if moteur.peut_lire_sante() {
+        v.push(entree("Infirmerie", INFIRMERIE, NomIcone::Personne));
+    }
+    if moteur.peut_gerer_accompagnement() {
+        v.push(entree("Accompagnement", ACCOMPAGNEMENT, NomIcone::Personne));
+    }
+    if moteur.peut_lire_amenagements() || moteur.peut_lire_contraintes() {
+        v.push(entree("Aménagements", AMENAGEMENTS, NomIcone::Ecole));
+    }
+    if droits.portail_famille || droits.mes_absences {
+        v.push(entree("Absences", ABSENCES, NomIcone::Personne));
+        v.push(entree("Discipline", PROCEDURE_FAMILLE, NomIcone::Ecole));
+    }
+    if moteur.peut_gerer_edt() {
+        v.push(entree("Remplacements", REMPLACEMENTS, NomIcone::Personne));
+    }
+    if droits.personnel {
+        v.push(entree("Délégations", DELEGATIONS, NomIcone::Passkey));
+    }
+    if droits.personnel {
+        v.push(entree(
+            "Annuaire du personnel",
+            ANNUAIRE_PERSONNEL,
+            NomIcone::Personne,
+        ));
+        v.push(entree("Missions", MISSIONS_PERSONNEL, NomIcone::Personne));
+    }
+    if droits.personnel && moteur.peut_gerer_services() {
+        v.push(entree(
+            "Répartition N+1",
+            REPARTITION_PERSONNEL,
+            NomIcone::Agenda,
+        ));
+    }
+    if droits.personnel && moteur.peut_revoir_acces() {
+        v.push(entree(
+            "Revue des accès",
+            REVUE_ACCES_PERSONNEL,
+            NomIcone::Passkey,
+        ));
+    }
+    // Absences des personnels (socle 15, A11) : le serveur reste juge de chaque route.
+    if droits.personnel {
+        v.push(entree(
+            "Mes absences",
+            MES_ABSENCES_PERSONNEL,
+            NomIcone::Agenda,
+        ));
+        v.push(entree(
+            "Mes remplacements",
+            MES_REMPLACEMENTS,
+            NomIcone::Personne,
+        ));
+    }
+    if moteur.a("personnels.absences.valider") || moteur.a("personnels.absences.instruire") {
+        v.push(entree(
+            "Absences à instruire",
+            FILES_ABSENCES_PERSONNEL,
+            NomIcone::Annonce,
+        ));
+    }
+    if moteur.a("personnels.absences.signaler") {
+        v.push(entree(
+            "Signaler une absence",
+            SIGNALER_ABSENCE,
+            NomIcone::Annonce,
+        ));
+    }
+    if moteur.a("personnels.absences.lire_organisation")
+        || moteur.a("personnels.absences.lire_nature")
+    {
+        v.push(entree("Remplacements du jour", CE_MATIN, NomIcone::Horloge));
+    }
+    // Heures, états, remplacement de courte durée, paramétrage (A11d à A11f) : selon le moteur de droits.
+    if ["valider", "lire", "exporter", "signer"]
+        .iter()
+        .any(|a| moteur.a(&format!("personnels.heures.{a}")))
+        || moteur.a("personnels.paie.absences")
+    {
+        v.push(entree("Heures et états", ETATS_HEURES, NomIcone::Horloge));
+    }
+    if moteur.a("personnels.rcd.gerer") || moteur.a("personnels.rcd.remontee") {
+        v.push(entree("Plan de remplacement", RCD, NomIcone::Ecole));
+    }
+    if moteur.a("personnels.absences.parametrer") {
+        v.push(entree(
+            "Réglages des absences",
+            PARAMETRAGE_ABSENCES,
+            NomIcone::Passkey,
+        ));
+    }
+    // Communication (S2-8) : la famille réserve ses rendez-vous et signe ses formulaires (un
+    // élève majeur signe lui-même) ; l'enseignant voit ses rendez-vous ; le personnel gère
+    // campagnes, rencontres et formulaires selon les droits effectifs du moteur.
+    if droits.portail_famille || droits.mes_classes {
+        v.push(entree("Rendez-vous", RENDEZ_VOUS, NomIcone::Agenda));
+    }
+    if droits.portail_famille || droits.mes_absences || moteur.peut_gerer_formulaires() {
+        v.push(entree("Formulaires", FORMULAIRES, NomIcone::Annonce));
+    }
+    if moteur.peut_lancer_campagne() {
+        v.push(entree("Campagnes", CAMPAGNES, NomIcone::Annonce));
+    }
+    if moteur.peut_gerer_rencontres() {
+        v.push(entree("Rencontres", RENCONTRES, NomIcone::Agenda));
+    }
+    if droits.portail_famille {
+        v.push(entree("Santé", SANTE_ENFANT, NomIcone::Personne));
+    }
+    // Socle 42 : la liste minimale des sorties est ouverte au personnel (`voyages.annuaire`) ; les
+    // familles et les élèves voient les sorties où l'enfant est inscrit.
+    if moteur.a("voyages.annuaire") || droits.portail_famille || droits.mes_absences {
+        v.push(entree("Sorties", VOYAGES, NomIcone::Agenda));
+    }
+    if droits.messagerie {
+        v.push(entree("Messages", MESSAGES, NomIcone::Messages));
+    }
+    // S2-3 : mêmes profils que la gestion du référentiel (modèle par défaut
+    // d'`inscriptions.gerer`), ou rôle paramétré qui l'accorde ; le serveur reste juge.
+    if droits.gerer_classes || moteur.a_etablissement("inscriptions.gerer") {
+        v.push(entree("Inscriptions", INSCRIPTIONS, NomIcone::Ecole));
+    }
+    if droits.portail_famille {
+        v.push(entree("Réinscription", REINSCRIPTION, NomIcone::Ecole));
+        v.push(entree("Factures", MES_FACTURES, NomIcone::Annonce));
+    }
+    // S2-9 : comptabilité selon le moteur de droits (rôles paramétrés compris).
+    if moteur.peut_lire_facturation() {
+        v.push(entree("Comptabilité", COMPTABILITE, NomIcone::Salle));
+    }
+    // Transverse « individu » : relier les fiches d'une même personne (direction, secrétariat ; le serveur reste juge).
+    if moteur.a_etablissement("personnes.individu.relier") {
+        v.push(entree("Fiches reliées", FICHES_RELIEES, NomIcone::Personne));
+    }
+    // Administration des rôles : toujours en dernier.
+    if droits.gerer_roles {
+        v.push(entree("Rôles et droits", ROLES, NomIcone::Passkey));
+    }
+    v
+}
+
+/// Liens du pied de navigation, communs à tous les profils : le compte de la personne.
+pub fn liens_compte() -> Vec<EntreeNav> {
+    vec![
+        entree("Compte", SECURITE, NomIcone::Passkey),
+        entree("Notifications", NOTIFICATIONS, NomIcone::Annonce),
+    ]
+}
+
+/// Texte du compteur de messages non lus (rien à zéro, « 99+ » au-delà de 99).
+pub fn libelle_compteur(n: i64) -> Option<String> {
+    match n {
+        n if n <= 0 => None,
+        n if n > 99 => Some("99+".into()),
+        n => Some(n.to_string()),
+    }
+}
+
+/// Pose le compteur de messages non lus sur l'entrée « Messages ».
+pub fn avec_compteur_messages(mut entrees: Vec<EntreeNav>, non_lus: i64) -> Vec<EntreeNav> {
+    if let Some(e) = entrees.iter_mut().find(|e| e.href == MESSAGES) {
+        e.badge = libelle_compteur(non_lus);
+    }
+    entrees
+}
+
+/// Écrans de saisie : navigation réduite au rail d'icônes pour laisser la place au tableau.
+pub fn ecran_de_saisie(chemin: &str) -> bool {
+    chemin == APPEL || chemin.starts_with(&format!("{APPEL}/"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::noyau::droits::droits_du_role;
+
+    #[test]
+    fn entrees_selon_le_profil() {
+        let prof: Vec<String> = entrees(droits_du_role("prof"))
+            .into_iter()
+            .map(|e| e.href)
+            .collect();
+        assert_eq!(
+            prof,
+            [
+                ACCUEIL,
+                DEMANDES,
+                MES_DEMANDES,
+                MA_FILE,
+                DEMANDES_HSE,
+                DEMANDES_COPIES,
+                MON_AGENDA,
+                EMPLOI_DU_TEMPS,
+                EDT_SEMAINE,
+                APPEL,
+                CAHIER,
+                CONTINUITE,
+                PROGRESSIONS,
+                MES_CLASSES,
+                DELEGATIONS,
+                ANNUAIRE_PERSONNEL,
+                MISSIONS_PERSONNEL,
+                MES_ABSENCES_PERSONNEL,
+                MES_REMPLACEMENTS,
+                RENDEZ_VOUS,
+                MESSAGES
+            ]
+        );
+        let secretariat: Vec<String> = entrees(droits_du_role("administratif"))
+            .into_iter()
+            .map(|e| e.href)
+            .collect();
+        assert_eq!(
+            secretariat,
+            [
+                ACCUEIL,
+                DEMANDES,
+                MES_DEMANDES,
+                MA_FILE,
+                DEMANDES_HSE,
+                DEMANDES_COPIES,
+                MON_AGENDA,
+                EMPLOI_DU_TEMPS,
+                EDT_SEMAINE,
+                APPEL,
+                CLASSES,
+                VIE_SCOLAIRE,
+                JOURNEE,
+                DELEGATIONS,
+                ANNUAIRE_PERSONNEL,
+                MISSIONS_PERSONNEL,
+                MES_ABSENCES_PERSONNEL,
+                MES_REMPLACEMENTS,
+                MESSAGES,
+                INSCRIPTIONS
+            ]
+        );
+        let compta: Vec<String> = entrees(droits_du_role("compta"))
+            .into_iter()
+            .map(|e| e.href)
+            .collect();
+        assert_eq!(
+            compta,
+            [
+                ACCUEIL,
+                DEMANDES,
+                MES_DEMANDES,
+                MA_FILE,
+                DEMANDES_HSE,
+                DEMANDES_COPIES,
+                MON_AGENDA,
+                EDT_SEMAINE,
+                CLASSES,
+                DELEGATIONS,
+                ANNUAIRE_PERSONNEL,
+                MISSIONS_PERSONNEL,
+                MES_ABSENCES_PERSONNEL,
+                MES_REMPLACEMENTS
+            ],
+            "ni vie scolaire, ni absences, pas de messagerie"
+        );
+        let parent: Vec<String> = entrees(droits_du_role("parent"))
+            .into_iter()
+            .map(|e| e.href)
+            .collect();
+        assert_eq!(
+            parent,
+            [
+                ACCUEIL,
+                A_FAIRE,
+                DEMANDES,
+                MES_DEMANDES,
+                MON_AGENDA,
+                CHANGEMENTS_EDT,
+                AGENDA,
+                MON_CAHIER,
+                EVALUATIONS,
+                ABSENCES,
+                PROCEDURE_FAMILLE,
+                RENDEZ_VOUS,
+                FORMULAIRES,
+                SANTE_ENFANT,
+                VOYAGES,
+                MESSAGES,
+                REINSCRIPTION,
+                MES_FACTURES
+            ],
+            "une famille ne voit pas l'appel"
+        );
+        let cpe: Vec<String> = entrees(droits_du_role("cpe"))
+            .into_iter()
+            .map(|e| e.href)
+            .collect();
+        assert_eq!(
+            cpe,
+            [
+                ACCUEIL,
+                DEMANDES,
+                MES_DEMANDES,
+                MA_FILE,
+                DEMANDES_HSE,
+                DEMANDES_COPIES,
+                MON_AGENDA,
+                EMPLOI_DU_TEMPS,
+                EDT_SEMAINE,
+                APPEL,
+                CLASSES,
+                VIE_SCOLAIRE,
+                JOURNEE,
+                DELEGATIONS,
+                ANNUAIRE_PERSONNEL,
+                MISSIONS_PERSONNEL,
+                MES_ABSENCES_PERSONNEL,
+                MES_REMPLACEMENTS,
+                MESSAGES
+            ]
+        );
+        // Un enseignant lit les absences mais ne tranche pas : pas d'entrée « Vie scolaire ».
+        assert!(!prof.contains(&VIE_SCOLAIRE.to_string()));
+        let eleve: Vec<String> = entrees(droits_du_role("eleve"))
+            .into_iter()
+            .map(|e| e.href)
+            .collect();
+        assert_eq!(
+            eleve,
+            [
+                ACCUEIL,
+                A_FAIRE,
+                DEMANDES,
+                MES_DEMANDES,
+                MON_AGENDA,
+                EMPLOI_DU_TEMPS,
+                CHANGEMENTS_EDT,
+                AGENDA,
+                MON_CAHIER,
+                EVALUATIONS,
+                ABSENCES,
+                PROCEDURE_FAMILLE,
+                FORMULAIRES,
+                VOYAGES,
+                MESSAGES
+            ]
+        );
+    }
+
+    fn droit(action: &str, portee: &str) -> ent_web_api::DroitEffectif {
+        ent_web_api::DroitEffectif {
+            action: action.into(),
+            portee: portee.into(),
+            cibles: Vec::new(),
+        }
+    }
+
+    fn adresses(droits: Droits, moteur: &DroitsMoteur) -> Vec<String> {
+        entrees_avec_moteur(droits, moteur)
+            .into_iter()
+            .map(|e| e.href)
+            .collect()
+    }
+
+    #[test]
+    fn le_moteur_ajoute_les_ecrans_selon_les_droits_effectifs() {
+        // Secrétariat : référentiel, journée et signalements selon ce que le moteur accorde.
+        let moteur = DroitsMoteur::new(vec![
+            droit("referentiel.gerer", "etablissement"),
+            droit("appel.verifier", "etablissement"),
+            droit("assiduite.signaler", "etablissement"),
+        ]);
+        let v = adresses(droits_du_role("administratif"), &moteur);
+        for attendu in [REFERENTIEL, JOURNEE, SIGNALEMENTS] {
+            assert!(
+                v.contains(&attendu.to_string()),
+                "{attendu} manquant : {v:?}"
+            );
+        }
+        // Lecture seule du référentiel (tout le personnel) : pas d'entrée d'administration.
+        let lecture = DroitsMoteur::new(vec![droit("referentiel.lire", "etablissement")]);
+        assert!(!adresses(droits_du_role("cpe"), &lecture).contains(&REFERENTIEL.to_string()));
+        // Sans réponse du moteur, aucune entrée d'administration n'apparaît.
+        let seul = adresses(droits_du_role("administratif"), &DroitsMoteur::default());
+        for absent in [REFERENTIEL, SIGNALEMENTS] {
+            assert!(!seul.contains(&absent.to_string()));
+        }
+    }
+
+    #[test]
+    fn le_depart_guide_suit_le_droit_de_gestion_des_personnels() {
+        let m = DroitsMoteur::new(vec![droit("personnels.gerer", "etablissement")]);
+        assert!(m.peut_gerer_personnels());
+        assert!(!DroitsMoteur::default().peut_gerer_personnels());
+        assert!(
+            !DroitsMoteur::new(vec![droit("personnels.lire", "etablissement")])
+                .peut_gerer_personnels()
+        );
+    }
+
+    #[test]
+    fn l_annuaire_est_ouvert_a_tout_le_personnel_et_a_lui_seul() {
+        for role in ["admin", "direction", "prof", "administratif"] {
+            let v = adresses(droits_du_role(role), &DroitsMoteur::default());
+            assert!(v.contains(&ANNUAIRE_PERSONNEL.to_string()), "{role}");
+            assert!(v.contains(&MISSIONS_PERSONNEL.to_string()), "{role}");
+        }
+        for role in ["parent", "eleve"] {
+            let v = adresses(droits_du_role(role), &DroitsMoteur::default());
+            assert!(!v.contains(&ANNUAIRE_PERSONNEL.to_string()), "{role}");
+            assert!(!v.contains(&MISSIONS_PERSONNEL.to_string()), "{role}");
+        }
+    }
+
+    #[test]
+    fn la_repartition_suit_le_droit_de_gestion_des_services() {
+        let m = DroitsMoteur::new(vec![droit("services.gerer", "etablissement")]);
+        for role in ["admin", "direction"] {
+            let v = adresses(droits_du_role(role), &m);
+            assert!(v.contains(&REPARTITION_PERSONNEL.to_string()), "{role}");
+        }
+        let sans = adresses(droits_du_role("admin"), &DroitsMoteur::default());
+        assert!(!sans.contains(&REPARTITION_PERSONNEL.to_string()));
+        for role in ["parent", "eleve"] {
+            let v = adresses(droits_du_role(role), &m);
+            assert!(!v.contains(&REPARTITION_PERSONNEL.to_string()), "{role}");
+        }
+    }
+
+    #[test]
+    fn la_revue_des_acces_suit_le_droit_du_moteur() {
+        let revue = DroitsMoteur::new(vec![droit("acces.revue", "etablissement")]);
+        for role in ["admin", "direction"] {
+            let v = adresses(droits_du_role(role), &revue);
+            assert!(v.contains(&REVUE_ACCES_PERSONNEL.to_string()), "{role}");
+        }
+        // Sans le droit, ou sans réponse du moteur : aucune entrée ; famille et élève : jamais.
+        let sans = adresses(droits_du_role("admin"), &DroitsMoteur::default());
+        assert!(!sans.contains(&REVUE_ACCES_PERSONNEL.to_string()));
+        for role in ["parent", "eleve"] {
+            let v = adresses(droits_du_role(role), &revue);
+            assert!(!v.contains(&REVUE_ACCES_PERSONNEL.to_string()), "{role}");
+        }
+        // Chemins disjoints : « Délégations » ne s'allume pas sur la revue.
+        assert!(!ent_web_ui::lien_actif(DELEGATIONS, REVUE_ACCES_PERSONNEL));
+    }
+
+    #[test]
+    fn le_moteur_ouvre_les_remplacements_et_la_semaine_reste_au_personnel() {
+        let edt = DroitsMoteur::new(vec![droit("edt.gerer", "etablissement")]);
+        let v = adresses(droits_du_role("cpe"), &edt);
+        assert!(v.contains(&REMPLACEMENTS.to_string()));
+        // Sans le droit, pas d'entrée (le serveur refuserait de toute façon).
+        let sans = adresses(droits_du_role("cpe"), &DroitsMoteur::default());
+        assert!(!sans.contains(&REMPLACEMENTS.to_string()));
+        // La semaine et les délégations reçues sont ouvertes à tout le personnel.
+        for role in ["prof", "cpe", "administratif", "compta"] {
+            let v = adresses(droits_du_role(role), &DroitsMoteur::default());
+            assert!(v.contains(&EDT_SEMAINE.to_string()), "{role}");
+            assert!(v.contains(&DELEGATIONS.to_string()), "{role}");
+        }
+        // Famille et élève : changements d'emploi du temps, jamais l'administration.
+        for role in ["parent", "eleve"] {
+            let v = adresses(droits_du_role(role), &edt);
+            assert!(v.contains(&CHANGEMENTS_EDT.to_string()), "{role}");
+            assert!(!v.contains(&DELEGATIONS.to_string()), "{role}");
+            assert!(!v.contains(&EDT_SEMAINE.to_string()), "{role}");
+        }
+        // Les pages restent distinctes pour l'élément de menu actif.
+        assert!(!ent_web_ui::lien_actif(EDT_SEMAINE, REMPLACEMENTS));
+        assert!(!ent_web_ui::lien_actif(EMPLOI_DU_TEMPS, EDT_SEMAINE));
+    }
+
+    #[test]
+    fn assiduite_et_accueil_selon_le_moteur_de_droits() {
+        let sans = adresses(droits_du_role("prof"), &DroitsMoteur::default());
+        assert!(!sans.contains(&ASSIDUITE.to_string()));
+        assert!(!sans.contains(&ACCUEIL_ELEVE.to_string()));
+        let vs = DroitsMoteur::new(vec![droit("absences.lire_motif", "etablissement")]);
+        let a = adresses(droits_du_role("cpe"), &vs);
+        assert!(a.contains(&ASSIDUITE.to_string()));
+        assert!(!a.contains(&ACCUEIL_ELEVE.to_string()));
+        let accueil = DroitsMoteur::new(vec![droit("absences.declarer", "etablissement")]);
+        let a = adresses(droits_du_role("accueil"), &accueil);
+        assert!(a.contains(&ACCUEIL_ELEVE.to_string()));
+        assert!(!a.contains(&ASSIDUITE.to_string()));
+    }
+
+    #[test]
+    fn les_absences_des_personnels_suivent_les_droits_du_moteur() {
+        // « Mes absences » et « Mes remplacements » : tout le personnel ; jamais les familles ni les élèves.
+        for role in ["prof", "cpe", "administratif", "compta", "accueil"] {
+            let v = adresses(droits_du_role(role), &DroitsMoteur::default());
+            assert!(v.contains(&MES_ABSENCES_PERSONNEL.to_string()), "{role}");
+            assert!(v.contains(&MES_REMPLACEMENTS.to_string()), "{role}");
+        }
+        for role in ["parent", "eleve"] {
+            let v = adresses(droits_du_role(role), &DroitsMoteur::default());
+            assert!(!v.contains(&MES_ABSENCES_PERSONNEL.to_string()), "{role}");
+            assert!(!v.contains(&CE_MATIN.to_string()), "{role}");
+        }
+        // Files et « ce matin » : seulement avec les droits correspondants du moteur.
+        let sans = adresses(droits_du_role("prof"), &DroitsMoteur::default());
+        assert!(!sans.contains(&FILES_ABSENCES_PERSONNEL.to_string()));
+        assert!(!sans.contains(&CE_MATIN.to_string()));
+        let valideur =
+            DroitsMoteur::new(vec![droit("personnels.absences.valider", "etablissement")]);
+        assert!(adresses(droits_du_role("prof"), &valideur)
+            .contains(&FILES_ABSENCES_PERSONNEL.to_string()));
+        let instructeur = DroitsMoteur::new(vec![droit(
+            "personnels.absences.instruire",
+            "etablissement",
+        )]);
+        assert!(adresses(droits_du_role("compta"), &instructeur)
+            .contains(&FILES_ABSENCES_PERSONNEL.to_string()));
+        let organisation = DroitsMoteur::new(vec![droit(
+            "personnels.absences.lire_organisation",
+            "etablissement",
+        )]);
+        let v = adresses(droits_du_role("cpe"), &organisation);
+        assert!(v.contains(&CE_MATIN.to_string()));
+        assert!(
+            !v.contains(&FILES_ABSENCES_PERSONNEL.to_string()),
+            "lire l'organisation n'ouvre pas les files"
+        );
+        // Signaler (accueil, vie scolaire) : droit `signaler` seulement.
+        let signaler =
+            DroitsMoteur::new(vec![droit("personnels.absences.signaler", "etablissement")]);
+        assert!(
+            adresses(droits_du_role("accueil"), &signaler).contains(&SIGNALER_ABSENCE.to_string())
+        );
+        assert!(
+            !adresses(droits_du_role("accueil"), &DroitsMoteur::default())
+                .contains(&SIGNALER_ABSENCE.to_string())
+        );
+        // Les pages restent distinctes pour l'élément de menu actif.
+        assert!(!ent_web_ui::lien_actif(
+            MES_ABSENCES_PERSONNEL,
+            FILES_ABSENCES_PERSONNEL
+        ));
+        assert!(!ent_web_ui::lien_actif(
+            MES_ABSENCES_PERSONNEL,
+            SIGNALER_ABSENCE
+        ));
+    }
+
+    #[test]
+    fn heures_rcd_et_reglages_suivent_les_droits_du_moteur() {
+        // Aucune entrée sans droit du moteur (les rôles de base n'en voient aucune).
+        for role in [
+            "prof",
+            "cpe",
+            "administratif",
+            "compta",
+            "accueil",
+            "direction",
+        ] {
+            let v = adresses(droits_du_role(role), &DroitsMoteur::default());
+            for a in [ETATS_HEURES, RCD, PARAMETRAGE_ABSENCES] {
+                assert!(!v.contains(&a.to_string()), "{role} {a}");
+            }
+        }
+        let a = |action: &str| {
+            adresses(
+                droits_du_role("administratif"),
+                &DroitsMoteur::new(vec![droit(action, "etablissement")]),
+            )
+        };
+        for action in [
+            "personnels.heures.valider",
+            "personnels.heures.lire",
+            "personnels.heures.exporter",
+            "personnels.heures.signer",
+            "personnels.paie.absences",
+        ] {
+            assert!(a(action).contains(&ETATS_HEURES.to_string()), "{action}");
+        }
+        assert!(a("personnels.rcd.gerer").contains(&RCD.to_string()));
+        assert!(a("personnels.rcd.remontee").contains(&RCD.to_string()));
+        assert!(a("personnels.absences.parametrer").contains(&PARAMETRAGE_ABSENCES.to_string()));
+        assert!(!a("personnels.rcd.gerer").contains(&ETATS_HEURES.to_string()));
+        // Chemins disjoints : « lien_actif » compare par préfixe.
+        for (x, y) in [
+            (ETATS_HEURES, MES_HEURES),
+            (RCD, MES_HEURES),
+            (MES_REMPLACEMENTS, MES_HEURES),
+            (PARAMETRAGE_ABSENCES, RCD),
+        ] {
+            assert!(!ent_web_ui::lien_actif(x, y), "{x} / {y}");
+            assert!(!ent_web_ui::lien_actif(y, x), "{y} / {x}");
+        }
+    }
+
+    #[test]
+    fn un_role_parametre_ouvre_la_journee_sans_le_profil() {
+        // Un professeur qui reçoit « absences.declarer » voit « Journée » (l'accueil), pas « Vie scolaire ».
+        let moteur = DroitsMoteur::new(vec![droit("absences.declarer", "etablissement")]);
+        let v = adresses(droits_du_role("prof"), &moteur);
+        assert!(v.contains(&JOURNEE.to_string()));
+        assert!(!v.contains(&VIE_SCOLAIRE.to_string()));
+    }
+
+    #[test]
+    fn sante_et_accompagnement_selon_les_droits_du_moteur() {
+        let sante = DroitsMoteur::new(vec![droit("sante.lire", "etablissement")]);
+        let v = adresses(droits_du_role("infirmerie"), &sante);
+        assert!(v.contains(&INFIRMERIE.to_string()));
+        assert!(!v.contains(&ACCOMPAGNEMENT.to_string()));
+        let acc = DroitsMoteur::new(vec![droit("accompagnement.gerer", "etablissement")]);
+        assert!(adresses(droits_du_role("direction"), &acc).contains(&ACCOMPAGNEMENT.to_string()));
+        // Professeur : « Aménagements » (ses élèves), ni infirmerie ni accompagnement.
+        let prof = DroitsMoteur::new(vec![
+            droit("amenagements.lire", "mes_classes"),
+            droit("contraintes.lire", "mes_classes"),
+        ]);
+        let v = adresses(droits_du_role("prof"), &prof);
+        assert!(v.contains(&AMENAGEMENTS.to_string()));
+        assert!(!v.contains(&INFIRMERIE.to_string()) && !v.contains(&ACCOMPAGNEMENT.to_string()));
+        // Sans réponse du moteur, aucune de ces entrées n'apparaît.
+        let seul = adresses(droits_du_role("infirmerie"), &DroitsMoteur::default());
+        for absent in [INFIRMERIE, ACCOMPAGNEMENT, AMENAGEMENTS] {
+            assert!(!seul.contains(&absent.to_string()));
+        }
+    }
+
+    #[test]
+    fn famille_et_eleve_ne_voient_aucun_ecran_d_administration() {
+        let v = adresses(droits_du_role("parent"), &DroitsMoteur::default());
+        assert_eq!(
+            v,
+            [
+                ACCUEIL,
+                A_FAIRE,
+                DEMANDES,
+                MES_DEMANDES,
+                MON_AGENDA,
+                CHANGEMENTS_EDT,
+                AGENDA,
+                MON_CAHIER,
+                EVALUATIONS,
+                ABSENCES,
+                PROCEDURE_FAMILLE,
+                RENDEZ_VOUS,
+                FORMULAIRES,
+                SANTE_ENFANT,
+                VOYAGES,
+                MESSAGES,
+                REINSCRIPTION,
+                MES_FACTURES
+            ]
+        );
+        // Un parent ne voit jamais la comptabilité, même si le moteur répondait par erreur.
+        let v = adresses(droits_du_role("parent"), &DroitsMoteur::default());
+        assert!(!v.contains(&COMPTABILITE.to_string()));
+    }
+
+    #[test]
+    fn sorties_selon_le_moteur_pour_le_personnel_et_pour_les_familles() {
+        // Personnel : l'entrée vient du droit `voyages.annuaire` du moteur (jamais du profil seul).
+        let sans = adresses(droits_du_role("prof"), &DroitsMoteur::default());
+        assert!(!sans.contains(&VOYAGES.to_string()));
+        let avec = DroitsMoteur::new(vec![droit("voyages.annuaire", "etablissement")]);
+        assert!(adresses(droits_du_role("prof"), &avec).contains(&VOYAGES.to_string()));
+        // Familles et élèves : l'écran montre les sorties de leur enfant.
+        for role in ["parent", "eleve"] {
+            let v = adresses(droits_du_role(role), &DroitsMoteur::default());
+            assert!(v.contains(&VOYAGES.to_string()), "{role}");
+        }
+    }
+
+    #[test]
+    fn evaluations_selon_les_droits_sur_les_notes() {
+        // Personnel : seulement avec « notes.lire » ou « notes.saisir » (quelle que soit la portée).
+        let sans = adresses(droits_du_role("compta"), &DroitsMoteur::default());
+        assert!(!sans.contains(&EVALUATIONS.to_string()));
+        let prof = DroitsMoteur::new(vec![droit("notes.saisir", "mes_classes")]);
+        assert!(adresses(droits_du_role("prof"), &prof).contains(&EVALUATIONS.to_string()));
+        let eleve = adresses(droits_du_role("eleve"), &DroitsMoteur::default());
+        assert!(eleve.contains(&EVALUATIONS.to_string()));
+    }
+
+    #[test]
+    fn communication_selon_les_droits_effectifs() {
+        let moteur = DroitsMoteur::new(vec![
+            droit("campagnes.lancer", "etablissement"),
+            droit("rencontres.gerer", "etablissement"),
+            droit("formulaires.gerer", "etablissement"),
+        ]);
+        let v = adresses(droits_du_role("direction"), &moteur);
+        for attendu in [CAMPAGNES, RENCONTRES, FORMULAIRES] {
+            assert!(
+                v.contains(&attendu.to_string()),
+                "{attendu} manquant : {v:?}"
+            );
+        }
+        // Sans réponse du moteur, aucune entrée de gestion ; la famille garde les siennes.
+        let seul = adresses(droits_du_role("direction"), &DroitsMoteur::default());
+        for absent in [CAMPAGNES, RENCONTRES, FORMULAIRES] {
+            assert!(!seul.contains(&absent.to_string()));
+        }
+        // Un professeur avec « campagnes.lancer » sur ses classes voit « Campagnes ».
+        let p = DroitsMoteur::new(vec![droit("campagnes.lancer", "designes")]);
+        assert!(adresses(droits_du_role("prof"), &p).contains(&CAMPAGNES.to_string()));
+        // La gestion des rencontres exige la portée établissement.
+        let r = DroitsMoteur::new(vec![droit("rencontres.gerer", "mes_classes")]);
+        assert!(!adresses(droits_du_role("prof"), &r).contains(&RENCONTRES.to_string()));
+    }
+
+    #[test]
+    fn roles_et_droits_pour_l_administration_seulement() {
+        for role in ["admin", "direction"] {
+            let v: Vec<String> = entrees(droits_du_role(role))
+                .into_iter()
+                .map(|e| e.href)
+                .collect();
+            assert_eq!(v.last().map(String::as_str), Some(ROLES), "{role}");
+        }
+        for role in ["prof", "cpe", "administratif", "compta", "parent", "eleve"] {
+            assert!(
+                entrees(droits_du_role(role))
+                    .iter()
+                    .all(|e| e.href != ROLES),
+                "{role}"
+            );
+        }
+        // « Rôles et droits » est actif sur ses sous-pages (édition, responsables des groupes).
+        assert!(ent_web_ui::lien_actif(ROLES, ROLES_GROUPES));
+        assert!(ent_web_ui::lien_actif(
+            ROLES,
+            "/web/direction/roles/6f1c3c80"
+        ));
+        assert!(!ent_web_ui::lien_actif(ROLES, POLITIQUE_SECURITE));
+    }
+
+    #[test]
+    fn comptabilite_selon_le_moteur_de_droits() {
+        let lire = DroitsMoteur::new(vec![droit("facturation.lire", "etablissement")]);
+        let v = adresses(droits_du_role("administratif"), &lire);
+        assert!(v.contains(&COMPTABILITE.to_string()));
+        assert!(lire.peut_lire_facturation() && !lire.peut_gerer_facturation());
+        let gerer = DroitsMoteur::new(vec![droit("facturation.gerer", "etablissement")]);
+        assert!(gerer.peut_lire_facturation() && gerer.peut_gerer_facturation());
+        let v = adresses(droits_du_role("prof"), &DroitsMoteur::default());
+        assert!(!v.contains(&COMPTABILITE.to_string()));
+    }
+
+    /// Socle 29 (P4) : « Mes files » pour qui a un droit de file ET le droit de prendre ; la supervision
+    /// pour `afaire.superviser` seulement. Un professeur sans droit de file n'a rien (le serveur reste juge).
+    #[test]
+    fn les_files_selon_le_moteur_de_droits() {
+        let sans = adresses(droits_du_role("cpe"), &DroitsMoteur::default());
+        assert!(
+            !sans.contains(&MES_FILES.to_string()),
+            "rien avant la réponse du moteur"
+        );
+        let cpe = DroitsMoteur::new(vec![droit("afaire.file.prendre", "etablissement")]);
+        let v = adresses(droits_du_role("cpe"), &cpe);
+        assert!(v.contains(&MES_FILES.to_string()) && !v.contains(&SUPERVISION_FILES.to_string()));
+        let prof = adresses(droits_du_role("prof"), &cpe);
+        assert!(
+            !prof.contains(&MES_FILES.to_string()),
+            "un professeur n'est membre d'aucune file"
+        );
+        // Un droit délégué de justifier rejoint la file le temps de la délégation.
+        let delegue = DroitsMoteur::new(vec![
+            droit("afaire.file.prendre", "etablissement"),
+            droit("absences.justifier", "etablissement"),
+        ]);
+        assert!(adresses(droits_du_role("prof"), &delegue).contains(&MES_FILES.to_string()));
+        let direction = DroitsMoteur::new(vec![
+            droit("afaire.file.prendre", "etablissement"),
+            droit("afaire.superviser", "etablissement"),
+            droit("liens.suspendre", "etablissement"),
+        ]);
+        let v = adresses(droits_du_role("direction"), &direction);
+        assert!(v.contains(&MES_FILES.to_string()) && v.contains(&SUPERVISION_FILES.to_string()));
+        assert!(
+            !adresses(droits_du_role("parent"), &DroitsMoteur::default())
+                .contains(&MES_FILES.to_string())
+        );
+    }
+
+    /// Socle 29 (P5) : la recherche pour le personnel qui a `recherche.globale` ; les blocages pour l'administrateur.
+    #[test]
+    fn la_recherche_selon_le_moteur_de_droits() {
+        assert!(!adresses(droits_du_role("prof"), &DroitsMoteur::default())
+            .contains(&RECHERCHE.to_string()));
+        let m = DroitsMoteur::new(vec![droit("recherche.globale", "etablissement")]);
+        let v = adresses(droits_du_role("prof"), &m);
+        assert!(v.contains(&RECHERCHE.to_string()) && !v.contains(&BLOCAGES_RECHERCHE.to_string()));
+        assert!(
+            !adresses(droits_du_role("parent"), &m).contains(&RECHERCHE.to_string()),
+            "pas pour les familles"
+        );
+        let admin = DroitsMoteur::new(vec![droit("recherche.debloquer", "etablissement")]);
+        assert!(adresses(droits_du_role("admin"), &admin).contains(&BLOCAGES_RECHERCHE.to_string()));
+    }
+
+    /// Socle 2 (E9a) : « Élèves » pour le personnel qui a l'annuaire, jamais pour les familles.
+    #[test]
+    fn la_liste_des_eleves_selon_le_moteur_de_droits() {
+        assert!(!adresses(droits_du_role("prof"), &DroitsMoteur::default())
+            .contains(&ELEVES.to_string()));
+        let m = DroitsMoteur::new(vec![droit("eleves.annuaire", "mes_classes")]);
+        assert!(
+            adresses(droits_du_role("prof"), &m).contains(&ELEVES.to_string()),
+            "le professeur : son périmètre"
+        );
+        let tout = DroitsMoteur::new(vec![droit("eleves.annuaire", "etablissement")]);
+        assert!(adresses(droits_du_role("administratif"), &tout).contains(&ELEVES.to_string()));
+        assert!(
+            !adresses(droits_du_role("parent"), &tout).contains(&ELEVES.to_string()),
+            "pas pour les familles"
+        );
+        assert!(!adresses(droits_du_role("eleve"), &tout).contains(&ELEVES.to_string()));
+    }
+
+    #[test]
+    fn compteur_de_messages_non_lus() {
+        assert_eq!(libelle_compteur(0), None);
+        assert_eq!(libelle_compteur(-3), None);
+        assert_eq!(libelle_compteur(7).as_deref(), Some("7"));
+        assert_eq!(libelle_compteur(250).as_deref(), Some("99+"));
+        let e = avec_compteur_messages(entrees(droits_du_role("prof")), 3);
+        let badges: Vec<_> = e.iter().map(|x| x.badge.clone()).collect();
+        assert_eq!(badges.last().unwrap().as_deref(), Some("3"));
+        assert!(badges[..badges.len() - 1].iter().all(Option::is_none));
+        let sans = avec_compteur_messages(entrees(droits_du_role("compta")), 3);
+        assert!(sans.iter().all(|x| x.badge.is_none()));
+    }
+
+    #[test]
+    fn le_compte_est_accessible_a_tous_les_profils() {
+        let liens = liens_compte();
+        assert_eq!(liens.len(), 2);
+        assert_eq!(liens[0].href, SECURITE);
+        assert_eq!(
+            liens[1].href, NOTIFICATIONS,
+            "préférences de notification pour tous"
+        );
+        // Le lien « Compte » est actif sur ses sous-pages, pas sur la politique de l'établissement.
+        assert!(ent_web_ui::lien_actif(SECURITE, "/web/securite"));
+        assert!(!ent_web_ui::lien_actif(SECURITE, POLITIQUE_SECURITE));
+    }
+
+    #[test]
+    fn rail_sur_les_ecrans_de_saisie() {
+        assert!(ecran_de_saisie("/web/appel"));
+        assert!(!ecran_de_saisie("/web"));
+        assert!(!ecran_de_saisie("/web/emploi-du-temps"));
+    }
+}
+
+#[cfg(test)]
+mod tests_inclusion {
+    use super::*;
+    use ent_types::inclusion::MesAccesInclusionDto;
+
+    #[test]
+    fn l_entree_inclusion_suit_la_sonde_du_serveur() {
+        let base = vec![entree("Aujourd'hui", ACCUEIL, NomIcone::Accueil)];
+        let sans = avec_inclusion(base.clone(), &AccesInclusion::default());
+        assert_eq!(sans.len(), 1, "rien tant que la sonde n'a pas répondu");
+        let avec = avec_inclusion(
+            base,
+            &AccesInclusion::new(MesAccesInclusionDto {
+                eleve: true,
+                ..Default::default()
+            }),
+        );
+        assert!(avec.iter().any(|e| e.href == INCLUSION));
+        // Chemins disjoints : l'inclusion ne s'allume pas sur l'accompagnement ni l'inverse.
+        assert!(!ent_web_ui::lien_actif(ACCOMPAGNEMENT, INCLUSION));
+        assert!(!ent_web_ui::lien_actif(INCLUSION, ACCOMPAGNEMENT));
+    }
+}
