@@ -9,7 +9,9 @@ use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::discipline_d3::{AlerteDecisionDto, DecisionBody, ExemplaireDto, ProcedureDto, SanctionDto};
+use crate::discipline_d3::{
+    AlerteDecisionDto, DecisionBody, ExemplaireDto, ProcedureDto, SanctionDto,
+};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MembreDto {
