@@ -187,6 +187,10 @@ mod tests_competences_c3;
 #[cfg(all(test, feature = "labo"))]
 mod tests_restauration_r1;
 #[cfg(all(test, feature = "labo"))]
+mod tests_restauration_r5;
+#[cfg(all(test, feature = "labo"))]
+mod tests_restauration_r5_menus;
+#[cfg(all(test, feature = "labo"))]
 mod tests_documents_d0;
 pub mod campagnes;
 pub mod formulaires;
@@ -363,6 +367,8 @@ mod tests_champs_chiffres;
 mod repas_repo;
 mod restauration_r0;
 mod restauration_r1;
+mod restauration_r5;
+mod restauration_r5_menus;
 mod tenant_tx;
 mod sortie_repo;
 mod internat_cas;
@@ -710,6 +716,8 @@ pub use referentiel_repo::{
 };
 pub use controle_demarrage::DroitAnnulation;
 pub use restauration_r0::{ConsigneAlimentaire, ConsignesPassage};
+pub use restauration_r5::{PlatSaisi, PlatVue};
+pub use restauration_r5_menus::{LigneMenuSaisie, LigneMenuVue, MenuVue, PublicationMenu, VersionMenuVue};
 pub use restauration_r1::{FormuleRepas, FormuleSaisie, LigneDroit, NonRepasSaisi, PointService};
 pub use migrate::{apply_socle_migrations, MigrateError, MIGRATION_TAG};
 /// Corps de modification des paramètres financiers (réexporté pour le labo : F0, FD-11).
