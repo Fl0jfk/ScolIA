@@ -64,3 +64,24 @@ async fn seance_et_recours_dans_la_coquille() {
         assert!(page.contains(attendu), "{attendu}");
     }
 }
+
+#[tokio::test]
+async fn effacement_et_droits_dans_la_coquille() {
+    let base = demarrer().await;
+    let page = html(&base, "/web/discipline/effacement").await;
+    assert!(page.contains("Effacement, gel et archives"));
+    assert!(page.contains("Chargement du tableau des effacements"));
+    let page = html(&base, "/web/discipline/effacement/mes-demandes").await;
+    assert!(page.contains("Mes demandes d"));
+    let id = "6f1c3c80-0000-4000-8000-000000000d71";
+    let page = html(&base, &format!("/web/discipline/dossier/{id}")).await;
+    for attendu in [
+        "Extraction du dossier",
+        "Journal des accès",
+        "Archive des textes effacés",
+    ] {
+        assert!(page.contains(attendu), "{attendu}");
+    }
+    let page = html(&base, &format!("/web/discipline/contestations/{id}")).await;
+    assert!(page.contains("Contestation"));
+}

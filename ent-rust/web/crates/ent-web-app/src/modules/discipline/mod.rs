@@ -14,6 +14,8 @@
 
 pub mod accueil;
 pub mod conseil;
+pub mod dossier_droits;
+pub mod effacement;
 pub mod execution;
 pub mod famille;
 pub mod fiche;
@@ -22,6 +24,7 @@ pub mod modele_d2;
 pub mod modele_d3;
 pub mod modele_d4;
 pub mod modele_d5;
+pub mod modele_d7;
 pub mod procedure_actions;
 pub mod procedures;
 pub mod punitions;
@@ -57,6 +60,8 @@ use modele::{
 
 pub use accueil::PageAccueil;
 pub use conseil::PageConseil;
+pub use dossier_droits::{PageContestations, PageDossierDroits};
+pub use effacement::{PageEffacement, PageMesDemandesEffacement};
 pub use execution::{PageExecution, PageExecutionSanction};
 pub use famille::PageProcedureFamille;
 pub use fiche::PageIncident;

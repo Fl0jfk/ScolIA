@@ -317,3 +317,148 @@ async fn contestations(
         .map(Json)
         .map_err(map_db)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Les vues serveur se relisent dans les types d'`ent-types` que l'écran web utilise : une dérive de champ casse ici.
+    #[test]
+    fn les_vues_serveur_se_relisent_dans_les_types_partages() {
+        use ent_db::discipline_d7::{
+            EffacementAVenir, EffacementFait, ExtraitIncident, ExtraitObservation, ExtraitPunition,
+            ExtraitSanction,
+        };
+        use ent_types::discipline_d7 as t;
+        let id = Uuid::nil();
+        let jour = NaiveDate::from_ymd_opt(2026, 12, 7).unwrap();
+        let instant = chrono::DateTime::<chrono::Utc>::from_timestamp(1_790_000_000, 0).unwrap();
+        let gel = GelVue {
+            id,
+            eleve_id: id,
+            motif_code: "recours".into(),
+            reference: Some("R1".into()),
+            motivation: "Recours en cours".into(),
+            debut: jour,
+            revue_le: jour,
+            pose_le: instant,
+            leve_le: None,
+            levee_motif: None,
+        };
+        let lu: t::GelDto = serde_json::from_value(serde_json::to_value(&gel).unwrap()).unwrap();
+        assert_eq!(lu.motif_code, "recours");
+        let demande = DemandeVue {
+            id,
+            eleve_id: id,
+            qualite: "titulaire".into(),
+            demandee_le: jour,
+            nouvel_etablissement: None,
+            reponse_due_le: jour,
+            decision: None,
+            decision_motif: None,
+            decidee_le: None,
+            executee_le: None,
+            sanctions_effacees: None,
+        };
+        let lu: t::DemandeEffacementDto = serde_json::from_value(serde_json::to_value(&demande).unwrap()).unwrap();
+        assert_eq!(lu.qualite, "titulaire");
+        let fin = FinScolariteVue {
+            id,
+            eleve_id: id,
+            terme_le: jour,
+            constatee_le: instant,
+            executee_le: None,
+            sanctions_effacees: None,
+        };
+        let lu: t::FinScolariteDto = serde_json::from_value(serde_json::to_value(&fin).unwrap()).unwrap();
+        assert_eq!(lu.terme_le, jour);
+        let tableau = TableauEffacements {
+            a_venir: vec![EffacementAVenir {
+                sanction_id: id,
+                eleve_id: id,
+                categorie: "avertissement".into(),
+                decision_le: jour,
+                efface_prevu_le: Some(jour),
+                gele: false,
+            }],
+            faits: vec![EffacementFait { sanction_id: id, echeance: jour, motif: "delai_reglementaire".into(), efface_le: instant }],
+            demandes_ouvertes: vec![demande],
+            gels_actifs: vec![gel],
+            gels_a_revoir: 1,
+        };
+        let lu: t::TableauEffacementsDto =
+            serde_json::from_value(serde_json::to_value(&tableau).unwrap()).unwrap();
+        assert_eq!((lu.a_venir.len(), lu.faits.len(), lu.gels_a_revoir), (1, 1, 1));
+        let att = AttestationEffacement {
+            sanction_id: id,
+            eleve_id: id,
+            categorie: "avertissement".into(),
+            libelle: "Avertissement",
+            decision_le: jour,
+            efface_le: instant,
+            motif: "demande".into(),
+            motif_libelle: "Demande au changement d'établissement",
+            texte: "La sanction est effacée.".into(),
+        };
+        let lu: t::AttestationEffacementDto = serde_json::from_value(serde_json::to_value(&att).unwrap()).unwrap();
+        assert_eq!(lu.libelle, "Avertissement");
+        let archive = TexteArchive {
+            sanction_id: id,
+            objet_type: "sanction".into(),
+            objet_id: id,
+            colonne: "motivation".into(),
+            texte: Some("Texte".into()),
+            archive_le: instant,
+            sort_final_le: jour,
+            elimine_le: None,
+        };
+        let lu: t::TexteArchiveDto = serde_json::from_value(serde_json::to_value(&archive).unwrap()).unwrap();
+        assert_eq!(lu.colonne, "motivation");
+        let acces = AccesDossier {
+            cree_le: instant,
+            objet_type: "sanction".into(),
+            action: "lecture".into(),
+            acteur_user_id: None,
+            origine: "web".into(),
+            motif_code: None,
+        };
+        let lu: t::AccesDossierDto = serde_json::from_value(serde_json::to_value(&acces).unwrap()).unwrap();
+        assert_eq!(lu.action, "lecture");
+        let contestation = ContestationVue { id, procedure_id: id, texte: "Faux".into(), deposee_le: instant };
+        let extrait = ExtraitDossier {
+            eleve_id: id,
+            extrait_le: instant,
+            observations: vec![ExtraitObservation { cree_le: instant, sens: "eleve".into(), texte: "x".into(), etat: "validee".into() }],
+            incidents: vec![ExtraitIncident {
+                incident_id: id,
+                numero: "I1".into(),
+                survenu_le: instant,
+                lieu_type: "cour".into(),
+                role: "auteur".into(),
+                texte_famille: None,
+            }],
+            punitions: vec![ExtraitPunition {
+                numero: "P1".into(),
+                nature: "devoir".into(),
+                motif_famille: "x".into(),
+                etat: "donnee".into(),
+                donnee_le: instant,
+            }],
+            sanctions: vec![ExtraitSanction {
+                sanction_id: id,
+                categorie: "avertissement".into(),
+                decision_le: jour,
+                etat: "notifiee".into(),
+                faits_reproches: "x".into(),
+                motivation: None,
+                efface_prevu_le: None,
+                efface_le: None,
+            }],
+            contestations: vec![contestation],
+            gels: vec![("recours".into(), jour, false)],
+            demandes_effacement: vec![],
+        };
+        let lu: t::ExtraitDossierDto = serde_json::from_value(serde_json::to_value(&extrait).unwrap()).unwrap();
+        assert_eq!((lu.observations.len(), lu.sanctions.len(), lu.gels.len(), lu.contestations.len()), (1, 1, 1, 1));
+    }
+}

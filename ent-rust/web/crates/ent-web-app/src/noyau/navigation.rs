@@ -52,6 +52,7 @@ pub const REMISES_DISCIPLINE: &str = "/web/discipline/remises";
 pub const EXECUTION_DISCIPLINE: &str = "/web/discipline/execution";
 pub const ACCUEIL_DISCIPLINE: &str = "/web/discipline/accueil";
 pub const CONSEIL_DISCIPLINE: &str = "/web/discipline/conseil";
+pub const EFFACEMENT_DISCIPLINE: &str = "/web/discipline/effacement";
 pub const PROCEDURE_FAMILLE: &str = "/web/discipline/famille";
 /// Infirmerie (S2-11) : tableau du jour ; fiche d'un élève : `/web/infirmerie/eleves/{id}`.
 pub const INFIRMERIE: &str = "/web/infirmerie";
@@ -349,6 +350,13 @@ pub fn entrees_avec_moteur(droits: Droits, moteur: &DroitsMoteur) -> Vec<EntreeN
         v.push(entree(
             "Conseil de discipline",
             CONSEIL_DISCIPLINE,
+            NomIcone::Ecole,
+        ));
+    }
+    if droits.personnel && moteur.a("discipline.effacement.gerer") {
+        v.push(entree(
+            "Effacement et archives",
+            EFFACEMENT_DISCIPLINE,
             NomIcone::Ecole,
         ));
     }
