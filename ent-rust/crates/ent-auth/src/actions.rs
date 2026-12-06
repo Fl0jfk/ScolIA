@@ -246,6 +246,10 @@ pub enum Action {
     /// Socle 41, palier I5 : sécurité de nuit (présents de nuit en un geste, liste imprimée, exercices d'évacuation et de
     /// confinement, rappels ; INT-196 à INT-199).
     InternatSecurite,
+    /// Socle 14, lot AC0 : enregistrer l'arrivée et le départ des visiteurs, voir qui est dans l'établissement.
+    AccueilVisiteurs,
+    /// Socle 14, lot AC0 : relire le registre des visiteurs (noms d'adultes ; lecture journalisée).
+    AccueilRegistre,
     /// Gérer les sorties (règles, autorisations, demandes exceptionnelles).
     SortiesGerer,
     /// Contrôler les sorties au portail (scan de badge).
@@ -832,7 +836,7 @@ pub enum Portee {
 }
 
 impl Action {
-    pub const TOUTES: [Action; 333] = [
+    pub const TOUTES: [Action; 335] = [
         Action::NotesLire,
         Action::NotesSaisir,
         Action::CompetencesEvaluer,
@@ -1138,6 +1142,8 @@ impl Action {
         Action::InternatLiaisonJour,
         Action::InternatEvenementDeclarer,
         Action::InternatSecurite,
+        Action::AccueilVisiteurs,
+        Action::AccueilRegistre,
         Action::FacturationGuichet,
         Action::FacturationEmettre,
         Action::FacturationAvoirs,
@@ -1316,6 +1322,8 @@ impl Action {
             Self::InternatLiaisonJour => "internat.liaison.jour",
             Self::InternatEvenementDeclarer => "internat.evenement.declarer",
             Self::InternatSecurite => "internat.securite",
+            Self::AccueilVisiteurs => "accueil.visiteurs",
+            Self::AccueilRegistre => "accueil.registre",
             Self::SortiesGerer => "sorties.gerer",
             Self::SortiesControler => "sorties.controler",
             Self::ElevesGerer => "eleves.gerer",
@@ -1655,6 +1663,8 @@ impl Action {
             Self::InternatLiaisonJour => "Lire, le matin, les faits de liaison marqués pour le jour",
             Self::InternatEvenementDeclarer => "Déclarer un événement de nuit ou ouvrir une préoccupation",
             Self::InternatSecurite => "Produire les présents de nuit, tracer les exercices d'évacuation de l'internat",
+            Self::AccueilVisiteurs => "Enregistrer l'arrivée et le départ des visiteurs, voir qui est dans l'établissement",
+            Self::AccueilRegistre => "Relire le registre des visiteurs",
             Self::SortiesGerer => "Gérer les sorties (règles, autorisations, demandes)",
             Self::SortiesControler => "Contrôler les sorties au portail",
             Self::ElevesGerer => "Gérer les élèves, foyers, liens et comptes",
@@ -2072,6 +2082,8 @@ impl Action {
             | Self::InternatSecurite => {
                 &[Portee::Etablissement, Portee::Designes]
             }
+            // Socle 14, lot AC0 : le registre des visiteurs est celui de l'établissement entier.
+            Self::AccueilVisiteurs | Self::AccueilRegistre => &[Portee::Etablissement],
             // E1 : lectures d'identité par groupe, 4 portées (comme `_` ci-dessous) ;
             // les écritures et la gouvernance sont d'établissement entier.
             Self::ElevesAnnuaire
@@ -2371,6 +2383,7 @@ pub fn modele_par_defaut(role: Role) -> Vec<(Action, Portee)> {
     socle_29_afaire(role, &mut d);
     socle_42_voyages(role, &mut d);
     socle_41_internat(role, &mut d);
+    socle_14_accueil(role, &mut d);
     socle_n1_demandes(role, &mut d);
     socle_20_cahier(role, &mut d);
     socle_06_personnels(role, &mut d);
@@ -3257,6 +3270,19 @@ fn socle_8_notifications(role: Role, d: &mut Vec<(Action, Portee)>) {
     }
     if matches!(role, Role::Admin | Role::Direction) {
         d.push(etab(NotificationsParametrer));
+    }
+}
+
+/// Socle 14 (accueil, sorties et sûreté), lot AC0. Bloc de `modele_par_defaut`, isolé pour que les fusions de branches ne s'y croisent pas.
+/// Le registre des visiteurs est tenu par l'accueil, le secrétariat, la vie scolaire et la direction ; sa relecture
+/// (noms d'adultes) est réservée à l'administration et à la direction.
+fn socle_14_accueil(role: Role, d: &mut Vec<(Action, Portee)>) {
+    use Action::*;
+    if matches!(role, Role::Admin | Role::Direction | Role::Administratif | Role::Cpe | Role::Accueil) {
+        d.push((AccueilVisiteurs, Portee::Etablissement));
+    }
+    if matches!(role, Role::Admin | Role::Direction) {
+        d.push((AccueilRegistre, Portee::Etablissement));
     }
 }
 

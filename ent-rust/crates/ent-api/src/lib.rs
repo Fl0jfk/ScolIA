@@ -44,6 +44,7 @@ mod inscriptions_pieces;
 mod documents_verif;
 mod internat;
 mod internat_nuit;
+mod accueil;
 mod internat_securite;
 mod internat_rentree;
 mod internat_sorties;
@@ -164,6 +165,8 @@ mod inclusion_in8a;
 mod inclusion_in8d;
 mod inclusion_in9;
 mod competences_c1;
+mod competences_c2;
+mod competences_c3;
 pub mod tenant;
 mod ui;
 

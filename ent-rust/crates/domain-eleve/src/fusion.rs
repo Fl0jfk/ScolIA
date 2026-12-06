@@ -67,6 +67,8 @@ const fn r(table: &'static str, cle: &'static [&'static str], raison: &'static s
 
 /// Registre de toutes les tables qui portent `eleve_id` (ordre alphabétique).
 pub const TABLES_ELEVE: &[TableEleve] = &[
+    r("cmp_positionnement", &["id"], "positionnement de compétence (socle 22 C2) : élève immuable (déclencheur de 2444), historique en ajout seul ; reste sur la fiche où il a été saisi, lisible via la fusion ; la synthèse par élève conservé est une suite du lot C3"),
+    r("cmp_synthese", &["id"], "synthèse de période (socle 22 C3a) : élève immuable (déclencheur de 2446), historique en ajout seul ; reste sur la fiche où elle a été validée, lisible via la fusion"),
     d("ent_absence", &["id"]),
     d("ent_absence_declaration", &["id"]),
     d("ent_absence_seance", &["id"]),
@@ -323,6 +325,7 @@ pub const TABLES_ELEVE: &[TableEleve] = &[
     r("ent_push_outbox", &["id"], "file d'envoi : notifications déjà adressées"),
     r("ent_rdv_fait", &["id"], "fil de faits d'un rendez-vous en ajout seul : reste sur la fiche où le fait a eu lieu"),
     r("ent_repas_consigne_lecture", &["id"], "journal des lectures de consignes alimentaires en ajout seul (R-RS15) : reste sur la fiche lue"),
+    d("ent_repas_non_repas", &["id"]),
     d("ent_repas_passage", &["id"]),
     d("ent_retard", &["id"]),
     r("ent_san_acces", &["id"], "journal des accès santé en ajout seul (R-S8) : reste sur la fiche lue"),
@@ -394,6 +397,7 @@ pub fn domaine_fusion(table: &str) -> &'static str {
         ("ent_afaire", "Démarches à faire"),
         ("ent_note", "Évaluations"),
         ("eva_", "Évaluations"),
+        ("cmp_", "Évaluations"),
         ("ent_competence", "Évaluations"),
         ("ent_bulletin", "Évaluations"),
         ("ent_bilan", "Évaluations"),

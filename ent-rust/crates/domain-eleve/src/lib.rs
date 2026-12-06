@@ -41,6 +41,9 @@ mod pdf_commun;
 mod periode;
 mod repas;
 mod repas_r0;
+mod repas_droit;
+mod repas_menus;
+mod repas_plats;
 mod retard;
 mod sortie;
 mod internat;
@@ -315,6 +318,18 @@ pub use repas::{
     EleveDispenseRepas, EleveGrilleRepas, EnregistrerPassageBadge, ExporterVolumesRepas,
     JoursMasque, PassageRepas, PassageSource, PoserDispenseRepas, PoserGrilleRepas, RepasActivite,
     RepasActiviteKind, VolumeRepasJour,
+};
+pub use repas_menus::{
+    a_un_choix_vegetarien, controler_publication, semaine_a_un_choix_vegetarien, ControlePublication,
+    MotifModificationMenu, OptionMenu, PlatDuMenu,
+};
+pub use repas_plats::{
+    plats_non_publiables, valider_libelle_plat, valider_origine_viande, Allergene, AllergenesPlat, CategoriePlat,
+    LabelPlat, PresenceAllergene, RefusPlat,
+};
+pub use repas_droit::{
+    calculer_droit, causes_classees, expliquer_droit, service_ouvert_le, CauseNonRepas, Droit, EntreeDroit,
+    FormuleCode, SourceNonRepas, StatutDroit,
 };
 pub use repas_r0::{
     controle_jour_dispense, controle_jour_passage, empreinte_badge, heure_limite_defaut, heure_paris,
