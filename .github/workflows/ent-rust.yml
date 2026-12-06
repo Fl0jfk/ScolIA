@@ -702,16 +702,20 @@ jobs:
             echo "::warning::archive échouée ou bloquée, nouvel essai à -j1"
             CARGO_BUILD_JOBS=1 timeout 30m bash -c archive
           }
+      - name: Tests de documentation (cargo test --doc, non couverts par nextest)
+        run: cargo test --locked -p ent-web-server -p ent-web-session --features ent-web-server/labo,ent-api/labo --doc
+      - name: Libérer la cible (l'archive la contient, son dépaquetage saturerait le disque)
+        run: |
+          df -h /
+          rm -rf target
+          df -h /
       - name: Inventaire des tests
         env:
-          TMPDIR: ${{ runner.temp }}   # nextest dépaquette l'archive dans TMPDIR : ne pas saturer /tmp
+          TMPDIR: ${{ runner.temp }}   # nextest dépaquette l'archive dans TMPDIR
         run: |
-          df -h / "$RUNNER_TEMP" /tmp
           mkdir -p "$RUNNER_TEMP/inventaire-frontend"
           cargo nextest list --color never --archive-file "$RUNNER_TEMP/frontend.tar.zst" --workspace-remap . --message-format oneline > "$RUNNER_TEMP/inventaire-frontend/liste.txt"
           echo "$(wc -l < "$RUNNER_TEMP/inventaire-frontend/liste.txt") tests listés"
-      - name: Tests de documentation (cargo test --doc, non couverts par nextest)
-        run: cargo test --locked -p ent-web-server -p ent-web-session --features ent-web-server/labo,ent-api/labo --doc
       - uses: actions/upload-artifact@v7
         with:
           name: archive-frontend
