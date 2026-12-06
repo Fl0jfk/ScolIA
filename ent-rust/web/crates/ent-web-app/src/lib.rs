@@ -207,6 +207,9 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("evaluations/communes") view=modules::evaluations_pilotage::PageCommunes/>
                     <Route path=path!("evaluations/communes/:id") view=modules::evaluations_pilotage::PageCommune/>
                     <Route path=path!("evaluations/charge") view=modules::evaluations_pilotage::PageCharge/>
+                    // Socle 21, lot V15 : secrétariat des bulletins (contrôle, programmation, lots, registre, guichet).
+                    <Route path=path!("evaluations/secretariat") view=modules::evaluations_secretariat::PageSecretariat/>
+                    <Route path=path!("evaluations/guichet-bulletins") view=modules::evaluations_secretariat::PageGuichet/>
                     <Route path=path!("evaluations/eleves/:id") view=modules::evaluations::PageEvaluationsEleve/>
                     <Route path=path!("evaluations/eleves/:id/detail") view=modules::evaluations_famille::PageReleveExplique/>
                     <Route path=path!("evaluations/fin-de-periode") view=modules::evaluations_periode::PageFinDePeriode/>

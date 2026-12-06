@@ -98,6 +98,9 @@ pub const PILOTAGE_EVALUATIONS: &str = "/web/evaluations/pilotage";
 pub const EVALUATIONS_COMMUNES: &str = "/web/evaluations/communes";
 /// Fin de période (socle 21, V8) : direction (`periodes.verrouiller`).
 pub const FIN_DE_PERIODE: &str = "/web/evaluations/fin-de-periode";
+/// Secrétariat des bulletins (socle 21, V15) : `bulletins.publier` ou `livrets.exporter` ; guichet et archives.
+pub const SECRETARIAT_BULLETINS: &str = "/web/evaluations/secretariat";
+pub const GUICHET_BULLETINS: &str = "/web/evaluations/guichet-bulletins";
 pub const CORRECTIONS_NOTES: &str = "/web/evaluations/corrections";
 pub const MESSAGES: &str = "/web/messages";
 pub const SECURITE: &str = "/web/securite";
@@ -354,6 +357,19 @@ pub fn entrees_avec_moteur(droits: Droits, moteur: &DroitsMoteur) -> Vec<EntreeN
             "Corrections après l'arrêt",
             CORRECTIONS_NOTES,
             NomIcone::Annonce,
+        ));
+    }
+    // Socle 21 (V15) : le serveur reste juge ; la programmation est réservée à `bulletins.publier`.
+    if droits.personnel && (moteur.a("bulletins.publier") || moteur.a("livrets.exporter")) {
+        v.push(entree(
+            "Secrétariat des bulletins",
+            SECRETARIAT_BULLETINS,
+            NomIcone::Ecole,
+        ));
+        v.push(entree(
+            "Guichet des bulletins",
+            GUICHET_BULLETINS,
+            NomIcone::Ecole,
         ));
     }
     if droits.personnel && (moteur.a("notes.saisir") || moteur.a("notes.lire")) {
