@@ -453,6 +453,7 @@ async fn rls_politiques_presentes_et_forcees() {
     // + 2 du socle 38, lot EX4 (migration 2763 : surveillances, indisponibilités).
     // + 3 du socle 38, lot EX5 (migration 2764 : décisions d'aménagement, mesures, mesures appliquées).
     // + 2 du socle 38, lot EX6 (migration 2765 : émargement, incidents).
+    // + 4 du socle 38, lot EX7 (migration 2766 : sujets, auteurs, journal d'accès, impressions).
     // + 1 du socle 40, lot R0 (migration 2802 : journal des lectures de consignes alimentaires).
     // + 5 du socle 37, lot OR2 (migration 2742 : plan par niveau, activités, publics, encadrants, participations).
     // + 3 du socle 37, lot OR3 (migration 2744 : entretiens, campagnes de rencontres, rencontres).
@@ -461,7 +462,7 @@ async fn rls_politiques_presentes_et_forcees() {
     // + 4 du socle 37, lot OR7 (migration 2748 : vœux Parcoursup déclarés, fiches Avenir et leurs valeurs, avis du chef).
     // + 7 du socle 22, lot C1 (migrations 2442 et 2443 : paramètres de l'année et leur journal ; référentiels, versions, éléments,
     // niveaux concernés, journal des gestes).
-    assert_eq!(n, 22 + 17 + 6 + 2 + 15 + 2 + 5 + 6 + 9 + 7 + 11 + 5 + 5 + 2 + 2 + 18 + 17 + 1 + 1 + 4 + 4 + 150 + 2 + 9 + 5 + 10 + 11 + 4 + 1 + 9 + 9 + 6 + 10 + 9 + 3 + 13 + 41 + 7 + 4 + 2 + 5 + 1 + 4 + 4 + 9 + 4 + 2 + 7 + 5 + 8 + 8 + 6 + 1 + 6 + 3 + 1 + 14 + 3 + 8 + 4 + 1 + 1 + 2 + 7 + 3 + 2 + 14 + 3 + 2 + 2 + 2 + 1 + 7 + 15 + 6 + 4 + 3 + 4 + 2 + 5 + 6 + 9 + 5 + 16 + 18 + 5 + 1 + 1 + 7 + 14 + 3 + 31 + 13 + 5 + 2 + 2 + 4 + 8 + 1 + 6 + 8 + 6 + 10 + 5 + 3 + 1 + 1 + 2 + 5 + 1 + 6 + 3 + 3 + 1 + 2 + 5 + 2 + 2 + 6 + 7 + 11 + 5 + 1 + 9 + 6 + 1 + 8 + 3 + 1 + 9 + 2 + 12 + 8 + 13 + 10 + 5 + 7 + 9 + 9 + 5 + 1 - 14 + 6 + 4 + 3 + 8 + 6 + 2 + 1 + 3 + 5 + 4 + 3 + 3 + 3 + 4 + 2 + 1 + 2 + 5 + 1 + 3 + 3 + 3 + 1 + 1 + 1 + 1 + 1 + 7 + 4 + 4 + 3 + 3 + 2 + 6 + 5 + 3 + 2 + 5 + 4 + 4 + 2 + 2, "tables avec RLS activée et forcée");
+    assert_eq!(n, 22 + 17 + 6 + 2 + 15 + 2 + 5 + 6 + 9 + 7 + 11 + 5 + 5 + 2 + 2 + 18 + 17 + 1 + 1 + 4 + 4 + 150 + 2 + 9 + 5 + 10 + 11 + 4 + 1 + 9 + 9 + 6 + 10 + 9 + 3 + 13 + 41 + 7 + 4 + 2 + 5 + 1 + 4 + 4 + 9 + 4 + 2 + 7 + 5 + 8 + 8 + 6 + 1 + 6 + 3 + 1 + 14 + 3 + 8 + 4 + 1 + 1 + 2 + 7 + 3 + 2 + 14 + 3 + 2 + 2 + 2 + 1 + 7 + 15 + 6 + 4 + 3 + 4 + 2 + 5 + 6 + 9 + 5 + 16 + 18 + 5 + 1 + 1 + 7 + 14 + 3 + 31 + 13 + 5 + 2 + 2 + 4 + 8 + 1 + 6 + 8 + 6 + 10 + 5 + 3 + 1 + 1 + 2 + 5 + 1 + 6 + 3 + 3 + 1 + 2 + 5 + 2 + 2 + 6 + 7 + 11 + 5 + 1 + 9 + 6 + 1 + 8 + 3 + 1 + 9 + 2 + 12 + 8 + 13 + 10 + 5 + 7 + 9 + 9 + 5 + 1 - 14 + 6 + 4 + 3 + 8 + 6 + 2 + 1 + 3 + 5 + 4 + 3 + 3 + 3 + 4 + 2 + 1 + 2 + 5 + 1 + 3 + 3 + 3 + 1 + 1 + 1 + 1 + 1 + 7 + 4 + 4 + 3 + 3 + 2 + 6 + 5 + 3 + 2 + 5 + 4 + 4 + 2 + 2 + 4, "tables avec RLS activée et forcée");
     // Le rôle de test n'est ni propriétaire ni contournement.
     let (bypass, sup): (bool, bool) = sqlx::query_as("SELECT rolbypassrls, rolsuper FROM pg_roles WHERE rolname = $1")
         .bind(ROLE).fetch_one(&e.admin).await.unwrap();

@@ -812,3 +812,5 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 **2752** `orientation_or9_devenir` (socle 37, lot OR9) : `ent_ori_devenir` (situation codée, source, date ; effacement définitif par l'ancien élève) et `ent_ori_consentement_ancien` (recontact, questionnaire ; datés, révocables) ; gardes SQL, RLS. Voir `37_ORIENTATION_OR9_LIVRAISON.md`.
 
 **2765** `examens_ex6_jour_j` (socle 38, lot EX6) : `ent_exa_emargement` (pointage d'un candidat : présent, retard, absent, abandon ; sortie, copie rendue ; jamais supprimé), `ent_exa_incident` (incident de salle ou d'épreuve, faits figés, clôture unique) ; gardes SQL, RLS. Fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé. Compteur RLS **+2**.
+
+**2766** `examens_ex7_sujets` (socle 38, lot EX7) : `ent_exa_sujet` (versions par variante, référence et empreinte du fichier, états déposé/validé/gelé/compromis, contenu figé), `ent_exa_sujet_auteur`, `ent_exa_sujet_acces` (journal en ajout seul), `ent_exa_sujet_impression` ; gardes SQL, RLS. Fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé. Compteur RLS **+4**.
