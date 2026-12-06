@@ -21,9 +21,7 @@ pub struct LigneLsun {
 }
 
 pub fn render_lsun_csv(lignes: &[LigneLsun]) -> String {
-    let mut out = String::from(
-        "ine;nom;prenom;classe;domaine;item;niveau;periode\n",
-    );
+    let mut out = String::from("ine;nom;prenom;classe;domaine;item;niveau;periode\n");
     for l in lignes {
         out.push_str(&format!(
             "{};{};{};{};{};{};{};{}\n",

@@ -14,7 +14,11 @@ pub const MENTION_EXPORT_TRAVAIL: &str = "export de travail (non officiel)";
 /// comme une formule par un tableur ; on la préfixe d'une apostrophe.
 pub fn cellule_csv(s: &str) -> String {
     let proteger = s.starts_with(['=', '+', '-', '@', '\t', '\r']);
-    let s = if proteger { format!("'{s}") } else { s.to_string() };
+    let s = if proteger {
+        format!("'{s}")
+    } else {
+        s.to_string()
+    };
     if s.contains(';') || s.contains('"') || s.contains('\n') || s.contains('\r') {
         format!("\"{}\"", s.replace('"', "\"\""))
     } else {

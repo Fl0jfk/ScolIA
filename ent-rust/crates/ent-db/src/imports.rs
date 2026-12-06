@@ -62,7 +62,11 @@ pub const VALEUR_MAX: usize = 4000;
 /// (clés = [`COLONNES`], valeurs textuelles) transite en JSON de paramètre et est éclatée par
 /// `jsonb_to_record` ; rien n'est stocké en JSON.
 fn definition_colonnes() -> String {
-    COLONNES.iter().map(|c| format!("{c} text")).collect::<Vec<_>>().join(", ")
+    COLONNES
+        .iter()
+        .map(|c| format!("{c} text"))
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 fn sql_insertion_ligne() -> String {
@@ -80,7 +84,11 @@ fn sql_maj_ligne() -> String {
         "UPDATE ent_import_ligne AS l SET statut = $2, motifs = $3, eleve_id = $4, {sets},
                 traite_par = $6, traite_le = now()
            FROM jsonb_to_record($5::jsonb) AS d({def}) WHERE l.id = $1 AND l.etablissement_id = $7",
-        sets = COLONNES.iter().map(|c| format!("{c} = d.{c}")).collect::<Vec<_>>().join(", "),
+        sets = COLONNES
+            .iter()
+            .map(|c| format!("{c} = d.{c}"))
+            .collect::<Vec<_>>()
+            .join(", "),
         def = definition_colonnes()
     )
 }
@@ -438,21 +446,22 @@ impl PgEnt {
                     vus.insert(cle, numero);
                 }
             }
-            let (statut, motifs, eleve_id) = Self::classer_ligne(&mut tx, etab, &l, motifs, &classes).await?;
+            let (statut, motifs, eleve_id) =
+                Self::classer_ligne(&mut tx, etab, &l, motifs, &classes).await?;
             let donnees: Map<String, Value> =
                 m.into_iter().map(|(k, v)| (k, Value::String(v))).collect();
             sqlx::query(&sql_insertion_ligne())
-            .bind(Uuid::new_v4())
-            .bind(etab)
-            .bind(lot_id)
-            .bind(numero)
-            .bind(Value::Object(donnees))
-            .bind(&statut)
-            .bind(&motifs)
-            .bind(eleve_id)
-            .execute(&mut *tx)
-            .await
-            .map_err(db)?;
+                .bind(Uuid::new_v4())
+                .bind(etab)
+                .bind(lot_id)
+                .bind(numero)
+                .bind(Value::Object(donnees))
+                .bind(&statut)
+                .bind(&motifs)
+                .bind(eleve_id)
+                .execute(&mut *tx)
+                .await
+                .map_err(db)?;
         }
         tx.commit().await.map_err(db)?;
         self.lot_import(etab, lot_id).await
@@ -697,7 +706,8 @@ impl PgEnt {
         for lr in lignes {
             let (l, motifs) = valider_ligne(&donnees_map(&lr.donnees));
             // Revérification au moment d'appliquer (un élève a pu être créé entre-temps).
-            let (statut, motifs, existant) = Self::classer_ligne(&mut tx, etab, &l, motifs, &classes).await?;
+            let (statut, motifs, existant) =
+                Self::classer_ligne(&mut tx, etab, &l, motifs, &classes).await?;
             if statut != "a_creer" {
                 sqlx::query("UPDATE ent_import_ligne SET statut = $2, motifs = $3, eleve_id = $4 WHERE id = $1 AND etablissement_id = $5")
                     .bind(lr.id)
@@ -836,7 +846,10 @@ impl PgEnt {
         b: &TraiterLigneBody,
     ) -> Result<LigneImportDto, EntDbError> {
         self.exiger_import(etab, actor, role).await?;
-        if b.corrections.values().any(|v| v.chars().count() > VALEUR_MAX) {
+        if b.corrections
+            .values()
+            .any(|v| v.chars().count() > VALEUR_MAX)
+        {
             return Err(invalide("valeur trop longue (4000 caractères au plus)"));
         }
         for k in b.corrections.keys() {
@@ -900,16 +913,16 @@ impl PgEnt {
         let donnees: Map<String, Value> =
             m.into_iter().map(|(k, v)| (k, Value::String(v))).collect();
         sqlx::query(&sql_maj_ligne())
-        .bind(ligne_id)
-        .bind(&nouveau)
-        .bind(&motifs)
-        .bind(eleve_id)
-        .bind(Value::Object(donnees.clone()))
-        .bind(actor)
-        .bind(etab)
-        .execute(&mut *tx)
-        .await
-        .map_err(db)?;
+            .bind(ligne_id)
+            .bind(&nouveau)
+            .bind(&motifs)
+            .bind(eleve_id)
+            .bind(Value::Object(donnees.clone()))
+            .bind(actor)
+            .bind(etab)
+            .execute(&mut *tx)
+            .await
+            .map_err(db)?;
         tx.publier(MetierEventDraft {
             etablissement_id: etab,
             type_name: types::IMPORT_REJET_TRAITE.into(),
@@ -922,12 +935,14 @@ impl PgEnt {
         .await?;
         tx.commit().await.map_err(db)?;
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
-        let numero: (i32,) = sqlx::query_as("SELECT numero FROM ent_import_ligne WHERE id = $1 AND etablissement_id = $2")
-            .bind(ligne_id)
-            .bind(etab)
-            .fetch_one(&mut *tx)
-            .await
-            .map_err(db)?;
+        let numero: (i32,) = sqlx::query_as(
+            "SELECT numero FROM ent_import_ligne WHERE id = $1 AND etablissement_id = $2",
+        )
+        .bind(ligne_id)
+        .bind(etab)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(db)?;
         let g = |k: &str| {
             donnees
                 .get(k)
