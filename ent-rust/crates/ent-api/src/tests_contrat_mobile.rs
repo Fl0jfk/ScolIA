@@ -850,6 +850,17 @@ async fn parcours() -> Option<(Banc, LaboCast, String)> {
     )
     .await;
 
+    // --- Factures et solde de la famille (socle 24, lecture seule) ----------------------------------------------
+    // Le serveur ne rend que les foyers dont l'appelant est payeur : le parent de Harry lit ses propres comptes.
+    b.jouer(
+        "finances_famille",
+        "GET /finances/famille",
+        "/finances/famille",
+        Some(&parent),
+        None,
+    )
+    .await;
+
     // Annonces : la direction en publie une pour tous et une pour les familles de la classe de Harry (sinon les
     // fixtures n'auraient que des listes vides, que tout modèle décode).
     for corps in [

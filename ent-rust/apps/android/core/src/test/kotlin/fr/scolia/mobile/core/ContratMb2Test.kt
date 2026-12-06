@@ -88,6 +88,7 @@ class ContratMb2Test {
         "eva_evaluations_publication" to { c -> c.publierEvaluation("ev1", "maintenant") },
         "rgpd_violations_declarer" to { c -> c.declarerIncident(Signalement.corps("Clé USB perdue", "", false)) },
         "rgpd_violations_mes_declarations" to { c -> c.mesDeclarations() },
+        "finances_famille" to { c -> c.financesFamille() },
     )
 
     /** Méthodes publiques d'[ApiClient] qui ne consomment pas une fixture, avec la raison. */

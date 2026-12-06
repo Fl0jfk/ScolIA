@@ -61,6 +61,10 @@ const EXCLUES: &[(&str, &str)] = &[
         "propre à la session : la personne relit ses propres signalements (G5 complément), aucun objet d'autrui visé",
     ),
     (
+        "GET /finances/famille",
+        "propre à la session : le serveur ne rend que les foyers dont la personne est payeuse (socle 24), aucun objet d'autrui visé",
+    ),
+    (
         "POST /rgpd/violations/declarations",
         "propre à la session : signalement déclaré par la personne elle-même (G5 complément), aucun objet d'autrui visé",
     ),

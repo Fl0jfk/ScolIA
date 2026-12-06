@@ -66,3 +66,14 @@ ios messages_repondre:nb_accuses — modèle iOS en retard sur Android (le cœur
 ios note_periodes:[].date_debut — modèle iOS en retard sur Android (le cœur Kotlin la lit) : à aligner, voir docs/socles/11_MB2_PARITE_COMPLETE.md
 ios note_periodes:[].date_fin — modèle iOS en retard sur Android (le cœur Kotlin la lit) : à aligner, voir docs/socles/11_MB2_PARITE_COMPLETE.md
 ios vs_absences:[].etablissement_id — modèle iOS en retard sur Android (le cœur Kotlin la lit) : à aligner, voir docs/socles/11_MB2_PARITE_COMPLETE.md
+
+# Factures et solde de la famille (socle 24, lecture seule).
+tous finances_famille:paiement_en_ligne — paiement en ligne désactivé côté serveur ; payer reste sur le web (D-003)
+tous finances_famille:comptes[].echeances[].echeance.id — identifiant technique : l'écran n'agit sur aucune échéance (lecture seule)
+tous finances_famille:comptes[].echeances[].facture_id — identifiant technique : la facture est repérée par son numéro
+tous finances_famille:comptes[].factures[].created_at — date de création interne : seule la date d'émission est affichée
+tous finances_famille:comptes[].factures[].foyer — redondant : le nom du foyer est celui du compte
+tous finances_famille:comptes[].factures[].foyer_id — redondant : la facture est lue dans le compte de son foyer
+tous finances_famille:comptes[].mandats[].id — identifiant technique : aucun mandat n'est géré depuis le mobile
+tous finances_famille:comptes[].mandats[].rum — référence unique de mandat : signature et suivi restent sur le web
+tous finances_famille:comptes[].mandats[].signe_at — date de signature : non affichée, le mandat se gère sur le web
