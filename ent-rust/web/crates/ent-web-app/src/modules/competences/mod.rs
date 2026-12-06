@@ -813,10 +813,12 @@ fn ReglerNiveau(
     // Le formulaire reprend le réglage existant du niveau choisi (ou les valeurs par défaut annoncées plus haut).
     let courant = Memo::new(move |_| {
         let n = niveau.get();
-        parametres
-            .get()
-            .and_then(Result::ok)
-            .and_then(|l| l.into_iter().find(|p| p.niveau_id.to_string() == n))
+        let a = annee.get();
+        // Pendant un rechargement la ressource garde l'année précédente : on ne retient que l'année choisie.
+        parametres.get().and_then(Result::ok).and_then(|l| {
+            l.into_iter()
+                .find(|p| p.niveau_id.to_string() == n && p.annee_id.to_string() == a)
+        })
     });
     Effect::new(move |_| {
         let p = courant.get();

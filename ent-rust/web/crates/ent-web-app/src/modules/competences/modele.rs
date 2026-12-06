@@ -364,7 +364,12 @@ pub fn geste_element(d: &VersionDetailDto, e: &ElementDto) -> GesteElement {
     if e.retire_le.is_some() {
         GesteElement::Aucun
     } else if d.version.etat == "brouillon" {
-        GesteElement::Supprimer
+        // Un élément qui a des enfants ne se supprime pas (le serveur refuse) : on supprime d'abord les enfants.
+        if d.elements.iter().any(|x| x.parent_id == Some(e.id)) {
+            GesteElement::Aucun
+        } else {
+            GesteElement::Supprimer
+        }
     } else if d.version.etat == "publiee" {
         GesteElement::Retirer
     } else {
@@ -767,6 +772,14 @@ mod tests {
             elements: vec![],
         };
         assert_eq!(geste_element(&d("brouillon"), &e), GesteElement::Supprimer);
+        let enfant = el("e", "item", Some(e.id), 0, Some("fra"));
+        let mut avec = d("brouillon");
+        avec.elements = vec![e.clone(), enfant];
+        assert_eq!(
+            geste_element(&avec, &e),
+            GesteElement::Aucun,
+            "il a des enfants"
+        );
         assert_eq!(geste_element(&d("publiee"), &e), GesteElement::Retirer);
         assert_eq!(
             geste_element(&d("retiree"), &e),
