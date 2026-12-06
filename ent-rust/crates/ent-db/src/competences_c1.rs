@@ -34,9 +34,13 @@ pub mod types {
     pub const PARAMETRES_MODIFIES: &str = "competences.parametres_modifies";
 }
 
-const CODE_MAX: usize = 40;
-const LIBELLE_REFERENTIEL_MAX: usize = 160;
-const LIBELLE_ELEMENT_MAX: usize = 300;
+pub(crate) const MODES: [&str; 3] = ["notes", "positionnements", "les_deux"];
+pub(crate) const ECHELLES: [&str; 2] = ["maitrise", "atteinte"];
+pub(crate) const METHODES: [&str; 2] = ["plus_recent", "meilleur"];
+pub(crate) const NATURES: [&str; 3] = ["bloc", "competence", "item"];
+pub(crate) const CODE_MAX: usize = 40;
+pub(crate) const LIBELLE_REFERENTIEL_MAX: usize = 160;
+pub(crate) const LIBELLE_ELEMENT_MAX: usize = 300;
 const NIVEAUX_MAX: usize = 20;
 const ELEMENTS_MAX: i64 = 2000;
 
@@ -335,7 +339,7 @@ impl PgEnt {
 
     pub async fn competences_element_ajouter_for_actor(&self, etab: Uuid, acteur: Uuid, role: &str, version_id: Uuid, cmd: AjouterElement) -> Result<ElementVue, EntDbError> {
         self.c1_exiger(etab, acteur, role, Action::CompetencesReferentielsGerer).await?;
-        if !["bloc", "competence", "item"].contains(&cmd.nature.as_str()) {
+        if !NATURES.contains(&cmd.nature.as_str()) {
             return Err(refus(RefusMetier::Invalide, "nature d'élément inconnue"));
         }
         let code = cmd.code.trim().to_string();
@@ -686,9 +690,9 @@ impl PgEnt {
 
     pub async fn competences_parametre_regler_for_actor(&self, etab: Uuid, acteur: Uuid, role: &str, cmd: ReglerParametre) -> Result<ParametreVue, EntDbError> {
         self.c1_exiger(etab, acteur, role, Action::CompetencesParametrer).await?;
-        if !["notes", "positionnements", "les_deux"].contains(&cmd.mode.as_str())
-            || !["maitrise", "atteinte"].contains(&cmd.echelle_code.as_str())
-            || !["plus_recent", "meilleur"].contains(&cmd.methode_synthese.as_str())
+        if !MODES.contains(&cmd.mode.as_str())
+            || !ECHELLES.contains(&cmd.echelle_code.as_str())
+            || !METHODES.contains(&cmd.methode_synthese.as_str())
         {
             return Err(refus(RefusMetier::Invalide, "mode, échelle ou méthode inconnus"));
         }
