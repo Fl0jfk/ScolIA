@@ -104,7 +104,7 @@ struct EcranModule: View {
         switch module {
         case .accueil: Accueil(modele: modele, me: me, espace: espace, ouvrir: ouvrir)
         case .appel: EcranAppel(modele: modele)
-        case .vieScolaire: EcranVieScolaire(modele: modele)
+        case .vieScolaire: EcranVieScolaireJour(modele: modele, monId: me.userId)
         case .absences: AvecEnfants(modele: modele) { EcranAbsences(modele: modele, enfant: $0) }
         case .notes: EcranNotes(modele: modele, me: me, espace: espace)
         case .agenda: EcranAgenda(modele: modele, me: me, espace: espace)
@@ -251,23 +251,6 @@ struct EcranAppel: View {
             Button("Valider l'appel") { lancer { appel = try await modele.cles.executer("clore:\(a.id)") { k in try await modele.client!.clore(appelId: a.id, cle: k) } } }
         } message: {
             Text("\(absents) absent(s), \(retards) retard(s). L'appel ne sera plus modifiable.")
-        }
-    }
-}
-
-// MARK: - Vie scolaire
-
-struct EcranVieScolaire: View {
-    let modele: AppModele
-    var body: some View {
-        List {
-            Chargeur(modele: modele, cle: "vs", charger: { direct(try await modele.client!.absencesATraiter()) }) { liste, _ in
-                if liste.isEmpty { Text("Rien à traiter.") }
-                ForEach(liste) { a in
-                    Ligne(titre: a.eleveLabel ?? "Élève", detail: "Du \(dateFr(a.debut)) au \(dateFr(a.fin)) · \(a.motif)", droite: a.statut)
-                }
-            }
-            Text("Le traitement détaillé se fait sur le web.").font(.footnote)
         }
     }
 }

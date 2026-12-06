@@ -85,6 +85,9 @@ class ContratClesTest {
         "eva_saisie_lot" to SaisieEvaRetour.serializer(),
         "rgpd_violations_declarer" to MaDeclaration.serializer(),
         "rgpd_violations_mes_declarations" to ListSerializer(MaDeclaration.serializer()),
+        "assiduite_file_du_matin" to FileDuMatin.serializer(),
+        "assiduite_exclus_du_jour" to ExclusDuJour.serializer(),
+        "assiduite_prevenir_maintenant" to ResultatPrevenir.serializer(),
     )
 
     /** Réponses sans corps (204) : rien à lire. */

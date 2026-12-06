@@ -71,7 +71,7 @@ fun EcranModule(module: Module, modele: AppModele, c: EtatConnexion.Connecte, ou
     when (module) {
         Module.ACCUEIL -> Accueil(modele, c, ouvrir)
         Module.APPEL -> EcranAppel(modele)
-        Module.VIE_SCOLAIRE -> EcranVieScolaire(modele)
+        Module.VIE_SCOLAIRE -> EcranVieScolaireJour(modele, c.me.userId)
         Module.ABSENCES -> EcranAbsences(modele)
         Module.NOTES -> EcranNotes(modele, c)
         Module.AGENDA -> EcranAgenda(modele, c)
@@ -218,23 +218,6 @@ private fun EcranAppel(modele: AppModele) {
             confirmButton = { TextButton(onClick = { confirmer = false; lancer { appel = modele.cles.executer("clore:${a.id}") { k -> client.clore(a.id, k) } } }) { Text("Valider") } },
             dismissButton = { TextButton(onClick = { confirmer = false }) { Text("Annuler") } },
         )
-    }
-}
-
-// ---------- Vie scolaire ----------
-
-@Composable
-private fun EcranVieScolaire(modele: AppModele) {
-    Titre("Absences à traiter")
-    Chargeur("vs", modele::sessionPerdue, { direct(modele.client!!.absencesATraiter()) }) { liste, _ ->
-        Text("Le traitement détaillé (décisions, courriers) se fait sur le web.", style = MaterialTheme.typography.bodySmall)
-        if (liste.isEmpty()) Text("Rien à traiter.")
-        LazyColumn {
-            items(liste, key = { it.id }) { a ->
-                Ligne(a.eleveLabel ?: "Élève", "Du ${dateFr(a.debut)} au ${dateFr(a.fin)} · ${a.motif}", a.statut)
-                HorizontalDivider()
-            }
-        }
     }
 }
 

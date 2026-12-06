@@ -50,7 +50,7 @@ Le serveur décide de tout (D-003) : la liste d'écrans n'est qu'un **affichage*
 | Enrôlement passkey | `POST /auth/passkey/register/start` + `/finish` (mot de passe actuel exigé par le serveur) |
 | Accueil | `GET /edt/mes-creneaux?jour=` (professeur), `GET /annonces` (personnel), `GET /eleves/{id}/annonces` (élève, famille) |
 | Appel | `GET /edt/mes-creneaux?jour=`, `POST /appels`, `POST /appels/{id}/lignes`, `POST /appels/{id}/clore` (**confirmation** avant clôture) |
-| Vie scolaire | `GET /vs/absences` (lecture ; traitement sur le web) |
+| Vie scolaire | Trois sections. **À faire** : `GET /assiduite/file-du-matin` (file classée par le serveur, filtre par catégorie), « je prends » `POST /assiduite/alertes/{id}/prendre`, clôture `POST /assiduite/alertes/{id}/traiter` (**confirmation**), « prévenir la famille maintenant » `POST /assiduite/eleves/{id}/prevenir-maintenant` (**confirmation** : un avis part). **Exclus de cours** : `GET /assiduite/exclus-du-jour`. **Absences** : `GET /vs/absences` (lecture ; traitement sur le web). Jamais de cache hors ligne (localisation de mineurs) |
 | Absences (famille) | `GET /famille/enfants`, `GET /famille/enfants/{id}/resume`, `POST /absences/{id}/justifier` |
 | Notes | `GET /eleves/{id}/notes` |
 | Cahier de textes | `GET /cahier-texte?eleve_id=` (élève, famille), `GET /cahier-texte?classe=` (personnel : le serveur exige la classe) |
