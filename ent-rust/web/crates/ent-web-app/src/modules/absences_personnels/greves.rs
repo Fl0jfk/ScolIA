@@ -173,6 +173,9 @@ fn SectionCocher(
     let erreur = RwSignal::new(None::<String>);
     let dernier = RwSignal::new(None::<String>);
     let ouvrir = RwSignal::new(false);
+    // Les cases gardent leur propre état : après un envoi, la liste est reconstruite (clés nouvelles) pour que les
+    // cases décochées ne restent pas affichées cochées alors que `coches` est vidé.
+    let generation = RwSignal::new(0u32);
     let _ = version;
     let agents = Memo::new(move |_| noms.get().unwrap_or_default().options());
     let visibles = Memo::new(move |_| {
@@ -241,6 +244,7 @@ fn SectionCocher(
             let r = session::client().absp_cocher_grevistes(&corps).await?;
             dernier.set(Some(resume_coche(&r)));
             coches.set(HashSet::new());
+            generation.update(|g| *g += 1);
             Ok("Grévistes signalés.".to_string())
         });
     });
@@ -277,8 +281,11 @@ fn SectionCocher(
                             view! {
                                 <ul class="absp-liste-cases">
                                     <For
-                                        each=move || visibles.get()
-                                        key=|(id, _)| id.clone()
+                                        each=move || {
+                                            generation.track();
+                                            visibles.get()
+                                        }
+                                        key=move |(id, _)| format!("{id}:{}", generation.get_untracked())
                                         children=move |(id, nom)| {
                                             let uid = Uuid::parse_str(&id).unwrap_or_default();
                                             let coche = RwSignal::new(coches.with_untracked(|c| c.contains(&uid)));

@@ -20,3 +20,9 @@ Branche `claude/project-thread-xxf0gq`, base `origin/ENT`. L'API de ces lots ét
 - `ent-web-app` : tests natifs du modèle pur (`modele_rattrapages`), 774 tests verts ; clippy `-D warnings` sur `ent-web-api` et `ent-web-app` ; formatage par paquet.
 - `ent-web-server --features labo` : test de rendu des deux pages (CSP, aucun style ni script en ligne), à jouer avec une base locale de test.
 - Non fait ici : compilation wasm32 (cible absente du poste, la CI la couvre), parcours navigateur (clavier, 375 px, axe-core).
+
+## Contre-revue (fil 39, 2026-12-06)
+
+- Corrigé : après « Signaler les grévistes cochés », les cases restaient affichées cochées alors que la liste interne était vidée (le second envoi répondait « Cochez au moins un agent »). La liste se reconstruit après chaque envoi.
+- **Limite, non corrigée** : le serveur laisse le CPE attester un créneau (`attester_creneau_a` : CPE ou direction), mais le CPE n'a ni `personnels.absences.valider` ni `lire_nature` (profils de `actions.rs`). L'entrée « Rattrapages » et l'onglet « Suivi » lui sont donc fermés, et le bouton « Attester » exige `valider` : seule la direction atteste à l'écran. À trancher : ouvrir au CPE une vue réduite (créneaux à attester, sans nature), ou retirer le CPE de la règle serveur. Le tableau ci-dessus (« attester (direction, CPE) ») décrit le serveur, pas l'écran.
+
