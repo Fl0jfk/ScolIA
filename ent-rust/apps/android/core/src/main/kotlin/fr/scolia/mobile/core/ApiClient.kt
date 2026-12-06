@@ -361,6 +361,11 @@ class ApiClient(
         cle: String? = null,
     ): T = decoder(envoyer("POST", chemin, corps, authentifie, cle), ser)
 
+    /** `PUT` : même clé d'idempotence que `post` (voir ci-dessus). Réponse vide (204) tolérée par `put` sans corps utile. */
+    suspend fun put(chemin: String, corps: String, authentifie: Boolean = true, cle: String? = null) {
+        envoyer("PUT", chemin, corps, authentifie, cle)
+    }
+
     fun <T> decoder(texte: String, ser: KSerializer<T>): T =
         try {
             json.decodeFromString(ser, texte)

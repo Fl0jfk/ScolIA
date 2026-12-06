@@ -96,6 +96,7 @@ class ContratMb2Test {
         "getBrut" to "lecture brute du cache hors ligne : chemins de la liste blanche (HorsLigne)",
         "get" to "primitive générique",
         "post" to "primitive générique (enrôlement passkey dans Session)",
+        "put" to "primitive générique (travail fait du cahier de textes : AgendaTest)",
         "decoder" to "primitive générique",
         "getBaseUrl" to "accesseur",
         "getAppli" to "accesseur",
