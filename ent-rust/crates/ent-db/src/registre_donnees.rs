@@ -747,6 +747,17 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_doc_version", "documents", Portee::Etablissement).perso().export().fichiers(Fichiers::Objet),
     t("ent_doc_version_donnee", "documents", Portee::Etablissement).perso().export(),
     t("ent_document_grant", "dossier_eleve", Portee::Etablissement).perso(),
+    // Socle 9, lot X1b : moteur d'échanges (paramétrage, réception, lots, enregistrements, rejets) ; aucune valeur personnelle
+    // (clés de la source, compteurs, codes). Le fichier brut vit dans le socle 7.
+    t("ent_ech_canal", "echanges", Portee::Etablissement),
+    t("ent_ech_connecteur_etab", "echanges", Portee::Etablissement),
+    t("ent_ech_enregistrement", "echanges", Portee::Etablissement),
+    t("ent_ech_lot", "echanges", Portee::Etablissement),
+    t("ent_ech_lot_etape", "echanges", Portee::Etablissement),
+    t("ent_ech_profil", "echanges", Portee::Etablissement),
+    t("ent_ech_profil_degre", "echanges", Portee::Etablissement),
+    t("ent_ech_reception", "echanges", Portee::Etablissement).fichiers(Fichiers::Reference),
+    t("ent_ech_rejet", "echanges", Portee::Etablissement),
     t("ent_edt_annulation_masse", "emploi_du_temps_structure", Portee::Etablissement).perso().export(),
     t("ent_edt_besoin", "emploi_du_temps_structure", Portee::Etablissement).export(),
     t("ent_edt_calendrier_ab", "emploi_du_temps_structure", Portee::Etablissement),
