@@ -27,21 +27,59 @@ pub const ATTENTE_TARDIVE_MIN: i64 = 10;
 
 pub fn cadre(c: Contexte) -> Cadre {
     let base = Cadre {
-        attente_pour_tous: false, attente_tardive: false, eleves_admis: false, chat_ouvert: false,
-        chat_conservable: false, enregistrement_possible: false, e2ee: false, titre_neutre: false,
+        attente_pour_tous: false,
+        attente_tardive: false,
+        eleves_admis: false,
+        chat_ouvert: false,
+        chat_conservable: false,
+        enregistrement_possible: false,
+        e2ee: false,
+        titre_neutre: false,
     };
     match c {
-        Contexte::Seance => Cadre { attente_tardive: true, eleves_admis: true, chat_ouvert: true,
-            enregistrement_possible: true, ..base },
-        Contexte::Rdv => Cadre { attente_pour_tous: true, eleves_admis: true, chat_ouvert: true, e2ee: true, ..base },
-        Contexte::Reunion => Cadre { eleves_admis: true, chat_ouvert: true, chat_conservable: true,
-            enregistrement_possible: true, ..base },
-        Contexte::Conseil => Cadre { attente_pour_tous: true, eleves_admis: true, ..base },
-        Contexte::Instance => Cadre { attente_pour_tous: true, eleves_admis: true, ..base },
+        Contexte::Seance => Cadre {
+            attente_tardive: true,
+            eleves_admis: true,
+            chat_ouvert: true,
+            enregistrement_possible: true,
+            ..base
+        },
+        Contexte::Rdv => Cadre {
+            attente_pour_tous: true,
+            eleves_admis: true,
+            chat_ouvert: true,
+            e2ee: true,
+            ..base
+        },
+        Contexte::Reunion => Cadre {
+            eleves_admis: true,
+            chat_ouvert: true,
+            chat_conservable: true,
+            enregistrement_possible: true,
+            ..base
+        },
+        Contexte::Conseil => Cadre {
+            attente_pour_tous: true,
+            eleves_admis: true,
+            ..base
+        },
+        Contexte::Instance => Cadre {
+            attente_pour_tous: true,
+            eleves_admis: true,
+            ..base
+        },
         // Appel entre personnels : élèves interdits (comme dans Next.js).
         Contexte::Fil => Cadre { e2ee: true, ..base },
-        Contexte::Permanence => Cadre { attente_pour_tous: true, eleves_admis: true, e2ee: true,
-            titre_neutre: true, ..base },
-        Contexte::Continuite => Cadre { eleves_admis: true, ..base },
+        Contexte::Permanence => Cadre {
+            attente_pour_tous: true,
+            eleves_admis: true,
+            e2ee: true,
+            titre_neutre: true,
+            ..base
+        },
+        Contexte::Continuite => Cadre {
+            eleves_admis: true,
+            ..base
+        },
     }
 }

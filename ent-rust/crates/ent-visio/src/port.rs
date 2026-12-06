@@ -30,7 +30,11 @@ pub struct JetonMedia {
 
 /// Erreur du serveur média, sans détail interne.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ErreurMedia { Indisponible, SalleInconnue, Refuse }
+pub enum ErreurMedia {
+    Indisponible,
+    SalleInconnue,
+    Refuse,
+}
 
 /// Le serveur média (adaptateur : `livekit-api` au lot VI0 après la décision Q-VI1).
 pub trait ServeurMedia {
@@ -47,23 +51,43 @@ mod tests {
     use std::cell::RefCell;
 
     /// Double de test : conserve les demandes, ne touche à aucun réseau.
-    struct Faux { vus: RefCell<Vec<DemandeJeton>> }
+    struct Faux {
+        vus: RefCell<Vec<DemandeJeton>>,
+    }
     impl ServeurMedia for Faux {
         fn emettre_jeton(&self, d: &DemandeJeton) -> Result<JetonMedia, ErreurMedia> {
             self.vus.borrow_mut().push(d.clone());
-            Ok(JetonMedia { jeton: "x".into(), expire_le: d.valide_jusqu_a })
+            Ok(JetonMedia {
+                jeton: "x".into(),
+                expire_le: d.valide_jusqu_a,
+            })
         }
-        fn retirer(&self, _: &str, _: Uuid) -> Result<(), ErreurMedia> { Ok(()) }
-        fn fermer(&self, _: &str) -> Result<(), ErreurMedia> { Ok(()) }
+        fn retirer(&self, _: &str, _: Uuid) -> Result<(), ErreurMedia> {
+            Ok(())
+        }
+        fn fermer(&self, _: &str) -> Result<(), ErreurMedia> {
+            Ok(())
+        }
     }
 
     #[test]
     fn le_port_est_utilisable_sans_reseau() {
-        let f = Faux { vus: RefCell::new(vec![]) };
+        let f = Faux {
+            vus: RefCell::new(vec![]),
+        };
         let fin = chrono::Utc::now();
-        let j = f.emettre_jeton(&DemandeJeton { salle: "s-1".into(), identite: Uuid::nil(), nom_affiche: "A".into(),
-            role: RoleSalle::Participant, peut_publier: true, peut_partager_ecran: false, peut_moderer: false,
-            valide_jusqu_a: fin }).unwrap();
+        let j = f
+            .emettre_jeton(&DemandeJeton {
+                salle: "s-1".into(),
+                identite: Uuid::nil(),
+                nom_affiche: "A".into(),
+                role: RoleSalle::Participant,
+                peut_publier: true,
+                peut_partager_ecran: false,
+                peut_moderer: false,
+                valide_jusqu_a: fin,
+            })
+            .unwrap();
         assert_eq!(j.expire_le, fin);
         assert_eq!(f.vus.borrow().len(), 1);
     }
