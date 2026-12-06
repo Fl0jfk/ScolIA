@@ -336,8 +336,12 @@ impl PgEnt {
     }
 
     /// Statut d'une ligne contre la base : rejet, existant ou à créer.
+    ///
+    /// Lit **dans la transaction de l'appelant** (`conn`) : lors de l'application, une ligne
+    /// créée plus haut dans le même lot est ainsi vue par les lignes suivantes (socle 9, X0 :
+    /// le reclassement hors transaction pouvait créer deux fois le même élève).
     async fn classer_ligne(
-        &self,
+        conn: &mut PgConnection,
         etab: Uuid,
         l: &LigneValide,
         mut motifs: Vec<String>,
@@ -351,14 +355,13 @@ impl PgEnt {
         if !motifs.is_empty() {
             return Ok(("rejet".into(), motifs, None));
         }
-        let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
         if let Some(ine) = &l.ine {
             let r: Option<(Uuid, String, String, Option<NaiveDate>)> = sqlx::query_as(
                 "SELECT id, nom, prenom, date_naissance FROM ent_eleve WHERE etablissement_id = $1 AND ine = $2",
             )
             .bind(etab)
             .bind(ine)
-            .fetch_optional(&mut *tx)
+            .fetch_optional(&mut *conn)
             .await
             .map_err(db)?;
             if let Some((id, nom, prenom, naissance)) = r {
@@ -384,7 +387,7 @@ impl PgEnt {
         .bind(&l.nom)
         .bind(&l.prenom)
         .bind(l.date_naissance)
-        .fetch_optional(&mut *tx)
+        .fetch_optional(&mut *conn)
         .await
         .map_err(db)?;
         Ok(match r {
@@ -435,7 +438,7 @@ impl PgEnt {
                     vus.insert(cle, numero);
                 }
             }
-            let (statut, motifs, eleve_id) = self.classer_ligne(etab, &l, motifs, &classes).await?;
+            let (statut, motifs, eleve_id) = Self::classer_ligne(&mut tx, etab, &l, motifs, &classes).await?;
             let donnees: Map<String, Value> =
                 m.into_iter().map(|(k, v)| (k, Value::String(v))).collect();
             sqlx::query(&sql_insertion_ligne())
@@ -694,7 +697,7 @@ impl PgEnt {
         for lr in lignes {
             let (l, motifs) = valider_ligne(&donnees_map(&lr.donnees));
             // Revérification au moment d'appliquer (un élève a pu être créé entre-temps).
-            let (statut, motifs, existant) = self.classer_ligne(etab, &l, motifs, &classes).await?;
+            let (statut, motifs, existant) = Self::classer_ligne(&mut tx, etab, &l, motifs, &classes).await?;
             if statut != "a_creer" {
                 sqlx::query("UPDATE ent_import_ligne SET statut = $2, motifs = $3, eleve_id = $4 WHERE id = $1 AND etablissement_id = $5")
                     .bind(lr.id)
@@ -879,7 +882,7 @@ impl PgEnt {
                 }
                 let (l, motifs) = valider_ligne(&m);
                 let (statut, motifs, existant) =
-                    self.classer_ligne(etab, &l, motifs, &classes).await?;
+                    Self::classer_ligne(&mut tx, etab, &l, motifs, &classes).await?;
                 if statut == "a_creer" && statut_lot == "applique" {
                     let classe = l
                         .classe
