@@ -176,17 +176,19 @@ fn CarteDoublon(
                 <FicheComparee e=d.a.clone()/>
                 <FicheComparee e=d.b.clone()/>
             </div>
-            {peut_agir
-                .get()
-                .then(|| {
-                    view! {
-                        <div class="qualite-actions">
-                            <Bouton variante=Variante::Secondaire on_click=Callback::new(move |_| ouvrir.run(d_ouvrir.clone()))>
-                                "Ce sont bien deux élèves"
-                            </Bouton>
-                        </div>
-                    }
-                })}
+            <Show when=move || peut_agir.get()>
+                <div class="qualite-actions">
+                    <Bouton
+                        variante=Variante::Secondaire
+                        on_click=Callback::new({
+                            let d = d_ouvrir.clone();
+                            move |_| ouvrir.run(d.clone())
+                        })
+                    >
+                        "Ce sont bien deux élèves"
+                    </Bouton>
+                </div>
+            </Show>
         </article>
     }
 }

@@ -111,7 +111,9 @@ async fn le_secretariat_lit_la_file_et_les_doublons_la_famille_non() {
     assert!(secretariat.propositions_eleves("", 0).await.is_ok());
     assert!(secretariat.doublons_eleves(100).await.is_ok());
 
-    assert!(interdit(&famille.propositions_eleves("en_attente", 100).await));
+    assert!(interdit(
+        &famille.propositions_eleves("en_attente", 100).await
+    ));
     assert!(interdit(&famille.doublons_eleves(100).await));
     assert!(interdit(&famille.detecter_doublons_eleves().await));
 }

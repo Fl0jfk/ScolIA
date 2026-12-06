@@ -189,14 +189,14 @@ fn CarteProposition(
                         })
                 })
                 .flatten()}
-            {(a_traiter && peut_decider.get())
-                .then(|| {
-                    view! {
-                        <div class="qualite-actions">
-                            <Bouton on_click=Callback::new(move |_| ouvrir.run(p_ouvrir.clone()))>"Décider"</Bouton>
-                        </div>
-                    }
-                })}
+            <Show when=move || a_traiter && peut_decider.get()>
+                <div class="qualite-actions">
+                    <Bouton on_click=Callback::new({
+                        let p = p_ouvrir.clone();
+                        move |_| ouvrir.run(p.clone())
+                    })>"Décider"</Bouton>
+                </div>
+            </Show>
         </article>
     }
 }
