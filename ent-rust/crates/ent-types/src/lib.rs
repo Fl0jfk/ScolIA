@@ -40,6 +40,7 @@ pub mod discipline_d3;
 pub mod dossier;
 pub mod edt;
 pub mod edt_s2;
+pub mod edt_t5;
 pub mod eleve_protection;
 pub mod eleve_synthese;
 pub mod erreurs;
@@ -94,6 +95,7 @@ pub mod rgpd_violations;
 pub mod sante;
 pub mod scolarite;
 pub mod stages;
+pub mod structure;
 pub mod vie_scolaire;
 pub mod voyages;
 
