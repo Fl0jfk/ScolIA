@@ -1,7 +1,7 @@
 //! Publications de l'établissement (socle 17, lots AN1a et AN1b) : brouillon, aperçu, publication, retrait, fil du
 //! destinataire. JSON des structures d'`ent-db::publications` (champs inconnus ignorés). Aucune logique métier.
 
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -40,6 +40,19 @@ pub struct PublicationDto {
     pub publiee_le: Option<DateTime<Utc>>,
     pub nb_destinataires: i64,
     pub nb_lues: i64,
+    /// AN1b : cycle de vie (programmation, renvoi, épingle, affichage, second regard).
+    #[serde(default)]
+    pub programmee_le: Option<DateTime<Utc>>,
+    #[serde(default)]
+    pub reconfirmation_requise: bool,
+    #[serde(default)]
+    pub renvoi_commentaire: Option<String>,
+    #[serde(default)]
+    pub epinglee_jusqu_au: Option<NaiveDate>,
+    #[serde(default)]
+    pub affichage_jusqu_au: Option<NaiveDate>,
+    #[serde(default)]
+    pub validee: bool,
 }
 
 /// `POST /publications`.
@@ -82,6 +95,10 @@ pub struct PublicationFilDto {
     pub id: Uuid,
     pub nature: String,
     pub importance: String,
+    #[serde(default)]
+    pub version: i32,
+    #[serde(default)]
+    pub epinglee: bool,
     pub titre: String,
     #[serde(default)]
     pub chapeau: Option<String>,
@@ -101,4 +118,54 @@ pub struct RubriquePublicationDto {
     pub libelle: String,
     pub ordre: i16,
     pub actif: bool,
+}
+
+/// `POST /publications/{id}/programmer` : l'aperçu confirmé et l'heure d'envoi.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProgrammationBody {
+    pub quand: DateTime<Utc>,
+    pub empreinte: String,
+    pub nb_destinataires: usize,
+}
+
+/// `POST /publications/{id}/corriger` : `type_correction` = `forme` | `fond`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CorrectionBody {
+    pub titre: String,
+    #[serde(default)]
+    pub chapeau: Option<String>,
+    pub corps: String,
+    pub type_correction: String,
+    pub motif: String,
+}
+
+/// Une version du texte (`GET /publications/{id}/historique`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VersionPublicationDto {
+    pub numero: i32,
+    pub titre: String,
+    #[serde(default)]
+    pub chapeau: Option<String>,
+    pub corps: String,
+    #[serde(default)]
+    pub type_correction: Option<String>,
+    #[serde(default)]
+    pub motif: Option<String>,
+    pub cree_le: DateTime<Utc>,
+    pub courante: bool,
+}
+
+/// Un acte du journal (jamais d'identifiant de personne à l'écran).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ActePublicationDto {
+    pub acte: String,
+    #[serde(default)]
+    pub motif: Option<String>,
+    pub le: DateTime<Utc>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HistoriquePublicationDto {
+    pub versions: Vec<VersionPublicationDto>,
+    pub actes: Vec<ActePublicationDto>,
 }

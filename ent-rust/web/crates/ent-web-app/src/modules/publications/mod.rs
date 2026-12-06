@@ -4,12 +4,15 @@
 //! Données : routes `/publications/*` d'`ent-api`. Le droit et la portée de l'auteur, l'audience et l'empreinte de
 //! l'aperçu sont décidés par le serveur ; l'écran ne propose la publication qu'après un aperçu et une confirmation.
 
+pub mod actions;
+pub mod apercu;
 pub mod modele;
 
-use ent_types::publications::{ApercuPublicationDto, PublicationDto, PublicationFilDto};
+use ent_types::publications::{PublicationDto, PublicationFilDto};
+use ent_web_api::ApiError;
 use ent_web_ui::{
-    Badge, Bouton, Case, ChampTexte, Confirmation, EnTetePage, EtatVide, Selection, Squelette,
-    Taille, Variante, ZoneTexte,
+    Badge, Bouton, Case, ChampTexte, EnTetePage, EtatVide, Selection, Squelette, Taille, Variante,
+    ZoneTexte,
 };
 use leptos::prelude::*;
 use leptos_meta::Title;
@@ -19,19 +22,29 @@ use crate::noyau::ecriture::{Ecriture, RetourEcriture};
 use crate::noyau::erreurs::ErreurChargement;
 use crate::noyau::session;
 use crate::noyau::temps::aujourdhui;
+use actions::{Affichage, Corriger, Epingle, Historique, ModifierTexte, RetraitPublication};
+use apercu::{ApercuOuvert, ModeApercu, PanneauApercu, SignalApercu};
 use modele::{
-    a_publier, composer, corps_publication, libelle_nature, libelle_public, libelle_statut,
-    lignes_apercu, message_confirmation, motif_valide, natures_ouvertes, obstacle, peut_confirmer,
-    publics_ouverts, retirable, ton_statut, SaisiePublication,
+    actions_auteur, avertissement_etat, composer, etiquettes_fil, libelle_nature, libelle_public,
+    libelle_statut, lignes_etat, natures_ouvertes, publics_ouverts, ton_statut, ActionAuteur,
+    SaisiePublication,
 };
 
-/// Page de l'auteur : composer, prévisualiser, publier, retirer.
+/// Page de l'auteur : composer, prévisualiser, publier, programmer, soumettre, corriger, retirer ; et, pour le
+/// second regard, ce qui attend sa validation.
 #[component]
 pub fn PagePublications() -> impl IntoView {
     let publications = LocalResource::new(|| async { session::client().publications().await });
+    let a_valider =
+        LocalResource::new(|| async { session::client().publications_a_valider().await });
     let classes = LocalResource::new(|| async { session::client().classes(aujourdhui()).await });
-    let apercu = RwSignal::new(None::<(Uuid, ApercuPublicationDto)>);
-    let ecriture = Ecriture::nouveau(Callback::new(move |_| publications.refetch()));
+    let moi = session::use_session().moi;
+    let mon_id = Memo::new(move |_| moi.get().and_then(Result::ok).map(|m| m.user_id));
+    let apercu: SignalApercu = RwSignal::new(None);
+    let ecriture = Ecriture::nouveau(Callback::new(move |_| {
+        publications.refetch();
+        a_valider.refetch();
+    }));
     view! {
         <Title text="Publications"/>
         <EnTetePage
@@ -41,9 +54,10 @@ pub fn PagePublications() -> impl IntoView {
         />
         <RetourEcriture ecriture=ecriture/>
         {move || match apercu.get() {
-            Some((id, a)) => view! { <PanneauApercu id=id apercu=a signal=apercu ecriture=ecriture/> }.into_any(),
+            Some(o) => view! { <PanneauApercu ouvert=o signal=apercu ecriture=ecriture/> }.into_any(),
             None => view! { <FormulairePublication classes=classes apercu=apercu ecriture=ecriture/> }.into_any(),
         }}
+        <SectionAValider a_valider=a_valider apercu=apercu ecriture=ecriture/>
         <section class="ra-section" aria-labelledby="pub-liste">
             <h2 id="pub-liste" class="vs-section-titre">"Mes publications"</h2>
             {move || match publications.get() {
@@ -56,16 +70,81 @@ pub fn PagePublications() -> impl IntoView {
                     <EtatVide titre="Aucune publication" message="Préparez votre première publication ci-dessus."/>
                 }
                 .into_any(),
-                Some(Ok(l)) => view! { <ListePublications publications=l apercu=apercu ecriture=ecriture/> }.into_any(),
+                Some(Ok(l)) => view! {
+                    <ListePublications publications=l mon_id=mon_id apercu=apercu ecriture=ecriture/>
+                }
+                .into_any(),
             }}
         </section>
+    }
+}
+
+/// Ce qui attend le second regard : réservé aux publieurs de portée établissement (le serveur refuse les autres,
+/// la section reste alors absente sans bruit).
+#[component]
+fn SectionAValider(
+    a_valider: LocalResource<Result<Vec<PublicationDto>, ApiError>>,
+    apercu: SignalApercu,
+    ecriture: Ecriture,
+) -> impl IntoView {
+    view! {
+        {move || match a_valider.get() {
+            Some(Ok(l)) if !l.is_empty() => view! {
+                <section class="ra-section" aria-labelledby="pub-a-valider">
+                    <h2 id="pub-a-valider" class="vs-section-titre">
+                        {format!("À valider ({})", l.len())}
+                    </h2>
+                    <p class="texte-attenue">
+                        "Lisez le texte et les destinataires, puis validez ou renvoyez à l'auteur avec un commentaire."
+                    </p>
+                    <ul class="jvs-liste">
+                        {l.into_iter().map(|p| {
+                            let id = p.id;
+                            let pour_ouvrir = p.clone();
+                            view! {
+                                <li class="jvs-ligne">
+                                    <div>
+                                        <strong>{p.titre.clone()}</strong>
+                                        <span class="texte-attenue">
+                                            {format!(" — {} · {}", libelle_nature(&p.nature), libelle_public(&p.public_vise))}
+                                        </span>
+                                    </div>
+                                    <Bouton
+                                        variante=Variante::Primaire
+                                        taille=Taille::Compacte
+                                        en_cours=ecriture.en_cours
+                                        libelle_accessible=format!("Examiner {}", p.titre)
+                                        on_click=Callback::new(move |_| {
+                                            let publication = pour_ouvrir.clone();
+                                            ecriture.lancer(async move {
+                                                let a = session::client().apercu_publication(id).await?;
+                                                apercu.set(Some(ApercuOuvert {
+                                                    publication,
+                                                    mode: ModeApercu::Valideur,
+                                                    apercu: a,
+                                                }));
+                                                Ok("Aperçu prêt : lisez avant de valider.".to_string())
+                                            });
+                                        })
+                                    >
+                                        "Examiner"
+                                    </Bouton>
+                                </li>
+                            }
+                        }).collect_view()}
+                    </ul>
+                </section>
+            }
+            .into_any(),
+            _ => ().into_any(),
+        }}
     }
 }
 
 #[component]
 fn FormulairePublication(
     classes: LocalResource<Result<Vec<ent_web_api::ClasseApi>, ent_web_api::ApiError>>,
-    apercu: RwSignal<Option<(Uuid, ApercuPublicationDto)>>,
+    apercu: SignalApercu,
     ecriture: Ecriture,
 ) -> impl IntoView {
     let nature = RwSignal::new("annonce".to_string());
@@ -97,7 +176,11 @@ fn FormulairePublication(
                 ecriture.lancer(async move {
                     let p = session::client().creer_publication(&body).await?;
                     let a = session::client().apercu_publication(p.id).await?;
-                    apercu.set(Some((p.id, a)));
+                    apercu.set(Some(ApercuOuvert {
+                        publication: p,
+                        mode: ModeApercu::Auteur,
+                        apercu: a,
+                    }));
                     Ok("Aperçu des destinataires prêt : vérifiez-le avant de publier.".to_string())
                 });
             }
@@ -147,141 +230,135 @@ fn FormulairePublication(
 }
 
 #[component]
-fn PanneauApercu(
-    id: Uuid,
-    apercu: ApercuPublicationDto,
-    signal: RwSignal<Option<(Uuid, ApercuPublicationDto)>>,
-    ecriture: Ecriture,
-) -> impl IntoView {
-    let ouvert = RwSignal::new(false);
-    let a = StoredValue::new(apercu.clone());
-    let publier = Callback::new(move |_| {
-        let body = a.with_value(corps_publication);
-        ecriture.lancer(async move {
-            session::client().publier_publication(id, &body).await?;
-            signal.set(None);
-            Ok("Publication envoyée.".to_string())
-        });
-    });
-    let abandonner = Callback::new(move |_| {
-        ecriture.lancer(async move {
-            session::client()
-                .retirer_publication(id, "Abandonnée avant publication")
-                .await?;
-            signal.set(None);
-            Ok("Brouillon abandonné : rien n'a été publié.".to_string())
-        });
-    });
-    let message = message_confirmation(&apercu);
-    view! {
-        <section class="ra-section" aria-labelledby="pub-apercu">
-            <h2 id="pub-apercu" class="vs-section-titre">"Aperçu des destinataires"</h2>
-            <ul>
-                {lignes_apercu(&apercu).into_iter().map(|l| view! { <li>{l}</li> }).collect_view()}
-            </ul>
-            {obstacle(&apercu).map(|m| view! { <p class="texte-attenue" role="status">{m}</p> })}
-            <div class="ra-actions">
-                <Bouton variante=Variante::Secondaire en_cours=ecriture.en_cours on_click=abandonner>
-                    "Abandonner"
-                </Bouton>
-                <Bouton
-                    variante=Variante::Primaire
-                    desactive=Signal::derive(move || !a.with_value(peut_confirmer))
-                    en_cours=ecriture.en_cours
-                    on_click=Callback::new(move |_| ouvert.set(true))
-                >
-                    "Publier…"
-                </Bouton>
-            </div>
-            <Confirmation
-                ouvert=ouvert
-                id="pub-confirmation"
-                titre="Publier maintenant ?"
-                message=message
-                libelle_confirmer="Publier"
-                on_confirmer=publier
-            />
-        </section>
-    }
-}
-
-#[component]
 fn ListePublications(
     publications: Vec<PublicationDto>,
-    apercu: RwSignal<Option<(Uuid, ApercuPublicationDto)>>,
+    mon_id: Memo<Option<Uuid>>,
+    apercu: SignalApercu,
     ecriture: Ecriture,
 ) -> impl IntoView {
     view! {
         <ul class="jvs-liste">
             {publications.into_iter().map(|p| {
-                let id = p.id;
-                let detail = format!(
-                    "{} · {}{}",
-                    libelle_nature(&p.nature),
-                    libelle_public(&p.public_vise),
-                    if p.statut == "publiee" {
-                        format!(" · {} destinataire(s), {} lue(s)", p.nb_destinataires, p.nb_lues)
-                    } else {
-                        String::new()
-                    }
-                );
-                view! {
-                    <li class="jvs-ligne">
-                        <div>
-                            <strong>{p.titre.clone()}</strong>
-                            <span class="texte-attenue">{format!(" — {detail}")}</span>
-                        </div>
-                        <Badge libelle=libelle_statut(&p.statut) ton=ton_statut(&p.statut)/>
-                        {a_publier(&p.statut).then(|| view! {
-                            <Bouton
-                                variante=Variante::Secondaire
-                                taille=Taille::Compacte
-                                en_cours=ecriture.en_cours
-                                libelle_accessible=format!("Revoir les destinataires de {}", p.titre)
-                                on_click=Callback::new(move |_| {
-                                    ecriture.lancer(async move {
-                                        let a = session::client().apercu_publication(id).await?;
-                                        apercu.set(Some((id, a)));
-                                        Ok("Aperçu recalculé.".to_string())
-                                    });
-                                })
-                            >
-                                "Revoir l'aperçu"
-                            </Bouton>
-                        })}
-                        {(retirable(&p.statut) && p.statut == "publiee").then(|| view! { <RetraitPublication id=id titre=p.titre.clone() ecriture=ecriture/> })}
-                    </li>
-                }
+                let mienne = mon_id.get_untracked() == Some(p.auteur_user_id);
+                view! { <LignePublication p=p mienne=mienne apercu=apercu ecriture=ecriture/> }
             }).collect_view()}
         </ul>
     }
 }
 
-/// Retrait d'une publication diffusée : le motif est obligatoire et reste au journal.
 #[component]
-fn RetraitPublication(id: Uuid, titre: String, ecriture: Ecriture) -> impl IntoView {
-    let motif = RwSignal::new(String::new());
-    let erreur = RwSignal::new(None::<String>);
-    let retirer = Callback::new(move |_| match motif_valide(&motif.get_untracked()) {
-        Err(m) => erreur.set(Some(m)),
-        Ok(m) => {
-            erreur.set(None);
-            ecriture.lancer(async move {
-                session::client().retirer_publication(id, &m).await?;
-                Ok("Publication retirée : ce qui n'était pas encore parti est annulé.".to_string())
-            });
+fn LignePublication(
+    p: PublicationDto,
+    mienne: bool,
+    apercu: SignalApercu,
+    ecriture: Ecriture,
+) -> impl IntoView {
+    let id = p.id;
+    let detail = format!(
+        "{} · {}{}",
+        libelle_nature(&p.nature),
+        libelle_public(&p.public_vise),
+        if p.statut == "publiee" {
+            format!(
+                " · {} destinataire(s), {} lue(s)",
+                p.nb_destinataires, p.nb_lues
+            )
+        } else {
+            String::new()
         }
-    });
-    let id_motif = format!("pub-motif-{id}");
+    );
+    let actions = actions_auteur(&p, mienne);
+    let a = |x: ActionAuteur| actions.contains(&x);
+    let avertissement = avertissement_etat(&p);
+    let etat = lignes_etat(&p);
+    let (ouvrir_apercu, soumettre, annuler) = (
+        a(ActionAuteur::Apercu),
+        a(ActionAuteur::Soumettre),
+        a(ActionAuteur::AnnulerProgrammation),
+    );
+    let (modifier, epingler, afficher, corriger, historique, retirer) = (
+        a(ActionAuteur::Modifier),
+        a(ActionAuteur::Epingler),
+        a(ActionAuteur::Afficher),
+        a(ActionAuteur::Corriger),
+        a(ActionAuteur::Historique),
+        a(ActionAuteur::Retirer),
+    );
+    let pour_apercu = p.clone();
+    let titre_acc = p.titre.clone();
     view! {
-        <details>
-            <summary>{format!("Retirer « {titre} »")}</summary>
-            <ChampTexte id=id_motif libelle="Motif du retrait (obligatoire, gardé au journal)" valeur=motif requis=true/>
-            {move || erreur.get().map(|m| view! { <p class="ui-champ__erreur" role="alert">{m}</p> })}
-            <Bouton variante=Variante::Secondaire taille=Taille::Compacte en_cours=ecriture.en_cours on_click=retirer>
-                "Retirer la publication"
-            </Bouton>
-        </details>
+        <li class="jvs-ligne">
+            <div>
+                <strong>{p.titre.clone()}</strong>
+                <span class="texte-attenue">{format!(" — {detail}")}</span>
+            </div>
+            <Badge libelle=libelle_statut(&p.statut) ton=ton_statut(&p.statut)/>
+            {avertissement.map(|m| view! { <p class="texte-attenue" role="status">{m}</p> })}
+            {etat.into_iter().map(|l| view! { <p class="texte-attenue">{l}</p> }).collect_view()}
+            <div class="ra-actions">
+                {ouvrir_apercu.then(|| {
+                    let publication = pour_apercu.clone();
+                    view! {
+                        <Bouton
+                            variante=Variante::Secondaire
+                            taille=Taille::Compacte
+                            en_cours=ecriture.en_cours
+                            libelle_accessible=format!("Voir les destinataires de {titre_acc}")
+                            on_click=Callback::new(move |_| {
+                                let publication = publication.clone();
+                                ecriture.lancer(async move {
+                                    let ap = session::client().apercu_publication(id).await?;
+                                    apercu.set(Some(ApercuOuvert {
+                                        publication,
+                                        mode: ModeApercu::Auteur,
+                                        apercu: ap,
+                                    }));
+                                    Ok("Aperçu recalculé.".to_string())
+                                });
+                            })
+                        >
+                            "Voir les destinataires"
+                        </Bouton>
+                    }
+                })}
+                {soumettre.then(|| view! {
+                    <Bouton
+                        variante=Variante::Secondaire
+                        taille=Taille::Compacte
+                        en_cours=ecriture.en_cours
+                        on_click=Callback::new(move |_| {
+                            ecriture.lancer(async move {
+                                session::client().soumettre_publication(id).await?;
+                                Ok("Soumise : une autre personne doit la valider avant publication.".to_string())
+                            });
+                        })
+                    >
+                        "Soumettre à validation"
+                    </Bouton>
+                })}
+                {annuler.then(|| view! {
+                    <Bouton
+                        variante=Variante::Secondaire
+                        taille=Taille::Compacte
+                        en_cours=ecriture.en_cours
+                        on_click=Callback::new(move |_| {
+                            ecriture.lancer(async move {
+                                session::client().annuler_programmation_publication(id).await?;
+                                Ok("Programmation annulée : rien ne partira.".to_string())
+                            });
+                        })
+                    >
+                        "Annuler la programmation"
+                    </Bouton>
+                })}
+                {historique.then(|| view! { <Historique id=id/> })}
+            </div>
+            {modifier.then(|| view! { <ModifierTexte p=p.clone() ecriture=ecriture/> })}
+            {epingler.then(|| view! { <Epingle p=p.clone() ecriture=ecriture/> })}
+            {afficher.then(|| view! { <Affichage p=p.clone() ecriture=ecriture/> })}
+            {corriger.then(|| view! { <Corriger p=p.clone() ecriture=ecriture/> })}
+            {retirer.then(|| view! { <RetraitPublication p=p.clone() ecriture=ecriture/> })}
+        </li>
     }
 }
 
@@ -320,6 +397,7 @@ fn ListeFil(lignes: Vec<PublicationFilDto>, ecriture: Ecriture) -> impl IntoView
             {lignes.into_iter().map(|p| {
                 let id = p.id;
                 let importante = p.importance == "importante";
+                let (epinglee, version) = (p.epinglee, p.version);
                 let lue = p.lue;
                 view! {
                     <li class="jvs-ligne">
@@ -329,7 +407,7 @@ fn ListeFil(lignes: Vec<PublicationFilDto>, ecriture: Ecriture) -> impl IntoView
                             {p.chapeau.clone().map(|c| view! { <p><strong>{c}</strong></p> })}
                             <p class="texte-multiligne">{p.corps.clone()}</p>
                         </article>
-                        {importante.then(|| view! { <Badge libelle="Important" ton=ent_web_ui::TonEtat::Avertissement/> })}
+                        {etiquettes_fil(importante, epinglee, version).into_iter().map(|(l, t)| view! { <Badge libelle=l ton=t/> }).collect_view()}
                         {(!lue).then(|| view! {
                             <Bouton
                                 variante=Variante::Secondaire

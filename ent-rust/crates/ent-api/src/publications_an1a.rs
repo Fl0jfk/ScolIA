@@ -174,6 +174,12 @@ mod tests {
             publiee_le: None,
             nb_destinataires: 0,
             nb_lues: 0,
+            programmee_le: None,
+            reconfirmation_requise: false,
+            renvoi_commentaire: None,
+            epinglee_jusqu_au: None,
+            affichage_jusqu_au: None,
+            validee: false,
         };
         let dto: PublicationDto = serde_json::from_value(serde_json::to_value(&v).unwrap()).unwrap();
         assert_eq!(dto.id, v.id);

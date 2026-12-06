@@ -1,9 +1,11 @@
 //! Publications de l'établissement (socle 17, AN1b) : routes `/publications` d'`ent-api`. Le droit et la portée de
 //! l'auteur (`annonces.publier`), l'aperçu chiffré et le contrôle du lien des responsables sont jugés par le serveur.
 
+use chrono::NaiveDate;
 use ent_types::publications::{
-    ApercuPublicationDto, ConfirmationPublicationBody, NouvellePublicationBody, PublicationDto,
-    PublicationFilDto, RubriquePublicationDto,
+    ApercuPublicationDto, ConfirmationPublicationBody, CorrectionBody, HistoriquePublicationDto,
+    NouvellePublicationBody, ProgrammationBody, PublicationDto, PublicationFilDto,
+    RubriquePublicationDto,
 };
 use serde_json::json;
 use uuid::Uuid;
@@ -86,5 +88,149 @@ impl ApiClient {
     pub async fn rubriques_publications(&self) -> Result<Vec<RubriquePublicationDto>, ApiError> {
         self.appel(Methode::Get, "/publications/rubriques", None)
             .await
+    }
+
+    // ───────────── Cycle de vie (AN2a) ─────────────
+
+    /// `GET /publications/a-valider` : ce qui attend mon second regard (autres auteurs, portée établissement).
+    pub async fn publications_a_valider(&self) -> Result<Vec<PublicationDto>, ApiError> {
+        self.appel(Methode::Get, "/publications/a-valider", None)
+            .await
+    }
+
+    /// `PUT /publications/{id}` : modifie un brouillon ou une publication renvoyée (nouvelle version).
+    pub async fn modifier_publication(
+        &self,
+        id: Uuid,
+        titre: &str,
+        chapeau: Option<&str>,
+        corps: &str,
+    ) -> Result<PublicationDto, ApiError> {
+        self.appel(
+            Methode::Put,
+            &format!("/publications/{id}"),
+            Some(json!({ "titre": titre, "chapeau": chapeau, "corps": corps })),
+        )
+        .await
+    }
+
+    /// `POST /publications/{id}/soumettre`.
+    pub async fn soumettre_publication(&self, id: Uuid) -> Result<PublicationDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/publications/{id}/soumettre"),
+            Some(json!({})),
+        )
+        .await
+    }
+
+    /// `POST /publications/{id}/valider` : avec l'empreinte de l'aperçu vu par le valideur.
+    pub async fn valider_publication(
+        &self,
+        id: Uuid,
+        b: &ConfirmationPublicationBody,
+    ) -> Result<PublicationDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/publications/{id}/valider"),
+            Some(corps(b)?),
+        )
+        .await
+    }
+
+    /// `POST /publications/{id}/renvoyer` : commentaire obligatoire.
+    pub async fn renvoyer_publication(
+        &self,
+        id: Uuid,
+        commentaire: &str,
+    ) -> Result<PublicationDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/publications/{id}/renvoyer"),
+            Some(json!({ "commentaire": commentaire })),
+        )
+        .await
+    }
+
+    /// `POST /publications/{id}/programmer`.
+    pub async fn programmer_publication(
+        &self,
+        id: Uuid,
+        b: &ProgrammationBody,
+    ) -> Result<PublicationDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/publications/{id}/programmer"),
+            Some(corps(b)?),
+        )
+        .await
+    }
+
+    /// `POST /publications/{id}/annuler-programmation`.
+    pub async fn annuler_programmation_publication(
+        &self,
+        id: Uuid,
+    ) -> Result<PublicationDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/publications/{id}/annuler-programmation"),
+            Some(json!({})),
+        )
+        .await
+    }
+
+    /// `PUT /publications/{id}/affichage` : fin d'affichage (`None` : sans fin).
+    pub async fn regler_affichage_publication(
+        &self,
+        id: Uuid,
+        jusqu_au: Option<NaiveDate>,
+    ) -> Result<PublicationDto, ApiError> {
+        self.appel(
+            Methode::Put,
+            &format!("/publications/{id}/affichage"),
+            Some(json!({ "jusqu_au": jusqu_au })),
+        )
+        .await
+    }
+
+    /// `PUT /publications/{id}/epingle` : fin d'épingle (`None` : désépingler).
+    pub async fn epingler_publication(
+        &self,
+        id: Uuid,
+        jusqu_au: Option<NaiveDate>,
+    ) -> Result<PublicationDto, ApiError> {
+        self.appel(
+            Methode::Put,
+            &format!("/publications/{id}/epingle"),
+            Some(json!({ "jusqu_au": jusqu_au })),
+        )
+        .await
+    }
+
+    /// `POST /publications/{id}/corriger` : nouvelle version avec motif.
+    pub async fn corriger_publication(
+        &self,
+        id: Uuid,
+        b: &CorrectionBody,
+    ) -> Result<PublicationDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/publications/{id}/corriger"),
+            Some(corps(b)?),
+        )
+        .await
+    }
+
+    /// `GET /publications/{id}/historique` : versions et journal.
+    pub async fn historique_publication(
+        &self,
+        id: Uuid,
+    ) -> Result<HistoriquePublicationDto, ApiError> {
+        self.appel(
+            Methode::Get,
+            &format!("/publications/{id}/historique"),
+            None,
+        )
+        .await
     }
 }
