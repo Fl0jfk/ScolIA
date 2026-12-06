@@ -36,6 +36,8 @@ pub const MAX_ELEMENTS_PROGRAMME: usize = 8;
 pub const MAX_LIBELLE_ELEMENT: usize = 120;
 pub const MAX_APPRECIATION_PROJET: usize = 300;
 pub const MAX_APPRECIATION_TUTEUR: usize = 400;
+/// Borne des textes courts (mentions, libellés, adresses, attestations, domaines…).
+pub const MAX_TEXTE_COURT: usize = 200;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Trame {
@@ -252,6 +254,8 @@ pub enum ErreurTrame {
         enseignement: String,
         trame: &'static str,
     },
+    NombreInvalide(&'static str),
+    PeriodeInversee,
 }
 
 impl std::fmt::Display for ErreurTrame {
@@ -268,6 +272,8 @@ impl std::fmt::Display for ErreurTrame {
             ErreurTrame::TropElementsProgramme { enseignement, max } => {
                 write!(f, "{enseignement} : plus de {max} éléments du programme")
             }
+            ErreurTrame::NombreInvalide(c) => write!(f, "{c} : nombre invalide"),
+            ErreurTrame::PeriodeInversee => write!(f, "période de formation : fin avant le début"),
             ErreurTrame::BilanCycleNonVise => {
                 write!(f, "bilan de fin de cycle non visé : il ne s'imprime pas")
             }
@@ -284,6 +290,22 @@ impl std::fmt::Display for ErreurTrame {
     }
 }
 impl std::error::Error for ErreurTrame {}
+
+fn court(champ: &'static str, t: &str, e: &mut Vec<ErreurTrame>) {
+    if long(t) > MAX_TEXTE_COURT {
+        e.push(ErreurTrame::TexteTropLong {
+            champ,
+            max: MAX_TEXTE_COURT,
+            actuel: long(t),
+        });
+    }
+}
+
+fn fini(champ: &'static str, x: Option<f64>, e: &mut Vec<ErreurTrame>) {
+    if x.is_some_and(|v| !v.is_finite()) {
+        e.push(ErreurTrame::NombreInvalide(champ));
+    }
+}
 
 #[derive(Debug, Clone)]
 pub struct RenduBulletin {
@@ -394,6 +416,60 @@ pub fn valider(b: &BulletinTrame) -> Vec<ErreurTrame> {
             &mut e,
         );
     }
+    for l in b
+        .etablissement
+        .adresse
+        .iter()
+        .chain(&b.etablissement.coordonnees)
+    {
+        court("adresse de l'établissement", l, &mut e);
+    }
+    if let Some(s) = &b.etablissement.signataire {
+        court("signataire", s, &mut e);
+    }
+    for a in b.attestations.iter().chain(&b.accompagnements) {
+        court("attestation ou accompagnement", a, &mut e);
+    }
+    if let Some(c) = &b.conseil {
+        for m in &c.mentions {
+            court("mention", m, &mut e);
+        }
+        if let Some(r) = &c.rappel_avis_examen {
+            court("avis pour l'examen", r, &mut e);
+        }
+    }
+    for p in &b.projets {
+        court("projet", &p.genre, &mut e);
+        court("projet", &p.intitule, &mut e);
+    }
+    for p in &b.pfmp {
+        court("lieu de PFMP", &p.lieu, &mut e);
+        if p.au < p.du {
+            e.push(ErreurTrame::PeriodeInversee);
+        }
+    }
+    if let Some(bc) = &b.bilan_cycle {
+        court("cycle", &bc.cycle, &mut e);
+        for (a, n) in &bc.domaines {
+            court("domaine du socle", a, &mut e);
+            court("niveau de maîtrise", n, &mut e);
+        }
+    }
+    fini("moyenne générale", b.moyenne_generale, &mut e);
+    for x in &b.enseignements {
+        fini("coefficient", x.coefficient, &mut e);
+        if let Resultat::Moyenne(m) = x.resultat {
+            fini("moyenne", Some(m), &mut e);
+        }
+        if let Resultat::Positionnement(p) = &x.resultat {
+            court("positionnement", p, &mut e);
+        }
+        if let Some(s) = &x.groupe {
+            fini("moyenne du groupe", s.moyenne, &mut e);
+            fini("minimum du groupe", s.min, &mut e);
+            fini("maximum du groupe", s.max, &mut e);
+        }
+    }
     if b.bilan_cycle.as_ref().is_some_and(|c| !c.vise) {
         e.push(ErreurTrame::BilanCycleNonVise);
     }
@@ -456,7 +532,7 @@ fn stats_visibles(s: &StatsGroupe) -> bool {
     s.effectif >= SEUIL_STATS_GROUPE
 }
 
-/// Rend le PDF. Refuse un modèle invalide (première erreur) : jamais de bulletin tronqué.
+/// Rend le PDF. Refuse un modèle invalide (toutes les erreurs sont renvoyées) : jamais de bulletin tronqué.
 pub fn rendre(
     b: &BulletinTrame,
     exemplaire: Exemplaire,
@@ -1002,6 +1078,52 @@ mod tests {
         let pages = texte_des_pages(&r.pdf);
         assert!(pages.len() >= 2);
         assert!(pages.join("\n").contains("Œuvres"));
+    }
+
+    #[test]
+    fn seuil_exactement_cinq_eleves() {
+        let mut b = base(Trame::LyceeGeneralTechno);
+        b.enseignements[1].groupe = Some(StatsGroupe {
+            effectif: 5,
+            moyenne: Some(9.0),
+            min: Some(2.0),
+            max: Some(17.5),
+        });
+        assert!(texte(&b, Exemplaire::Famille).contains("17,5"));
+        b.enseignements[1].groupe = Some(StatsGroupe {
+            effectif: 4,
+            moyenne: Some(9.0),
+            min: Some(2.0),
+            max: Some(17.5),
+        });
+        assert!(!texte(&b, Exemplaire::Famille).contains("17,5"));
+    }
+
+    #[test]
+    fn nombres_et_periodes_invalides_et_textes_courts_refuses() {
+        let mut b = base(Trame::College);
+        b.enseignements[0].resultat = Resultat::Moyenne(f64::NAN);
+        b.conseil.as_mut().unwrap().mentions = vec!["m".repeat(MAX_TEXTE_COURT + 1)];
+        let e = valider(&b);
+        assert!(e.contains(&ErreurTrame::NombreInvalide("moyenne")));
+        assert!(e.iter().any(|x| matches!(
+            x,
+            ErreurTrame::TexteTropLong {
+                champ: "mention",
+                ..
+            }
+        )));
+    }
+
+    #[test]
+    fn sans_note_sans_sanction() {
+        let mut b = base(Trame::SansNote);
+        for x in &mut b.enseignements {
+            x.resultat = Resultat::Positionnement("Acquis".into());
+        }
+        assert!(!texte(&b, Exemplaire::Famille)
+            .to_lowercase()
+            .contains("sanction"));
     }
 
     #[test]
