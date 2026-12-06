@@ -239,12 +239,13 @@ pub fn libelle_pmr(v: Option<bool>) -> &'static str {
 }
 
 /// Sites ouverts proposés pour une salle (valeur, libellé).
-pub fn options_sites(sites: &[SiteDetailDto]) -> Vec<(String, String)> {
+/// Le site courant d'une salle modifiée reste proposé même fermé : le serveur tolère un rattachement inchangé.
+pub fn options_sites(sites: &[SiteDetailDto], courant: &str) -> Vec<(String, String)> {
     let mut v = vec![(String::new(), "Choisir un site…".to_string())];
     v.extend(
         sites
             .iter()
-            .filter(|s| s.ferme_le.is_none())
+            .filter(|s| s.ferme_le.is_none() || s.id.to_string() == courant)
             .map(|s| (s.id.to_string(), format!("{} ({})", s.libelle, s.code))),
     );
     v
@@ -574,7 +575,11 @@ mod tests {
         ferme.id = Uuid::from_u128(11);
         ferme.ferme_le = NaiveDate::from_ymd_opt(2026, 7, 4);
         let tous = [site(0), ferme];
-        assert_eq!(options_sites(&tous).len(), 2);
+        assert_eq!(options_sites(&tous, "").len(), 2);
+        assert_eq!(
+            options_sites(&tous, &Uuid::from_u128(11).to_string()).len(),
+            3
+        );
         assert_eq!(options_filtre_sites(&tous).len(), 3);
         assert_eq!(options_types().len(), TYPES_SALLE.len());
     }

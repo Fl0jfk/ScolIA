@@ -141,7 +141,7 @@ impl Retours {
 struct Champs {
     a_partir_du: RwSignal<String>,
     au: RwSignal<String>,
-    deux_temps: RwSignal<bool>,
+    deux_temps: RwSignal<String>,
     provisoire: RwSignal<bool>,
     forcer: RwSignal<bool>,
     motif: RwSignal<String>,
@@ -152,18 +152,31 @@ impl Champs {
         Self {
             a_partir_du: RwSignal::new(String::new()),
             au: RwSignal::new(String::new()),
-            deux_temps: RwSignal::new(true),
+            deux_temps: RwSignal::new(String::new()),
             provisoire: RwSignal::new(false),
             forcer: RwSignal::new(false),
             motif: RwSignal::new(String::new()),
         }
     }
 
+    fn reinitialiser(&self) {
+        self.a_partir_du.set(String::new());
+        self.au.set(String::new());
+        self.deux_temps.set(String::new());
+        self.provisoire.set(false);
+        self.forcer.set(false);
+        self.motif.set(String::new());
+    }
+
     fn saisie(&self, temporaire: bool) -> SaisiePublication {
         SaisiePublication {
             a_partir_du: self.a_partir_du.get_untracked(),
             au: self.au.get_untracked(),
-            deux_temps: self.deux_temps.get_untracked(),
+            deux_temps: match self.deux_temps.get_untracked().as_str() {
+                "oui" => Some(true),
+                "non" => Some(false),
+                _ => None,
+            },
             provisoire: self.provisoire.get_untracked(),
             temporaire,
             forcer: self.forcer.get_untracked(),
@@ -206,6 +219,7 @@ fn CorpsVersions(versions: Vec<VersionHistoriqueDto>, ecriture: Ecriture) -> imp
     // Changer de version efface ce qu'on avait lu pour la précédente.
     let choisir = Callback::new(move |id: Uuid| {
         retours.effacer();
+        champs.reinitialiser();
         choisie.set(Some(id));
     });
 
@@ -303,8 +317,20 @@ fn CorpsVersions(versions: Vec<VersionHistoriqueDto>, ecriture: Ecriture) -> imp
                 }
                 Confirmer::Revenir => {
                     let (debut, _) = fenetre(&saisie).map_err(ApiError::Invalide)?;
-                    let r = client.edt_retour_arriere(id, debut).await?;
-                    Ok(phrase_resultat(&r))
+                    match client.edt_retour_arriere(id, debut).await {
+                        Ok(r) => Ok(phrase_resultat(&r)),
+                        Err(e) => {
+                            if let Some(r) = bloquants_de(&e) {
+                                retours.bloquants.set(r.bloquants);
+                                retours.avertissements.set(r.avertissements);
+                                retours.controle_fait.set(true);
+                                return Err(ApiError::Conflit(
+                                    "des contrôles bloquants empêchent le retour en arrière".into(),
+                                ));
+                            }
+                            Err(e)
+                        }
+                    }
                 }
             }
         });
@@ -434,7 +460,8 @@ fn PanneauVersion(
     #[prop(into)] peut_revenir: Signal<bool>,
 ) -> impl IntoView {
     let etat = etat_version(&version);
-    let a = actions(etat);
+    let mut a = actions(etat);
+    a.revenir = a.revenir && modele::retour_possible(&version);
     let temporaire = version.nature == "temporaire";
     let titre = version.libelle.clone();
     let occupe = Signal::derive(move || ecriture.en_cours.get());
@@ -466,7 +493,11 @@ fn PanneauVersion(
                         />
                     })}
                     {a.publier.then(|| view! {
-                        <Case id="epu-deux-temps" libelle="Annoncer d'abord aux personnels, puis diffuser aux familles" coche=champs.deux_temps/>
+                        <Selection id="epu-deux-temps" libelle="Annonce" valeur=champs.deux_temps options=vec![
+                            (String::new(), "Selon le réglage de l'établissement".to_string()),
+                            ("oui".to_string(), "En deux temps : personnels d'abord, familles ensuite".to_string()),
+                            ("non".to_string(), "En un temps : tout le monde à la publication".to_string()),
+                        ]/>
                         <Case id="epu-provisoire" libelle="Emploi du temps provisoire de rentrée (mention portée aux messages)" coche=champs.provisoire/>
                         <Case id="epu-forcer" libelle="Effet le jour même (direction, motif obligatoire)" coche=champs.forcer/>
                         {move || champs.forcer.get().then(|| view! {

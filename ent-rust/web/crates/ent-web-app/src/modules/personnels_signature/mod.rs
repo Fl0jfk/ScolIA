@@ -55,11 +55,8 @@ pub fn PagePouvoirsSignature() -> impl IntoView {
 fn Contenu() -> impl IntoView {
     let moteur = use_droits_moteur();
     let version = RwSignal::new(0u32);
-    let agents = LocalResource::new(|| async {
-        session::client()
-            .annuaire_personnel("", "prevu,actif,suspendu,parti")
-            .await
-    });
+    let agents =
+        LocalResource::new(|| async { session::client().annuaire_personnel("", "actif").await });
     let ecriture = Ecriture::nouveau(Callback::new(move |_| version.update(|v| *v += 1)));
     view! {
         <RetourEcriture ecriture=ecriture/>
@@ -347,7 +344,7 @@ fn Habilitations(
                             let nom = h.agent_nom.clone().unwrap_or_else(|| nom_agent(&noms.get_value(), Some(h.agent_id)));
                             let phrase = phrase_habilitation(&h, &nom);
                             let id = h.id;
-                            let retirable = h.active && !h.revoquee;
+                            let retirable = h.origine == "habilitation" && !h.revoquee;
                             let pour = nom.clone();
                             view! {
                                 <li class="psg-ligne">

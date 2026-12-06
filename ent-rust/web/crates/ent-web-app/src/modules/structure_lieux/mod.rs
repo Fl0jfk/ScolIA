@@ -74,7 +74,7 @@ impl Fermeture {
         match self {
             Fermeture::Site(..) => "Le site ne peut plus recevoir de salle. Le serveur refuse tant qu'une salle y est ouverte ; un site fermé peut être rouvert.",
             Fermeture::Batiment(..) => "Le bâtiment ne peut plus recevoir de salle.",
-            Fermeture::Salle(..) => "La salle ne peut plus être utilisée. Le serveur refuse tant qu'un créneau d'emploi du temps l'occupe. Une salle fermée ne se rouvre pas : elle se recrée.",
+            Fermeture::Salle(..) => "La salle ne peut plus être utilisée. Le serveur refuse tant qu'un créneau d'emploi du temps l'occupe. Une salle fermée ne se rouvre pas et son code reste réservé.",
         }
     }
 }
@@ -497,6 +497,7 @@ fn FormulaireSalle(
         ModeSalle::Modifier(s) => (FormSalle::depuis(s), Some((**s).clone())),
     };
     let lieu_id = edition.as_ref().and_then(|s| s.lieu_id);
+    let en_edition = edition.is_some();
     let id_edition = edition.as_ref().map(|s| s.id);
     let titre = if edition.is_some() {
         "Modifier la salle"
@@ -505,6 +506,7 @@ fn FormulaireSalle(
     };
     let code = RwSignal::new(initial.code);
     let libelle = RwSignal::new(initial.libelle);
+    let site_initial = initial.site.clone();
     let site = RwSignal::new(initial.site);
     let batiment = RwSignal::new(initial.batiment);
     let etage = RwSignal::new(initial.etage);
@@ -513,6 +515,14 @@ fn FormulaireSalle(
     let equipements = RwSignal::new(initial.equipements);
     let pmr = RwSignal::new(initial.pmr);
     let reservable = RwSignal::new(initial.reservable);
+    // Changer de site vide le bâtiment : il appartenait à l'ancien.
+    Effect::new(move |precedent: Option<String>| {
+        let courant = site.get();
+        if precedent.is_some_and(|p| p != courant) {
+            batiment.set(String::new());
+        }
+        courant
+    });
     // Les bâtiments d'un site se lisent à la demande : le choix du site recharge la liste.
     let batiments = LocalResource::new(move || {
         let s = Uuid::parse_str(&site.get()).ok();
@@ -556,9 +566,9 @@ fn FormulaireSalle(
     view! {
         <fieldset class="stl-champs">
             <legend>{titre}</legend>
-            <ChampTexte id="stl-salle-code" libelle="Code" valeur=code requis=true aide="Mis en majuscules par le serveur ; 32 caractères au plus."/>
+            <ChampTexte id="stl-salle-code" libelle="Code" valeur=code requis=true desactive=en_edition aide="Mis en majuscules par le serveur ; 32 caractères au plus ; ne change plus après la création."/>
             <ChampTexte id="stl-salle-libelle" libelle="Libellé" valeur=libelle requis=true/>
-            <Selection id="stl-salle-site" libelle="Site" valeur=site options=options_sites(&sites) requis=true/>
+            <Selection id="stl-salle-site" libelle="Site" valeur=site options=options_sites(&sites, &site_initial) requis=true/>
             {move || {
                 let mut opts = vec![(String::new(), "Aucun".to_string())];
                 if let Some(Ok(l)) = batiments.get() {

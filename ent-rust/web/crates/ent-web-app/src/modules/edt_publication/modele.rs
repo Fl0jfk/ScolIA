@@ -78,6 +78,11 @@ pub struct ActionsVersion {
     pub revenir: bool,
 }
 
+/// Le retour en arrière ne vaut que pour une version de base qui en a remplacé une autre.
+pub fn retour_possible(v: &VersionHistoriqueDto) -> bool {
+    v.nature == "base" && v.remplace_version_id.is_some()
+}
+
 pub fn actions(e: EtatVersion) -> ActionsVersion {
     match e {
         EtatVersion::Brouillon => ActionsVersion {
@@ -153,7 +158,8 @@ pub fn date_facultative(texte: &str) -> Result<Option<NaiveDate>, String> {
 pub struct SaisiePublication {
     pub a_partir_du: String,
     pub au: String,
-    pub deux_temps: bool,
+    /// `None` : réglage de l'établissement.
+    pub deux_temps: Option<bool>,
     pub provisoire: bool,
     pub temporaire: bool,
     pub forcer: bool,
@@ -192,7 +198,7 @@ pub fn commande(s: &SaisiePublication) -> Result<CmdPublierDto, String> {
     Ok(CmdPublierDto {
         a_partir_du: debut,
         au: fin,
-        deux_temps: Some(s.deux_temps),
+        deux_temps: s.deux_temps,
         provisoire: s.provisoire,
         forcer_effet_immediat: s.forcer.then(|| motif.to_string()),
         ..Default::default()
@@ -424,6 +430,16 @@ mod tests {
     }
 
     #[test]
+    fn le_retour_en_arriere_exige_une_base_qui_en_remplace_une() {
+        let mut v = version("publiee", true);
+        assert!(!retour_possible(&v));
+        v.remplace_version_id = Some(Uuid::from_u128(3));
+        assert!(retour_possible(&v));
+        v.nature = "temporaire".into();
+        assert!(!retour_possible(&v));
+    }
+
+    #[test]
     fn les_actions_suivent_l_etat() {
         let b = actions(EtatVersion::Brouillon);
         assert!(b.publier && b.controler && !b.diffuser && !b.revenir);
@@ -497,7 +513,7 @@ mod tests {
     #[test]
     fn deux_temps_et_provisoire_partent_tels_quels() {
         let s = SaisiePublication {
-            deux_temps: true,
+            deux_temps: Some(true),
             provisoire: true,
             ..Default::default()
         };
