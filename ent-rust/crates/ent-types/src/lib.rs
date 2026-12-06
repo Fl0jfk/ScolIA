@@ -89,6 +89,7 @@ pub mod referentiel_admin;
 pub mod rgpd_droits;
 pub mod rgpd_extrait;
 pub mod rgpd_violations;
+pub mod publications;
 pub mod sante;
 pub mod scolarite;
 pub mod stages;

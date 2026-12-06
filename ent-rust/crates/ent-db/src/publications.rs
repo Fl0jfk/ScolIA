@@ -68,6 +68,14 @@ pub struct PublicationVue {
     pub publiee_le: Option<DateTime<Utc>>,
     pub nb_destinataires: i64,
     pub nb_lues: i64,
+    /// Cycle de vie (AN1b) : ce que l'écran doit dire sans le deviner. Tous additifs.
+    pub programmee_le: Option<DateTime<Utc>>,
+    pub reconfirmation_requise: bool,
+    pub renvoi_commentaire: Option<String>,
+    pub epinglee_jusqu_au: Option<chrono::NaiveDate>,
+    pub affichage_jusqu_au: Option<chrono::NaiveDate>,
+    /// Un second regard a validé cette version (une publication validée ne se corrige pas seule).
+    pub validee: bool,
 }
 
 /// Ce qui partirait si l'auteur confirme : chiffres et empreinte à renvoyer à la publication.
@@ -140,6 +148,12 @@ pub(crate) struct LignePub {
     publiee_le: Option<DateTime<Utc>>,
     nb_destinataires: i64,
     nb_lues: i64,
+    programmee_le: Option<DateTime<Utc>>,
+    reconfirmation_requise: bool,
+    renvoi_commentaire: Option<String>,
+    epinglee_jusqu_au: Option<chrono::NaiveDate>,
+    affichage_jusqu_au: Option<chrono::NaiveDate>,
+    validee: bool,
 }
 
 pub(crate) const SELECT_PUB: &str = "SELECT p.id, p.nature, p.statut, r.code AS rubrique, v.titre, v.chapeau, v.corps,
@@ -148,7 +162,9 @@ pub(crate) const SELECT_PUB: &str = "SELECT p.id, p.nature, p.statut, r.code AS 
         (SELECT count(*) FROM ent_pub_destinataire d WHERE d.etablissement_id = p.etablissement_id
             AND d.publication_id = p.id AND d.retire_le IS NULL) AS nb_destinataires,
         (SELECT count(*) FROM ent_pub_lecture l WHERE l.etablissement_id = p.etablissement_id
-            AND l.publication_id = p.id) AS nb_lues
+            AND l.publication_id = p.id) AS nb_lues,
+        p.programmee_le, p.reconfirmation_requise, p.renvoi_commentaire, p.epinglee_jusqu_au, p.affichage_jusqu_au,
+        (p.valide_par_user_id IS NOT NULL) AS validee
    FROM ent_pub_publication p
    JOIN ent_pub_version v ON v.etablissement_id = p.etablissement_id AND v.publication_id = p.id
                          AND v.numero = p.version_courante
@@ -199,6 +215,12 @@ pub(crate) fn vue_de(l: LignePub, criteres: Vec<CritereAudience>) -> Publication
         publiee_le: l.publiee_le,
         nb_destinataires: l.nb_destinataires,
         nb_lues: l.nb_lues,
+        programmee_le: l.programmee_le,
+        reconfirmation_requise: l.reconfirmation_requise,
+        renvoi_commentaire: l.renvoi_commentaire,
+        epinglee_jusqu_au: l.epinglee_jusqu_au,
+        affichage_jusqu_au: l.affichage_jusqu_au,
+        validee: l.validee,
     }
 }
 

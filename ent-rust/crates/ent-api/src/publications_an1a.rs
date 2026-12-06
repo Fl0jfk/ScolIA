@@ -135,12 +135,55 @@ async fn fil(State(s): State<AppState>, se: EntSession) -> Res<Json<Vec<Publicat
     ent(&s).pub_fil_for_actor(se.etablissement_id, se.user_id, &se.role).await.map(Json).map_err(map_db)
 }
 
-async fn marquer_lue(State(s): State<AppState>, se: EntSession, Path(id): Path<Uuid>) -> Res<StatusCode> {
+async fn marquer_lue(
+    State(s): State<AppState>,
+    se: EntSession,
+    Path(id): Path<Uuid>,
+) -> Res<Json<serde_json::Value>> {
     ent(&s)
         .pub_marquer_lue_for_actor(se.etablissement_id, se.user_id, &se.role, id)
         .await
-        .map(|_| StatusCode::NO_CONTENT)
+        .map(|_| Json(serde_json::json!({ "lue": true })))
         .map_err(map_db)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ent_db::publications::PublicationVue;
+    use ent_types::publications::PublicationDto;
+
+    /// Contrat : le JSON du service se lit tel quel dans le type partagé avec le frontend.
+    #[test]
+    fn la_vue_du_service_se_lit_dans_le_type_partage() {
+        let v = PublicationVue {
+            id: Uuid::new_v4(),
+            nature: "annonce".into(),
+            statut: "brouillon".into(),
+            rubrique: None,
+            titre: "t".into(),
+            chapeau: None,
+            corps: "c".into(),
+            public_vise: "responsables".into(),
+            importance: "normale".into(),
+            justification_importance: None,
+            version: 1,
+            auteur_user_id: Uuid::new_v4(),
+            criteres: vec![],
+            cree_le: chrono::Utc::now(),
+            publiee_le: None,
+            nb_destinataires: 0,
+            nb_lues: 0,
+            programmee_le: None,
+            reconfirmation_requise: false,
+            renvoi_commentaire: None,
+            epinglee_jusqu_au: None,
+            affichage_jusqu_au: None,
+            validee: false,
+        };
+        let dto: PublicationDto = serde_json::from_value(serde_json::to_value(&v).unwrap()).unwrap();
+        assert_eq!(dto.id, v.id);
+    }
 }
 
 async fn rubriques(State(s): State<AppState>, se: EntSession) -> Res<Json<Vec<RubriqueVue>>> {
