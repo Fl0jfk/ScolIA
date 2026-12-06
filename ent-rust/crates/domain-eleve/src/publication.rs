@@ -131,12 +131,36 @@ impl StatutPublication {
         })
     }
 
-    /// Transitions permises dans ce lot (la validation, la programmation et l'expiration viennent en AN2).
+    /// Transitions permises (§9.1). Une correction ne change pas l'état (nouvelle version, AN2a) ; `archivee` vient
+    /// avec la conservation (AN13).
     pub fn peut_passer_a(self, cible: Self) -> bool {
+        use StatutPublication::*;
         matches!(
             (self, cible),
-            (Self::Brouillon, Self::Publiee) | (Self::Publiee, Self::Retiree) | (Self::Brouillon, Self::Retiree)
+            (Brouillon, Publiee)
+                | (Brouillon, Soumise)
+                | (Brouillon, Programmee)
+                | (Soumise, Validee)
+                | (Soumise, Renvoyee)
+                | (Renvoyee, Soumise)
+                | (Validee, Publiee)
+                | (Validee, Programmee)
+                | (Programmee, Publiee)
+                | (Programmee, Brouillon)
+                | (Programmee, Validee)
+                | (Publiee, Expiree)
+                | (Brouillon, Retiree)
+                | (Soumise, Retiree)
+                | (Validee, Retiree)
+                | (Renvoyee, Retiree)
+                | (Programmee, Retiree)
+                | (Publiee, Retiree)
         )
+    }
+
+    /// Le texte et l'audience se modifient encore (avant toute validation ou diffusion).
+    pub fn modifiable(self) -> bool {
+        matches!(self, Self::Brouillon | Self::Renvoyee)
     }
 }
 
@@ -457,6 +481,99 @@ pub fn plan_creer_publication(cmd: CreerPublication) -> Result<PublicationPlanif
     })
 }
 
+/// Seuil de validation par défaut (S17-01) : au-delà de ce nombre de personnes, ou pour l'établissement entier,
+/// la publication passe par un second regard.
+pub const SEUIL_VALIDATION: usize = 200;
+/// Variation d'audience (en pour cent) au-delà de laquelle une publication programmée attend une reconfirmation.
+pub const VARIATION_RECONFIRMATION_POUR_CENT: usize = 5;
+/// Une épingle dure 30 jours au plus ; au plus deux publications épinglées par destinataire.
+pub const EPINGLE_JOURS_MAX: i64 = 30;
+pub const EPINGLES_MAX: i64 = 2;
+/// Programmation : au plus un an à l'avance, au moins cinq minutes (le temps d'annuler).
+pub const PROGRAMMATION_MIN_MINUTES: i64 = 5;
+pub const PROGRAMMATION_MAX_JOURS: i64 = 366;
+
+/// Faut-il un second regard ? Établissement entier visé, ou plus de `SEUIL_VALIDATION` personnes touchées.
+pub fn validation_requise(criteres: &[CritereAudience], nb_destinataires: usize) -> bool {
+    criteres.iter().any(|c| c.sens == SensCritere::Inclure && c.type_ == TypeCritere::Etablissement)
+        || nb_destinataires > SEUIL_VALIDATION
+}
+
+/// L'audience a-t-elle varié de plus de 5 % depuis la confirmation ? (Un effectif confirmé nul varie toujours.)
+pub fn variation_depasse(prevu: usize, actuel: usize) -> bool {
+    if prevu == 0 {
+        return actuel != 0;
+    }
+    prevu.abs_diff(actuel) * 100 > prevu * VARIATION_RECONFIRMATION_POUR_CENT
+}
+
+/// Heure de programmation admissible.
+pub fn plan_programmation(maintenant: DateTime<Utc>, quand: DateTime<Utc>) -> Result<DateTime<Utc>, PublicationRefus> {
+    if quand < maintenant + chrono::Duration::minutes(PROGRAMMATION_MIN_MINUTES) {
+        return Err(PublicationRefus("la programmation doit être dans plus de cinq minutes"));
+    }
+    if quand > maintenant + chrono::Duration::days(PROGRAMMATION_MAX_JOURS) {
+        return Err(PublicationRefus("la programmation ne dépasse pas un an"));
+    }
+    Ok(quand)
+}
+
+/// Fin d'épingle : aujourd'hui au plus tôt, 30 jours au plus tard.
+pub fn plan_epingle(aujourdhui: chrono::NaiveDate, jusqu_au: chrono::NaiveDate) -> Result<chrono::NaiveDate, PublicationRefus> {
+    if jusqu_au < aujourdhui {
+        return Err(PublicationRefus("la fin d'épingle est passée"));
+    }
+    if jusqu_au > aujourdhui + chrono::Duration::days(EPINGLE_JOURS_MAX) {
+        return Err(PublicationRefus("une épingle dure 30 jours au plus"));
+    }
+    Ok(jusqu_au)
+}
+
+/// Fin d'affichage : pas dans le passé, au plus dans deux ans.
+pub fn plan_affichage(aujourdhui: chrono::NaiveDate, jusqu_au: chrono::NaiveDate) -> Result<chrono::NaiveDate, PublicationRefus> {
+    if jusqu_au < aujourdhui {
+        return Err(PublicationRefus("la fin d'affichage est passée"));
+    }
+    if jusqu_au > aujourdhui + chrono::Duration::days(731) {
+        return Err(PublicationRefus("l'affichage ne dépasse pas deux ans"));
+    }
+    Ok(jusqu_au)
+}
+
+/// Une correction après publication : de forme (rien n'est renvoyé) ou de fond (les lecteurs et notifiés sont prévenus).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TypeCorrection {
+    Forme,
+    Fond,
+}
+
+impl TypeCorrection {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Forme => "forme",
+            Self::Fond => "fond",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "forme" => Some(Self::Forme),
+            "fond" => Some(Self::Fond),
+            _ => None,
+        }
+    }
+}
+
+/// Motif d'un retrait, d'un renvoi ou d'une correction : 1 à 300 caractères, sans balisage.
+pub fn plan_motif(brut: &str) -> Result<String, PublicationRefus> {
+    let m = assainir_texte(brut, false)?;
+    if m.is_empty() || m.chars().count() > MOTIF_MAX {
+        return Err(PublicationRefus("motif : 1 à 300 caractères"));
+    }
+    Ok(m)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -533,12 +650,68 @@ mod tests {
     }
 
     #[test]
-    fn transitions_de_ce_lot() {
+    fn transitions_du_cycle() {
         use StatutPublication::*;
         assert!(Brouillon.peut_passer_a(Publiee));
         assert!(Publiee.peut_passer_a(Retiree));
         assert!(!Retiree.peut_passer_a(Publiee));
         assert!(!Publiee.peut_passer_a(Brouillon));
+        // validation : soumise → validée | renvoyée ; renvoyée se corrige et se resoumet ; jamais de validation directe
+        assert!(Brouillon.peut_passer_a(Soumise) && Soumise.peut_passer_a(Validee) && Soumise.peut_passer_a(Renvoyee));
+        assert!(Renvoyee.peut_passer_a(Soumise) && Validee.peut_passer_a(Publiee));
+        assert!(!Brouillon.peut_passer_a(Validee) && !Renvoyee.peut_passer_a(Validee) && !Renvoyee.peut_passer_a(Publiee));
+        assert!(!Soumise.peut_passer_a(Publiee), "une soumise ne se publie pas sans validation");
+        // programmation, expiration, retrait
+        assert!(Validee.peut_passer_a(Programmee) && Programmee.peut_passer_a(Publiee) && Programmee.peut_passer_a(Retiree));
+        assert!(Publiee.peut_passer_a(Expiree) && !Expiree.peut_passer_a(Publiee) && !Expiree.peut_passer_a(Retiree));
+        assert!(!Retiree.peut_passer_a(Brouillon) && !Expiree.peut_passer_a(Brouillon));
+        assert!(Brouillon.modifiable() && Renvoyee.modifiable());
+        assert!(!Soumise.modifiable() && !Validee.modifiable() && !Programmee.modifiable() && !Publiee.modifiable());
+    }
+
+    #[test]
+    fn validation_requise_pour_l_etablissement_ou_au_dela_du_seuil() {
+        let etab = vec![CritereAudience { sens: SensCritere::Inclure, type_: TypeCritere::Etablissement, cible_id: None }];
+        let classe = vec![CritereAudience { sens: SensCritere::Inclure, type_: TypeCritere::Classe, cible_id: Some(Uuid::from_u128(3)) }];
+        let exclure_etab = vec![
+            CritereAudience { sens: SensCritere::Inclure, type_: TypeCritere::Classe, cible_id: Some(Uuid::from_u128(3)) },
+            CritereAudience { sens: SensCritere::Exclure, type_: TypeCritere::Etablissement, cible_id: None },
+        ];
+        assert!(validation_requise(&etab, 3));
+        assert!(!validation_requise(&classe, SEUIL_VALIDATION));
+        assert!(validation_requise(&classe, SEUIL_VALIDATION + 1));
+        assert!(!validation_requise(&exclure_etab, 10), "exclure l'établissement n'est pas le viser");
+    }
+
+    #[test]
+    fn variation_de_cinq_pour_cent() {
+        assert!(!variation_depasse(100, 100));
+        assert!(!variation_depasse(100, 105), "5 % pile : pas au-delà");
+        assert!(variation_depasse(100, 106));
+        assert!(variation_depasse(100, 94));
+        assert!(!variation_depasse(100, 95));
+        assert!(variation_depasse(10, 0), "audience devenue vide");
+        assert!(variation_depasse(0, 1));
+        assert!(!variation_depasse(0, 0));
+    }
+
+    #[test]
+    fn programmation_epingle_affichage_bornes() {
+        let now = Utc::now();
+        assert!(plan_programmation(now, now + chrono::Duration::minutes(4)).is_err());
+        assert!(plan_programmation(now, now + chrono::Duration::minutes(6)).is_ok());
+        assert!(plan_programmation(now, now + chrono::Duration::days(400)).is_err());
+        let j = now.date_naive();
+        assert!(plan_epingle(j, j).is_ok());
+        assert!(plan_epingle(j, j + chrono::Duration::days(30)).is_ok());
+        assert!(plan_epingle(j, j + chrono::Duration::days(31)).is_err());
+        assert!(plan_epingle(j, j - chrono::Duration::days(1)).is_err());
+        assert!(plan_affichage(j, j + chrono::Duration::days(731)).is_ok());
+        assert!(plan_affichage(j, j + chrono::Duration::days(732)).is_err());
+        assert!(plan_affichage(j, j - chrono::Duration::days(1)).is_err());
+        assert!(plan_motif("  ").is_err() && plan_motif(&"x".repeat(301)).is_err() && plan_motif("Erreur de date").is_ok());
+        assert_eq!(TypeCorrection::parse("fond"), Some(TypeCorrection::Fond));
+        assert_eq!(TypeCorrection::parse("autre"), None);
     }
 
     #[test]

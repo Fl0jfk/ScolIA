@@ -32,11 +32,11 @@ pub mod types_pub {
     pub const PUBLICATION_RETIREE: &str = "publication.retiree";
 }
 
-fn refus(r: PublicationRefus) -> EntDbError {
+pub(crate) fn refus(r: PublicationRefus) -> EntDbError {
     EntDbError::Refus(RefusMetier::Invalide, r.0)
 }
 
-fn introuvable() -> EntDbError {
+pub(crate) fn introuvable() -> EntDbError {
     EntDbError::Domain(DomainError::NotFound)
 }
 
@@ -102,6 +102,9 @@ pub struct ModifierPublication {
 pub struct PublicationFil {
     pub id: Uuid,
     pub nature: String,
+    pub statut: String,
+    pub version: i32,
+    pub epinglee: bool,
     pub importance: String,
     pub titre: String,
     pub chapeau: Option<String>,
@@ -111,17 +114,17 @@ pub struct PublicationFil {
     pub lue: bool,
 }
 
-struct Audience {
-    eleves: Vec<Uuid>,
-    destinataires: Vec<(Uuid, Option<Uuid>)>,
+pub(crate) struct Audience {
+    pub(crate) eleves: Vec<Uuid>,
+    pub(crate) destinataires: Vec<(Uuid, Option<Uuid>)>,
     /// Comptes d'élèves (pas de lien de responsable : pas de droit « lien » à l'envoi externe).
-    comptes_eleves: BTreeSet<Uuid>,
-    eleves_sans_destinataire: usize,
+    pub(crate) comptes_eleves: BTreeSet<Uuid>,
+    pub(crate) eleves_sans_destinataire: usize,
 }
 
 #[derive(sqlx::FromRow)]
-struct LignePub {
-    id: Uuid,
+pub(crate) struct LignePub {
+    pub(crate) id: Uuid,
     nature: String,
     statut: String,
     rubrique: Option<String>,
@@ -139,7 +142,7 @@ struct LignePub {
     nb_lues: i64,
 }
 
-const SELECT_PUB: &str = "SELECT p.id, p.nature, p.statut, r.code AS rubrique, v.titre, v.chapeau, v.corps,
+pub(crate) const SELECT_PUB: &str = "SELECT p.id, p.nature, p.statut, r.code AS rubrique, v.titre, v.chapeau, v.corps,
         p.public_vise, p.importance, p.justification_importance, p.version_courante, p.auteur_user_id,
         p.cree_le, p.publiee_le,
         (SELECT count(*) FROM ent_pub_destinataire d WHERE d.etablissement_id = p.etablissement_id
@@ -155,6 +158,9 @@ const SELECT_PUB: &str = "SELECT p.id, p.nature, p.statut, r.code AS rubrique, v
 struct LigneFil {
     id: Uuid,
     nature: String,
+    statut: String,
+    version_courante: i32,
+    epinglee: bool,
     importance: String,
     titre: String,
     chapeau: Option<String>,
@@ -165,11 +171,16 @@ struct LigneFil {
 }
 
 /// Lien « communicant » (PD-03) pour un responsable : sans lui, la ligne n'est pas lisible.
-const CONDITION_LIEN: &str = "(d.eleve_id IS NULL OR $3 <> 'parent' OR EXISTS (
+/// Une lecture compte tant qu'aucune correction de fond n'a suivi la version lue (la personne relit ce qui a changé).
+pub(crate) const LU_A_JOUR: &str = "(l.user_id IS NOT NULL AND COALESCE(l.version_numero, 1) >= COALESCE(
+        (SELECT max(vf.numero) FROM ent_pub_version vf WHERE vf.etablissement_id = p.etablissement_id
+            AND vf.publication_id = p.id AND vf.type_correction = 'fond'), 1))";
+
+pub(crate) const CONDITION_LIEN: &str = "(d.eleve_id IS NULL OR $3 <> 'parent' OR EXISTS (
         SELECT 1 FROM ent_eleve_lien_communicant c
          WHERE c.etablissement_id = d.etablissement_id AND c.eleve_id = d.eleve_id AND c.user_id = d.user_id))";
 
-fn vue_de(l: LignePub, criteres: Vec<CritereAudience>) -> PublicationVue {
+pub(crate) fn vue_de(l: LignePub, criteres: Vec<CritereAudience>) -> PublicationVue {
     PublicationVue {
         id: l.id,
         nature: l.nature,
@@ -191,7 +202,7 @@ fn vue_de(l: LignePub, criteres: Vec<CritereAudience>) -> PublicationVue {
     }
 }
 
-async fn criteres_de(
+pub(crate) async fn criteres_de(
     conn: &mut sqlx::PgConnection,
     etab: Uuid,
     publication: Uuid,
@@ -253,7 +264,7 @@ async fn ecrire_criteres(
 }
 
 /// Les cibles existent dans l'établissement ; un auteur limité ne vise que des classes ou des groupes.
-async fn verifier_criteres(
+pub(crate) async fn verifier_criteres(
     conn: &mut sqlx::PgConnection,
     etab: Uuid,
     criteres: &[CritereAudience],
@@ -388,7 +399,7 @@ async fn annee_courante(conn: &mut sqlx::PgConnection, etab: Uuid) -> Result<Uui
     r.map(|(i,)| i).ok_or(EntDbError::ConflitDossier("aucune année scolaire dans l'établissement"))
 }
 
-async fn journal_pub(
+pub(crate) async fn journal_pub(
     conn: &mut sqlx::PgConnection,
     etab: Uuid,
     publication: Uuid,
@@ -412,42 +423,133 @@ async fn journal_pub(
 }
 
 /// Brouillon lisible par son seul auteur : (nature, public, version courante, empreinte de la version).
-struct Brouillon {
-    public: PublicVise,
-    version: i32,
-    empreinte: String,
-    statut: String,
-    auteur: Uuid,
+pub(crate) struct Brouillon {
+    pub(crate) public: PublicVise,
+    pub(crate) version: i32,
+    pub(crate) empreinte: String,
+    pub(crate) statut: String,
+    pub(crate) auteur: Uuid,
+    /// Programmée dont l'audience a varié : attend une reconfirmation de l'auteur.
+    pub(crate) reconfirmation: bool,
+    pub(crate) valide_par: Option<Uuid>,
 }
 
-async fn charger(
+pub(crate) async fn charger(
     conn: &mut sqlx::PgConnection,
     etab: Uuid,
     id: Uuid,
     verrou: bool,
 ) -> Result<Brouillon, EntDbError> {
     let sql = format!(
-        "SELECT p.public_vise, p.version_courante, v.empreinte, p.statut, p.auteur_user_id
+        "SELECT p.public_vise, p.version_courante, v.empreinte, p.statut, p.auteur_user_id,
+                p.reconfirmation_requise, p.valide_par_user_id
            FROM ent_pub_publication p
            JOIN ent_pub_version v ON v.etablissement_id = p.etablissement_id AND v.publication_id = p.id
                                  AND v.numero = p.version_courante
           WHERE p.etablissement_id = $1 AND p.id = $2{}",
         if verrou { " FOR UPDATE OF p" } else { "" }
     );
-    let r: Option<(String, i32, String, String, Uuid)> =
+    let r: Option<(String, i32, String, String, Uuid, bool, Option<Uuid>)> =
         sqlx::query_as(&sql).bind(etab).bind(id).fetch_optional(&mut *conn).await?;
-    let (public, version, empreinte, statut, auteur) = r.ok_or_else(introuvable)?;
+    let (public, version, empreinte, statut, auteur, reconfirmation, valide_par) = r.ok_or_else(introuvable)?;
     Ok(Brouillon {
         public: PublicVise::parse(&public).ok_or(EntDbError::ConflitDossier("public inconnu"))?,
         version,
         empreinte,
         statut,
         auteur,
+        reconfirmation,
+        valide_par,
     })
 }
 
+/// Diffusion : écrit l'audience résolue, passe la publication à « publiée », journalise, émet l'événement et met en
+/// file les avis neutres (aucun texte, D27). Partagée par la publication confirmée et la publication programmée.
+pub(crate) async fn diffuser(
+    tx: &mut TenantTx<'_>,
+    etab: Uuid,
+    id: Uuid,
+    version: i32,
+    user: Uuid,
+    a: &Audience,
+) -> Result<usize, EntDbError> {
+    let nb_users = a.destinataires.iter().map(|(u, _)| *u).collect::<BTreeSet<Uuid>>().len();
+    for (u, e) in &a.destinataires {
+        sqlx::query(
+            "INSERT INTO ent_pub_destinataire (id, etablissement_id, publication_id, user_id, eleve_id)
+             VALUES ($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING",
+        )
+        .bind(Uuid::new_v4())
+        .bind(etab)
+        .bind(id)
+        .bind(u)
+        .bind(e)
+        .execute(&mut **tx)
+        .await?;
+    }
+    sqlx::query(
+        "UPDATE ent_pub_publication SET statut = 'publiee', publiee_le = now(), publiee_par_user_id = $3, modifie_le = now(),
+                reconfirmation_requise = false
+          WHERE etablissement_id = $1 AND id = $2",
+    )
+    .bind(etab)
+    .bind(id)
+    .bind(user)
+    .execute(&mut **tx)
+    .await?;
+    journal_pub(tx, etab, id, "publiee", user, None).await?;
+    let (titre,): (String,) = sqlx::query_as(
+        "SELECT titre FROM ent_pub_version WHERE etablissement_id = $1 AND publication_id = $2 AND numero = $3",
+    )
+    .bind(etab)
+    .bind(id)
+    .bind(version)
+    .fetch_one(&mut **tx)
+    .await?;
+    crate::accords_service::publier_evt(
+        tx,
+        etab,
+        types_pub::PUBLICATION_PUBLIEE,
+        id,
+        None,
+        user,
+        serde_json::json!({ "publication_id": id, "destinataires": nb_users }),
+    )
+    .await?;
+    let maintenant = Utc::now();
+    let mut vus: BTreeSet<Uuid> = BTreeSet::new();
+    for (u, e) in &a.destinataires {
+        if !vus.insert(*u) {
+            continue;
+        }
+        let compte_eleve = a.comptes_eleves.contains(u);
+        notifier_personne(
+            tx,
+            EnvoiAPlanifier {
+                etablissement_id: etab,
+                user_id: *u,
+                kind: "annonce",
+                titre: &titre,
+                corps: "Information de l'établissement, à lire dans l'ENT.",
+                eleve_id: *e,
+                notification_id: None,
+                source_type: "systeme",
+                source_id: id,
+                cle_dedup: format!("pub:{id}"),
+                droit_requis: if compte_eleve { None } else { Some("lien") },
+                regroupable: false,
+                canaux_voulus: &["email", "push"],
+            },
+            id,
+            maintenant,
+        )
+        .await?;
+    }
+    Ok(nb_users)
+}
+
 impl PgEnt {
-    async fn pub_vue(&self, etab: Uuid, id: Uuid) -> Result<PublicationVue, EntDbError> {
+    pub(crate) async fn pub_vue(&self, etab: Uuid, id: Uuid) -> Result<PublicationVue, EntDbError> {
         let mut conn = TenantTx::begin(self.pool(), etab).await?;
         let l: Option<LignePub> = sqlx::query_as(&format!("{SELECT_PUB} WHERE p.etablissement_id = $1 AND p.id = $2"))
             .bind(etab)
@@ -470,7 +572,7 @@ impl PgEnt {
     ) -> Result<(PublicationVue, Option<HashSet<Uuid>>), EntDbError> {
         let limite = self.limite_publieur(etab, user, role).await?;
         let v = self.pub_vue(etab, id).await?;
-        if v.statut == "brouillon" && v.auteur_user_id != user {
+        if matches!(v.statut.as_str(), "brouillon" | "renvoyee") && v.auteur_user_id != user {
             return Err(introuvable());
         }
         if limite.is_some() && v.auteur_user_id != user {
@@ -561,8 +663,10 @@ impl PgEnt {
         if b.auteur != user {
             return Err(introuvable());
         }
-        if b.statut != "brouillon" {
-            return Err(EntDbError::ConflitDossier("seul un brouillon se modifie (une publication se retire)"));
+        if !StatutPublication::parse(&b.statut).is_some_and(|s| s.modifiable()) {
+            return Err(EntDbError::ConflitDossier(
+                "seul un brouillon ou une publication renvoyée se modifie (une publication se retire ou se corrige)",
+            ));
         }
         if let Some(criteres) = &m.criteres {
             verifier_criteres(&mut tx, etab, criteres, &limite).await?;
@@ -617,7 +721,7 @@ impl PgEnt {
         let mut conn = TenantTx::begin(self.pool(), etab).await?;
         let lignes: Vec<LignePub> = sqlx::query_as(&format!(
             "{SELECT_PUB} WHERE p.etablissement_id = $1
-               AND (p.statut <> 'brouillon' OR p.auteur_user_id = $2)
+               AND (p.statut NOT IN ('brouillon', 'renvoyee') OR p.auteur_user_id = $2)
                AND ($3::boolean = false OR p.auteur_user_id = $2)
              ORDER BY p.cree_le DESC LIMIT 200"
         ))
@@ -634,7 +738,7 @@ impl PgEnt {
         Ok(out)
     }
 
-    async fn calculer_audience_pub(
+    pub(crate) async fn calculer_audience_pub(
         &self,
         etab: Uuid,
         limite: &Option<HashSet<Uuid>>,
@@ -659,11 +763,19 @@ impl PgEnt {
         let limite = self.limite_publieur(etab, user, role).await?;
         let mut tx = TenantTx::begin(self.pool(), etab).await?;
         let b = charger(&mut tx, etab, id, false).await?;
-        if b.auteur != user {
+        // L'auteur voit l'aperçu de ce qu'il peut encore publier, programmer ou soumettre ; le valideur (autre personne,
+        // portée établissement) voit l'aperçu exact de ce qu'on lui soumet.
+        let en_validation = b.statut == "soumise" && b.auteur != user;
+        if en_validation {
+            if limite.is_some() {
+                return Err(introuvable());
+            }
+        } else if b.auteur != user {
             return Err(introuvable());
-        }
-        if b.statut != "brouillon" {
-            return Err(EntDbError::ConflitDossier("seul un brouillon a un aperçu"));
+        } else if !(matches!(b.statut.as_str(), "brouillon" | "renvoyee" | "validee")
+            || (b.statut == "programmee" && b.reconfirmation))
+        {
+            return Err(EntDbError::ConflitDossier("cette publication n'a plus d'aperçu à confirmer"));
         }
         let (a, criteres) = self.calculer_audience_pub(etab, &limite, id, b.public, &mut tx).await?;
         if a.destinataires.is_empty() {
@@ -697,12 +809,20 @@ impl PgEnt {
         if b.auteur != user {
             return Err(introuvable());
         }
-        match b.statut.as_str() {
-            "brouillon" => {}
+        let actuel = match b.statut.as_str() {
+            "brouillon" | "validee" => StatutPublication::parse(&b.statut),
+            "programmee" if b.reconfirmation => Some(StatutPublication::Programmee),
+            "programmee" => {
+                return Err(EntDbError::ConflitDossier(
+                    "publication programmée : elle partira à l'heure dite (ou annuler la programmation)",
+                ))
+            }
+            "soumise" => return Err(EntDbError::ConflitDossier("publication en attente de validation")),
+            "renvoyee" => return Err(EntDbError::ConflitDossier("publication renvoyée : la corriger et la soumettre de nouveau")),
             "publiee" => return Err(EntDbError::ConflitDossier("publication déjà publiée")),
             _ => return Err(EntDbError::ConflitDossier("la publication n'est plus publiable")),
-        }
-        if !StatutPublication::Brouillon.peut_passer_a(StatutPublication::Publiee) {
+        };
+        if !actuel.is_some_and(|s| s.peut_passer_a(StatutPublication::Publiee)) {
             return Err(EntDbError::ConflitDossier("transition interdite"));
         }
         let (a, criteres) = self.calculer_audience_pub(etab, &limite, id, b.public, &mut tx).await?;
@@ -716,76 +836,14 @@ impl PgEnt {
                 "les destinataires ou le texte ont changé depuis l'aperçu : refaire l'aperçu",
             ));
         }
-        for (u, e) in &a.destinataires {
-            sqlx::query(
-                "INSERT INTO ent_pub_destinataire (id, etablissement_id, publication_id, user_id, eleve_id)
-                 VALUES ($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING",
-            )
-            .bind(Uuid::new_v4())
-            .bind(etab)
-            .bind(id)
-            .bind(u)
-            .bind(e)
-            .execute(&mut *tx)
-            .await?;
+        // Quatre yeux (§9.2) : au-delà du seuil ou pour l'établissement entier, seule une publication validée par
+        // une autre personne part.
+        if b.valide_par.is_none() && domain_eleve::publication::validation_requise(&criteres, nb_users.len()) {
+            return Err(EntDbError::ConflitDossier(
+                "cette publication touche l'établissement entier ou plus de 200 personnes : la soumettre à validation",
+            ));
         }
-        sqlx::query(
-            "UPDATE ent_pub_publication SET statut = 'publiee', publiee_le = now(), publiee_par_user_id = $3, modifie_le = now()
-              WHERE etablissement_id = $1 AND id = $2",
-        )
-        .bind(etab)
-        .bind(id)
-        .bind(user)
-        .execute(&mut *tx)
-        .await?;
-        journal_pub(&mut tx, etab, id, "publiee", user, None).await?;
-        let (titre,): (String,) = sqlx::query_as(
-            "SELECT titre FROM ent_pub_version WHERE etablissement_id = $1 AND publication_id = $2 AND numero = $3",
-        )
-        .bind(etab)
-        .bind(id)
-        .bind(b.version)
-        .fetch_one(&mut *tx)
-        .await?;
-        crate::accords_service::publier_evt(
-            &mut tx,
-            etab,
-            types_pub::PUBLICATION_PUBLIEE,
-            id,
-            None,
-            user,
-            serde_json::json!({ "publication_id": id, "destinataires": nb_users.len() }),
-        )
-        .await?;
-        let maintenant = Utc::now();
-        let mut vus: BTreeSet<Uuid> = BTreeSet::new();
-        for (u, e) in &a.destinataires {
-            if !vus.insert(*u) {
-                continue;
-            }
-            let compte_eleve = a.comptes_eleves.contains(u);
-            notifier_personne(
-                &mut tx,
-                EnvoiAPlanifier {
-                    etablissement_id: etab,
-                    user_id: *u,
-                    kind: "annonce",
-                    titre: &titre,
-                    corps: "Information de l'établissement, à lire dans l'ENT.",
-                    eleve_id: *e,
-                    notification_id: None,
-                    source_type: "systeme",
-                    source_id: id,
-                    cle_dedup: format!("pub:{id}"),
-                    droit_requis: if compte_eleve { None } else { Some("lien") },
-                    regroupable: false,
-                    canaux_voulus: &["email", "push"],
-                },
-                id,
-                maintenant,
-            )
-            .await?;
-        }
+        diffuser(&mut tx, etab, id, b.version, user, &a).await?;
         tx.commit().await?;
         self.pub_vue(etab, id).await
     }
@@ -810,7 +868,7 @@ impl PgEnt {
         if limite.is_some() && b.auteur != user {
             return Err(introuvable());
         }
-        if b.statut == "brouillon" && b.auteur != user {
+        if matches!(b.statut.as_str(), "brouillon" | "renvoyee") && b.auteur != user {
             return Err(introuvable());
         }
         let cible = StatutPublication::Retiree;
@@ -820,7 +878,8 @@ impl PgEnt {
         }
         sqlx::query(
             "UPDATE ent_pub_publication
-                SET statut = 'retiree', retiree_le = now(), retiree_par_user_id = $3, retrait_motif = $4, modifie_le = now()
+                SET statut = 'retiree', retiree_le = now(), retiree_par_user_id = $3, retrait_motif = $4, modifie_le = now(),
+                reconfirmation_requise = false
               WHERE etablissement_id = $1 AND id = $2",
         )
         .bind(etab)
@@ -876,8 +935,10 @@ impl PgEnt {
     ) -> Result<Vec<PublicationFil>, EntDbError> {
         let mut conn = TenantTx::begin(self.pool(), etab).await?;
         let rows: Vec<LigneFil> = sqlx::query_as(&format!(
-            "SELECT p.id, p.nature, p.importance, v.titre, v.chapeau, v.corps, p.publiee_le, d.eleve_id,
-                    (l.user_id IS NOT NULL) AS lue
+            "SELECT p.id, p.nature, p.statut, p.version_courante, p.importance, v.titre, v.chapeau, v.corps, p.publiee_le,
+                    d.eleve_id,
+                    COALESCE(p.epinglee_jusqu_au >= ent_aujourdhui_etab(p.etablissement_id), false) AS epinglee,
+                    {LU_A_JOUR} AS lue
                FROM ent_pub_destinataire d
                JOIN ent_pub_publication p ON p.etablissement_id = d.etablissement_id AND p.id = d.publication_id
                                          AND p.statut = 'publiee'
@@ -886,7 +947,8 @@ impl PgEnt {
                LEFT JOIN ent_pub_lecture l ON l.etablissement_id = p.etablissement_id AND l.publication_id = p.id
                                           AND l.user_id = d.user_id
               WHERE d.etablissement_id = $1 AND d.user_id = $2 AND d.retire_le IS NULL AND {CONDITION_LIEN}
-              ORDER BY (p.importance = 'importante') DESC, p.publiee_le DESC, p.id
+              ORDER BY COALESCE(p.epinglee_jusqu_au >= ent_aujourdhui_etab(p.etablissement_id), false) DESC,
+                       (p.importance = 'importante') DESC, p.publiee_le DESC, p.id
               LIMIT 300"
         ))
         .bind(etab)
@@ -901,6 +963,9 @@ impl PgEnt {
             .map(|r| PublicationFil {
                 id: r.id,
                 nature: r.nature,
+                statut: r.statut,
+                version: r.version_courante,
+                epinglee: r.epinglee,
                 importance: r.importance,
                 titre: r.titre,
                 chapeau: r.chapeau,
@@ -939,7 +1004,10 @@ impl PgEnt {
         let (version,) = ok.ok_or_else(introuvable)?;
         sqlx::query(
             "INSERT INTO ent_pub_lecture (etablissement_id, publication_id, user_id, lu_le, version_numero)
-             VALUES ($1,$2,$3, ent_aujourdhui_etab($1), $4) ON CONFLICT DO NOTHING",
+             VALUES ($1,$2,$3, ent_aujourdhui_etab($1), $4)
+             ON CONFLICT (etablissement_id, publication_id, user_id)
+             DO UPDATE SET lu_le = EXCLUDED.lu_le, version_numero = EXCLUDED.version_numero
+              WHERE COALESCE(ent_pub_lecture.version_numero, 1) < EXCLUDED.version_numero",
         )
         .bind(etab)
         .bind(id)
