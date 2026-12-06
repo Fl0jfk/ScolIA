@@ -49,6 +49,8 @@ pub const PLANNING_RETENUES: &str = "/web/discipline/retenues";
 /// Discipline (D3) : procédures.
 pub const PROCEDURES_DISCIPLINE: &str = "/web/discipline/procedures";
 pub const REMISES_DISCIPLINE: &str = "/web/discipline/remises";
+pub const EXECUTION_DISCIPLINE: &str = "/web/discipline/execution";
+pub const ACCUEIL_DISCIPLINE: &str = "/web/discipline/accueil";
 pub const PROCEDURE_FAMILLE: &str = "/web/discipline/famille";
 /// Infirmerie (S2-11) : tableau du jour ; fiche d'un élève : `/web/infirmerie/eleves/{id}`.
 pub const INFIRMERIE: &str = "/web/infirmerie";
@@ -334,6 +336,20 @@ pub fn entrees_avec_moteur(droits: Droits, moteur: &DroitsMoteur) -> Vec<EntreeN
     }
     if droits.personnel && moteur.a("discipline.retenues.gerer") {
         v.push(entree("Retenues", PLANNING_RETENUES, NomIcone::Agenda));
+    }
+    if droits.personnel && moteur.a("discipline.execution.suivre") {
+        v.push(entree(
+            "Exécution des sanctions",
+            EXECUTION_DISCIPLINE,
+            NomIcone::Personne,
+        ));
+    }
+    if droits.personnel && moteur.a("discipline.eleves.remettre") {
+        v.push(entree(
+            "Accueil et accès",
+            ACCUEIL_DISCIPLINE,
+            NomIcone::Ecole,
+        ));
     }
     // Évaluations : personnel qui lit ou saisit des notes (moteur), familles, élèves.
     if (droits.personnel && (moteur.a("notes.saisir") || moteur.a("notes.lire")))

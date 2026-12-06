@@ -40,6 +40,7 @@ mod demandes;
 mod discipline_d1;
 mod discipline_d2;
 mod discipline_d3;
+mod discipline_d4;
 mod discipline_vs;
 mod dossier;
 mod droits_moteur;

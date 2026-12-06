@@ -6,6 +6,7 @@ pub mod choix_enfant;
 pub mod classes;
 pub mod confirmation_detaillee;
 pub mod declaration;
+pub mod nom_eleve;
 pub mod recherche_eleve;
 pub mod sante;
 pub mod seances;
