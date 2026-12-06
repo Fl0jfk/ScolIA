@@ -5,7 +5,7 @@
 
 use super::*;
 use crate::espaces::*;
-use crate::espaces_cours::VisibiliteArrivant;
+use crate::espaces_cours::{repartir, ModeRepartition, NouveauGroupe, VisibiliteArrivant};
 use crate::referentiel_repo::CreerService;
 use crate::tests_espaces_et0::*;
 use crate::tests_formulaires_fo0::classe_4b;
@@ -41,6 +41,8 @@ struct Monde {
     p_prof: Uuid,
     p_autre: Uuid,
     p_cpe: Uuid,
+    eleves: Vec<crate::seed::LaboEleve>,
+    parent: crate::seed::LaboPersona,
 }
 
 async fn monde() -> Option<Monde> {
@@ -69,7 +71,8 @@ async fn monde() -> Option<Monde> {
     let p_autre = collegue(&ent, etab, autre.user_id).await;
     let p_cpe = collegue(&ent, etab, cpe.user_id).await;
     collegue(&ent, etab, direction.user_id).await;
-    Some(Monde { ent, etab, annee, classe, maintenant, prof, autre, cpe, direction, p_prof, p_autre, p_cpe })
+    let (eleves, parent) = (cast.eleves.clone(), cast.parent_lea.clone());
+    Some(Monde { ent, etab, annee, classe, maintenant, prof, autre, cpe, direction, p_prof, p_autre, p_cpe, eleves, parent })
 }
 
 /// Un cours neuf (matière unique) de la classe 4B, enseigné par `prof` ; retourne l'identifiant du cours.
@@ -410,4 +413,235 @@ async fn et2_les_commandes_libres_ne_touchent_pas_un_espace_de_cours() {
     let t = m.maintenant;
     assert!(conflit(m.ent.espaces_membre_ajouter(m.etab, m.prof.user_id, r, espace, NouveauMembre { personne_id: m.p_cpe, role: RoleEspace::Lecteur }, t).await));
     assert!(conflit(m.ent.espaces_transferer_animation(m.etab, m.prof.user_id, r, espace, m.p_cpe, t).await));
+}
+
+// ───────────────────────── Lot ET2b : l'élève dans l'espace de cours ─────────────────────────
+
+/// Compte élève du labo en classe 4B (Harry, Hermione…).
+fn eleve_compte(cast_eleves: &[crate::seed::LaboEleve]) -> crate::seed::LaboPersona {
+    cast_eleves.iter().find(|e| e.classe == "4B" && e.compte.is_some()).and_then(|e| e.compte.clone()).expect("un élève de 4B avec compte")
+}
+
+/// ET2b (R-ET33, R-ET22, R-ET16) : l'élève voit l'espace **à partir de son ouverture**, y dépose, mais n'a ni annuaire, ni
+/// espace personnel, ni espace libre ; la famille n'a rien ; un autre cours lui est « introuvable » ; pas de ZIP.
+#[tokio::test]
+async fn et2b_l_eleve_utilise_l_espace_de_cours_sans_rien_d_autre() {
+    let Some(m) = monde().await else { return };
+    let etab = m.etab;
+    let eleve = eleve_compte(&m.eleves);
+    let (er, pr) = (eleve.role.as_str().to_string(), m.prof.role.as_str());
+    let cours = cours_de(&m, m.prof.user_id).await;
+    let autre_cours = cours_de(&m, m.autre.user_id).await;
+    let espace = espace_du_cours(&m, cours).await;
+    let hors = espace_du_cours(&m, autre_cours).await;
+    let t = m.maintenant;
+    // Avant l'ouverture : rien pour l'élève (l'espace est proposé aux professeurs seulement).
+    assert!(m.ent.espaces_lister(etab, eleve.user_id, &er, t).await.unwrap().iter().all(|e| e.id != espace));
+    m.ent.espaces_cours_ouvrir(etab, m.prof.user_id, pr, espace, Some(t.date_naive()), t).await.unwrap();
+    m.ent.espaces_cours_ouvrir(etab, m.autre.user_id, m.autre.role.as_str(), hors, Some(t.date_naive()), t).await.unwrap();
+    // La fiche « personne » de l'élève est créée à la première utilisation (une seule).
+    let mes = m.ent.espaces_lister(etab, eleve.user_id, &er, t).await.unwrap();
+    let e = mes.iter().find(|e| e.id == espace).expect("l'élève voit l'espace de son cours");
+    assert_eq!(e.role, RoleEspace::Contributeur);
+    // L'élève est aussi membre de l'espace de l'autre cours (même classe) : aucun accès croisé à un cours qui n'est pas le sien.
+    let hors_classe: Uuid = {
+        // Cours d'une autre classe (5A) : l'élève de 4B n'en est pas membre.
+        let classe5: Uuid = sqlx::query_scalar("SELECT id FROM ent_classe WHERE etablissement_id = $1 AND code = '5A' AND annee_id = $2")
+            .bind(etab)
+            .bind(m.annee)
+            .fetch_one(m.ent.pool_verif())
+            .await
+            .unwrap();
+        let matiere = Uuid::new_v4();
+        sqlx::query("INSERT INTO ent_matiere (id, etablissement_id, code, libelle) VALUES ($1, $2, $3, $3)")
+            .bind(matiere)
+            .bind(etab)
+            .bind(format!("m{}", &Uuid::new_v4().simple().to_string()[..8]))
+            .execute(m.ent.pool_verif())
+            .await
+            .unwrap();
+        let s = m
+            .ent
+            .referentiel_creer_service(
+                Role::Direction.as_str(),
+                etab,
+                CreerService { prof_user_id: m.prof.user_id, matiere_id: Some(matiere), classe_id: Some(classe5), groupe_id: None, professeur_principal: false },
+            )
+            .await
+            .unwrap();
+        let c: Uuid = sqlx::query_scalar("SELECT cours_id FROM ent_service_enseignement WHERE id = $1").bind(s.id).fetch_one(m.ent.pool_verif()).await.unwrap();
+        espace_du_cours(&m, c).await
+    };
+    m.ent.espaces_cours_ouvrir(etab, m.prof.user_id, pr, hors_classe, Some(t.date_naive()), t).await.unwrap();
+    assert!(introuvable(m.ent.espaces_detail(etab, eleve.user_id, &er, hors_classe, t).await), "cours d'une autre classe : introuvable");
+    // Pas d'annuaire, pas d'espace personnel, pas d'espace libre, pas de partage.
+    assert!(matches!(m.ent.espaces_chercher_collegues(etab, eleve.user_id, &er, "ro", t).await, Err(EntDbError::Refus(crate::service::RefusMetier::Interdit, _))));
+    assert!(matches!(m.ent.espaces_ouvrir_mon_espace(etab, eleve.user_id, &er, t).await, Err(EntDbError::Refus(crate::service::RefusMetier::Interdit, _))));
+    assert!(matches!(
+        m.ent
+            .espaces_creer_libre(etab, eleve.user_id, &er, NouvelEspace { libelle: "x".into(), description: None, couleur_code: None, icone_code: None, membres: vec![] }, t)
+            .await,
+        Err(EntDbError::Forbidden)
+    ));
+    // La famille n'a aucune porte (R-ET33).
+    let parent = &m.parent;
+    assert!(matches!(m.ent.espaces_lister(etab, parent.user_id, "parent", t).await, Err(EntDbError::Forbidden)));
+    // Dépôt par l'élève : un PDF est accepté (visible des autres membres après l'analyse) ; une archive ZIP est refusée (R-ET22).
+    let pdf = pdf_unique(2048);
+    deposer(&m.ent, etab, eleve.user_id, &er, espace, demande("exposé.pdf", pdf.len()), &pdf, t).await.unwrap();
+    let zip: Vec<u8> = {
+        let mut v = b"PK\x05\x06".to_vec();
+        v.extend_from_slice(&[0u8; 18]);
+        v
+    };
+    let r = deposer(&m.ent, etab, eleve.user_id, &er, espace, demande("archive.zip", zip.len()), &zip, t).await;
+    assert!(r.is_err(), "un ZIP n'entre pas dans un espace avec élèves : {r:?}");
+    let n_zip: i64 = sqlx::query_scalar("SELECT count(*) FROM ent_espace_element WHERE espace_id = $1 AND nom ILIKE '%.zip'").bind(espace).fetch_one(m.ent.pool_verif()).await.unwrap();
+    assert_eq!(n_zip, 0);
+    // Fiche unique pour l'élève.
+    let n_fiches: i64 = sqlx::query_scalar("SELECT count(*) FROM ent_personne WHERE etablissement_id = $1 AND user_id = $2").bind(etab).bind(eleve.user_id).fetch_one(m.ent.pool_verif()).await.unwrap();
+    assert_eq!(n_fiches, 1);
+}
+
+
+// ───────────────────────── Lot ET3 : règles de dossier et groupes ─────────────────────────
+
+fn depot_dans(dossier: Uuid, nom: &str, taille: usize) -> DemandeDepot {
+    DemandeDepot { dossier_id: Some(dossier), nom: nom.into(), taille: taille as i64, mime: None, commentaire: None, si_existe: None }
+}
+
+/// Espace de cours ouvert, deux élèves de 4B avec compte (Harry, Hermione) : retourne (monde, espace, élèves).
+async fn cours_ouvert_avec_eleves() -> Option<(Monde, Uuid, Vec<crate::seed::LaboPersona>)> {
+    let m = monde().await?;
+    let cours = cours_de(&m, m.prof.user_id).await;
+    let espace = espace_du_cours(&m, cours).await;
+    let t = m.maintenant;
+    m.ent.espaces_cours_ouvrir(m.etab, m.prof.user_id, m.prof.role.as_str(), espace, Some(t.date_naive()), t).await.unwrap();
+    let comptes: Vec<_> = m.eleves.iter().filter(|e| e.classe == "4B").filter_map(|e| e.compte.clone()).take(2).collect();
+    assert!(comptes.len() == 2, "deux élèves de 4B avec compte");
+    Some((m, espace, comptes))
+}
+
+/// R-ET5 : les règles de dossier restreignent, jamais n'élargissent ; elles s'appliquent à l'élève, pas à l'animateur ;
+/// « animateurs seuls » masque le dossier et ses sous-dossiers ; « lecture seule » interdit le dépôt ; « dépôt sans lecture »
+/// ne montre à un élève que ses propres dépôts.
+#[tokio::test]
+async fn et3_regles_de_dossier_restreignent_sans_elargir() {
+    let Some((m, espace, eleves)) = cours_ouvert_avec_eleves().await else { return };
+    let (etab, t) = (m.etab, m.maintenant);
+    let (pr, (h, g)) = (m.prof.role.as_str(), (&eleves[0], &eleves[1]));
+    let (hr, gr) = (h.role.as_str(), g.role.as_str());
+    let mk = |nom: &'static str, parent: Option<Uuid>| {
+        let (ent, user, role) = (&m.ent, m.prof.user_id, pr);
+        async move { ent.espaces_dossier_creer(etab, user, role, espace, parent, nom, t).await.unwrap().id }
+    };
+    let (cours_d, rendus, corriges) = (mk("Cours", None).await, mk("Rendus", None).await, mk("Corrigés", None).await);
+    let sous = mk("Détail", Some(corriges)).await;
+    // Seul un animateur fixe une règle ; valeur inconnue refusée ; l'élève ne voit même pas la commande aboutir.
+    assert!(invalide(m.ent.espaces_dossier_regle(etab, m.prof.user_id, pr, cours_d, "tout_permis", t).await));
+    assert!(introuvable(m.ent.espaces_dossier_regle(etab, h.user_id, hr, cours_d, "aucune", t).await));
+    m.ent.espaces_dossier_regle(etab, m.prof.user_id, pr, cours_d, "lecture_seule_eleves", t).await.unwrap();
+    m.ent.espaces_dossier_regle(etab, m.prof.user_id, pr, rendus, "depot_sans_lecture", t).await.unwrap();
+    m.ent.espaces_dossier_regle(etab, m.prof.user_id, pr, corriges, "animateurs_seuls", t).await.unwrap();
+    // Le prof dépose un support dans « Cours » et un corrigé dans « Corrigés/Détail ».
+    let p = pdf_unique(1024);
+    deposer_et_analyser(&m.ent, etab, m.prof.user_id, pr, espace, depot_dans(cours_d, "support.pdf", p.len()), &p, t).await;
+    let p2 = pdf_unique(1024);
+    deposer_et_analyser(&m.ent, etab, m.prof.user_id, pr, espace, depot_dans(sous, "corrige.pdf", p2.len()), &p2, t).await;
+    // L'élève : racine sans « Corrigés » ; « Cours » en lecture seule ; « Corrigés » et son sous-dossier introuvables.
+    let racine = m.ent.espaces_parcourir(etab, h.user_id, hr, espace, None, t).await.unwrap();
+    let noms: Vec<&str> = racine.dossiers.iter().map(|d| d.nom.as_str()).collect();
+    assert_eq!(noms, vec!["Cours", "Rendus"], "« animateurs seuls » est masqué");
+    let c = m.ent.espaces_parcourir(etab, h.user_id, hr, espace, Some(cours_d), t).await.unwrap();
+    assert_eq!((c.elements.len(), c.peut_ecrire), (1, false), "lecture seule : il lit, ne dépose pas");
+    let q = pdf_unique(512);
+    assert!(deposer(&m.ent, etab, h.user_id, hr, espace, depot_dans(cours_d, "intrus.pdf", q.len()), &q, t).await.is_err());
+    assert!(introuvable(m.ent.espaces_parcourir(etab, h.user_id, hr, espace, Some(corriges), t).await));
+    assert!(introuvable(m.ent.espaces_parcourir(etab, h.user_id, hr, espace, Some(sous), t).await), "la règle d'un ancêtre s'applique aux sous-dossiers (jamais élargie)");
+    // Même une règle « aucune » posée sur le sous-dossier n'élargit pas.
+    m.ent.espaces_dossier_regle(etab, m.prof.user_id, pr, sous, "aucune", t).await.unwrap();
+    assert!(introuvable(m.ent.espaces_parcourir(etab, h.user_id, hr, espace, Some(sous), t).await));
+    // Dépôt sans lecture : chacun dépose, ne voit que le sien ; l'animateur voit tout.
+    let (a, b) = (pdf_unique(700), pdf_unique(800));
+    deposer(&m.ent, etab, h.user_id, hr, espace, depot_dans(rendus, "harry.pdf", a.len()), &a, t).await.unwrap();
+    deposer(&m.ent, etab, g.user_id, gr, espace, depot_dans(rendus, "hermione.pdf", b.len()), &b, t).await.unwrap();
+    m.ent.espaces_analyser_versions(etab, sain(), 200, t).await.unwrap();
+    let vh = m.ent.espaces_parcourir(etab, h.user_id, hr, espace, Some(rendus), t).await.unwrap();
+    assert_eq!(vh.elements.iter().map(|e| e.nom.as_str()).collect::<Vec<_>>(), vec!["harry.pdf"]);
+    let vp = m.ent.espaces_parcourir(etab, m.prof.user_id, pr, espace, Some(rendus), t).await.unwrap();
+    assert_eq!(vp.elements.len(), 2, "le professeur voit tous les rendus");
+    // Le fichier d'une camarade n'est ni listé ni téléchargeable.
+    let autre_el: Uuid = sqlx::query_scalar("SELECT id FROM ent_espace_element WHERE espace_id = $1 AND nom = 'hermione.pdf'").bind(espace).fetch_one(m.ent.pool_verif()).await.unwrap();
+    assert!(introuvable(m.ent.espaces_lien_telechargement(etab, h.user_id, hr, autre_el, None, t).await));
+    // Une règle autre que « aucune » n'a de sens que dans un espace avec élèves.
+    let libre = m
+        .ent
+        .espaces_creer_libre(etab, m.prof.user_id, pr, NouvelEspace { libelle: "Libre ET3".into(), description: None, couleur_code: None, icone_code: None, membres: vec![] }, t)
+        .await
+        .unwrap()
+        .id;
+    let dl = m.ent.espaces_dossier_creer(etab, m.prof.user_id, pr, libre, None, "Docs", t).await.unwrap().id;
+    assert!(conflit(m.ent.espaces_dossier_regle(etab, m.prof.user_id, pr, dl, "animateurs_seuls", t).await));
+}
+
+/// ETR-103, ETR-104 : groupes d'élèves dans un espace de cours : élèves choisis parmi ceux du parent, animateurs = ceux du
+/// cours, un seul groupe par élève, archivage qui suit le parent ; répartition équilibrée et reproductible.
+#[tokio::test]
+async fn et3_groupes_d_eleves_dans_un_espace_de_cours() {
+    let Some((m, espace, eleves)) = cours_ouvert_avec_eleves().await else { return };
+    let (etab, t) = (m.etab, m.maintenant);
+    let pr = m.prof.role.as_str();
+    let fiches = fiches_eleves(&m).await;
+    // Aperçu : deux groupes équilibrés, rien n'est créé.
+    let apercu = m.ent.espaces_groupes_apercu(etab, m.prof.user_id, pr, espace, 2, ModeRepartition::Alphabetique, t).await.unwrap();
+    assert_eq!(apercu.len(), 2);
+    assert!((apercu[0].len() as i64 - apercu[1].len() as i64).abs() <= 1);
+    assert_eq!(apercu.iter().map(Vec::len).sum::<usize>(), fiches.len());
+    let n_avant: i64 = sqlx::query_scalar("SELECT count(*) FROM ent_espace WHERE parent_espace_id = $1").bind(espace).fetch_one(m.ent.pool_verif()).await.unwrap();
+    assert_eq!(n_avant, 0);
+    // Création : refus d'un élève hors du parent, d'un doublon, d'un groupe vide ; un élève ne crée pas de groupe.
+    let (p1, p2) = (fiches[0].1, fiches[1].1);
+    let hors: Uuid = Uuid::new_v4();
+    let nv = |l: &str, e: Vec<Uuid>| NouveauGroupe { libelle: l.into(), eleves: e };
+    assert!(invalide(m.ent.espaces_groupes_creer(etab, m.prof.user_id, pr, espace, vec![nv("A", vec![hors])], t).await));
+    assert!(invalide(m.ent.espaces_groupes_creer(etab, m.prof.user_id, pr, espace, vec![nv("A", vec![p1]), nv("B", vec![p1])], t).await));
+    assert!(invalide(m.ent.espaces_groupes_creer(etab, m.prof.user_id, pr, espace, vec![nv("A", vec![])], t).await));
+    assert!(matches!(m.ent.espaces_groupes_creer(etab, eleves[0].user_id, eleves[0].role.as_str(), espace, vec![nv("A", vec![p1])], t).await, Err(EntDbError::Refus(crate::service::RefusMetier::Interdit, _))));
+    let ids = m.ent.espaces_groupes_creer(etab, m.prof.user_id, pr, espace, vec![nv("Exposé 1", vec![p1, p2])], t).await.unwrap();
+    let groupe = ids[0];
+    // Le professeur du cours anime le groupe (calculé) ; les deux élèves y contribuent ; un autre élève ne le voit pas.
+    let membres = m.ent.espaces_cours_membres(etab, m.prof.user_id, pr, groupe, t).await.unwrap();
+    assert!(membres.iter().any(|x| x.personne_id == m.p_prof && x.role == RoleEspace::Animateur));
+    assert_eq!(membres.iter().filter(|x| x.est_eleve).count(), 2);
+    let dans: Vec<Uuid> = sqlx::query_scalar("SELECT personne_id FROM ent_espace_membre_ajoute WHERE espace_id = $1").bind(groupe).fetch_all(m.ent.pool_verif()).await.unwrap();
+    assert!(dans.contains(&p1) && dans.contains(&p2));
+    // Archiver le parent archive ses groupes (lecture seule) ; rouvrir les rouvre.
+    m.ent.espaces_cours_archiver(etab, m.prof.user_id, pr, espace, t).await.unwrap();
+    let etat: String = sqlx::query_scalar("SELECT etat FROM ent_espace WHERE id = $1").bind(groupe).fetch_one(m.ent.pool_verif()).await.unwrap();
+    assert_eq!(etat, "archive");
+    assert!(conflit(m.ent.espaces_dossier_creer(etab, m.prof.user_id, pr, groupe, None, "Notes", t).await));
+    m.ent.espaces_cours_rouvrir(etab, m.prof.user_id, pr, espace, t).await.unwrap();
+    let etat: String = sqlx::query_scalar("SELECT etat FROM ent_espace WHERE id = $1").bind(groupe).fetch_one(m.ent.pool_verif()).await.unwrap();
+    assert_eq!(etat, "ouvert");
+}
+
+/// ETR-104 : répartition équilibrée (écart d'au plus un), complète (aucun élève perdu ni dupliqué), reproductible pour une
+/// même graine, différente d'une graine à l'autre.
+#[test]
+fn et3_repartition_equilibree_complete_et_reproductible() {
+    let eleves: Vec<Uuid> = (0..23u128).map(Uuid::from_u128).collect();
+    for n in [1, 2, 5, 7, 23, 40] {
+        let g = repartir(eleves.clone(), n, ModeRepartition::Alphabetique);
+        assert_eq!(g.len(), n.min(23));
+        let (mn, mx) = (g.iter().map(Vec::len).min().unwrap(), g.iter().map(Vec::len).max().unwrap());
+        assert!(mx - mn <= 1, "n = {n}");
+        let mut tous: Vec<Uuid> = g.concat();
+        tous.sort();
+        assert_eq!(tous, eleves, "chaque élève exactement une fois");
+    }
+    let a = repartir(eleves.clone(), 4, ModeRepartition::Aleatoire { graine: 7 });
+    assert_eq!(a, repartir(eleves.clone(), 4, ModeRepartition::Aleatoire { graine: 7 }));
+    assert_ne!(a, repartir(eleves.clone(), 4, ModeRepartition::Aleatoire { graine: 8 }));
+    assert_ne!(a, repartir(eleves.clone(), 4, ModeRepartition::Alphabetique));
+    assert_eq!(repartir(vec![], 3, ModeRepartition::Alphabetique), vec![Vec::<Uuid>::new()]);
 }

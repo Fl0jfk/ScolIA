@@ -86,7 +86,7 @@ async fn annee_de(conn: &mut sqlx::PgConnection, etab: Uuid, espace: Uuid) -> Re
     let r = sqlx::query(
         "SELECT y.date_debut, y.date_fin FROM ent_espace e
            JOIN ent_annee_scolaire y ON y.id = e.annee_id AND y.etablissement_id = e.etablissement_id
-          WHERE e.etablissement_id = $1 AND e.id = $2 AND e.type = 'cours'",
+          WHERE e.etablissement_id = $1 AND e.id = $2 AND e.type IN ('cours', 'groupe')",
     )
     .bind(etab)
     .bind(espace)
@@ -262,7 +262,8 @@ impl PgEnt {
         if e.etat == "archive" {
             return Err(conflit("Cet espace est déjà archivé."));
         }
-        sqlx::query("UPDATE ent_espace SET etat = 'archive', archive_le = $3, modifie_le = $3 WHERE etablissement_id = $1 AND id = $2")
+        // Les espaces de groupe suivent leur espace parent.
+        sqlx::query("UPDATE ent_espace SET etat = 'archive', archive_le = $3, modifie_le = $3 WHERE etablissement_id = $1 AND (id = $2 OR (parent_espace_id = $2 AND type = 'groupe' AND etat <> 'efface'))")
             .bind(etab)
             .bind(espace_id)
             .bind(maintenant)
@@ -293,7 +294,7 @@ impl PgEnt {
         if jour > limite {
             return Err(conflit("Le délai pour rouvrir cet espace est dépassé."));
         }
-        sqlx::query("UPDATE ent_espace SET etat = 'ouvert', archive_le = NULL, modifie_le = $3, derniere_activite_le = $3 WHERE etablissement_id = $1 AND id = $2")
+        sqlx::query("UPDATE ent_espace SET etat = 'ouvert', archive_le = NULL, modifie_le = $3, derniere_activite_le = $3 WHERE etablissement_id = $1 AND (id = $2 OR (parent_espace_id = $2 AND type = 'groupe' AND etat = 'archive'))")
             .bind(etab)
             .bind(espace_id)
             .bind(maintenant)
@@ -763,4 +764,193 @@ pub struct LigneHistoriqueMembre {
     pub le: DateTime<Utc>,
     pub action: String,
     pub detail: Option<String>,
+}
+
+// ───────────────────────── Espaces de groupe (lot ET3 : ETR-103, ETR-104) ─────────────────────────
+
+/// Mode de répartition automatique des élèves d'un cours en groupes (ETR-104). L'aléatoire est **déterministe** : le
+/// graine vient de l'appelant (règle 33 : aucune source d'aléa cachée dans la logique), ce qui rend l'aperçu reproductible.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ModeRepartition {
+    Alphabetique,
+    Aleatoire { graine: u64 },
+}
+
+/// Répartit `eleves` (déjà triés par nom) en `n` groupes d'effectifs équilibrés (écart d'au plus un). Pure : testée sans base.
+pub fn repartir(mut eleves: Vec<Uuid>, n: usize, mode: ModeRepartition) -> Vec<Vec<Uuid>> {
+    let n = n.clamp(1, eleves.len().max(1));
+    if let ModeRepartition::Aleatoire { graine } = mode {
+        // Mélange de Fisher-Yates avec un générateur xorshift64* à graine donnée.
+        let mut x = graine | 1;
+        for i in (1..eleves.len()).rev() {
+            x ^= x >> 12;
+            x ^= x << 25;
+            x ^= x >> 27;
+            let r = x.wrapping_mul(0x2545_F491_4F6C_DD1D);
+            eleves.swap(i, (r % (i as u64 + 1)) as usize);
+        }
+    }
+    let (base, reste) = (eleves.len() / n, eleves.len() % n);
+    let mut out = Vec::with_capacity(n);
+    let mut it = eleves.into_iter();
+    for g in 0..n {
+        out.push(it.by_ref().take(base + usize::from(g < reste)).collect());
+    }
+    out
+}
+
+/// Un groupe à créer : un libellé et ses élèves (personnes).
+#[derive(Debug, Clone, serde::Deserialize)]
+pub struct NouveauGroupe {
+    pub libelle: String,
+    pub eleves: Vec<Uuid>,
+}
+
+impl PgEnt {
+    /// ETR-104 : aperçu de la répartition des élèves du cours en `n` groupes (rien n'est créé). Animateur.
+    pub async fn espaces_groupes_apercu(
+        &self,
+        etab: Uuid,
+        user: Uuid,
+        role: &str,
+        parent: Uuid,
+        n: usize,
+        mode: ModeRepartition,
+        maintenant: DateTime<Utc>,
+    ) -> Result<Vec<Vec<MembreEffectifVue>>, EntDbError> {
+        if n == 0 || n > 30 {
+            return Err(invalide("Le nombre de groupes doit être compris entre 1 et 30."));
+        }
+        let (mut tx, moi) = self.espaces_debut(etab, user, role).await?;
+        let jour = jour_a(&mut tx, etab, maintenant).await?;
+        let (e, r) = exiger_membre(&mut tx, etab, parent, moi.personne, jour, false).await?;
+        exiger_role(r, RoleEspace::Animateur)?;
+        if e.type_espace != "cours" {
+            return Err(conflit("Les groupes se créent dans un espace de cours."));
+        }
+        let l = sqlx::query(
+            "SELECT p.id, btrim(COALESCE(p.prenom || ' ', '') || p.nom), m.role
+               FROM (SELECT DISTINCT personne_id, role FROM ent_espace_membres_a($1, $2, $3)) m
+               JOIN ent_personne p ON p.etablissement_id = $1 AND p.id = m.personne_id AND p.eleve_id IS NOT NULL
+              ORDER BY lower(p.nom), lower(COALESCE(p.prenom, '')), p.id",
+        )
+        .bind(etab)
+        .bind(parent)
+        .bind(jour)
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(db)?;
+        tx.commit().await.map_err(db)?;
+        let fiches: std::collections::HashMap<Uuid, MembreEffectifVue> = l
+            .iter()
+            .filter_map(|r| {
+                let id: Uuid = r.get(0);
+                Some((id, MembreEffectifVue { personne_id: id, nom_affiche: r.get(1), role: RoleEspace::depuis_code(&r.get::<String, _>(2))?, est_eleve: true, origine: None }))
+            })
+            .collect();
+        let ordre: Vec<Uuid> = l.iter().map(|r| r.get(0)).collect();
+        Ok(repartir(ordre, n, mode).into_iter().map(|g| g.iter().filter_map(|i| fiches.get(i).cloned()).collect()).collect())
+    }
+
+    /// ETR-103 : crée des espaces de groupe dans un espace de cours. Animateur du parent ; les élèves sont **choisis parmi
+    /// ceux du parent** (membres effectifs) ; les animateurs du groupe sont ceux du cours (calculés, jamais recopiés) ;
+    /// un élève n'est que contributeur. Un même élève n'est pas dans deux groupes créés ensemble.
+    pub async fn espaces_groupes_creer(
+        &self,
+        etab: Uuid,
+        user: Uuid,
+        role: &str,
+        parent: Uuid,
+        groupes: Vec<NouveauGroupe>,
+        maintenant: DateTime<Utc>,
+    ) -> Result<Vec<Uuid>, EntDbError> {
+        if groupes.is_empty() || groupes.len() > 30 {
+            return Err(invalide("Le nombre de groupes doit être compris entre 1 et 30."));
+        }
+        let (mut tx, moi) = self.espaces_debut(etab, user, role).await?;
+        let jour = jour_a(&mut tx, etab, maintenant).await?;
+        let (e, r) = exiger_membre(&mut tx, etab, parent, moi.personne, jour, true).await?;
+        exiger_role(r, RoleEspace::Animateur)?;
+        exiger_ouvert(&e)?;
+        if e.type_espace != "cours" {
+            return Err(conflit("Les groupes se créent dans un espace de cours."));
+        }
+        let annee: Uuid = sqlx::query_scalar("SELECT annee_id FROM ent_espace WHERE etablissement_id = $1 AND id = $2").bind(etab).bind(parent).fetch_one(&mut *tx).await.map_err(db)?;
+        let eleves_parent: std::collections::HashSet<Uuid> = sqlx::query_scalar(
+            "SELECT m.personne_id FROM ent_espace_membres_a($1, $2, $3) m
+               JOIN ent_personne p ON p.etablissement_id = $1 AND p.id = m.personne_id AND p.eleve_id IS NOT NULL",
+        )
+        .bind(etab)
+        .bind(parent)
+        .bind(jour)
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(db)?
+        .into_iter()
+        .collect();
+        let mut deja = std::collections::HashSet::new();
+        for g in &groupes {
+            nom_propre(&g.libelle, NOM_MAX).map_err(invalide)?;
+            if g.eleves.is_empty() {
+                return Err(invalide("Un groupe contient au moins un élève."));
+            }
+            for el in &g.eleves {
+                if !eleves_parent.contains(el) {
+                    return Err(invalide("Un élève n'appartient pas à cet espace de cours."));
+                }
+                if !deja.insert(*el) {
+                    return Err(invalide("Un élève ne peut être que dans un groupe."));
+                }
+            }
+        }
+        let mut ids = Vec::new();
+        for g in groupes {
+            let libelle = nom_propre(&g.libelle, NOM_MAX).map_err(invalide)?;
+            let quota = quota_du_profil(&mut tx, etab, "groupe").await?;
+            let id = Uuid::new_v4();
+            sqlx::query(
+                "INSERT INTO ent_espace
+                    (id, etablissement_id, type, annee_id, parent_espace_id, libelle, couleur_code, icone_code, etat, quota_octets,
+                     cree_par_personne_id, ouvert_eleves_le, derniere_activite_le, cree_le, modifie_le)
+                 VALUES ($1, $2, 'groupe', $3, $4, $5, 'violet', 'equipe', 'ouvert', $6, $7, $8, $9, $9, $9)",
+            )
+            .bind(id)
+            .bind(etab)
+            .bind(annee)
+            .bind(parent)
+            .bind(&libelle)
+            .bind(quota)
+            .bind(moi.personne)
+            .bind(jour)
+            .bind(maintenant)
+            .execute(&mut *tx)
+            .await
+            .map_err(db)?;
+            occupation_assurer(&mut tx, etab, id).await?;
+            for el in &g.eleves {
+                sqlx::query(
+                    "INSERT INTO ent_espace_membre_ajoute
+                        (id, etablissement_id, espace_id, personne_id, role, debut, motif_code, ajoute_par_personne_id, vu_le, cree_le)
+                     VALUES ($1, $2, $3, $4, 'contributeur', $5, 'groupe', $6, $7, $7)",
+                )
+                .bind(Uuid::new_v4())
+                .bind(etab)
+                .bind(id)
+                .bind(el)
+                .bind(jour)
+                .bind(moi.personne)
+                .bind(maintenant)
+                .execute(&mut *tx)
+                .await
+                .map_err(db)?;
+            }
+            journaliser(&mut tx, etab, Some(id), None, Some(moi.personne), "espace.cree", Some("groupe"), maintenant).await?;
+            publier_evenement(&mut tx, etab, "espaces.cree", id, Some(user), json!({ "espace_id": id, "type": "groupe", "parent_id": parent })).await?;
+            ids.push(id);
+        }
+        toucher_activite(&mut tx, etab, parent, maintenant).await?;
+        tx.commit().await.map_err(db)?;
+        Ok(ids)
+    }
 }

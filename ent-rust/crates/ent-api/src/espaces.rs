@@ -19,7 +19,7 @@ use ent_db::espaces::{
     InvitationsNonVues, LienTelechargement, LigneCorbeille, LigneJournal, ModifEspace, NouveauMembre, NouvelEspace, PartageRecu,
     PartageVue, QuotaEspace, ReponseDepot, ResultatDepot, VersionVue, DossierVue,
 };
-use ent_db::espaces_cours::{LigneHistoriqueMembre, MembreEffectifVue, VisibiliteArrivant};
+use ent_db::espaces_cours::{ModeRepartition, NouveauGroupe, LigneHistoriqueMembre, MembreEffectifVue, VisibiliteArrivant};
 use serde::Deserialize;
 use uuid::Uuid;
 
@@ -55,6 +55,7 @@ pub fn routes() -> Router<AppState> {
         .route("/espaces/dossiers/{dossier_id}/renommer", post(renommer_dossier))
         .route("/espaces/dossiers/{dossier_id}/deplacer", post(deplacer_dossier))
         .route("/espaces/dossiers/{dossier_id}/corbeille", post(corbeille_dossier))
+        .route("/espaces/dossiers/{dossier_id}/regle", post(regle_dossier))
         .route("/espaces/elements/{element_id}/renommer", post(renommer_element))
         .route("/espaces/elements/{element_id}/deplacer", post(deplacer_element))
         .route("/espaces/elements/{element_id}/corbeille", post(corbeille_element))
@@ -85,6 +86,9 @@ pub fn routes() -> Router<AppState> {
         .route("/espaces/{espace_id}/cours/transfert", post(cours_transferer))
         .route("/espaces/{espace_id}/cours/arrivants", post(cours_arrivants))
         .route("/espaces/{espace_id}/cours/reconduire", post(cours_reconduire))
+        // Groupes d'élèves dans un espace de cours (lot ET3 : ETR-103, ETR-104).
+        .route("/espaces/{espace_id}/groupes/apercu", post(groupes_apercu))
+        .route("/espaces/{espace_id}/groupes", post(groupes_creer))
 }
 
 // ───────────────────────── Espaces de cours (ET2) ─────────────────────────
@@ -598,4 +602,29 @@ async fn modifier_fin(State(s): State<AppState>, se: EntSession, Path(id): Path<
 
 async fn quitter_partage(State(s): State<AppState>, se: EntSession, Path(id): Path<Uuid>) -> Res<StatusCode> {
     s.ent.espaces_partage_quitter(se.etablissement_id, se.user_id, &se.role, id, Utc::now()).await.map(|_| StatusCode::NO_CONTENT).map_err(map_db)
+}
+
+// ───────────────────────── Règles de dossier (lot ET3) ─────────────────────────
+
+#[derive(Debug, Deserialize)]
+struct ReglePosee {
+    regle: String,
+}
+
+async fn regle_dossier(State(s): State<AppState>, se: EntSession, Path(id): Path<Uuid>, Json(r): Json<ReglePosee>) -> Res<StatusCode> {
+    s.ent.espaces_dossier_regle(se.etablissement_id, se.user_id, &se.role, id, &r.regle, Utc::now()).await.map(|_| StatusCode::NO_CONTENT).map_err(map_db)
+}
+
+#[derive(Debug, Deserialize)]
+struct ApercuGroupes {
+    nombre: usize,
+    mode: ModeRepartition,
+}
+
+async fn groupes_apercu(State(s): State<AppState>, se: EntSession, Path(id): Path<Uuid>, Json(b): Json<ApercuGroupes>) -> Res<Json<Vec<Vec<MembreEffectifVue>>>> {
+    s.ent.espaces_groupes_apercu(se.etablissement_id, se.user_id, &se.role, id, b.nombre, b.mode, Utc::now()).await.map(Json).map_err(map_db)
+}
+
+async fn groupes_creer(State(s): State<AppState>, se: EntSession, Path(id): Path<Uuid>, Json(g): Json<Vec<NouveauGroupe>>) -> Res<(StatusCode, Json<Vec<Uuid>>)> {
+    s.ent.espaces_groupes_creer(se.etablissement_id, se.user_id, &se.role, id, g, Utc::now()).await.map(|v| (StatusCode::CREATED, Json(v))).map_err(map_db)
 }

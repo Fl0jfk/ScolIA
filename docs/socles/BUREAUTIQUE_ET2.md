@@ -1,4 +1,4 @@
-# Socle 32 — rapport du lot ET2 (code) : espaces de cours
+# Socle 32 — rapport des lots ET2, ET2b et ET3a (code) : espaces de cours, accès des élèves, règles de dossier, groupes
 
 **Date :** 2026-12-05 — **Branche :** `claude/project-thread-c9nqd6` (partie de `origin/ENT`).
 **Conception :** `docs/socles/32_BUREAUTIQUE.md` (sur `origin/ent-mc0hoe`) §6.4, §8.1 à §8.3, §17.1, §18, §19.1, §24, §27.
@@ -45,6 +45,21 @@ Cas limites couverts par test : CET-01 (élève qui quitte la classe), CET-02 (u
 
 `POST /espaces/{id}/cours/ouvrir|archiver|rouvrir|transfert|arrivants|reconduire`, `GET|POST /espaces/{id}/cours/membres`, `GET …/membres/historique`, `DELETE …/membres/{personne}?motif=`, `POST …/membres/{personne}/role`. Droit et rôle d'espace relus en base dans chaque commande ; non-membre = 404.
 
-## 5. Vérifications
+## 5. Lot ET2b : l'élève dans l'espace de cours
+
+- **Droit** : `espaces.utiliser` est accordé au rôle **élève** (modèle par défaut) ; ni création, ni partage, ni journal. Les familles n'ont rien (R-ET33). Le rôle d'espace reste relu en base dans chaque commande.
+- **Fiche « personne » de l'élève** : créée à la première utilisation d'après son compte (`ent_eleve_compte`), une seule par élève (index unique) ; une fiche existante (élève majeur) est rattachée au compte.
+- **Garde-fous** : annuaire des collègues et espace personnel refusés aux élèves et aux familles ; un cours d'une autre classe est « introuvable » ; **ZIP refusé** dans un espace avec élèves (R-ET22) ; téléchargements journalisés (déjà en ET1).
+- Un élève ne modifie, ne renomme, ne supprime que ses propres éléments (garde d'auteur d'ET1, confirmée).
+- **Reste** : filtre « depuis son arrivée » (réglage stocké, pas appliqué à la liste), désarmement des PDF des élèves (dépend du noyau du socle 7), espace personnel d'élève (quota 1 Gio), reconduction des éléments, R-ET16 appliqué aux écritures d'élèves quand le dernier animateur part (aujourd'hui garanti par les commandes de membres, pas par un contrôle à l'écriture).
+
+## 6. Lot ET3a : règles de dossier et groupes
+
+- **Règles de dossier** (`aucune`, `lecture_seule_eleves`, `depot_sans_lecture`, `animateurs_seuls`) : jusque-là la colonne existait mais **n'était appliquée nulle part**. Elles sont posées par un animateur (`espaces_dossier_regle`, route `POST /espaces/dossiers/{id}/regle`), la plus restrictive de la chaîne d'ancêtres s'applique (R-ET5 : restreint, n'élargit jamais), à l'accès aux éléments et dossiers, au parcours (sous-dossiers masqués, dépôts des autres masqués) et aux dépôts. Un animateur n'est jamais restreint ; un partage nominatif reste possible.
+- **Groupes d'élèves** (ETR-103, ETR-104) : aperçu de répartition (alphabétique ou aléatoire à graine donnée, effectifs équilibrés, reproductible), création de groupes dans un espace de cours (élèves choisis parmi ceux du parent, un groupe par élève, animateurs = ceux du cours, calculés), archivage et réouverture qui suivent le parent. Routes `POST /espaces/{id}/groupes/apercu` et `POST /espaces/{id}/groupes`.
+- **Pas fait (ET3b)** : espaces `classe`, `equipe`, `service`, `instance`, `delegues`, `projet` (ancrages vers le socle 6 et 46), alerte à la création d'un groupe quand deux élèves sont sous interdiction de contact (CET-11, dépend des socles 4 et 13), co-animateurs ajoutés du parent dans les groupes.
+- Note : la migration 2644 a été complétée (groupe : professeurs du cours du parent) tant qu'elle n'est pas versée dans ENT.
+
+## 7. Vérifications
 
 Voir le message au pilote (résultats des tests de non-régression, CI de la PR).

@@ -104,7 +104,67 @@ pub(crate) async fn personne_du_compte(conn: &mut PgConnection, etab: Uuid, user
     .fetch_optional(&mut *conn)
     .await
     .map_err(db)?;
-    p.ok_or_else(|| interdit("Votre compte n'a pas de fiche de personnel dans cet établissement : contactez l'administrateur."))
+    if let Some(p) = p {
+        return Ok(p);
+    }
+    // Lot ET2b : un élève n'a pas de fiche « personne » tant qu'il n'est pas majeur payeur ; elle se crée à la première
+    // utilisation, d'après le compte d'élève du socle 2 (`ent_eleve_compte`), une seule fois (index unique par élève).
+    let eleve: Option<(Uuid, String, String)> = sqlx::query_as(
+        "SELECT e.id, e.nom, e.prenom FROM ent_eleve_compte c
+           JOIN ent_eleve e ON e.id = c.eleve_id AND e.etablissement_id = c.etablissement_id
+          WHERE c.etablissement_id = $1 AND c.user_id = $2",
+    )
+    .bind(etab)
+    .bind(user)
+    .fetch_optional(&mut *conn)
+    .await
+    .map_err(db)?;
+    if let Some((eleve_id, nom, prenom)) = eleve {
+        let existante: Option<Uuid> =
+            sqlx::query_scalar("SELECT id FROM ent_personne WHERE etablissement_id = $1 AND eleve_id = $2 AND fusionnee_dans IS NULL")
+                .bind(etab)
+                .bind(eleve_id)
+                .fetch_optional(&mut *conn)
+                .await
+                .map_err(db)?;
+        return match existante {
+            Some(id) => {
+                sqlx::query("UPDATE ent_personne SET user_id = $3 WHERE etablissement_id = $1 AND id = $2 AND user_id IS NULL")
+                    .bind(etab)
+                    .bind(id)
+                    .bind(user)
+                    .execute(&mut *conn)
+                    .await
+                    .map_err(db)?;
+                Ok(id)
+            }
+            None => {
+                let id = Uuid::new_v4();
+                sqlx::query("INSERT INTO ent_personne (id, etablissement_id, nom, prenom, user_id, eleve_id, source) VALUES ($1, $2, $3, $4, $5, $6, 'compte')")
+                    .bind(id)
+                    .bind(etab)
+                    .bind(nom)
+                    .bind(prenom)
+                    .bind(user)
+                    .bind(eleve_id)
+                    .execute(&mut *conn)
+                    .await
+                    .map_err(db)?;
+                Ok(id)
+            }
+        };
+    }
+    Err(interdit("Votre compte n'a pas de fiche de personnel dans cet établissement : contactez l'administrateur."))
+}
+
+/// Les commandes réservées aux personnels (annuaire des collègues, espace personnel d'un adulte) : un élève est refusé (les familles n'ont pas le droit `espaces.utiliser` : elles sont refusées avant)
+/// avec le même message qu'un compte sans fiche.
+pub(crate) fn exiger_personnel(role: &str) -> Result<(), EntDbError> {
+    if role == "eleve" {
+        Err(interdit("Cette fonction est réservée aux personnels."))
+    } else {
+        Ok(())
+    }
 }
 
 /// Jour de l'établissement à l'instant donné (fuseau de l'établissement, jamais l'UTC).
@@ -474,7 +534,7 @@ impl PgEnt {
                   OR (e.type <> 'personnel' AND EXISTS (
                          SELECT 1 FROM ent_espace_membres_a(e.etablissement_id, e.id, $3) m
                           WHERE m.personne_id = $2)
-                      AND (e.type NOT IN ('cours') OR EXISTS (
+                      AND (e.type NOT IN ('cours') OR EXISTS (SELECT 1 FROM ent_personne el WHERE el.etablissement_id = e.etablissement_id AND el.id = $2 AND el.eleve_id IS NOT NULL) OR EXISTS (
                          SELECT 1 FROM ent_espace_ancrage a
                            JOIN ent_service_enseignement s ON s.etablissement_id = a.etablissement_id AND s.cours_id = a.cours_id
                           WHERE a.etablissement_id = e.etablissement_id AND a.espace_id = e.id
@@ -507,6 +567,7 @@ impl PgEnt {
 
     /// Ouvre mon espace personnel (idempotent) : une seule fois par personne (index unique d'ancrage).
     pub async fn espaces_ouvrir_mon_espace(&self, etab: Uuid, user: Uuid, role: &str, maintenant: DateTime<Utc>) -> Result<EspaceResume, EntDbError> {
+        exiger_personnel(role)?;
         let (mut tx, moi) = self.espaces_debut(etab, user, role).await?;
         let jour = jour_a(&mut tx, etab, maintenant).await?;
         let existant: Option<Uuid> = sqlx::query_scalar(
@@ -737,6 +798,7 @@ impl PgEnt {
         q: &str,
         maintenant: DateTime<Utc>,
     ) -> Result<Vec<Collegue>, EntDbError> {
+        exiger_personnel(role)?;
         let (mut tx, moi) = self.espaces_debut(etab, user, role).await?;
         let jour = jour_a(&mut tx, etab, maintenant).await?;
         let motif = {

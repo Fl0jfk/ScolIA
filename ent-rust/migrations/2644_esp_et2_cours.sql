@@ -63,11 +63,13 @@ RETURNS TABLE (personne_id UUID, role TEXT, origine TEXT)
 LANGUAGE sql STABLE SET search_path = pg_catalog, public, pg_temp AS $$
     WITH e AS (
         SELECT x.id, x.type, x.etat, x.ouvert_eleves_le, x.contributions_eleves_ouvertes,
-               a.cours_id, y.date_fin AS fin_annee,
+               -- Un espace de groupe (lot ET3) a pour animateurs les professeurs du cours de son espace parent.
+               COALESCE(a.cours_id, CASE WHEN x.type = 'groupe' THEN pa.cours_id END) AS cours_id, y.date_fin AS fin_annee,
                -- Un espace archivé garde les membres de l'année : le calcul ne dépasse jamais la fin de l'année.
                CASE WHEN y.date_fin IS NOT NULL AND p_jour > y.date_fin THEN y.date_fin ELSE p_jour END AS jour_calcul
           FROM ent_espace x
           LEFT JOIN ent_espace_ancrage a ON a.etablissement_id = x.etablissement_id AND a.espace_id = x.id AND a.type = 'cours'
+          LEFT JOIN ent_espace_ancrage pa ON pa.etablissement_id = x.etablissement_id AND pa.espace_id = x.parent_espace_id AND pa.type = 'cours'
           LEFT JOIN ent_annee_scolaire y ON y.id = x.annee_id AND y.etablissement_id = x.etablissement_id
          WHERE x.etablissement_id = p_etab AND x.id = p_espace AND x.etat <> 'efface'
     ),
@@ -81,14 +83,14 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, public, pg_temp AS $$
            AND i.du <= e.jour_calcul AND (i.au IS NULL OR i.au >= e.jour_calcul)
           JOIN ent_agent ag ON ag.etablissement_id = p_etab AND ag.id = i.agent_id
           JOIN ent_personne pe ON pe.etablissement_id = p_etab AND pe.id = ag.personne_id AND pe.fusionnee_dans IS NULL
-         WHERE e.type = 'cours'
+         WHERE e.type IN ('cours', 'groupe')
         UNION ALL
         -- Repli (comme `ent_prof_sur_cours`) : un service sans aucune intervention garde son titulaire de compte.
         SELECT pe.id, 'animateur'
           FROM e
           JOIN ent_service_enseignement s ON s.etablissement_id = p_etab AND s.cours_id = e.cours_id AND s.etat IN ('ouvert', 'clos')
           JOIN ent_personne pe ON pe.etablissement_id = p_etab AND pe.user_id = s.prof_user_id AND pe.fusionnee_dans IS NULL
-         WHERE e.type = 'cours'
+         WHERE e.type IN ('cours', 'groupe')
            AND NOT EXISTS (SELECT 1 FROM ent_service_intervenant z WHERE z.etablissement_id = p_etab AND z.service_id = s.id)
     ),
     eleves AS (
