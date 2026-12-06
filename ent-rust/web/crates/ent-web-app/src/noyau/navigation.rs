@@ -13,6 +13,8 @@ pub const EMPLOI_DU_TEMPS: &str = "/web/emploi-du-temps";
 pub const EDT_SEMAINE: &str = "/web/edt/semaine";
 /// Absences de personnel et remplacements (`edt.gerer`) : S2-5.
 pub const REMPLACEMENTS: &str = "/web/edt/remplacements";
+/// Publication des versions d'emploi du temps (socle 10, T5) : réservée à `edt.publication_lire`.
+pub const PUBLICATION_EDT: &str = "/web/edt/publications";
 /// Changements d'emploi du temps vus par l'élève et sa famille : S2-5.
 pub const CHANGEMENTS_EDT: &str = "/web/changements-edt";
 /// Délégations de droits (« mes délégations » pour le personnel, gestion avec `delegations.gerer`).
@@ -378,6 +380,9 @@ pub fn entrees_avec_moteur(droits: Droits, moteur: &DroitsMoteur) -> Vec<EntreeN
     }
     if moteur.peut_gerer_edt() {
         v.push(entree("Remplacements", REMPLACEMENTS, NomIcone::Personne));
+    }
+    if droits.personnel && moteur.peut_lire_publications_edt() {
+        v.push(entree("Publication EDT", PUBLICATION_EDT, NomIcone::Agenda));
     }
     if droits.personnel {
         v.push(entree("Délégations", DELEGATIONS, NomIcone::Passkey));
@@ -804,6 +809,26 @@ mod tests {
         }
         // Chemins disjoints : « Délégations » ne s'allume pas sur la revue.
         assert!(!ent_web_ui::lien_actif(DELEGATIONS, REVUE_ACCES_PERSONNEL));
+    }
+
+    #[test]
+    fn la_publication_de_l_edt_suit_le_droit_du_moteur() {
+        let publication = DroitsMoteur::new(vec![droit("edt.publication_lire", "etablissement")]);
+        for role in ["admin", "direction", "administratif"] {
+            let v = adresses(droits_du_role(role), &publication);
+            assert!(v.contains(&PUBLICATION_EDT.to_string()), "{role}");
+        }
+        // Sans le droit, ou sans réponse du moteur : aucune entrée ; famille et élève : jamais.
+        let sans = adresses(droits_du_role("admin"), &DroitsMoteur::default());
+        assert!(!sans.contains(&PUBLICATION_EDT.to_string()));
+        for role in ["parent", "eleve"] {
+            let v = adresses(droits_du_role(role), &publication);
+            assert!(!v.contains(&PUBLICATION_EDT.to_string()), "{role}");
+        }
+        // Chemins disjoints : ni la semaine ni les remplacements ne s'allument sur la publication.
+        assert!(!ent_web_ui::lien_actif(EDT_SEMAINE, PUBLICATION_EDT));
+        assert!(!ent_web_ui::lien_actif(REMPLACEMENTS, PUBLICATION_EDT));
+        assert!(!ent_web_ui::lien_actif(PUBLICATION_EDT, REMPLACEMENTS));
     }
 
     #[test]
