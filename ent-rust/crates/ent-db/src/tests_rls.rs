@@ -447,7 +447,20 @@ async fn rls_politiques_presentes_et_forcees() {
     // + 1 du socle 35, lot IN8b suite (migration 6434 : modèles de documents traduits).
     // + 1 du socle 42, lot V7a (migration 730 : répercussions du cœur sur les séjours).
     // + 1 du socle 22, lot C0 (migration 2440 : journal des positionnements remplacés).
+    // + 4 du socle 38, lot EX1 (migration 2760 : mesures, calendrier, règles, certifications).
+    // + 4 du socle 38, lot EX2 (migration 2761 : sessions, épreuves, publics, candidats).
+    // + 3 du socle 38, lot EX3 (migration 2762 : salles d'épreuve, places, voisins séparés).
+    // + 6 du socle 37, lot OR1 (migration 2740 : paramètres, calendrier, types, formations, fiche Avenir, avis du chef).
+    // + 2 du socle 38, lot EX4 (migration 2763 : surveillances, indisponibilités).
+    // + 3 du socle 38, lot EX5 (migration 2764 : décisions d'aménagement, mesures, mesures appliquées).
+    // + 2 du socle 38, lot EX6 (migration 2765 : émargement, incidents).
+    // + 4 du socle 38, lot EX7 (migration 2766 : sujets, auteurs, journal d'accès, impressions).
     // + 1 du socle 40, lot R0 (migration 2802 : journal des lectures de consignes alimentaires).
+    // + 5 du socle 37, lot OR2 (migration 2742 : plan par niveau, activités, publics, encadrants, participations).
+    // + 3 du socle 37, lot OR3 (migration 2744 : entretiens, campagnes de rencontres, rencontres).
+    // + 2 du socle 37, lot OR4 (migration 2745 : entrées du carnet de parcours, commentaires).
+    // + 5 du socle 37, lot OR5 (migration 2746 : campagne, vœux, suivi de saisie, trace, résultats d'affectation).
+    // + 4 du socle 37, lot OR7 (migration 2748 : vœux Parcoursup déclarés, fiches Avenir et leurs valeurs, avis du chef).
     // + 7 du socle 22, lot C1 (migrations 2442 et 2443 : paramètres de l'année et leur journal ; référentiels, versions, éléments,
     // niveaux concernés, journal des gestes).
     // + 2 du socle 22, lot C2a (migration 2444 : positionnements, historique des valeurs remplacées).
@@ -456,7 +469,7 @@ async fn rls_politiques_presentes_et_forcees() {
     // + 3 du socle 40, lot R5 (migration 2808 : plats, déclarations d'allergènes, labels).
     // + 3 du socle 40, lot R1 (migrations 2803 et 2804 : points de service, formules, non-repas).
     // + 2 du socle 14, lot AC0 (migration 2280 : visites, journal des lectures).
-    assert_eq!(n, 22 + 17 + 6 + 2 + 15 + 2 + 5 + 6 + 9 + 7 + 11 + 5 + 5 + 2 + 2 + 18 + 17 + 1 + 1 + 4 + 4 + 150 + 2 + 9 + 5 + 10 + 11 + 4 + 1 + 9 + 9 + 6 + 10 + 9 + 3 + 13 + 41 + 7 + 4 + 2 + 5 + 1 + 4 + 4 + 9 + 4 + 2 + 7 + 5 + 8 + 8 + 6 + 1 + 6 + 3 + 1 + 14 + 3 + 8 + 4 + 1 + 1 + 2 + 7 + 3 + 2 + 14 + 3 + 2 + 2 + 2 + 1 + 7 + 15 + 6 + 4 + 3 + 4 + 2 + 5 + 6 + 9 + 5 + 16 + 18 + 5 + 1 + 1 + 7 + 14 + 3 + 31 + 13 + 5 + 2 + 2 + 4 + 8 + 1 + 6 + 8 + 6 + 10 + 5 + 3 + 1 + 1 + 2 + 5 + 1 + 6 + 3 + 3 + 1 + 2 + 5 + 2 + 2 + 6 + 7 + 11 + 5 + 1 + 9 + 6 + 1 + 8 + 3 + 1 + 9 + 2 + 12 + 8 + 13 + 10 + 5 + 7 + 9 + 9 + 5 + 1 - 14 + 6 + 4 + 3 + 8 + 6 + 2 + 1 + 3 + 5 + 4 + 3 + 3 + 3 + 4 + 2 + 1 + 2 + 5 + 1 + 3 + 3 + 3 + 1 + 1 + 1 + 1 + 1 + 7 + 2 + 2 + 3 + 2 + 3 + 4, "tables avec RLS activée et forcée");
+    assert_eq!(n, 22 + 17 + 6 + 2 + 15 + 2 + 5 + 6 + 9 + 7 + 11 + 5 + 5 + 2 + 2 + 18 + 17 + 1 + 1 + 4 + 4 + 150 + 2 + 9 + 5 + 10 + 11 + 4 + 1 + 9 + 9 + 6 + 10 + 9 + 3 + 13 + 41 + 7 + 4 + 2 + 5 + 1 + 4 + 4 + 9 + 4 + 2 + 7 + 5 + 8 + 8 + 6 + 1 + 6 + 3 + 1 + 14 + 3 + 8 + 4 + 1 + 1 + 2 + 7 + 3 + 2 + 14 + 3 + 2 + 2 + 2 + 1 + 7 + 15 + 6 + 4 + 3 + 4 + 2 + 5 + 6 + 9 + 5 + 16 + 18 + 5 + 1 + 1 + 7 + 14 + 3 + 31 + 13 + 5 + 2 + 2 + 4 + 8 + 1 + 6 + 8 + 6 + 10 + 5 + 3 + 1 + 1 + 2 + 5 + 1 + 6 + 3 + 3 + 1 + 2 + 5 + 2 + 2 + 6 + 7 + 11 + 5 + 1 + 9 + 6 + 1 + 8 + 3 + 1 + 9 + 2 + 12 + 8 + 13 + 10 + 5 + 7 + 9 + 9 + 5 + 1 - 14 + 6 + 4 + 3 + 8 + 6 + 2 + 1 + 3 + 5 + 4 + 3 + 3 + 3 + 4 + 2 + 1 + 2 + 5 + 1 + 3 + 3 + 3 + 1 + 1 + 1 + 1 + 1 + 7 + 4 + 4 + 3 + 3 + 2 + 6 + 5 + 3 + 2 + 5 + 4 + 4 + 2 + 2 + 4 + 2 + 2 + 3 + 2 + 3 + 4, "tables avec RLS activée et forcée");
     // Le rôle de test n'est ni propriétaire ni contournement.
     let (bypass, sup): (bool, bool) = sqlx::query_as("SELECT rolbypassrls, rolsuper FROM pg_roles WHERE rolname = $1")
         .bind(ROLE).fetch_one(&e.admin).await.unwrap();
