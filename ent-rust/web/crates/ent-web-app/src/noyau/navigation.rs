@@ -47,6 +47,10 @@ pub const MES_PUNITIONS: &str = "/web/discipline/punitions";
 pub const PUNITIONS_A_SUIVRE: &str = "/web/discipline/punitions/a-suivre";
 pub const PLANNING_RETENUES: &str = "/web/discipline/retenues";
 /// Discipline (D3) : procédures.
+/// Discipline (D10) : vigilance (tableau de bord, alertes, élèves suivis, règles).
+pub const VIGILANCE_DISCIPLINE: &str = "/web/discipline/vigilance";
+/// Discipline (D10) : pilotage sans nom (`discipline.pilotage.lire`).
+pub const PILOTAGE_DISCIPLINE: &str = "/web/discipline/pilotage";
 pub const PROCEDURES_DISCIPLINE: &str = "/web/discipline/procedures";
 pub const REMISES_DISCIPLINE: &str = "/web/discipline/remises";
 pub const PROCEDURE_FAMILLE: &str = "/web/discipline/famille";
@@ -318,6 +322,21 @@ pub fn entrees_avec_moteur(droits: Droits, moteur: &DroitsMoteur) -> Vec<EntreeN
             "Punitions à suivre",
             PUNITIONS_A_SUIVRE,
             NomIcone::Personne,
+        ));
+    }
+    if droits.personnel
+        && (moteur.a("discipline.alertes.lire")
+            || moteur.a("discipline.incidents.traiter")
+            || moteur.a("discipline.observer")
+            || moteur.a("discipline.parametrer"))
+    {
+        v.push(entree("Vigilance", VIGILANCE_DISCIPLINE, NomIcone::Annonce));
+    }
+    if droits.personnel && moteur.a("discipline.pilotage.lire") {
+        v.push(entree(
+            "Pilotage discipline",
+            PILOTAGE_DISCIPLINE,
+            NomIcone::Ecole,
         ));
     }
     if droits.personnel
