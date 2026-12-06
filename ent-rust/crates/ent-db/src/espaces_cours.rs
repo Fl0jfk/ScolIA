@@ -84,9 +84,10 @@ struct CoursEspace {
 
 async fn annee_de(conn: &mut sqlx::PgConnection, etab: Uuid, espace: Uuid) -> Result<CoursEspace, EntDbError> {
     let r = sqlx::query(
-        "SELECT y.date_debut, y.date_fin FROM ent_espace e
-           JOIN ent_annee_scolaire y ON y.id = e.annee_id AND y.etablissement_id = e.etablissement_id
-          WHERE e.etablissement_id = $1 AND e.id = $2 AND e.type IN ('cours', 'groupe')",
+        "SELECT COALESCE(y.date_debut, DATE '0001-01-01'), COALESCE(y.date_fin, DATE '9999-12-31') FROM ent_espace e
+           LEFT JOIN ent_annee_scolaire y ON y.id = e.annee_id AND y.etablissement_id = e.etablissement_id
+          WHERE e.etablissement_id = $1 AND e.id = $2 AND e.type IN ('cours', 'groupe', 'classe', 'equipe', 'projet')
+            AND (e.annee_id IS NULL) = (y.id IS NULL)",
     )
     .bind(etab)
     .bind(espace)
@@ -379,6 +380,9 @@ impl PgEnt {
         .flatten();
         match eleve {
             Some(eleve_id) => {
+                if e.type_espace == "equipe" {
+                    return Err(invalide("Un espace d'équipe n'accueille pas d'élève."));
+                }
                 if m.role == RoleEspace::Animateur {
                     return Err(invalide("Un élève n'est jamais animateur d'un espace."));
                 }
@@ -952,5 +956,222 @@ impl PgEnt {
         toucher_activite(&mut tx, etab, parent, maintenant).await?;
         tx.commit().await.map_err(db)?;
         Ok(ids)
+    }
+}
+
+/// Ce qu'on ancre à un espace (lot ET3b). Les autres ancrages (service, instance, délégués) viendront avec leurs tables.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CibleAncree {
+    Classe(Uuid),
+    Equipe(Uuid),
+}
+
+impl PgEnt {
+    /// ETR-104 : crée l'espace d'une **classe** (professeur principal animateur, professeurs de la classe contributeurs, élèves
+    /// lecteurs) ou d'une **équipe** (coordinateurs animateurs, membres contributeurs, jamais d'élève ni d'invité). Les membres
+    /// sont calculés (jamais recopiés). Réservé à un animateur calculé ou à la direction ; l'espace n'est jamais créé sans
+    /// animateur adulte (R-ET16). Une équipe confidentielle ou autour d'un élève n'a pas d'espace partagé. Un seul espace par
+    /// classe ou par équipe.
+    pub async fn espaces_ancre_creer(
+        &self,
+        etab: Uuid,
+        user: Uuid,
+        role: &str,
+        cible: CibleAncree,
+        libelle: Option<String>,
+        maintenant: DateTime<Utc>,
+    ) -> Result<Uuid, EntDbError> {
+        let (mut tx, moi) = self.espaces_debut(etab, user, role).await?;
+        let jour = jour_a(&mut tx, etab, maintenant).await?;
+        let (type_code, annee, libelle_ref, couleur, icone): (&str, Option<Uuid>, String, &str, &str) = match cible {
+            CibleAncree::Classe(id) => {
+                let r = sqlx::query(
+                    "SELECT c.annee_id, c.libelle, y.date_fin FROM ent_classe c
+                       JOIN ent_annee_scolaire y ON y.id = c.annee_id AND y.etablissement_id = c.etablissement_id
+                      WHERE c.etablissement_id = $1 AND c.id = $2",
+                )
+                .bind(etab)
+                .bind(id)
+                .fetch_optional(&mut *tx)
+                .await
+                .map_err(db)?
+                .ok_or_else(introuvable)?;
+                let fin: NaiveDate = r.get(2);
+                if fin < jour {
+                    return Err(conflit("L'année de cette classe est terminée."));
+                }
+                ("classe", Some(r.get(0)), r.get(1), "vert", "etoile")
+            }
+            CibleAncree::Equipe(id) => {
+                let r = sqlx::query(
+                    "SELECT annee_id, libelle, objet_eleve_id IS NOT NULL OR confidentielle, au
+                       FROM ent_equipe WHERE etablissement_id = $1 AND id = $2",
+                )
+                .bind(etab)
+                .bind(id)
+                .fetch_optional(&mut *tx)
+                .await
+                .map_err(db)?
+                .ok_or_else(introuvable)?;
+                let confidentielle: bool = r.get(2);
+                let au: Option<NaiveDate> = r.get(3);
+                if confidentielle {
+                    return Err(conflit("Une équipe confidentielle ou autour d'un élève n'a pas d'espace partagé."));
+                }
+                if au.is_some_and(|d| d < jour) {
+                    return Err(conflit("Cette équipe est terminée."));
+                }
+                ("equipe", r.get(0), r.get(1), "orange", "equipe")
+            }
+        };
+        let existe: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM ent_espace_ancrage
+              WHERE etablissement_id = $1 AND type = $2 AND COALESCE(classe_id, equipe_id) = $3)",
+        )
+        .bind(etab)
+        .bind(type_code)
+        .bind(match cible {
+            CibleAncree::Classe(i) | CibleAncree::Equipe(i) => i,
+        })
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(db)?;
+        if existe {
+            return Err(conflit("Cet élément a déjà son espace."));
+        }
+        let nom = match libelle {
+            Some(l) => nom_propre(&l, NOM_MAX).map_err(invalide)?,
+            None => nom_propre(&libelle_ref, NOM_MAX).unwrap_or_else(|_| "Espace".to_string()),
+        };
+        let quota = quota_du_profil(&mut tx, etab, if type_code == "equipe" { "equipe" } else { "classe" }).await?;
+        let id = Uuid::new_v4();
+        let ouvert_le = if type_code == "classe" { Some(jour) } else { None };
+        sqlx::query(
+            "INSERT INTO ent_espace
+                (id, etablissement_id, type, annee_id, libelle, couleur_code, icone_code, etat, quota_octets,
+                 cree_par_personne_id, ouvert_eleves_le, contributions_eleves_ouvertes, derniere_activite_le, cree_le, modifie_le)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, 'ouvert', $8, $9, $10, false, $11, $11, $11)",
+        )
+        .bind(id)
+        .bind(etab)
+        .bind(type_code)
+        .bind(annee)
+        .bind(&nom)
+        .bind(couleur)
+        .bind(icone)
+        .bind(quota)
+        .bind(moi.personne)
+        .bind(ouvert_le)
+        .bind(maintenant)
+        .execute(&mut *tx)
+        .await
+        .map_err(db)?;
+        match cible {
+            CibleAncree::Classe(c) => {
+                sqlx::query("INSERT INTO ent_espace_ancrage (espace_id, etablissement_id, type, classe_id, cree_le) VALUES ($1, $2, 'classe', $3, $4)")
+                    .bind(id)
+                    .bind(etab)
+                    .bind(c)
+                    .bind(maintenant)
+                    .execute(&mut *tx)
+                    .await
+                    .map_err(db)?;
+            }
+            CibleAncree::Equipe(q) => {
+                sqlx::query("INSERT INTO ent_espace_ancrage (espace_id, etablissement_id, type, equipe_id, cree_le) VALUES ($1, $2, 'equipe', $3, $4)")
+                    .bind(id)
+                    .bind(etab)
+                    .bind(q)
+                    .bind(maintenant)
+                    .execute(&mut *tx)
+                    .await
+                    .map_err(db)?;
+            }
+        }
+        let animateurs: Vec<Uuid> = sqlx::query_scalar("SELECT personne_id FROM ent_espace_membres_a($1, $2, $3) WHERE role = 'animateur'")
+            .bind(etab)
+            .bind(id)
+            .bind(jour)
+            .fetch_all(&mut *tx)
+            .await
+            .map_err(db)?;
+        if animateurs.is_empty() {
+            return Err(conflit("Cet espace n'aurait aucun animateur : désignez d'abord un professeur principal ou un coordinateur."));
+        }
+        if !animateurs.contains(&moi.personne) && !est_direction(role) {
+            // Même réponse qu'un élément hors de portée : on ne révèle pas la composition d'une classe ou d'une équipe.
+            return Err(introuvable());
+        }
+        occupation_assurer(&mut tx, etab, id).await?;
+        journaliser(&mut tx, etab, Some(id), None, Some(moi.personne), "espace.cree", Some(type_code), maintenant).await?;
+        let evt = publier_evenement(&mut tx, etab, "espaces.cree", id, Some(user), json!({ "espace_id": id, "type": type_code })).await?;
+        for a in animateurs.iter().filter(|a| **a != moi.personne) {
+            avertir(
+                &mut tx,
+                etab,
+                *a,
+                "espaces.cree",
+                "Un espace partagé a été créé pour vous",
+                "Ouvrez « Mes espaces » dans l'ENT : vous en êtes animateur.",
+                id,
+                evt,
+                maintenant,
+            )
+            .await?;
+        }
+        tx.commit().await.map_err(db)?;
+        Ok(id)
+    }
+
+    /// ETR-105 : crée un espace de **projet** (membres ajoutés nominativement, personnel uniquement ; le créateur en est
+    /// l'animateur). Les élèves s'y ajoutent ensuite sous la règle R-ET12.
+    pub async fn espaces_projet_creer(
+        &self,
+        etab: Uuid,
+        user: Uuid,
+        role: &str,
+        libelle: &str,
+        maintenant: DateTime<Utc>,
+    ) -> Result<Uuid, EntDbError> {
+        let (mut tx, moi) = self.espaces_debut(etab, user, role).await?;
+        exiger_personnel(role)?;
+        let jour = jour_a(&mut tx, etab, maintenant).await?;
+        let nom = nom_propre(libelle, NOM_MAX).map_err(invalide)?;
+        let quota = quota_du_profil(&mut tx, etab, "projet").await?;
+        let id = Uuid::new_v4();
+        sqlx::query(
+            "INSERT INTO ent_espace
+                (id, etablissement_id, type, libelle, couleur_code, icone_code, etat, quota_octets,
+                 cree_par_personne_id, derniere_activite_le, cree_le, modifie_le)
+             VALUES ($1, $2, 'projet', $3, 'turquoise', 'projet', 'ouvert', $4, $5, $6, $6, $6)",
+        )
+        .bind(id)
+        .bind(etab)
+        .bind(&nom)
+        .bind(quota)
+        .bind(moi.personne)
+        .bind(maintenant)
+        .execute(&mut *tx)
+        .await
+        .map_err(db)?;
+        sqlx::query(
+            "INSERT INTO ent_espace_membre_ajoute
+                (id, etablissement_id, espace_id, personne_id, role, debut, motif_code, ajoute_par_personne_id, vu_le, cree_le)
+             VALUES ($1, $2, $3, $4, 'animateur', $5, 'createur', $4, $6, $6)",
+        )
+        .bind(Uuid::new_v4())
+        .bind(etab)
+        .bind(id)
+        .bind(moi.personne)
+        .bind(jour)
+        .bind(maintenant)
+        .execute(&mut *tx)
+        .await
+        .map_err(db)?;
+        occupation_assurer(&mut tx, etab, id).await?;
+        journaliser(&mut tx, etab, Some(id), None, Some(moi.personne), "espace.cree", Some("projet"), maintenant).await?;
+        publier_evenement(&mut tx, etab, "espaces.cree", id, Some(user), json!({ "espace_id": id, "type": "projet" })).await?;
+        tx.commit().await.map_err(db)?;
+        Ok(id)
     }
 }

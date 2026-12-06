@@ -5,7 +5,7 @@
 
 use super::*;
 use crate::espaces::*;
-use crate::espaces_cours::{repartir, ModeRepartition, NouveauGroupe, VisibiliteArrivant};
+use crate::espaces_cours::{repartir, CibleAncree, ModeRepartition, NouveauGroupe, VisibiliteArrivant};
 use crate::referentiel_repo::CreerService;
 use crate::tests_espaces_et0::*;
 use crate::tests_formulaires_fo0::classe_4b;
@@ -644,4 +644,120 @@ fn et3_repartition_equilibree_complete_et_reproductible() {
     assert_ne!(a, repartir(eleves.clone(), 4, ModeRepartition::Aleatoire { graine: 8 }));
     assert_ne!(a, repartir(eleves.clone(), 4, ModeRepartition::Alphabetique));
     assert_eq!(repartir(vec![], 3, ModeRepartition::Alphabetique), vec![Vec::<Uuid>::new()]);
+}
+
+/// Lot ET3b : l'espace d'une classe (PP animateur, professeurs contributeurs, élèves lecteurs) ; un seul par classe.
+#[tokio::test]
+async fn et3b_espace_de_classe_membres_calcules_et_un_seul_par_classe() {
+    let Some(m) = monde().await else { return };
+    let eleves = fiches_eleves(&m).await;
+    cours_de(&m, m.prof.user_id).await;
+    cours_de(&m, m.autre.user_id).await;
+    // `prof` devient professeur principal de la 4B (un seul par classe).
+    sqlx::query("UPDATE ent_service_enseignement SET professeur_principal = false WHERE etablissement_id = $1 AND classe_id = $2 AND professeur_principal")
+        .bind(m.etab)
+        .bind(m.classe)
+        .execute(m.ent.pool_verif())
+        .await
+        .unwrap();
+    sqlx::query(
+        "UPDATE ent_service_enseignement SET professeur_principal = true
+          WHERE id = (SELECT id FROM ent_service_enseignement WHERE etablissement_id = $1 AND classe_id = $2 AND prof_user_id = $3 ORDER BY id LIMIT 1)",
+    )
+    .bind(m.etab)
+    .bind(m.classe)
+    .bind(m.prof.user_id)
+    .execute(m.ent.pool_verif())
+    .await
+    .unwrap();
+    // Un professeur de la classe qui n'en est pas animateur ne crée pas l'espace (et n'apprend rien sur la classe).
+    assert!(introuvable(m.ent.espaces_ancre_creer(m.etab, m.autre.user_id, m.autre.role.as_str(), CibleAncree::Classe(m.classe), None, m.maintenant).await));
+    let espace = m.ent.espaces_ancre_creer(m.etab, m.prof.user_id, m.prof.role.as_str(), CibleAncree::Classe(m.classe), None, m.maintenant).await.unwrap();
+    assert!(conflit(m.ent.espaces_ancre_creer(m.etab, m.direction.user_id, m.direction.role.as_str(), CibleAncree::Classe(m.classe), None, m.maintenant).await));
+    let membres = m.ent.espaces_cours_membres(m.etab, m.prof.user_id, m.prof.role.as_str(), espace, m.maintenant).await.unwrap();
+    let role_de = |p: Uuid| membres.iter().find(|x| x.personne_id == p).map(|x| x.role);
+    assert_eq!(role_de(m.p_prof), Some(RoleEspace::Animateur));
+    assert_eq!(role_de(m.p_autre), Some(RoleEspace::Contributeur));
+    for (_, p) in &eleves {
+        assert_eq!(role_de(*p), Some(RoleEspace::Lecteur), "les élèves de la classe sont lecteurs");
+    }
+    // Un élève qui quitte la classe sort de l'espace (membre calculé, jamais recopié).
+    let (eleve, fiche) = eleves[0];
+    sqlx::query("UPDATE ent_affectation SET date_fin = $3 WHERE etablissement_id = $1 AND eleve_id = $2 AND date_fin IS NULL")
+        .bind(m.etab)
+        .bind(eleve)
+        .bind(m.maintenant.date_naive() - Duration::days(1))
+        .execute(m.ent.pool_verif())
+        .await
+        .unwrap();
+    let apres = m.ent.espaces_cours_membres(m.etab, m.prof.user_id, m.prof.role.as_str(), espace, m.maintenant).await.unwrap();
+    assert!(!apres.iter().any(|x| x.personne_id == fiche));
+}
+
+/// Lot ET3b : l'espace d'une équipe (coordinateur animateur, membres contributeurs) ; jamais d'élève ; pas d'espace pour une
+/// équipe confidentielle ; un espace de projet appartient à son créateur, personnels seulement.
+#[tokio::test]
+async fn et3b_espace_d_equipe_et_de_projet() {
+    let Some(m) = monde().await else { return };
+    let eleves = fiches_eleves(&m).await;
+    let type_id: Uuid = sqlx::query_scalar("SELECT id FROM ent_equipe_type WHERE code = 'equipe_projet' AND etablissement_id IS NULL")
+        .fetch_one(m.ent.pool_verif())
+        .await
+        .unwrap();
+    let equipe = Uuid::new_v4();
+    sqlx::query("INSERT INTO ent_equipe (id, etablissement_id, type_id, libelle, annee_id, du) VALUES ($1, $2, $3, 'Équipe projet test', $4, DATE '2020-01-01')")
+        .bind(equipe)
+        .bind(m.etab)
+        .bind(type_id)
+        .bind(m.annee)
+        .execute(m.ent.pool_verif())
+        .await
+        .unwrap();
+    for (p, role) in [(m.p_prof, "coordinateur"), (m.p_autre, "membre")] {
+        sqlx::query(
+            "INSERT INTO ent_equipe_membre (id, etablissement_id, equipe_id, agent_id, role_dans_equipe, du)
+             SELECT $1, $2, $3, ag.id, $5, DATE '2020-01-01' FROM ent_agent ag WHERE ag.etablissement_id = $2 AND ag.personne_id = $4",
+        )
+        .bind(Uuid::new_v4())
+        .bind(m.etab)
+        .bind(equipe)
+        .bind(p)
+        .bind(role)
+        .execute(m.ent.pool_verif())
+        .await
+        .unwrap();
+    }
+    assert!(introuvable(m.ent.espaces_ancre_creer(m.etab, m.autre.user_id, m.autre.role.as_str(), CibleAncree::Equipe(equipe), None, m.maintenant).await));
+    let espace = m
+        .ent
+        .espaces_ancre_creer(m.etab, m.prof.user_id, m.prof.role.as_str(), CibleAncree::Equipe(equipe), Some("Pilotage".to_string()), m.maintenant)
+        .await
+        .unwrap();
+    let membres = m.ent.espaces_cours_membres(m.etab, m.autre.user_id, m.autre.role.as_str(), espace, m.maintenant).await.unwrap();
+    assert_eq!(membres.iter().find(|x| x.personne_id == m.p_prof).map(|x| x.role), Some(RoleEspace::Animateur));
+    assert_eq!(membres.iter().find(|x| x.personne_id == m.p_autre).map(|x| x.role), Some(RoleEspace::Contributeur));
+    // Jamais d'élève dans un espace d'équipe.
+    let (_, fiche) = eleves[0];
+    let e = m.ent.espaces_cours_membre_ajouter(m.etab, m.prof.user_id, m.prof.role.as_str(), espace, NouveauMembre { personne_id: fiche, role: RoleEspace::Lecteur }, m.maintenant).await;
+    assert!(invalide(e));
+    // Équipe confidentielle : pas d'espace partagé.
+    let conf = Uuid::new_v4();
+    sqlx::query("INSERT INTO ent_equipe (id, etablissement_id, type_id, libelle, annee_id, du, confidentielle) VALUES ($1, $2, $3, 'Confidentielle', $4, DATE '2020-01-01', true)")
+        .bind(conf)
+        .bind(m.etab)
+        .bind(type_id)
+        .bind(m.annee)
+        .execute(m.ent.pool_verif())
+        .await
+        .unwrap();
+    assert!(conflit(m.ent.espaces_ancre_creer(m.etab, m.direction.user_id, m.direction.role.as_str(), CibleAncree::Equipe(conf), None, m.maintenant).await));
+    // Projet : créateur animateur, un collègue ajouté, un élève refusé s'il n'est pas à l'animateur.
+    let projet = m.ent.espaces_projet_creer(m.etab, m.prof.user_id, m.prof.role.as_str(), "Voyage à Rome", m.maintenant).await.unwrap();
+    m.ent.espaces_cours_membre_ajouter(m.etab, m.prof.user_id, m.prof.role.as_str(), projet, NouveauMembre { personne_id: m.p_cpe, role: RoleEspace::Contributeur }, m.maintenant).await.unwrap();
+    let membres = m.ent.espaces_cours_membres(m.etab, m.prof.user_id, m.prof.role.as_str(), projet, m.maintenant).await.unwrap();
+    assert_eq!(membres.len(), 2);
+    assert!(introuvable(m.ent.espaces_cours_membres(m.etab, m.autre.user_id, m.autre.role.as_str(), projet, m.maintenant).await));
+    // Un élève ne crée pas de projet.
+    let el = eleve_compte(&m.eleves);
+    assert!(m.ent.espaces_projet_creer(m.etab, el.user_id, el.role.as_str(), "Mon projet", m.maintenant).await.is_err());
 }

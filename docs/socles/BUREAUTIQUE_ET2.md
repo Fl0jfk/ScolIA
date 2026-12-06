@@ -57,8 +57,17 @@ Cas limites couverts par test : CET-01 (élève qui quitte la classe), CET-02 (u
 
 - **Règles de dossier** (`aucune`, `lecture_seule_eleves`, `depot_sans_lecture`, `animateurs_seuls`) : jusque-là la colonne existait mais **n'était appliquée nulle part**. Elles sont posées par un animateur (`espaces_dossier_regle`, route `POST /espaces/dossiers/{id}/regle`), la plus restrictive de la chaîne d'ancêtres s'applique (R-ET5 : restreint, n'élargit jamais), à l'accès aux éléments et dossiers, au parcours (sous-dossiers masqués, dépôts des autres masqués) et aux dépôts. Un animateur n'est jamais restreint ; un partage nominatif reste possible.
 - **Groupes d'élèves** (ETR-103, ETR-104) : aperçu de répartition (alphabétique ou aléatoire à graine donnée, effectifs équilibrés, reproductible), création de groupes dans un espace de cours (élèves choisis parmi ceux du parent, un groupe par élève, animateurs = ceux du cours, calculés), archivage et réouverture qui suivent le parent. Routes `POST /espaces/{id}/groupes/apercu` et `POST /espaces/{id}/groupes`.
-- **Pas fait (ET3b)** : espaces `classe`, `equipe`, `service`, `instance`, `delegues`, `projet` (ancrages vers le socle 6 et 46), alerte à la création d'un groupe quand deux élèves sont sous interdiction de contact (CET-11, dépend des socles 4 et 13), co-animateurs ajoutés du parent dans les groupes.
+- **Pas fait** : espaces `service`, `instance`, `delegues` (leurs tables n'existent pas encore ; voir ET3b ci-dessous), alerte à la création d'un groupe quand deux élèves sont sous interdiction de contact (CET-11, dépend des socles 4 et 13), co-animateurs ajoutés du parent dans les groupes.
 - Note : la migration 2644 a été complétée (groupe : professeurs du cours du parent) tant qu'elle n'est pas versée dans ENT.
+
+## 6 bis. Lot ET3b : espaces de classe, d'équipe et de projet
+
+- **Classe** (`POST /espaces/ancres` `{type:"classe", id}`) : professeur principal animateur, autres professeurs de la classe contributeurs (services ou interventions à la date), élèves de la classe lecteurs (affectations à la date, calculés, jamais recopiés). Créé par un animateur calculé ou la direction ; refusé s'il n'aurait aucun animateur (R-ET16) ; un seul espace par classe (index unique).
+- **Équipe** (`{type:"equipe", id}`) : coordinateurs animateurs, membres contributeurs ; jamais d'élève ni d'invité ; refusée pour une équipe confidentielle ou autour d'un élève (aucun espace partagé) ou terminée.
+- **Projet** (`POST /espaces/projets` `{libelle}`) : réservé aux personnels ; le créateur en est l'animateur, les autres membres sont ajoutés nominativement (élèves sous R-ET12).
+- Un non-animateur reçoit « introuvable » : on ne révèle pas la composition d'une classe ou d'une équipe.
+- Migration 2644 complétée (index uniques classe/équipe, clés étrangères, fonction `ent_espace_membres_a` étendue, rôle le plus fort par personne). Les commandes de membres (ajouter, retirer, rôle, transfert) fonctionnent sur ces espaces.
+- Pas fait : espaces `service`, `instance`, `delegues` ; ouverture aux élèves d'une classe à une date différée ; délégation d'animation.
 
 ## 7. Vérifications
 

@@ -19,7 +19,7 @@ use ent_db::espaces::{
     InvitationsNonVues, LienTelechargement, LigneCorbeille, LigneJournal, ModifEspace, NouveauMembre, NouvelEspace, PartageRecu,
     PartageVue, QuotaEspace, ReponseDepot, ResultatDepot, VersionVue, DossierVue,
 };
-use ent_db::espaces_cours::{ModeRepartition, NouveauGroupe, LigneHistoriqueMembre, MembreEffectifVue, VisibiliteArrivant};
+use ent_db::espaces_cours::{CibleAncree, ModeRepartition, NouveauGroupe, LigneHistoriqueMembre, MembreEffectifVue, VisibiliteArrivant};
 use serde::Deserialize;
 use uuid::Uuid;
 
@@ -89,6 +89,8 @@ pub fn routes() -> Router<AppState> {
         // Groupes d'élèves dans un espace de cours (lot ET3 : ETR-103, ETR-104).
         .route("/espaces/{espace_id}/groupes/apercu", post(groupes_apercu))
         .route("/espaces/{espace_id}/groupes", post(groupes_creer))
+        .route("/espaces/ancres", post(ancre_creer))
+        .route("/espaces/projets", post(projet_creer))
 }
 
 // ───────────────────────── Espaces de cours (ET2) ─────────────────────────
@@ -627,4 +629,35 @@ async fn groupes_apercu(State(s): State<AppState>, se: EntSession, Path(id): Pat
 
 async fn groupes_creer(State(s): State<AppState>, se: EntSession, Path(id): Path<Uuid>, Json(g): Json<Vec<NouveauGroupe>>) -> Res<(StatusCode, Json<Vec<Uuid>>)> {
     s.ent.espaces_groupes_creer(se.etablissement_id, se.user_id, &se.role, id, g, Utc::now()).await.map(|v| (StatusCode::CREATED, Json(v))).map_err(map_db)
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(tag = "type", content = "id", rename_all = "snake_case")]
+enum CibleAncreeCorps {
+    Classe(Uuid),
+    Equipe(Uuid),
+}
+
+#[derive(Debug, Deserialize)]
+struct AncreCorps {
+    #[serde(flatten)]
+    cible: CibleAncreeCorps,
+    libelle: Option<String>,
+}
+
+async fn ancre_creer(State(s): State<AppState>, se: EntSession, Json(b): Json<AncreCorps>) -> Res<(StatusCode, Json<Uuid>)> {
+    let cible = match b.cible {
+        CibleAncreeCorps::Classe(i) => CibleAncree::Classe(i),
+        CibleAncreeCorps::Equipe(i) => CibleAncree::Equipe(i),
+    };
+    s.ent.espaces_ancre_creer(se.etablissement_id, se.user_id, &se.role, cible, b.libelle, Utc::now()).await.map(|v| (StatusCode::CREATED, Json(v))).map_err(map_db)
+}
+
+#[derive(Debug, Deserialize)]
+struct ProjetCorps {
+    libelle: String,
+}
+
+async fn projet_creer(State(s): State<AppState>, se: EntSession, Json(b): Json<ProjetCorps>) -> Res<(StatusCode, Json<Uuid>)> {
+    s.ent.espaces_projet_creer(se.etablissement_id, se.user_id, &se.role, &b.libelle, Utc::now()).await.map(|v| (StatusCode::CREATED, Json(v))).map_err(map_db)
 }

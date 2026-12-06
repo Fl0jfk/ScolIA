@@ -57,6 +57,22 @@ END $$;
 CREATE UNIQUE INDEX IF NOT EXISTS ent_espace_ancrage_cours_uq
     ON ent_espace_ancrage (etablissement_id, cours_id) WHERE type = 'cours';
 
+-- Lot ET3b : une classe, un espace ; une équipe, un espace (ancrages classe et équipe branchés).
+CREATE UNIQUE INDEX IF NOT EXISTS ent_espace_ancrage_classe_uq
+    ON ent_espace_ancrage (etablissement_id, classe_id) WHERE type = 'classe';
+CREATE UNIQUE INDEX IF NOT EXISTS ent_espace_ancrage_equipe_uq
+    ON ent_espace_ancrage (etablissement_id, equipe_id) WHERE type = 'equipe';
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'ent_espace_ancrage_classe_fk') THEN
+        ALTER TABLE ent_espace_ancrage ADD CONSTRAINT ent_espace_ancrage_classe_fk
+            FOREIGN KEY (classe_id) REFERENCES ent_classe (id) ON DELETE RESTRICT;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'ent_espace_ancrage_equipe_fk') THEN
+        ALTER TABLE ent_espace_ancrage ADD CONSTRAINT ent_espace_ancrage_equipe_fk
+            FOREIGN KEY (etablissement_id, equipe_id) REFERENCES ent_equipe (etablissement_id, id) ON DELETE RESTRICT;
+    END IF;
+END $$;
+
 -- Membres effectifs d'un espace à une date (R-ET11). `security invoker` : la RLS d'établissement du compte s'applique.
 CREATE OR REPLACE FUNCTION ent_espace_membres_a(p_etab UUID, p_espace UUID, p_jour DATE)
 RETURNS TABLE (personne_id UUID, role TEXT, origine TEXT)
@@ -64,11 +80,12 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, public, pg_temp AS $$
     WITH e AS (
         SELECT x.id, x.type, x.etat, x.ouvert_eleves_le, x.contributions_eleves_ouvertes,
                -- Un espace de groupe (lot ET3) a pour animateurs les professeurs du cours de son espace parent.
-               COALESCE(a.cours_id, CASE WHEN x.type = 'groupe' THEN pa.cours_id END) AS cours_id, y.date_fin AS fin_annee,
+               COALESCE(a.cours_id, CASE WHEN x.type = 'groupe' THEN pa.cours_id END) AS cours_id,
+               a.classe_id, a.equipe_id, y.date_fin AS fin_annee,
                -- Un espace archivé garde les membres de l'année : le calcul ne dépasse jamais la fin de l'année.
                CASE WHEN y.date_fin IS NOT NULL AND p_jour > y.date_fin THEN y.date_fin ELSE p_jour END AS jour_calcul
           FROM ent_espace x
-          LEFT JOIN ent_espace_ancrage a ON a.etablissement_id = x.etablissement_id AND a.espace_id = x.id AND a.type = 'cours'
+          LEFT JOIN ent_espace_ancrage a ON a.etablissement_id = x.etablissement_id AND a.espace_id = x.id AND a.type IN ('cours', 'classe', 'equipe')
           LEFT JOIN ent_espace_ancrage pa ON pa.etablissement_id = x.etablissement_id AND pa.espace_id = x.parent_espace_id AND pa.type = 'cours'
           LEFT JOIN ent_annee_scolaire y ON y.id = x.annee_id AND y.etablissement_id = x.etablissement_id
          WHERE x.etablissement_id = p_etab AND x.id = p_espace AND x.etat <> 'efface'
@@ -93,6 +110,44 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, public, pg_temp AS $$
          WHERE e.type IN ('cours', 'groupe')
            AND NOT EXISTS (SELECT 1 FROM ent_service_intervenant z WHERE z.etablissement_id = p_etab AND z.service_id = s.id)
     ),
+    -- Lot ET3b : espace de classe = professeur principal animateur, autres professeurs de la classe contributeurs.
+    profs_classe AS (
+        SELECT pe.id AS personne_id, CASE WHEN s.professeur_principal THEN 'animateur' ELSE 'contributeur' END AS role
+          FROM e
+          JOIN ent_service_enseignement s ON s.etablissement_id = p_etab AND s.classe_id = e.classe_id AND s.etat IN ('ouvert', 'clos')
+          JOIN ent_personne pe ON pe.etablissement_id = p_etab AND pe.user_id = s.prof_user_id AND pe.fusionnee_dans IS NULL
+         WHERE e.type = 'classe'
+        UNION ALL
+        SELECT pe.id, CASE WHEN s.professeur_principal THEN 'animateur' ELSE 'contributeur' END
+          FROM e
+          JOIN ent_service_enseignement s ON s.etablissement_id = p_etab AND s.classe_id = e.classe_id AND s.etat IN ('ouvert', 'clos')
+          JOIN ent_service_intervenant i ON i.etablissement_id = p_etab AND i.service_id = s.id AND i.annule_le IS NULL
+           AND i.nature IN ('titulaire', 'co_enseignant', 'suppleant', 'intervenant')
+           AND i.du <= e.jour_calcul AND (i.au IS NULL OR i.au >= e.jour_calcul)
+          JOIN ent_agent ag ON ag.etablissement_id = p_etab AND ag.id = i.agent_id
+          JOIN ent_personne pe ON pe.etablissement_id = p_etab AND pe.id = ag.personne_id AND pe.fusionnee_dans IS NULL
+         WHERE e.type = 'classe'
+    ),
+    eleves_classe AS (
+        SELECT pe.id AS personne_id,
+               CASE WHEN e.contributions_eleves_ouvertes THEN 'contributeur' ELSE 'lecteur' END AS role
+          FROM e
+          JOIN ent_affectation af ON af.etablissement_id = p_etab AND af.classe_id = e.classe_id
+           AND af.date_debut <= e.jour_calcul AND (af.date_fin IS NULL OR af.date_fin >= e.jour_calcul)
+          JOIN ent_personne pe ON pe.etablissement_id = p_etab AND pe.eleve_id = af.eleve_id AND pe.fusionnee_dans IS NULL
+         WHERE e.type = 'classe' AND e.etat IN ('ouvert', 'archive')
+           AND e.ouvert_eleves_le IS NOT NULL AND e.ouvert_eleves_le <= p_jour
+    ),
+    -- Lot ET3b : espace d'équipe = coordinateurs animateurs, membres contributeurs ; jamais d'invité ni d'élève.
+    membres_equipe AS (
+        SELECT pe.id AS personne_id, CASE m.role_dans_equipe WHEN 'coordinateur' THEN 'animateur' ELSE 'contributeur' END AS role
+          FROM e
+          JOIN ent_equipe_membre m ON m.etablissement_id = p_etab AND m.equipe_id = e.equipe_id AND m.agent_id IS NOT NULL
+           AND m.du <= e.jour_calcul AND (m.au IS NULL OR m.au >= e.jour_calcul)
+          JOIN ent_agent ag ON ag.etablissement_id = p_etab AND ag.id = m.agent_id
+          JOIN ent_personne pe ON pe.etablissement_id = p_etab AND pe.id = ag.personne_id AND pe.fusionnee_dans IS NULL
+         WHERE e.type = 'equipe'
+    ),
     eleves AS (
         SELECT pe.id AS personne_id,
                CASE WHEN e.contributions_eleves_ouvertes THEN 'contributeur' ELSE 'lecteur' END AS role
@@ -106,10 +161,22 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, public, pg_temp AS $$
         SELECT personne_id, role FROM profs
         UNION
         SELECT personne_id, role FROM eleves
+        UNION
+        SELECT personne_id, role FROM eleves_classe
+        UNION
+        SELECT personne_id, role FROM membres_equipe
+    ),
+    -- Une même personne ne figure qu'une fois, avec le rôle le plus fort.
+    calcules_u AS (
+        SELECT personne_id,
+               CASE WHEN bool_or(role = 'animateur') THEN 'animateur' WHEN bool_or(role = 'contributeur') THEN 'contributeur' ELSE 'lecteur' END AS role
+          FROM (SELECT personne_id, role FROM calcules
+                UNION ALL SELECT personne_id, role FROM profs_classe) t
+         GROUP BY personne_id
     ),
     sans_exclus AS (
         SELECT c.personne_id, c.role, 'calculee'::text AS origine
-          FROM calcules c
+          FROM calcules_u c
          WHERE NOT EXISTS (
                 SELECT 1 FROM ent_espace_membre_exclu x
                  WHERE x.etablissement_id = p_etab AND x.espace_id = p_espace AND x.personne_id = c.personne_id
