@@ -830,7 +830,7 @@ pub enum Portee {
 }
 
 impl Action {
-    pub const TOUTES: [Action; 332] = [
+    pub const TOUTES: [Action; 333] = [
         Action::NotesLire,
         Action::NotesSaisir,
         Action::CompetencesEvaluer,
