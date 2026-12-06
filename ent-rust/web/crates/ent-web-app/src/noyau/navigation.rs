@@ -142,6 +142,14 @@ pub const RESTAURATION: &str = "/web/restauration";
 pub const MES_FACTURES: &str = "/web/mes-factures";
 /// Élèves : liste `/web/eleves` (E9a), fiche hub `/web/eleves/{id}` (E9b), dossier 360° `/web/eleves/{id}/dossier` (S2-1).
 pub const ELEVES: &str = "/web/eleves";
+/// Qualité des fiches (E9d, E9e) : propositions de modification et doublons. Chemins disjoints de `/web/eleves`
+/// (`lien_actif` fonctionne par préfixe) ; atteints depuis la liste des élèves, sans entrée de menu propre.
+pub const FICHES_PROPOSITIONS: &str = "/web/fiches/propositions";
+pub const FICHES_DOUBLONS: &str = "/web/fiches/doublons";
+/// Suivi de la messagerie (socle 16) : atteints depuis la boîte de messages, sans entrée de menu propre.
+pub const MESSAGES_NON_TRAITES: &str = "/web/messages/non-traites";
+pub const MESSAGES_LIENS: &str = "/web/messages/liens-a-verifier";
+pub const MESSAGERIE_PLAGE_CALME: &str = "/web/parametres/messagerie";
 
 fn entree(libelle: &str, href: &str, icone: NomIcone) -> EntreeNav {
     EntreeNav {
