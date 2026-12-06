@@ -738,6 +738,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "ent-visio"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "serde",
+ "uuid",
+]
+
+[[package]]
 name = "equivalent"
 version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
