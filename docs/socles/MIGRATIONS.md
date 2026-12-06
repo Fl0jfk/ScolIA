@@ -796,3 +796,6 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 
 ### Socle 14, lot AC0 (2026-12-05)
 **2280** `accueil_ac0_visiteurs` (registre des visiteurs : `ent_accueil_visite` avec déclencheur d'ajout seul, départ unique et anonymisation définitive ; `ent_accueil_lecture` journal d'ajout seul ; RLS, `BEFORE TRUNCATE`). Plage du socle 14 : 2280–2299 ; 2281–2299 libres. **Fin de tableau** de `migrate.rs` (règle 38). `MIGRATION_TAG` inchangé (6434).
+
+### Socle 26, lot B0 (2026-12-06)
+**2610** `bourses_b0_campagnes_dossiers` (campagnes par année scolaire, dossiers de bourse avec statuts `demande` / `instruction` / `accordee` / `refusee` / `annulee`, un seul dossier actif par élève et par campagne, historique en ajout seul ; gardes : jamais de suppression, élève et campagne figés, refusé et annulé définitifs, accordé seulement annulable, version +1). Plage 2600–2619 du socle 26. Fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé. 3 tables d'établissement avec RLS (+3 au compteur du test RLS). `brs_dossier` est classée `Reste` au registre de fusion des élèves.
