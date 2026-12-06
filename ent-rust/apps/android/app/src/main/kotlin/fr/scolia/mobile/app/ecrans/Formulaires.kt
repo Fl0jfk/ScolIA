@@ -120,7 +120,7 @@ private fun EcranRemplir(modele: AppModele, a: ARepondre, retour: () -> Unit) {
         }) { st, _ ->
             val etat = saisies.toMap()
             val erreurs = Formulaires.erreurs(st, etat)
-            val web = Formulaires.aTerminerSurLeWeb(st, etat)
+            val web = Formulaires.aTerminerSurLeWeb(st, etat, a.dejaRepondu)
             st.sections.forEach { sec ->
                 val visibles = Formulaires.visibles(st, etat)
                 val questions = sec.questions.filter { it.id in visibles }
@@ -198,6 +198,9 @@ private fun Question(q: FrmQuestion, v: FrmSaisie?, erreur: String?, change: (Fr
     val titre = q.libelle + if (q.obligatoire) " *" else ""
     Column(Modifier.fillMaxWidth().testTag("question-${q.id}"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         when {
+            Formulaires.informationSeule(q) -> {
+                Text(q.libelle, style = MaterialTheme.typography.bodyLarge)
+            }
             !Formulaires.priseEnCharge(q) -> {
                 Text(titre, style = MaterialTheme.typography.bodyLarge)
                 Text("À remplir sur le web.", color = MaterialTheme.colorScheme.onSurfaceVariant)

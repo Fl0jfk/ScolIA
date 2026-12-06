@@ -87,6 +87,16 @@ class FormulairesTest {
     }
 
     @Test
+    fun corriger_une_reponse_deja_donnee_renvoie_vers_le_web_si_une_question_non_prise_en_charge_est_visible() {
+        val st = struct()
+        val saisies = mapOf("q1" to FrmSaisie(options = setOf("o-non")))
+        assertEquals(listOf("q3"), Formulaires.aTerminerSurLeWeb(st, saisies, dejaRepondu = true).map { it.id })
+        val info = FrmQuestion("qi", type = "information", libelle = "Info")
+        assertTrue(Formulaires.informationSeule(info))
+        assertTrue(Formulaires.erreur(info, null) == null)
+    }
+
+    @Test
     fun une_question_masquee_ne_part_pas() {
         val st = struct()
         val saisies = mapOf("q1" to FrmSaisie(options = setOf("o-non")), "q2" to FrmSaisie("arachide"))

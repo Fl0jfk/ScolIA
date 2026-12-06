@@ -176,6 +176,8 @@ public enum Formulaires {
 
     /// Grilles, classements et accords (autorisations) se remplissent sur le web.
     public static func priseEnCharge(_ q: FrmQuestion) -> Bool { prisEnCharge.contains(q.type) && q.objetAccordCode == nil }
+    /// Simple texte d'information : le serveur n'y attend aucune réponse.
+    public static func informationSeule(_ q: FrmQuestion) -> Bool { q.type == "information" }
     public static func choixUnique(_ q: FrmQuestion) -> Bool { unChoix.contains(q.type) }
     public static func choixMultiple(_ q: FrmQuestion) -> Bool { q.type == "choix_multiple" }
     public static func texteLong(_ q: FrmQuestion) -> Bool { q.type == "texte_long" }
@@ -290,8 +292,10 @@ public enum Formulaires {
     }
 
     /// Questions obligatoires et visibles que l'appli ne sait pas afficher (grille, classement, accord) : l'envoi est refusé ici.
-    public static func aTerminerSurLeWeb(_ s: FrmStructure, _ saisies: [String: FrmSaisie]) -> [FrmQuestion] {
-        questionsVisibles(s, saisies).filter { !priseEnCharge($0) && $0.obligatoire }
+    /// Corriger remplace toute la réponse précédente : une réponse déjà donnée sur le web à une grille, un classement ou un
+    /// accord (même facultatif) serait perdue ; dans ce cas la correction se fait sur le web.
+    public static func aTerminerSurLeWeb(_ s: FrmStructure, _ saisies: [String: FrmSaisie], dejaRepondu: Bool = false) -> [FrmQuestion] {
+        questionsVisibles(s, saisies).filter { !priseEnCharge($0) && !informationSeule($0) && ($0.obligatoire || dejaRepondu) }
     }
 
     /// Corps envoyé : seules les questions **visibles**, prises en charge et répondues.

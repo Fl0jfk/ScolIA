@@ -73,7 +73,7 @@ private struct RemplirFormulaire: View {
     @ViewBuilder
     private func contenu(_ st: FrmStructure) -> some View {
         let erreurs = Formulaires.erreurs(st, saisies)
-        let web = Formulaires.aTerminerSurLeWeb(st, saisies)
+        let web = Formulaires.aTerminerSurLeWeb(st, saisies, dejaRepondu: a.dejaRepondu)
         let visibles = Formulaires.visibles(st, saisies)
         ForEach(st.sections) { sec in
             let questions = sec.questions.filter { visibles.contains($0.id) }
@@ -135,7 +135,9 @@ private struct VueQuestion: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             let titre = q.libelle + (q.obligatoire ? " *" : "")
-            if !Formulaires.priseEnCharge(q) {
+            if Formulaires.informationSeule(q) {
+                Text(q.libelle)
+            } else if !Formulaires.priseEnCharge(q) {
                 Text(titre)
                 Text("À remplir sur le web.").font(.footnote).foregroundStyle(.secondary)
             } else if q.type == "prise_connaissance" {

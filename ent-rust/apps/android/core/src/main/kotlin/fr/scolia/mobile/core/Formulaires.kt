@@ -119,6 +119,9 @@ object Formulaires {
     /** Grilles, classements et accords (autorisations) se remplissent sur le web. */
     fun priseEnCharge(q: FrmQuestion): Boolean = q.type in PRIS_EN_CHARGE && q.objetAccordCode == null
 
+    /** Simple texte d'information : le serveur n'y attend aucune réponse. */
+    fun informationSeule(q: FrmQuestion) = q.type == "information"
+
     fun choixUnique(q: FrmQuestion) = q.type in UN_CHOIX
     fun choixMultiple(q: FrmQuestion) = q.type == "choix_multiple"
     fun texteLong(q: FrmQuestion) = q.type == "texte_long"
@@ -219,8 +222,10 @@ object Formulaires {
      * Questions obligatoires et visibles que l'appli ne sait pas afficher (grille, classement, accord) : tant qu'il en
      * reste, le formulaire se termine sur le web, et l'envoi est refusé ici plutôt que par le serveur.
      */
-    fun aTerminerSurLeWeb(s: FrmStructure, saisies: Map<String, FrmSaisie>): List<FrmQuestion> =
-        questionsVisibles(s, saisies).filter { !priseEnCharge(it) && it.obligatoire }
+    fun aTerminerSurLeWeb(s: FrmStructure, saisies: Map<String, FrmSaisie>, dejaRepondu: Boolean = false): List<FrmQuestion> =
+        // Corriger remplace toute la réponse précédente : une réponse déjà donnée sur le web à une grille, un classement
+        // ou un accord (même facultatif) serait perdue. Dans ce cas, la correction se fait sur le web.
+        questionsVisibles(s, saisies).filter { !priseEnCharge(it) && !informationSeule(it) && (it.obligatoire || dejaRepondu) }
 
     /** Corps envoyé : seules les questions **visibles**, prises en charge et répondues (une question masquée ne part pas). */
     fun corps(eleveId: String, s: FrmStructure, saisies: Map<String, FrmSaisie>): FrmReponseBody = FrmReponseBody(

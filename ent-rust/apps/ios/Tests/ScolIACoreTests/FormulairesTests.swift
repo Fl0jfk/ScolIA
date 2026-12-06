@@ -76,6 +76,15 @@ final class FormulairesTests: XCTestCase {
         XCTAssertEqual(Formulaires.corps(eleveId: "e1", st, saisies).valeurs.map(\.questionId), ["q1"])
     }
 
+    func testCorrigerUneReponseDejaDonneeRenvoieVersLeWeb() throws {
+        let st = try structure()
+        let saisies = ["q1": FrmSaisie(options: ["o-non"])]
+        XCTAssertEqual(Formulaires.aTerminerSurLeWeb(st, saisies, dejaRepondu: true).map(\.id), ["q3"])
+        let info = FrmQuestion(id: "qi", type: "information", libelle: "Info")
+        XCTAssertTrue(Formulaires.informationSeule(info))
+        XCTAssertNil(Formulaires.erreur(info, nil))
+    }
+
     func testUneQuestionMasqueeNePartPas() throws {
         let saisies = ["q1": FrmSaisie(options: ["o-non"]), "q2": FrmSaisie(texte: "arachide")]
         XCTAssertEqual(Formulaires.corps(eleveId: "e1", try structure(), saisies).valeurs.map(\.questionId), ["q1"])
