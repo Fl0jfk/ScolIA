@@ -1,0 +1,82 @@
+{
+  "corps": {
+    "comptes": [
+      {
+        "credit_centimes": 0,
+        "echeances": [
+          {
+            "echeance": {
+              "couvert_centimes": 0,
+              "date_echeance": "2027-03-08",
+              "etat": "en_retard",
+              "id": "00000000-0000-4000-8000-000000000001",
+              "libelle": "Seed audit lot C — échéance en retard",
+              "montant_centimes": 3500,
+              "prelevement": null,
+              "rang": 1
+            },
+            "facture_id": "00000000-0000-4000-8000-000000000002",
+            "facture_numero": "F2026-000002"
+          }
+        ],
+        "factures": [
+          {
+            "annee_scolaire": "2026-2027",
+            "created_at": "2027-03-08T09:00:00Z",
+            "emise_at": "2027-03-08T09:00:00Z",
+            "facture_origine_id": null,
+            "foyer": "Foyer Potter",
+            "foyer_id": "00000000-0000-4000-8000-000000000003",
+            "id": "00000000-0000-4000-8000-000000000002",
+            "libelle": "Activités extrascolaires — seed audit Lily/Harry",
+            "numero": "F2026-000002",
+            "origine": null,
+            "regle_centimes": 0,
+            "reste_centimes": 3500,
+            "statut": "emise",
+            "total_centimes": 3500,
+            "type_piece": "facture"
+          },
+          {
+            "annee_scolaire": "2026-2027",
+            "created_at": "2027-03-08T09:00:00Z",
+            "emise_at": "2027-03-08T09:00:00Z",
+            "facture_origine_id": null,
+            "foyer": "Foyer Potter",
+            "foyer_id": "00000000-0000-4000-8000-000000000003",
+            "id": "00000000-0000-4000-8000-000000000004",
+            "libelle": "Cantine — seed audit Harry",
+            "numero": "F2026-000001",
+            "origine": null,
+            "regle_centimes": 900,
+            "reste_centimes": 1350,
+            "statut": "emise",
+            "total_centimes": 2250,
+            "type_piece": "facture"
+          }
+        ],
+        "foyer": "Foyer Potter",
+        "foyer_id": "00000000-0000-4000-8000-000000000003",
+        "mandats": [
+          {
+            "iban_masque": "FR76 •••• 0189",
+            "id": "00000000-0000-4000-8000-000000000005",
+            "rum": "SCOLIA2612067B08E3F9584347",
+            "signe_at": "2027-03-08T09:00:00Z",
+            "statut": "actif",
+            "titulaire": "Lily Potter"
+          }
+        ],
+        "mode_paiement": "prelevement",
+        "solde_centimes": 4850
+      }
+    ],
+    "paiement_en_ligne": {
+      "actif": false,
+      "message": "Le paiement en ligne n'est pas encore proposé par l'établissement. Prélèvement, virement, chèque ou espèces restent possibles.",
+      "prestataire": null
+    }
+  },
+  "route": "GET /finances/famille",
+  "statut": 200
+}
