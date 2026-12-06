@@ -429,6 +429,8 @@ pub mod periscolaire;
 pub mod periscolaire_suites;
 pub mod auto_taches;
 pub mod automatismes;
+pub mod regles_auto;
+pub mod regles_auto_db;
 pub mod personnels_revue;
 pub mod personnels_equipes;
 pub mod personnels_missions;
