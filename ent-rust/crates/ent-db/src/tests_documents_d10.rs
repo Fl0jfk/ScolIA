@@ -405,13 +405,13 @@ async fn t_documents_rattaches() {
         .unwrap();
     let c = w
         .ent
-        .joindre_scan_courrier_for_actor(&adm, c.id, doc, now)
+        .joindre_scan_courrier_for_actor(&w.dir(), c.id, doc, now)
         .await
         .unwrap();
     assert_eq!(c.document_id, Some(doc));
     assert!(w
         .ent
-        .joindre_scan_courrier_for_actor(&adm, c.id, doc, now)
+        .joindre_scan_courrier_for_actor(&w.dir(), c.id, doc, now)
         .await
         .is_err());
 }
