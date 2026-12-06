@@ -168,6 +168,10 @@ pub enum Rapprochement {
 pub fn rapprocher(e: &Entrant, memoire: &Memoire, domaine: &dyn Domaine) -> Rapprochement {
     // 1. Mémoire.
     let memes = dedup(memoire.meme(&e.cle));
+    // Mémoire contradictoire : la même entité confirmée « même » et « distincte » → non résolu.
+    if memes.iter().any(|m| memoire.distincts(&e.cle).contains(m)) {
+        return Rapprochement::Collision(memes);
+    }
     match memes.len() {
         1 => return Rapprochement::Memorise(memes[0]),
         n if n > 1 => return Rapprochement::Collision(memes),
@@ -405,6 +409,18 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(rapprocher(&e, &m, &d), Rapprochement::Collision(vec![u(2)]));
+    }
+
+    #[test]
+    fn memoire_contradictoire_est_signalee() {
+        let e = entrant(TypeEntite::Eleve, "E1");
+        let mut m = Memoire::default();
+        m.ajouter(e.cle.clone(), Nature::Meme(u(1)));
+        m.ajouter(e.cle.clone(), Nature::Distinct(u(1)));
+        assert_eq!(
+            rapprocher(&e, &m, &Faux::default()),
+            Rapprochement::Collision(vec![u(1)])
+        );
     }
 
     #[test]
