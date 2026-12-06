@@ -57,6 +57,7 @@ mod individu;
 mod inscriptions;
 mod journee_vs;
 mod personnels_annuaire;
+mod personnels_arrivee;
 mod personnels_depart;
 mod personnels_missions;
 mod personnels_repartition;
@@ -102,6 +103,7 @@ pub use ent_types::sante::{
     PersonneUrgenceDto, PlanifierReunionBody, ProtocoleSanteDto, PublierContrainteBody,
     ReunionEquipeDto, ReviserDispositifBody, SignaturePaiDto, SignerPaiBody,
 };
+pub use personnels_arrivee::{lire_correspondances, ResultatCreationAgent};
 pub use roles::{
     ActionCatalogue, CatalogueRoles, ConfirmationRecuperation, DroitApi, PersonnelApi,
     PorteeCatalogue, RoleApi, SaisieRole,

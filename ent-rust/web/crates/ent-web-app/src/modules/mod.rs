@@ -41,6 +41,7 @@ pub mod messagerie;
 pub mod notifications;
 pub mod palette;
 pub mod personnels_annuaire;
+pub mod personnels_arrivee;
 pub mod personnels_depart;
 pub mod personnels_missions;
 pub mod personnels_repartition;
