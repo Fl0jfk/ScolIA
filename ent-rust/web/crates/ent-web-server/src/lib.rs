@@ -85,13 +85,16 @@ async fn csp_middleware(mut req: Request, next: Next) -> Response {
 }
 
 /// `Cache-Control: no-store` + `Pragma: no-cache` sur les pages et fonctions serveur ;
-/// le paquet statique (`/pkg/…` : wasm, JS, CSS versionnés) garde son cache.
+/// le paquet statique (`/pkg/…` : wasm, JS, CSS versionnés) et les fichiers de marque
+/// (`/polices/…`, `/marque/…` : polices auto-hébergées, SVG) gardent leur cache.
 async fn sans_cache_hors_pkg(
-    axum::extract::State(prefixe_pkg): axum::extract::State<String>,
+    axum::extract::State(prefixes_statiques): axum::extract::State<Vec<String>>,
     req: Request,
     next: Next,
 ) -> Response {
-    let statique = req.uri().path().starts_with(prefixe_pkg.as_str());
+    let statique = prefixes_statiques
+        .iter()
+        .any(|p| req.uri().path().starts_with(p.as_str()));
     let mut rep = next.run(req).await;
     if !statique {
         let h = rep.headers_mut();
@@ -114,7 +117,8 @@ fn fournir_nonce_de_la_requete() {
 /// Routes du frontend Leptos (pages SSR + fonctions serveur + fichiers statiques).
 pub fn routeur_web(options: LeptosOptions) -> Router {
     let routes = generate_route_list(App);
-    let pkg_dir = PathBuf::from(options.site_root.as_ref()).join(options.site_pkg_dir.as_ref());
+    let site_dir = PathBuf::from(options.site_root.as_ref());
+    let pkg_dir = site_dir.join(options.site_pkg_dir.as_ref());
     let pkg_url = format!("/{}", options.site_pkg_dir);
     Router::new()
         .leptos_routes_with_context(&options, routes, fournir_nonce_de_la_requete, {
@@ -130,10 +134,17 @@ pub fn routeur_web(options: LeptosOptions) -> Router {
                 .precompressed_br()
                 .precompressed_gzip(),
         )
+        // Polices auto-hébergées et images de marque (copiées depuis `assets/` par cargo-leptos).
+        .nest_service("/polices", ServeDir::new(site_dir.join("polices")))
+        .nest_service("/marque", ServeDir::new(site_dir.join("marque")))
         .layer(middleware::from_fn(csp_middleware))
         // Pages /web : jamais de cache (données de session, pages rendues côté serveur).
         .layer(middleware::from_fn_with_state(
-            format!("{pkg_url}/"),
+            vec![
+                format!("{pkg_url}/"),
+                "/polices/".to_string(),
+                "/marque/".to_string(),
+            ],
             sans_cache_hors_pkg,
         ))
         .layer(SetResponseHeaderLayer::overriding(
