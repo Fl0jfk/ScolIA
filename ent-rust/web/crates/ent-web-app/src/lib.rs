@@ -192,6 +192,7 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("discipline/retenues/:id") view=modules::discipline::PageSeanceRetenue/>
                     <Route path=path!("stages") view=modules::stages::PageStages/>
                     <Route path=path!("stages/organismes/:id") view=modules::stages::PageOrganisme/>
+                    <Route path=path!("stages/dossiers/:id") view=modules::stages::PageDossier/>
                     <Route path=path!("discipline/vigilance") view=modules::discipline::PageVigilance/>
                     <Route path=path!("discipline/pilotage") view=modules::discipline::PagePilotage/>
                     <Route path=path!("discipline/eleves/:id/synthese") view=modules::discipline::PageSyntheseConseil/>
