@@ -66,3 +66,6 @@ ios messages_repondre:nb_accuses — modèle iOS en retard sur Android (le cœur
 ios note_periodes:[].date_debut — modèle iOS en retard sur Android (le cœur Kotlin la lit) : à aligner, voir docs/socles/11_MB2_PARITE_COMPLETE.md
 ios note_periodes:[].date_fin — modèle iOS en retard sur Android (le cœur Kotlin la lit) : à aligner, voir docs/socles/11_MB2_PARITE_COMPLETE.md
 ios vs_absences:[].etablissement_id — modèle iOS en retard sur Android (le cœur Kotlin la lit) : à aligner, voir docs/socles/11_MB2_PARITE_COMPLETE.md
+
+# Factures et solde de la famille (socle 24, lecture seule).
+tous finances_famille:paiement_en_ligne — paiement en ligne désactivé côté serveur ; payer reste sur le web (D-003)

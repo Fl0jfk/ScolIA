@@ -2,7 +2,7 @@ import Foundation
 
 /// Écrans de l'appli quotidienne (D-003), dans l'ordre d'affichage par défaut.
 public enum Module: String, CaseIterable, Identifiable, Sendable {
-    case accueil, appel, vieScolaire, absences, notes, saisieNotes, agenda, edt, messagerie, signaler, aesh, mesAmenagements, profil
+    case accueil, appel, vieScolaire, absences, notes, saisieNotes, agenda, edt, messagerie, signaler, aesh, mesAmenagements, finances, profil
     public var id: String { rawValue }
     public var titre: String {
         switch self {
@@ -18,6 +18,7 @@ public enum Module: String, CaseIterable, Identifiable, Sendable {
         case .signaler: return "Signaler un incident"
         case .aesh: return "Mes élèves"
         case .mesAmenagements: return "Mes aménagements"
+        case .finances: return "Factures et solde"
         case .profil: return "Mon compte"
         }
     }
@@ -36,6 +37,7 @@ public enum Module: String, CaseIterable, Identifiable, Sendable {
         case .signaler: return "lock.shield"
         case .aesh: return "person.2"
         case .mesAmenagements: return "checkmark.shield"
+        case .finances: return "eurosign.circle"
         case .profil: return "person.crop.circle"
         }
     }
@@ -84,7 +86,7 @@ public enum Capacites {
         var enseigne = false
         switch profil {
         case .eleve: m += [.edt, .agenda, .notes, .messagerie, .mesAmenagements]
-        case .famille: m += [.absences, .notes, .agenda, .messagerie, .edt, .mesAmenagements]
+        case .famille: m += [.absences, .notes, .agenda, .messagerie, .edt, .mesAmenagements, .finances]
         case .personnel:
             func a(_ action: String, _ portee: (String) -> Bool = { _ in true }) -> Bool {
                 droits.contains { $0.action == action && portee($0.portee) }

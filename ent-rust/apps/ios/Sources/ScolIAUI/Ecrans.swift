@@ -114,6 +114,7 @@ struct EcranModule: View {
         case .signaler: EcranSignaler(modele: modele)
         case .aesh: EcranMesAccompagnes(modele: modele)
         case .mesAmenagements: EcranMesAmenagements(modele: modele, me: me, espace: espace)
+        case .finances: EcranFinances(modele: modele)
         case .profil: EcranProfil(modele: modele, me: me)
         }
     }

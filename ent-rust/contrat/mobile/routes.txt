@@ -60,3 +60,7 @@ POST /eva/evaluations/{id}/publication
 # et suit l'avancement de ses déclarations (référence et avancement seulement, R-RG32). Le registre reste sur le web.
 POST /rgpd/violations/declarations
 GET /rgpd/violations/declarations
+
+# Factures et solde de la famille (socle 24, lecture seule) : le serveur ne rend que les foyers dont l'appelant est
+# payeur, IBAN masqué. Payer, signer un mandat et demander une répartition restent sur le web.
+GET /finances/famille
