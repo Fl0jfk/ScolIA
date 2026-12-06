@@ -6,7 +6,7 @@
 ## Ce qui change
 
 1. **Reclassement dans la transaction d'application** (`ent-db/src/imports.rs`). `classer_ligne` ne prend plus sa propre connexion : elle lit dans la transaction de l'appelant (prévisualisation, application, traitement d'un rejet). Avant, lors de l'application, une ligne créée plus haut dans le même lot était invisible pour les lignes suivantes (connexion séparée) : deux lignes identiques corrigées pouvaient créer deux élèves. Le comportement fonctionnel (rejet, existant, à créer ; jamais d'écrasement) est inchangé.
-2. **Exports CSV « de travail (non officiel) »** (`domain-eleve` : LSU, LSL, Notanet, ONDE, Parcoursup). En-têtes de module explicites ; constante `MENTION_EXPORT_TRAVAIL` pour les écrans et noms de fichier ; **échappement unique** `csv_travail::cellule_csv` (guillemets, séparateur, retours à la ligne et neutralisation des formules `= + - @ tab CR`). Avant, trois exports (Notanet, ONDE, Parcoursup) n'neutralisaient pas les formules.
+2. **Exports CSV « de travail (non officiel) »** (`domain-eleve` : LSU, LSL, Notanet, ONDE, Parcoursup). En-têtes de module explicites ; constante `MENTION_EXPORT_TRAVAIL` pour les écrans et noms de fichier ; **échappement unique** `csv_travail::cellule_csv` (guillemets, séparateur, retours à la ligne et neutralisation des formules `= + - @ tab CR`). Avant, trois exports (Notanet, ONDE, Parcoursup) ne neutralisaient pas les formules.
 3. **XML du livret de référence non trompeur.** L'espace de noms `urn:fr:edu:scolarite:lsun:bilans:import` (d'allure ministérielle) devient `urn:scolia:export-de-travail:livret-periode`, avec l'attribut `officiel="non"`. Fichier de référence régénéré.
 
 ## Reste pour le socle 9 (hors X0)
