@@ -13,6 +13,7 @@
 
 use serde::{Deserialize, Serialize};
 
+mod stages;
 mod transport;
 
 // Services par domaine (méthodes de `ApiClient`).

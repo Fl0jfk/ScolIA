@@ -231,3 +231,35 @@ async fn fermer_periode(
         .map(Json)
         .map_err(map_db)
 }
+
+#[cfg(test)]
+mod tests {
+    use domain_eleve::{ETATS_ORGANISME, MOTIFS_ETAT_ORGANISME, TYPES_ORGANISME};
+    use ent_types::stages as t;
+
+    fn codes(l: &[(&str, &str)]) -> Vec<String> {
+        l.iter().map(|(c, _)| (*c).to_string()).collect()
+    }
+
+    /// Les listes fermées copiées dans `ent-types` (lues par l'écran) suivent `domain-eleve`.
+    #[test]
+    fn listes_fermees_alignees_sur_le_serveur() {
+        let s = |l: &[&str]| l.iter().map(|c| (*c).to_string()).collect::<Vec<_>>();
+        assert_eq!(codes(&t::TYPES_ORGANISME), s(&TYPES_ORGANISME));
+        assert_eq!(codes(&t::ETATS_ORGANISME), s(&ETATS_ORGANISME));
+        assert_eq!(codes(&t::MOTIFS_ETAT_ORGANISME), s(&MOTIFS_ETAT_ORGANISME));
+    }
+
+    /// Le JSON du carnet historique (`GET /entreprises`) se relit dans le type de l'écran.
+    #[test]
+    fn carnet_relu_par_les_types_de_l_ecran() {
+        let e = crate::dto::EntrepriseDto {
+            id: uuid::Uuid::nil(),
+            raison_sociale: "Boulangerie Martin".into(),
+            siret: Some("12345678901234".into()),
+            adresse: "1 rue du Four".into(),
+        };
+        let o: t::OrganismeListeDto = serde_json::from_value(serde_json::to_value(&e).unwrap()).unwrap();
+        assert_eq!((o.raison_sociale.as_str(), o.siret.as_deref()), ("Boulangerie Martin", Some("12345678901234")));
+    }
+}

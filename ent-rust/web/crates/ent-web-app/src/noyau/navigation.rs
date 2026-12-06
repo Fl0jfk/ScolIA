@@ -50,6 +50,8 @@ pub const PLANNING_RETENUES: &str = "/web/discipline/retenues";
 /// Discipline (D10) : vigilance (tableau de bord, alertes, élèves suivis, règles).
 pub const VIGILANCE_DISCIPLINE: &str = "/web/discipline/vigilance";
 /// Discipline (D10) : pilotage sans nom (`discipline.pilotage.lire`).
+/// Stages (socle 39, ST1a) : périodes, carnet d'organismes, réglages.
+pub const STAGES: &str = "/web/stages";
 pub const PILOTAGE_DISCIPLINE: &str = "/web/discipline/pilotage";
 pub const PROCEDURES_DISCIPLINE: &str = "/web/discipline/procedures";
 pub const REMISES_DISCIPLINE: &str = "/web/discipline/remises";
@@ -331,6 +333,14 @@ pub fn entrees_avec_moteur(droits: Droits, moteur: &DroitsMoteur) -> Vec<EntreeN
             || moteur.a("discipline.parametrer"))
     {
         v.push(entree("Vigilance", VIGILANCE_DISCIPLINE, NomIcone::Annonce));
+    }
+    if droits.personnel
+        && (moteur.a("stages.lire")
+            || moteur.a("stages.periodes.gerer")
+            || moteur.a("stages.organismes.gerer")
+            || moteur.a("stages.parametrer"))
+    {
+        v.push(entree("Stages", STAGES, NomIcone::Ecole));
     }
     if droits.personnel && moteur.a("discipline.pilotage.lire") {
         v.push(entree(
