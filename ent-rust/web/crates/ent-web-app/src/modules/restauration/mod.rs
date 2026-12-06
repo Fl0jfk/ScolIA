@@ -103,6 +103,9 @@ fn SectionScan(jour: RwSignal<Option<NaiveDate>>, version: RwSignal<u32>) -> imp
         erreur_cause.set(None);
         let k = kind.get_untracked();
         let j = jour.get_untracked();
+        // Un nouveau passage efface la carte du précédent : si ce scan échoue, la fiche (et ses consignes d'allergie) de
+        // l'élève d'avant ne doit pas rester à l'écran à côté de l'erreur.
+        dernier.set(None);
         ecriture.lancer(async move {
             let p = session::client()
                 .scanner_badge_repas(&b, &k, j, c.as_deref())
