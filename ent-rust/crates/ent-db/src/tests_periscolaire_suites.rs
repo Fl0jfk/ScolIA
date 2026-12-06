@@ -311,3 +311,34 @@ async fn suppleance_ouvre_l_appel_de_la_seance_seulement() {
     let r = c.ent.poser_suppleant_for_actor(c.etab, c.direction, "direction", s[2].id, &PoserSuppleantBody { agent_id: None }).await.unwrap();
     assert_eq!(r.suppleant_agent_id, None);
 }
+
+#[tokio::test]
+async fn tache_de_fond_verrou_passage_et_refus_non_declaree() {
+    let Some(c) = Cadre::nouveau().await else { return };
+    // Non déclarée : refus.
+    assert!(c.ent.tache_de_fond("inconnue.tache", "t1", || async { Ok(0) }).await.is_err());
+    // Passage normal : succès tracé avec le nombre d'objets.
+    let p = c.ent.tache_de_fond("delegation.balayage", "t1", || async { Ok(3) }).await.unwrap();
+    assert_eq!(p, crate::auto_taches::Passage::Execute);
+    let l = c.ent.passages_tache("delegation.balayage", 5).await.unwrap();
+    assert_eq!((l[0].0.as_str(), l[0].1), ("succes", 3));
+    // Un échec est tracé, l'erreur remonte.
+    assert!(c.ent.tache_de_fond("delegation.balayage", "t1", || async { Err(crate::personnels::invalide("x")) }).await.is_err());
+    assert_eq!(c.ent.passages_tache("delegation.balayage", 1).await.unwrap()[0].0, "echec");
+    // Deux instances : pendant qu'un passage tient le verrou, l'autre saute.
+    let ent2 = connecter().await.expect("seconde instance");
+    let (tx, rx) = tokio::sync::oneshot::channel::<()>();
+    let (tx2, rx2) = tokio::sync::oneshot::channel::<()>();
+    let long = tokio::spawn(async move {
+        ent2.tache_de_fond("structure.fermetures_levees", "A", || async move {
+            let _ = tx2.send(());
+            let _ = rx.await;
+            Ok(1)
+        }).await
+    });
+    let _ = rx2.await;
+    let autre = c.ent.tache_de_fond("structure.fermetures_levees", "B", || async { Ok(0) }).await.unwrap();
+    assert_eq!(autre, crate::auto_taches::Passage::SauteVerrou);
+    let _ = tx.send(());
+    assert_eq!(long.await.unwrap().unwrap(), crate::auto_taches::Passage::Execute);
+}

@@ -1286,6 +1286,7 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_planning_echange", "personnels", Portee::Etablissement).perso().export(),
     t("ent_planning_exception", "personnels", Portee::Etablissement).perso().export(),
     t("ent_planning_regle", "personnels", Portee::Etablissement).perso().export(),
+    t("ent_plateforme_tache_passage", "conformite", Portee::Technique),
     t("ent_politique_securite", "identite_acces", Portee::Etablissement),
     t("ent_poste_service", "personnels", Portee::Etablissement),
     t("ent_preference_notification", "communication_technique", Portee::Etablissement).perso().export(),

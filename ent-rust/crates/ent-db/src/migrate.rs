@@ -873,6 +873,9 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("6453_periscolaire_remise"),
     // Socle 43, lot P2 (suite) : suppléance sur la séance (6454). Fin de tableau ; `MIGRATION_TAG` **passe à 6454**.
     m!("6454_periscolaire_suppleance"),
+    // Socle 31, lot AU1 (2620) : registre des passages des tâches de fond (table de plateforme). Fin de tableau, numéro
+    // sous 6454 : `MIGRATION_TAG` inchangé.
+    m!("2620_auto_planif"),
     // Socle 42 voyages, lot V7a (730, répercussions du cœur sur les séjours : journal avec source, tâches à décider ; **fin de
     // tableau**, règle 38). Sa fonction porte son `search_path`. Numéro sous 6429 : `MIGRATION_TAG` inchangé.
     m!("730_sortie_repercussions"),

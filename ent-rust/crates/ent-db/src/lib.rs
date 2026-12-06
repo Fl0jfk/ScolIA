@@ -427,6 +427,7 @@ pub mod personnels_planning;
 pub mod personnels_renouvellement;
 pub mod periscolaire;
 pub mod periscolaire_suites;
+pub mod auto_taches;
 pub mod personnels_revue;
 pub mod personnels_equipes;
 pub mod personnels_missions;
