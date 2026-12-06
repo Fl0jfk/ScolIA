@@ -306,12 +306,21 @@ pub const CLOTURES: [(&str, &str); 6] = [
 ];
 
 pub const DESTINATAIRES: [(&str, &str); 6] = [
-    ("faits_etablissement", "Faits établissement (autorité académique)"),
+    (
+        "faits_etablissement",
+        "Faits établissement (autorité académique)",
+    ),
     ("procureur", "Procureur de la République"),
-    ("information_preoccupante", "Information préoccupante (CRIP)"),
+    (
+        "information_preoccupante",
+        "Information préoccupante (CRIP)",
+    ),
     ("police", "Police ou gendarmerie"),
     ("equipe_mobile_securite", "Équipe mobile de sécurité"),
-    ("retrait_contenu", "Demande de retrait d'un contenu en ligne"),
+    (
+        "retrait_contenu",
+        "Demande de retrait d'un contenu en ligne",
+    ),
 ];
 
 pub const OBJETS_SIGNALEMENT: [(&str, &str); 3] = [
