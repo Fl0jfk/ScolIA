@@ -13,6 +13,7 @@
 //! autre champ, rédigé et validé.
 
 pub mod accueil;
+pub mod commission;
 pub mod execution;
 pub mod famille;
 pub mod fiche;
@@ -20,11 +21,13 @@ pub mod modele;
 pub mod modele_d2;
 pub mod modele_d3;
 pub mod modele_d4;
+pub mod modele_d8;
 pub mod procedure_actions;
 pub mod procedures;
 pub mod punitions;
 pub mod remises;
 pub mod retenues;
+pub mod suivis;
 
 use ent_web_api::discipline_types::{
     CategorieFaitDto, IncidentDeclareDto, LigneFileDto, RapportAttenduDto, RetourDeclarantDto,
@@ -51,6 +54,8 @@ use modele::{
 };
 
 pub use accueil::PageAccueil;
+pub use commission::{PageCommission, PageSeanceCommission};
+pub use suivis::{PageSuivi, PageSuivis};
 pub use execution::{PageExecution, PageExecutionSanction};
 pub use famille::PageProcedureFamille;
 pub use fiche::PageIncident;

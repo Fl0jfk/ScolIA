@@ -22,6 +22,7 @@ use uuid::Uuid;
 use super::modele_d3::{
     corps_observations, libelle_etat_famille, libelle_etat_remise, options, DEPOTS_FAMILLE,
 };
+use super::suivis::SuivisFamille;
 use crate::noyau::coquille::use_droits;
 use crate::noyau::ecriture::{Ecriture, RetourEcriture};
 use crate::noyau::erreurs::ErreurChargement;
@@ -47,7 +48,7 @@ pub fn PageProcedureFamille() -> impl IntoView {
                     view! { <VueFamille/> }.into_any()
                 } else if d.mes_absences {
                     match moi.eleve_id {
-                        Some(id) => view! { <ProceduresEleve eleve_id=id/> }.into_any(),
+                        Some(id) => view! { <ProceduresEleve eleve_id=id/><SuivisFamille eleve_id=id/> }.into_any(),
                         None => view! {
                             <EtatVide titre="Compte non lié à une fiche élève" message="Contactez le secrétariat."/>
                         }.into_any(),
@@ -78,6 +79,7 @@ fn VueFamille() -> impl IntoView {
                         <section class="dis-enfant" aria-label=etiquette>
                             <h2 class="dis-titre-section">{titre}</h2>
                             <ProceduresEleve eleve_id=e.id/>
+                            <SuivisFamille eleve_id=e.id/>
                         </section>
                     }
                 }).collect_view()}
