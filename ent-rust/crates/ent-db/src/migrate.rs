@@ -892,6 +892,8 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("2804_resto_r1_non_repas"),
     // Socle 14, lot AC0 (2280 : registre des visiteurs ; **fin de tableau**, règle 38). Fonctions avec leur `search_path`.
     m!("2280_accueil_ac0_visiteurs"),
+    // Socle 7, lot D10 (3708 : registre du courrier ; fin de tableau, règle 38). Sous 3808 : `MIGRATION_TAG` inchangé.
+    m!("3708_documents_courrier"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un

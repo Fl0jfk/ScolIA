@@ -796,3 +796,6 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 
 ### Socle 14, lot AC0 (2026-12-05)
 **2280** `accueil_ac0_visiteurs` (registre des visiteurs : `ent_accueil_visite` avec déclencheur d'ajout seul, départ unique et anonymisation définitive ; `ent_accueil_lecture` journal d'ajout seul ; RLS, `BEFORE TRUNCATE`). Plage du socle 14 : 2280–2299 ; 2281–2299 libres. **Fin de tableau** de `migrate.rs` (règle 38). `MIGRATION_TAG` inchangé (6434).
+
+### Socle 7, lot D10 (2026-12-06)
+**3708** `documents_courrier` (registre du courrier : `ent_doc_courrier_compteur` rang par établissement, sens et année, monte d'un en un ; `ent_doc_courrier` ajout seul, gestes uniques et ordonnés (affectation, suite, scan, avis de réception) gardés par déclencheur ; `ent_doc_courrier_suivi` journal d'ajout seul ; RLS, `BEFORE TRUNCATE`). Fin de tableau de `migrate.rs` (règle 38), numéro sous 3808 : `MIGRATION_TAG` inchangé. 3 tables d'établissement avec RLS (+3 au compteur du test RLS).
