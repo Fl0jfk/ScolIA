@@ -115,6 +115,11 @@ final class CapacitesTests: XCTestCase {
     func testInclusionMesAmenagementsEtMesEleves() {
         XCTAssertTrue(Capacites.espace(me: me("parent"), droits: []).contient(.mesAmenagements))
         XCTAssertTrue(Capacites.espace(me: me("eleve", eleve: "el1"), droits: []).contient(.mesAmenagements))
+        // Relevé expliqué et discipline : élève et famille seulement ; jamais le personnel (autre porte d'entrée).
+        XCTAssertTrue(Capacites.espace(me: me("parent"), droits: []).contient(.releve))
+        XCTAssertTrue(Capacites.espace(me: me("eleve", eleve: "el1"), droits: []).contient(.discipline))
+        XCTAssertFalse(Capacites.espace(me: me("prof"), droits: []).contient(.releve))
+        XCTAssertFalse(Capacites.espace(me: me("prof"), droits: []).contient(.discipline))
         XCTAssertFalse(Capacites.espace(me: me("prof"), droits: droitsProf).contient(.aesh))
         XCTAssertFalse(Capacites.espace(me: me("cpe"), droits: [Droit(action: "appel.verifier", portee: "etablissement")]).contient(.aesh))
         XCTAssertFalse(Capacites.espace(me: me("parent"), droits: []).contient(.aesh))
