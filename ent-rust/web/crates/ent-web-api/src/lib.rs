@@ -36,6 +36,7 @@ mod cahier_c8;
 mod cahier_c9;
 mod communication;
 mod communication_s28;
+mod competences;
 mod demandes;
 mod discipline_d1;
 mod discipline_d2;

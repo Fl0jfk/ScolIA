@@ -15,6 +15,7 @@ pub mod cahier;
 pub mod campagnes;
 pub mod changements_edt;
 pub mod classes;
+pub mod competences;
 pub mod connexion;
 pub mod consultations_dossier;
 pub mod delegations;
