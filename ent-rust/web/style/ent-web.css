@@ -18,6 +18,10 @@
 @import "rgpd-droits.css";
 @import "discipline.css";
 @import "evaluations-pilotage.css";
+@import "evaluations-externes.css";
+@import "evaluations-bareme.css";
+@import "evaluations-cohabitation.css";
+@import "evaluations-appreciations.css";
 @import "rgpd-violations.css";
 
 /* --- Commun --------------------------------------------------------------- */
