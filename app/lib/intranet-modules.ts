@@ -293,7 +293,7 @@ export const INTRANET_MODULES: IntranetModule[] = [
   },
   {
     id: "domain-planning",
-    pathPrefixes: ["/domain-planning", "/api/domain-planning"],
+    pathPrefixes: ["/domain-planning", "/api/domain-planning", "/api/spe-choix"],
     allowedRoles: [
       ...DIRECTIONS,
       "administratif",
