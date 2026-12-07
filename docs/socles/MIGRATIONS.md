@@ -811,3 +811,6 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 
 ### Socle 14, lot AC2 (2026-12-07)
 **2281** `accueil_ac2_remises` (lot AC2 : `ent_accueil_remise`, ajout seul, RLS). Fin de tableau de `migrate.rs`, après 2280. 2282–2299 libres.
+
+### Socle 48, lot CG0 (2026-12-07)
+**2960** `cg0_export_comptable` (plage du socle 48 : 2960–2979 ; correctifs de l'export comptable du socle 24 : contenu conservé et figé de `ent_fin_export`, annulation tracée, pièces à identifiant avec index unique partiel sur les pièces actives, `RESTRICT` ; `ent_fin_export_compteur` numérotation continue persistée ; `ent_fin_tiers` tiers lisibles ; comptes par moyen d'encaissement dans `ent_fin_parametres` ; deux fonctions de déclencheur avec leur `search_path`). **Fin de tableau** de `migrate.rs` (règle 38). `MIGRATION_TAG` inchangé (6434). Compteurs (règle 28) : **+2 tables avec RLS** (`tests_rls.rs`), registre des données **+2** (domaine `finances`). 2961–2979 libres.

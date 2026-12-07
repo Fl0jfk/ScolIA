@@ -24,7 +24,7 @@ $$;
 
 -- Le contenu et l'empreinte d'un export ne changent plus après sa production.
 CREATE OR REPLACE FUNCTION ent_fin_export_fige() RETURNS trigger
-LANGUAGE plpgsql AS $$
+LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
     IF OLD.contenu IS NOT NULL AND NEW.contenu IS DISTINCT FROM OLD.contenu THEN
         RAISE EXCEPTION 'ent_fin_export : contenu figé (re-téléchargement à l''identique)'
@@ -70,7 +70,7 @@ ALTER TABLE ent_fin_export_piece
 
 -- La mise à jour `annule_le` d'une pièce n'est permise que pour annuler.
 CREATE OR REPLACE FUNCTION ent_fin_export_piece_fige() RETURNS trigger
-LANGUAGE plpgsql AS $$
+LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
     IF NEW.etablissement_id IS DISTINCT FROM OLD.etablissement_id OR NEW.export_id IS DISTINCT FROM OLD.export_id
        OR NEW.piece_type IS DISTINCT FROM OLD.piece_type OR NEW.piece_id IS DISTINCT FROM OLD.piece_id
