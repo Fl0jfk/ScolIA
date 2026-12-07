@@ -629,6 +629,7 @@ pub fn PageGuichet() -> impl IntoView {
             }
         };
         erreur.set(None);
+        resultats.set(None);
         ecriture.lancer(async move {
             let l = session::client().eva15_archives(&corps).await?;
             let m = match l.len() {
@@ -726,7 +727,7 @@ fn EleveArchive(e: EleveArchiveDto) -> impl IntoView {
             </p>
             <RetourEcriture ecriture=ecriture/>
             {move || guichet.get().map(|g| view! { <Guichet g=g/> })}
-            <Bulletins e=e.bulletins guichet=guichet/>
+            <Bulletins eleve=eleve e=e.bulletins guichet=guichet/>
         </section>
     }
 }
@@ -768,6 +769,7 @@ fn Guichet(g: GuichetEleveDto) -> impl IntoView {
 
 #[component]
 fn Bulletins(
+    eleve: Uuid,
     e: Vec<ent_types::evaluations_v15::BulletinArchiveDto>,
     guichet: RwSignal<Option<GuichetEleveDto>>,
 ) -> impl IntoView {
@@ -775,6 +777,12 @@ fn Bulletins(
         return view! { <p class="texte-attenue">"Aucun bulletin publié."</p> }.into_any();
     }
     let demandeur = RwSignal::new("eleve".to_string());
+    let id_demandeur = format!("evg-demandeur-{}", eleve.simple());
+    // Un guichet relu peut retirer une personne : le demandeur revient à l'élève.
+    Effect::new(move |_| {
+        guichet.track();
+        demandeur.set("eleve".to_string());
+    });
     let ecriture = Ecriture::nouveau(Callback::new(|_| {}));
     let duplicata = move |bulletin: Uuid| {
         let d = demandeur.get_untracked();
@@ -837,7 +845,7 @@ fn Bulletins(
                     }
                 }).collect_view();
                 view! {
-                    <Selection id="evg-demandeur".to_string() libelle="Qui demande le duplicata ?".to_string() valeur=demandeur options=options
+                    <Selection id=id_demandeur.clone() libelle="Qui demande le duplicata ?".to_string() valeur=demandeur options=options
                         aide="Le serveur relit le lien et les restrictions à l'instant ; sinon la réponse est un refus neutre.".to_string()/>
                     <div class="evs-ligne">{boutons}</div>
                     <RetourEcriture ecriture=ecriture/>

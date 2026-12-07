@@ -11,8 +11,9 @@ use uuid::Uuid;
 
 use crate::noyau::temps::paris_vers_utc;
 
-/// Texte au-delà duquel le serveur avertit d'une appréciation trop longue (rappel d'affichage seulement).
-pub const MOTIF_MAX: usize = 500;
+/// Bornes du motif d'annulation, identiques à celles du serveur (3 à 300 caractères).
+pub const MOTIF_MAX: usize = 300;
+pub const MOTIF_MIN: usize = 3;
 
 /// Libellé d'une nature de lot d'impression.
 pub fn libelle_nature(code: &str) -> &'static str {
@@ -139,6 +140,11 @@ pub fn motif_annulation(saisie: &str) -> Result<String, String> {
     let m = saisie.trim();
     if m.is_empty() {
         return Err("Le motif de l'annulation est obligatoire.".to_string());
+    }
+    if m.chars().count() < MOTIF_MIN {
+        return Err(format!(
+            "Le motif doit faire au moins {MOTIF_MIN} caractères."
+        ));
     }
     if m.chars().count() > MOTIF_MAX {
         return Err(format!(
@@ -310,6 +316,8 @@ mod tests {
             "erreur de classe"
         );
         assert!(motif_annulation(&"x".repeat(MOTIF_MAX + 1)).is_err());
+        assert!(motif_annulation(&"x".repeat(MOTIF_MAX)).is_ok());
+        assert!(motif_annulation("ab").is_err());
     }
 
     #[test]

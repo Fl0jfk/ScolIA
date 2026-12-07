@@ -52,6 +52,7 @@ mod dispense_vs;
 mod journal;
 mod doc_signer;
 mod conseil_classe;
+pub mod conseil_planif;
 mod info_comp;
 mod vacances;
 mod homonyme;
