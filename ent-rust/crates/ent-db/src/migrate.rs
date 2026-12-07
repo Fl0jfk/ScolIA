@@ -428,12 +428,6 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("3703_documents_mises_a_disposition"),
     m!("3704_documents_pieces"),
     m!("3705_documents_signatures"),
-    // Socle 9 (interopérabilité), plage 3900–3999 : lot X1b (moteur d'échanges : paramétrage, réception et lots, enregistrements).
-    m!("3900_echanges_parametres"),
-    m!("3901_echanges_reception_lot"),
-    m!("3902_echanges_enregistrements"),
-    // Lot X2a : correspondances confirmées, mémoire de la source (empreintes).
-    m!("3903_echanges_correspondance"),
     // Socle 8 (notifications), plage 3800–3899 : lot N1 (brique et contrat).
     m!("3800_ntf_parametres"),
     m!("3801_ntf_avis"),
@@ -907,6 +901,13 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("2660_visio_vi1_salles"),
     // Socle 7, lot D10 (3708 : registre du courrier ; fin de tableau, règle 38). Sous 3808 : `MIGRATION_TAG` inchangé.
     m!("3708_documents_courrier"),
+    // Socle 9 (interopérabilité), plage 3900–3999 : lot X1b (moteur d'échanges : paramétrage, réception et lots,
+    // enregistrements). **Fin de tableau**, règle 38. Numéros sous 6434 : `MIGRATION_TAG` inchangé.
+    m!("3900_echanges_parametres"),
+    m!("3901_echanges_reception_lot"),
+    m!("3902_echanges_enregistrements"),
+    // Lot X2a : correspondances confirmées, mémoire de la source (empreintes). Fin de tableau, règle 38.
+    m!("3903_echanges_correspondance"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
