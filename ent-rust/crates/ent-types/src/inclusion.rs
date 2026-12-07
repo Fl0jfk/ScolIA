@@ -1,0 +1,53 @@
+//! Inclusion (socle 35) : types partagés avec le web. Routes `ent-api/src/inclusion_in1.rs`. Aucune logique métier.
+
+use serde::{Deserialize, Serialize};
+
+/// Capacités de l'appelant dans l'inclusion (`GET /inclusion/mes-acces`) : sert à composer le menu, jamais à
+/// décider (chaque route revérifie). `gestion` vaut `droit` (direction), `referent` ou rien.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MesAccesInclusionDto {
+    #[serde(default)]
+    pub gestion: Option<String>,
+    #[serde(default)]
+    pub coordonnateur_upe2a: bool,
+    #[serde(default)]
+    pub accompagnant: bool,
+    #[serde(default)]
+    pub lecture_mesures: bool,
+    #[serde(default)]
+    pub famille: bool,
+    #[serde(default)]
+    pub eleve: bool,
+}
+
+/// Documents pour lesquels un modèle traduit peut être validé (liste fermée, la même que `ent-db::inclusion_in8d::DOCUMENTS` :
+/// un test de parité le vérifie).
+pub const DOCUMENTS_MODELES: [&str; 5] = [
+    "convocation_reunion",
+    "invitation_ess",
+    "information_dispositif",
+    "accord_famille",
+    "compte_rendu_reunion",
+];
+
+/// Longueur maximale du texte d'un modèle, en points de code (comme `ent-db`).
+pub const TEXTE_MODELE_MAX: usize = 8000;
+
+/// Dernière version validée d'un modèle (`GET /inclusion/modeles-traduits`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ModeleTraduitDto {
+    pub id: uuid::Uuid,
+    pub code: String,
+    pub langue: String,
+    pub version: i32,
+    pub texte: String,
+    pub valide_le: chrono::DateTime<chrono::Utc>,
+}
+
+/// Corps de `POST /inclusion/modeles-traduits` : crée la version suivante (inaltérable).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NouveauModeleTraduitDto {
+    pub code: String,
+    pub langue: String,
+    pub texte: String,
+}

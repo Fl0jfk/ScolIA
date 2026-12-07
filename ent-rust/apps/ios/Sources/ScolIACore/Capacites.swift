@@ -2,7 +2,7 @@ import Foundation
 
 /// Écrans de l'appli quotidienne (D-003), dans l'ordre d'affichage par défaut.
 public enum Module: String, CaseIterable, Identifiable, Sendable {
-    case accueil, appel, vieScolaire, absences, notes, saisieNotes, agenda, edt, messagerie, signaler, aesh, mesAmenagements, profil
+    case accueil, appel, vieScolaire, absences, notes, saisieNotes, agenda, edt, messagerie, formulaires, signaler, aesh, mesAmenagements, profil
     public var id: String { rawValue }
     public var titre: String {
         switch self {
@@ -15,6 +15,7 @@ public enum Module: String, CaseIterable, Identifiable, Sendable {
         case .agenda: return "Cahier de textes"
         case .edt: return "Emploi du temps"
         case .messagerie: return "Messages"
+        case .formulaires: return "Formulaires"
         case .signaler: return "Signaler un incident"
         case .aesh: return "Mes élèves"
         case .mesAmenagements: return "Mes aménagements"
@@ -33,6 +34,7 @@ public enum Module: String, CaseIterable, Identifiable, Sendable {
         case .agenda: return "book"
         case .edt: return "calendar"
         case .messagerie: return "envelope"
+        case .formulaires: return "doc.text"
         case .signaler: return "lock.shield"
         case .aesh: return "person.2"
         case .mesAmenagements: return "checkmark.shield"
@@ -83,8 +85,8 @@ public enum Capacites {
         var m: [Module] = [.accueil]
         var enseigne = false
         switch profil {
-        case .eleve: m += [.edt, .agenda, .notes, .messagerie, .mesAmenagements]
-        case .famille: m += [.absences, .notes, .agenda, .messagerie, .edt, .mesAmenagements]
+        case .eleve: m += [.edt, .agenda, .notes, .messagerie, .formulaires, .mesAmenagements]
+        case .famille: m += [.absences, .notes, .agenda, .messagerie, .edt, .formulaires, .mesAmenagements]
         case .personnel:
             func a(_ action: String, _ portee: (String) -> Bool = { _ in true }) -> Bool {
                 droits.contains { $0.action == action && portee($0.portee) }

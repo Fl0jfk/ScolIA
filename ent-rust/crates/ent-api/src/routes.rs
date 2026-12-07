@@ -26,7 +26,7 @@ use crate::dto::{
     PlanifierPrelevementBody, PoserEcheancierBody, RdvPsyDto, UpsertDossierPsyBody,
     UpsertFicheSanteBody, UpsertPaiBody,
     CahierTexteDto, ClasserFilBody, ConfigurerEdtCalendrierAbBody, CreerCahierTexteBody,
-    EdtCalendrierAbDto, PoserDispenseRepasBody, PoserEdtExceptionBody, PoserExigenceDocBody,
+    EdtCalendrierAbDto, PoserDispenseRepasBody, AnnulerPassageRepasBody, PoserEdtExceptionBody, PoserExigenceDocBody,
     PrelevementSepaDto,
     QuittanceDto, RappelFactureDto, ReinscriptionEnfantDto, ReinscriptionFamilleDto,
     RejeterPrelevementBody, RepondreFilBody,
@@ -743,6 +743,15 @@ pub fn router() -> Router<AppState> {
         .route("/repas/volumes/export", get(export_volumes_cuisine))
         .route("/repas/passages", get(list_passages_repas))
         .route("/repas/passages/scan", post(scan_badge_repas))
+        .route("/repas/passages/{id}/annuler", post(annuler_passage_repas))
+        .route("/repas/consignes", get(consignes_du_jour_repas))
+        // Socle 40, lot R1 : droit au repas (services, formules, non-repas, calendrier des droits).
+        .route("/eleves/{id}/repas/droits", get(droits_repas_eleve))
+        .route("/repas/points-service", get(list_points_service_repas).post(poser_point_service_repas))
+        .route("/repas/services/{id}/horaires", post(poser_horaires_service_repas))
+        .route("/repas/formules", get(list_formules_repas).post(poser_formule_repas))
+        .route("/repas/non-repas", post(poser_non_repas))
+        .route("/repas/non-repas/{id}/annuler", post(annuler_non_repas))
         .route(
             "/facturation/cantine/badge",
             get(apercu_cantine_badge).post(creer_facture_cantine_badge),
@@ -795,6 +804,7 @@ pub fn router() -> Router<AppState> {
     // Socle 42, lot V0a : sorties et voyages scolaires collectifs (`voyages.rs`).
     let r = r.merge(crate::voyages::routes());
     let r = r.merge(crate::internat::routes());
+    let r = r.merge(crate::accueil::routes());
     // Socle 42, lot V0c : prestataires, devis, commandes, avenants, boîte de réception (`voyages_achats.rs`).
     let r = r.merge(crate::voyages_achats::routes());
 
@@ -962,6 +972,8 @@ pub fn router() -> Router<AppState> {
     let r = r.merge(crate::stages::routes());
     // Socle 7, lot D3 : vérification publique des documents (routes SANS session, liste fermée de la matrice).
     let r = r.merge(crate::documents_verif::routes());
+    // Socle 7, lot D12 (courrier) : registre du courrier.
+    let r = r.merge(crate::documents_courrier::routes());
     #[cfg(feature = "labo")]
     let r = r
         .route("/labo/bootstrap", post(labo_bootstrap))
@@ -10828,7 +10840,7 @@ async fn list_passages_repas(
     session: EntSession,
     Query(q): Query<PassagesRepasQuery>,
 ) -> Result<Json<Vec<PassageRepasDto>>, (StatusCode, String)> {
-    let jour = q.jour.unwrap_or_else(today_utc);
+    let jour = q.jour.unwrap_or_else(domain_eleve::horloge::jour_paris);
     let list = state
         .ent
         .list_passages_repas_jour_for_actor(session.etablissement_id, &session.role, jour)
@@ -10856,8 +10868,8 @@ async fn list_passages_repas_eleve(
     Path(id): Path<Uuid>,
     Query(q): Query<PassagesEleveQuery>,
 ) -> Result<Json<Vec<PassageRepasDto>>, (StatusCode, String)> {
-    let debut = q.debut.unwrap_or_else(|| today_utc() - chrono::Duration::days(14));
-    let fin = q.fin.unwrap_or_else(today_utc);
+    let fin = q.fin.unwrap_or_else(domain_eleve::horloge::jour_paris);
+    let debut = q.debut.unwrap_or_else(|| fin - chrono::Duration::days(14));
     let list = state
         .ent
         .list_passages_repas_eleve_for_actor(
@@ -10880,8 +10892,15 @@ async fn scan_badge_repas(
 ) -> Result<(StatusCode, Json<PassageRepasDto>), (StatusCode, String)> {
     let kind = RepasActiviteKind::parse(&body.kind)
         .ok_or_else(|| (StatusCode::BAD_REQUEST, "kind repas invalide".into()))?;
-    let jour = body.jour.unwrap_or_else(today_utc);
-    let (passage, eleve) = state
+    // R0 : le jour du passage est celui de Paris, jamais UTC (R-RS4).
+    let jour = body.jour.unwrap_or_else(domain_eleve::horloge::jour_paris);
+    let a_posteriori = match body.cause_a_posteriori.as_deref() {
+        None => None,
+        Some(c) => Some(domain_eleve::CausePassage::parse(c).ok_or_else(|| {
+            (StatusCode::UNPROCESSABLE_ENTITY, "cause a posteriori inconnue".to_string())
+        })?),
+    };
+    let (passage, eleve, consignes) = state
         .ent
         .scan_badge_repas_for_actor(
             session.etablissement_id,
@@ -10890,13 +10909,277 @@ async fn scan_badge_repas(
             kind,
             jour,
             session.user_id,
+            chrono::Utc::now(),
+            a_posteriori,
         )
         .await
         .map_err(map_db)?;
     let mut dto = PassageRepasDto::from(&passage);
     dto.eleve_nom = Some(eleve.nom);
     dto.eleve_prenom = Some(eleve.prenom);
+    dto.consignes = Some(consignes);
     Ok((StatusCode::CREATED, Json(dto)))
+}
+
+/// Fait correctif (R-RS11, RR-07) : annule un passage au self avec une cause codée.
+async fn annuler_passage_repas(
+    State(state): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+    Json(body): Json<AnnulerPassageRepasBody>,
+) -> Result<Json<PassageRepasDto>, (StatusCode, String)> {
+    let p = state
+        .ent
+        .annuler_passage_repas_for_actor(
+            session.etablissement_id,
+            &session.role,
+            session.user_id,
+            id,
+            &body.cause,
+        )
+        .await
+        .map_err(map_db)?;
+    Ok(Json(PassageRepasDto::from(&p)))
+}
+
+// ───────────────────────── Socle 40, lot R1 : droit au repas ─────────────────────────
+
+#[derive(Debug, Deserialize)]
+struct DroitsRepasQuery {
+    du: NaiveDate,
+    au: NaiveDate,
+    activite_id: Option<Uuid>,
+}
+
+/// Calendrier des droits d'un élève (RES-129, RES-130) : mêmes droits d'accès que la section « repas » du dossier ;
+/// chaque ligne porte sa phrase fixe, jamais un motif saisi.
+async fn droits_repas_eleve(
+    State(state): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+    Query(q): Query<DroitsRepasQuery>,
+) -> Result<Json<Vec<ent_db::LigneDroit>>, (StatusCode, String)> {
+    let dossier = state
+        .ent
+        .get_dossier_for_actor(session.etablissement_id, session.user_id, &session.role, id, today_utc())
+        .await
+        .map_err(map_db)?
+        .ok_or_else(|| (StatusCode::NOT_FOUND, "dossier inaccessible".into()))?;
+    if !dossier.sections.repas {
+        return Err((StatusCode::FORBIDDEN, "section repas inaccessible".into()));
+    }
+    let lignes = state
+        .ent
+        .droits_eleve(session.etablissement_id, id, q.du, q.au, q.activite_id)
+        .await
+        .map_err(map_db)?;
+    Ok(Json(lignes))
+}
+
+fn lecture_repas_permise(role: &str) -> Result<(), (StatusCode, String)> {
+    if ent_db::PgEnt::role_can_manage_repas(role) || ent_db::PgEnt::role_can_scan_repas(role) {
+        Ok(())
+    } else {
+        Err((StatusCode::FORBIDDEN, "accès refusé".into()))
+    }
+}
+
+#[derive(Debug, Deserialize)]
+struct PointServiceBody {
+    id: Option<Uuid>,
+    libelle: String,
+    #[serde(default = "vrai")]
+    actif: bool,
+}
+
+fn vrai() -> bool {
+    true
+}
+
+async fn list_points_service_repas(
+    State(state): State<AppState>,
+    session: EntSession,
+) -> Result<Json<Vec<ent_db::PointService>>, (StatusCode, String)> {
+    lecture_repas_permise(&session.role)?;
+    Ok(Json(state.ent.points_service_lister(session.etablissement_id).await.map_err(map_db)?))
+}
+
+async fn poser_point_service_repas(
+    State(state): State<AppState>,
+    session: EntSession,
+    Json(b): Json<PointServiceBody>,
+) -> Result<Json<ent_db::PointService>, (StatusCode, String)> {
+    let p = state
+        .ent
+        .point_service_poser_for_actor(session.etablissement_id, &session.role, b.id, &b.libelle, b.actif)
+        .await
+        .map_err(map_db)?;
+    Ok(Json(p))
+}
+
+#[derive(Debug, Deserialize)]
+struct HorairesServiceBody {
+    debut: Option<NaiveTime>,
+    fin: Option<NaiveTime>,
+    lun: bool,
+    mar: bool,
+    mer: bool,
+    jeu: bool,
+    ven: bool,
+    #[serde(default)]
+    sam: bool,
+    #[serde(default)]
+    dim: bool,
+}
+
+async fn poser_horaires_service_repas(
+    State(state): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<HorairesServiceBody>,
+) -> Result<StatusCode, (StatusCode, String)> {
+    let horaires = match (b.debut, b.fin) {
+        (Some(d), Some(f)) => Some((d, f)),
+        (None, None) => None,
+        _ => return Err((StatusCode::UNPROCESSABLE_ENTITY, "début et fin vont ensemble".into())),
+    };
+    let jours = domain_eleve::JoursMasque {
+        lun: b.lun,
+        mar: b.mar,
+        mer: b.mer,
+        jeu: b.jeu,
+        ven: b.ven,
+        sam: b.sam,
+        dim: b.dim,
+    };
+    state
+        .ent
+        .service_horaires_poser_for_actor(session.etablissement_id, &session.role, id, horaires, jours)
+        .await
+        .map_err(map_db)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn list_formules_repas(
+    State(state): State<AppState>,
+    session: EntSession,
+) -> Result<Json<Vec<ent_db::FormuleRepas>>, (StatusCode, String)> {
+    lecture_repas_permise(&session.role)?;
+    Ok(Json(state.ent.formules_lister(session.etablissement_id).await.map_err(map_db)?))
+}
+
+#[derive(Debug, Deserialize)]
+struct FormuleBody {
+    activite_id: Uuid,
+    code: String,
+    #[serde(default = "vrai")]
+    ouverte_dp: bool,
+    #[serde(default = "vrai")]
+    ouverte_internes: bool,
+    #[serde(default)]
+    ouverte_externes: bool,
+    #[serde(default)]
+    ouverte_commensaux: bool,
+    heure_limite_reservation: Option<NaiveTime>,
+    #[serde(default)]
+    veille: bool,
+    heure_limite_annulation: Option<NaiveTime>,
+    #[serde(default)]
+    annulation_forfait_permise: bool,
+}
+
+async fn poser_formule_repas(
+    State(state): State<AppState>,
+    session: EntSession,
+    Json(b): Json<FormuleBody>,
+) -> Result<Json<ent_db::FormuleRepas>, (StatusCode, String)> {
+    let code = domain_eleve::FormuleCode::parse(&b.code)
+        .ok_or_else(|| (StatusCode::UNPROCESSABLE_ENTITY, "formule inconnue".to_string()))?;
+    let f = state
+        .ent
+        .formule_poser_for_actor(
+            session.etablissement_id,
+            &session.role,
+            ent_db::FormuleSaisie {
+                activite_id: b.activite_id,
+                code,
+                ouverte_dp: b.ouverte_dp,
+                ouverte_internes: b.ouverte_internes,
+                ouverte_externes: b.ouverte_externes,
+                ouverte_commensaux: b.ouverte_commensaux,
+                heure_limite_reservation: b.heure_limite_reservation,
+                veille: b.veille,
+                heure_limite_annulation: b.heure_limite_annulation,
+                annulation_forfait_permise: b.annulation_forfait_permise,
+            },
+        )
+        .await
+        .map_err(map_db)?;
+    Ok(Json(f))
+}
+
+#[derive(Debug, Deserialize)]
+struct NonRepasBody {
+    eleve_id: Uuid,
+    activite_id: Uuid,
+    jour: NaiveDate,
+    /// Cause codée (R-RS7) ; aucun champ de texte libre n'existe.
+    cause: String,
+}
+
+/// Non-repas posé par le secrétariat ou la vie scolaire (RES-126).
+async fn poser_non_repas(
+    State(state): State<AppState>,
+    session: EntSession,
+    Json(b): Json<NonRepasBody>,
+) -> Result<StatusCode, (StatusCode, String)> {
+    let cause = domain_eleve::CauseNonRepas::parse(&b.cause)
+        .ok_or_else(|| (StatusCode::UNPROCESSABLE_ENTITY, "cause de non-repas inconnue".to_string()))?;
+    state
+        .ent
+        .non_repas_poser_for_actor(
+            session.etablissement_id,
+            &session.role,
+            session.user_id,
+            ent_db::NonRepasSaisi { eleve_id: b.eleve_id, activite_id: b.activite_id, jour: b.jour, cause },
+            Utc::now(),
+        )
+        .await
+        .map_err(map_db)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn annuler_non_repas(
+    State(state): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+) -> Result<StatusCode, (StatusCode, String)> {
+    state
+        .ent
+        .non_repas_annuler_for_actor(session.etablissement_id, &session.role, session.user_id, id, Utc::now())
+        .await
+        .map_err(map_db)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Liste du jour des consignes alimentaires (audience « restauration »). Lecture journalisée ; santé désactivée :
+/// bandeau, aucune liste de remplacement (R-RS15).
+async fn consignes_du_jour_repas(
+    State(state): State<AppState>,
+    session: EntSession,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    let res = state
+        .ent
+        .consignes_du_jour_repas_for_actor(session.etablissement_id, &session.role, session.user_id)
+        .await
+        .map_err(map_db)?;
+    Ok(Json(match res {
+        Ok(liste) => serde_json::json!({ "etat": "disponibles", "eleves": liste }),
+        Err(()) => serde_json::json!({
+            "etat": "sante_desactivee",
+            "message": "Consignes alimentaires non gérées dans ScolIA : la liste de l'infirmerie fait foi.",
+        }),
+    }))
 }
 
 #[derive(Debug, Deserialize)]
@@ -12579,10 +12862,17 @@ async fn poser_dispense_repas(
                 eleve_id: id,
                 activite_id: body.activite_id,
                 jour: body.jour,
-                motif: body.motif,
+                // R0 (RR-09) : seule la cause codée est retenue ; `motif` (libre) est ignoré.
+                cause: match body.cause.as_deref() {
+                    None => domain_eleve::CauseDispense::Autre,
+                    Some(c) => domain_eleve::CauseDispense::parse(c).ok_or_else(|| {
+                        (StatusCode::UNPROCESSABLE_ENTITY, "cause de dispense inconnue".to_string())
+                    })?,
+                },
                 source,
                 actor_user_id: Some(session.user_id.to_string()),
             },
+            chrono::Utc::now(),
         )
         .await
         .map_err(map_db)?;
@@ -12611,6 +12901,7 @@ async fn annuler_dispense_repas(
             dispense_id,
             session.user_id,
             &session.role,
+            chrono::Utc::now(),
         )
         .await
         .map_err(map_db)?;
