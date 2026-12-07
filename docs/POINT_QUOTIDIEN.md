@@ -6,6 +6,29 @@ Légende des étapes d'un socle (D-021) : C = conception Opus, Pe = passe person
 
 ---
 
+## 2026-12-07 (lundi soir, 18 h 45 Paris) — point du jour
+
+Point court (consigne d'économie du quota). Pas de veille de la PR 93 : les verdicts viennent des runs d'ENT relevés ce soir.
+
+**Sur ENT.** ENT = **75027526** (PR 381, visio VI1c, lock web et serde_json 1.0.157, 18 h 48 Paris). **Pas de verdict sur cette tête** : son run « ENT Rust » est en cours. **Dernier run « ENT Rust » vert : 93858914** (PR 386, socle 23 B3), qui contient déjà le correctif disque (366). Le workflow « CI » est vert sur toutes les têtes d'ENT récentes.
+
+Rouges d'ENT depuis hier, tous expliqués : 3ee24d57 et 3f9abbba (lock web périmé après la 375, ent-visio manquant, et avis RUSTSEC-2026-0649/0650 sur serde_json 1.0.154), corrigés par la 381 ; 0def9f56 (« Frontend — build release du serveur » : runner perdu après 11 min, sans journal, aucune garde mémoire sur ce job), correctif en PR 390. Le 3da26843 a été annulé par le versement suivant.
+
+Versées depuis hier soir (dix-huit PR) : 366 (CI, disque), 373, 348 (registre du courrier D10), 343, 376, 377 (écrans évaluations V15 et correctifs), 367 (socle 9 X1a), 299 (accueil AC2), 375 (visio VI1b), 378 (écran du registre du courrier), 380 (AC3), 381, plus 340 (bulletins B5), 374 (conseils B1), 379 (B2), 386 (B3), 387 (santé SW4/SW5), 4ec682a9 et autres versements par les fils.
+
+**Prêt mais pas encore sur ENT** : 54 PR ouvertes vers ENT, dont onze hors brouillon : 392 (visio VI1d), 391 (exercices en ligne élève), 390 (CI, garde mémoire du build serveur, la mienne), 389 (conseils B4), 388 (paie RH0), 382 (AC4, refusionnée, CI en cours), 371 (comptabilité CG0), 368 (interopérabilité X1b), 354, 352, 323. Les autres sont en brouillon (formatage et audits seulement).
+
+**En cours** : une vingtaine de fils de code (compétences, discipline et évaluations, conseils de classe, accueil et sûreté, visio, courrier, interopérabilité, paie et comptabilité, mobile, web).
+
+**Conçu mais pas codé** : la file écrite sur ent-mc0hoe n'a pas été remise à jour depuis le 26.
+
+**Décisions attendues de Florian** : aucune. L'autorisation permanente de versement tient ; au premier rouge d'ENT, retour à une PR à la fois (c'est le cas depuis 0def9f56).
+
+**À fournir par Florian plus tard** : rien de nouveau (F-08 Scaleway, F-09 comptes Apple et Google Play avant mars 2027, exports anonymisés Charlemagne ; voir `A_FOURNIR_PAR_FLORIAN.md`).
+
+**Ce qui a coincé** : conflits répétés sur les compteurs partagés (actions, RLS, MIGRATIONS.md, lib.rs d'ent-db) : chaque versement oblige les PR suivantes à refusionner ENT, ce qui ralentit la file. Runners saturés par intermittence : plusieurs jobs d'archive ou de build perdus sans journal puis relancés ; la relance est refusée par GitHub tant que le run n'est pas terminé. Deux incidents d'audit/lock communs à toutes les PR (lock web, serde_json) levés par la 381.
+
+---
 
 ## 2026-12-06 (dimanche soir, 18 h 45 Paris) — point du jour
 
