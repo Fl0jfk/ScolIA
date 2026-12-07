@@ -12,13 +12,13 @@ use axum::routing::post;
 use axum::{Json, Router};
 use chrono::Utc;
 use ent_db::EntreeVisio;
-use ent_visio::livekit::{ConfigLiveKit, LiveKit, TransportHttp};
-use ent_visio::port::ErreurMedia;
+use ent_visio::livekit::{ConfigLiveKit, LiveKit};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::auth::EntSession;
 use crate::routes::map_db;
+use crate::visio_transport::TransportUreq;
 use crate::AppState;
 
 type Res<T> = Result<T, (StatusCode, String)>;
@@ -29,16 +29,8 @@ pub fn routes() -> Router<AppState> {
         .route("/visio/rdv/{creneau_id}/admettre", post(admettre))
 }
 
-/// Ce lot n'émet que des jetons (calcul local) : aucun appel d'administration ne part du serveur.
-struct SansTransport;
-impl TransportHttp for SansTransport {
-    fn post_json(&self, _url: &str, _jeton: &str, _corps: &str) -> Result<(), ErreurMedia> {
-        Err(ErreurMedia::Indisponible)
-    }
-}
-
 /// Configuration du serveur média lue dans l'environnement : (adresse publique, adaptateur).
-fn serveur_media() -> Result<(String, LiveKit<SansTransport>), (StatusCode, String)> {
+fn serveur_media() -> Result<(String, LiveKit<TransportUreq>), (StatusCode, String)> {
     let indisponible = || {
         (
             StatusCode::SERVICE_UNAVAILABLE,
@@ -49,7 +41,7 @@ fn serveur_media() -> Result<(String, LiveKit<SansTransport>), (StatusCode, Stri
     let cle = std::env::var("ENT_LIVEKIT_CLE_API").map_err(|_| indisponible())?;
     let secret = std::env::var("ENT_LIVEKIT_SECRET_API").map_err(|_| indisponible())?;
     let config = ConfigLiveKit::nouvelle(&url, &cle, &secret).map_err(|_| indisponible())?;
-    Ok((url, LiveKit::new(config, SansTransport)))
+    Ok((url, LiveKit::new(config, TransportUreq::new())))
 }
 
 #[derive(Debug, Serialize)]
