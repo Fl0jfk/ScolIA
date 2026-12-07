@@ -380,6 +380,7 @@ mod visio_vi1;
 mod conseils_b1;
 mod accueil_ac1;
 mod accueil_ac2;
+mod accueil_ac3;
 mod internat_securite;
 mod internat_sorties;
 mod dispense_vs_repo;
@@ -1056,6 +1057,8 @@ mod tests_visio_vi1;
 mod tests_accueil_ac1;
 #[cfg(all(test, feature = "labo"))]
 mod tests_accueil_ac2;
+#[cfg(all(test, feature = "labo"))]
+mod tests_accueil_ac3;
 #[cfg(all(test, feature = "labo"))]
 mod tests_internat_i5;
 #[cfg(all(test, feature = "labo"))]
