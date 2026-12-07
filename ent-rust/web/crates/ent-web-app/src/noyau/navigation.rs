@@ -374,11 +374,14 @@ pub fn entrees_avec_moteur(droits: Droits, moteur: &DroitsMoteur) -> Vec<EntreeN
             SECRETARIAT_BULLETINS,
             NomIcone::Ecole,
         ));
-        v.push(entree(
-            "Guichet des bulletins",
-            GUICHET_BULLETINS,
-            NomIcone::Ecole,
-        ));
+        // Le guichet lit les personnes liées à l'élève : il exige aussi `responsables.lire` (le serveur reste juge).
+        if moteur.a("responsables.lire") {
+            v.push(entree(
+                "Guichet des bulletins",
+                GUICHET_BULLETINS,
+                NomIcone::Ecole,
+            ));
+        }
     }
     if droits.personnel && (moteur.a("notes.saisir") || moteur.a("notes.lire")) {
         v.push(entree(
