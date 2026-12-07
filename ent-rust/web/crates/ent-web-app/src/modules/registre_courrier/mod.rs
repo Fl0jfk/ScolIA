@@ -286,12 +286,11 @@ fn DialogueArrivee(ouvert: RwSignal<bool>, ecriture: Ecriture, moi: Uuid) -> imp
                     Ok(format!("Courrier enregistré sous le numéro {}.", c.numero))
                 });
                 ouvert.set(false);
-                (
-                    correspondant.set(String::new()),
-                    objet.set(String::new()),
-                    date.set(String::new()),
-                );
-                (service.set(String::new()), a_moi.set(false));
+                correspondant.set(String::new());
+                objet.set(String::new());
+                date.set(String::new());
+                service.set(String::new());
+                a_moi.set(false);
             }
         }
     };
@@ -344,11 +343,9 @@ fn DialogueDepart(ouvert: RwSignal<bool>, ecriture: Ecriture) -> impl IntoView {
                     Ok(format!("Départ enregistré sous le numéro {}.", c.numero))
                 });
                 ouvert.set(false);
-                (
-                    correspondant.set(String::new()),
-                    objet.set(String::new()),
-                    date.set(String::new()),
-                );
+                correspondant.set(String::new());
+                objet.set(String::new());
+                date.set(String::new());
                 numero.set(String::new());
             }
         }
