@@ -27,6 +27,7 @@ import { webPushSchema } from "./schema-web-push";
 import { secretSantaSchema } from "./schema-secret-santa";
 import { userAvatarSchema } from "./schema-user-avatar";
 import { partenariatsSchema } from "./schema-partenariats";
+import { speChoixSchema } from "./schema-spe-choix";
 import { rdvInscriptionSchema } from "./schema-rdv-inscription";
 import { socleFaitsSchema } from "./schema-socle-faits";
 import { familleMessagingSchema } from "./schema-famille-messaging";
@@ -47,6 +48,7 @@ export * from "./schema-web-push";
 export * from "./schema-secret-santa";
 export * from "./schema-user-avatar";
 export * from "./schema-partenariats";
+export * from "./schema-spe-choix";
 export * from "./schema-portes-ouvertes";
 export * from "./schema-rdv-inscription";
 export * from "./schema-socle-faits";
@@ -996,6 +998,7 @@ export const appSchema = {
   ...secretSantaSchema,
   ...userAvatarSchema,
   ...partenariatsSchema,
+  ...speChoixSchema,
   ...rdvInscriptionSchema,
   ...socleFaitsSchema,
   ...familleMessagingSchema,
