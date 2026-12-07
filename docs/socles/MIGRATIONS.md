@@ -826,3 +826,7 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 
 ### Socle 14, lot AC0 (2026-12-05)
 **2280** `accueil_ac0_visiteurs` (registre des visiteurs : `ent_accueil_visite` avec déclencheur d'ajout seul, départ unique et anonymisation définitive ; `ent_accueil_lecture` journal d'ajout seul ; RLS, `BEFORE TRUNCATE`). Plage du socle 14 : 2280–2299 ; 2281–2299 libres. **Fin de tableau** de `migrate.rs` (règle 38). `MIGRATION_TAG` inchangé (6434).
+
+**2767** `examens_ex8_copies` (socle 38, lot EX8) : `ent_exa_copie` (une copie par candidat, numéro d'anonymat, correcteur, états rendue/répartie/corrigée/perdue ; aucune note) et `ent_exa_anonymat_levee` (une fois, toutes copies non perdues corrigées) ; gardes SQL, RLS. Fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé. Compteur RLS **+2**.
+
+**2771** `examens_ex12_inscriptions` (socle 38, lot EX12) : `ent_exa_inscription` (état déclaré préparée/saisie/confirmée/déposée/retirée), `ent_exa_inscription_option`, `ent_exa_inscription_confirmation` (version, référence et empreinte, date de signature écrite une fois), `ent_exa_inscription_signature` (ajout seul), `ent_exa_inscription_correction` ; gardes SQL, RLS. Fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé. Compteur RLS **+5**.

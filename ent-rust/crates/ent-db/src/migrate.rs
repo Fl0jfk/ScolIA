@@ -905,6 +905,10 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("2765_examens_ex6_jour_j"),
     // Socle 38 examens, lot EX7 (2766, sujets confidentiels, auteurs, journal d'accès, impressions ; **fin de tableau**, règle 38).
     m!("2766_examens_ex7_sujets"),
+    // Socle 38 examens, lot EX8 (2767, copies, répartition, anonymat ; **fin de tableau**, règle 38).
+    m!("2767_examens_ex8_copies"),
+    // Socle 38 examens, lot EX12 (2771, inscriptions nationales, confirmations signées, corrections ; **fin de tableau**, règle 38).
+    m!("2771_examens_ex12_inscriptions"),
     // Socle 22, lot C2, première partie (2444 : positionnements historisés, source « observation » ; **fin de tableau**, règle 38).
     // Ses fonctions portent leur `search_path`. Numéro sous 6429 : `MIGRATION_TAG` inchangé.
     m!("2444_competences_c2_positionnements"),
