@@ -260,6 +260,61 @@ pub enum Action {
     ConseilsPreparer,
     /// Socle 14, lot AC2 : voir qui peut prendre un élève et le remettre à une personne vérifiée (ou refuser).
     AccueilRemise,
+    // ── Socle 49, lot RH0 : droits RH et paie (`49_PAIE.md` §22.1). AUCUN rôle historique ne les détient par défaut. ──
+    /// Paramétrer la RH : employeur, convention, rubriques, adaptateur de paie, modèles de contrats.
+    RhParametrer,
+    /// Gérer les postes à pourvoir et les candidatures.
+    RhRecruter,
+    /// Lire les dossiers RH des salariés (jamais la rémunération).
+    RhDossierLire,
+    /// Tenir les dossiers RH : pièces, échéances, attestations.
+    RhDossierGerer,
+    /// Préparer les contrats, avenants et courriers (sans les signer).
+    RhContratPreparer,
+    /// Signer les contrats et les ruptures, sur délégation du président.
+    RhContratSigner,
+    /// Instruire et notifier les sanctions du droit du travail.
+    RhDisciplinaire,
+    /// Gérer la durée du travail et les compteurs de congés.
+    RhTempsGerer,
+    /// Valider les heures constatées.
+    RhTempsValider,
+    /// Lire le tableau des échéances RH.
+    RhEcheancesLire,
+    /// Santé et sécurité au travail : visites, avis d'aptitude, accidents, DUERP.
+    RhSstGerer,
+    /// Conduire les entretiens professionnels.
+    RhEntretiensGerer,
+    /// Gérer le plan de formation des salariés.
+    RhFormationGerer,
+    /// Lire le registre unique du personnel.
+    RhRegistreLire,
+    /// Rapports RH agrégés (effectifs, seuils, catégories).
+    RhRapports,
+    /// Gérer la rémunération de référence des salariés.
+    PaieRemunerationsGerer,
+    /// Lire la rémunération de référence (comparaison), avec journalisation.
+    PaieLireRemunerations,
+    /// Collecter et saisir les variables de paie (primes, heures).
+    PaieVariablesGerer,
+    /// Décider des primes et des variables contestées.
+    PaieVariablesDecider,
+    /// Arrêter la période de paie (confirmation renforcée).
+    PaieArreter,
+    /// Exporter les variables vers le logiciel de paie (usage unique).
+    PaieExporter,
+    /// Importer les retours du logiciel de paie (bulletins, journal, compteurs).
+    PaieRetourImporter,
+    /// Lire le bulletin individuel d'un salarié, sur motif journalisé.
+    PaieBulletinsLire,
+    /// Valider l'IBAN d'un salarié (confirmation renforcée).
+    PaieIbanValider,
+    /// Préparer le fichier des nets à payer via la comptabilité.
+    PaiePayer,
+    /// Lire la masse salariale et les coûts agrégés (jamais nominatifs).
+    PaieLireAgrege,
+    /// Préparer les états aux payeurs externes (mutualisateur, rectorat).
+    RhEtatsExporter,
     /// Socle 33, lot VI1c : entrer dans une salle de visio dont on est un participant attendu (le contexte décide, R-VI1).
     /// Droit des personnels : les familles et les élèves n'ont aucun droit de catalogue, leur accès vient du contexte.
     VisioEntrer,
@@ -847,7 +902,7 @@ pub enum Portee {
 }
 
 impl Action {
-    pub const TOUTES: [Action; 341] = [
+    pub const TOUTES: [Action; 368] = [
         Action::NotesLire,
         Action::NotesSaisir,
         Action::CompetencesEvaluer,
@@ -1155,6 +1210,34 @@ impl Action {
         Action::ConseilsParametrer,
         Action::ConseilsPreparer,
         Action::AccueilRemise,
+        // Socle 49, lot RH0 (droits RH et paie, sans rôle par défaut).
+        Action::RhParametrer,
+        Action::RhRecruter,
+        Action::RhDossierLire,
+        Action::RhDossierGerer,
+        Action::RhContratPreparer,
+        Action::RhContratSigner,
+        Action::RhDisciplinaire,
+        Action::RhTempsGerer,
+        Action::RhTempsValider,
+        Action::RhEcheancesLire,
+        Action::RhSstGerer,
+        Action::RhEntretiensGerer,
+        Action::RhFormationGerer,
+        Action::RhRegistreLire,
+        Action::RhRapports,
+        Action::PaieRemunerationsGerer,
+        Action::PaieLireRemunerations,
+        Action::PaieVariablesGerer,
+        Action::PaieVariablesDecider,
+        Action::PaieArreter,
+        Action::PaieExporter,
+        Action::PaieRetourImporter,
+        Action::PaieBulletinsLire,
+        Action::PaieIbanValider,
+        Action::PaiePayer,
+        Action::PaieLireAgrege,
+        Action::RhEtatsExporter,
         Action::VisioEntrer,
         Action::VisioAnimer,
         Action::VisioParametrer,
@@ -1340,6 +1423,33 @@ impl Action {
             Self::ConseilsParametrer => "conseils.parametrer",
             Self::ConseilsPreparer => "conseils.preparer",
             Self::AccueilRemise => "accueil.remise",
+            Self::RhParametrer => "rh.parametrer",
+            Self::RhRecruter => "rh.recruter",
+            Self::RhDossierLire => "rh.dossier.lire",
+            Self::RhDossierGerer => "rh.dossier.gerer",
+            Self::RhContratPreparer => "rh.contrat.preparer",
+            Self::RhContratSigner => "rh.contrat.signer",
+            Self::RhDisciplinaire => "rh.disciplinaire",
+            Self::RhTempsGerer => "rh.temps.gerer",
+            Self::RhTempsValider => "rh.temps.valider",
+            Self::RhEcheancesLire => "rh.echeances.lire",
+            Self::RhSstGerer => "rh.sst.gerer",
+            Self::RhEntretiensGerer => "rh.entretiens.gerer",
+            Self::RhFormationGerer => "rh.formation.gerer",
+            Self::RhRegistreLire => "rh.registre.lire",
+            Self::RhRapports => "rh.rapports",
+            Self::PaieRemunerationsGerer => "paie.remunerations.gerer",
+            Self::PaieLireRemunerations => "paie.lire_remunerations",
+            Self::PaieVariablesGerer => "paie.variables.gerer",
+            Self::PaieVariablesDecider => "paie.variables.decider",
+            Self::PaieArreter => "paie.arreter",
+            Self::PaieExporter => "paie.exporter",
+            Self::PaieRetourImporter => "paie.retour.importer",
+            Self::PaieBulletinsLire => "paie.bulletins.lire",
+            Self::PaieIbanValider => "paie.iban.valider",
+            Self::PaiePayer => "paie.payer",
+            Self::PaieLireAgrege => "paie.lire_agrege",
+            Self::RhEtatsExporter => "rh.etats.exporter",
             Self::VisioEntrer => "visio.entrer",
             Self::VisioAnimer => "visio.animer",
             Self::VisioParametrer => "visio.parametrer",
@@ -1687,6 +1797,33 @@ impl Action {
             Self::ConseilsParametrer => "Paramétrer les mentions des conseils de classe",
             Self::ConseilsPreparer => "Préparer un conseil de classe (avis, notes au président, élèves à discuter)",
             Self::AccueilRemise => "Remettre un élève à une personne autorisée, ou refuser la remise",
+            Self::RhParametrer => "Paramétrer la RH : employeur, convention, rubriques, adaptateur de paie, modèles de contrats",
+            Self::RhRecruter => "Gérer les postes à pourvoir et les candidatures",
+            Self::RhDossierLire => "Lire les dossiers RH des salariés (jamais la rémunération)",
+            Self::RhDossierGerer => "Tenir les dossiers RH : pièces, échéances, attestations",
+            Self::RhContratPreparer => "Préparer les contrats, avenants et courriers (sans les signer)",
+            Self::RhContratSigner => "Signer les contrats et les ruptures, sur délégation du président",
+            Self::RhDisciplinaire => "Instruire et notifier les sanctions du droit du travail",
+            Self::RhTempsGerer => "Gérer la durée du travail et les compteurs de congés",
+            Self::RhTempsValider => "Valider les heures constatées",
+            Self::RhEcheancesLire => "Lire le tableau des échéances RH",
+            Self::RhSstGerer => "Santé et sécurité au travail : visites, avis d'aptitude, accidents, DUERP",
+            Self::RhEntretiensGerer => "Conduire les entretiens professionnels",
+            Self::RhFormationGerer => "Gérer le plan de formation des salariés",
+            Self::RhRegistreLire => "Lire le registre unique du personnel",
+            Self::RhRapports => "Rapports RH agrégés (effectifs, seuils, catégories)",
+            Self::PaieRemunerationsGerer => "Gérer la rémunération de référence des salariés",
+            Self::PaieLireRemunerations => "Lire la rémunération de référence (comparaison), avec journalisation",
+            Self::PaieVariablesGerer => "Collecter et saisir les variables de paie (primes, heures)",
+            Self::PaieVariablesDecider => "Décider des primes et des variables contestées",
+            Self::PaieArreter => "Arrêter la période de paie (confirmation renforcée)",
+            Self::PaieExporter => "Exporter les variables vers le logiciel de paie (usage unique)",
+            Self::PaieRetourImporter => "Importer les retours du logiciel de paie (bulletins, journal, compteurs)",
+            Self::PaieBulletinsLire => "Lire le bulletin individuel d'un salarié, sur motif journalisé",
+            Self::PaieIbanValider => "Valider l'IBAN d'un salarié (confirmation renforcée)",
+            Self::PaiePayer => "Préparer le fichier des nets à payer via la comptabilité",
+            Self::PaieLireAgrege => "Lire la masse salariale et les coûts agrégés (jamais nominatifs)",
+            Self::RhEtatsExporter => "Préparer les états aux payeurs externes (mutualisateur, rectorat)",
             Self::VisioEntrer => "Rejoindre une salle de visioconférence dont on est un participant attendu",
             Self::VisioAnimer => "Tenir une salle de visioconférence : ouvrir, admettre, exclure, fermer",
             Self::VisioParametrer => "Paramétrer la visioconférence de l'établissement",
@@ -1958,6 +2095,9 @@ impl Action {
             // Socle 6 (§14.2) : inclusions explicites, aucune autre.
             Self::PersonnelsLire => &[Self::PersonnelsGerer],
             Self::PersonnelsServicesLire => &[Self::ServicesGerer],
+            // Socle 49 (§22.1) : gérer un dossier RH inclut le lire ; gérer la rémunération de référence inclut la comparer.
+            Self::RhDossierLire => &[Self::RhDossierGerer],
+            Self::PaieLireRemunerations => &[Self::PaieRemunerationsGerer],
             // Socle 5, S6 (§13.2) : `referentiel.gerer` reste un raccourci qui les couvre toutes ; composer son
             // groupe et créer une activité sont aussi couverts par les droits de gestion correspondants.
             Self::StructureGerer | Self::AffectationsGerer => &[Self::ReferentielGerer],
@@ -2107,6 +2247,34 @@ impl Action {
             }
             // Socle 14, lot AC0 : le registre des visiteurs est celui de l'établissement entier.
             Self::AccueilVisiteurs | Self::AccueilRegistre | Self::AccueilRemise => &[Portee::Etablissement],
+            // Socle 49, lot RH0 : établissement seulement (employeur unique par établissement).
+            Self::RhParametrer
+            | Self::RhRecruter
+            | Self::RhDossierLire
+            | Self::RhDossierGerer
+            | Self::RhContratPreparer
+            | Self::RhContratSigner
+            | Self::RhDisciplinaire
+            | Self::RhTempsGerer
+            | Self::RhTempsValider
+            | Self::RhEcheancesLire
+            | Self::RhSstGerer
+            | Self::RhEntretiensGerer
+            | Self::RhFormationGerer
+            | Self::RhRegistreLire
+            | Self::RhRapports
+            | Self::PaieRemunerationsGerer
+            | Self::PaieLireRemunerations
+            | Self::PaieVariablesGerer
+            | Self::PaieVariablesDecider
+            | Self::PaieArreter
+            | Self::PaieExporter
+            | Self::PaieRetourImporter
+            | Self::PaieBulletinsLire
+            | Self::PaieIbanValider
+            | Self::PaiePayer
+            | Self::PaieLireAgrege
+            | Self::RhEtatsExporter => &[Portee::Etablissement],
             Self::VisioEntrer | Self::VisioAnimer | Self::VisioParametrer => &[Portee::Etablissement],
             // Socle 23, lot B1 : la planification des conseils est d'établissement entier.
             Self::ConseilsPlanifier | Self::ConseilsDeleguer | Self::ConseilsParametrer | Self::ConseilsPreparer | Self::ConseilsTenir => &[Portee::Etablissement],
@@ -4981,6 +5149,52 @@ mod f1_droits_fins {
     fn portees_des_droits_financiers_etablissement_seulement() {
         for a in Action::TOUTES.iter().filter(|a| a.code().starts_with("facturation.")) {
             assert_eq!(a.portees_admises(), &[Portee::Etablissement], "{}", a.code());
+        }
+    }
+
+    /// Socle 49, lot RH0 : les 27 droits RH et paie (`49_PAIE.md` §22.1) existent, se relisent, n'admettent que
+    /// l'établissement, et aucun profil historique (administrateur compris) ne les détient par défaut : c'est
+    /// un rôle paramétré (D-017), accordé par l'administrateur, qui les ouvre.
+    #[test]
+    fn rh0_droits_rh_et_paie_vides_par_defaut() {
+        let rh: Vec<Action> = Action::TOUTES
+            .iter()
+            .copied()
+            .filter(|a| a.code().starts_with("rh.") || a.code().starts_with("paie."))
+            .collect();
+        assert_eq!(rh.len(), 27, "{:?}", rh.iter().map(|a| a.code()).collect::<Vec<_>>());
+        let mut vus = std::collections::HashSet::new();
+        for a in &rh {
+            assert!(vus.insert(a.code()), "doublon {}", a.code());
+            assert_eq!(Action::parse(a.code()), Some(*a), "{} ne se relit pas", a.code());
+            assert_eq!(a.portees_admises(), &[Portee::Etablissement], "{}", a.code());
+            assert!(!a.libelle().is_empty());
+        }
+        for r in [
+            Role::Admin, Role::Direction, Role::Administratif, Role::Cpe, Role::Compta, Role::Prof, Role::Infirmerie,
+            Role::Psy, Role::Accueil, Role::Personnel, Role::Parent, Role::Eleve,
+        ] {
+            let d: Vec<&str> = modele_par_defaut(r)
+                .into_iter()
+                .map(|(a, _)| a.code())
+                .filter(|c| c.starts_with("rh.") || c.starts_with("paie."))
+                .collect();
+            assert!(d.is_empty(), "{r:?} ne doit détenir aucun droit RH ni paie par défaut : {d:?}");
+        }
+    }
+
+    /// Socle 49 : inclusions explicites et rien d'autre (la décision d'une prime, l'arrêté, l'IBAN et la lecture
+    /// d'un bulletin ne s'obtiennent jamais par un droit de gestion voisin).
+    #[test]
+    fn rh0_inclusions_explicites_seulement() {
+        assert_eq!(Action::RhDossierLire.accordee_par(), &[Action::RhDossierGerer]);
+        assert_eq!(Action::PaieLireRemunerations.accordee_par(), &[Action::PaieRemunerationsGerer]);
+        for a in [
+            Action::PaieArreter, Action::PaieExporter, Action::PaieIbanValider, Action::PaieBulletinsLire,
+            Action::PaieVariablesDecider, Action::PaiePayer, Action::RhContratSigner, Action::RhDisciplinaire,
+            Action::PaieLireAgrege, Action::RhRegistreLire,
+        ] {
+            assert!(a.accordee_par().is_empty(), "{} ne s'obtient par aucun autre droit", a.code());
         }
     }
 }
