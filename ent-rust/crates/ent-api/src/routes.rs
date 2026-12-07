@@ -804,6 +804,7 @@ pub fn router() -> Router<AppState> {
     // Socle 42, lot V0a : sorties et voyages scolaires collectifs (`voyages.rs`).
     let r = r.merge(crate::voyages::routes());
     let r = r.merge(crate::internat::routes());
+    let r = r.merge(crate::accueil::routes());
     // Socle 42, lot V0c : prestataires, devis, commandes, avenants, boîte de réception (`voyages_achats.rs`).
     let r = r.merge(crate::voyages_achats::routes());
 
@@ -971,6 +972,8 @@ pub fn router() -> Router<AppState> {
     let r = r.merge(crate::stages::routes());
     // Socle 7, lot D3 : vérification publique des documents (routes SANS session, liste fermée de la matrice).
     let r = r.merge(crate::documents_verif::routes());
+    // Socle 7, lot D12 (courrier) : registre du courrier.
+    let r = r.merge(crate::documents_courrier::routes());
     #[cfg(feature = "labo")]
     let r = r
         .route("/labo/bootstrap", post(labo_bootstrap))

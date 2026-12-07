@@ -890,6 +890,23 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // règle 38. Leurs fonctions portent leur `search_path`. Numéros sous 6434 : `MIGRATION_TAG` inchangé.
     m!("2803_resto_r1_services_formules"),
     m!("2804_resto_r1_non_repas"),
+    // Socle 40, lot R5 (menus), première tranche : plats, 14 allergènes, labels (2808). Fin de tableau, règle 38.
+    m!("2808_resto_r5_plats_allergenes"),
+    // Socle 40, lot R5, deuxième tranche : menus par jour et service, versions (brouillon, publié, remplacé), options, lignes (2809).
+    m!("2809_resto_r5_menus"),
+    // Socle 14, lot AC0 (2280 : registre des visiteurs ; **fin de tableau**, règle 38). Fonctions avec leur `search_path`.
+    m!("2280_accueil_ac0_visiteurs"),
+    // Socle 23, lot B1 (2461 : conseils de classe, modèle et planification ; **fin de tableau**, règle 38). Fonctions avec leur `search_path`.
+    m!("2461_conseils_b1_modele"),
+    // Socle 23, lot B2 (2462 : préparation du conseil, avis, notes au président, élèves à discuter ; **fin de tableau**, règle 38).
+    m!("2462_conseils_b2_preparation"),
+    // Socle 33 (visio), lot VI1 (plage 2660–2679) : salles, sessions, participations, invités, journal en ajout seul,
+    // réglages (2660). **Fin de tableau**, règle 38. Sa fonction porte son `search_path`. Sous 6434 : `MIGRATION_TAG` inchangé.
+    m!("2660_visio_vi1_salles"),
+    // Socle 7, lot D10 (3708 : registre du courrier ; fin de tableau, règle 38). Sous 3808 : `MIGRATION_TAG` inchangé.
+    m!("3708_documents_courrier"),
+    // Socle 14, lot AC2 (2281 : remises d'élèves et refus ; après 2280, dont il réutilise la fonction d'ajout seul).
+    m!("2281_accueil_ac2_remises"),
     // Socle 30 (assistant IA, cœur IA), lot CH1 (plage 2600–2619) : réglages de l'assistant par établissement (inactif par
     // défaut, activation soumise à l'AIPD attestée), fournisseurs autorisés, tâches ouvertes par profil, ouvertures
     // familles et élèves, langues. **Fin de tableau**, règle 38 ; aucune fonction. `MIGRATION_TAG` inchangé.

@@ -36,19 +36,25 @@ mod cahier_c8;
 mod cahier_c9;
 mod communication;
 mod communication_s28;
+mod communication_suivi;
 mod demandes;
 mod discipline_d1;
 mod discipline_d2;
 mod discipline_d3;
 mod discipline_vs;
+mod documents_courrier;
 mod dossier;
 mod droits_moteur;
 mod edt;
 mod edt_s2;
 mod eleves;
+mod eleves_qualite;
 mod evaluations;
 mod evaluations_v10;
+mod evaluations_v15;
 mod evaluations_v3;
+mod evaluations_v7;
+mod evaluations_v8;
 mod finances;
 mod inclusion;
 mod individu;
@@ -80,12 +86,14 @@ pub use communication::{
     base64_encoder, encoder_requete, Annonce, DetailFil, EleveTrouve, EnfantFamille, FilBoite,
     FilMessages, LibelleEleve, MessageFil, ModeleMessage, PieceMessage,
 };
+pub use communication_suivi::{FilNonTraite, LienAVerifier, ReglagePlageCalme};
 pub use dossier::ResultatLien;
 pub use droits_moteur::DroitEffectif;
 pub use edt_s2::{
     chemin_semaine, conflits_de, AbsenceRhApi, CibleSemaine, DeclarationAbsenceRh, SalleApi,
 };
 pub use eleves::{adresse_photo_eleve, FiltreListeEleves};
+pub use eleves_qualite::chemin_propositions;
 pub use ent_types::assiduite as assiduite_types;
 pub use ent_types::eleve_protection::ConsultationDto;
 pub use ent_types::eleve_synthese as eleve_synthese_types;
