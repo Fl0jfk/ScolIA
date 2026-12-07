@@ -48,6 +48,10 @@ pub fn nir_valide(brut: &str) -> Result<String, &'static str> {
         return Err("le numéro de sécurité sociale commence par 1, 2, 3, 4, 7 ou 8");
     }
     let (base, cle) = s.split_at(13);
+    // `parse` accepte un signe (`+5`) : la clé est faite de deux chiffres, rien d'autre.
+    if !cle.chars().all(|c| c.is_ascii_digit()) {
+        return Err("la clé du numéro de sécurité sociale est numérique");
+    }
     let cle: u32 = cle
         .parse()
         .map_err(|_| "la clé du numéro de sécurité sociale est numérique")?;
@@ -153,6 +157,18 @@ mod tests {
             .unwrap_err()
             .contains("commence"));
         assert!(nir_valide("2690549588157AB").is_err());
+    }
+
+    #[test]
+    fn nir_refuse_une_cle_signee() {
+        // Une clé attendue à un chiffre ne s'écrit pas `+5` : la valeur normalisée ne contiendrait pas que des chiffres.
+        let base = (1..=999u32)
+            .map(|i| format!("26905495{i:05}"))
+            .find(|b| cle_nir(b).is_some_and(|c| c < 10))
+            .expect("une base à clé courte");
+        let cle = cle_nir(&base).unwrap();
+        assert!(nir_valide(&format!("{base}{cle:02}")).is_ok());
+        assert!(nir_valide(&format!("{base}+{cle}")).is_err());
     }
 
     #[test]

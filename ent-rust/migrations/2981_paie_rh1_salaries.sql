@@ -105,4 +105,9 @@ DROP TRIGGER IF EXISTS ent_rh_journal_ajout_seul ON public.ent_rh_journal;
 CREATE TRIGGER ent_rh_journal_ajout_seul BEFORE UPDATE OR DELETE ON public.ent_rh_journal
     FOR EACH ROW EXECUTE FUNCTION public.ent_trg_rh_journal_ajout_seul();
 
+-- TRUNCATE aussi (précédent : 2281) : « ajout seul » ne se contourne pas par une purge de la table.
+DROP TRIGGER IF EXISTS ent_rh_journal_sans_truncate ON public.ent_rh_journal;
+CREATE TRIGGER ent_rh_journal_sans_truncate BEFORE TRUNCATE ON public.ent_rh_journal
+    FOR EACH STATEMENT EXECUTE FUNCTION public.ent_trg_rh_journal_ajout_seul();
+
 SELECT ent_rls_poser(ARRAY['ent_rh_employeur', 'ent_rh_salarie', 'ent_rh_salarie_iban_demande', 'ent_rh_journal']);
