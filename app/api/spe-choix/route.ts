@@ -24,6 +24,7 @@ const Body = z.object({
   minChoix: z.number().int().min(1).max(20).optional(),
   maxChoix: z.number().int().min(1).max(20).optional(),
   deadline: z.string().nullable().optional(),
+  eventDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
 });
 
 export async function POST(req: Request) {

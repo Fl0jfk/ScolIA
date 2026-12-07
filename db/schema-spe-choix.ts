@@ -2,7 +2,7 @@
  * Choix de spécialités (enseignements transversaux) : campagnes, créneaux, accès élève par QR, choix.
  * Additif : n'altère aucune table existante.
  */
-import { index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { date, index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { etablissement } from "./etablissement-table";
 
 export const speCampagne = pgTable(
@@ -18,6 +18,8 @@ export const speCampagne = pgTable(
     classes: text("classes").array().notNull().default([]),
     minChoix: integer("min_choix").notNull().default(4),
     maxChoix: integer("max_choix").notNull().default(4),
+    /** Jour de l'événement (AAAA-MM-JJ). */
+    eventDate: date("event_date"),
     deadline: timestamp("deadline", { withTimezone: true }),
     /** brouillon | ouverte | close */
     status: text("status").notNull().default("brouillon"),

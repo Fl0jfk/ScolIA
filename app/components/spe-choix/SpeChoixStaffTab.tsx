@@ -80,6 +80,7 @@ export default function SpeChoixStaffTab() {
   const [nMin, setNMin] = useState(4);
   const [nMax, setNMax] = useState(4);
   const [nDeadline, setNDeadline] = useState("");
+  const [nEventDate, setNEventDate] = useState("");
   const [creating, setCreating] = useState(false);
 
   async function createCampagne() {
@@ -92,6 +93,7 @@ export default function SpeChoixStaffTab() {
           minChoix: nMin,
           maxChoix: nMax,
           deadline: nDeadline ? new Date(nDeadline).toISOString() : null,
+          eventDate: nEventDate || null,
         }),
       });
       await loadList();
@@ -162,6 +164,10 @@ export default function SpeChoixStaffTab() {
   /* ─── Import Excel ─── */
   const [imp, setImp] = useState<{ rows: Array<{ prof: string; spe: string; horaire: string }>; ignorees: number } | null>(null);
   const [impDate, setImpDate] = useState("");
+  // Jour de la campagne proposé par défaut pour l'import.
+  useEffect(() => {
+    setImpDate((cur) => cur || ov?.campagne.eventDate || "");
+  }, [ov?.campagne.eventDate]);
   const [impDuree, setImpDuree] = useState(30);
   const [impSpeciales, setImpSpeciales] = useState("STSS=60");
   const [impPlaces, setImpPlaces] = useState(8);
@@ -328,6 +334,9 @@ export default function SpeChoixStaffTab() {
               Maximum <input type="number" min={1} max={20} className={`${input} w-16`} value={nMax} onChange={(e) => setNMax(Number(e.target.value))} />
             </label>
             <label>
+              Jour de l&apos;événement <input type="date" className={input} value={nEventDate} onChange={(e) => setNEventDate(e.target.value)} />
+            </label>
+            <label>
               Date limite <input type="datetime-local" className={input} value={nDeadline} onChange={(e) => setNDeadline(e.target.value)} />
             </label>
           </div>
@@ -392,6 +401,10 @@ export default function SpeChoixStaffTab() {
               </label>
               <label>
                 Max <input type="number" min={1} max={20} defaultValue={c.maxChoix} key={`max${c.maxChoix}`} className={`${input} w-16`} onBlur={(e) => Number(e.target.value) !== c.maxChoix && patchCampagne({ maxChoix: Number(e.target.value) })} />
+              </label>
+              <label>
+                Jour de l&apos;événement{" "}
+                <input type="date" defaultValue={c.eventDate ?? ""} key={c.eventDate ?? "noday"} className={input} onBlur={(e) => patchCampagne({ eventDate: e.target.value || null })} />
               </label>
               <label>
                 Date limite{" "}

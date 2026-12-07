@@ -60,6 +60,11 @@ export default function SpeChoixEleveClient({ token, initial }: { token: string;
           {d.eleve.classe ? ` (${d.eleve.classe})` : ""}. Choisis {need} spécialités différentes, sur des horaires
           qui ne se chevauchent pas.
         </p>
+        {c.eventDate && (
+          <p className="mt-2 text-sm font-bold capitalize text-slate-800">
+            📅 {new Date(`${c.eventDate}T12:00:00Z`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: TZ })}
+          </p>
+        )}
         {c.description && <p className="mt-2 whitespace-pre-line text-sm text-slate-600">{c.description}</p>}
         {c.deadline && (
           <p className="mt-2 text-xs font-semibold text-slate-500">

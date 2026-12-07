@@ -50,6 +50,8 @@ export type SpeCampagneRecord = {
   minChoix: number;
   maxChoix: number;
   deadline: string | null;
+  /** Jour de l'événement (AAAA-MM-JJ). */
+  eventDate: string | null;
   status: "brouillon" | "ouverte" | "close";
   /** Ouverte aux modifications des élèves en ce moment. */
   editable: boolean;
@@ -72,6 +74,7 @@ function mapCampagne(c: CampagneRow): SpeCampagneRecord {
     minChoix: c.minChoix,
     maxChoix: c.maxChoix,
     deadline: c.deadline ? iso(c.deadline) : null,
+    eventDate: c.eventDate ?? null,
     status: normStatus(c.status),
     editable: isCampagneEditable(c),
   };
@@ -97,8 +100,15 @@ export type CampagneInput = {
   minChoix?: number;
   maxChoix?: number;
   deadline?: string | null;
+  eventDate?: string | null;
   status?: string;
 };
+
+function cleanEventDate(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw) || !Number.isFinite(Date.parse(raw))) throw new Error("Date de l'événement invalide.");
+  return raw;
+}
 
 function clampChoix(n: unknown, fallback: number): number {
   const v = Math.floor(Number(n));
@@ -141,6 +151,7 @@ export async function createCampagne(input: CampagneInput): Promise<SpeCampagneR
       minChoix: min,
       maxChoix: max,
       deadline: input.deadline ? new Date(input.deadline) : null,
+      eventDate: cleanEventDate(input.eventDate),
     })
     .returning();
   return mapCampagne(row);
@@ -163,6 +174,7 @@ export async function updateCampagne(id: string, input: CampagneInput): Promise<
   patch.minChoix = min;
   patch.maxChoix = max;
   if (input.deadline !== undefined) patch.deadline = input.deadline ? new Date(input.deadline) : null;
+  if (input.eventDate !== undefined) patch.eventDate = cleanEventDate(input.eventDate);
   if (input.status !== undefined) {
     if (!["brouillon", "ouverte", "close"].includes(input.status)) throw new Error("Statut invalide.");
     patch.status = input.status;
