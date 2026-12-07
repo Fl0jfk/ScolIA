@@ -807,3 +807,5 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 **3708** `documents_courrier` (registre du courrier : `ent_doc_courrier_compteur` rang par établissement, sens et année, monte d'un en un ; `ent_doc_courrier` ajout seul, gestes uniques et ordonnés (affectation, suite, scan, avis de réception) gardés par déclencheur ; `ent_doc_courrier_suivi` journal d'ajout seul ; RLS, `BEFORE TRUNCATE`). Fin de tableau de `migrate.rs` (règle 38), numéro sous 3808 : `MIGRATION_TAG` inchangé. 3 tables d'établissement avec RLS (+3 au compteur du test RLS).
 
 **2281** `accueil_ac2_remises` (lot AC2 : `ent_accueil_remise`, ajout seul, RLS). Fin de tableau de `migrate.rs`, après 2280. 2282–2299 libres.
+
+**2460** `bulletins_b0_conseil_verrou_journal` (socle 23, lot B0 : journal en ajout seul des décisions du conseil remplacées, verrou d'une décision prise après la tenue, `ON DELETE RESTRICT` du vœu vers l'avis du conseil, RLS). Fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé. 1 table d'établissement avec RLS (+1 au compteur du test RLS).
