@@ -6,8 +6,9 @@
 
 use chrono::NaiveDate;
 use ent_types::finances_comptes::{
-    CompteDto, ConsequenceDto, GuichetCompteDto, GuichetPayeurDto, PayeursDto, PriseEnChargeDto,
-    RapportAlertesDto, ResultatConsequencesDto, ResultatDesignationDto, TacheDto,
+    CompteDto, ConsequenceDto, DesignationAAccepterDto, GuichetCompteDto, GuichetPayeurDto,
+    PayeursDto, PriseEnChargeDto, RapportAlertesDto, ResultatConsequencesDto,
+    ResultatDesignationDto, TacheDto,
 };
 use serde::Serialize;
 use uuid::Uuid;
@@ -249,6 +250,34 @@ impl ApiClient {
             Methode::Post,
             &format!("/finances/taches/{id}/abandonner"),
             Some(serde_json::json!({ "motif": motif })),
+        )
+        .await
+    }
+
+    /// `GET /finances/famille/designations-a-accepter` : les répartitions proposées qui attendent la réponse de la
+    /// personne connectée (ses parts et le nombre des autres payeurs, jamais leur identité).
+    pub async fn finances_designations_a_accepter(
+        &self,
+    ) -> Result<Vec<DesignationAAccepterDto>, ApiError> {
+        self.appel(
+            Methode::Get,
+            "/finances/famille/designations-a-accepter",
+            None,
+        )
+        .await
+    }
+
+    /// `POST /finances/designations/{groupe}/accepter|refuser` : un refus ne change rien et prévient le secrétariat.
+    pub async fn finances_repondre_designation(
+        &self,
+        groupe: Uuid,
+        accepter: bool,
+    ) -> Result<ResultatDesignationDto, ApiError> {
+        let action = if accepter { "accepter" } else { "refuser" };
+        self.appel(
+            Methode::Post,
+            &format!("/finances/designations/{groupe}/{action}"),
+            Some(serde_json::json!({})),
         )
         .await
     }

@@ -503,6 +503,24 @@ pub fn phrase_alertes(a_renouveler: i32, echues: i32) -> String {
     }
 }
 
+/// Combien d'autres payeurs sont désignés (nombre seulement : leur identité n'est jamais montrée).
+pub fn phrase_autres_payeurs(n: i32) -> String {
+    match n {
+        0 => "Vous êtes le seul payeur désigné.".to_string(),
+        1 => "1 autre payeur est désigné dans cette répartition.".to_string(),
+        n => format!("{n} autres payeurs sont désignés dans cette répartition."),
+    }
+}
+
+/// Retour après la réponse d'un payeur.
+pub fn phrase_reponse(accepte: bool, statut: &str) -> String {
+    match (accepte, statut) {
+        (false, _) => "Répartition refusée : rien ne change, le secrétariat est prévenu.".to_string(),
+        (true, "effective") => "Répartition acceptée : tous les payeurs ont répondu, elle s'applique à la date d'effet.".to_string(),
+        (true, _) => "Répartition acceptée : elle s'appliquera quand les autres payeurs désignés l'auront acceptée.".to_string(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -700,5 +718,14 @@ mod tests {
         assert!(valider_abandon("doublon").is_ok());
         assert!(libelle_nature_tache("compte_a_verifier").contains("vérifier"));
         assert!(phrase_alertes(0, 0).starts_with("Aucune"));
+    }
+
+    #[test]
+    fn reponse_du_payeur_en_phrases() {
+        assert!(phrase_autres_payeurs(0).contains("seul"));
+        assert!(phrase_autres_payeurs(2).starts_with("2 autres"));
+        assert!(phrase_reponse(false, "refusee").contains("secrétariat"));
+        assert!(phrase_reponse(true, "effective").contains("s'applique"));
+        assert!(phrase_reponse(true, "en_attente").contains("autres payeurs"));
     }
 }

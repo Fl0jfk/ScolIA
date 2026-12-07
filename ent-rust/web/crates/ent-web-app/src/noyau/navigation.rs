@@ -150,6 +150,7 @@ pub const MES_FACTURES: &str = "/web/mes-factures";
 pub const GUICHET_FINANCIER: &str = "/web/guichet";
 pub const PAYEURS_ELEVE: &str = "/web/payeurs";
 pub const COMPTES_DEBITEURS: &str = "/web/comptes-debiteurs";
+pub const REPARTITION_PAYEURS: &str = "/web/repartition-payeurs";
 /// Élèves : liste `/web/eleves` (E9a), fiche hub `/web/eleves/{id}` (E9b), dossier 360° `/web/eleves/{id}/dossier` (S2-1).
 pub const ELEVES: &str = "/web/eleves";
 /// Qualité des fiches (E9d, E9e) : propositions de modification et doublons. Chemins disjoints de `/web/eleves`
@@ -544,6 +545,11 @@ pub fn entrees_avec_moteur(droits: Droits, moteur: &DroitsMoteur) -> Vec<EntreeN
     if droits.portail_famille {
         v.push(entree("Réinscription", REINSCRIPTION, NomIcone::Ecole));
         v.push(entree("Factures", MES_FACTURES, NomIcone::Annonce));
+        v.push(entree(
+            "Répartition de la facture",
+            REPARTITION_PAYEURS,
+            NomIcone::Annonce,
+        ));
     }
     // S2-9 : comptabilité selon le moteur de droits (rôles paramétrés compris).
     if moteur.peut_lire_facturation() {
@@ -720,7 +726,8 @@ mod tests {
                 VOYAGES,
                 MESSAGES,
                 REINSCRIPTION,
-                MES_FACTURES
+                MES_FACTURES,
+                REPARTITION_PAYEURS
             ],
             "une famille ne voit pas l'appel"
         );
@@ -1079,7 +1086,8 @@ mod tests {
                 VOYAGES,
                 MESSAGES,
                 REINSCRIPTION,
-                MES_FACTURES
+                MES_FACTURES,
+                REPARTITION_PAYEURS
             ]
         );
         // Un parent ne voit jamais la comptabilité, même si le moteur répondait par erreur.
