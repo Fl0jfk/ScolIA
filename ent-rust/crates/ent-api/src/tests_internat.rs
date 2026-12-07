@@ -223,6 +223,16 @@ async fn internat_api_aucune_route_sans_session() {
         ("GET", "/internat/securite/exercices/csv".into()),
         ("GET", "/internat/securite/exercices/a-faire".into()),
         ("GET", format!("/internat/eleves/{id}/fiche-nuit")),
+        // Socle 7, lot D12 : registre du courrier.
+        ("GET", "/documents/courrier".into()),
+        ("POST", "/documents/courrier/arrivees".into()),
+        ("POST", "/documents/courrier/departs".into()),
+        ("GET", "/documents/courrier/mon".into()),
+        ("GET", "/documents/courrier/en-retard".into()),
+        ("PUT", format!("/documents/courrier/{id}/affectation")),
+        ("POST", format!("/documents/courrier/{id}/suite")),
+        ("POST", format!("/documents/courrier/{id}/scan")),
+        ("POST", format!("/documents/courrier/{id}/avis-reception")),
         // Socle 14, lot AC0 : registre des visiteurs.
         ("POST", "/accueil/visites".into()),
         ("GET", "/accueil/visites?du=2026-01-01&au=2026-01-31".into()),

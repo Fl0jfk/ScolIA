@@ -25,9 +25,13 @@ use uuid::Uuid;
 
 use crate::documents_coffre::jour_etab;
 use crate::documents_repo::{publier, texte};
-use crate::ref_commun::{conflit, db, introuvable, invalide, Acteur};
+pub use crate::ref_commun::Acteur;
+use crate::ref_commun::{conflit, db, introuvable, invalide};
 use crate::service::{EntDbError, PgEnt};
 use crate::tenant_tx::TenantTx;
+pub use ent_types::documents_courrier::{
+    CourrierDto, FiltreCourrier, ModeEnvoi, SaisieArrivee, SaisieDepart, SuiteCourrier,
+};
 
 pub const EVT_COURRIER_ENREGISTRE: &str = "documents.courrier_enregistre";
 pub const EVT_COURRIER_AFFECTE: &str = "documents.courrier_affecte";
@@ -53,42 +57,6 @@ impl SensCourrier {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SuiteCourrier {
-    ATraiter,
-    Traite,
-    Classe,
-}
-
-impl SuiteCourrier {
-    pub fn code(self) -> &'static str {
-        match self {
-            Self::ATraiter => "a_traiter",
-            Self::Traite => "traite",
-            Self::Classe => "classe",
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ModeEnvoi {
-    Lettre,
-    RecommandeAr,
-    Remise,
-    Electronique,
-}
-
-impl ModeEnvoi {
-    pub fn code(self) -> &'static str {
-        match self {
-            Self::Lettre => "lettre",
-            Self::RecommandeAr => "recommande_ar",
-            Self::Remise => "remise",
-            Self::Electronique => "electronique",
-        }
-    }
-}
-
 fn rang_sensibilite(s: &str) -> Option<u8> {
     match s {
         "C1" => Some(1),
@@ -96,40 +64,6 @@ fn rang_sensibilite(s: &str) -> Option<u8> {
         "C3" => Some(3),
         _ => None,
     }
-}
-
-/// Courrier arrivé à enregistrer (DCT-115). `date` : jour de réception (par défaut aujourd'hui, jamais futur).
-#[derive(Debug, Clone)]
-pub struct SaisieArrivee {
-    pub date: Option<NaiveDate>,
-    pub correspondant: String,
-    pub objet: String,
-    pub sensibilite: String,
-    pub document_id: Option<Uuid>,
-    pub affecte_a: Option<Uuid>,
-    pub service: Option<String>,
-}
-
-/// Courrier parti à enregistrer (DCT-117, DCT-118).
-#[derive(Debug, Clone)]
-pub struct SaisieDepart {
-    pub date: Option<NaiveDate>,
-    pub correspondant: String,
-    pub objet: String,
-    pub sensibilite: String,
-    pub document_id: Option<Uuid>,
-    pub mode: ModeEnvoi,
-    pub recommande_numero: Option<String>,
-}
-
-#[derive(Debug, Clone, Default)]
-pub struct FiltreCourrier {
-    pub sens: Option<String>,
-    pub suite: Option<String>,
-    pub du: Option<NaiveDate>,
-    pub au: Option<NaiveDate>,
-    /// Recherche libre dans le numéro, le correspondant et l'objet.
-    pub texte: Option<String>,
 }
 
 #[derive(Debug, Clone, sqlx::FromRow)]
@@ -150,6 +84,29 @@ pub struct CourrierLu {
     pub recommande_numero: Option<String>,
     pub ar_document_id: Option<Uuid>,
     pub ar_recu_le: Option<NaiveDate>,
+}
+
+impl From<CourrierLu> for CourrierDto {
+    fn from(l: CourrierLu) -> Self {
+        CourrierDto {
+            id: l.id,
+            sens: l.sens,
+            numero: l.numero,
+            date_courrier: l.date_courrier,
+            correspondant: l.correspondant,
+            objet: l.objet,
+            sensibilite: l.sensibilite,
+            document_id: l.document_id,
+            affecte_a_user_id: l.affecte_a_user_id,
+            service: l.service,
+            suite: l.suite,
+            traite_le: l.traite_le,
+            envoi_mode: l.envoi_mode,
+            recommande_numero: l.recommande_numero,
+            ar_document_id: l.ar_document_id,
+            ar_recu_le: l.ar_recu_le,
+        }
+    }
 }
 
 const COLONNES: &str = "id, sens, numero, date_courrier, correspondant, objet, sensibilite, document_id, \
