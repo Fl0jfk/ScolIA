@@ -149,6 +149,7 @@ pub const COMPTABILITE: &str = "/web/comptabilite";
 pub const MES_FACTURES: &str = "/web/mes-factures";
 pub const GUICHET_FINANCIER: &str = "/web/guichet";
 pub const PAYEURS_ELEVE: &str = "/web/payeurs";
+pub const COMPTES_DEBITEURS: &str = "/web/comptes-debiteurs";
 /// Élèves : liste `/web/eleves` (E9a), fiche hub `/web/eleves/{id}` (E9b), dossier 360° `/web/eleves/{id}/dossier` (S2-1).
 pub const ELEVES: &str = "/web/eleves";
 /// Qualité des fiches (E9d, E9e) : propositions de modification et doublons. Chemins disjoints de `/web/eleves`
@@ -558,6 +559,11 @@ pub fn entrees_avec_moteur(droits: Droits, moteur: &DroitsMoteur) -> Vec<EntreeN
     }
     if moteur.peut_lire_facturation() || moteur.a_etablissement("facturation.engagements") {
         v.push(entree("Payeurs d'un élève", PAYEURS_ELEVE, NomIcone::Salle));
+        v.push(entree(
+            "Comptes débiteurs",
+            COMPTES_DEBITEURS,
+            NomIcone::Salle,
+        ));
     }
     // Transverse « individu » : relier les fiches d'une même personne (direction, secrétariat ; le serveur reste juge).
     if moteur.a_etablissement("personnes.individu.relier") {

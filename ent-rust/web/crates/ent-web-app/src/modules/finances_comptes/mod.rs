@@ -6,13 +6,18 @@
 //! - `/web/payeurs` (`payeurs.rs`, `facturation.lire` ou `facturation.engagements`) : répartition en vigueur,
 //!   proposition d'une nouvelle répartition, décision sur les conséquences (avoirs proposés, reste dû).
 //!
+//! - `/web/comptes-debiteurs` (`debiteurs.rs`, `facturation.lire` ou `facturation.engagements`) : comptes (filtres,
+//!   nouvel organisme), prises en charge d'organismes (création, réactivation, alertes), tâches financières.
+//!
 //! Routes d'`ent-api` : `/finances/guichet/*`, `/finances/comptes`, `/finances/eleves/{id}/payeurs|designations`,
 //! `/finances/consequences*`. Le serveur décide de tout ; l'écran affiche et relaie. L'espace famille (mes comptes,
 //! acceptation d'une désignation, demande de répartition) et les prises en charge d'organismes viennent après.
 
+mod debiteurs;
 mod guichet;
 pub mod modele;
 mod payeurs;
 
+pub use debiteurs::{PageComptesDebiteurs, ADRESSE_DEBITEURS};
 pub use guichet::{PageGuichet, ADRESSE_GUICHET};
 pub use payeurs::{PagePayeurs, ADRESSE_PAYEURS};

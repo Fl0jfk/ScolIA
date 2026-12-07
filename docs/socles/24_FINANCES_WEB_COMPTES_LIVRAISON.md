@@ -7,9 +7,12 @@ Statut : implémenté et testé (unitaires, clippy SSR et wasm32). Non validé p
 - **Payeurs d'un élève** `/web/payeurs` : répartition en vigueur par catégorie et par date (parts en pourcentage, rang, origine, alerte si catégorie non facturée) ; proposition d'une répartition (jusqu'à 4 payeurs, pièce de répartition facultative : avec pièce effective, sans pièce en attente d'acceptation) ; conséquences sur les pièces déjà émises, regroupées par changement de payeur : appliquer (confirmation, brouillons à émettre ailleurs) ou refuser (motif obligatoire).
 - Client `ent-web-api/src/finances_comptes.rs` (types partagés d'`ent-types`, ré-exportés en `finances_comptes_types`), modèle pur `modules/finances_comptes/modele.rs` (parts en points de base, validation de forme, regroupement), CSS `finances-comptes.css`, menu (« Guichet financier », « Payeurs d'un élève »).
 
+- **Comptes débiteurs** `/web/comptes-debiteurs` (lot 2) : trois rubriques. Comptes (filtres type et « à vérifier », création d'un organisme payeur : SIRET et Chorus Pro contrôlés par le serveur) ; prises en charge d'organismes (liste avec organisme et élève nommés, création, réactivation d'une prise échue avec nouvelle fin et motif journalisé, recherche des prises à renouveler ou échues : jour de référence celui du serveur) ; tâches financières (ouvertes, résolues, abandonnées ; abandon motivé). Référence de prise en charge masquée par le serveur pour qui n'a pas `facturation.lire`.
+
 ## Règles tenues
 Aucune règle métier côté écran : somme des parts, pièce exigée, comptes liés à l'élève, quota et droits restent au serveur. Montants en centimes, parts en points de base, jamais de flottant. Aucune adresse ni IBAN affichés.
 
 ## Reste à faire (lots suivants)
 - Espace famille : mes comptes (`/finances/mes-comptes`), acceptation ou refus d'une désignation, demande de répartition d'un parent seul.
-- Pièce jointe d'un jugement (document), transfert à l'élève majeur, prises en charge d'organismes, tâches, journal financier, réglage du quota du guichet, création de compte d'organisme.
+- Pièce jointe d'un jugement (document), transfert à l'élève majeur, journal financier, réglage du quota du guichet.
+- Espace famille : le serveur n'expose pas de liste des désignations à accepter (seul `POST …/accepter|refuser` par identifiant de groupe) : à ouvrir côté serveur avant l'écran.
