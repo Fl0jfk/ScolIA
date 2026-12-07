@@ -220,3 +220,59 @@ pub struct EtatPreparationDto {
     pub professeurs_convoques: i64,
     pub professeurs_sans_avis: i64,
 }
+
+// ───────────────────────── Lot B3 : la séance ─────────────────────────
+
+/// Émargement d'un participant (BUL-135) : `present`, `distance`, `excuse` ou `absent`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct EmargementDto {
+    pub user_id: Uuid,
+    pub presence: String,
+}
+
+/// Arrêt de l'examen d'un élève (BUL-139 à BUL-145) : tout est proposition du conseil, jamais décision.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ArretExamenDto {
+    pub eleve_id: Uuid,
+    #[serde(default)]
+    pub appreciation_conseil: Option<String>,
+    /// `tres_favorable`, `favorable` ou `doit_faire_ses_preuves` (R-B12).
+    #[serde(default)]
+    pub avis_examen: Option<String>,
+    /// `passage`, `redoublement` (avec son motif pédagogique), `orientation` ou `aucune`.
+    #[serde(default)]
+    pub proposition_nature: Option<String>,
+    #[serde(default)]
+    pub proposition_motif: Option<String>,
+    /// Mentions retenues (0 à n), parmi les types actifs de l'établissement.
+    #[serde(default)]
+    pub mention_type_ids: Vec<Uuid>,
+    /// Motif d'une modification d'un examen déjà arrêté (obligatoire alors).
+    #[serde(default)]
+    pub motif_modification: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ExamenDto {
+    pub eleve_id: Uuid,
+    pub etat: String,
+    pub appreciation_conseil: Option<String>,
+    pub avis_examen: Option<String>,
+    pub proposition_nature: Option<String>,
+    pub proposition_motif: Option<String>,
+    pub mention_type_ids: Vec<Uuid>,
+    pub delegues_sortis: bool,
+    pub version: i32,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct DeleguesSortisDto {
+    pub eleve_id: Uuid,
+    pub sortis: bool,
+}
+
+/// Arrêt en lot des élèves « sans remarque » (BUL-147) : aucune appréciation, mention ni proposition.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ArretEnLotDto {
+    pub eleve_ids: Vec<Uuid>,
+}

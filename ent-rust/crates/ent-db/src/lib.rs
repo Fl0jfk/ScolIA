@@ -378,6 +378,7 @@ mod internat_repo;
 mod accueil_ac0;
 mod conseils_b1;
 mod conseils_b2;
+mod conseils_b3;
 mod accueil_ac1;
 mod internat_securite;
 mod internat_sorties;
@@ -1051,6 +1052,8 @@ mod tests_accueil_ac0;
 mod tests_conseils_b1;
 #[cfg(all(test, feature = "labo"))]
 mod tests_conseils_b2;
+#[cfg(all(test, feature = "labo"))]
+mod tests_conseils_b3;
 #[cfg(all(test, feature = "labo"))]
 mod tests_visio_vi1;
 #[cfg(all(test, feature = "labo"))]
