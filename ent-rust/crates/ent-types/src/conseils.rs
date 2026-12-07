@@ -171,3 +171,52 @@ pub struct TransitionDto {
     pub le: DateTime<Utc>,
     pub motif: Option<String>,
 }
+
+// ───────────────────────── Lot B2 : préparation du conseil ─────────────────────────
+
+/// Dépôt d'un avis ou d'une note au président pour un élève (BUL-124, BUL-125). Le redéposer remplace le précédent.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct AvisSaisieDto {
+    pub eleve_id: Uuid,
+    /// `avis` (lisible des acteurs du conseil) ou `note_president` (lisible de son auteur et du président seulement).
+    pub nature: String,
+    pub texte: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct AvisDto {
+    pub id: Uuid,
+    pub eleve_id: Uuid,
+    pub auteur_user_id: Uuid,
+    pub nature: String,
+    pub texte: String,
+    pub modifie_le: DateTime<Utc>,
+}
+
+/// Marquage d'un élève « à discuter » (BUL-122) : un motif parmi une liste fermée.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct MarquageSaisieDto {
+    pub eleve_id: Uuid,
+    pub motif_code: String,
+}
+
+/// Un élève à discuter : les motifs distincts et le nombre de personnes qui l'ont marqué. Jamais d'auteur ni de texte.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct EleveADiscuterDto {
+    pub eleve_id: Uuid,
+    pub motifs: Vec<String>,
+    pub nb_marqueurs: i64,
+}
+
+/// État de préparation d'un conseil (BUL-126) : des nombres, aucun contenu.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct EtatPreparationDto {
+    pub conseil_id: Uuid,
+    pub etat: String,
+    pub effectif: i64,
+    pub eleves_avec_avis: i64,
+    pub eleves_marques: i64,
+    pub notes_au_president: i64,
+    pub professeurs_convoques: i64,
+    pub professeurs_sans_avis: i64,
+}
