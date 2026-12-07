@@ -147,6 +147,8 @@ pub const FORMULAIRES: &str = "/web/formulaires";
 /// Finances (S2-9) : comptabilité (personnel) et factures des payeurs (familles).
 pub const COMPTABILITE: &str = "/web/comptabilite";
 pub const MES_FACTURES: &str = "/web/mes-factures";
+pub const GUICHET_FINANCIER: &str = "/web/guichet";
+pub const PAYEURS_ELEVE: &str = "/web/payeurs";
 /// Élèves : liste `/web/eleves` (E9a), fiche hub `/web/eleves/{id}` (E9b), dossier 360° `/web/eleves/{id}/dossier` (S2-1).
 pub const ELEVES: &str = "/web/eleves";
 /// Qualité des fiches (E9d, E9e) : propositions de modification et doublons. Chemins disjoints de `/web/eleves`
@@ -545,6 +547,17 @@ pub fn entrees_avec_moteur(droits: Droits, moteur: &DroitsMoteur) -> Vec<EntreeN
     // S2-9 : comptabilité selon le moteur de droits (rôles paramétrés compris).
     if moteur.peut_lire_facturation() {
         v.push(entree("Comptabilité", COMPTABILITE, NomIcone::Salle));
+    }
+    // Socle 24 : guichet (payeur présent) et payeurs d'un élève ; le serveur reste juge.
+    if moteur.a_etablissement("facturation.guichet") || moteur.peut_lire_facturation() {
+        v.push(entree(
+            "Guichet financier",
+            GUICHET_FINANCIER,
+            NomIcone::Salle,
+        ));
+    }
+    if moteur.peut_lire_facturation() || moteur.a_etablissement("facturation.engagements") {
+        v.push(entree("Payeurs d'un élève", PAYEURS_ELEVE, NomIcone::Salle));
     }
     // Transverse « individu » : relier les fiches d'une même personne (direction, secrétariat ; le serveur reste juge).
     if moteur.a_etablissement("personnes.individu.relier") {
