@@ -381,6 +381,7 @@ async fn rls_politiques_presentes_et_forcees() {
     // + 2 du socle 21, lot V11 (migration 706 : suites humaines des alertes, journal des consultations des alertes).
     // + 5 du socle 21, lot V4b (migration 708 : séances de rattrapage, inscriptions, sujets, destinataires, partages).
     // + 2 du socle 21, lot V16 (migration 709 : relances des organismes externes, journal des enseignements externes).
+    // + 2 du socle 14, lot AC0 (migration 2280 : visites, journal des lectures).
     // + 2 du socle 41, palier I5 (migration 710 : exercices de nuit, rappels émis).
     // + 6 du socle 27, palier G9 (migration 715 : questionnaire, AIPD, critères, fiches liées, revue annuelle, points).
     // + 7 du socle 41, palier I8 (migrations 711 : campagne, jours, créneaux fermés, réservations ; 712 : vœux, séparations, clôture).
@@ -446,12 +447,21 @@ async fn rls_politiques_presentes_et_forcees() {
     // + 1 du socle 35, lot IN8b suite (migration 6434 : modèles de documents traduits).
     // + 1 du socle 42, lot V7a (migration 730 : répercussions du cœur sur les séjours).
     // + 1 du socle 22, lot C0 (migration 2440 : journal des positionnements remplacés).
+    // + 1 du socle 40, lot R0 (migration 2802 : journal des lectures de consignes alimentaires).
     // + 7 du socle 22, lot C1 (migrations 2442 et 2443 : paramètres de l'année et leur journal ; référentiels, versions, éléments,
     // niveaux concernés, journal des gestes).
     // + 2 du socle 22, lot C2a (migration 2444 : positionnements, historique des valeurs remplacées).
     // + 2 du socle 22, lot C3a (migration 2446 : synthèses de période et leur historique).
     // + 1 du socle 23, lot B0 (migration 2460 : journal des décisions du conseil).
-    assert_eq!(n, 22 + 17 + 6 + 2 + 15 + 2 + 5 + 6 + 9 + 7 + 11 + 5 + 5 + 2 + 2 + 18 + 17 + 1 + 1 + 4 + 4 + 150 + 2 + 9 + 5 + 10 + 11 + 4 + 1 + 9 + 9 + 6 + 10 + 9 + 3 + 13 + 41 + 7 + 4 + 2 + 5 + 1 + 4 + 4 + 9 + 4 + 2 + 7 + 5 + 8 + 8 + 6 + 1 + 6 + 3 + 1 + 14 + 3 + 8 + 4 + 1 + 1 + 2 + 7 + 3 + 2 + 14 + 3 + 2 + 2 + 2 + 1 + 7 + 15 + 6 + 4 + 3 + 4 + 2 + 5 + 6 + 9 + 5 + 16 + 18 + 5 + 1 + 1 + 7 + 14 + 3 + 31 + 13 + 5 + 2 + 2 + 4 + 8 + 1 + 6 + 8 + 6 + 10 + 5 + 3 + 1 + 1 + 2 + 5 + 1 + 6 + 3 + 3 + 1 + 2 + 5 + 2 + 2 + 6 + 7 + 11 + 5 + 1 + 9 + 6 + 1 + 8 + 3 + 1 + 9 + 2 + 12 + 8 + 13 + 10 + 5 + 7 + 9 + 9 + 5 + 1 - 14 + 6 + 4 + 3 + 8 + 6 + 2 + 1 + 3 + 5 + 4 + 3 + 3 + 3 + 4 + 2 + 1 + 2 + 5 + 1 + 3 + 3 + 3 + 1 + 1 + 1 + 1 + 7 + 2 + 2 + 1, "tables avec RLS activée et forcée");
+    // + 4 du socle 40, lot R5 (migration 2809 : menus, versions, options, lignes).
+    // + 3 du socle 40, lot R5 (migration 2808 : plats, déclarations d'allergènes, labels).
+    // + 3 du socle 40, lot R1 (migrations 2803 et 2804 : points de service, formules, non-repas).
+    // + 2 du socle 14, lot AC0 (migration 2280 : visites, journal des lectures).
+    // + 3 du socle 7, lot D10 (migration 3708 : compteurs, courriers, suivi du registre du courrier).
+    // + 6 du socle 33, lot VI1a (migration 2660 : réglages, salles, sessions, invités, participations, journal de la visio).
+    // + 6 du socle 23, lot B1 (migration 2461 : mentions, séries, conseils, transitions, délégations, participants).
+    // + 1 du socle 14, lot AC2 (migration 2281 : remises d'élèves).
+    assert_eq!(n, 22 + 17 + 6 + 2 + 15 + 2 + 5 + 6 + 9 + 7 + 11 + 5 + 5 + 2 + 2 + 18 + 17 + 1 + 1 + 4 + 4 + 150 + 2 + 9 + 5 + 10 + 11 + 4 + 1 + 9 + 9 + 6 + 10 + 9 + 3 + 13 + 41 + 7 + 4 + 2 + 5 + 1 + 4 + 4 + 9 + 4 + 2 + 7 + 5 + 8 + 8 + 6 + 1 + 6 + 3 + 1 + 14 + 3 + 8 + 4 + 1 + 1 + 2 + 7 + 3 + 2 + 14 + 3 + 2 + 2 + 2 + 1 + 7 + 15 + 6 + 4 + 3 + 4 + 2 + 5 + 6 + 9 + 5 + 16 + 18 + 5 + 1 + 1 + 7 + 14 + 3 + 31 + 13 + 5 + 2 + 2 + 4 + 8 + 1 + 6 + 8 + 6 + 10 + 5 + 3 + 1 + 1 + 2 + 5 + 1 + 6 + 3 + 3 + 1 + 2 + 5 + 2 + 2 + 6 + 7 + 11 + 5 + 1 + 9 + 6 + 1 + 8 + 3 + 1 + 9 + 2 + 12 + 8 + 13 + 10 + 5 + 7 + 9 + 9 + 5 + 1 - 14 + 6 + 4 + 3 + 8 + 6 + 2 + 1 + 3 + 5 + 4 + 3 + 3 + 3 + 4 + 2 + 1 + 2 + 5 + 1 + 3 + 3 + 3 + 1 + 1 + 1 + 1 + 1 + 7 + 2 + 2 + 3 + 2 + 3 + 4 + 6 + 3 + 6 + 1 + 1, "tables avec RLS activée et forcée");
     // Le rôle de test n'est ni propriétaire ni contournement.
     let (bypass, sup): (bool, bool) = sqlx::query_as("SELECT rolbypassrls, rolsuper FROM pg_roles WHERE rolname = $1")
         .bind(ROLE).fetch_one(&e.admin).await.unwrap();

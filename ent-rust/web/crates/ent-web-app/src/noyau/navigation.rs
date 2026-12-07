@@ -3,6 +3,7 @@
 
 use ent_web_ui::{EntreeNav, NomIcone};
 
+use super::acces_inclusion::AccesInclusion;
 use super::droits::Droits;
 use super::droits_moteur::DroitsMoteur;
 
@@ -24,6 +25,10 @@ pub const MISSIONS_PERSONNEL: &str = "/web/personnels/missions";
 pub const REPARTITION_PERSONNEL: &str = "/web/personnels/repartition";
 /// Revue des accès du personnel et qualité (socle 6, P11g) : réservée à `acces.revue`.
 pub const REVUE_ACCES_PERSONNEL: &str = "/web/personnels/revue-acces";
+/// Registre du courrier (socle 7, D12) : « Mon courrier » pour tout le personnel, registre selon `documents.courrier.gerer`.
+pub const REGISTRE_COURRIER: &str = "/web/documents/courrier";
+/// Inclusion (socle 35) : accueil du module, selon `GET /inclusion/mes-acces` (entrée proposée à qui a une capacité).
+pub const INCLUSION: &str = "/web/inclusion";
 pub const APPEL: &str = "/web/appel";
 pub const CLASSES: &str = "/web/classes";
 pub const MES_CLASSES: &str = "/web/mes-classes";
@@ -38,6 +43,15 @@ pub const SIGNALEMENTS: &str = "/web/signalements";
 /// Discipline (socle 13, D1) : file de traitement (`discipline.incidents.traiter`) et déclaration (`incidents.declarer`).
 pub const DISCIPLINE: &str = "/web/discipline";
 pub const DECLARER_INCIDENT: &str = "/web/discipline/declarer";
+/// Discipline (D2) : punitions et retenues.
+pub const DONNER_PUNITION: &str = "/web/discipline/punitions/donner";
+pub const MES_PUNITIONS: &str = "/web/discipline/punitions";
+pub const PUNITIONS_A_SUIVRE: &str = "/web/discipline/punitions/a-suivre";
+pub const PLANNING_RETENUES: &str = "/web/discipline/retenues";
+/// Discipline (D3) : procédures.
+pub const PROCEDURES_DISCIPLINE: &str = "/web/discipline/procedures";
+pub const REMISES_DISCIPLINE: &str = "/web/discipline/remises";
+pub const PROCEDURE_FAMILLE: &str = "/web/discipline/famille";
 /// Infirmerie (S2-11) : tableau du jour ; fiche d'un élève : `/web/infirmerie/eleves/{id}`.
 pub const INFIRMERIE: &str = "/web/infirmerie";
 /// Accompagnement (S2-11) : PAP, PPS, aménagements ; élève : `/web/accompagnement/eleves/{id}`.
@@ -81,6 +95,15 @@ pub const MON_AGENDA: &str = "/web/mon-agenda";
 pub const VOYAGES: &str = "/web/voyages";
 /// Évaluations, conseils, bulletins (S2-7).
 pub const EVALUATIONS: &str = "/web/evaluations";
+/// Pilotage des évaluations (socle 21, V10) : direction ; évaluations communes : personnel qui lit ou saisit des notes.
+pub const PILOTAGE_EVALUATIONS: &str = "/web/evaluations/pilotage";
+pub const EVALUATIONS_COMMUNES: &str = "/web/evaluations/communes";
+/// Fin de période (socle 21, V8) : direction (`periodes.verrouiller`).
+pub const FIN_DE_PERIODE: &str = "/web/evaluations/fin-de-periode";
+/// Secrétariat des bulletins (socle 21, V15) : `bulletins.publier` ou `livrets.exporter` ; guichet et archives.
+pub const SECRETARIAT_BULLETINS: &str = "/web/evaluations/secretariat";
+pub const GUICHET_BULLETINS: &str = "/web/evaluations/guichet-bulletins";
+pub const CORRECTIONS_NOTES: &str = "/web/evaluations/corrections";
 pub const MESSAGES: &str = "/web/messages";
 pub const SECURITE: &str = "/web/securite";
 pub const POLITIQUE_SECURITE: &str = "/web/direction/securite";
@@ -122,6 +145,14 @@ pub const COMPTABILITE: &str = "/web/comptabilite";
 pub const MES_FACTURES: &str = "/web/mes-factures";
 /// Élèves : liste `/web/eleves` (E9a), fiche hub `/web/eleves/{id}` (E9b), dossier 360° `/web/eleves/{id}/dossier` (S2-1).
 pub const ELEVES: &str = "/web/eleves";
+/// Qualité des fiches (E9d, E9e) : propositions de modification et doublons. Chemins disjoints de `/web/eleves`
+/// (`lien_actif` fonctionne par préfixe) ; atteints depuis la liste des élèves, sans entrée de menu propre.
+pub const FICHES_PROPOSITIONS: &str = "/web/fiches/propositions";
+pub const FICHES_DOUBLONS: &str = "/web/fiches/doublons";
+/// Suivi de la messagerie (socle 16) : atteints depuis la boîte de messages, sans entrée de menu propre.
+pub const MESSAGES_NON_TRAITES: &str = "/web/messages/non-traites";
+pub const MESSAGES_LIENS: &str = "/web/messages/liens-a-verifier";
+pub const MESSAGERIE_PLAGE_CALME: &str = "/web/parametres/messagerie";
 
 fn entree(libelle: &str, href: &str, icone: NomIcone) -> EntreeNav {
     EntreeNav {
@@ -133,6 +164,15 @@ fn entree(libelle: &str, href: &str, icone: NomIcone) -> EntreeNav {
 }
 
 /// Entrées visibles pour le profil de base seul (avant la réponse du moteur de droits).
+/// Ajoute « Inclusion » à la fin de la liste quand la sonde du serveur donne au moins une capacité (aucune entrée
+/// tant qu'elle n'a pas répondu ou si elle échoue : rien n'est deviné).
+pub fn avec_inclusion(mut entrees: Vec<EntreeNav>, acces: &AccesInclusion) -> Vec<EntreeNav> {
+    if acces.a_une_entree() {
+        entrees.push(entree("Inclusion", INCLUSION, NomIcone::Personne));
+    }
+    entrees
+}
+
 pub fn entrees(droits: Droits) -> Vec<EntreeNav> {
     entrees_avec_moteur(droits, &DroitsMoteur::default())
 }
@@ -278,12 +318,79 @@ pub fn entrees_avec_moteur(droits: Droits, moteur: &DroitsMoteur) -> Vec<EntreeN
             NomIcone::Annonce,
         ));
     }
+    if droits.personnel && moteur.a("punitions.donner") {
+        v.push(entree(
+            "Donner une punition",
+            DONNER_PUNITION,
+            NomIcone::Annonce,
+        ));
+        v.push(entree("Mes punitions", MES_PUNITIONS, NomIcone::Personne));
+    }
+    if droits.personnel && moteur.a("discipline.retenues.gerer") {
+        v.push(entree(
+            "Punitions à suivre",
+            PUNITIONS_A_SUIVRE,
+            NomIcone::Personne,
+        ));
+    }
+    if droits.personnel
+        && (moteur.a("discipline.procedures.lire") || moteur.a("discipline.procedures.engager"))
+    {
+        v.push(entree("Procédures", PROCEDURES_DISCIPLINE, NomIcone::Ecole));
+    }
+    if droits.personnel && moteur.a("discipline.pieces.remettre") {
+        v.push(entree(
+            "Remises à suivre",
+            REMISES_DISCIPLINE,
+            NomIcone::Annonce,
+        ));
+    }
+    if droits.personnel && moteur.a("discipline.retenues.gerer") {
+        v.push(entree("Retenues", PLANNING_RETENUES, NomIcone::Agenda));
+    }
     // Évaluations : personnel qui lit ou saisit des notes (moteur), familles, élèves.
     if (droits.personnel && (moteur.a("notes.saisir") || moteur.a("notes.lire")))
         || droits.portail_famille
         || droits.mes_absences
     {
         v.push(entree("Évaluations", EVALUATIONS, NomIcone::Ecole));
+    }
+    // Socle 21 (V10) : le serveur reste juge (direction reconnue à `periodes.verrouiller`, professeur limité à ses groupes).
+    if droits.personnel && moteur.a("periodes.verrouiller") {
+        v.push(entree(
+            "Pilotage des notes",
+            PILOTAGE_EVALUATIONS,
+            NomIcone::Ecole,
+        ));
+        v.push(entree("Fin de période", FIN_DE_PERIODE, NomIcone::Agenda));
+        v.push(entree(
+            "Corrections après l'arrêt",
+            CORRECTIONS_NOTES,
+            NomIcone::Annonce,
+        ));
+    }
+    // Socle 21 (V15) : le serveur reste juge ; la programmation est réservée à `bulletins.publier`.
+    if droits.personnel && (moteur.a("bulletins.publier") || moteur.a("livrets.exporter")) {
+        v.push(entree(
+            "Secrétariat des bulletins",
+            SECRETARIAT_BULLETINS,
+            NomIcone::Ecole,
+        ));
+        // Le guichet lit les personnes liées à l'élève : il exige aussi `responsables.lire` (le serveur reste juge).
+        if moteur.a("responsables.lire") {
+            v.push(entree(
+                "Guichet des bulletins",
+                GUICHET_BULLETINS,
+                NomIcone::Ecole,
+            ));
+        }
+    }
+    if droits.personnel && (moteur.a("notes.saisir") || moteur.a("notes.lire")) {
+        v.push(entree(
+            "Évaluations communes",
+            EVALUATIONS_COMMUNES,
+            NomIcone::Ecole,
+        ));
     }
     if moteur.peut_lire_sante() {
         v.push(entree("Infirmerie", INFIRMERIE, NomIcone::Personne));
@@ -296,6 +403,7 @@ pub fn entrees_avec_moteur(droits: Droits, moteur: &DroitsMoteur) -> Vec<EntreeN
     }
     if droits.portail_famille || droits.mes_absences {
         v.push(entree("Absences", ABSENCES, NomIcone::Personne));
+        v.push(entree("Discipline", PROCEDURE_FAMILLE, NomIcone::Ecole));
     }
     if moteur.peut_gerer_edt() {
         v.push(entree("Remplacements", REMPLACEMENTS, NomIcone::Personne));
@@ -324,6 +432,10 @@ pub fn entrees_avec_moteur(droits: Droits, moteur: &DroitsMoteur) -> Vec<EntreeN
             REVUE_ACCES_PERSONNEL,
             NomIcone::Passkey,
         ));
+    }
+    // Registre du courrier (socle 7, D12) : visible de qui tient le registre ; « Mon courrier » s'ouvre par le lien.
+    if droits.personnel && moteur.peut_gerer_courrier() {
+        v.push(entree("Courrier", REGISTRE_COURRIER, NomIcone::Messages));
     }
     // Absences des personnels (socle 15, A11) : le serveur reste juge de chaque route.
     if droits.personnel {
@@ -562,6 +674,7 @@ mod tests {
                 MON_CAHIER,
                 EVALUATIONS,
                 ABSENCES,
+                PROCEDURE_FAMILLE,
                 RENDEZ_VOUS,
                 FORMULAIRES,
                 SANTE_ENFANT,
@@ -620,6 +733,7 @@ mod tests {
                 MON_CAHIER,
                 EVALUATIONS,
                 ABSENCES,
+                PROCEDURE_FAMILLE,
                 FORMULAIRES,
                 VOYAGES,
                 MESSAGES
@@ -919,6 +1033,7 @@ mod tests {
                 MON_CAHIER,
                 EVALUATIONS,
                 ABSENCES,
+                PROCEDURE_FAMILLE,
                 RENDEZ_VOUS,
                 FORMULAIRES,
                 SANTE_ENFANT,
@@ -1127,5 +1242,29 @@ mod tests {
         assert!(ecran_de_saisie("/web/appel"));
         assert!(!ecran_de_saisie("/web"));
         assert!(!ecran_de_saisie("/web/emploi-du-temps"));
+    }
+}
+
+#[cfg(test)]
+mod tests_inclusion {
+    use super::*;
+    use ent_types::inclusion::MesAccesInclusionDto;
+
+    #[test]
+    fn l_entree_inclusion_suit_la_sonde_du_serveur() {
+        let base = vec![entree("Aujourd'hui", ACCUEIL, NomIcone::Accueil)];
+        let sans = avec_inclusion(base.clone(), &AccesInclusion::default());
+        assert_eq!(sans.len(), 1, "rien tant que la sonde n'a pas répondu");
+        let avec = avec_inclusion(
+            base,
+            &AccesInclusion::new(MesAccesInclusionDto {
+                eleve: true,
+                ..Default::default()
+            }),
+        );
+        assert!(avec.iter().any(|e| e.href == INCLUSION));
+        // Chemins disjoints : l'inclusion ne s'allume pas sur l'accompagnement ni l'inverse.
+        assert!(!ent_web_ui::lien_actif(ACCOMPAGNEMENT, INCLUSION));
+        assert!(!ent_web_ui::lien_actif(INCLUSION, ACCOMPAGNEMENT));
     }
 }

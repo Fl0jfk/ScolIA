@@ -37,9 +37,14 @@ mod cahier_texte;
 mod competence;
 mod notes;
 mod bulletin_pdf;
+pub mod bulletin_trame;
 mod pdf_commun;
 mod periode;
 mod repas;
+mod repas_r0;
+mod repas_droit;
+mod repas_menus;
+mod repas_plats;
 mod retard;
 mod sortie;
 mod internat;
@@ -47,6 +52,7 @@ mod dispense_vs;
 mod journal;
 mod doc_signer;
 mod conseil_classe;
+pub mod conseil_planif;
 mod info_comp;
 mod vacances;
 mod homonyme;
@@ -71,6 +77,7 @@ mod stage_param;
 mod edt_contrainte;
 mod absence_rh;
 mod lsun_export;
+pub mod csv_travail;
 mod protection;
 mod indicateur;
 /// Socle 2, lot S2-7 : règles de calcul des moyennes, exports de livrets.
@@ -308,12 +315,29 @@ pub use repas::{
     inscrit_activite_kind_au_jour_avec_dispenses, plan_affecter_bourse,
     plan_annuler_dispense_repas, plan_creer_bourse_type, plan_creer_repas_activite,
     plan_decider_bourse, plan_enregistrer_passage_badge, plan_exporter_volumes_repas,
-    plan_poser_dispense_repas, plan_poser_grille_repas, render_volumes_cuisine_csv, AffecterBourse,
+    plan_annuler_passage, plan_poser_dispense_repas, plan_poser_grille_repas, render_volumes_cuisine_csv, AffecterBourse,
     BourseStatus, BourseType, CreerBourseType, CreerRepasActivite, DeciderBourse, DispenseSource,
     EleveBourse,
     EleveDispenseRepas, EleveGrilleRepas, EnregistrerPassageBadge, ExporterVolumesRepas,
     JoursMasque, PassageRepas, PassageSource, PoserDispenseRepas, PoserGrilleRepas, RepasActivite,
     RepasActiviteKind, VolumeRepasJour,
+};
+pub use repas_menus::{
+    a_un_choix_vegetarien, controler_publication, semaine_a_un_choix_vegetarien, ControlePublication,
+    MotifModificationMenu, OptionMenu, PlatDuMenu,
+};
+pub use repas_plats::{
+    plats_non_publiables, valider_libelle_plat, valider_origine_viande, Allergene, AllergenesPlat, CategoriePlat,
+    LabelPlat, PresenceAllergene, RefusPlat,
+};
+pub use repas_droit::{
+    calculer_droit, causes_classees, expliquer_droit, service_ouvert_le, CauseNonRepas, Droit, EntreeDroit,
+    FormuleCode, SourceNonRepas, StatutDroit,
+};
+pub use repas_r0::{
+    controle_jour_dispense, controle_jour_passage, empreinte_badge, heure_limite_defaut, heure_paris,
+    CauseDispense, CausePassage, NatureRefus, RefusRepas, SaisiePosteriori, DELAI_A_POSTERIORI_JOURS,
+    HEURE_LIMITE_DEFAUT, HORIZON_DISPENSE_JOURS, PREFIXE_EMPREINTE_BADGE,
 };
 pub use continuum::{
     annee_relative, annees_continuum, assert_vanne_acompte, assert_vannes_documents,
