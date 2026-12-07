@@ -1343,6 +1343,12 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_revue_acces", "personnels", Portee::Etablissement).perso().export(),
     t("ent_revue_acces_constat", "personnels", Portee::Etablissement).perso().export(),
     t("ent_revue_acces_ligne", "personnels", Portee::Etablissement).perso().export(),
+    // Socle 49 (paie), lot RH1a : NIR et IBAN de salarié scellés ; aucun export de portabilité tant que la double validation
+    // (D-041) n'est pas livrée (RH0 : aucune donnée de paie hors de cette brique).
+    t("ent_rh_employeur", "paie_rh", Portee::Etablissement).perso(),
+    t("ent_rh_journal", "paie_rh", Portee::Etablissement).perso(),
+    t("ent_rh_salarie", "paie_rh", Portee::Etablissement).perso(),
+    t("ent_rh_salarie_iban_demande", "paie_rh", Portee::Etablissement).perso(),
     t("ent_role", "identite_acces", Portee::Etablissement),
     t("ent_role_attribution", "identite_acces", Portee::Etablissement).perso().export(),
     t("ent_role_droit", "identite_acces", Portee::Etablissement).exc(Exception::SansHorodatage, "table de liaison (rôle ↔ droit), datée par le rôle"),

@@ -69,7 +69,9 @@ async fn absences_nature_codee_et_projection_sans_motif() {
 async fn aucun_droit_rh_ni_paie_dans_les_roles_du_labo() {
     let Some((ent, _)) = labo().await else { return };
     let n: i64 = sqlx::query_scalar(
-        "SELECT count(*) FROM ent_role_droit WHERE action LIKE 'rh.%' OR action LIKE 'paie.%'",
+        // Hors les rôles que les suites RH posent elles-mêmes (nom « rh-… », `tests_paie_rh1`) : les autres suites partagent la base.
+        "SELECT count(*) FROM ent_role_droit d JOIN ent_role r ON r.id = d.role_id
+          WHERE (d.action LIKE 'rh.%' OR d.action LIKE 'paie.%') AND r.nom NOT LIKE 'rh-%'",
     )
     .fetch_one(ent.pool_verif())
     .await
