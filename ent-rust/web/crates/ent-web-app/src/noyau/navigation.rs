@@ -98,6 +98,9 @@ pub const PILOTAGE_EVALUATIONS: &str = "/web/evaluations/pilotage";
 pub const EVALUATIONS_COMMUNES: &str = "/web/evaluations/communes";
 /// Fin de période (socle 21, V8) : direction (`periodes.verrouiller`).
 pub const FIN_DE_PERIODE: &str = "/web/evaluations/fin-de-periode";
+/// Secrétariat des bulletins (socle 21, V15) : `bulletins.publier` ou `livrets.exporter` ; guichet et archives.
+pub const SECRETARIAT_BULLETINS: &str = "/web/evaluations/secretariat";
+pub const GUICHET_BULLETINS: &str = "/web/evaluations/guichet-bulletins";
 pub const CORRECTIONS_NOTES: &str = "/web/evaluations/corrections";
 pub const MESSAGES: &str = "/web/messages";
 pub const SECURITE: &str = "/web/securite";
@@ -140,6 +143,14 @@ pub const COMPTABILITE: &str = "/web/comptabilite";
 pub const MES_FACTURES: &str = "/web/mes-factures";
 /// Élèves : liste `/web/eleves` (E9a), fiche hub `/web/eleves/{id}` (E9b), dossier 360° `/web/eleves/{id}/dossier` (S2-1).
 pub const ELEVES: &str = "/web/eleves";
+/// Qualité des fiches (E9d, E9e) : propositions de modification et doublons. Chemins disjoints de `/web/eleves`
+/// (`lien_actif` fonctionne par préfixe) ; atteints depuis la liste des élèves, sans entrée de menu propre.
+pub const FICHES_PROPOSITIONS: &str = "/web/fiches/propositions";
+pub const FICHES_DOUBLONS: &str = "/web/fiches/doublons";
+/// Suivi de la messagerie (socle 16) : atteints depuis la boîte de messages, sans entrée de menu propre.
+pub const MESSAGES_NON_TRAITES: &str = "/web/messages/non-traites";
+pub const MESSAGES_LIENS: &str = "/web/messages/liens-a-verifier";
+pub const MESSAGERIE_PLAGE_CALME: &str = "/web/parametres/messagerie";
 
 fn entree(libelle: &str, href: &str, icone: NomIcone) -> EntreeNav {
     EntreeNav {
@@ -354,6 +365,19 @@ pub fn entrees_avec_moteur(droits: Droits, moteur: &DroitsMoteur) -> Vec<EntreeN
             "Corrections après l'arrêt",
             CORRECTIONS_NOTES,
             NomIcone::Annonce,
+        ));
+    }
+    // Socle 21 (V15) : le serveur reste juge ; la programmation est réservée à `bulletins.publier`.
+    if droits.personnel && (moteur.a("bulletins.publier") || moteur.a("livrets.exporter")) {
+        v.push(entree(
+            "Secrétariat des bulletins",
+            SECRETARIAT_BULLETINS,
+            NomIcone::Ecole,
+        ));
+        v.push(entree(
+            "Guichet des bulletins",
+            GUICHET_BULLETINS,
+            NomIcone::Ecole,
         ));
     }
     if droits.personnel && (moteur.a("notes.saisir") || moteur.a("notes.lire")) {

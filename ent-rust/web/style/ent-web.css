@@ -6,6 +6,7 @@
 
 @import "../crates/ent-web-ui/style/ui.css";
 @import "absences-personnels.css";
+@import "eleves-qualite.css";
 @import "tableau-vs.css";
 @import "eleves.css";
 @import "personnels-missions.css";
@@ -18,6 +19,7 @@
 @import "rgpd-droits.css";
 @import "discipline.css";
 @import "evaluations-pilotage.css";
+@import "evaluations-secretariat.css";
 @import "rgpd-violations.css";
 
 /* --- Commun --------------------------------------------------------------- */

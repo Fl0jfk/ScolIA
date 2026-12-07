@@ -128,6 +128,8 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("eleves") view=modules::eleves::PageListeEleves/>
                     <Route path=path!("eleves/:id") view=PageEleve/>
                     <Route path=path!("eleves/:id/dossier") view=modules::dossier::PageFicheEleve/>
+                    <Route path=path!("fiches/propositions") view=modules::eleves_qualite::PagePropositionsEleves/>
+                    <Route path=path!("fiches/doublons") view=modules::eleves_qualite::PageDoublonsEleves/>
                     <Route path=path!("inscriptions") view=modules::inscriptions::PageInscriptions/>
                     <Route path=path!("reinscription") view=modules::inscriptions::PageReinscription/>
                     <Route path=path!("cahier") view=modules::cahier::PageCahier/>
@@ -158,6 +160,9 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("mes-factures") view=modules::finances::PageFinancesFamille/>
                     <Route path=path!("messages") view=modules::messagerie::PageMessages/>
                     <Route path=path!("messages/nouveau") view=modules::messagerie::PageNouveauMessage/>
+                    <Route path=path!("messages/non-traites") view=modules::messagerie_suivi::PageNonTraites/>
+                    <Route path=path!("messages/liens-a-verifier") view=modules::messagerie_suivi::PageLiensAVerifier/>
+                    <Route path=path!("parametres/messagerie") view=modules::messagerie_suivi::PagePlageCalme/>
                     <Route path=path!("messages/:id") view=modules::messagerie::PageConversation/>
                     <Route path=path!("securite") view=modules::securite::PageSecurite/>
                     // Transverse « individu » : mes autres comptes (tout compte), fiches reliées (direction, secrétariat).
@@ -207,6 +212,9 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("evaluations/communes") view=modules::evaluations_pilotage::PageCommunes/>
                     <Route path=path!("evaluations/communes/:id") view=modules::evaluations_pilotage::PageCommune/>
                     <Route path=path!("evaluations/charge") view=modules::evaluations_pilotage::PageCharge/>
+                    // Socle 21, lot V15 : secrétariat des bulletins (contrôle, programmation, lots, registre, guichet).
+                    <Route path=path!("evaluations/secretariat") view=modules::evaluations_secretariat::PageSecretariat/>
+                    <Route path=path!("evaluations/guichet-bulletins") view=modules::evaluations_secretariat::PageGuichet/>
                     <Route path=path!("evaluations/eleves/:id") view=modules::evaluations::PageEvaluationsEleve/>
                     <Route path=path!("evaluations/eleves/:id/detail") view=modules::evaluations_famille::PageReleveExplique/>
                     <Route path=path!("evaluations/fin-de-periode") view=modules::evaluations_periode::PageFinDePeriode/>

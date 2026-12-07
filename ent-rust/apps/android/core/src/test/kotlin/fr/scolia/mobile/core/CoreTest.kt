@@ -170,6 +170,10 @@ class CapacitesTest {
     fun inclusion_mes_amenagements_pour_l_eleve_et_la_famille_mes_eleves_pour_le_personnel_sans_appel() {
         assertTrue(Capacites.espacePour(me("parent"), emptyList()).contient(Module.MES_AMENAGEMENTS))
         assertTrue(Capacites.espacePour(me("eleve", "el1"), emptyList()).contient(Module.MES_AMENAGEMENTS))
+        // Formulaires à remplir (socle 18) : famille et élève seulement ; le personnel passe par le web.
+        assertTrue(Capacites.espacePour(me("parent"), emptyList()).contient(Module.FORMULAIRES))
+        assertTrue(Capacites.espacePour(me("eleve", "el1"), emptyList()).contient(Module.FORMULAIRES))
+        assertTrue(!Capacites.espacePour(me("prof"), emptyList()).contient(Module.FORMULAIRES))
         assertFalse(Capacites.espacePour(me("prof"), droitsProf).contient(Module.AESH), "un professeur passe par l'appel")
         assertFalse(Capacites.espacePour(me("cpe"), listOf(Droit("appel.verifier", "etablissement"))).contient(Module.AESH))
         assertFalse(Capacites.espacePour(me("parent"), emptyList()).contient(Module.AESH))
