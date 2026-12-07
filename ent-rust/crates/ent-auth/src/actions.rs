@@ -258,6 +258,12 @@ pub enum Action {
     ConseilsParametrer,
     /// Socle 14, lot AC2 : voir qui peut prendre un élève et le remettre à une personne vérifiée (ou refuser).
     AccueilRemise,
+    /// Socle 33, lot VI1c : entrer dans une salle de visio dont on est un participant attendu (le contexte décide, R-VI1).
+    VisioEntrer,
+    /// Socle 33, lot VI1c : tenir une salle (ouvrir la session, admettre, exclure, fermer) comme hôte.
+    VisioAnimer,
+    /// Socle 33, lot VI1c : paramétrer la visio de l'établissement (enregistrement, seuils).
+    VisioParametrer,
     /// Gérer les sorties (règles, autorisations, demandes exceptionnelles).
     SortiesGerer,
     /// Contrôler les sorties au portail (scan de badge).
@@ -836,7 +842,7 @@ pub enum Portee {
 }
 
 impl Action {
-    pub const TOUTES: [Action; 336] = [
+    pub const TOUTES: [Action; 339] = [
         Action::NotesLire,
         Action::NotesSaisir,
         Action::CompetencesEvaluer,
@@ -1143,6 +1149,9 @@ impl Action {
         Action::ConseilsDeleguer,
         Action::ConseilsParametrer,
         Action::AccueilRemise,
+        Action::VisioEntrer,
+        Action::VisioAnimer,
+        Action::VisioParametrer,
         Action::FacturationGuichet,
         Action::FacturationEmettre,
         Action::FacturationAvoirs,
@@ -1323,6 +1332,9 @@ impl Action {
             Self::ConseilsDeleguer => "conseils.deleguer",
             Self::ConseilsParametrer => "conseils.parametrer",
             Self::AccueilRemise => "accueil.remise",
+            Self::VisioEntrer => "visio.entrer",
+            Self::VisioAnimer => "visio.animer",
+            Self::VisioParametrer => "visio.parametrer",
             Self::SortiesGerer => "sorties.gerer",
             Self::SortiesControler => "sorties.controler",
             Self::ElevesGerer => "eleves.gerer",
@@ -1665,6 +1677,9 @@ impl Action {
             Self::ConseilsDeleguer => "Déléguer la présidence d'un conseil de classe",
             Self::ConseilsParametrer => "Paramétrer les mentions des conseils de classe",
             Self::AccueilRemise => "Remettre un élève à une personne autorisée, ou refuser la remise",
+            Self::VisioEntrer => "Rejoindre une salle de visioconférence dont on est un participant attendu",
+            Self::VisioAnimer => "Tenir une salle de visioconférence : ouvrir, admettre, exclure, fermer",
+            Self::VisioParametrer => "Paramétrer la visioconférence de l'établissement",
             Self::SortiesGerer => "Gérer les sorties (règles, autorisations, demandes)",
             Self::SortiesControler => "Contrôler les sorties au portail",
             Self::ElevesGerer => "Gérer les élèves, foyers, liens et comptes",
@@ -2081,6 +2096,7 @@ impl Action {
             }
             // Socle 14, lot AC0 : le registre des visiteurs est celui de l'établissement entier.
             Self::AccueilVisiteurs | Self::AccueilRegistre | Self::AccueilRemise => &[Portee::Etablissement],
+            Self::VisioEntrer | Self::VisioAnimer | Self::VisioParametrer => &[Portee::Etablissement],
             // Socle 23, lot B1 : la planification des conseils est d'établissement entier.
             Self::ConseilsPlanifier | Self::ConseilsDeleguer | Self::ConseilsParametrer => &[Portee::Etablissement],
             // E1 : lectures d'identité par groupe, 4 portées (comme `_` ci-dessous) ;
@@ -2384,6 +2400,7 @@ pub fn modele_par_defaut(role: Role) -> Vec<(Action, Portee)> {
     socle_42_voyages(role, &mut d);
     socle_41_internat(role, &mut d);
     socle_14_accueil(role, &mut d);
+    socle_33_visio(role, &mut d);
     socle_23_conseils_b1(role, &mut d);
     socle_n1_demandes(role, &mut d);
     socle_20_cahier(role, &mut d);
@@ -3269,6 +3286,19 @@ fn socle_8_notifications(role: Role, d: &mut Vec<(Action, Portee)>) {
     }
     if matches!(role, Role::Admin | Role::Direction) {
         d.push(etab(NotificationsParametrer));
+    }
+}
+
+/// Socle 33 (visio), lot VI1c. Entrer : tout le monde (le contexte de la salle décide, R-VI1) ; tenir une salle : les
+/// personnels qui enseignent ou encadrent ; paramétrer : administration et direction.
+fn socle_33_visio(role: Role, d: &mut Vec<(Action, Portee)>) {
+    use Action::*;
+    d.push((VisioEntrer, Portee::Etablissement));
+    if matches!(role, Role::Admin | Role::Direction | Role::Administratif | Role::Cpe | Role::Prof | Role::Infirmerie | Role::Psy) {
+        d.push((VisioAnimer, Portee::Etablissement));
+    }
+    if matches!(role, Role::Admin | Role::Direction) {
+        d.push((VisioParametrer, Portee::Etablissement));
     }
 }
 
