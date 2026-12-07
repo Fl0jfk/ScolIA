@@ -926,6 +926,8 @@ mod tests_espaces_et0;
 mod tests_espaces_et1;
 #[cfg(test)]
 mod garde_espaces;
+#[cfg(test)]
+mod garde_paie_rh0;
 #[cfg(all(test, feature = "labo"))]
 mod tests_assiduite_as6;
 #[cfg(all(test, feature = "labo"))]
@@ -1062,6 +1064,8 @@ mod tests_accueil_ac1;
 mod tests_accueil_ac2;
 #[cfg(all(test, feature = "labo"))]
 mod tests_accueil_ac3;
+#[cfg(all(test, feature = "labo"))]
+mod tests_paie_rh0;
 #[cfg(all(test, feature = "labo"))]
 mod tests_internat_i5;
 #[cfg(all(test, feature = "labo"))]
