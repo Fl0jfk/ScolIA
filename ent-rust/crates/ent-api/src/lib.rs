@@ -46,6 +46,7 @@ mod documents_verif;
 mod internat;
 mod internat_nuit;
 mod accueil;
+mod visio;
 mod internat_securite;
 mod internat_rentree;
 mod internat_sorties;

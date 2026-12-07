@@ -54,6 +54,10 @@ pub const REMISES_DISCIPLINE: &str = "/web/discipline/remises";
 pub const PROCEDURE_FAMILLE: &str = "/web/discipline/famille";
 /// Infirmerie (S2-11) : tableau du jour ; fiche d'un élève : `/web/infirmerie/eleves/{id}`.
 pub const INFIRMERIE: &str = "/web/infirmerie";
+/// Consignes de santé (socle 34, S2c) : liste du jour par audience, publication par le cercle de soins.
+pub const CONSIGNES_SANTE: &str = "/web/sante/consignes";
+/// Inaptitudes à l'EPS (socle 34, S4) : cercle de soins, direction, professeurs d'EPS.
+pub const INAPTITUDES_EPS: &str = "/web/sante/inaptitudes";
 /// Accompagnement (S2-11) : PAP, PPS, aménagements ; élève : `/web/accompagnement/eleves/{id}`.
 pub const ACCOMPAGNEMENT: &str = "/web/accompagnement";
 /// Aménagements des élèves d'un professeur et contraintes publiées (S2-11).
@@ -394,6 +398,22 @@ pub fn entrees_avec_moteur(droits: Droits, moteur: &DroitsMoteur) -> Vec<EntreeN
     }
     if moteur.peut_lire_sante() {
         v.push(entree("Infirmerie", INFIRMERIE, NomIcone::Personne));
+    }
+    if moteur.peut_lire_sante()
+        || moteur.peut_saisir_sante()
+        || moteur.peut_gerer_accompagnement()
+        || moteur.peut_lire_amenagements()
+    {
+        v.push(entree(
+            "Consignes de santé",
+            CONSIGNES_SANTE,
+            NomIcone::Personne,
+        ));
+        v.push(entree(
+            "Inaptitudes à l'EPS",
+            INAPTITUDES_EPS,
+            NomIcone::Personne,
+        ));
     }
     if moteur.peut_gerer_accompagnement() {
         v.push(entree("Accompagnement", ACCOMPAGNEMENT, NomIcone::Personne));

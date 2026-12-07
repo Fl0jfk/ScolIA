@@ -315,6 +315,13 @@ pub enum Action {
     PaieLireAgrege,
     /// Préparer les états aux payeurs externes (mutualisateur, rectorat).
     RhEtatsExporter,
+    /// Socle 33, lot VI1c : entrer dans une salle de visio dont on est un participant attendu (le contexte décide, R-VI1).
+    /// Droit des personnels : les familles et les élèves n'ont aucun droit de catalogue, leur accès vient du contexte.
+    VisioEntrer,
+    /// Socle 33, lot VI1c : tenir une salle (ouvrir la session, admettre, exclure, fermer) comme hôte.
+    VisioAnimer,
+    /// Socle 33, lot VI1c : paramétrer la visio de l'établissement (enregistrement, seuils).
+    VisioParametrer,
     /// Socle 23, lot B3 : tenir la séance d'un conseil (ouvrir, émarger, arrêter les examens, clôturer) ; le service limite au président effectif et au secrétaire.
     ConseilsTenir,
     /// Gérer les sorties (règles, autorisations, demandes exceptionnelles).
@@ -895,7 +902,7 @@ pub enum Portee {
 }
 
 impl Action {
-    pub const TOUTES: [Action; 365] = [
+    pub const TOUTES: [Action; 368] = [
         Action::NotesLire,
         Action::NotesSaisir,
         Action::CompetencesEvaluer,
@@ -1231,6 +1238,9 @@ impl Action {
         Action::PaiePayer,
         Action::PaieLireAgrege,
         Action::RhEtatsExporter,
+        Action::VisioEntrer,
+        Action::VisioAnimer,
+        Action::VisioParametrer,
         Action::ConseilsTenir,
         Action::FacturationGuichet,
         Action::FacturationEmettre,
@@ -1440,6 +1450,9 @@ impl Action {
             Self::PaiePayer => "paie.payer",
             Self::PaieLireAgrege => "paie.lire_agrege",
             Self::RhEtatsExporter => "rh.etats.exporter",
+            Self::VisioEntrer => "visio.entrer",
+            Self::VisioAnimer => "visio.animer",
+            Self::VisioParametrer => "visio.parametrer",
             Self::ConseilsTenir => "conseils.tenir",
             Self::SortiesGerer => "sorties.gerer",
             Self::SortiesControler => "sorties.controler",
@@ -1811,6 +1824,9 @@ impl Action {
             Self::PaiePayer => "Préparer le fichier des nets à payer via la comptabilité",
             Self::PaieLireAgrege => "Lire la masse salariale et les coûts agrégés (jamais nominatifs)",
             Self::RhEtatsExporter => "Préparer les états aux payeurs externes (mutualisateur, rectorat)",
+            Self::VisioEntrer => "Rejoindre une salle de visioconférence dont on est un participant attendu",
+            Self::VisioAnimer => "Tenir une salle de visioconférence : ouvrir, admettre, exclure, fermer",
+            Self::VisioParametrer => "Paramétrer la visioconférence de l'établissement",
             Self::ConseilsTenir => "Tenir la séance d'un conseil de classe (ouverture, émargement, examens, clôture)",
             Self::SortiesGerer => "Gérer les sorties (règles, autorisations, demandes)",
             Self::SortiesControler => "Contrôler les sorties au portail",
@@ -2259,6 +2275,7 @@ impl Action {
             | Self::PaiePayer
             | Self::PaieLireAgrege
             | Self::RhEtatsExporter => &[Portee::Etablissement],
+            Self::VisioEntrer | Self::VisioAnimer | Self::VisioParametrer => &[Portee::Etablissement],
             // Socle 23, lot B1 : la planification des conseils est d'établissement entier.
             Self::ConseilsPlanifier | Self::ConseilsDeleguer | Self::ConseilsParametrer | Self::ConseilsPreparer | Self::ConseilsTenir => &[Portee::Etablissement],
             // E1 : lectures d'identité par groupe, 4 portées (comme `_` ci-dessous) ;
@@ -2562,6 +2579,7 @@ pub fn modele_par_defaut(role: Role) -> Vec<(Action, Portee)> {
     socle_42_voyages(role, &mut d);
     socle_41_internat(role, &mut d);
     socle_14_accueil(role, &mut d);
+    socle_33_visio(role, &mut d);
     socle_23_conseils_b1(role, &mut d);
     socle_n1_demandes(role, &mut d);
     socle_20_cahier(role, &mut d);
@@ -3447,6 +3465,19 @@ fn socle_8_notifications(role: Role, d: &mut Vec<(Action, Portee)>) {
     }
     if matches!(role, Role::Admin | Role::Direction) {
         d.push(etab(NotificationsParametrer));
+    }
+}
+
+/// Socle 33 (visio), lot VI1c. Entrer : tout le personnel (le contexte de la salle décide, R-VI1 ; familles et élèves : hors catalogue) ; tenir une salle : les
+/// personnels qui enseignent ou encadrent ; paramétrer : administration et direction.
+fn socle_33_visio(role: Role, d: &mut Vec<(Action, Portee)>) {
+    use Action::*;
+    d.push((VisioEntrer, Portee::Etablissement));
+    if matches!(role, Role::Admin | Role::Direction | Role::Administratif | Role::Cpe | Role::Prof | Role::Infirmerie | Role::Psy) {
+        d.push((VisioAnimer, Portee::Etablissement));
+    }
+    if matches!(role, Role::Admin | Role::Direction) {
+        d.push((VisioParametrer, Portee::Etablissement));
     }
 }
 
