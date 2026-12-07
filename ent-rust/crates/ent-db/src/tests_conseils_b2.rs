@@ -36,6 +36,12 @@ fn en_conflit<T: std::fmt::Debug>(r: Result<T, EntDbError>) {
         "{r:?}"
     );
 }
+fn code<T: std::fmt::Debug>(r: Result<T, sqlx::Error>) -> Option<String> {
+    match r {
+        Err(sqlx::Error::Database(d)) => d.code().map(|c| c.to_string()),
+        autre => panic!("échec de base attendu : {autre:?}"),
+    }
+}
 fn interdit<T: std::fmt::Debug>(r: Result<T, EntDbError>) {
     assert!(matches!(r, Err(EntDbError::Forbidden)), "{r:?}");
 }
@@ -479,18 +485,30 @@ async fn preparation_fermee_apres_l_ouverture() {
     .bind(prof)
     .execute(ent.pool_verif())
     .await;
-    assert!(ecriture.is_err(), "insertion refusée en séance");
+    assert_eq!(
+        code(ecriture),
+        Some("23514".into()),
+        "insertion refusée en séance"
+    );
     let modif =
         sqlx::query("UPDATE cns_avis_professeur SET texte = 'changé' WHERE conseil_id = $1")
             .bind(c.conseil)
             .execute(ent.pool_verif())
             .await;
-    assert!(modif.is_err(), "modification refusée en séance");
+    assert_eq!(
+        code(modif),
+        Some("23514".into()),
+        "modification refusée en séance"
+    );
     let suppr = sqlx::query("DELETE FROM cns_marquage WHERE conseil_id = $1")
         .bind(c.conseil)
         .execute(ent.pool_verif())
         .await;
-    assert!(suppr.is_err(), "suppression refusée en séance");
+    assert_eq!(
+        code(suppr),
+        Some("23514".into()),
+        "suppression refusée en séance"
+    );
     // Lecture toujours possible.
     let l = ent
         .lister_avis_a(etab, prof, PROF, c.conseil, None, t(10, 18, 0))
@@ -671,7 +689,7 @@ async fn a_discuter_et_etat_de_preparation() {
     assert_eq!(e.effectif, attendu, "élèves de la classe à la date d'arrêt");
     assert_eq!(e.eleves_avec_avis, 1);
     assert_eq!(e.eleves_marques, 2);
-    assert_eq!(e.notes_au_president, 1);
+    assert_eq!(e.notes_au_president, 0);
     assert_eq!(e.professeurs_convoques, 1);
     assert_eq!(e.professeurs_sans_avis, 0);
     // Un professeur ajouté sans avis apparaît à relancer.
@@ -751,7 +769,7 @@ async fn droits_et_evenements_b2() {
         )
         .await,
     );
-    // L'événement de dépôt porte des identifiants et la nature, jamais le texte.
+    // Un avis publie un événement (identifiants et nature, jamais le texte) ; une note au président n'en publie aucun.
     ent.deposer_avis_a(
         etab,
         prof,
@@ -762,14 +780,63 @@ async fn droits_et_evenements_b2() {
     )
     .await
     .unwrap();
+    ent.deposer_avis_a(
+        etab,
+        prof,
+        PROF,
+        c.conseil,
+        &avis(c.eleve, "avis", "discret mais public"),
+        t(2, 9, 0),
+    )
+    .await
+    .unwrap();
     let evs: Vec<serde_json::Value> = sqlx::query_scalar(
-        "SELECT payload FROM ent_metier_event WHERE etablissement_id = $1 AND type = 'conseils.avis_depose' ORDER BY created_at, id",
+        "SELECT payload FROM ent_metier_event WHERE etablissement_id = $1 AND type = 'conseils.avis_depose' \
+            AND aggregate_id = $2 ORDER BY created_at, id",
     )
     .bind(etab)
+    .bind(c.conseil)
     .fetch_all(ent.pool_verif())
     .await
     .unwrap();
-    let dernier = evs.last().expect("événement publié");
-    assert_eq!(dernier["nature"], "note_president");
-    assert!(!dernier.to_string().contains("secret"));
+    assert_eq!(evs.len(), 1, "la note au président ne publie rien");
+    assert_eq!(evs[0]["nature"], "avis");
+    assert!(!evs[0].to_string().contains("secret") && !evs[0].to_string().contains("discret"));
+    // La nature d'un avis ne se change pas en base (une note ne devient pas lisible de tous).
+    let n = sqlx::query("UPDATE cns_avis_professeur SET nature = 'avis' WHERE conseil_id = $1 AND nature = 'note_president'")
+        .bind(c.conseil)
+        .execute(ent.pool_verif())
+        .await;
+    assert_eq!(code(n), Some("23514".into()));
+    // On ne retire pas la note d'un autre auteur : introuvable pour le président qui n'en est pas l'auteur.
+    assert!(matches!(
+        ent.retirer_avis_a(
+            etab,
+            dir,
+            DIR,
+            c.conseil,
+            c.eleve,
+            "note_president",
+            t(2, 10, 0)
+        )
+        .await,
+        Err(EntDbError::Domain(DomainError::NotFound))
+    ));
+    // Le secrétariat voit l'état de préparation sans le nombre de notes.
+    let e = ent
+        .etat_preparation_a(
+            etab,
+            cast.administratif.user_id,
+            SEC,
+            c.conseil,
+            t(2, 10, 0),
+        )
+        .await
+        .unwrap();
+    assert_eq!(e.notes_au_president, 0);
+    let e = ent
+        .etat_preparation_a(etab, dir, DIR, c.conseil, t(2, 10, 0))
+        .await
+        .unwrap();
+    assert_eq!(e.notes_au_president, 1);
 }

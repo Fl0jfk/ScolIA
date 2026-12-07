@@ -47,7 +47,8 @@ fn introuvable() -> EntDbError {
 
 /// Texte d'un avis : 600 caractères au plus, non vide, sans caractère de contrôle hors saut de ligne.
 fn texte_avis(v: &str) -> Result<String, EntDbError> {
-    let t = v.trim();
+    let normalise = v.replace("\r\n", "\n");
+    let t = normalise.trim();
     if t.is_empty() || t.chars().count() > 600 || t.chars().any(|c| c.is_control() && c != '\n') {
         return Err(refus(
             "texte obligatoire (600 caractères au plus, sans caractère de contrôle)",
@@ -291,18 +292,21 @@ impl PgEnt {
         .fetch_one(&mut *tx)
         .await
         .map_err(db)?;
-        publier(
-            &mut tx,
-            etab,
-            types::CONSEILS_AVIS_DEPOSE,
-            AggregateKind::Conseil,
-            conseil,
-            None,
-            json!({ "conseil_id": conseil, "eleve_id": b.eleve_id, "nature": b.nature }),
-            Some(actor),
-            Causalite::default(),
-        )
-        .await?;
+        // Une note au président ne laisse aucun événement : qui écrit sur quel élève reste confidentiel (R-B5).
+        if b.nature == "avis" {
+            publier(
+                &mut tx,
+                etab,
+                types::CONSEILS_AVIS_DEPOSE,
+                AggregateKind::Conseil,
+                conseil,
+                None,
+                json!({ "conseil_id": conseil, "eleve_id": b.eleve_id, "nature": b.nature }),
+                Some(actor),
+                Causalite::default(),
+            )
+            .await?;
+        }
         tx.commit().await.map_err(db)?;
         Ok(AvisDto {
             id,
@@ -515,28 +519,35 @@ impl PgEnt {
             .await
             .is_ok();
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
-        let c = if planif {
-            let (classe_id, periode_id, debut, etat): (Uuid, Uuid, DateTime<Utc>, String) =
-                sqlx::query_as(
-                    "SELECT classe_id, periode_id, debut, etat FROM cns_conseil \
-                      WHERE etablissement_id = $1 AND id = $2",
+        // Les acteurs du conseil voient tous les nombres ; la planification seule (secrétariat) n'a pas le nombre de notes.
+        let (c, acteur) = match self
+            .exiger_acteur_du_conseil(&mut tx, etab, actor, role, conseil, maintenant)
+            .await
+        {
+            Ok((c, _)) => (c, true),
+            Err(EntDbError::Forbidden) if planif => {
+                let (classe_id, periode_id, debut, etat): (Uuid, Uuid, DateTime<Utc>, String) =
+                    sqlx::query_as(
+                        "SELECT classe_id, periode_id, debut, etat FROM cns_conseil \
+                          WHERE etablissement_id = $1 AND id = $2",
+                    )
+                    .bind(etab)
+                    .bind(conseil)
+                    .fetch_optional(&mut *tx)
+                    .await
+                    .map_err(db)?
+                    .ok_or_else(introuvable)?;
+                (
+                    Contexte {
+                        classe_id,
+                        periode_id,
+                        debut,
+                        etat,
+                    },
+                    false,
                 )
-                .bind(etab)
-                .bind(conseil)
-                .fetch_optional(&mut *tx)
-                .await
-                .map_err(db)?
-                .ok_or_else(introuvable)?;
-            Contexte {
-                classe_id,
-                periode_id,
-                debut,
-                etat,
             }
-        } else {
-            self.exiger_acteur_du_conseil(&mut tx, etab, actor, role, conseil, maintenant)
-                .await?
-                .0
+            Err(e) => return Err(e),
         };
         let jour = date_arret(&mut tx, etab, c.periode_id, c.classe_id)
             .await?
@@ -568,7 +579,7 @@ impl PgEnt {
             effectif,
             eleves_avec_avis: avec_avis,
             eleves_marques: marques,
-            notes_au_president: notes,
+            notes_au_president: if acteur { notes } else { 0 },
             professeurs_convoques: convoques,
             professeurs_sans_avis: sans_avis,
         })

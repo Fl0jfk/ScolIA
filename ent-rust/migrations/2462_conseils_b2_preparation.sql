@@ -73,8 +73,10 @@ BEGIN
     END IF;
     IF TG_OP = 'UPDATE' AND (NEW.id IS DISTINCT FROM OLD.id OR NEW.etablissement_id IS DISTINCT FROM OLD.etablissement_id
         OR NEW.conseil_id IS DISTINCT FROM OLD.conseil_id OR NEW.eleve_id IS DISTINCT FROM OLD.eleve_id
-        OR NEW.auteur_user_id IS DISTINCT FROM OLD.auteur_user_id OR NEW.cree_le IS DISTINCT FROM OLD.cree_le) THEN
-        RAISE EXCEPTION '% : le conseil, l''élève et l''auteur ne changent pas', TG_TABLE_NAME USING ERRCODE = '23514';
+        OR NEW.auteur_user_id IS DISTINCT FROM OLD.auteur_user_id OR NEW.cree_le IS DISTINCT FROM OLD.cree_le
+        OR to_jsonb(NEW) -> 'nature' IS DISTINCT FROM to_jsonb(OLD) -> 'nature'
+        OR to_jsonb(NEW) -> 'motif_code' IS DISTINCT FROM to_jsonb(OLD) -> 'motif_code') THEN
+        RAISE EXCEPTION '% : le conseil, l''élève, l''auteur, la nature et le motif ne changent pas', TG_TABLE_NAME USING ERRCODE = '23514';
     END IF;
     RETURN NEW;
 END;

@@ -18,4 +18,6 @@
 
 **Écarts assumés** : personnes = comptes `ent_user` (§21 disait `personne_id`, cohérent avec B1) ; `cns_marquage` a un `id` (convention des tables) ; la suppression par purge n'est pas encore branchée (aucune règle de conservation posée) ; pas d'événement pour le marquage (donnée de travail, non notifiable).
 
+**Contre-revue (review-sonnet, 2026-12-07)** : aucun défaut élevé. Corrigés : nature et motif figés par le déclencheur, pas d'événement pour une note au président, nombre de notes masqué au secrétariat, `\r\n` normalisé, tests resserrés (SQLSTATE 23514, événements filtrés par conseil, retrait de la note d'un autre, mutation de nature). **Résiduels assumés, à traiter avec les routes** : cloisonnement par élève du professeur (spec §15.2, D-022 : aujourd'hui un acteur du conseil voit les avis de toute la classe ; aucune route n'est exposée) ; journal de consultation des notes (R-V26) ; président effectif évalué à l'instant de la lecture (une délégation du jour du conseil joue dès qu'elle est en cours) ; fonction de purge dédiée ; ouverture de la préparation réservée à la planification (BUL-120 cite aussi le PP).
+
 **Dépendances** : B1 (versé). Aucune sur B0.
