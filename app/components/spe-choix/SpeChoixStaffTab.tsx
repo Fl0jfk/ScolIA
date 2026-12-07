@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { exportQrSheetsPdf } from "@/app/lib/spe-choix-qr-pdf";
+import { exportClassePdf, exportProfPlanningPdf, listProfs } from "@/app/lib/spe-choix-prof-pdf";
 import { parseHoraire } from "@/app/lib/spe-choix-rules";
 import type { SpeCampagneRecord, SpeOverview } from "@/app/lib/spe-choix-db";
 
@@ -427,6 +428,20 @@ export default function SpeChoixStaffTab() {
               <button type="button" className={btn} onClick={exportXlsx}>
                 Exporter en Excel
               </button>
+              <button type="button" className={btn} disabled={ov.creneaux.length === 0} onClick={() => run(() => exportProfPlanningPdf(ov), "PDF des professeurs téléchargé.")}>
+                PDF de tous les professeurs
+              </button>
+              <select className={input} value="" disabled={ov.creneaux.length === 0} onChange={(e) => e.target.value && run(() => exportProfPlanningPdf(ov, e.target.value), "PDF téléchargé.")}>
+                <option value="">PDF d'un professeur…</option>
+                {listProfs(ov).map((p) => <option key={p} value={p}>{p}</option>)}
+              </select>
+              <button type="button" className={btn} disabled={ov.eleves.length === 0} onClick={() => run(() => exportClassePdf(ov), "PDF des classes téléchargé.")}>
+                PDF de toutes les classes
+              </button>
+              <select className={input} value="" disabled={ov.eleves.length === 0} onChange={(e) => e.target.value && run(() => exportClassePdf(ov, e.target.value), "PDF téléchargé.")}>
+                <option value="">PDF d'une classe…</option>
+                {[...new Set(ov.eleves.map((x) => x.classe || "Sans classe"))].sort((a, b) => a.localeCompare(b, "fr", { numeric: true })).map((cl) => <option key={cl} value={cl}>{cl}</option>)}
+              </select>
             </div>
           </div>
 
