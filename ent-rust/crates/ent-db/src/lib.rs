@@ -382,6 +382,7 @@ pub use visio_rdv::EntreeVisio;
 mod conseils_b1;
 mod conseils_b2;
 mod paie_rh1;
+mod paie_rh1b;
 mod conseils_b3;
 mod accueil_ac1;
 mod accueil_ac2;
@@ -1074,6 +1075,8 @@ mod tests_accueil_ac3;
 mod tests_paie_rh0;
 #[cfg(all(test, feature = "labo"))]
 mod tests_paie_rh1;
+#[cfg(all(test, feature = "labo"))]
+mod tests_paie_rh1b;
 #[cfg(all(test, feature = "labo"))]
 mod tests_internat_i5;
 #[cfg(all(test, feature = "labo"))]

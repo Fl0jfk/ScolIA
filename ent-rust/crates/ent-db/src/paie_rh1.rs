@@ -50,7 +50,7 @@ fn unique(e: &sqlx::Error) -> bool {
     matches!(e, sqlx::Error::Database(d) if d.code().as_deref() == Some("23505"))
 }
 
-async fn journaliser(
+pub(crate) async fn journaliser(
     conn: &mut PgConnection,
     etab: Uuid,
     acteur: Uuid,

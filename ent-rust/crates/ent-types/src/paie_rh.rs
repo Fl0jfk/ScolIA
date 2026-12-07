@@ -3,7 +3,7 @@
 //! Aucune règle ici : le serveur décide (droits, validité du NIR et de l'IBAN, validation à deux personnes). **Jamais de
 //! `Debug` sur un corps qui porte un NIR ou un IBAN** : une trace ou un message d'erreur ne doit pas pouvoir les afficher.
 
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -101,4 +101,59 @@ pub struct DecisionIbanBody {
     /// `iban_illisible`, `titulaire_different`, `piece_manquante` ou `autre`.
     #[serde(default)]
     pub motif: Option<String>,
+}
+
+// ───────────────────────── Lot RH1b : dossier et pièces ─────────────────────────
+
+/// Une pièce attendue (nature et caractère obligatoire).
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct PieceAttendueDto {
+    pub nature_piece: String,
+    pub obligatoire: bool,
+}
+
+/// Corps de `PUT /rh/pieces-attendues` : remplace la liste d'un type de contrat (`rh.parametrer`).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ParametrerPiecesBody {
+    /// `cdi`, `cdd`, `alternance`, `vacation` ou `autre`.
+    pub type_contrat: String,
+    pub pieces: Vec<PieceAttendueDto>,
+}
+
+/// Corps de `POST /rh/salaries/{id}/pieces` : rattache un document du socle 7 (domaine « rh », sujet = l'agent).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DeposerPieceBody {
+    pub nature_piece: String,
+    pub document_id: Uuid,
+    #[serde(default)]
+    pub valide_du: Option<NaiveDate>,
+    #[serde(default)]
+    pub expire_le: Option<NaiveDate>,
+}
+
+/// Une pièce active du dossier.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct PieceDeposeeDto {
+    pub id: Uuid,
+    pub nature_piece: String,
+    pub document_id: Uuid,
+    pub valide_du: Option<NaiveDate>,
+    pub expire_le: Option<NaiveDate>,
+    pub depose_le: DateTime<Utc>,
+}
+
+/// Dossier d'un salarié : pièces actives et complétude pour un type de contrat.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct DossierDto {
+    pub salarie_id: Uuid,
+    pub type_contrat: String,
+    pub pieces: Vec<PieceDeposeeDto>,
+    /// Pièces obligatoires non déposées.
+    pub manquantes: Vec<String>,
+    /// Pièces obligatoires déposées mais échues à la date demandée.
+    pub expirees: Vec<String>,
+    pub complet: bool,
 }

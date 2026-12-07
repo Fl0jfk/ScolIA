@@ -18,19 +18,19 @@ use ent_types::paie_rh::*;
 use uuid::Uuid;
 
 const DIR: &str = "direction";
-const SEC: &str = "administratif";
+pub(crate) const SEC: &str = "administratif";
 const COMPTA: &str = "compta";
 const PROF: &str = "prof";
 
-const NIR: &str = "2 69 05 49 588 157 80";
+pub(crate) const NIR: &str = "2 69 05 49 588 157 80";
 const IBAN: &str = "FR76 3000 6000 0112 3456 7890 189";
 const IBAN2: &str = "DE89 3704 0044 0532 0130 00";
 
-fn t(j: u32, h: u32) -> DateTime<Utc> {
+pub(crate) fn t(j: u32, h: u32) -> DateTime<Utc> {
     Utc.with_ymd_and_hms(2026, 12, j, h, 0, 0).unwrap()
 }
 
-fn invalide<T: std::fmt::Debug>(r: Result<T, EntDbError>) {
+pub(crate) fn invalide<T: std::fmt::Debug>(r: Result<T, EntDbError>) {
     assert!(
         matches!(r, Err(EntDbError::Refus(RefusMetier::Invalide, _))),
         "{r:?}"
@@ -42,12 +42,12 @@ fn en_conflit<T: std::fmt::Debug>(r: Result<T, EntDbError>) {
         "{r:?}"
     );
 }
-fn interdit<T: std::fmt::Debug>(r: Result<T, EntDbError>) {
+pub(crate) fn interdit<T: std::fmt::Debug>(r: Result<T, EntDbError>) {
     assert!(matches!(r, Err(EntDbError::Forbidden)), "{r:?}");
 }
 
 /// Aucun rôle ne détient ces droits par défaut (RH0) : un rôle libre les donne à un compte.
-async fn donner(ent: &PgEnt, etab: Uuid, user: Uuid, droits: &[&str]) {
+pub(crate) async fn donner(ent: &PgEnt, etab: Uuid, user: Uuid, droits: &[&str]) {
     let role = Uuid::new_v4();
     let pool = ent.pool_verif();
     sqlx::query("INSERT INTO ent_role (id, etablissement_id, nom) VALUES ($1, $2, $3)")
@@ -75,7 +75,7 @@ async fn donner(ent: &PgEnt, etab: Uuid, user: Uuid, droits: &[&str]) {
         .unwrap();
 }
 
-async fn agent_de(ent: &PgEnt, etab: Uuid, user: Uuid) -> Uuid {
+pub(crate) async fn agent_de(ent: &PgEnt, etab: Uuid, user: Uuid) -> Uuid {
     sqlx::query_scalar(
         "SELECT a.id FROM ent_agent a JOIN ent_personne p ON p.etablissement_id = a.etablissement_id AND p.id = a.personne_id
           WHERE a.etablissement_id = $1 AND p.user_id = $2",
@@ -87,24 +87,24 @@ async fn agent_de(ent: &PgEnt, etab: Uuid, user: Uuid) -> Uuid {
     .expect("agent du compte")
 }
 
-fn siret_neuf() -> String {
+pub(crate) fn siret_neuf() -> String {
     let n = Uuid::new_v4().as_u128() % 100_000_000_000_000;
     format!("{n:014}")
 }
 
-fn matricule_neuf() -> String {
+pub(crate) fn matricule_neuf() -> String {
     format!("M{}", &Uuid::new_v4().simple().to_string()[..10])
 }
 
-struct Cadre {
-    etab: Uuid,
-    gest: Uuid,
-    valid: Uuid,
-    employeur: Uuid,
+pub(crate) struct Cadre {
+    pub etab: Uuid,
+    pub gest: Uuid,
+    pub valid: Uuid,
+    pub employeur: Uuid,
 }
 
 /// Le secrétariat gère les dossiers RH (`rh.parametrer`, `rh.dossier.*`) ; la comptabilité valide les IBAN.
-async fn cadre(ent: &PgEnt, cast: &crate::seed::LaboCast) -> Cadre {
+pub(crate) async fn cadre(ent: &PgEnt, cast: &crate::seed::LaboCast) -> Cadre {
     let etab = cast.etablissement_id;
     donner(
         ent,
@@ -144,7 +144,7 @@ async fn cadre(ent: &PgEnt, cast: &crate::seed::LaboCast) -> Cadre {
     }
 }
 
-async fn salarie(ent: &PgEnt, c: &Cadre, agent: Uuid) -> SalarieDto {
+pub(crate) async fn salarie(ent: &PgEnt, c: &Cadre, agent: Uuid) -> SalarieDto {
     ent.rh_enroler_salarie_a(
         c.etab,
         c.gest,
