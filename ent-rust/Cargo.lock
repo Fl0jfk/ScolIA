@@ -525,6 +525,7 @@ dependencies = [
  "ent-pdf",
  "ent-sms",
  "ent-types",
+ "ent-visio",
  "http-body-util",
  "serde",
  "serde_json",
