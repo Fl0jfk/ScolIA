@@ -54,3 +54,6 @@ Le jour du copilote est le jour de l'établissement (`aujourdhui_etablissement`)
 - `ent-ia::fournisseur` : trait `Fournisseur`, `Nul` (défaut, AST-262) et `Simule` (scripté pour CI). Aucun réseau.
 - `ent-ia::sortie` : pseudonymes `[Pn]` par requête, rejet d'un nombre absent des sources ou d'un jeton inconnu, suppression des liens externes.
 - Reste en CH4 : orchestrateur d'intentions, résolution des noms dans la portée, table « hors IA » (2605), copilote en façade.
+
+## Mise à jour du 2026-12-07
+ENT fusionné dans la branche (conflits résolus : `TOUTES` 347, sources de routes 135, compteur RLS +14, migrations 2600 à 2602 en fin de tableau). PR passée « prête » : CI complète.
