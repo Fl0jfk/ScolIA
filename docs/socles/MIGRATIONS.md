@@ -817,3 +817,6 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 
 ### Socle 23, lot B4 (2026-12-07)
 **2464** `conseils_b4_pv` (`cns_pv` : procès-verbal d'un conseil, brouillon puis validé par le président, figé ensuite ; `cns_synthese_delegues` : compte rendu anonyme pour les délégués des parents ; déclencheur `cns_pv_garde` : écriture pendant ou après la séance seulement, rien ne se modifie une fois validé, rien ne se supprime ; RLS). **Fin de tableau** de `migrate.rs` (règle 38). `MIGRATION_TAG` inchangé. +2 tables avec RLS au compteur du test RLS. Plage du socle 23 : 2460–2479 ; 2465–2479 libres (B6 : bulletins).
+
+### Socle 23, lot B8a (2026-12-07)
+**2468** `orientation_b8a_campagnes` (orientation : `orn_destination` (catalogue de l'établissement), `orn_campagne` (une vivante par année et niveau, machine d'états en base : brouillon, active, gelée, close, archivée), `orn_campagne_destination`, `orn_etape` (étapes datées, ordre du circuit du mode), `orn_campagne_transition` (journal en ajout seul) ; déclencheurs `orn_campagne_garde`, `orn_campagne_naissance`, `orn_structure_garde` ; RLS ; additive, rejouable). Fin de tableau de `migrate.rs`, règle 38. **Plage 2460–2479** : 2465 à 2467 restent à B6 et B7.

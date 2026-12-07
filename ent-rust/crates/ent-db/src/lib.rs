@@ -381,6 +381,7 @@ mod conseils_b1;
 mod conseils_b2;
 mod conseils_b3;
 mod conseils_b4;
+mod orientation_b8a;
 mod accueil_ac1;
 mod accueil_ac2;
 mod accueil_ac3;
@@ -1060,6 +1061,8 @@ mod tests_conseils_b2;
 mod tests_conseils_b3;
 #[cfg(all(test, feature = "labo"))]
 mod tests_conseils_b4;
+#[cfg(all(test, feature = "labo"))]
+mod tests_orientation_b8a;
 #[cfg(all(test, feature = "labo"))]
 mod tests_visio_vi1;
 #[cfg(all(test, feature = "labo"))]

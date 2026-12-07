@@ -904,6 +904,8 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("2463_conseils_b3_seance"),
     // Socle 23, lot B4 (2464 : procès-verbal et synthèse des délégués ; **fin de tableau**, règle 38).
     m!("2464_conseils_b4_pv"),
+    // Socle 23, lot B8a (2468 : orientation, destinations et campagnes ; **fin de tableau**, règle 38).
+    m!("2468_orientation_b8a_campagnes"),
     // Socle 33 (visio), lot VI1 (plage 2660–2679) : salles, sessions, participations, invités, journal en ajout seul,
     // réglages (2660). **Fin de tableau**, règle 38. Sa fonction porte son `search_path`. Sous 6434 : `MIGRATION_TAG` inchangé.
     m!("2660_visio_vi1_salles"),

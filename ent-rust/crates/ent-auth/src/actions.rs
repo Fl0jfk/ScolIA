@@ -262,6 +262,10 @@ pub enum Action {
     AccueilRemise,
     /// Socle 23, lot B3 : tenir la séance d'un conseil (ouvrir, émarger, arrêter les examens, clôturer) ; le service limite au président effectif et au secrétaire.
     ConseilsTenir,
+    /// Socle 23, lot B8a : gérer les destinations et les campagnes d'orientation (fiches de dialogue).
+    OrientationCampagnesGerer,
+    /// Socle 23, lot B8a : suivre les campagnes d'orientation (état, calendrier).
+    OrientationSuivre,
     /// Gérer les sorties (règles, autorisations, demandes exceptionnelles).
     SortiesGerer,
     /// Contrôler les sorties au portail (scan de badge).
@@ -840,7 +844,7 @@ pub enum Portee {
 }
 
 impl Action {
-    pub const TOUTES: [Action; 338] = [
+    pub const TOUTES: [Action; 340] = [
         Action::NotesLire,
         Action::NotesSaisir,
         Action::CompetencesEvaluer,
@@ -1149,6 +1153,8 @@ impl Action {
         Action::ConseilsPreparer,
         Action::AccueilRemise,
         Action::ConseilsTenir,
+        Action::OrientationCampagnesGerer,
+        Action::OrientationSuivre,
         Action::FacturationGuichet,
         Action::FacturationEmettre,
         Action::FacturationAvoirs,
@@ -1331,6 +1337,8 @@ impl Action {
             Self::ConseilsPreparer => "conseils.preparer",
             Self::AccueilRemise => "accueil.remise",
             Self::ConseilsTenir => "conseils.tenir",
+            Self::OrientationCampagnesGerer => "orientation.campagnes_gerer",
+            Self::OrientationSuivre => "orientation.suivre",
             Self::SortiesGerer => "sorties.gerer",
             Self::SortiesControler => "sorties.controler",
             Self::ElevesGerer => "eleves.gerer",
@@ -1675,6 +1683,8 @@ impl Action {
             Self::ConseilsPreparer => "Préparer un conseil de classe (avis, notes au président, élèves à discuter)",
             Self::AccueilRemise => "Remettre un élève à une personne autorisée, ou refuser la remise",
             Self::ConseilsTenir => "Tenir la séance d'un conseil de classe (ouverture, émargement, examens, clôture)",
+            Self::OrientationCampagnesGerer => "Gérer les destinations et les campagnes d\'orientation",
+            Self::OrientationSuivre => "Suivre les campagnes d\'orientation (état, calendrier)",
             Self::SortiesGerer => "Gérer les sorties (règles, autorisations, demandes)",
             Self::SortiesControler => "Contrôler les sorties au portail",
             Self::ElevesGerer => "Gérer les élèves, foyers, liens et comptes",
@@ -2092,7 +2102,7 @@ impl Action {
             // Socle 14, lot AC0 : le registre des visiteurs est celui de l'établissement entier.
             Self::AccueilVisiteurs | Self::AccueilRegistre | Self::AccueilRemise => &[Portee::Etablissement],
             // Socle 23, lot B1 : la planification des conseils est d'établissement entier.
-            Self::ConseilsPlanifier | Self::ConseilsDeleguer | Self::ConseilsParametrer | Self::ConseilsPreparer | Self::ConseilsTenir => &[Portee::Etablissement],
+            Self::ConseilsPlanifier | Self::ConseilsDeleguer | Self::ConseilsParametrer | Self::ConseilsPreparer | Self::ConseilsTenir | Self::OrientationCampagnesGerer | Self::OrientationSuivre => &[Portee::Etablissement],
             // E1 : lectures d'identité par groupe, 4 portées (comme `_` ci-dessous) ;
             // les écritures et la gouvernance sont d'établissement entier.
             Self::ElevesAnnuaire
@@ -3315,6 +3325,13 @@ fn socle_23_conseils_b1(role: Role, d: &mut Vec<(Action, Portee)>) {
     if matches!(role, Role::Admin | Role::Direction | Role::Prof | Role::Cpe) {
         d.push((ConseilsPreparer, Portee::Etablissement));
         d.push((ConseilsTenir, Portee::Etablissement));
+    }
+    // Lot B8a : les campagnes d'orientation se gèrent par la direction et le secrétariat ; le CPE les suit.
+    if matches!(role, Role::Admin | Role::Direction | Role::Administratif) {
+        d.push((OrientationCampagnesGerer, Portee::Etablissement));
+    }
+    if matches!(role, Role::Admin | Role::Direction | Role::Administratif | Role::Cpe) {
+        d.push((OrientationSuivre, Portee::Etablissement));
     }
 }
 
