@@ -58,15 +58,15 @@ fn texte_avis(v: &str) -> Result<String, EntDbError> {
 }
 
 /// Ce que les gestes de préparation savent d'un conseil.
-struct Contexte {
-    classe_id: Uuid,
-    periode_id: Uuid,
-    debut: DateTime<Utc>,
-    etat: String,
+pub(crate) struct Contexte {
+    pub(crate) classe_id: Uuid,
+    pub(crate) periode_id: Uuid,
+    pub(crate) debut: DateTime<Utc>,
+    pub(crate) etat: String,
 }
 
 /// Président effectif d'un conseil à l'instant `a` (délégation la plus récente en cours, sinon le président désigné).
-async fn president_a(
+pub(crate) async fn president_a(
     conn: &mut PgConnection,
     etab: Uuid,
     id: Uuid,
@@ -160,7 +160,7 @@ impl PgEnt {
     }
 
     /// L'élève est dans la classe du conseil à la date d'arrêt (sinon, au début du conseil).
-    async fn exiger_eleve_de_la_classe(
+    pub(crate) async fn exiger_eleve_de_la_classe(
         tx: &mut PgConnection,
         etab: Uuid,
         c: &Contexte,

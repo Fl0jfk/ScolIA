@@ -422,6 +422,11 @@ pub mod types {
     /// Lot B2 : la préparation s'ouvre ; un avis ou une note est déposé (nature seule, jamais le texte).
     pub const CONSEILS_PREPARATION_OUVERTE: &str = "conseils.preparation_ouverte";
     pub const CONSEILS_AVIS_DEPOSE: &str = "conseils.avis_depose";
+    /// Lot B3 : la séance. Identifiants et codes seulement, jamais une appréciation ni une mention.
+    pub const CONSEILS_SEANCE_OUVERTE: &str = "conseils.seance_ouverte";
+    pub const CONSEILS_EXAMEN_ARRETE: &str = "conseils.examen_arrete";
+    pub const CONSEILS_DELEGUES_SORTIS: &str = "conseils.delegues_sortis";
+    pub const CONSEILS_TENU: &str = "conseils.tenu";
     pub const ACCUEIL_VISITE_ARRIVEE: &str = "accueil.visite_arrivee";
     /// Départ d'un visiteur : durée en minutes.
     pub const ACCUEIL_VISITE_DEPART: &str = "accueil.visite_depart";

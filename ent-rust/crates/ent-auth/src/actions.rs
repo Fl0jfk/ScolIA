@@ -260,6 +260,15 @@ pub enum Action {
     ConseilsPreparer,
     /// Socle 14, lot AC2 : voir qui peut prendre un élève et le remettre à une personne vérifiée (ou refuser).
     AccueilRemise,
+    /// Socle 33, lot VI1c : entrer dans une salle de visio dont on est un participant attendu (le contexte décide, R-VI1).
+    /// Droit des personnels : les familles et les élèves n'ont aucun droit de catalogue, leur accès vient du contexte.
+    VisioEntrer,
+    /// Socle 33, lot VI1c : tenir une salle (ouvrir la session, admettre, exclure, fermer) comme hôte.
+    VisioAnimer,
+    /// Socle 33, lot VI1c : paramétrer la visio de l'établissement (enregistrement, seuils).
+    VisioParametrer,
+    /// Socle 23, lot B3 : tenir la séance d'un conseil (ouvrir, émarger, arrêter les examens, clôturer) ; le service limite au président effectif et au secrétaire.
+    ConseilsTenir,
     /// Socle 14, lot AC4 : déclencher et lever une alerte de mise en sûreté, voir qui est présent, pointer les élèves.
     AccueilAlerte,
     /// Gérer les sorties (règles, autorisations, demandes exceptionnelles).
@@ -840,7 +849,7 @@ pub enum Portee {
 }
 
 impl Action {
-    pub const TOUTES: [Action; 338] = [
+    pub const TOUTES: [Action; 342] = [
         Action::NotesLire,
         Action::NotesSaisir,
         Action::CompetencesEvaluer,
@@ -1148,6 +1157,10 @@ impl Action {
         Action::ConseilsParametrer,
         Action::ConseilsPreparer,
         Action::AccueilRemise,
+        Action::VisioEntrer,
+        Action::VisioAnimer,
+        Action::VisioParametrer,
+        Action::ConseilsTenir,
         Action::AccueilAlerte,
         Action::FacturationGuichet,
         Action::FacturationEmettre,
@@ -1330,6 +1343,10 @@ impl Action {
             Self::ConseilsParametrer => "conseils.parametrer",
             Self::ConseilsPreparer => "conseils.preparer",
             Self::AccueilRemise => "accueil.remise",
+            Self::VisioEntrer => "visio.entrer",
+            Self::VisioAnimer => "visio.animer",
+            Self::VisioParametrer => "visio.parametrer",
+            Self::ConseilsTenir => "conseils.tenir",
             Self::AccueilAlerte => "accueil.alerte",
             Self::SortiesGerer => "sorties.gerer",
             Self::SortiesControler => "sorties.controler",
@@ -1674,6 +1691,10 @@ impl Action {
             Self::ConseilsParametrer => "Paramétrer les mentions des conseils de classe",
             Self::ConseilsPreparer => "Préparer un conseil de classe (avis, notes au président, élèves à discuter)",
             Self::AccueilRemise => "Remettre un élève à une personne autorisée, ou refuser la remise",
+            Self::VisioEntrer => "Rejoindre une salle de visioconférence dont on est un participant attendu",
+            Self::VisioAnimer => "Tenir une salle de visioconférence : ouvrir, admettre, exclure, fermer",
+            Self::VisioParametrer => "Paramétrer la visioconférence de l'établissement",
+            Self::ConseilsTenir => "Tenir la séance d'un conseil de classe (ouverture, émargement, examens, clôture)",
             Self::AccueilAlerte => "Déclencher et lever une alerte de mise en sûreté, voir les présents, pointer les élèves",
             Self::SortiesGerer => "Gérer les sorties (règles, autorisations, demandes)",
             Self::SortiesControler => "Contrôler les sorties au portail",
@@ -2091,8 +2112,9 @@ impl Action {
             }
             // Socle 14, lot AC0 : le registre des visiteurs est celui de l'établissement entier.
             Self::AccueilVisiteurs | Self::AccueilRegistre | Self::AccueilRemise | Self::AccueilAlerte => &[Portee::Etablissement],
+            Self::VisioEntrer | Self::VisioAnimer | Self::VisioParametrer => &[Portee::Etablissement],
             // Socle 23, lot B1 : la planification des conseils est d'établissement entier.
-            Self::ConseilsPlanifier | Self::ConseilsDeleguer | Self::ConseilsParametrer | Self::ConseilsPreparer => &[Portee::Etablissement],
+            Self::ConseilsPlanifier | Self::ConseilsDeleguer | Self::ConseilsParametrer | Self::ConseilsPreparer | Self::ConseilsTenir => &[Portee::Etablissement],
             // E1 : lectures d'identité par groupe, 4 portées (comme `_` ci-dessous) ;
             // les écritures et la gouvernance sont d'établissement entier.
             Self::ElevesAnnuaire
@@ -2394,6 +2416,7 @@ pub fn modele_par_defaut(role: Role) -> Vec<(Action, Portee)> {
     socle_42_voyages(role, &mut d);
     socle_41_internat(role, &mut d);
     socle_14_accueil(role, &mut d);
+    socle_33_visio(role, &mut d);
     socle_23_conseils_b1(role, &mut d);
     socle_n1_demandes(role, &mut d);
     socle_20_cahier(role, &mut d);
@@ -3282,6 +3305,19 @@ fn socle_8_notifications(role: Role, d: &mut Vec<(Action, Portee)>) {
     }
 }
 
+/// Socle 33 (visio), lot VI1c. Entrer : tout le personnel (le contexte de la salle décide, R-VI1 ; familles et élèves : hors catalogue) ; tenir une salle : les
+/// personnels qui enseignent ou encadrent ; paramétrer : administration et direction.
+fn socle_33_visio(role: Role, d: &mut Vec<(Action, Portee)>) {
+    use Action::*;
+    d.push((VisioEntrer, Portee::Etablissement));
+    if matches!(role, Role::Admin | Role::Direction | Role::Administratif | Role::Cpe | Role::Prof | Role::Infirmerie | Role::Psy) {
+        d.push((VisioAnimer, Portee::Etablissement));
+    }
+    if matches!(role, Role::Admin | Role::Direction) {
+        d.push((VisioParametrer, Portee::Etablissement));
+    }
+}
+
 /// Socle 14 (accueil, sorties et sûreté), lot AC0. Bloc de `modele_par_defaut`, isolé pour que les fusions de branches ne s'y croisent pas.
 /// Le registre des visiteurs est tenu par l'accueil, le secrétariat, la vie scolaire et la direction ; sa relecture
 /// (noms d'adultes) est réservée à l'administration et à la direction.
@@ -3317,6 +3353,7 @@ fn socle_23_conseils_b1(role: Role, d: &mut Vec<(Action, Portee)>) {
     // le service la limite aux acteurs du conseil. Le secrétariat ne lit jamais les notes au président (§15.2).
     if matches!(role, Role::Admin | Role::Direction | Role::Prof | Role::Cpe) {
         d.push((ConseilsPreparer, Portee::Etablissement));
+        d.push((ConseilsTenir, Portee::Etablissement));
     }
 }
 
