@@ -315,6 +315,8 @@ pub enum Action {
     PaieLireAgrege,
     /// Préparer les états aux payeurs externes (mutualisateur, rectorat).
     RhEtatsExporter,
+    /// Socle 23, lot B3 : tenir la séance d'un conseil (ouvrir, émarger, arrêter les examens, clôturer) ; le service limite au président effectif et au secrétaire.
+    ConseilsTenir,
     /// Gérer les sorties (règles, autorisations, demandes exceptionnelles).
     SortiesGerer,
     /// Contrôler les sorties au portail (scan de badge).
@@ -893,7 +895,7 @@ pub enum Portee {
 }
 
 impl Action {
-    pub const TOUTES: [Action; 364] = [
+    pub const TOUTES: [Action; 365] = [
         Action::NotesLire,
         Action::NotesSaisir,
         Action::CompetencesEvaluer,
@@ -1229,6 +1231,7 @@ impl Action {
         Action::PaiePayer,
         Action::PaieLireAgrege,
         Action::RhEtatsExporter,
+        Action::ConseilsTenir,
         Action::FacturationGuichet,
         Action::FacturationEmettre,
         Action::FacturationAvoirs,
@@ -1437,6 +1440,7 @@ impl Action {
             Self::PaiePayer => "paie.payer",
             Self::PaieLireAgrege => "paie.lire_agrege",
             Self::RhEtatsExporter => "rh.etats.exporter",
+            Self::ConseilsTenir => "conseils.tenir",
             Self::SortiesGerer => "sorties.gerer",
             Self::SortiesControler => "sorties.controler",
             Self::ElevesGerer => "eleves.gerer",
@@ -1807,6 +1811,7 @@ impl Action {
             Self::PaiePayer => "Préparer le fichier des nets à payer via la comptabilité",
             Self::PaieLireAgrege => "Lire la masse salariale et les coûts agrégés (jamais nominatifs)",
             Self::RhEtatsExporter => "Préparer les états aux payeurs externes (mutualisateur, rectorat)",
+            Self::ConseilsTenir => "Tenir la séance d'un conseil de classe (ouverture, émargement, examens, clôture)",
             Self::SortiesGerer => "Gérer les sorties (règles, autorisations, demandes)",
             Self::SortiesControler => "Contrôler les sorties au portail",
             Self::ElevesGerer => "Gérer les élèves, foyers, liens et comptes",
@@ -2255,7 +2260,7 @@ impl Action {
             | Self::PaieLireAgrege
             | Self::RhEtatsExporter => &[Portee::Etablissement],
             // Socle 23, lot B1 : la planification des conseils est d'établissement entier.
-            Self::ConseilsPlanifier | Self::ConseilsDeleguer | Self::ConseilsParametrer | Self::ConseilsPreparer => &[Portee::Etablissement],
+            Self::ConseilsPlanifier | Self::ConseilsDeleguer | Self::ConseilsParametrer | Self::ConseilsPreparer | Self::ConseilsTenir => &[Portee::Etablissement],
             // E1 : lectures d'identité par groupe, 4 portées (comme `_` ci-dessous) ;
             // les écritures et la gouvernance sont d'établissement entier.
             Self::ElevesAnnuaire
@@ -3477,6 +3482,7 @@ fn socle_23_conseils_b1(role: Role, d: &mut Vec<(Action, Portee)>) {
     // le service la limite aux acteurs du conseil. Le secrétariat ne lit jamais les notes au président (§15.2).
     if matches!(role, Role::Admin | Role::Direction | Role::Prof | Role::Cpe) {
         d.push((ConseilsPreparer, Portee::Etablissement));
+        d.push((ConseilsTenir, Portee::Etablissement));
     }
 }
 
