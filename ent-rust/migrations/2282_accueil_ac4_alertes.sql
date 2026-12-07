@@ -48,7 +48,7 @@ CREATE INDEX IF NOT EXISTS ent_accueil_alerte_pointage_idx
 
 -- Alerte : seule la levée (une fois) est permise ; jamais de suppression. Pointage : ajout seul.
 CREATE OR REPLACE FUNCTION public.ent_accueil_alerte_garde() RETURNS trigger
-LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
+LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
     IF TG_OP = 'DELETE' OR TG_OP = 'TRUNCATE' THEN
         RAISE EXCEPTION 'une alerte de mise en sûreté ne se supprime pas' USING ERRCODE = 'check_violation';
