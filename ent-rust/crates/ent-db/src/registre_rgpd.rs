@@ -138,6 +138,15 @@ pub const TRAITEMENTS_BASE: &[TraitementBase] = &[
         module: None,
     },
     TraitementBase {
+        code: "assistant_ia",
+        libelle: "Assistant et brouillons d'action",
+        finalite: "Aider les personnes à se repérer et à préparer des actions (brouillons confirmés par un humain) ; journal sans contenu des demandes et consommation.",
+        personnes: &["personnels", "élèves", "responsables légaux"],
+        domaines: &["assistant_ia"],
+        lecture: &[IaJournalLire],
+        module: None,
+    },
+    TraitementBase {
         code: "sorties_voyages",
         libelle: "Sorties, voyages et stages",
         finalite: "Organiser les sorties et voyages scolaires et les stages en entreprise.",
