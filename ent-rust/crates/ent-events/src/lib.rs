@@ -419,6 +419,9 @@ pub mod types {
     pub const CONSEILS_ANNULE: &str = "conseils.annule";
     pub const CONSEILS_PRESIDENCE_DELEGUEE: &str = "conseils.presidence_deleguee";
     pub const CONSEILS_MENTIONS_MAJ: &str = "conseils.mentions_maj";
+    /// Lot B2 : la préparation s'ouvre ; un avis ou une note est déposé (nature seule, jamais le texte).
+    pub const CONSEILS_PREPARATION_OUVERTE: &str = "conseils.preparation_ouverte";
+    pub const CONSEILS_AVIS_DEPOSE: &str = "conseils.avis_depose";
     pub const ACCUEIL_VISITE_ARRIVEE: &str = "accueil.visite_arrivee";
     /// Départ d'un visiteur : durée en minutes.
     pub const ACCUEIL_VISITE_DEPART: &str = "accueil.visite_depart";

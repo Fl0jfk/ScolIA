@@ -806,5 +806,11 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 ### Socle 7, lot D10 (2026-12-06)
 **3708** `documents_courrier` (registre du courrier : `ent_doc_courrier_compteur` rang par établissement, sens et année, monte d'un en un ; `ent_doc_courrier` ajout seul, gestes uniques et ordonnés (affectation, suite, scan, avis de réception) gardés par déclencheur ; `ent_doc_courrier_suivi` journal d'ajout seul ; RLS, `BEFORE TRUNCATE`). Fin de tableau de `migrate.rs` (règle 38), numéro sous 3808 : `MIGRATION_TAG` inchangé. 3 tables d'établissement avec RLS (+3 au compteur du test RLS).
 
+### Socle 23, lot B2 (2026-12-07)
+**2462** `conseils_b2_preparation` (préparation du conseil : `cns_avis_professeur` (avis et notes au président, un par auteur, élève et nature) et `cns_marquage` (élèves à discuter, motifs d'une liste fermée) ; déclencheur `cns_preparation_garde` : écriture seulement tant que le conseil est « planifie » ou « prepare », suppression permise une fois clos ou annulé (purge) ; RLS). **Fin de tableau** de `migrate.rs` (règle 38). `MIGRATION_TAG` inchangé. +2 tables avec RLS au compteur du test RLS. Plage du socle 23 : 2460–2479 ; 2460 (B0) en PR 271 ; 2463–2479 libres.
+
+### Socle 14, lot AC2 (2026-12-07)
+**2281** `accueil_ac2_remises` (lot AC2 : `ent_accueil_remise`, ajout seul, RLS). Fin de tableau de `migrate.rs`, après 2280. 2282–2299 libres.
+
 **2281** `accueil_ac2_remises` (lot AC2 : `ent_accueil_remise`, ajout seul, RLS). Fin de tableau de `migrate.rs`, après 2280. (2282 pris par AC4).
 **2282** `accueil_ac4_alertes` (lot AC4 : `ent_accueil_alerte` levée une seule fois, une alerte ouverte par établissement ; `ent_accueil_alerte_pointage` ajout seul ; RLS). Fin de tableau de `migrate.rs`, après 2281. 2283–2299 libres.
