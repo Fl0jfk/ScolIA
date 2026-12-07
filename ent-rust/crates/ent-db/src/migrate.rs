@@ -898,6 +898,8 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("2280_accueil_ac0_visiteurs"),
     // Socle 23, lot B1 (2461 : conseils de classe, modèle et planification ; **fin de tableau**, règle 38). Fonctions avec leur `search_path`.
     m!("2461_conseils_b1_modele"),
+    // Socle 23, lot B2 (2462 : préparation du conseil, avis, notes au président, élèves à discuter ; **fin de tableau**, règle 38).
+    m!("2462_conseils_b2_preparation"),
     // Socle 33 (visio), lot VI1 (plage 2660–2679) : salles, sessions, participations, invités, journal en ajout seul,
     // réglages (2660). **Fin de tableau**, règle 38. Sa fonction porte son `search_path`. Sous 6434 : `MIGRATION_TAG` inchangé.
     m!("2660_visio_vi1_salles"),

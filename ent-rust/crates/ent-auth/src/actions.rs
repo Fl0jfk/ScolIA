@@ -256,6 +256,8 @@ pub enum Action {
     ConseilsDeleguer,
     /// Socle 23, lot B1 : paramétrer les mentions des conseils (jamais d'avertissement ni de blâme).
     ConseilsParametrer,
+    /// Socle 23, lot B2 : préparer un conseil (avis des professeurs, notes au président, élèves à discuter, état de préparation).
+    ConseilsPreparer,
     /// Socle 14, lot AC2 : voir qui peut prendre un élève et le remettre à une personne vérifiée (ou refuser).
     AccueilRemise,
     /// Gérer les sorties (règles, autorisations, demandes exceptionnelles).
@@ -836,7 +838,7 @@ pub enum Portee {
 }
 
 impl Action {
-    pub const TOUTES: [Action; 336] = [
+    pub const TOUTES: [Action; 337] = [
         Action::NotesLire,
         Action::NotesSaisir,
         Action::CompetencesEvaluer,
@@ -1142,6 +1144,7 @@ impl Action {
         Action::ConseilsPlanifier,
         Action::ConseilsDeleguer,
         Action::ConseilsParametrer,
+        Action::ConseilsPreparer,
         Action::AccueilRemise,
         Action::FacturationGuichet,
         Action::FacturationEmettre,
@@ -1322,6 +1325,7 @@ impl Action {
             Self::ConseilsPlanifier => "conseils.planifier",
             Self::ConseilsDeleguer => "conseils.deleguer",
             Self::ConseilsParametrer => "conseils.parametrer",
+            Self::ConseilsPreparer => "conseils.preparer",
             Self::AccueilRemise => "accueil.remise",
             Self::SortiesGerer => "sorties.gerer",
             Self::SortiesControler => "sorties.controler",
@@ -1664,6 +1668,7 @@ impl Action {
             Self::ConseilsPlanifier => "Planifier les conseils de classe (séries, dates, salles, participants)",
             Self::ConseilsDeleguer => "Déléguer la présidence d'un conseil de classe",
             Self::ConseilsParametrer => "Paramétrer les mentions des conseils de classe",
+            Self::ConseilsPreparer => "Préparer un conseil de classe (avis, notes au président, élèves à discuter)",
             Self::AccueilRemise => "Remettre un élève à une personne autorisée, ou refuser la remise",
             Self::SortiesGerer => "Gérer les sorties (règles, autorisations, demandes)",
             Self::SortiesControler => "Contrôler les sorties au portail",
@@ -2082,7 +2087,7 @@ impl Action {
             // Socle 14, lot AC0 : le registre des visiteurs est celui de l'établissement entier.
             Self::AccueilVisiteurs | Self::AccueilRegistre | Self::AccueilRemise => &[Portee::Etablissement],
             // Socle 23, lot B1 : la planification des conseils est d'établissement entier.
-            Self::ConseilsPlanifier | Self::ConseilsDeleguer | Self::ConseilsParametrer => &[Portee::Etablissement],
+            Self::ConseilsPlanifier | Self::ConseilsDeleguer | Self::ConseilsParametrer | Self::ConseilsPreparer => &[Portee::Etablissement],
             // E1 : lectures d'identité par groupe, 4 portées (comme `_` ci-dessous) ;
             // les écritures et la gouvernance sont d'établissement entier.
             Self::ElevesAnnuaire
@@ -3299,6 +3304,11 @@ fn socle_23_conseils_b1(role: Role, d: &mut Vec<(Action, Portee)>) {
     }
     if matches!(role, Role::Administratif) {
         d.push((ConseilsPlanifier, Portee::Etablissement));
+    }
+    // Lot B2 : la préparation (avis, notes au président, élèves à discuter) revient aux professeurs, au CPE et à la direction ;
+    // le service la limite aux acteurs du conseil. Le secrétariat ne lit jamais les notes au président (§15.2).
+    if matches!(role, Role::Admin | Role::Direction | Role::Prof | Role::Cpe) {
+        d.push((ConseilsPreparer, Portee::Etablissement));
     }
 }
 
