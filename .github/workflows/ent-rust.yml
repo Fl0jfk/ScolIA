@@ -610,7 +610,7 @@ jobs:
     needs: portee
     if: needs.portee.outputs.frontend == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     env:
       # Mémoire (2026-12-04) : ces jobs compilent ent-api/ent-db (très gros) ; à 4 compilations simultanées le
       # runner (16 Go) est tué (« runner perdu » après ~50 min, sans journal). Même remède que backend-archive.
@@ -634,8 +634,32 @@ jobs:
         uses: taiki-e/install-action@v2
         with:
           tool: cargo-leptos@0.3.11,wasm-bindgen-cli@0.2.130
+      - name: Fichier d'échange de 8 Go (pointe mémoire du build release, comme les archives)
+        working-directory: /
+        run: |
+          sudo fallocate -l 8G /mnt/ent-swapfile
+          sudo chmod 600 /mnt/ent-swapfile
+          sudo mkswap /mnt/ent-swapfile
+          sudo swapon /mnt/ent-swapfile
+          free -h
+      - name: Garde mémoire earlyoom, tuer rustc avant que le runner ne s'étouffe
+        # 7-12 : ce job perd son runner sans journal (runs 47807667719 sur 0def9f56, après 11 min), comme les archives
+        # avant leur garde mémoire. Même remède : earlyoom tue rustc avant que l'échange saturé ne coupe le runner,
+        # puis l'étape de build réessaie une fois à -j1. Non bloquant si le paquet n'est pas installable.
+        run: |
+          sudo apt-get install -y --no-install-recommends earlyoom || { echo "::warning::earlyoom indisponible"; exit 0; }
+          nohup sudo earlyoom -m 6 -s 40 -r 0 --avoid '(^|/)(Runner\.Listener|Runner\.Worker|dotnet)$' > "$RUNNER_TEMP/earlyoom.log" 2>&1 &
+          sleep 1
+          pgrep -a earlyoom || echo "::warning::earlyoom non démarré"
       - name: Build Leptos du serveur (release)
-        run: cargo leptos build --release --server-only
+        run: |
+          # Un essai à -j2 borné à 40 min ; blocage ou tué par earlyoom : un seul nouvel essai à -j1.
+          build() { cargo leptos build --release --server-only; }
+          export -f build
+          timeout 40m bash -c build || {
+            echo "::warning::build échoué ou bloqué, nouvel essai à -j1"
+            CARGO_BUILD_JOBS=1 timeout 40m bash -c build
+          }
 
   # Compile UNE fois les binaires de test (une seule configuration de features : labo), en archive nextest.
   frontend-archive:
