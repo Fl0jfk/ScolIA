@@ -26,6 +26,7 @@ mod assiduite;
 mod assiduite_tableau;
 mod auth;
 mod cahier;
+mod cahier_c10;
 mod cahier_c2;
 mod cahier_c3;
 mod cahier_c4;
@@ -138,6 +139,7 @@ pub use ent_types::auth::{
     AuthSessionDto as Session, LoginResponseDto, MeDto as Moi, PasskeyChallengeDto,
 };
 pub use ent_types::cahier as cahier_types;
+pub use ent_types::cahier_c10 as cahier_c10_types;
 pub use ent_types::cahier_c2 as cahier_c2_types;
 pub use ent_types::cahier_c3 as cahier_c3_types;
 pub use ent_types::cahier_c4 as cahier_c4_types;
