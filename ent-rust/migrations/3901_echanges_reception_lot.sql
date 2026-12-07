@@ -19,10 +19,10 @@ CREATE TABLE IF NOT EXISTS ent_ech_reception (
     canal TEXT NOT NULL CHECK (canal IN ('depot', 'sftp', 'webservice', 'reception_centrale')),
     recu_le TIMESTAMPTZ NOT NULL DEFAULT now(),
     recu_par_user_id UUID,
-    analyse TEXT NOT NULL DEFAULT 'en_cours' CHECK (analyse IN ('en_cours', 'saine', 'quarantaine')),
+    analyse_statut TEXT NOT NULL DEFAULT 'en_cours' CHECK (analyse_statut IN ('en_cours', 'saine', 'quarantaine')),
     motif_quarantaine TEXT CHECK (motif_quarantaine IS NULL OR length(motif_quarantaine) <= 300),
     CONSTRAINT ent_ech_reception_id_uq UNIQUE (etablissement_id, id),
-    CONSTRAINT ent_ech_reception_quarantaine_chk CHECK ((analyse = 'quarantaine') = (motif_quarantaine IS NOT NULL))
+    CONSTRAINT ent_ech_reception_quarantaine_chk CHECK ((analyse_statut = 'quarantaine') = (motif_quarantaine IS NOT NULL))
 );
 CREATE INDEX IF NOT EXISTS ent_ech_reception_empreinte_idx ON ent_ech_reception (etablissement_id, empreinte_sha256);
 
