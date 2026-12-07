@@ -1567,9 +1567,8 @@ impl PgEnt {
             .chain(encs.iter().map(|x| x.3))
             .chain(rejets.iter().map(|x| x.3))
         {
-            if !tiers.contains_key(&cle) {
-                let n = tiers_tx(&mut tx, etab, cle).await?;
-                tiers.insert(cle, n);
+            if let std::collections::btree_map::Entry::Vacant(v) = tiers.entry(cle) {
+                v.insert(tiers_tx(&mut tx, etab, cle).await?);
             }
         }
         let mut ecritures: Vec<Ecriture> = Vec::new();
