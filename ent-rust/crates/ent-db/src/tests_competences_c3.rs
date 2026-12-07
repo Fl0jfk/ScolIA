@@ -97,4 +97,8 @@ async fn la_synthese_se_propose_se_valide_et_garde_ses_versions() {
     ] {
         assert!(sqlx::query(sql).bind(etab).execute(ent.pool_verif()).await.is_err(), "{sql} doit être refusé");
     }
+
+    // Appréciations closes (21) : la synthèse ne se modifie plus.
+    crate::tests_evaluations::statut(&ent, &cast, &m, "fermee").await;
+    assert!(ent.competences_synthese_valider_for_actor(etab, prof, "prof", valider(eleve, maths, periode, "valide", Some("fragile"))).await.is_err());
 }

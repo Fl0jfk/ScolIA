@@ -905,6 +905,8 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("3708_documents_courrier"),
     // Socle 14, lot AC2 (2281 : remises d'élèves et refus ; après 2280, dont il réutilise la fonction d'ajout seul).
     m!("2281_accueil_ac2_remises"),
+    // Socle 22, lot C3b (2447 : éléments du programme travaillés ; **fin de tableau**, règle 38).
+    m!("2447_competences_c3b_elements_travailles"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un

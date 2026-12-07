@@ -112,7 +112,7 @@ impl PgEnt {
         if eleve.is_none() {
             return Err(introuvable());
         }
-        c2_exiger_periode_ouverte(&mut tx, etab, date).await?;
+        c2_exiger_periode_ouverte(&mut tx, etab, cmd.eleve_id, date).await?;
         // L'élément : version publiée, non retiré, pas un simple bloc de regroupement.
         let element: Option<(String,)> = sqlx::query_as(
             "SELECT e.nature FROM cmp_element e JOIN cmp_referentiel_version v ON v.etablissement_id = e.etablissement_id AND v.id = e.version_id
@@ -220,7 +220,7 @@ impl PgEnt {
         if ligne.get::<Option<DateTime<Utc>>, _>("annule_le").is_some() {
             return Err(refus(RefusMetier::Conflit, "positionnement déjà annulé"));
         }
-        c2_exiger_periode_ouverte(&mut tx, etab, date).await?;
+        c2_exiger_periode_ouverte(&mut tx, etab, eleve_id, date).await?;
         sqlx::query("UPDATE cmp_positionnement SET annule_le = now(), annule_par = $3, motif_annulation_code = $4, version = version + 1, modifie_le = now() WHERE etablissement_id = $1 AND id = $2")
             .bind(etab)
             .bind(id)
@@ -322,19 +322,41 @@ impl PgEnt {
     }
 }
 
-/// Une période arrêtée ou fermée ne se modifie plus par cette voie (la demande de correction viendra avec la suite du lot).
-async fn c2_exiger_periode_ouverte(conn: &mut PgConnection, etab: Uuid, date: NaiveDate) -> Result<(), EntDbError> {
-    let statut: Option<(String,)> = sqlx::query_as(
-        "SELECT statut FROM ent_note_periode WHERE etablissement_id = $1 AND $2 BETWEEN date_debut AND date_fin ORDER BY date_debut LIMIT 1",
+/// État de la période de notes `periode_note` pour la classe (machine d'états du socle 21, `eva_periode_etat`) ; `None` = ouverte.
+pub(crate) async fn c_etat_periode(conn: &mut PgConnection, etab: Uuid, periode_note: Uuid, classe: Uuid) -> Result<Option<String>, EntDbError> {
+    sqlx::query_scalar(
+        "SELECT e.etat FROM eva_periode_etat e
+          WHERE e.etablissement_id = $1 AND e.classe_id = $3 AND e.periode_id = ent_periode_de_note_pour_classe($1, $2, $3)",
     )
     .bind(etab)
-    .bind(date)
+    .bind(periode_note)
+    .bind(classe)
     .fetch_optional(conn)
     .await
-    .map_err(db)?;
-    match statut {
-        Some((s,)) if s != "ouverte" => Err(refus(RefusMetier::Conflit, "période arrêtée : le positionnement ne se modifie plus (demande de correction à la direction)")),
-        _ => Ok(()),
+    .map_err(db)
+}
+
+/// Une période arrêtée ne se modifie plus par cette voie (la demande de correction viendra avec la suite du lot) : l'état est
+/// celui de la classe de l'élève à cette date (socle 21).
+async fn c2_exiger_periode_ouverte(conn: &mut PgConnection, etab: Uuid, eleve: Uuid, date: NaiveDate) -> Result<(), EntDbError> {
+    let periode: Option<(Uuid,)> = sqlx::query_as("SELECT id FROM ent_note_periode WHERE etablissement_id = $1 AND $2 BETWEEN date_debut AND date_fin ORDER BY date_debut LIMIT 1")
+        .bind(etab)
+        .bind(date)
+        .fetch_optional(&mut *conn)
+        .await
+        .map_err(db)?;
+    let Some((periode,)) = periode else { return Ok(()) };
+    let classe: Option<Uuid> = sqlx::query_scalar("SELECT eva_classe_rattachement($1, $2, $3, $3)")
+        .bind(etab)
+        .bind(eleve)
+        .bind(date)
+        .fetch_one(&mut *conn)
+        .await
+        .map_err(db)?;
+    let Some(classe) = classe else { return Ok(()) };
+    match c_etat_periode(conn, etab, periode, classe).await?.as_deref() {
+        None | Some("ouverte") => Ok(()),
+        Some(_) => Err(refus(RefusMetier::Conflit, "période arrêtée : le positionnement ne se modifie plus (demande de correction à la direction)")),
     }
 }
 
