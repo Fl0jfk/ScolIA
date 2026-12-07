@@ -250,6 +250,12 @@ pub enum Action {
     AccueilVisiteurs,
     /// Socle 14, lot AC0 : relire le registre des visiteurs (noms d'adultes ; lecture journalisée).
     AccueilRegistre,
+    /// Socle 23, lot B1 : planifier les conseils de classe (séries, dates, salles, secrétaire, participants, report, annulation).
+    ConseilsPlanifier,
+    /// Socle 23, lot B1 : déléguer la présidence d'un conseil ou d'une série (chef d'établissement).
+    ConseilsDeleguer,
+    /// Socle 23, lot B1 : paramétrer les mentions des conseils (jamais d'avertissement ni de blâme).
+    ConseilsParametrer,
     /// Socle 14, lot AC2 : voir qui peut prendre un élève et le remettre à une personne vérifiée (ou refuser).
     AccueilRemise,
     /// Gérer les sorties (règles, autorisations, demandes exceptionnelles).
@@ -830,7 +836,7 @@ pub enum Portee {
 }
 
 impl Action {
-    pub const TOUTES: [Action; 333] = [
+    pub const TOUTES: [Action; 336] = [
         Action::NotesLire,
         Action::NotesSaisir,
         Action::CompetencesEvaluer,
@@ -1133,6 +1139,9 @@ impl Action {
         Action::InternatSecurite,
         Action::AccueilVisiteurs,
         Action::AccueilRegistre,
+        Action::ConseilsPlanifier,
+        Action::ConseilsDeleguer,
+        Action::ConseilsParametrer,
         Action::AccueilRemise,
         Action::FacturationGuichet,
         Action::FacturationEmettre,
@@ -1310,6 +1319,9 @@ impl Action {
             Self::InternatSecurite => "internat.securite",
             Self::AccueilVisiteurs => "accueil.visiteurs",
             Self::AccueilRegistre => "accueil.registre",
+            Self::ConseilsPlanifier => "conseils.planifier",
+            Self::ConseilsDeleguer => "conseils.deleguer",
+            Self::ConseilsParametrer => "conseils.parametrer",
             Self::AccueilRemise => "accueil.remise",
             Self::SortiesGerer => "sorties.gerer",
             Self::SortiesControler => "sorties.controler",
@@ -1649,6 +1661,9 @@ impl Action {
             Self::InternatSecurite => "Produire les présents de nuit, tracer les exercices d'évacuation de l'internat",
             Self::AccueilVisiteurs => "Enregistrer l'arrivée et le départ des visiteurs, voir qui est dans l'établissement",
             Self::AccueilRegistre => "Relire le registre des visiteurs",
+            Self::ConseilsPlanifier => "Planifier les conseils de classe (séries, dates, salles, participants)",
+            Self::ConseilsDeleguer => "Déléguer la présidence d'un conseil de classe",
+            Self::ConseilsParametrer => "Paramétrer les mentions des conseils de classe",
             Self::AccueilRemise => "Remettre un élève à une personne autorisée, ou refuser la remise",
             Self::SortiesGerer => "Gérer les sorties (règles, autorisations, demandes)",
             Self::SortiesControler => "Contrôler les sorties au portail",
@@ -2066,6 +2081,8 @@ impl Action {
             }
             // Socle 14, lot AC0 : le registre des visiteurs est celui de l'établissement entier.
             Self::AccueilVisiteurs | Self::AccueilRegistre | Self::AccueilRemise => &[Portee::Etablissement],
+            // Socle 23, lot B1 : la planification des conseils est d'établissement entier.
+            Self::ConseilsPlanifier | Self::ConseilsDeleguer | Self::ConseilsParametrer => &[Portee::Etablissement],
             // E1 : lectures d'identité par groupe, 4 portées (comme `_` ci-dessous) ;
             // les écritures et la gouvernance sont d'établissement entier.
             Self::ElevesAnnuaire
@@ -2367,6 +2384,7 @@ pub fn modele_par_defaut(role: Role) -> Vec<(Action, Portee)> {
     socle_42_voyages(role, &mut d);
     socle_41_internat(role, &mut d);
     socle_14_accueil(role, &mut d);
+    socle_23_conseils_b1(role, &mut d);
     socle_n1_demandes(role, &mut d);
     socle_20_cahier(role, &mut d);
     socle_06_personnels(role, &mut d);
@@ -3267,6 +3285,20 @@ fn socle_14_accueil(role: Role, d: &mut Vec<(Action, Portee)>) {
     }
     if matches!(role, Role::Admin | Role::Direction) {
         d.push((AccueilRegistre, Portee::Etablissement));
+    }
+}
+
+/// Socle 23 (bulletins et conseils), lot B1. Bloc de `modele_par_defaut`, isolé pour que les fusions de branches ne s'y croisent pas.
+/// La direction planifie, délègue et paramètre ; le secrétariat planifie seulement (`23_BULLETINS.md` §15.1).
+fn socle_23_conseils_b1(role: Role, d: &mut Vec<(Action, Portee)>) {
+    use Action::*;
+    if matches!(role, Role::Admin | Role::Direction) {
+        d.push((ConseilsPlanifier, Portee::Etablissement));
+        d.push((ConseilsDeleguer, Portee::Etablissement));
+        d.push((ConseilsParametrer, Portee::Etablissement));
+    }
+    if matches!(role, Role::Administratif) {
+        d.push((ConseilsPlanifier, Portee::Etablissement));
     }
 }
 

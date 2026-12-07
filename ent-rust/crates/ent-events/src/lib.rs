@@ -412,6 +412,13 @@ pub mod types {
     pub const INTERNAT_EXERCICE_A_FAIRE: &str = "internat.exercice_a_faire";
     // Socle 14, lot AC0 : registre des visiteurs. Codes, compteurs et durées ; jamais un nom ni un organisme.
     /// Arrivée d'un visiteur : motif, visite d'une personne ou d'un service, nombre d'accompagnants.
+    /// Socle 23, lot B1 : conseils de classe. Charge utile : identifiants, codes et dates seulement (R-V17).
+    pub const CONSEILS_SERIE_CREEE: &str = "conseils.serie_creee";
+    pub const CONSEILS_PLANIFIE: &str = "conseils.planifie";
+    pub const CONSEILS_REPORTE: &str = "conseils.reporte";
+    pub const CONSEILS_ANNULE: &str = "conseils.annule";
+    pub const CONSEILS_PRESIDENCE_DELEGUEE: &str = "conseils.presidence_deleguee";
+    pub const CONSEILS_MENTIONS_MAJ: &str = "conseils.mentions_maj";
     pub const ACCUEIL_VISITE_ARRIVEE: &str = "accueil.visite_arrivee";
     /// Départ d'un visiteur : durée en minutes.
     pub const ACCUEIL_VISITE_DEPART: &str = "accueil.visite_depart";
@@ -774,6 +781,8 @@ pub enum AggregateKind {
     Discipline,
     /// Accueil et sûreté du socle 14 (lot AC0 : registre des visiteurs). Charge utile : codes et compteurs seulement.
     Accueil,
+    /// Conseils de classe du socle 23 (lot B1). Charge utile : identifiants et codes, jamais une mention ni un texte.
+    Conseil,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
