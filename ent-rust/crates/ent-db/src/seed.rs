@@ -1486,13 +1486,16 @@ impl PgEnt {
                             RepasActiviteKind::Midi,
                             j,
                             compta.user_id,
+                            chrono::Utc::now(),
+                            // R0 : un jour passé se saisit a posteriori, avec une cause codée.
+                            (j < jour).then_some(domain_eleve::CausePassage::Autre),
                         )
                         .await;
                 }
             }
         }
 
-        const DISPENSE_REPAS_HARRY_MOTIF: &str = "Seed audit AB-A — dispense cantine 1 jour";
+        const DISPENSE_REPAS_HARRY_CAUSE: domain_eleve::CauseDispense = domain_eleve::CauseDispense::RendezVous;
         if let Some(act_midi) = self
             .list_repas_activites(etab)
             .await?
@@ -1519,7 +1522,7 @@ impl PgEnt {
                     !d.annulee
                         && d.activite_id == act_midi.id
                         && d.jour == j_disp
-                        && d.motif == DISPENSE_REPAS_HARRY_MOTIF
+                        && d.cause == DISPENSE_REPAS_HARRY_CAUSE
                 }) {
                     let _ = self
                         .poser_dispense_repas_for_actor(
@@ -1529,10 +1532,11 @@ impl PgEnt {
                                 eleve_id: harry.id,
                                 activite_id: act_midi.id,
                                 jour: j_disp,
-                                motif: DISPENSE_REPAS_HARRY_MOTIF.into(),
+                                cause: DISPENSE_REPAS_HARRY_CAUSE,
                                 source: DispenseSource::Staff,
                                 actor_user_id: Some(administratif.user_id.to_string()),
                             },
+                            chrono::Utc::now(),
                         )
                         .await;
                 }

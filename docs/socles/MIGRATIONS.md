@@ -781,6 +781,15 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 ### Socle 22, lot C0 (2026-12-04)
 **2440** `competences_c0_journal` : journal en ajout seul des positionnements remplacés (`ent_competence_evaluation_journal`, déclencheur de copie de l'ancienne valeur, RLS). Plage 2440–2459 du socle 22 (`22_COMPETENCES.md` §23.2). Fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé.
 
+### Socle 40, lot R0 (2026-12-04)
+**2800** `resto_r0_integrite` (clé `(etablissement_id, id)` sur les services de repas, clés composites passage, grille et dispense vers l'élève et le service, posées `NOT VALID` puis validées ; résorption des grilles qui se chevauchent puis contrainte d'exclusion), **2801** `resto_r0_dispense_cause` (cause codée des dispenses, motif libre gelé par déclencheur, auteur et instant d'annulation), **2802** `resto_r0_passages` (`badge_lu` renommé `badge_empreinte` et converti en `h1:` + SHA-256, `actor_user_id` en UUID, saisie a posteriori et annulation motivée, passage figé par déclencheur, journal en ajout seul des lectures de consignes `ent_repas_consigne_lecture`, RLS). Plage 2800–2819 du socle 40 ; 2803 à 2818 restent réservées (lots R1 à R12), 2819 au retrait des colonnes héritées. Fin de tableau (règle 38), numéros sous 6434 : `MIGRATION_TAG` inchangé. Les fonctions portent leur `search_path`.
+
+### Socle 40, lot R1 (2026-12-05)
+**2803** `resto_r1_services_formules` (horaires et jours d'ouverture sur les services de repas, points de service `ent_repas_point_service`, formules `ent_repas_formule` : forfait / réservation / ticket, RLS), **2804** `resto_r1_non_repas` (non-repas `ent_repas_non_repas` à cause codée, idempotents, annulables et jamais supprimés par déclencheur ; vue `ent_repas_non_repas_v` qui unit ces faits et les dispenses de R0, RLS). Socle 40, lot R1 ; 2805 à 2818 restent réservées (lots R2 à R12), 2819 au retrait des colonnes héritées. Fin de tableau (règle 38), numéros sous 6434 : `MIGRATION_TAG` inchangé. Les fonctions portent leur `search_path`.
+
+### Socle 40, lot R5, première et deuxième tranches (2026-12-05)
+**2808** `resto_r5_plats_allergenes` (référentiels globaux `ent_repas_allergene` : 14 allergènes réglementaires, `ent_repas_label` ; `ent_repas_plat`, `ent_repas_plat_allergene` : 14 lignes par plat, « non renseigné » par défaut, `ent_repas_plat_label`, RLS), **2809** `resto_r5_menus` (`ent_repas_menu`, `ent_repas_menu_version` brouillon / publié / remplacé, un brouillon et une version publiée au plus par menu, `ent_repas_menu_option`, `ent_repas_menu_ligne`, version publiée figée par déclencheur, RLS). 2810 à 2818 restent réservées, 2819 au retrait des colonnes héritées. Fin de tableau (règle 38), `MIGRATION_TAG` inchangé.
+
 ### Socle 22, lot C1 (2026-12-04)
 **2441** `competences_c1_national` (référentiel national en lecture seule : versions, 8 composantes, échelles et niveaux, types d'attestation ; semis idempotent), **2442** `competences_c1_parametres` (paramètres de l'année par niveau, journal ; clé composée `ent_niveau (etablissement_id, id)` ajoutée), **2443** `competences_c1_referentiels` (référentiels, versions, éléments, niveaux concernés, journal ; gardes de version publiée). Fin de tableau (règle 38), numéros sous 6429 : `MIGRATION_TAG` inchangé. 7 tables d'établissement avec RLS (+7 au compteur du test RLS).
 
@@ -788,6 +797,16 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 
 **2446** `competences_c3_syntheses` (socle 22, lot C3a : synthèses de période et historique des valeurs remplacées, suppression refusée, RLS). Fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé. 2 tables d'établissement avec RLS (+2 au compteur du test RLS).
 
+### Socle 14, lot AC0 (2026-12-05)
+**2280** `accueil_ac0_visiteurs` (registre des visiteurs : `ent_accueil_visite` avec déclencheur d'ajout seul, départ unique et anonymisation définitive ; `ent_accueil_lecture` journal d'ajout seul ; RLS, `BEFORE TRUNCATE`). Plage du socle 14 : 2280–2299 ; 2281–2299 libres. **Fin de tableau** de `migrate.rs` (règle 38). `MIGRATION_TAG` inchangé (6434).
+### Socle 23, lot B1 (2026-12-06)
+**2461** `conseils_b1_modele` (conseils de classe : `cns_mention_type` (CHECK contre « avertissement » et « blâme »), `cns_serie`, `cns_conseil` avec machine d'états et verrou en base (déclencheur), `cns_conseil_transition` journal d'ajout seul écrit par le déclencheur, `cns_delegation` d'ajout seul, `cns_participant` ; RLS). Plage du socle 23 : 2460–2479 ; 2460 (B0) en PR 271 ; 2462–2479 libres. **Fin de tableau** de `migrate.rs` (règle 38). `MIGRATION_TAG` inchangé. +6 tables avec RLS au compteur du test RLS.
+
+
+### Socle 7, lot D10 (2026-12-06)
+**3708** `documents_courrier` (registre du courrier : `ent_doc_courrier_compteur` rang par établissement, sens et année, monte d'un en un ; `ent_doc_courrier` ajout seul, gestes uniques et ordonnés (affectation, suite, scan, avis de réception) gardés par déclencheur ; `ent_doc_courrier_suivi` journal d'ajout seul ; RLS, `BEFORE TRUNCATE`). Fin de tableau de `migrate.rs` (règle 38), numéro sous 3808 : `MIGRATION_TAG` inchangé. 3 tables d'établissement avec RLS (+3 au compteur du test RLS).
+
+**2281** `accueil_ac2_remises` (lot AC2 : `ent_accueil_remise`, ajout seul, RLS). Fin de tableau de `migrate.rs`, après 2280. 2282–2299 libres.
 **2447** `competences_c3b_elements_travailles` (socle 22, lot C3b : éléments du programme travaillés par classe, enseignement et période, historique des textes remplacés, suppression refusée, RLS). Fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé. 2 tables d'établissement avec RLS (+2 au compteur du test RLS).
 
 **2451** `competences_c3c_projets` (socle 22, lot C3c : projets EPI, AP, parcours, cours portés, rattachement des élèves ; suppression refusée, clôture par date, RLS). Réserve 2451–2456, fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé. 3 tables d'établissement avec RLS (+3 au compteur du test RLS).
