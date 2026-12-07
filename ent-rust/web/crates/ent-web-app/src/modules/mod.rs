@@ -31,6 +31,7 @@ pub mod evaluations_periode;
 pub mod evaluations_pilotage;
 pub mod evaluations_secretariat;
 pub mod finances;
+pub mod finances_comptes;
 pub mod formulaires;
 pub mod inclusion;
 pub mod individu;

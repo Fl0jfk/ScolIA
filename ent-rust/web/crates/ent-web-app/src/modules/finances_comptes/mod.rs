@@ -1,0 +1,18 @@
+//! Comptes payeurs (socle 24, lots F1 et F2) : guichet financier et payeurs d'un élève.
+//!
+//! Écrans :
+//! - `/web/guichet` (`guichet.rs`, `facturation.guichet`) : recherche du payeur présent (nom et prénom complets,
+//!   preuve d'identité), un compte à la fois ;
+//! - `/web/payeurs` (`payeurs.rs`, `facturation.lire` ou `facturation.engagements`) : répartition en vigueur,
+//!   proposition d'une nouvelle répartition, décision sur les conséquences (avoirs proposés, reste dû).
+//!
+//! Routes d'`ent-api` : `/finances/guichet/*`, `/finances/comptes`, `/finances/eleves/{id}/payeurs|designations`,
+//! `/finances/consequences*`. Le serveur décide de tout ; l'écran affiche et relaie. L'espace famille (mes comptes,
+//! acceptation d'une désignation, demande de répartition) et les prises en charge d'organismes viennent après.
+
+mod guichet;
+pub mod modele;
+mod payeurs;
+
+pub use guichet::{PageGuichet, ADRESSE_GUICHET};
+pub use payeurs::{PagePayeurs, ADRESSE_PAYEURS};
