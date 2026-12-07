@@ -380,6 +380,7 @@ pub fn domaine_fusion(table: &str) -> &'static str {
         ("ent_note", "Évaluations"),
         ("eva_", "Évaluations"),
         ("cmp_", "Évaluations"),
+        ("cns_", "Évaluations"),
         ("ent_competence", "Évaluations"),
         ("ent_bulletin", "Évaluations"),
         ("ent_bilan", "Évaluations"),
