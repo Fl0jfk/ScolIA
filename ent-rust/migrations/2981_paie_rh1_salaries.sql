@@ -99,7 +99,7 @@ CREATE OR REPLACE FUNCTION public.ent_trg_rh_journal_ajout_seul() RETURNS trigge
 BEGIN
     RAISE EXCEPTION '% est en ajout seul (% interdit)', TG_TABLE_NAME, TG_OP;
 END
-$$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp;
 
 DROP TRIGGER IF EXISTS ent_rh_journal_ajout_seul ON public.ent_rh_journal;
 CREATE TRIGGER ent_rh_journal_ajout_seul BEFORE UPDATE OR DELETE ON public.ent_rh_journal
