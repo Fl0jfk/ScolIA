@@ -808,3 +808,5 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 
 **2281** `accueil_ac2_remises` (lot AC2 : `ent_accueil_remise`, ajout seul, RLS). Fin de tableau de `migrate.rs`, après 2280. 2282–2299 libres.
 **2447** `competences_c3b_elements_travailles` (socle 22, lot C3b : éléments du programme travaillés par classe, enseignement et période, historique des textes remplacés, suppression refusée, RLS). Fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé. 2 tables d'établissement avec RLS (+2 au compteur du test RLS).
+
+**2451** `competences_c3c_projets` (socle 22, lot C3c : projets EPI, AP, parcours, cours portés, rattachement des élèves ; suppression refusée, clôture par date, RLS). Réserve 2451–2456, fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé. 3 tables d'établissement avec RLS (+3 au compteur du test RLS).

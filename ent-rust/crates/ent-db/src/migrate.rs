@@ -907,6 +907,8 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("2281_accueil_ac2_remises"),
     // Socle 22, lot C3b (2447 : éléments du programme travaillés ; **fin de tableau**, règle 38).
     m!("2447_competences_c3b_elements_travailles"),
+    // Socle 22, lot C3c (2451 : projets EPI, AP, parcours ; réserve 2451–2456, **fin de tableau**, règle 38).
+    m!("2451_competences_c3c_projets"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un

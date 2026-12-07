@@ -68,6 +68,7 @@ const fn r(table: &'static str, cle: &'static [&'static str], raison: &'static s
 /// Registre de toutes les tables qui portent `eleve_id` (ordre alphabétique).
 pub const TABLES_ELEVE: &[TableEleve] = &[
     r("cmp_positionnement", &["id"], "positionnement de compétence (socle 22 C2) : élève immuable (déclencheur de 2444), historique en ajout seul ; reste sur la fiche où il a été saisi, lisible via la fusion ; la synthèse par élève conservé est une suite du lot C3"),
+    r("cmp_projet_eleve", &["id"], "rattachement d'un élève à un projet (socle 22 C3c) : élève immuable (déclencheur de 2451), jamais supprimé ; reste sur la fiche où il a été posé, lisible via la fusion"),
     r("cmp_synthese", &["id"], "synthèse de période (socle 22 C3a) : élève immuable (déclencheur de 2446), historique en ajout seul ; reste sur la fiche où elle a été validée, lisible via la fusion"),
     d("ent_absence", &["id"]),
     d("ent_absence_declaration", &["id"]),

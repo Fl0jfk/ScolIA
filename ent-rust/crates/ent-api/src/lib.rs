@@ -153,6 +153,7 @@ mod competences_c1;
 mod competences_c2;
 mod competences_c3;
 mod competences_c3b;
+mod competences_c3c;
 pub mod tenant;
 mod ui;
 
