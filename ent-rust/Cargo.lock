@@ -598,6 +598,7 @@ dependencies = [
  "ent-reprise",
  "ent-sms",
  "ent-types",
+ "ent-visio",
  "serde",
  "serde_json",
  "sha2",

@@ -237,6 +237,9 @@ async fn internat_api_aucune_route_sans_session() {
         ("POST", "/accueil/visites".into()),
         ("GET", "/accueil/visites?du=2026-01-01&au=2026-01-31".into()),
         ("GET", "/accueil/visites/presents".into()),
+        ("GET", format!("/accueil/eleves/{id}/personnes-autorisees")),
+        ("POST", "/accueil/remises".into()),
+        ("GET", "/accueil/remises?du=2026-01-01&au=2026-01-31".into()),
         ("GET", "/accueil/visites/csv?du=2026-01-01&au=2026-01-31".into()),
         ("POST", format!("/accueil/visites/{id}/depart")),
         // Palier I8 : rentrée et installation.

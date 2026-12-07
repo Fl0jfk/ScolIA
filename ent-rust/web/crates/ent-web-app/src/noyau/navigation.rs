@@ -25,6 +25,8 @@ pub const MISSIONS_PERSONNEL: &str = "/web/personnels/missions";
 pub const REPARTITION_PERSONNEL: &str = "/web/personnels/repartition";
 /// Revue des accès du personnel et qualité (socle 6, P11g) : réservée à `acces.revue`.
 pub const REVUE_ACCES_PERSONNEL: &str = "/web/personnels/revue-acces";
+/// Registre du courrier (socle 7, D12) : « Mon courrier » pour tout le personnel, registre selon `documents.courrier.gerer`.
+pub const REGISTRE_COURRIER: &str = "/web/documents/courrier";
 /// Inclusion (socle 35) : accueil du module, selon `GET /inclusion/mes-acces` (entrée proposée à qui a une capacité).
 pub const INCLUSION: &str = "/web/inclusion";
 pub const APPEL: &str = "/web/appel";
@@ -374,11 +376,14 @@ pub fn entrees_avec_moteur(droits: Droits, moteur: &DroitsMoteur) -> Vec<EntreeN
             SECRETARIAT_BULLETINS,
             NomIcone::Ecole,
         ));
-        v.push(entree(
-            "Guichet des bulletins",
-            GUICHET_BULLETINS,
-            NomIcone::Ecole,
-        ));
+        // Le guichet lit les personnes liées à l'élève : il exige aussi `responsables.lire` (le serveur reste juge).
+        if moteur.a("responsables.lire") {
+            v.push(entree(
+                "Guichet des bulletins",
+                GUICHET_BULLETINS,
+                NomIcone::Ecole,
+            ));
+        }
     }
     if droits.personnel && (moteur.a("notes.saisir") || moteur.a("notes.lire")) {
         v.push(entree(
@@ -427,6 +432,10 @@ pub fn entrees_avec_moteur(droits: Droits, moteur: &DroitsMoteur) -> Vec<EntreeN
             REVUE_ACCES_PERSONNEL,
             NomIcone::Passkey,
         ));
+    }
+    // Registre du courrier (socle 7, D12) : visible de qui tient le registre ; « Mon courrier » s'ouvre par le lien.
+    if droits.personnel && moteur.peut_gerer_courrier() {
+        v.push(entree("Courrier", REGISTRE_COURRIER, NomIcone::Messages));
     }
     // Absences des personnels (socle 15, A11) : le serveur reste juge de chaque route.
     if droits.personnel {
