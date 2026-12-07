@@ -1,8 +1,9 @@
 //! Visio (socle 33), lot VI1c « rendez-vous » : entrer dans la salle d'un rendez-vous de la rencontre parents-professeurs
 //! (`ent_creneau_rdv`, socle 19), admettre depuis la salle d'attente, et obtenir le jeton du serveur média.
 //!
-//! * Les participants attendus sont **lus dans le rendez-vous** (R-VI4) : l'enseignant du créneau est l'hôte (R-VI5), le
-//!   parent qui a réservé est le participant ; toute autre personne est refusée.
+//! * Les participants attendus sont **lus dans le rendez-vous** (R-VI4) : l'enseignant du créneau est l'hôte (R-VI5, droit
+//!   `visio.entrer`), le parent qui a réservé est le participant (aucun droit de catalogue : les familles n'en ont pas,
+//!   c'est la réservation qui fait foi) ; toute autre personne reçoit « introuvable ».
 //! * La salle d'un rendez-vous a toujours une **salle d'attente** (R-VI8) : le parent attend que l'hôte l'admette ; l'hôte
 //!   ouvre la session en arrivant ; aucun jeton n'est émis avant l'admission (R-VI2).
 //! * Le contrôle de l'horaire et des rôles est celui de la crate pure `ent-visio` (`controler_entree`).
@@ -103,15 +104,17 @@ impl PgEnt {
         serveur: &(dyn ServeurMedia + Sync),
         maintenant: DateTime<Utc>,
     ) -> Result<EntreeVisio, EntDbError> {
-        self.fin_exiger(etab, actor, role, Action::VisioEntrer)
-            .await?;
         let c = self.visio_creneau(etab, creneau_id).await?;
         if !c.reserve {
             return Err(EntDbError::Domain(DomainError::NotFound));
         }
         let (qualite, role_salle, defaut) = if actor == c.enseignant {
+            // L'hôte est un personnel : le droit `visio.entrer` du modèle s'applique.
+            self.fin_exiger(etab, actor, role, Action::VisioEntrer)
+                .await?;
             (Qualite::Personnel, RoleSalle::Hote, "Hôte")
-        } else if c.reserve_par == Some(actor) {
+        } else if c.reserve_par == Some(actor) && role == "parent" {
+            // Une famille n'a aucun droit de catalogue (D-017) : le rendez-vous qu'elle a réservé fait foi.
             (Qualite::Parent, RoleSalle::Participant, "Parent")
         } else {
             // Ni l'hôte ni le parent du créneau : on ne dit pas que la salle existe.

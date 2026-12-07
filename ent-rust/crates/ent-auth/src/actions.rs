@@ -259,6 +259,7 @@ pub enum Action {
     /// Socle 14, lot AC2 : voir qui peut prendre un élève et le remettre à une personne vérifiée (ou refuser).
     AccueilRemise,
     /// Socle 33, lot VI1c : entrer dans une salle de visio dont on est un participant attendu (le contexte décide, R-VI1).
+    /// Droit des personnels : les familles et les élèves n'ont aucun droit de catalogue, leur accès vient du contexte.
     VisioEntrer,
     /// Socle 33, lot VI1c : tenir une salle (ouvrir la session, admettre, exclure, fermer) comme hôte.
     VisioAnimer,
@@ -3289,7 +3290,7 @@ fn socle_8_notifications(role: Role, d: &mut Vec<(Action, Portee)>) {
     }
 }
 
-/// Socle 33 (visio), lot VI1c. Entrer : tout le monde (le contexte de la salle décide, R-VI1) ; tenir une salle : les
+/// Socle 33 (visio), lot VI1c. Entrer : tout le personnel (le contexte de la salle décide, R-VI1 ; familles et élèves : hors catalogue) ; tenir une salle : les
 /// personnels qui enseignent ou encadrent ; paramétrer : administration et direction.
 fn socle_33_visio(role: Role, d: &mut Vec<(Action, Portee)>) {
     use Action::*;
