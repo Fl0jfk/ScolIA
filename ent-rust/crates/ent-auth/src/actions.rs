@@ -250,6 +250,16 @@ pub enum Action {
     AccueilVisiteurs,
     /// Socle 14, lot AC0 : relire le registre des visiteurs (noms d'adultes ; lecture journalisée).
     AccueilRegistre,
+    /// Socle 23, lot B1 : planifier les conseils de classe (séries, dates, salles, secrétaire, participants, report, annulation).
+    ConseilsPlanifier,
+    /// Socle 23, lot B1 : déléguer la présidence d'un conseil ou d'une série (chef d'établissement).
+    ConseilsDeleguer,
+    /// Socle 23, lot B1 : paramétrer les mentions des conseils (jamais d'avertissement ni de blâme).
+    ConseilsParametrer,
+    /// Socle 23, lot B2 : préparer un conseil (avis des professeurs, notes au président, élèves à discuter, état de préparation).
+    ConseilsPreparer,
+    /// Socle 14, lot AC2 : voir qui peut prendre un élève et le remettre à une personne vérifiée (ou refuser).
+    AccueilRemise,
     /// Gérer les sorties (règles, autorisations, demandes exceptionnelles).
     SortiesGerer,
     /// Contrôler les sorties au portail (scan de badge).
@@ -630,6 +640,8 @@ pub enum Action {
     DocumentsSignaturesGerer,
     /// Socle 7, lot D6 : constater une signature au guichet (agent identifié, identité vue, confirmation).
     DocumentsSignaturesConstater,
+    /// Socle 7, lot D10 : tenir le registre du courrier (arrivée, départ, affectation, suite, recommandés).
+    DocumentsCourrierGerer,
     // ── Socle 18, lots FO0–FO1 : accords, autorisations et consentements (`18_FORMULAIRES.md` §23.1) ──
     /// Lire les **verdicts** d'accord (peut / ne peut pas / en attente) des élèves de sa portée, sans motif
     /// ni décideur (R-FC39). Portées : établissement, mes classes, périmètre, désignés.
@@ -826,7 +838,7 @@ pub enum Portee {
 }
 
 impl Action {
-    pub const TOUTES: [Action; 331] = [
+    pub const TOUTES: [Action; 337] = [
         Action::NotesLire,
         Action::NotesSaisir,
         Action::CompetencesEvaluer,
@@ -1098,6 +1110,7 @@ impl Action {
         Action::DocumentsPiecesControler,
         Action::DocumentsSignaturesGerer,
         Action::DocumentsSignaturesConstater,
+        Action::DocumentsCourrierGerer,
         // Socle 16, lots M3 et M4 (en fin de catalogue).
         Action::MessagerieBoitesGerer,
         Action::MessagerieBoiteTraiter,
@@ -1128,6 +1141,11 @@ impl Action {
         Action::InternatSecurite,
         Action::AccueilVisiteurs,
         Action::AccueilRegistre,
+        Action::ConseilsPlanifier,
+        Action::ConseilsDeleguer,
+        Action::ConseilsParametrer,
+        Action::ConseilsPreparer,
+        Action::AccueilRemise,
         Action::FacturationGuichet,
         Action::FacturationEmettre,
         Action::FacturationAvoirs,
@@ -1304,6 +1322,11 @@ impl Action {
             Self::InternatSecurite => "internat.securite",
             Self::AccueilVisiteurs => "accueil.visiteurs",
             Self::AccueilRegistre => "accueil.registre",
+            Self::ConseilsPlanifier => "conseils.planifier",
+            Self::ConseilsDeleguer => "conseils.deleguer",
+            Self::ConseilsParametrer => "conseils.parametrer",
+            Self::ConseilsPreparer => "conseils.preparer",
+            Self::AccueilRemise => "accueil.remise",
             Self::SortiesGerer => "sorties.gerer",
             Self::SortiesControler => "sorties.controler",
             Self::ElevesGerer => "eleves.gerer",
@@ -1468,6 +1491,7 @@ impl Action {
             Self::DocumentsPiecesControler => "documents.pieces.controler",
             Self::DocumentsSignaturesGerer => "documents.signatures.gerer",
             Self::DocumentsSignaturesConstater => "documents.signatures.constater",
+            Self::DocumentsCourrierGerer => "documents.courrier.gerer",
             Self::AutorisationsLire => "autorisations.lire",
             Self::AutorisationsGerer => "autorisations.gerer",
             Self::AutorisationsParametrer => "autorisations.parametrer",
@@ -1641,6 +1665,11 @@ impl Action {
             Self::InternatSecurite => "Produire les présents de nuit, tracer les exercices d'évacuation de l'internat",
             Self::AccueilVisiteurs => "Enregistrer l'arrivée et le départ des visiteurs, voir qui est dans l'établissement",
             Self::AccueilRegistre => "Relire le registre des visiteurs",
+            Self::ConseilsPlanifier => "Planifier les conseils de classe (séries, dates, salles, participants)",
+            Self::ConseilsDeleguer => "Déléguer la présidence d'un conseil de classe",
+            Self::ConseilsParametrer => "Paramétrer les mentions des conseils de classe",
+            Self::ConseilsPreparer => "Préparer un conseil de classe (avis, notes au président, élèves à discuter)",
+            Self::AccueilRemise => "Remettre un élève à une personne autorisée, ou refuser la remise",
             Self::SortiesGerer => "Gérer les sorties (règles, autorisations, demandes)",
             Self::SortiesControler => "Contrôler les sorties au portail",
             Self::ElevesGerer => "Gérer les élèves, foyers, liens et comptes",
@@ -1806,6 +1835,7 @@ impl Action {
             Self::DocumentsPiecesDemander => "Demander, relancer ou annuler une pièce justificative ; voir ce qui manque à un dossier",
             Self::DocumentsPiecesControler => "Contrôler les pièces déposées : accepter, refuser avec motif, déclarer sans objet",
             Self::DocumentsSignaturesGerer => "Lancer, suivre, relancer ou annuler un circuit de signature ; valider un papier signé",
+            Self::DocumentsCourrierGerer => "Tenir le registre du courrier (arrivée, départ, affectation, suite, recommandés)",
             Self::DocumentsSignaturesConstater => "Constater une signature au guichet (agent identifié, identité vue, confirmation)",
             Self::AutorisationsLire => "Lire les verdicts d'accord (peut / ne peut pas / en attente) des élèves de sa portée",
             Self::AutorisationsGerer => "Lire les décisions, preuves et désaccords ; corriger ou annuler une saisie",
@@ -2055,7 +2085,9 @@ impl Action {
                 &[Portee::Etablissement, Portee::Designes]
             }
             // Socle 14, lot AC0 : le registre des visiteurs est celui de l'établissement entier.
-            Self::AccueilVisiteurs | Self::AccueilRegistre => &[Portee::Etablissement],
+            Self::AccueilVisiteurs | Self::AccueilRegistre | Self::AccueilRemise => &[Portee::Etablissement],
+            // Socle 23, lot B1 : la planification des conseils est d'établissement entier.
+            Self::ConseilsPlanifier | Self::ConseilsDeleguer | Self::ConseilsParametrer | Self::ConseilsPreparer => &[Portee::Etablissement],
             // E1 : lectures d'identité par groupe, 4 portées (comme `_` ci-dessous) ;
             // les écritures et la gouvernance sont d'établissement entier.
             Self::ElevesAnnuaire
@@ -2198,6 +2230,7 @@ impl Action {
             | Self::DocumentsPiecesControler
             | Self::DocumentsSignaturesGerer
             | Self::DocumentsSignaturesConstater
+            | Self::DocumentsCourrierGerer
             | Self::AutorisationsGerer
             | Self::AutorisationsParametrer
             | Self::FormulairesValider => &[Portee::Etablissement],
@@ -2356,6 +2389,7 @@ pub fn modele_par_defaut(role: Role) -> Vec<(Action, Portee)> {
     socle_42_voyages(role, &mut d);
     socle_41_internat(role, &mut d);
     socle_14_accueil(role, &mut d);
+    socle_23_conseils_b1(role, &mut d);
     socle_n1_demandes(role, &mut d);
     socle_20_cahier(role, &mut d);
     socle_06_personnels(role, &mut d);
@@ -3251,8 +3285,30 @@ fn socle_14_accueil(role: Role, d: &mut Vec<(Action, Portee)>) {
     if matches!(role, Role::Admin | Role::Direction | Role::Administratif | Role::Cpe | Role::Accueil) {
         d.push((AccueilVisiteurs, Portee::Etablissement));
     }
+    if matches!(role, Role::Admin | Role::Direction | Role::Cpe | Role::Accueil) {
+        d.push((AccueilRemise, Portee::Etablissement));
+    }
     if matches!(role, Role::Admin | Role::Direction) {
         d.push((AccueilRegistre, Portee::Etablissement));
+    }
+}
+
+/// Socle 23 (bulletins et conseils), lot B1. Bloc de `modele_par_defaut`, isolé pour que les fusions de branches ne s'y croisent pas.
+/// La direction planifie, délègue et paramètre ; le secrétariat planifie seulement (`23_BULLETINS.md` §15.1).
+fn socle_23_conseils_b1(role: Role, d: &mut Vec<(Action, Portee)>) {
+    use Action::*;
+    if matches!(role, Role::Admin | Role::Direction) {
+        d.push((ConseilsPlanifier, Portee::Etablissement));
+        d.push((ConseilsDeleguer, Portee::Etablissement));
+        d.push((ConseilsParametrer, Portee::Etablissement));
+    }
+    if matches!(role, Role::Administratif) {
+        d.push((ConseilsPlanifier, Portee::Etablissement));
+    }
+    // Lot B2 : la préparation (avis, notes au président, élèves à discuter) revient aux professeurs, au CPE et à la direction ;
+    // le service la limite aux acteurs du conseil. Le secrétariat ne lit jamais les notes au président (§15.2).
+    if matches!(role, Role::Admin | Role::Direction | Role::Prof | Role::Cpe) {
+        d.push((ConseilsPreparer, Portee::Etablissement));
     }
 }
 
@@ -3441,6 +3497,10 @@ fn socle_07_documents(role: Role, d: &mut Vec<(Action, Portee)>) {
     }
     if matches!(role, Role::Administratif | Role::Cpe | Role::Direction | Role::Accueil) {
         d.push(etab(DocumentsSignaturesConstater));
+    }
+    // Lot D10 : registre du courrier (secrétariat, accueil, vie scolaire pour les recommandés, direction).
+    if matches!(role, Role::Administratif | Role::Cpe | Role::Direction | Role::Accueil) {
+        d.push(etab(DocumentsCourrierGerer));
     }
 }
 
@@ -4737,7 +4797,7 @@ mod oracle_a1 {
             assert!(modele_par_defaut(r).iter().all(|(x, _)| !x.code().starts_with("documents.emettre")), "{r:?}");
         }
         for x in [DocumentsEmettre, DocumentsAnnuler, DocumentsRegistreLire, DocumentsModelesParametrer,
-                  DocumentsRestreintsLire, DocumentsFinancierLire, DocumentsPersonnelsLire] {
+                  DocumentsRestreintsLire, DocumentsFinancierLire, DocumentsPersonnelsLire, DocumentsCourrierGerer] {
             assert!(x.code().starts_with("documents."));
             assert_eq!(Action::parse(x.code()), Some(x));
             assert_eq!(x.portees_admises(), &[Portee::Etablissement]);

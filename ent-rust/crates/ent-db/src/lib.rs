@@ -95,6 +95,7 @@ pub mod documents;
 pub mod documents_natures;
 /// Socle 7, lot D4 : coffre (responsable, élève, agent), accusés, export, bascule à la majorité, retrait sur suspension.
 pub mod documents_coffre;
+pub mod documents_courrier;
 /// Archive ZIP « stored » écrite à la main (export du coffre).
 pub mod documents_zip;
 /// Socle 7, lot D5 : pièces justificatives (catalogue, demandes, dépôt en quarantaine, contrôle, réutilisation).
@@ -375,7 +376,12 @@ mod internat_reactions;
 mod internat_rentree;
 mod internat_repo;
 mod accueil_ac0;
+mod visio_vi1;
+mod conseils_b1;
+mod conseils_b2;
 mod accueil_ac1;
+mod accueil_ac2;
+mod accueil_ac3;
 mod internat_securite;
 mod internat_sorties;
 mod dispense_vs_repo;
@@ -1033,6 +1039,8 @@ mod tests_documents_d5;
 #[cfg(all(test, feature = "labo"))]
 mod tests_documents_d6;
 #[cfg(all(test, feature = "labo"))]
+mod tests_documents_d10;
+#[cfg(all(test, feature = "labo"))]
 mod tests_internat;
 #[cfg(all(test, feature = "labo"))]
 mod tests_internat_i2;
@@ -1043,7 +1051,17 @@ mod tests_internat_i4;
 #[cfg(all(test, feature = "labo"))]
 mod tests_accueil_ac0;
 #[cfg(all(test, feature = "labo"))]
+mod tests_conseils_b1;
+#[cfg(all(test, feature = "labo"))]
+mod tests_conseils_b2;
+#[cfg(all(test, feature = "labo"))]
+mod tests_visio_vi1;
+#[cfg(all(test, feature = "labo"))]
 mod tests_accueil_ac1;
+#[cfg(all(test, feature = "labo"))]
+mod tests_accueil_ac2;
+#[cfg(all(test, feature = "labo"))]
+mod tests_accueil_ac3;
 #[cfg(all(test, feature = "labo"))]
 mod tests_internat_i5;
 #[cfg(all(test, feature = "labo"))]
