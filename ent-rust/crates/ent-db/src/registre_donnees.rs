@@ -910,7 +910,7 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_fin_entite_facturation", "finances", Portee::Etablissement),
     t("ent_fin_export", "finances", Portee::Etablissement).perso().export(),
     t("ent_fin_export_compteur", "finances", Portee::Etablissement),
-    t("ent_fin_export_piece", "finances", Portee::Etablissement).perso().export().exc(Exception::SansHorodatage, "ligne fille : datée par ent_fin_export"),
+    t("ent_fin_export_piece", "finances", Portee::Etablissement).perso().export(),
     t("ent_fin_famille_type", "finances", Portee::Etablissement),
     t("ent_fin_famille_type_enfant", "finances", Portee::Etablissement),
     t("ent_fin_grille_version", "finances", Portee::Etablissement),
