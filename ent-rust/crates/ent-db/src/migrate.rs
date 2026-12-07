@@ -903,6 +903,8 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("2660_visio_vi1_salles"),
     // Socle 7, lot D10 (3708 : registre du courrier ; fin de tableau, règle 38). Sous 3808 : `MIGRATION_TAG` inchangé.
     m!("3708_documents_courrier"),
+    // Socle 14, lot AC2 (2281 : remises d'élèves et refus ; après 2280, dont il réutilise la fonction d'ajout seul).
+    m!("2281_accueil_ac2_remises"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un

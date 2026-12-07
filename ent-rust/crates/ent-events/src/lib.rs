@@ -422,6 +422,10 @@ pub mod types {
     pub const ACCUEIL_VISITE_ARRIVEE: &str = "accueil.visite_arrivee";
     /// Départ d'un visiteur : durée en minutes.
     pub const ACCUEIL_VISITE_DEPART: &str = "accueil.visite_depart";
+    /// Élève remis à une personne vérifiée à l'accueil (AC2) : identifiants (élève, personne), verdict, motif codé.
+    pub const ACCUEIL_ELEVE_REMIS: &str = "accueil.eleve_remis";
+    /// Remise refusée à l'accueil (interdiction, personne non autorisée) : fait de sûreté, mêmes champs.
+    pub const ACCUEIL_REMISE_REFUSEE: &str = "accueil.remise_refusee";
     // Socle 41, palier I8 : rentrée et installation. Identifiants, codes, dates et compteurs ; jamais de nom.
     /// Campagne d'installation configurée (année, nombre de jours et de créneaux, capacité, fenêtre).
     pub const INTERNAT_INSTALLATION_CONFIGUREE: &str = "internat.installation_configuree";
