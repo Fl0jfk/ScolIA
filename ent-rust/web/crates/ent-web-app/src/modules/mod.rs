@@ -59,6 +59,7 @@ pub mod rgpd_droits;
 pub mod rgpd_violations;
 pub mod roles;
 pub mod sante_famille;
+pub mod sante_inaptitudes;
 pub mod securite;
 pub mod vie_scolaire;
 pub mod voyages;
