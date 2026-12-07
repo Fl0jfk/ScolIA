@@ -186,7 +186,9 @@ pub use ent_types::vie_scolaire::{
     SeanceSansAppelDto as SeanceSansAppel, TableauJourDto as TableauJour,
     VerificationAppelsDto as VerificationAppels,
 };
-pub use finances_comptes::{SaisieDesignation, SaisiePart, SaisiePiece};
+pub use finances_comptes::{
+    SaisieDesignation, SaisieOrganisme, SaisiePart, SaisiePiece, SaisiePriseEnCharge,
+};
 pub use inscriptions::ClientPreinscription;
 
 /// Issue d'une connexion par mot de passe.

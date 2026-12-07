@@ -4,7 +4,9 @@
 
 use chrono::NaiveDate;
 use ent_web_api::finances_comptes_types::ConsequenceDto;
-use ent_web_api::{SaisieDesignation, SaisiePart, SaisiePiece};
+use ent_web_api::{
+    SaisieDesignation, SaisieOrganisme, SaisiePart, SaisiePiece, SaisiePriseEnCharge,
+};
 use uuid::Uuid;
 
 /// Preuves d'identité du payeur au guichet (CF-95), dans l'ordre d'affichage.
@@ -350,6 +352,157 @@ pub fn valider_refus(motif: &str) -> Result<String, String> {
     }
 }
 
+// ── Comptes débiteurs, prises en charge, tâches ────────────────────────────────────────────────
+
+pub const TYPES_DEBITEUR: [(&str, &str); 3] = [
+    ("", "Tous les types"),
+    ("personne", "Personne"),
+    ("organisme", "Organisme"),
+];
+
+pub fn libelle_nature_tache(code: &str) -> String {
+    match code {
+        "payeur_manquant" => "Payeur manquant".to_string(),
+        "repartition_incomplete" => "Répartition incomplète".to_string(),
+        "demande_repartition" => "Demande de répartition d'un parent".to_string(),
+        "designation_a_accepter" => "Désignation à faire accepter".to_string(),
+        "prise_en_charge_a_renouveler" => "Prise en charge à renouveler".to_string(),
+        "part_non_couverte" => "Part non couverte".to_string(),
+        "compte_a_verifier" => "Compte à vérifier".to_string(),
+        "ligne_sans_periode" => "Ligne sans période".to_string(),
+        "guichet_quota" => "Quota du guichet atteint".to_string(),
+        "regularisation_regime_non_facturee" => "Régularisation de régime non facturée".to_string(),
+        autre => autre.replace('_', " "),
+    }
+}
+
+pub fn libelle_statut_prise(code: &str) -> &'static str {
+    match code {
+        "active" => "Active",
+        "echue" => "Échue",
+        "terminee" => "Terminée",
+        _ => "—",
+    }
+}
+
+pub fn libelle_statut_tache(code: &str) -> &'static str {
+    match code {
+        "ouverte" => "Ouverte",
+        "resolue" => "Résolue",
+        "abandonnee" => "Abandonnée",
+        _ => "—",
+    }
+}
+
+fn date_saisie(s: &str, quoi: &str) -> Result<NaiveDate, String> {
+    NaiveDate::parse_from_str(s.trim(), "%Y-%m-%d").map_err(|_| format!("Indiquez {quoi}."))
+}
+
+/// Forme d'un nouveau compte d'organisme. Le contrôle du SIRET (clé) et des règles Chorus Pro reste au serveur.
+pub fn valider_organisme(
+    libelle: &str,
+    siret: &str,
+    reference: &str,
+    public: bool,
+    chorus: bool,
+) -> Result<SaisieOrganisme, String> {
+    let l = libelle.trim();
+    if l.is_empty() {
+        return Err("Indiquez le nom de l'organisme.".into());
+    }
+    let s: String = siret.chars().filter(|c| !c.is_whitespace()).collect();
+    if !s.is_empty() && (s.len() != 14 || !s.chars().all(|c| c.is_ascii_digit())) {
+        return Err("Le SIRET compte 14 chiffres.".into());
+    }
+    let r = reference.trim();
+    Ok(SaisieOrganisme {
+        libelle: l.to_string(),
+        siret: (!s.is_empty()).then_some(s),
+        reference_client: (!r.is_empty()).then(|| r.to_string()),
+        organisme_public: public,
+        chorus_pro: chorus,
+    })
+}
+
+/// Brouillon d'une prise en charge d'organisme.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct BrouillonPrise {
+    pub compte: String,
+    pub eleve: Option<Uuid>,
+    pub reference: String,
+    pub du: String,
+    pub au: String,
+    pub categories: Vec<String>,
+    pub plafond: String,
+}
+
+pub fn valider_prise(b: &BrouillonPrise) -> Result<SaisiePriseEnCharge, String> {
+    let compte =
+        Uuid::parse_str(b.compte.trim()).map_err(|_| "Choisissez l'organisme.".to_string())?;
+    let eleve = b
+        .eleve
+        .ok_or_else(|| "Choisissez l'élève pris en charge.".to_string())?;
+    let reference = b.reference.trim();
+    if reference.is_empty() {
+        return Err("Indiquez la référence du dossier de l'organisme.".into());
+    }
+    let du = date_saisie(&b.du, "le premier jour de la prise en charge")?;
+    let au = date_saisie(&b.au, "le dernier jour de la prise en charge")?;
+    if au < du {
+        return Err("Le dernier jour précède le premier.".into());
+    }
+    if b.categories.is_empty() {
+        return Err("Cochez au moins une catégorie prise en charge.".into());
+    }
+    let plafond = b.plafond.trim();
+    let plafond_centimes = if plafond.is_empty() {
+        None
+    } else {
+        Some(crate::modules::finances::modele::centimes_depuis_saisie(
+            plafond,
+        )?)
+    };
+    Ok(SaisiePriseEnCharge {
+        compte_id: compte,
+        eleve_id: eleve,
+        reference: reference.to_string(),
+        du,
+        au,
+        categories: b.categories.clone(),
+        plafond_centimes,
+    })
+}
+
+/// Réactivation d'une prise en charge échue : nouvelle fin et motif de 3 à 200 caractères.
+pub fn valider_reactivation(au: &str, motif: &str) -> Result<(NaiveDate, String), String> {
+    let au = date_saisie(au, "la nouvelle date de fin")?;
+    let m = motif.trim();
+    if m.chars().count() < 3 || m.chars().count() > 200 {
+        return Err("Le motif compte de 3 à 200 caractères.".into());
+    }
+    Ok((au, m.to_string()))
+}
+
+/// Abandon d'une tâche : motif obligatoire, 300 caractères au plus.
+pub fn valider_abandon(motif: &str) -> Result<String, String> {
+    let m = motif.trim();
+    if m.is_empty() {
+        Err("Un abandon se motive.".into())
+    } else if m.chars().count() > 300 {
+        Err("Motif trop long (300 caractères au plus).".into())
+    } else {
+        Ok(m.to_string())
+    }
+}
+
+/// Résumé du rapport d'alertes des prises en charge.
+pub fn phrase_alertes(a_renouveler: i32, echues: i32) -> String {
+    match (a_renouveler, echues) {
+        (0, 0) => "Aucune prise en charge à renouveler ni échue.".to_string(),
+        (r, e) => format!("{r} prise(s) en charge à renouveler, {e} échue(s)."),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -489,5 +642,63 @@ mod tests {
         assert!(valider_refus("  ").is_err());
         assert!(valider_refus(&"x".repeat(301)).is_err());
         assert_eq!(valider_refus(" ok ").unwrap(), "ok");
+    }
+
+    #[test]
+    fn organisme_forme_seulement() {
+        let o = valider_organisme(" Mairie ", "123 456 789 00012", "", true, false).unwrap();
+        assert_eq!(o.siret.as_deref(), Some("12345678900012"));
+        assert!(o.reference_client.is_none());
+        assert!(valider_organisme("", "", "", false, false).is_err());
+        assert!(valider_organisme("X", "123", "", false, false).is_err());
+        assert!(valider_organisme("X", "", "", false, false)
+            .unwrap()
+            .siret
+            .is_none());
+    }
+
+    #[test]
+    fn prise_en_charge_validee_sur_la_forme() {
+        let base = BrouillonPrise {
+            compte: Uuid::from_u128(3).to_string(),
+            eleve: Some(Uuid::from_u128(4)),
+            reference: "DOS-1".into(),
+            du: "2026-09-01".into(),
+            au: "2027-06-30".into(),
+            categories: vec!["restauration".into()],
+            plafond: "1 200,50".into(),
+        };
+        let s = valider_prise(&base).unwrap();
+        assert_eq!(s.plafond_centimes, Some(120_050));
+        let mut b = base.clone();
+        b.plafond.clear();
+        assert_eq!(valider_prise(&b).unwrap().plafond_centimes, None);
+        let mut b = base.clone();
+        b.au = "2026-08-01".into();
+        assert!(valider_prise(&b).unwrap_err().contains("précède"));
+        let mut b = base.clone();
+        b.categories.clear();
+        assert!(valider_prise(&b).is_err());
+        let mut b = base.clone();
+        b.eleve = None;
+        assert!(valider_prise(&b).is_err());
+        let mut b = base.clone();
+        b.reference = " ".into();
+        assert!(valider_prise(&b).is_err());
+        let mut b = base;
+        b.plafond = "abc".into();
+        assert!(valider_prise(&b).is_err());
+    }
+
+    #[test]
+    fn reactivation_et_abandon_motives() {
+        assert!(valider_reactivation("2027-01-31", "ok").is_err());
+        assert!(valider_reactivation("demain", "accord reçu").is_err());
+        assert!(valider_reactivation("2027-01-31", "accord reçu").is_ok());
+        assert!(valider_abandon(" ").is_err());
+        assert!(valider_abandon(&"x".repeat(301)).is_err());
+        assert!(valider_abandon("doublon").is_ok());
+        assert!(libelle_nature_tache("compte_a_verifier").contains("vérifier"));
+        assert!(phrase_alertes(0, 0).starts_with("Aucune"));
     }
 }

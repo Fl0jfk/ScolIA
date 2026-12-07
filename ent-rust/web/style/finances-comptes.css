@@ -16,3 +16,4 @@
 @media (max-width: 640px) {
     .fgc-actions { flex-direction: column; align-items: stretch; }
 }
+.fgc-ligne--colonne { flex-direction: column; align-items: stretch; }
