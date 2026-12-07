@@ -811,3 +811,6 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 
 ### Socle 14, lot AC2 (2026-12-07)
 **2281** `accueil_ac2_remises` (lot AC2 : `ent_accueil_remise`, ajout seul, RLS). Fin de tableau de `migrate.rs`, après 2280. 2282–2299 libres.
+
+### Socle 23, lot B3 (2026-12-07)
+**2463** `conseils_b3_seance` (la séance : `cns_examen` (appréciation, avis pour l'examen, proposition de passage, de redoublement avec son motif, d'orientation, versionné), `cns_examen_mention`, `cns_examen_historique` et `cns_examen_historique_mention` en ajout seul, `cns_delegues_sortie` en ajout seul ; déclencheur `cns_seance_garde` : écriture seulement pendant la séance ou une réouverture, suppression après clôture ; RLS). **Fin de tableau** de `migrate.rs` (règle 38). `MIGRATION_TAG` inchangé. +5 tables avec RLS au compteur du test RLS. Plage du socle 23 : 2460–2479 ; 2464–2479 libres (B4 : avis sur vœux et spécialités, procès-verbal, synthèse des délégués).
