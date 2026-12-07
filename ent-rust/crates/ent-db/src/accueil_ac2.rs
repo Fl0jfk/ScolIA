@@ -9,6 +9,8 @@
 //! * **R-AC11** une remise refusée est un fait de sûreté : elle est enregistrée (ajout seul) et publiée
 //!   (`accueil.remise_refusee`) ; la réponse ne dit jamais pourquoi au-delà d'un verdict, **jamais le motif ni le
 //!   fondement** d'une interdiction ;
+//! * **R-AC13** une remise hors fin de journée crée une situation « sortie anticipée » (assiduité, socle 12) : l'appel du
+//!   jour la voit, ce n'est jamais une absence ; les responsables sont prévenus (consommateur `ac3.accueil_sortie`) ;
 //! * **R-AC12** un élève protégé n'est pas listé à un tiers ; événements : identifiants et codes seulement.
 
 use crate::finances::publier;
@@ -244,7 +246,49 @@ impl PgEnt {
             Causalite::default(),
         )
         .await?;
+        // R-AC13 : une remise « hors fin de journée » est une sortie anticipée : l'appel la sait (situation connue,
+        // jamais une absence) ; idempotent sur l'origine (la remise).
+        let sortie_anticipee = issue == "remis" && b.motif != "fin_de_journee";
+        if sortie_anticipee {
+            let situation = Uuid::new_v4();
+            let ins = sqlx::query(
+                "INSERT INTO ent_asd_situation (id, etablissement_id, eleve_id, nature, debut_jour, debut_heure, fin_jour, \
+                   source, origine_ref_type, origine_ref_id, canal, cree_par) \
+                 VALUES ($1,$2,$3,'sortie_anticipee',$4, \
+                   (($5::timestamptz) AT TIME ZONE COALESCE((SELECT p.fuseau FROM ent_etablissement_parametre p \
+                      WHERE p.etablissement_id = $2), 'Europe/Paris'))::time, \
+                   $4,'accueil','accueil_remise',$6,'visite',$7) ON CONFLICT DO NOTHING",
+            )
+            .bind(situation)
+            .bind(etab)
+            .bind(b.eleve_id)
+            .bind(jour)
+            .bind(maintenant)
+            .bind(id)
+            .bind(actor)
+            .execute(&mut *tx)
+            .await
+            .map_err(db)?;
+            if ins.rows_affected() == 1 {
+                sqlx::query(
+                    "INSERT INTO ent_asd_situation_version (id, etablissement_id, situation_id, etat_avant, etat_apres, \
+                       auteur_user_id) VALUES ($1,$2,$3,NULL,'active',$4)",
+                )
+                .bind(Uuid::new_v4())
+                .bind(etab)
+                .bind(situation)
+                .bind(actor)
+                .execute(&mut *tx)
+                .await
+                .map_err(db)?;
+            }
+        }
         tx.commit().await.map_err(db)?;
+        if sortie_anticipee {
+            if let Err(e) = self.rafraichir_appels_ouverts_eleve(etab, b.eleve_id, jour).await {
+                tracing::warn!(error = %e, "appels ouverts non rafraîchis après une sortie anticipée");
+            }
+        }
         if issue == "refuse" {
             return Err(EntDbError::Refus(
                 RefusMetier::Interdit,
