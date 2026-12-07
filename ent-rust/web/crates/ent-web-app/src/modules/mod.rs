@@ -58,6 +58,7 @@ pub mod rendez_vous;
 pub mod rgpd_droits;
 pub mod rgpd_violations;
 pub mod roles;
+pub mod sante_consignes;
 pub mod sante_famille;
 pub mod sante_inaptitudes;
 pub mod securite;
