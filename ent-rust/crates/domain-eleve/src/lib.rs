@@ -37,6 +37,7 @@ mod cahier_texte;
 mod competence;
 mod notes;
 mod bulletin_pdf;
+pub mod bulletin_trame;
 mod pdf_commun;
 mod periode;
 mod repas;
