@@ -123,6 +123,8 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("inclusion/modeles-traduits") view=modules::inclusion::PageModelesTraduits/>
                     <Route path=path!("amenagements") view=modules::amenagements::PageAmenagements/>
                     <Route path=path!("sante-enfant") view=modules::sante_famille::PageSanteEnfant/>
+                    <Route path=path!("sante/consignes") view=modules::sante_consignes::PageConsignesSante/>
+                    <Route path=path!("sante/inaptitudes") view=modules::sante_inaptitudes::PageInaptitudes/>
                     <Route path=path!("infirmerie") view=modules::infirmerie::PageInfirmerie/>
                     <Route path=path!("infirmerie/eleves/:id") view=modules::infirmerie::PageInfirmerieEleve/>
                     <Route path=path!("infirmerie/eleves/:id/urgence") view=modules::infirmerie::PageFicheUrgence/>
@@ -148,6 +150,7 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("cahier/inspection/lecture") view=modules::cahier::PageLectureInspection/>
                     <Route path=path!("cahier/archives") view=modules::cahier::PageArchives/>
                     <Route path=path!("cahier/progressions") view=modules::cahier::PageProgressions/>
+                    <Route path=path!("cahier/exercices/:travail") view=modules::cahier::PageExercices/>
                     <Route path=path!("cahier/rendu/:id") view=modules::cahier::PageRendu/>
                     <Route path=path!("cahier/suivi/:id") view=modules::cahier::PageSuiviRendus/>
                     <Route path=path!("agenda") view=modules::cahier::PageAgenda/>
@@ -158,6 +161,11 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("voyages/serie") view=modules::voyages::PageNouvelleSerie/>
                     <Route path=path!("voyages/:id") view=modules::voyages::PageVoyage/>
                     <Route path=path!("comptabilite") view=modules::finances::PageComptabilite/>
+                    <Route path=path!("guichet") view=modules::finances_comptes::PageGuichet/>
+                    <Route path=path!("comptes-debiteurs") view=modules::finances_comptes::PageComptesDebiteurs/>
+                    <Route path=path!("repartition-payeurs") view=modules::finances_comptes::PageRepartitionFamille/>
+                    <Route path=path!("journal-financier") view=modules::finances_comptes::PageJournalFinancier/>
+                    <Route path=path!("payeurs") view=modules::finances_comptes::PagePayeurs/>
                     <Route path=path!("mes-factures") view=modules::finances::PageFinancesFamille/>
                     <Route path=path!("messages") view=modules::messagerie::PageMessages/>
                     <Route path=path!("messages/nouveau") view=modules::messagerie::PageNouveauMessage/>

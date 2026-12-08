@@ -352,7 +352,7 @@ pub fn categorie_de_table(t: &ClasseTable) -> &'static str {
         "vie_pratique" => "vie.pratique",
         "assistant_ia" => "ia.journal",
         "emploi_du_temps_structure" => "edt.planning",
-        "personnels" => "rh.dossier",
+        "personnels" | "paie_rh" => "rh.dossier",
         "personnels_absences" => "rh.absence",
         "portails" => "edt.planning",
         "identite_acces" => {

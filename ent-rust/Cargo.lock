@@ -525,6 +525,7 @@ dependencies = [
  "ent-pdf",
  "ent-sms",
  "ent-types",
+ "ent-visio",
  "http-body-util",
  "serde",
  "serde_json",
@@ -535,6 +536,7 @@ dependencies = [
  "tower-http",
  "tracing",
  "tracing-subscriber",
+ "ureq",
  "uuid",
  "webauthn-authenticator-rs",
 ]

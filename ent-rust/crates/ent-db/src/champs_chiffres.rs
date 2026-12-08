@@ -81,6 +81,9 @@ pub const CHAMPS_CHIFFRES: &[(&str, &[&str])] = &[
     ("ent_brouillon_action", &["apercu_texte_scelle", "commentaire_ia_scelle"]),
     ("ent_brouillon_parametre", &["valeur_texte_scelle"]),
     ("ent_brouillon_element", &["apercu_ligne_scelle"]),
+    // Socle 49, lot RH1a : NIR et IBAN d'un salarié, IBAN d'une demande en attente (toujours scellés à l'écriture).
+    ("ent_rh_salarie", &["nir_chiffre", "iban_chiffre"]),
+    ("ent_rh_salarie_iban_demande", &["iban_chiffre"]),
 ];
 
 /// Coffre des champs sensibles (clone bon marché).

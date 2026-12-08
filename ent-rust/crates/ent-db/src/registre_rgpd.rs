@@ -187,7 +187,7 @@ pub const TRAITEMENTS_BASE: &[TraitementBase] = &[
         libelle: "Personnels et absences des personnels",
         finalite: "Tenir l'annuaire des personnels, leurs missions, leurs absences et les remplacements.",
         personnes: &["personnels"],
-        domaines: &["personnels", "personnels_absences"],
+        domaines: &["paie_rh", "personnels", "personnels_absences"],
         lecture: &[PersonnelsPersonnelLire, PersonnelsLire, PersonnelsAbsencesLireOrganisation],
         module: None,
     },

@@ -822,3 +822,21 @@ Plages **imposées par le pilote** (lancements parallèles du 2026-11-11). Véri
 Les lots **CH0** (correctifs du copilote) et **AU0** (retrait d'`ent-brain`) n'ont **aucune migration** et peuvent partir tout de suite. **Exceptions D-036** : **aucune** demandée (paramètres et valeurs en colonnes typées à colonne unique contrôlée, catalogues dans le code, fiche de contexte jamais stockée, charges d'événements transitoires déjà admises). Contrôle de revue : `grep -i "jsonb\|json\|bytea\|\[\]"` sur 2600–2639. **Registre des tables (E12)** : `ent_brouillon_*`, `ent_ia_plan*`, `ent_ia_precision_*`, `ent_ia_tache_file`, `ent_ia_reauth_serie`, `ent_auto_planif` **neutralisées à la restauration** (E9) ; `ent_plateforme_tache_passage` en portée `plateforme` ; `ent_ia_consommation`, `ent_controle_anomalie`, `ent_foyer_sollicitation` reconstructibles. `MIGRATION_TAG` : les numéros sont plus hauts que les migrations écrites (642 sur `ent-mc0hoe`) ; ordre croissant dans `migrate.rs` (2600… avant 2620…).
 
 **2600** `ia_reglages` (socle 30, lot CH1, fil 27) : `ent_ia_reglage` (assistant inactif par défaut ; CHECK : pas d'activation sans AIPD attestée), `ent_ia_fournisseur_autorise`, `ent_ia_tache_ouverte`, `ent_ia_ouverture`, `ent_ia_langue`, RLS posée ; aucune colonne JSON ni tableau ni BYTEA. Insérée en fin de tableau dans `migrate.rs` (règle 38) ; `MIGRATION_TAG` inchangé (plus haute : 6434). +5 au compte RLS de `tests_rls.rs`.
+
+### Socle 23, lot B3 (2026-12-07)
+**2463** `conseils_b3_seance` (la séance : `cns_examen` (appréciation, avis pour l'examen, proposition de passage, de redoublement avec son motif, d'orientation, versionné), `cns_examen_mention`, `cns_examen_historique` et `cns_examen_historique_mention` en ajout seul, `cns_delegues_sortie` en ajout seul ; déclencheur `cns_seance_garde` : écriture seulement pendant la séance ou une réouverture, suppression après clôture ; RLS). **Fin de tableau** de `migrate.rs` (règle 38). `MIGRATION_TAG` inchangé. +5 tables avec RLS au compteur du test RLS. Plage du socle 23 : 2460–2479 ; 2464–2479 libres (B4 : avis sur vœux et spécialités, procès-verbal, synthèse des délégués).
+
+### Socle 49 (paie), lot RH1a (2026-12-07)
+**2981** `paie_rh1_salaries` (`ent_rh_employeur`, `ent_rh_salarie` à NIR et IBAN scellés, `ent_rh_salarie_iban_demande` validée par une autre personne, `ent_rh_journal` en ajout seul ; RLS posée dans la migration). Fin de tableau de `migrate.rs`, plage 2980–2999 : 2980 et 2982–2999 libres (2982 pièces du dossier au lot RH1b, 2994 RLS et registre des tables RH suivantes). `MIGRATION_TAG` inchangé. Compte RLS de `tests_rls.rs` : +4.
+
+**2982** `paie_rh1b_dossier` (`ent_rh_piece_attendue` par type de contrat, `ent_rh_dossier_piece` liée à un document du socle 7 ; actions du journal RH étendues ; RLS posée dans la migration). Compte RLS de `tests_rls.rs` : +2.
+
+**2984** `paie_rh2a_contrats` (`ent_rh_contrat` immuable une fois signé, un seul contrat vivant par salarié ; `ent_rh_avenant` ; `ent_rh_remuneration` en centimes sans chevauchement ; colonne `detail` et gestes du journal RH ; RLS posée dans la migration). 2983 (postes, candidats) reste libre. Compte RLS de `tests_rls.rs` : +3.
+
+**2985** `paie_rh2b_essai_ruptures` (renouvellement de l'essai, motif de fin, immuabilité du contrat signé avec terme modifiable par le seul avenant de durée signé, suppression d'un contrat ou avenant signé interdite ; gestes du journal RH étendus). Aucune table nouvelle : compte RLS inchangé.
+
+**2986** `paie_rh3a_compteurs_regime` (types de compteurs, mouvements en ajout seul en millièmes entiers, régime de temps d'un contrat ; gestes du journal RH étendus avec garde de rejeu). +3 tables RLS.
+
+**3020** `postbac_pba1_statut_date` (socle 51, lot PBA1 : `ent_eleve_statut` en périodes sans chevauchement et immuables, `ent_eleve_statut_journal` en ajout seul ; RLS posée dans la migration). Compte RLS de `tests_rls.rs` : +2.
+
+**3021** `postbac_pba0_statut_inscription` (socle 51, lot PBA0 : six statuts admis sur `ent_eleve_inscription`, colonne annuelle réduite à une projection, réécriture refusée sur une année commencée avec faits). Aucune table nouvelle. 3022–3039 restent réservées au socle 51.

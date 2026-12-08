@@ -20,7 +20,11 @@
 @import "discipline.css";
 @import "evaluations-pilotage.css";
 @import "evaluations-secretariat.css";
+@import "cahier-exercices.css";
 @import "rgpd-violations.css";
+@import "sante-consignes.css";
+@import "finances-comptes.css";
+@import "sante-inaptitudes.css";
 
 /* --- Commun --------------------------------------------------------------- */
 .lien-evitement {

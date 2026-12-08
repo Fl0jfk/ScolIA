@@ -326,3 +326,160 @@ mod depot {
         assert!(n.0 >= 1);
     }
 }
+
+// ---- Lot VI1c : salle d'un rendez-vous (`visio_rdv.rs`) ------------------------------------------------------------
+
+mod rdv {
+    use super::*;
+    use chrono::{DateTime, Duration, Utc};
+    use ent_visio::port::{DemandeJeton, ErreurMedia, JetonMedia, ServeurMedia};
+    use ent_visio::RoleSalle;
+
+    /// Double du serveur média : un jeton factice, aucun réseau.
+    struct Faux;
+    impl ServeurMedia for Faux {
+        fn emettre_jeton(&self, d: &DemandeJeton) -> Result<JetonMedia, ErreurMedia> {
+            Ok(JetonMedia {
+                jeton: format!("jeton:{}", d.salle),
+                expire_le: d.valide_jusqu_a,
+            })
+        }
+        fn retirer(&self, _: &str, _: Uuid) -> Result<(), ErreurMedia> {
+            Ok(())
+        }
+        fn fermer(&self, _: &str) -> Result<(), ErreurMedia> {
+            Ok(())
+        }
+    }
+
+    /// Un rendez-vous réservé entre le professeur du labo et le parent de Léa, qui a lieu autour de `milieu`.
+    async fn creneau(ent: &PgEnt, cast: &crate::seed::LaboCast, milieu: DateTime<Utc>) -> Uuid {
+        let etab = cast.etablissement_id;
+        let classe: Uuid =
+            sqlx::query_scalar("SELECT id FROM ent_classe WHERE etablissement_id = $1 LIMIT 1")
+                .bind(etab)
+                .fetch_one(ent.pool_verif())
+                .await
+                .unwrap();
+        let (rencontre, id) = (Uuid::new_v4(), Uuid::new_v4());
+        sqlx::query(
+            "INSERT INTO ent_rencontre (id, etablissement_id, titre, classe_id, statut, cree_par) \
+             VALUES ($1, $2, 'VI1c', $3, 'ouverte', $4)",
+        )
+        .bind(rencontre)
+        .bind(etab)
+        .bind(classe)
+        .bind(cast.prof.user_id)
+        .execute(ent.pool_verif())
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO ent_creneau_rdv (id, etablissement_id, rencontre_id, enseignant_user_id, debut, fin, statut, \
+               reserve_par_user_id, eleve_id, reserve_le) VALUES ($1, $2, $3, $4, $5, $6, 'reserve', $7, $8, now())",
+        )
+        .bind(id)
+        .bind(etab)
+        .bind(rencontre)
+        .bind(cast.prof.user_id)
+        .bind(milieu - Duration::minutes(5))
+        .bind(milieu + Duration::minutes(5))
+        .bind(cast.parent_lea.user_id)
+        .bind(cast.eleve_lea_id)
+        .execute(ent.pool_verif())
+        .await
+        .unwrap();
+        id
+    }
+
+    #[tokio::test]
+    async fn hote_ouvre_parent_attend_puis_est_admis() {
+        let Some((ent, cast)) = labo().await else {
+            return;
+        };
+        let etab = cast.etablissement_id;
+        let maintenant = Utc::now();
+        let k = creneau(&ent, &cast, maintenant).await;
+        let (prof, parent) = (cast.prof.user_id, cast.parent_lea.user_id);
+        // Le parent arrive avant l'hôte : refusé (conflit), rien n'est créé.
+        assert!(matches!(
+            ent.visio_rejoindre_rdv_a(etab, parent, "parent", k, &Faux, maintenant)
+                .await,
+            Err(EntDbError::Refus(RefusMetier::Conflit, _))
+        ));
+        // L'hôte ouvre la session et reçoit un jeton.
+        let h = ent
+            .visio_rejoindre_rdv_a(etab, prof, "prof", k, &Faux, maintenant)
+            .await
+            .unwrap();
+        let session = match h {
+            EntreeVisio::Admis {
+                role,
+                jeton,
+                session_id,
+                ..
+            } => {
+                assert_eq!(role, RoleSalle::Hote);
+                assert!(jeton.jeton.starts_with("jeton:s-"));
+                session_id
+            }
+            autre => panic!("l'hôte doit être admis : {autre:?}"),
+        };
+        // Le parent attend : aucun jeton ; même réponse à un second appel.
+        for _ in 0..2 {
+            assert!(matches!(
+                ent.visio_rejoindre_rdv_a(etab, parent, "parent", k, &Faux, maintenant)
+                    .await
+                    .unwrap(),
+                EntreeVisio::EnAttente { .. }
+            ));
+        }
+        // Seul l'hôte admet ; le parent ne le peut pas, un tiers ne voit pas la salle.
+        assert!(ent
+            .visio_admettre_rdv_a(etab, parent, "parent", k, parent, maintenant)
+            .await
+            .is_err());
+        ent.visio_admettre_rdv_a(etab, prof, "prof", k, parent, maintenant)
+            .await
+            .unwrap();
+        match ent
+            .visio_rejoindre_rdv_a(etab, parent, "parent", k, &Faux, maintenant)
+            .await
+            .unwrap()
+        {
+            EntreeVisio::Admis {
+                role, session_id, ..
+            } => {
+                assert_eq!(role, RoleSalle::Participant);
+                assert_eq!(session_id, session);
+            }
+            autre => panic!("le parent doit être admis : {autre:?}"),
+        }
+        assert!(matches!(
+            ent.visio_rejoindre_rdv_a(
+                etab,
+                cast.parent_tom.user_id,
+                "parent",
+                k,
+                &Faux,
+                maintenant
+            )
+            .await,
+            Err(EntDbError::Domain(domain_eleve::DomainError::NotFound))
+        ));
+    }
+
+    #[tokio::test]
+    async fn horaire_respecte() {
+        let Some((ent, cast)) = labo().await else {
+            return;
+        };
+        let etab = cast.etablissement_id;
+        let k = creneau(&ent, &cast, Utc::now() + Duration::days(2)).await;
+        // Trop tôt : la salle n'est pas ouverte (10 minutes avant le début seulement).
+        assert!(matches!(
+            ent.visio_rejoindre_rdv_a(etab, cast.prof.user_id, "prof", k, &Faux, Utc::now())
+                .await,
+            Err(EntDbError::Refus(RefusMetier::Invalide, _))
+        ));
+    }
+}
