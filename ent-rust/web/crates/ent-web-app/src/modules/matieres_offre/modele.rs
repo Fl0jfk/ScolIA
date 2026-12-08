@@ -16,7 +16,7 @@ pub const LONGUEUR_LIBELLE: usize = 120;
 pub const LONGUEUR_COURT: usize = 20;
 pub const LONGUEUR_FAMILLE: usize = 60;
 pub const LONGUEUR_CODE_NATIONAL: usize = 20;
-pub const LONGUEUR_MOTIF: usize = 500;
+pub const LONGUEUR_MOTIF: usize = 300;
 
 /// Valeurs fermées du serveur (`ent-db::structure_offre::MODALITES`), avec leur libellé.
 pub const MODALITES: [(&str, &str); 10] = [

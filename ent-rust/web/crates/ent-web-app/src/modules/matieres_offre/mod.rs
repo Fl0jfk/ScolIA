@@ -17,8 +17,9 @@ use leptos::task::spawn_local;
 use leptos_meta::Title;
 use uuid::Uuid;
 
-use crate::modules::referentiel_admin::{peut_gerer, Ecriture, EnTeteReferentiel, RetourEcriture};
-use crate::noyau::ecriture::message_echec;
+use crate::modules::referentiel_admin::EnTeteReferentiel;
+use crate::noyau::coquille::{use_droits, use_droits_moteur};
+use crate::noyau::ecriture::{message_echec, Ecriture, RetourEcriture};
 use crate::noyau::erreurs::ErreurChargement;
 use crate::noyau::session;
 use modele::{
@@ -27,6 +28,20 @@ use modele::{
     libelle_public, offre_fermee, offre_pleine, phrase_apercu, resume_effectifs, resume_matieres,
     trier_offres, ErreurChamp, SaisieFormMatiere, Section,
 };
+
+/// Droit d'écriture sur le référentiel (moteur) ; le serveur refuse de toute façon sans `referentiel.gerer`.
+fn peut_gerer() -> Signal<bool> {
+    let moteur = use_droits_moteur();
+    Signal::derive(move || moteur.get().peut_gerer_referentiel())
+}
+
+/// Fermer une offre exige, en plus de `referentiel.gerer`, le rôle Direction ou Admin (le serveur le vérifie) :
+/// le bouton n'est proposé qu'à ces profils (`gerer_roles` = Admin et Direction).
+fn peut_fermer() -> Signal<bool> {
+    let gerer = peut_gerer();
+    let droits = use_droits();
+    Signal::derive(move || gerer.get() && droits.get().gerer_roles)
+}
 
 pub const ADRESSE: &str = "/web/referentiel/offre";
 
@@ -174,8 +189,10 @@ fn TableauMatieres(
                                         let pm = pour_modifier.clone();
                                         let (e1, e2) = (etiquette_modifier.clone(), etiquette_archive.clone());
                                         view! {
-                                            <Bouton variante=Variante::Secondaire libelle_accessible=e1
-                                                on_click=Callback::new(move |_| { cible.set(Some(pm.clone())); ouvert.set(true); })>"Modifier"</Bouton>
+                                            {(!archivee).then(|| view! {
+                                                <Bouton variante=Variante::Secondaire libelle_accessible=e1
+                                                    on_click=Callback::new(move |_| { cible.set(Some(pm.clone())); ouvert.set(true); })>"Modifier"</Bouton>
+                                            })}
                                             <Bouton variante=Variante::Discret libelle_accessible=e2
                                                 on_click=Callback::new(move |_| {
                                                     ecriture.lancer(async move {
@@ -214,6 +231,27 @@ fn DialogueMatiere(
     );
     let erreurs = RwSignal::new(Vec::<ErreurChamp>::new());
     let rien_a_changer = RwSignal::new(false);
+    // Une envoi est en attente de réponse : la boîte reste ouverte tant que l'écriture n'a pas réussi, pour ne
+    // pas perdre la saisie (doublon de code, refus du serveur) ; l'erreur s'affiche dans la boîte.
+    let envoye = RwSignal::new(false);
+    Effect::new(move |_| {
+        if envoye.get() && !ecriture.en_cours.get() && ecriture.erreur.get().is_none() {
+            envoye.set(false);
+            ouvert.set(false);
+        }
+    });
+    Effect::new(move |_| {
+        if !ouvert.get() {
+            envoye.set(false);
+            erreurs.set(Vec::new());
+            rien_a_changer.set(false);
+            if creation {
+                for s in [code, libelle, court, couleur, famille, national] {
+                    s.set(String::new());
+                }
+            }
+        }
+    });
     if let Some(cible) = existante {
         Effect::new(move |_| {
             if let Some(m) = cible.get() {
@@ -244,14 +282,11 @@ fn DialogueMatiere(
                 Err(e) => erreurs.set(e),
                 Ok(corps) => {
                     erreurs.set(Vec::new());
+                    envoye.set(true);
                     ecriture.lancer(async move {
                         let m = session::client().creer_matiere_structure(&corps).await?;
                         Ok(format!("Matière « {} » ajoutée.", m.libelle))
                     });
-                    ouvert.set(false);
-                    for s in [code, libelle, court, couleur, famille, national] {
-                        s.set(String::new());
-                    }
                 }
             },
             Some(cible) => {
@@ -264,13 +299,13 @@ fn DialogueMatiere(
                     Ok(Some(modif)) => {
                         erreurs.set(Vec::new());
                         let id = avant.id;
+                        envoye.set(true);
                         ecriture.lancer(async move {
                             let m = session::client()
                                 .modifier_matiere_structure(id, &modif)
                                 .await?;
                             Ok(format!("Matière « {} » modifiée.", m.libelle))
                         });
-                        ouvert.set(false);
                     }
                 }
             }
@@ -297,12 +332,15 @@ fn DialogueMatiere(
                     aide="Au format #RRGGBB, par exemple #2F6FED."/>
                 <ChampTexte id="mo-famille" libelle="Famille (facultatif)" valeur=famille erreur=erreur_de(erreurs, "mo-famille")/>
                 <ChampTexte id="mo-national" libelle="Code national (facultatif)" valeur=national erreur=erreur_de(erreurs, "mo-national")/>
+                {move || (envoye.get() && !ecriture.en_cours.get()).then(|| ecriture.erreur.get()).flatten().map(|m| view! {
+                    <Alerte niveau=Niveau::Erreur titre=m/>
+                })}
                 {move || rien_a_changer.get().then(|| view! {
                     <Alerte niveau=Niveau::Info titre="Rien n'a été modifié.".to_string()/>
                 })}
                 <div class="ra-actions">
                     <Bouton soumettre=true en_cours=ecriture.en_cours>"Enregistrer"</Bouton>
-                    <Bouton variante=Variante::Discret on_click=Callback::new(move |_| ouvert.set(false))>"Annuler"</Bouton>
+                    <Bouton variante=Variante::Discret on_click=Callback::new(move |_| ouvert.set(false))>"Retour"</Bouton>
                 </div>
             </form>
         </Dialogue>
@@ -333,7 +371,6 @@ fn SectionOffre() -> impl IntoView {
 
 #[component]
 fn OffreAnnee(annees: Vec<AnneeStatutDto>) -> impl IntoView {
-    let gerer = peut_gerer();
     let defaut = annees
         .iter()
         .find(|a| a.courante)
@@ -381,7 +418,7 @@ fn OffreAnnee(annees: Vec<AnneeStatutDto>) -> impl IntoView {
                 }
             }
         }}
-        {move || gerer.get().then(|| view! { <DialogueFermeture ouvert=fermer_ouvert cible=cible ecriture=ecriture/> })}
+        {move || peut_fermer().get().then(|| view! { <DialogueFermeture ouvert=fermer_ouvert cible=cible ecriture=ecriture/> })}
     }
 }
 
@@ -393,6 +430,7 @@ fn TableauOffres(
     ouvert: RwSignal<bool>,
 ) -> impl IntoView {
     let gerer = peut_gerer();
+    let fermer_permis = peut_fermer();
     view! {
         <div class="ra-tableau-conteneur">
             <table class="ra-tableau">
@@ -447,12 +485,14 @@ fn TableauOffres(
                                                         });
                                                     })>"Rouvrir"</Bouton>
                                             }.into_any()
-                                        } else {
+                                        } else if fermer_permis.get() {
                                             let (e, o) = (etiquette_fermer.clone(), pour_fermer.clone());
                                             view! {
                                                 <Bouton variante=Variante::Secondaire libelle_accessible=e
                                                     on_click=Callback::new(move |_| { cible.set(Some(o.clone())); ouvert.set(true); })>"Fermer"</Bouton>
                                             }.into_any()
+                                        } else {
+                                            ().into_any()
                                         }
                                     })}
                                 </td>

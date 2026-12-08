@@ -603,6 +603,29 @@ mod tests_alignement_web {
     }
 
     #[test]
+    fn listes_fermees_du_frontend_alignees_sur_le_serveur() {
+        // Le modèle d'écran (`ent-web-app`) recopie ces listes pour les libellés : elles doivent rester identiques.
+        let attendu_modalites = [
+            "commun",
+            "langue_1",
+            "langue_2",
+            "langue_3",
+            "option_obligatoire",
+            "option_facultative",
+            "specialite",
+            "dispositif",
+            "accompagnement",
+            "autre",
+        ];
+        assert_eq!(ent_db::structure_offre::MODALITES, attendu_modalites);
+        assert_eq!(
+            ent_db::structure_offre::ADMISSIONS,
+            ["libre", "sur_avis", "sur_test", "sur_dossier"]
+        );
+        assert_eq!(ent_db::structure_offre::PUBLICS, ["classe", "groupe"]);
+    }
+
+    #[test]
     fn apercu_de_fermeture_lisible_sans_liste_d_eleves() {
         let a = ApercuFermeture {
             offre_id: Uuid::nil(),
