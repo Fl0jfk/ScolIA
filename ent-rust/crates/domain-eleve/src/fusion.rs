@@ -82,6 +82,7 @@ pub const TABLES_ELEVE: &[TableEleve] = &[
     r("ent_afaire", &["id"], "index des tâches du socle 29 : projection reconstructible, jamais une source de vérité ; le rapprochement ré-attache chaque tâche à l'élève conservé à partir de son propriétaire"),
     d("ent_affectation", &["id"]),
     r("ent_affectation_supprimee", &["archive_id"], "archive des affectations supprimées : trace en ajout seul, reste sur la fiche où la suppression a eu lieu"),
+    r("ent_alternance_exception", &["id"], "exception individuelle au calendrier d'alternance (socle 51, PBA6) : motivée et datée, reste sur la fiche concernée"),
     d("ent_amenagement", &["id"]),
     d("ent_appel_ligne", &["id"]),
     r("ent_appel_ligne_histo", &["id"], "historique des lignes d'appel en ajout seul (déclencheur) : trace du geste, reste sur la fiche où il a eu lieu"),

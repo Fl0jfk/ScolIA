@@ -385,6 +385,8 @@ mod paie_rh1;
 mod paie_rh1b;
 /// Socle 51, lots PBA0 et PBA1 : statut d'apprenant daté (périodes, journal, projection, reprise).
 pub mod postbac_pba1;
+/// Socle 51, lot PBA6 (calendrier) : alternance, exceptions, lieu attendu.
+pub mod postbac_pba6;
 mod paie_rh2;
 mod paie_rh3;
 mod conseils_b3;
@@ -1083,6 +1085,8 @@ mod tests_paie_rh1;
 mod tests_paie_rh1b;
 #[cfg(all(test, feature = "labo"))]
 mod tests_postbac_pba1;
+#[cfg(all(test, feature = "labo"))]
+mod tests_postbac_pba6;
 #[cfg(all(test, feature = "labo"))]
 mod tests_paie_rh2;
 #[cfg(all(test, feature = "labo"))]
