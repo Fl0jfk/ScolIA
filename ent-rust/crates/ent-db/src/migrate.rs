@@ -923,6 +923,9 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // Socle 47, lot PI1 (2941 : catalogue des indicateurs en référence globale ; 2942 : paramètres, périodes, modalités ; **fin de tableau**, règle 38).
     m!("2941_pil_catalogue"),
     m!("2942_pil_parametres_periodes"),
+    // Socle 47, lot PI3 (2943 : calculs, valeurs, file à recalculer ; 2944 : instantanés figés ; **fin de tableau**, règle 38).
+    m!("2943_pil_calcul_valeurs"),
+    m!("2944_pil_instantane"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un

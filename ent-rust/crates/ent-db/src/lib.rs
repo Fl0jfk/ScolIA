@@ -385,6 +385,7 @@ mod paie_rh1;
 mod paie_rh1b;
 /// Socle 51, lots PBA0 et PBA1 : statut d'apprenant daté (périodes, journal, projection, reprise).
 pub mod pilotage_pi1;
+pub mod pilotage_pi3;
 pub mod postbac_pba1;
 mod paie_rh2;
 mod paie_rh3;
