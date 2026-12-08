@@ -9,6 +9,7 @@
 use super::*;
 use crate::tests_agenda_ag0::labo;
 use crate::tests_paie_rh1::*;
+use crate::tests_paie_rh2::{cdi, droits_contrat};
 use chrono::NaiveDate;
 use ent_types::paie_rh::*;
 use uuid::Uuid;
@@ -144,8 +145,12 @@ async fn depot_completude_et_remplacement() {
     param(&ent, &c).await;
     let agent = agent_de(&ent, c.etab, cast.prof.user_id).await;
     let s = salarie(&ent, &c, agent).await;
+    droits_contrat(&ent, &cast).await;
+    ent.rh_preparer_contrat_a(c.etab, c.gest, SEC, s.id, &cdi(jour(9, 1)), t(7, 9))
+        .await
+        .unwrap();
     let d = ent
-        .rh_dossier_a(c.etab, c.gest, SEC, s.id, "cdi", t(7, 13), jour(12, 7))
+        .rh_dossier_a(c.etab, c.gest, SEC, s.id, t(7, 13), jour(12, 7))
         .await
         .unwrap();
     assert!(!d.complet);
@@ -225,7 +230,7 @@ async fn depot_completude_et_remplacement() {
         .await
         .unwrap();
     let d = ent
-        .rh_dossier_a(c.etab, c.gest, SEC, s.id, "cdi", t(7, 14), jour(12, 7))
+        .rh_dossier_a(c.etab, c.gest, SEC, s.id, t(7, 14), jour(12, 7))
         .await
         .unwrap();
     assert!(!d.complet);
@@ -244,7 +249,7 @@ async fn depot_completude_et_remplacement() {
     .await
     .unwrap();
     let d = ent
-        .rh_dossier_a(c.etab, c.gest, SEC, s.id, "cdi", t(7, 16), jour(12, 7))
+        .rh_dossier_a(c.etab, c.gest, SEC, s.id, t(7, 16), jour(12, 7))
         .await
         .unwrap();
     assert!(d.complet, "{d:?}");
@@ -283,8 +288,10 @@ async fn mon_dossier_sans_identifiant() {
     param(&ent, &c).await;
     let agent = agent_de(&ent, c.etab, cast.prof.user_id).await;
     let s = salarie(&ent, &c, agent).await;
+    droits_contrat(&ent, &cast).await;
+    ent.rh_preparer_contrat_a(c.etab, c.gest, SEC, s.id, &cdi(jour(9, 1)), t(7, 9)).await.unwrap();
     let mien = ent
-        .rh_mon_dossier_a(c.etab, cast.prof.user_id, "cdi", jour(12, 7))
+        .rh_mon_dossier_a(c.etab, cast.prof.user_id, jour(12, 7))
         .await
         .unwrap();
     assert_eq!(mien.len(), 1);
@@ -292,12 +299,12 @@ async fn mon_dossier_sans_identifiant() {
     assert_eq!(mien[0].manquantes.len(), 2);
     // Un compte qui n'est pas salarié ne voit rien (et jamais le dossier d'un autre).
     assert!(ent
-        .rh_mon_dossier_a(c.etab, cast.compta.user_id, "cdi", jour(12, 7))
+        .rh_mon_dossier_a(c.etab, cast.compta.user_id, jour(12, 7))
         .await
         .is_err());
     // Un autre établissement : rien.
     assert!(ent
-        .rh_mon_dossier_a(Uuid::new_v4(), cast.prof.user_id, "cdi", jour(12, 7))
+        .rh_mon_dossier_a(Uuid::new_v4(), cast.prof.user_id, jour(12, 7))
         .await
         .is_err());
 }

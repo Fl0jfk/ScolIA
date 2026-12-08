@@ -59,9 +59,24 @@ pub(crate) async fn journaliser(
     objet: Option<Uuid>,
     le: DateTime<Utc>,
 ) -> Result<(), EntDbError> {
+    journaliser_detail(conn, etab, acteur, action, salarie, objet, None, le).await
+}
+
+/// Comme `journaliser`, avec un détail court et codé (type de contrat, nature de pièce : jamais une valeur personnelle).
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn journaliser_detail(
+    conn: &mut PgConnection,
+    etab: Uuid,
+    acteur: Uuid,
+    action: &str,
+    salarie: Option<Uuid>,
+    objet: Option<Uuid>,
+    detail: Option<&str>,
+    le: DateTime<Utc>,
+) -> Result<(), EntDbError> {
     sqlx::query(
-        "INSERT INTO ent_rh_journal (id, etablissement_id, le, acteur_user_id, action, salarie_id, objet_id) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7)",
+        "INSERT INTO ent_rh_journal (id, etablissement_id, le, acteur_user_id, action, salarie_id, objet_id, detail) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
     )
     .bind(Uuid::new_v4())
     .bind(etab)
@@ -70,6 +85,7 @@ pub(crate) async fn journaliser(
     .bind(action)
     .bind(salarie)
     .bind(objet)
+    .bind(detail)
     .execute(conn)
     .await
     .map_err(db)?;

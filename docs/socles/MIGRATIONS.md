@@ -819,3 +819,5 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 **2981** `paie_rh1_salaries` (`ent_rh_employeur`, `ent_rh_salarie` à NIR et IBAN scellés, `ent_rh_salarie_iban_demande` validée par une autre personne, `ent_rh_journal` en ajout seul ; RLS posée dans la migration). Fin de tableau de `migrate.rs`, plage 2980–2999 : 2980 et 2982–2999 libres (2982 pièces du dossier au lot RH1b, 2994 RLS et registre des tables RH suivantes). `MIGRATION_TAG` inchangé. Compte RLS de `tests_rls.rs` : +4.
 
 **2982** `paie_rh1b_dossier` (`ent_rh_piece_attendue` par type de contrat, `ent_rh_dossier_piece` liée à un document du socle 7 ; actions du journal RH étendues ; RLS posée dans la migration). Compte RLS de `tests_rls.rs` : +2.
+
+**2984** `paie_rh2a_contrats` (`ent_rh_contrat` immuable une fois signé, un seul contrat vivant par salarié ; `ent_rh_avenant` ; `ent_rh_remuneration` en centimes sans chevauchement ; colonne `detail` et gestes du journal RH ; RLS posée dans la migration). 2983 (postes, candidats) reste libre. Compte RLS de `tests_rls.rs` : +3.
