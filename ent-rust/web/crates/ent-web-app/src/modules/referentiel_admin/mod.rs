@@ -30,7 +30,7 @@ pub(crate) use crate::noyau::ecriture::{message_echec, Ecriture, RetourEcriture}
 use crate::noyau::navigation;
 
 /// Sections de l'administration : (adresse, libellé).
-pub const SECTIONS: [(&str, &str); 11] = [
+pub const SECTIONS: [(&str, &str); 13] = [
     ("/web/referentiel", "Vue d'ensemble"),
     ("/web/referentiel/annees", "Années et bascule"),
     ("/web/referentiel/structure", "Sites, niveaux et MEF"),
@@ -45,6 +45,8 @@ pub const SECTIONS: [(&str, &str); 11] = [
     ("/web/referentiel/groupes", "Groupes et activités"),
     ("/web/referentiel/periodisations", "Périodes d'évaluation"),
     ("/web/referentiel/grilles", "Grilles horaires versionnées"),
+    ("/web/referentiel/calendrier-annee", "Calendrier de l'année"),
+    ("/web/referentiel/semaines", "Semaines A/B"),
 ];
 
 /// Droit d'écriture sur le référentiel (moteur) : masque les boutons d'écriture sinon. Le serveur
