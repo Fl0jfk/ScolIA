@@ -925,6 +925,11 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("3021_postbac_pba0_statut_inscription"),
     // Socle 47, lot PI0 (2940 : journal des lectures du copilote ; **fin de tableau**, règle 38).
     m!("2940_pil_consultation"),
+    // Socle 47, lot PI1 (2941 : catalogue des indicateurs en référence globale ; 2942 : paramètres, périodes, modalités ; **fin de tableau**, règle 38).
+    m!("2941_pil_catalogue"),
+    m!("2942_pil_parametres_periodes"),
+    // Socle 47, lot PI1 (2945 : journal en ajout seul des changements de paramètre ; **fin de tableau**, règle 38).
+    m!("2945_pil_parametre_journal"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un

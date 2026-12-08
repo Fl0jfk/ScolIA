@@ -1687,6 +1687,10 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("eva_v15_registre", "evaluations_pedagogie", Portee::Etablissement).fichiers(Fichiers::Objet),
     t("eva_v15_registre_piece", "evaluations_pedagogie", Portee::Etablissement).perso(),
     t("eva_v15_transfert", "evaluations_pedagogie", Portee::Etablissement).perso().fichiers(Fichiers::Objet),
+    t("pil_modalite", "etablissement", Portee::Etablissement),
+    t("pil_parametre_indicateur", "etablissement", Portee::Etablissement),
+    t("pil_parametre_journal", "identite_acces", Portee::Etablissement).perso(),
+    t("pil_periode", "etablissement", Portee::Etablissement),
     t("ref_asd_nature_motif", "assiduite", Portee::ReferentielGlobal),
     t("ref_asd_profil_academique", "assiduite", Portee::ReferentielGlobal),
     t("ref_asd_profil_niveau", "assiduite", Portee::ReferentielGlobal),
@@ -1696,6 +1700,12 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ref_cmp_echelle", "evaluations_pedagogie", Portee::ReferentielGlobal).exc(Exception::SansHorodatage, "échelles nationales de positionnement, évoluent par migration, jamais modifiées par un établissement"),
     t("ref_cmp_echelle_niveau", "evaluations_pedagogie", Portee::ReferentielGlobal).exc(Exception::SansHorodatage, "niveaux des échelles nationales, évoluent par migration, jamais modifiés par un établissement"),
     t("ref_cmp_version", "evaluations_pedagogie", Portee::ReferentielGlobal).exc(Exception::SansHorodatage, "versions du référentiel national, évoluent par migration, jamais modifiées par un établissement"),
+    t("ref_pil_axe", "etablissement", Portee::ReferentielGlobal).exc(Exception::SansHorodatage, "catalogue de pilotage (socle 47) : axes, évolue par migration, jamais modifié par un établissement"),
+    t("ref_pil_croisement_interdit", "etablissement", Portee::ReferentielGlobal).exc(Exception::SansHorodatage, "catalogue de pilotage (socle 47) : croisements interdits, évolue par migration"),
+    t("ref_pil_domaine", "etablissement", Portee::ReferentielGlobal).exc(Exception::SansHorodatage, "catalogue de pilotage (socle 47) : domaines, évolue par migration"),
+    t("ref_pil_indicateur", "etablissement", Portee::ReferentielGlobal).exc(Exception::SansHorodatage, "catalogue de pilotage (socle 47) : indicateurs, évolue par migration"),
+    t("ref_pil_indicateur_axe", "etablissement", Portee::ReferentielGlobal).exc(Exception::SansHorodatage, "catalogue de pilotage (socle 47) : axes autorisés par version, évolue par migration"),
+    t("ref_pil_indicateur_version", "etablissement", Portee::ReferentielGlobal).exc(Exception::SansHorodatage, "catalogue de pilotage (socle 47) : versions de définition, évolue par migration"),
     t("ref_stage_dispositif", "stages", Portee::ReferentielGlobal),
     // Socle 28, lots R2 et R3 : pilotage de la reprise et file de rapprochement (preuve : conservation « mes.reprise », durée à décider).
     // Les résumés minimisés de la file sont mis à NULL à la purge de la zone (MSE-179).

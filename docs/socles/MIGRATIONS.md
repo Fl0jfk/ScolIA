@@ -832,3 +832,9 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 **3021** `postbac_pba0_statut_inscription` (socle 51, lot PBA0 : six statuts admis sur `ent_eleve_inscription`, colonne annuelle réduite à une projection, réécriture refusée sur une année commencée avec faits). Aucune table nouvelle. 3022–3039 restent réservées au socle 51.
 
 **2940** `pil_consultation` (socle 47, lot PI0 : journal en ajout seul des lectures du copilote ; RLS posée dans la migration). Compte RLS de `tests_rls.rs` : +1.
+
+**2941** `pil_catalogue` (socle 47, lot PI1 : catalogue des indicateurs en référence globale, sans RLS : domaines, axes, indicateurs, versions, axes autorisés, croisements interdits ; amorçage des 29 indicateurs d'effectifs, de structure, d'inscriptions et d'assiduité).
+
+**2942** `pil_parametres_periodes` (socle 47, lot PI1 : paramètres d'indicateur, périodes, modalités ; RLS posée dans la migration). Compte RLS de `tests_rls.rs` : +3. Droits `pilotage.lire` et `pilotage.parametrer`.
+
+**2945** `pil_parametre_journal` (socle 47, lot PI1, réserve de contre-revue : journal en ajout seul des changements de paramètre d'indicateur, alimenté par déclencheur ; RLS posée dans la migration). Compte RLS : +1.

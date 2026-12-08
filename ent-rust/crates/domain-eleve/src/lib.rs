@@ -73,6 +73,7 @@ mod onde_export;
 mod tarif_conso;
 mod notanet_export;
 mod parcoursup_export;
+pub mod pilotage;
 mod stage;
 mod stage_param;
 mod edt_contrainte;
