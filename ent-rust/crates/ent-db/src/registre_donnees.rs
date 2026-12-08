@@ -1689,7 +1689,7 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("eva_v15_transfert", "evaluations_pedagogie", Portee::Etablissement).perso().fichiers(Fichiers::Objet),
     t("pil_modalite", "etablissement", Portee::Etablissement),
     t("pil_parametre_indicateur", "etablissement", Portee::Etablissement),
-    t("pil_parametre_journal", "etablissement", Portee::Etablissement).perso(),
+    t("pil_parametre_journal", "identite_acces", Portee::Etablissement).perso(),
     t("pil_periode", "etablissement", Portee::Etablissement),
     t("ref_asd_nature_motif", "assiduite", Portee::ReferentielGlobal),
     t("ref_asd_profil_academique", "assiduite", Portee::ReferentielGlobal),
