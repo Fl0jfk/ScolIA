@@ -315,6 +315,11 @@ pub enum Action {
     PaieLireAgrege,
     /// Préparer les états aux payeurs externes (mutualisateur, rectorat).
     RhEtatsExporter,
+    // ── Socle 51, lot PBA5 : bourses et assiduité étudiante (`51_POST_BAC_APPRENTISSAGE.md` §11, §22.1). AUCUN rôle par défaut. ──
+    /// Post-bac : déclarer les boursiers, demander des justificatifs d'assiduité, préparer la liste CROUS.
+    PostbacCrous,
+    /// Post-bac : enregistrer une dispense d'assiduité, signer et transmettre la liste CROUS (direction).
+    PostbacCrousSigner,
     /// Socle 33, lot VI1c : entrer dans une salle de visio dont on est un participant attendu (le contexte décide, R-VI1).
     /// Droit des personnels : les familles et les élèves n'ont aucun droit de catalogue, leur accès vient du contexte.
     VisioEntrer,
@@ -902,7 +907,7 @@ pub enum Portee {
 }
 
 impl Action {
-    pub const TOUTES: [Action; 368] = [
+    pub const TOUTES: [Action; 370] = [
         Action::NotesLire,
         Action::NotesSaisir,
         Action::CompetencesEvaluer,
@@ -1238,6 +1243,9 @@ impl Action {
         Action::PaiePayer,
         Action::PaieLireAgrege,
         Action::RhEtatsExporter,
+        // Socle 51, lot PBA5 (sans rôle par défaut).
+        Action::PostbacCrous,
+        Action::PostbacCrousSigner,
         Action::VisioEntrer,
         Action::VisioAnimer,
         Action::VisioParametrer,
@@ -1450,6 +1458,8 @@ impl Action {
             Self::PaiePayer => "paie.payer",
             Self::PaieLireAgrege => "paie.lire_agrege",
             Self::RhEtatsExporter => "rh.etats.exporter",
+            Self::PostbacCrous => "postbac.crous",
+            Self::PostbacCrousSigner => "postbac.crous.signer",
             Self::VisioEntrer => "visio.entrer",
             Self::VisioAnimer => "visio.animer",
             Self::VisioParametrer => "visio.parametrer",
@@ -1824,6 +1834,8 @@ impl Action {
             Self::PaiePayer => "Préparer le fichier des nets à payer via la comptabilité",
             Self::PaieLireAgrege => "Lire la masse salariale et les coûts agrégés (jamais nominatifs)",
             Self::RhEtatsExporter => "Préparer les états aux payeurs externes (mutualisateur, rectorat)",
+            Self::PostbacCrous => "Post-bac : boursiers, justificatifs d'assiduité, préparation de la liste CROUS",
+            Self::PostbacCrousSigner => "Post-bac : dispenses d'assiduité, signature et transmission de la liste CROUS",
             Self::VisioEntrer => "Rejoindre une salle de visioconférence dont on est un participant attendu",
             Self::VisioAnimer => "Tenir une salle de visioconférence : ouvrir, admettre, exclure, fermer",
             Self::VisioParametrer => "Paramétrer la visioconférence de l'établissement",
@@ -2274,7 +2286,9 @@ impl Action {
             | Self::PaieIbanValider
             | Self::PaiePayer
             | Self::PaieLireAgrege
-            | Self::RhEtatsExporter => &[Portee::Etablissement],
+            | Self::RhEtatsExporter
+            | Self::PostbacCrous
+            | Self::PostbacCrousSigner => &[Portee::Etablissement],
             Self::VisioEntrer | Self::VisioAnimer | Self::VisioParametrer => &[Portee::Etablissement],
             // Socle 23, lot B1 : la planification des conseils est d'établissement entier.
             Self::ConseilsPlanifier | Self::ConseilsDeleguer | Self::ConseilsParametrer | Self::ConseilsPreparer | Self::ConseilsTenir => &[Portee::Etablissement],
@@ -5180,6 +5194,22 @@ mod f1_droits_fins {
                 .filter(|c| c.starts_with("rh.") || c.starts_with("paie."))
                 .collect();
             assert!(d.is_empty(), "{r:?} ne doit détenir aucun droit RH ni paie par défaut : {d:?}");
+        }
+    }
+
+    /// Socle 51, lot PBA5 : les deux droits post-bac existent, se relisent, n'admettent que l'établissement et aucun
+    /// profil historique ne les détient par défaut (rôle paramétré, D-017).
+    #[test]
+    fn pba5_droits_postbac_vides_par_defaut() {
+        for a in [Action::PostbacCrous, Action::PostbacCrousSigner] {
+            assert_eq!(Action::parse(a.code()), Some(a));
+            assert_eq!(a.portees_admises(), &[Portee::Etablissement]);
+            for r in [
+                Role::Admin, Role::Direction, Role::Administratif, Role::Cpe, Role::Compta, Role::Prof, Role::Infirmerie,
+                Role::Psy, Role::Accueil, Role::Personnel, Role::Parent, Role::Eleve,
+            ] {
+                assert!(!modele_par_defaut(r).iter().any(|(x, _)| *x == a), "{r:?} ne détient pas {} par défaut", a.code());
+            }
         }
     }
 
