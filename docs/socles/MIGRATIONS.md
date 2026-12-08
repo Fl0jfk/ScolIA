@@ -844,3 +844,7 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 **3029** `postbac_pba6_exception_trace` (socle 51, correctif PBA6 : journal en ajout seul des exceptions individuelles d'alternance, alimenté par déclencheur ; RLS posée dans la migration).
 
 **3030** `postbac_pba7_contrats` (socle 51, lot PBA7 : contrats d'apprentissage en copie de lecture, faits en ajout seul, maîtres d'apprentissage, liens nominatifs par jeton haché et leur journal d'accès ; RLS posée dans la migration). Compte RLS de `tests_rls.rs` : +6 pour 3029 et 3030. Droit `apprentissage.contrats`.
+
+**2943** `pil_calcul_valeurs` (socle 47, lot PI3 : calculs, valeurs de cellules avec état de diffusion stocké, file à recalculer ; reconstructibles, purgées à la restauration ; RLS posée dans la migration).
+
+**2944** `pil_instantane` (socle 47, lot PI3 : instantanés figés et leurs lignes, jamais modifiés ni supprimés ; RLS posée dans la migration). Compte RLS de `tests_rls.rs` : +5 pour 2943 et 2944.
