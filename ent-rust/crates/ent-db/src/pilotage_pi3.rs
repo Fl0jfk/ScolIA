@@ -6,6 +6,7 @@
 //! * `pilotage_ecrire_calcul` : appelé par le worker de calcul (système) ; idempotent par (indicateur, version, période, modalités).
 //! * `pilotage_valeur` : **seule** fonction qui lit `pil_valeur` (test d'architecture `aucune_autre_lecture_de_pil_valeur`).
 //! * `pilotage_instantane_figer` : copie en lignes, sans valeur pour les cellules masquées, jamais modifiée ensuite.
+//!
 //! La consultation n'est pas encore journalisée (journal du copilote en PI0, journal des tableaux en PI2).
 
 use crate::internat_nuit::{conflit, db, refus};
