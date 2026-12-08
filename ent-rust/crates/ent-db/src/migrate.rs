@@ -923,9 +923,13 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // réduite à une projection ; **fin de tableau**, règle 38). Sous 3808 : `MIGRATION_TAG` inchangé.
     m!("3020_postbac_pba1_statut_date"),
     m!("3021_postbac_pba0_statut_inscription"),
+    // Socle 47, lot PI0 (2940 : journal des lectures du copilote ; **fin de tableau**, règle 38).
+    m!("2940_pil_consultation"),
     // Socle 47, lot PI1 (2941 : catalogue des indicateurs en référence globale ; 2942 : paramètres, périodes, modalités ; **fin de tableau**, règle 38).
     m!("2941_pil_catalogue"),
     m!("2942_pil_parametres_periodes"),
+    // Socle 47, lot PI1 (2945 : journal en ajout seul des changements de paramètre ; **fin de tableau**, règle 38).
+    m!("2945_pil_parametre_journal"),
     // Socle 47, lot PI3 (2943 : calculs, valeurs, file à recalculer ; 2944 : instantanés figés ; **fin de tableau**, règle 38).
     m!("2943_pil_calcul_valeurs"),
     m!("2944_pil_instantane"),
