@@ -383,6 +383,8 @@ mod conseils_b1;
 mod conseils_b2;
 mod paie_rh1;
 mod paie_rh1b;
+/// Socle 51, lot PBA5 : boursiers, dispenses, justificatifs et liste CROUS signée.
+pub mod postbac_pba5;
 /// Socle 51, lots PBA0 et PBA1 : statut d'apprenant daté (périodes, journal, projection, reprise).
 pub mod pilotage_pi1;
 pub mod pilotage_pi3;
@@ -1085,6 +1087,8 @@ mod tests_paie_rh1;
 mod tests_paie_rh1b;
 #[cfg(all(test, feature = "labo"))]
 mod tests_pilotage_pi1;
+#[cfg(all(test, feature = "labo"))]
+mod tests_postbac_pba5;
 #[cfg(all(test, feature = "labo"))]
 mod tests_postbac_pba1;
 #[cfg(all(test, feature = "labo"))]
