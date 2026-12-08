@@ -9,12 +9,12 @@
 //!   complétude) ; la lecture du dossier par un gestionnaire est **journalisée** ;
 //! * « mon dossier » : le salarié lit SON dossier, **sans aucun identifiant en paramètre** (§22.2) : le compte mène à la
 //!   personne, à l'agent puis au salarié ; jamais celui d'un autre ;
-//! * le type de contrat est fourni par l'appelant jusqu'au lot RH2 (contrats), qui le déduira du contrat en cours.
+//! * le type de contrat est **tiré du contrat** (RH2a), jamais fourni par l'appelant : « complet » ne se contourne pas.
 //!
 //! Dates : le jour courant est un **argument** (jamais l'horloge du serveur, garde `jour_utc_interdit`).
 
 use crate::internat_nuit::{db, refus};
-use crate::paie_rh1::journaliser;
+use crate::paie_rh1::{journaliser, journaliser_detail};
 use crate::service::{EntDbError, PgEnt};
 use crate::tenant_tx::TenantTx;
 use chrono::{DateTime, NaiveDate, Utc};
@@ -78,6 +78,28 @@ async fn attendues(
             obligatoire,
         })
         .collect())
+}
+
+/// Type du contrat qui régit le dossier à `jour` : le contrat vivant (préparé, signé, en cours) dont la période contient le
+/// jour, sinon le prochain à venir (dossier d'embauche). Jamais fourni par l'appelant : « complet » ne se contourne pas.
+async fn type_du_contrat(
+    conn: &mut PgConnection,
+    etab: Uuid,
+    salarie: Uuid,
+    jour: NaiveDate,
+) -> Result<String, EntDbError> {
+    sqlx::query_scalar(
+        "SELECT type_contrat FROM ent_rh_contrat WHERE etablissement_id = $1 AND salarie_id = $2 \
+            AND etat IN ('prepare', 'signe', 'en_cours') AND (au IS NULL OR au >= $3) \
+          ORDER BY (du > $3), du LIMIT 1",
+    )
+    .bind(etab)
+    .bind(salarie)
+    .bind(jour)
+    .fetch_optional(conn)
+    .await
+    .map_err(db)?
+    .ok_or_else(|| refus("aucun contrat en cours ou à venir : le dossier ne peut pas être évalué"))
 }
 
 async fn dossier(
@@ -181,13 +203,14 @@ impl PgEnt {
             .await
             .map_err(db)?;
         }
-        journaliser(
+        journaliser_detail(
             &mut tx,
             etab,
             actor,
             "pieces_parametrees",
             None,
             None,
+            Some(&saisie.type_contrat),
             maintenant,
         )
         .await?;
@@ -305,18 +328,27 @@ impl PgEnt {
         .execute(&mut *tx)
         .await
         .map_err(|e| match e {
+            sqlx::Error::Database(ref d)
+                if d.code().as_deref() == Some("23505")
+                    && d.constraint() == Some("ent_rh_dossier_piece_active_uq") =>
+            {
+                crate::internat_nuit::conflit(
+                    "une pièce de cette nature vient d'être déposée par une autre personne : rechargez le dossier",
+                )
+            }
             sqlx::Error::Database(ref d) if d.code().as_deref() == Some("23505") => {
                 crate::internat_nuit::conflit("ce document est déjà au dossier")
             }
             e => db(e),
         })?;
-        journaliser(
+        journaliser_detail(
             &mut tx,
             etab,
             actor,
             "piece_deposee",
             Some(salarie),
             Some(id),
+            Some(&saisie.nature_piece),
             maintenant,
         )
         .await?;
@@ -381,13 +413,11 @@ impl PgEnt {
         actor: Uuid,
         role: &str,
         salarie: Uuid,
-        type_contrat: &str,
         maintenant: DateTime<Utc>,
         jour: NaiveDate,
     ) -> Result<DossierDto, EntDbError> {
         self.fin_exiger(etab, actor, role, Action::RhDossierLire)
             .await?;
-        controler_type(type_contrat)?;
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
         let existe: Option<bool> = sqlx::query_scalar(
             "SELECT true FROM ent_rh_salarie WHERE etablissement_id = $1 AND id = $2",
@@ -400,7 +430,8 @@ impl PgEnt {
         if existe.is_none() {
             return Err(introuvable());
         }
-        let d = dossier(&mut tx, etab, salarie, type_contrat, jour).await?;
+        let type_contrat = type_du_contrat(&mut tx, etab, salarie, jour).await?;
+        let d = dossier(&mut tx, etab, salarie, &type_contrat, jour).await?;
         journaliser(
             &mut tx,
             etab,
@@ -420,10 +451,8 @@ impl PgEnt {
         &self,
         etab: Uuid,
         actor: Uuid,
-        type_contrat: &str,
         jour: NaiveDate,
     ) -> Result<Vec<DossierDto>, EntDbError> {
-        controler_type(type_contrat)?;
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
         let ids: Vec<Uuid> = sqlx::query_scalar(
             "SELECT s.id FROM ent_rh_salarie s \
@@ -441,7 +470,8 @@ impl PgEnt {
         }
         let mut r = Vec::new();
         for s in ids {
-            r.push(dossier(&mut tx, etab, s, type_contrat, jour).await?);
+            let type_contrat = type_du_contrat(&mut tx, etab, s, jour).await?;
+            r.push(dossier(&mut tx, etab, s, &type_contrat, jour).await?);
         }
         tx.commit().await.map_err(db)?;
         Ok(r)

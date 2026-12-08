@@ -19,7 +19,7 @@ use uuid::Uuid;
 
 const DIR: &str = "direction";
 pub(crate) const SEC: &str = "administratif";
-const COMPTA: &str = "compta";
+pub(crate) const COMPTA: &str = "compta";
 const PROF: &str = "prof";
 
 pub(crate) const NIR: &str = "2 69 05 49 588 157 80";
@@ -36,7 +36,7 @@ pub(crate) fn invalide<T: std::fmt::Debug>(r: Result<T, EntDbError>) {
         "{r:?}"
     );
 }
-fn en_conflit<T: std::fmt::Debug>(r: Result<T, EntDbError>) {
+pub(crate) fn en_conflit<T: std::fmt::Debug>(r: Result<T, EntDbError>) {
     assert!(
         matches!(r, Err(EntDbError::Refus(RefusMetier::Conflit, _))),
         "{r:?}"

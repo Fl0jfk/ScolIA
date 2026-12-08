@@ -1,0 +1,729 @@
+//! Socle 49 (paie), lot RH2a (`docs/socles/49_PAIE.md` §20.2, §22, §25 ; RHP-118 à RHP-125, RHP-132, RR-11) : contrats,
+//! avenants, rémunération de référence.
+//!
+//! * **contrat** : préparé (`rh.contrat.preparer`), puis signé (`rh.contrat.signer`, deux dates de signature attestées) ; un
+//!   contrat signé est **immuable** (déclencheur) : toute évolution passe par un avenant ;
+//! * **CDD** (RR-11) : motif obligatoire, terme précis (ou imprécis pour les seuls motifs « remplacement » et « objet défini »),
+//!   remplaçant obligatoire pour un remplacement ; un CDI n'a pas de fin ; un seul contrat vivant à la fois par salarié ;
+//! * **avenant** : préparé puis signé ; la quotité effective à une date tient compte des avenants signés ;
+//! * **rémunération de référence** (`paie.remunerations.gerer`, lecture `paie.lire_remunerations`) : en centimes, périodes sans
+//!   chevauchement, seulement sur un contrat signé ; la lecture est journalisée ;
+//! * le salarié lit SON contrat sans identifiant en paramètre (§22.2), sans la rémunération.
+//!
+//! Hors de ce lot : modèles et génération des documents (juriste, Q-RH5), signature électronique du socle 7, DPAE, engagement
+//! du socle 6, période d'essai et alertes (RH6), ruptures (RH2b).
+
+use crate::internat_nuit::{conflit, db, refus};
+use crate::paie_rh1::{journaliser, journaliser_detail};
+use crate::service::{EntDbError, PgEnt};
+use crate::tenant_tx::TenantTx;
+use chrono::{DateTime, NaiveDate, Utc};
+use domain_eleve::DomainError;
+use ent_auth::Action;
+use ent_types::paie_rh::*;
+use sqlx::PgConnection;
+use uuid::Uuid;
+
+pub const MOTIFS_CDD: [&str; 5] = [
+    "remplacement",
+    "accroissement_temporaire",
+    "saisonnier",
+    "usage",
+    "objet_defini",
+];
+pub const OBJETS_AVENANT: [&str; 6] = [
+    "quotite",
+    "poste",
+    "classification",
+    "remuneration",
+    "duree",
+    "autre",
+];
+
+fn introuvable() -> EntDbError {
+    EntDbError::Domain(DomainError::NotFound)
+}
+
+fn exclusion(e: &sqlx::Error) -> bool {
+    matches!(e, sqlx::Error::Database(d) if d.code().as_deref() == Some("23P01"))
+}
+
+type LigneContrat = (
+    Uuid,
+    Uuid,
+    String,
+    Option<String>,
+    Option<Uuid>,
+    NaiveDate,
+    Option<NaiveDate>,
+    bool,
+    i32,
+    Option<i32>,
+    NaiveDate,
+    Option<NaiveDate>,
+    Option<Uuid>,
+    String,
+    Option<NaiveDate>,
+    Option<NaiveDate>,
+);
+
+const SQL_CONTRAT: &str = "SELECT id, salarie_id, type_contrat, motif_cdd, remplace_salarie_id, du, au, terme_imprecis, \
+        quotite_bps, duree_hebdo_minutes, anciennete_du, essai_fin, document_id, etat, signe_salarie_le, signe_employeur_le \
+   FROM ent_rh_contrat WHERE etablissement_id = $1";
+
+async fn avenants(
+    conn: &mut PgConnection,
+    etab: Uuid,
+    contrat: Uuid,
+) -> Result<Vec<AvenantDto>, EntDbError> {
+    let l: Vec<(Uuid, NaiveDate, String, Option<i32>, Option<NaiveDate>, Option<NaiveDate>)> =
+        sqlx::query_as(
+            "SELECT id, effet_le, objet, nouvelle_quotite_bps, nouveau_terme, signe_le FROM ent_rh_avenant \
+              WHERE etablissement_id = $1 AND contrat_id = $2 ORDER BY effet_le, cree_le, id",
+        )
+        .bind(etab)
+        .bind(contrat)
+        .fetch_all(conn)
+        .await
+        .map_err(db)?;
+    Ok(l.into_iter()
+        .map(
+            |(id, effet_le, objet, nouvelle_quotite_bps, nouveau_terme, signe_le)| AvenantDto {
+                id,
+                effet_le,
+                objet,
+                nouvelle_quotite_bps,
+                nouveau_terme,
+                signe_le,
+            },
+        )
+        .collect())
+}
+
+async fn contrat_dto(
+    conn: &mut PgConnection,
+    etab: Uuid,
+    l: LigneContrat,
+    jour: NaiveDate,
+) -> Result<ContratDto, EntDbError> {
+    let av = avenants(conn, etab, l.0).await?;
+    // Quotité effective : le dernier avenant SIGNÉ de quotité déjà en vigueur au jour demandé.
+    let quotite = av
+        .iter()
+        .filter(|a| a.signe_le.is_some() && a.effet_le <= jour)
+        .filter_map(|a| a.nouvelle_quotite_bps)
+        .next_back()
+        .unwrap_or(l.8);
+    Ok(ContratDto {
+        id: l.0,
+        salarie_id: l.1,
+        type_contrat: l.2,
+        motif_cdd: l.3,
+        remplace_salarie_id: l.4,
+        du: l.5,
+        au: l.6,
+        terme_imprecis: l.7,
+        quotite_bps: l.8,
+        duree_hebdo_minutes: l.9,
+        anciennete_du: l.10,
+        essai_fin: l.11,
+        document_id: l.12,
+        etat: l.13,
+        signe_salarie_le: l.14,
+        signe_employeur_le: l.15,
+        quotite_effective_bps: quotite,
+        avenants: av,
+    })
+}
+
+async fn document_rh_de_l_agent(
+    conn: &mut PgConnection,
+    etab: Uuid,
+    salarie: Uuid,
+    document: Uuid,
+) -> Result<(), EntDbError> {
+    let ok: Option<bool> = sqlx::query_scalar(
+        "SELECT true FROM ent_doc_document d JOIN ent_rh_salarie s ON s.etablissement_id = d.etablissement_id \
+            AND s.agent_id = d.agent_id WHERE d.etablissement_id = $1 AND d.id = $2 AND s.id = $3 \
+            AND d.sujet_type = 'agent' AND d.domaine = 'rh' AND d.etat IN ('emis', 'depose', 'accepte', 'verse')",
+    )
+    .bind(etab)
+    .bind(document)
+    .bind(salarie)
+    .fetch_optional(conn)
+    .await
+    .map_err(db)?;
+    ok.map(|_| ()).ok_or_else(|| {
+        refus("le document doit être un document RH de cet agent, déposé et non annulé")
+    })
+}
+
+impl PgEnt {
+    /// Prépare un contrat (`rh.contrat.preparer`).
+    pub async fn rh_preparer_contrat_a(
+        &self,
+        etab: Uuid,
+        actor: Uuid,
+        role: &str,
+        salarie: Uuid,
+        s: &PreparerContratBody,
+        maintenant: DateTime<Utc>,
+    ) -> Result<ContratDto, EntDbError> {
+        self.fin_exiger(etab, actor, role, Action::RhContratPreparer)
+            .await?;
+        if !crate::paie_rh1b::TYPES_CONTRAT.contains(&s.type_contrat.as_str()) {
+            return Err(refus("type de contrat inconnu"));
+        }
+        if let Some(m) = &s.motif_cdd {
+            if !MOTIFS_CDD.contains(&m.as_str()) {
+                return Err(refus("motif de CDD inconnu"));
+            }
+        }
+        let cdd = s.type_contrat == "cdd";
+        if cdd && s.motif_cdd.is_none() {
+            return Err(refus("un CDD exige un motif"));
+        }
+        if !cdd && (s.motif_cdd.is_some() || s.terme_imprecis) {
+            return Err(refus("seul un CDD porte un motif et un terme imprécis"));
+        }
+        if cdd && s.au.is_none() && !s.terme_imprecis {
+            return Err(refus("un CDD exige un terme (ou un terme imprécis pour un remplacement ou un objet défini)"));
+        }
+        if s.terme_imprecis
+            && !matches!(
+                s.motif_cdd.as_deref(),
+                Some("remplacement" | "objet_defini")
+            )
+        {
+            return Err(refus(
+                "le terme imprécis n'est admis que pour un remplacement ou un objet défini",
+            ));
+        }
+        if (s.motif_cdd.as_deref() == Some("remplacement")) != s.remplace_salarie_id.is_some() {
+            return Err(refus(
+                "le salarié remplacé est exigé pour un remplacement, et pour lui seul",
+            ));
+        }
+        if s.type_contrat == "cdi" && s.au.is_some() {
+            return Err(refus("un CDI n'a pas de date de fin"));
+        }
+        if s.au.is_some_and(|au| au < s.du) {
+            return Err(refus("la fin précède le début du contrat"));
+        }
+        if !(1..=10_000).contains(&s.quotite_bps) {
+            return Err(refus("quotité de 1 à 10 000 points de base"));
+        }
+        if s.duree_hebdo_minutes
+            .is_some_and(|m| !(1..=3_000).contains(&m))
+        {
+            return Err(refus("durée hebdomadaire hors limites"));
+        }
+        if s.essai_fin.is_some_and(|e| e < s.du) {
+            return Err(refus("la fin de l'essai précède le début du contrat"));
+        }
+        let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
+        let ok: Option<bool> = sqlx::query_scalar(
+            "SELECT true FROM ent_rh_salarie WHERE etablissement_id = $1 AND id = $2",
+        )
+        .bind(etab)
+        .bind(salarie)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(db)?;
+        if ok.is_none() {
+            return Err(introuvable());
+        }
+        if let Some(r) = s.remplace_salarie_id {
+            let ok: Option<bool> = sqlx::query_scalar(
+                "SELECT true FROM ent_rh_salarie WHERE etablissement_id = $1 AND id = $2 AND id <> $3",
+            )
+            .bind(etab)
+            .bind(r)
+            .bind(salarie)
+            .fetch_optional(&mut *tx)
+            .await
+            .map_err(db)?;
+            if ok.is_none() {
+                return Err(refus(
+                    "le salarié remplacé doit être un autre salarié de l'établissement",
+                ));
+            }
+        }
+        if let Some(d) = s.document_id {
+            document_rh_de_l_agent(&mut tx, etab, salarie, d).await?;
+        }
+        let id = Uuid::new_v4();
+        sqlx::query(
+            "INSERT INTO ent_rh_contrat (id, etablissement_id, salarie_id, type_contrat, motif_cdd, remplace_salarie_id, \
+                    du, au, terme_imprecis, quotite_bps, duree_hebdo_minutes, anciennete_du, essai_fin, document_id, \
+                    cree_par_user_id, cree_le) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)",
+        )
+        .bind(id)
+        .bind(etab)
+        .bind(salarie)
+        .bind(&s.type_contrat)
+        .bind(s.motif_cdd.as_deref())
+        .bind(s.remplace_salarie_id)
+        .bind(s.du)
+        .bind(s.au)
+        .bind(s.terme_imprecis)
+        .bind(s.quotite_bps)
+        .bind(s.duree_hebdo_minutes)
+        .bind(s.anciennete_du.unwrap_or(s.du))
+        .bind(s.essai_fin)
+        .bind(s.document_id)
+        .bind(actor)
+        .bind(maintenant)
+        .execute(&mut *tx)
+        .await
+        .map_err(|e| {
+            if exclusion(&e) {
+                conflit("ce salarié a déjà un contrat vivant sur cette période")
+            } else {
+                db(e)
+            }
+        })?;
+        journaliser_detail(
+            &mut tx,
+            etab,
+            actor,
+            "contrat_prepare",
+            Some(salarie),
+            Some(id),
+            Some(&s.type_contrat),
+            maintenant,
+        )
+        .await?;
+        let l: LigneContrat = sqlx::query_as(&format!("{SQL_CONTRAT} AND id = $2"))
+            .bind(etab)
+            .bind(id)
+            .fetch_one(&mut *tx)
+            .await
+            .map_err(db)?;
+        let dto = contrat_dto(&mut tx, etab, l, s.du).await?;
+        tx.commit().await.map_err(db)?;
+        Ok(dto)
+    }
+
+    /// Atteste la signature (`rh.contrat.signer`) : le contrat devient immuable.
+    pub async fn rh_signer_contrat_a(
+        &self,
+        etab: Uuid,
+        actor: Uuid,
+        role: &str,
+        contrat: Uuid,
+        s: &SignerBody,
+        maintenant: DateTime<Utc>,
+    ) -> Result<ContratDto, EntDbError> {
+        self.fin_exiger(etab, actor, role, Action::RhContratSigner)
+            .await?;
+        let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
+        let (salarie, du): (Uuid, NaiveDate) = sqlx::query_as(
+            "UPDATE ent_rh_contrat SET etat = 'signe', signe_salarie_le = $3, signe_employeur_le = $4, signe_par_user_id = $5 \
+              WHERE etablissement_id = $1 AND id = $2 AND etat = 'prepare' RETURNING salarie_id, du",
+        )
+        .bind(etab)
+        .bind(contrat)
+        .bind(s.signe_salarie_le)
+        .bind(s.signe_employeur_le)
+        .bind(actor)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(db)?
+        .ok_or_else(|| conflit("seul un contrat préparé peut être signé"))?;
+        journaliser(
+            &mut tx,
+            etab,
+            actor,
+            "contrat_signe",
+            Some(salarie),
+            Some(contrat),
+            maintenant,
+        )
+        .await?;
+        let l: LigneContrat = sqlx::query_as(&format!("{SQL_CONTRAT} AND id = $2"))
+            .bind(etab)
+            .bind(contrat)
+            .fetch_one(&mut *tx)
+            .await
+            .map_err(db)?;
+        let dto = contrat_dto(&mut tx, etab, l, du).await?;
+        tx.commit().await.map_err(db)?;
+        Ok(dto)
+    }
+
+    /// Annule un contrat **préparé** (`rh.contrat.preparer`) ; un contrat signé ne s'annule pas ici (rupture, RH2b).
+    pub async fn rh_annuler_contrat_a(
+        &self,
+        etab: Uuid,
+        actor: Uuid,
+        role: &str,
+        contrat: Uuid,
+        maintenant: DateTime<Utc>,
+    ) -> Result<(), EntDbError> {
+        self.fin_exiger(etab, actor, role, Action::RhContratPreparer)
+            .await?;
+        let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
+        let salarie: Uuid = sqlx::query_scalar(
+            "UPDATE ent_rh_contrat SET etat = 'annule' WHERE etablissement_id = $1 AND id = $2 AND etat = 'prepare' \
+              RETURNING salarie_id",
+        )
+        .bind(etab)
+        .bind(contrat)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(db)?
+        .ok_or_else(|| conflit("seul un contrat préparé peut être annulé"))?;
+        journaliser(
+            &mut tx,
+            etab,
+            actor,
+            "contrat_annule",
+            Some(salarie),
+            Some(contrat),
+            maintenant,
+        )
+        .await?;
+        tx.commit().await.map_err(db)?;
+        Ok(())
+    }
+
+    /// Contrats d'un salarié et leurs avenants (`rh.dossier.lire`), jamais la rémunération.
+    pub async fn rh_contrats_a(
+        &self,
+        etab: Uuid,
+        actor: Uuid,
+        role: &str,
+        salarie: Uuid,
+        jour: NaiveDate,
+    ) -> Result<Vec<ContratDto>, EntDbError> {
+        self.fin_exiger(etab, actor, role, Action::RhDossierLire)
+            .await?;
+        let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
+        let ls: Vec<LigneContrat> = sqlx::query_as(&format!(
+            "{SQL_CONTRAT} AND salarie_id = $2 ORDER BY du, id"
+        ))
+        .bind(etab)
+        .bind(salarie)
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(db)?;
+        let mut r = Vec::new();
+        for l in ls {
+            r.push(contrat_dto(&mut tx, etab, l, jour).await?);
+        }
+        tx.commit().await.map_err(db)?;
+        Ok(r)
+    }
+
+    /// « Mon contrat » : le salarié lit les siens, **sans identifiant en paramètre** (§22.2) et sans rémunération.
+    pub async fn rh_mes_contrats_a(
+        &self,
+        etab: Uuid,
+        actor: Uuid,
+        jour: NaiveDate,
+    ) -> Result<Vec<ContratDto>, EntDbError> {
+        let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
+        let ls: Vec<LigneContrat> = sqlx::query_as(
+            "SELECT c.id, c.salarie_id, c.type_contrat, c.motif_cdd, c.remplace_salarie_id, c.du, c.au, c.terme_imprecis, \
+                    c.quotite_bps, c.duree_hebdo_minutes, c.anciennete_du, c.essai_fin, c.document_id, c.etat, \
+                    c.signe_salarie_le, c.signe_employeur_le \
+               FROM ent_rh_contrat c \
+               JOIN ent_rh_salarie s ON s.etablissement_id = c.etablissement_id AND s.id = c.salarie_id \
+               JOIN ent_agent a ON a.etablissement_id = s.etablissement_id AND a.id = s.agent_id \
+               JOIN ent_personne p ON p.etablissement_id = a.etablissement_id AND p.id = a.personne_id \
+              WHERE c.etablissement_id = $1 AND p.user_id = $2 AND c.etat NOT IN ('prepare', 'annule') \
+              ORDER BY c.du, c.id",
+        )
+        .bind(etab)
+        .bind(actor)
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(db)?;
+        if ls.is_empty() {
+            return Err(introuvable());
+        }
+        let mut r = Vec::new();
+        for l in ls {
+            r.push(contrat_dto(&mut tx, etab, l, jour).await?);
+        }
+        tx.commit().await.map_err(db)?;
+        Ok(r)
+    }
+
+    /// Prépare un avenant à un contrat **signé** (`rh.contrat.preparer`).
+    pub async fn rh_preparer_avenant_a(
+        &self,
+        etab: Uuid,
+        actor: Uuid,
+        role: &str,
+        contrat: Uuid,
+        s: &PreparerAvenantBody,
+        maintenant: DateTime<Utc>,
+    ) -> Result<AvenantDto, EntDbError> {
+        self.fin_exiger(etab, actor, role, Action::RhContratPreparer)
+            .await?;
+        if !OBJETS_AVENANT.contains(&s.objet.as_str()) {
+            return Err(refus("objet d'avenant inconnu"));
+        }
+        if s.objet == "quotite"
+            && !s
+                .nouvelle_quotite_bps
+                .is_some_and(|q| (1..=10_000).contains(&q))
+        {
+            return Err(refus(
+                "un avenant de quotité porte la nouvelle quotité (1 à 10 000 points de base)",
+            ));
+        }
+        if s.objet != "quotite" && s.nouvelle_quotite_bps.is_some() {
+            return Err(refus(
+                "la nouvelle quotité n'accompagne qu'un avenant de quotité",
+            ));
+        }
+        if s.objet == "duree" && s.nouveau_terme.is_none() {
+            return Err(refus("un avenant de durée porte le nouveau terme"));
+        }
+        let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
+        let (salarie, du): (Uuid, NaiveDate) = sqlx::query_as(
+            "SELECT salarie_id, du FROM ent_rh_contrat WHERE etablissement_id = $1 AND id = $2 \
+                AND etat IN ('signe', 'en_cours')",
+        )
+        .bind(etab)
+        .bind(contrat)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(db)?
+        .ok_or_else(|| refus("un avenant ne se prépare que sur un contrat signé"))?;
+        if s.effet_le < du {
+            return Err(refus(
+                "l'avenant ne peut pas prendre effet avant le début du contrat",
+            ));
+        }
+        if let Some(d) = s.document_id {
+            document_rh_de_l_agent(&mut tx, etab, salarie, d).await?;
+        }
+        let id = Uuid::new_v4();
+        sqlx::query(
+            "INSERT INTO ent_rh_avenant (id, etablissement_id, contrat_id, effet_le, objet, nouvelle_quotite_bps, \
+                    nouveau_terme, document_id, cree_par_user_id, cree_le) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
+        )
+        .bind(id)
+        .bind(etab)
+        .bind(contrat)
+        .bind(s.effet_le)
+        .bind(&s.objet)
+        .bind(s.nouvelle_quotite_bps)
+        .bind(s.nouveau_terme)
+        .bind(s.document_id)
+        .bind(actor)
+        .bind(maintenant)
+        .execute(&mut *tx)
+        .await
+        .map_err(db)?;
+        journaliser_detail(
+            &mut tx,
+            etab,
+            actor,
+            "avenant_prepare",
+            Some(salarie),
+            Some(id),
+            Some(&s.objet),
+            maintenant,
+        )
+        .await?;
+        tx.commit().await.map_err(db)?;
+        Ok(AvenantDto {
+            id,
+            effet_le: s.effet_le,
+            objet: s.objet.clone(),
+            nouvelle_quotite_bps: s.nouvelle_quotite_bps,
+            nouveau_terme: s.nouveau_terme,
+            signe_le: None,
+        })
+    }
+
+    /// Atteste la signature d'un avenant (`rh.contrat.signer`).
+    pub async fn rh_signer_avenant_a(
+        &self,
+        etab: Uuid,
+        actor: Uuid,
+        role: &str,
+        avenant: Uuid,
+        signe_le: NaiveDate,
+        maintenant: DateTime<Utc>,
+    ) -> Result<(), EntDbError> {
+        self.fin_exiger(etab, actor, role, Action::RhContratSigner)
+            .await?;
+        let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
+        let (contrat,): (Uuid,) = sqlx::query_as(
+            "UPDATE ent_rh_avenant SET signe_le = $3, signe_par_user_id = $4 \
+              WHERE etablissement_id = $1 AND id = $2 AND signe_le IS NULL RETURNING contrat_id",
+        )
+        .bind(etab)
+        .bind(avenant)
+        .bind(signe_le)
+        .bind(actor)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(db)?
+        .ok_or_else(|| conflit("avenant introuvable ou déjà signé"))?;
+        let salarie: Uuid = sqlx::query_scalar(
+            "SELECT salarie_id FROM ent_rh_contrat WHERE etablissement_id = $1 AND id = $2",
+        )
+        .bind(etab)
+        .bind(contrat)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(db)?;
+        journaliser(
+            &mut tx,
+            etab,
+            actor,
+            "avenant_signe",
+            Some(salarie),
+            Some(avenant),
+            maintenant,
+        )
+        .await?;
+        tx.commit().await.map_err(db)?;
+        Ok(())
+    }
+
+    /// Fixe la rémunération de référence d'un contrat **signé** (`paie.remunerations.gerer`) : clôt la période ouverte la veille.
+    pub async fn rh_fixer_remuneration_a(
+        &self,
+        etab: Uuid,
+        actor: Uuid,
+        role: &str,
+        contrat: Uuid,
+        s: &FixerRemunerationBody,
+        maintenant: DateTime<Utc>,
+    ) -> Result<RemunerationDto, EntDbError> {
+        self.fin_exiger(etab, actor, role, Action::PaieRemunerationsGerer)
+            .await?;
+        if s.salaire_base_mensuel_centimes <= 0 || s.taux_horaire_centimes.is_some_and(|t| t <= 0) {
+            return Err(refus("les montants sont des centimes strictement positifs"));
+        }
+        let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
+        let (salarie, du): (Uuid, NaiveDate) = sqlx::query_as(
+            "SELECT salarie_id, du FROM ent_rh_contrat WHERE etablissement_id = $1 AND id = $2 \
+                AND etat IN ('signe', 'en_cours')",
+        )
+        .bind(etab)
+        .bind(contrat)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(db)?
+        .ok_or_else(|| refus("la rémunération se fixe sur un contrat signé"))?;
+        if s.du < du {
+            return Err(refus(
+                "la rémunération ne peut pas précéder le début du contrat",
+            ));
+        }
+        // Clôt la période ouverte (qui commence avant) la veille de la nouvelle.
+        sqlx::query(
+            "UPDATE ent_rh_remuneration SET au = $3 - 1 WHERE etablissement_id = $1 AND contrat_id = $2 \
+                AND au IS NULL AND du < $3",
+        )
+        .bind(etab)
+        .bind(contrat)
+        .bind(s.du)
+        .execute(&mut *tx)
+        .await
+        .map_err(db)?;
+        let id = Uuid::new_v4();
+        sqlx::query(
+            "INSERT INTO ent_rh_remuneration (id, etablissement_id, contrat_id, du, salaire_base_mensuel_centimes, \
+                    taux_horaire_centimes, decide_par_user_id, decide_le) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
+        )
+        .bind(id)
+        .bind(etab)
+        .bind(contrat)
+        .bind(s.du)
+        .bind(s.salaire_base_mensuel_centimes)
+        .bind(s.taux_horaire_centimes)
+        .bind(actor)
+        .bind(maintenant)
+        .execute(&mut *tx)
+        .await
+        .map_err(|e| {
+            if exclusion(&e) {
+                conflit("une rémunération couvre déjà cette période")
+            } else {
+                db(e)
+            }
+        })?;
+        journaliser(
+            &mut tx,
+            etab,
+            actor,
+            "remuneration_fixee",
+            Some(salarie),
+            Some(id),
+            maintenant,
+        )
+        .await?;
+        tx.commit().await.map_err(db)?;
+        Ok(RemunerationDto {
+            id,
+            du: s.du,
+            au: None,
+            salaire_base_mensuel_centimes: s.salaire_base_mensuel_centimes,
+            taux_horaire_centimes: s.taux_horaire_centimes,
+        })
+    }
+
+    /// Rémunérations d'un contrat (`paie.lire_remunerations`) ; la lecture est journalisée.
+    pub async fn rh_remunerations_a(
+        &self,
+        etab: Uuid,
+        actor: Uuid,
+        role: &str,
+        contrat: Uuid,
+        maintenant: DateTime<Utc>,
+    ) -> Result<Vec<RemunerationDto>, EntDbError> {
+        self.fin_exiger(etab, actor, role, Action::PaieLireRemunerations)
+            .await?;
+        let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
+        let salarie: Uuid = sqlx::query_scalar(
+            "SELECT salarie_id FROM ent_rh_contrat WHERE etablissement_id = $1 AND id = $2",
+        )
+        .bind(etab)
+        .bind(contrat)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(db)?
+        .ok_or_else(introuvable)?;
+        let l: Vec<(Uuid, NaiveDate, Option<NaiveDate>, i64, Option<i64>)> = sqlx::query_as(
+            "SELECT id, du, au, salaire_base_mensuel_centimes, taux_horaire_centimes FROM ent_rh_remuneration \
+              WHERE etablissement_id = $1 AND contrat_id = $2 ORDER BY du",
+        )
+        .bind(etab)
+        .bind(contrat)
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(db)?;
+        journaliser(
+            &mut tx,
+            etab,
+            actor,
+            "remuneration_lue",
+            Some(salarie),
+            Some(contrat),
+            maintenant,
+        )
+        .await?;
+        tx.commit().await.map_err(db)?;
+        Ok(l.into_iter()
+            .map(|(id, du, au, s, t)| RemunerationDto {
+                id,
+                du,
+                au,
+                salaire_base_mensuel_centimes: s,
+                taux_horaire_centimes: t,
+            })
+            .collect())
+    }
+}

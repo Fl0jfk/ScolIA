@@ -157,3 +157,110 @@ pub struct DossierDto {
     pub expirees: Vec<String>,
     pub complet: bool,
 }
+
+// ───────────────────────── Lot RH2a : contrats, avenants, rémunération ─────────────────────────
+
+/// Corps de `POST /rh/salaries/{id}/contrats` : prépare un contrat (`rh.contrat.preparer`).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PreparerContratBody {
+    /// `cdi`, `cdd`, `alternance`, `vacation` ou `autre`.
+    pub type_contrat: String,
+    /// CDD seulement : `remplacement`, `accroissement_temporaire`, `saisonnier`, `usage`, `objet_defini`.
+    #[serde(default)]
+    pub motif_cdd: Option<String>,
+    /// Motif « remplacement » seulement : le salarié remplacé.
+    #[serde(default)]
+    pub remplace_salarie_id: Option<Uuid>,
+    pub du: NaiveDate,
+    #[serde(default)]
+    pub au: Option<NaiveDate>,
+    #[serde(default)]
+    pub terme_imprecis: bool,
+    /// Points de base : 10 000 = temps plein.
+    pub quotite_bps: i32,
+    #[serde(default)]
+    pub duree_hebdo_minutes: Option<i32>,
+    /// Absente : le premier jour du contrat.
+    #[serde(default)]
+    pub anciennete_du: Option<NaiveDate>,
+    #[serde(default)]
+    pub essai_fin: Option<NaiveDate>,
+    #[serde(default)]
+    pub document_id: Option<Uuid>,
+}
+
+/// Corps de `POST /rh/contrats/{id}/signature` : date des deux signatures, attestée par la direction (`rh.contrat.signer`).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SignerBody {
+    pub signe_salarie_le: NaiveDate,
+    pub signe_employeur_le: NaiveDate,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct ContratDto {
+    pub id: Uuid,
+    pub salarie_id: Uuid,
+    pub type_contrat: String,
+    pub motif_cdd: Option<String>,
+    pub remplace_salarie_id: Option<Uuid>,
+    pub du: NaiveDate,
+    pub au: Option<NaiveDate>,
+    pub terme_imprecis: bool,
+    pub quotite_bps: i32,
+    pub duree_hebdo_minutes: Option<i32>,
+    pub anciennete_du: NaiveDate,
+    pub essai_fin: Option<NaiveDate>,
+    pub document_id: Option<Uuid>,
+    pub etat: String,
+    pub signe_salarie_le: Option<NaiveDate>,
+    pub signe_employeur_le: Option<NaiveDate>,
+    /// Quotité en vigueur au jour demandé, avenants signés compris.
+    pub quotite_effective_bps: i32,
+    pub avenants: Vec<AvenantDto>,
+}
+
+/// Corps de `POST /rh/contrats/{id}/avenants` (`rh.contrat.preparer`).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PreparerAvenantBody {
+    pub effet_le: NaiveDate,
+    /// `quotite`, `poste`, `classification`, `remuneration`, `duree` ou `autre`.
+    pub objet: String,
+    #[serde(default)]
+    pub nouvelle_quotite_bps: Option<i32>,
+    #[serde(default)]
+    pub nouveau_terme: Option<NaiveDate>,
+    #[serde(default)]
+    pub document_id: Option<Uuid>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct AvenantDto {
+    pub id: Uuid,
+    pub effet_le: NaiveDate,
+    pub objet: String,
+    pub nouvelle_quotite_bps: Option<i32>,
+    pub nouveau_terme: Option<NaiveDate>,
+    pub signe_le: Option<NaiveDate>,
+}
+
+/// Corps de `POST /rh/contrats/{id}/remunerations` (`paie.remunerations.gerer`) : centimes, jamais de flottant.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FixerRemunerationBody {
+    pub du: NaiveDate,
+    pub salaire_base_mensuel_centimes: i64,
+    #[serde(default)]
+    pub taux_horaire_centimes: Option<i64>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct RemunerationDto {
+    pub id: Uuid,
+    pub du: NaiveDate,
+    pub au: Option<NaiveDate>,
+    pub salaire_base_mensuel_centimes: i64,
+    pub taux_horaire_centimes: Option<i64>,
+}
