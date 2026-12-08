@@ -17,6 +17,7 @@ pub mod changements_edt;
 pub mod classes;
 pub mod connexion;
 pub mod consultations_dossier;
+pub mod cours_enseignement;
 pub mod delegations;
 pub mod demandes;
 pub mod discipline;

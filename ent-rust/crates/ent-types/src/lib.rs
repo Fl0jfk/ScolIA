@@ -97,6 +97,7 @@ pub mod rgpd_violations;
 pub mod sante;
 pub mod scolarite;
 pub mod stages;
+pub mod structure_cours;
 pub mod structure_offre;
 pub mod vie_scolaire;
 pub mod voyages;
