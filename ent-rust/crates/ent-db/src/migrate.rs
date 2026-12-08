@@ -932,6 +932,9 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("2945_pil_parametre_journal"),
     // Socle 51, lot PBA6 (3027 : calendriers d'alternance versionnés et figés à la publication, exceptions individuelles ; **fin de tableau**, règle 38).
     m!("3027_postbac_pba6_alternance"),
+    // Socle 51, PBA6 (correctif) : trace en ajout seul des exceptions individuelles (3029) ; PBA7 : contrats d'apprentissage en lecture, maîtres, liens (3030 ; **fin de tableau**, règle 38).
+    m!("3029_postbac_pba6_exception_trace"),
+    m!("3030_postbac_pba7_contrats"),
     // Socle 47, lot PI3 (2943 : calculs, valeurs, file à recalculer ; 2944 : instantanés figés ; **fin de tableau**, règle 38).
     m!("2943_pil_calcul_valeurs"),
     m!("2944_pil_instantane"),
