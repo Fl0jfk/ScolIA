@@ -317,6 +317,10 @@ pub enum Action {
     RhEtatsExporter,
     /// Socle 33, lot VI1c : entrer dans une salle de visio dont on est un participant attendu (le contexte décide, R-VI1).
     /// Droit des personnels : les familles et les élèves n'ont aucun droit de catalogue, leur accès vient du contexte.
+    /// Socle 47, lot PI1 : lire les indicateurs de pilotage (agrégés, jamais nominatifs). Aucun rôle par défaut.
+    PilotageLire,
+    /// Socle 47, lot PI1 : paramétrer le pilotage (masquer un indicateur, relever le seuil k, périodes).
+    PilotageParametrer,
     VisioEntrer,
     /// Socle 33, lot VI1c : tenir une salle (ouvrir la session, admettre, exclure, fermer) comme hôte.
     VisioAnimer,
@@ -902,7 +906,7 @@ pub enum Portee {
 }
 
 impl Action {
-    pub const TOUTES: [Action; 368] = [
+    pub const TOUTES: [Action; 370] = [
         Action::NotesLire,
         Action::NotesSaisir,
         Action::CompetencesEvaluer,
@@ -1238,6 +1242,8 @@ impl Action {
         Action::PaiePayer,
         Action::PaieLireAgrege,
         Action::RhEtatsExporter,
+        Action::PilotageLire,
+        Action::PilotageParametrer,
         Action::VisioEntrer,
         Action::VisioAnimer,
         Action::VisioParametrer,
@@ -1450,6 +1456,8 @@ impl Action {
             Self::PaiePayer => "paie.payer",
             Self::PaieLireAgrege => "paie.lire_agrege",
             Self::RhEtatsExporter => "rh.etats.exporter",
+            Self::PilotageLire => "pilotage.lire",
+            Self::PilotageParametrer => "pilotage.parametrer",
             Self::VisioEntrer => "visio.entrer",
             Self::VisioAnimer => "visio.animer",
             Self::VisioParametrer => "visio.parametrer",
@@ -1824,6 +1832,8 @@ impl Action {
             Self::PaiePayer => "Préparer le fichier des nets à payer via la comptabilité",
             Self::PaieLireAgrege => "Lire la masse salariale et les coûts agrégés (jamais nominatifs)",
             Self::RhEtatsExporter => "Préparer les états aux payeurs externes (mutualisateur, rectorat)",
+            Self::PilotageLire => "Pilotage : lire les indicateurs agrégés de l'établissement",
+            Self::PilotageParametrer => "Pilotage : masquer un indicateur, relever son seuil de diffusion, ouvrir les périodes",
             Self::VisioEntrer => "Rejoindre une salle de visioconférence dont on est un participant attendu",
             Self::VisioAnimer => "Tenir une salle de visioconférence : ouvrir, admettre, exclure, fermer",
             Self::VisioParametrer => "Paramétrer la visioconférence de l'établissement",
@@ -2275,6 +2285,7 @@ impl Action {
             | Self::PaiePayer
             | Self::PaieLireAgrege
             | Self::RhEtatsExporter => &[Portee::Etablissement],
+            Self::PilotageLire | Self::PilotageParametrer => &[Portee::Etablissement],
             Self::VisioEntrer | Self::VisioAnimer | Self::VisioParametrer => &[Portee::Etablissement],
             // Socle 23, lot B1 : la planification des conseils est d'établissement entier.
             Self::ConseilsPlanifier | Self::ConseilsDeleguer | Self::ConseilsParametrer | Self::ConseilsPreparer | Self::ConseilsTenir => &[Portee::Etablissement],
