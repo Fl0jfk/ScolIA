@@ -57,3 +57,11 @@ Le jour du copilote est le jour de l'établissement (`aujourdhui_etablissement`)
 
 ## Mise à jour du 2026-12-07
 ENT fusionné dans la branche (conflits résolus : `TOUTES` 347, sources de routes 135, compteur RLS +14, migrations 2600 à 2602 en fin de tableau). PR passée « prête » : CI complète.
+
+## CH4 (suite) : marque « hors IA » (2026-12-08, migration 2605)
+
+- Table `ent_ia_exclusion` : une marque active par élève (index unique partiel), levée = horodatage (l'historique reste), origine de la demande en liste fermée (`responsable`, `eleve_majeur`, `etablissement`), aucun texte libre, FK composite vers l'élève, RLS.
+- `ent-db::ia_exclusion` : `ia_exclusion_poser`, `ia_exclusion_lever` (idempotents, `ia.exclusion.poser`, tracés au journal métier domaine `assistant`), `ia_exclusions_actives`, et `ia_eleves_exclus` : garde interne que la construction du contexte appellera (R-CH31, tous profils).
+- Routes : `GET /ia/exclusions`, `POST /ia/exclusions`, `DELETE /ia/exclusions/{eleve_id}` (204, idempotent).
+- Test labo `tests_ia_ch4b` (non exécuté ici : compilation `labo` d'ent-db hors mémoire ; à confirmer par la CI). Compilation hors tests vérifiée.
+- Reste en CH4 : orchestrateur d'intentions, résolution des noms dans la portée, copilote en façade ; effacement anticipé des conversations (CH5), demande par la famille (CH12).

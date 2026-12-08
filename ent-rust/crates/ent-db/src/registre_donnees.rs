@@ -979,6 +979,7 @@ pub const REGISTRE: &[ClasseTable] = &[
     // MB1 (2227) : registre d'idempotence des écritures (réponses rejouées 24 h) ; jamais exporté (réponses d'API,
     // pas des données de la personne), vidé à la restauration (une écriture non rejouée est réémise par l'appareil).
     t("ent_ia_consommation", "assistant_ia", Portee::Etablissement).perso(),
+    t("ent_ia_exclusion", "assistant_ia", Portee::Etablissement).perso(),
     t("ent_ia_fournisseur_autorise", "assistant_ia", Portee::Etablissement),
     t("ent_ia_journal", "assistant_ia", Portee::Etablissement).perso(),
     t("ent_ia_journal_alerte", "assistant_ia", Portee::Etablissement),

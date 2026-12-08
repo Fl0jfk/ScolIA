@@ -930,6 +930,9 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // Socle 30, lot CH3 : brouillons d'action partagés (assistant, palette, règles), paramètres typés, éléments décochables,
     // événements en ajout seul ; machine d'états gardée par la base. Fin de tableau, règle 38 ; `search_path` fixé.
     m!("2602_brouillons_action"),
+    // Socle 30, lot CH4 (suite) : marque « hors IA » d'un élève (R-CH31), une seule marque active par élève, historique conservé.
+    // Fin de tableau, règle 38 ; aucune fonction. `MIGRATION_TAG` inchangé.
+    m!("2605_ia_exclusion"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un

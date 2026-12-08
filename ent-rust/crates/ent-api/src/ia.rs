@@ -21,6 +21,8 @@ type Res<T> = Result<T, (StatusCode, String)>;
 pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/ia/reglage", get(lire))
+        .route("/ia/exclusions", get(exclusions).post(exclusion_poser))
+        .route("/ia/exclusions/{eleve_id}", axum::routing::delete(exclusion_lever))
         .route("/ia/journal", get(journal))
         .route("/ia/brouillons/{id}", get(brouillon_lire))
         .route("/ia/brouillons/{id}/elements/{rang}", put(brouillon_element))
@@ -143,4 +145,24 @@ async fn brouillon_confirmer(
     Json(b): Json<ConfirmerBody>,
 ) -> Res<Json<ent_db::brouillons::BrouillonVue>> {
     json(st.ent.brouillon_confirmer(s.etablissement_id, s.user_id, &s.role, id, &b.empreinte, false).await)
+}
+
+async fn exclusions(State(st): State<AppState>, s: EntSession) -> Res<Json<Vec<ent_db::ia_exclusion::ExclusionVue>>> {
+    json(st.ent.ia_exclusions_actives(s.etablissement_id, s.user_id, &s.role).await)
+}
+
+#[derive(Deserialize)]
+struct ExclusionBody {
+    eleve_id: uuid::Uuid,
+    demandee_par: ent_db::ia_exclusion::DemandeePar,
+}
+
+async fn exclusion_poser(State(st): State<AppState>, s: EntSession, Json(b): Json<ExclusionBody>) -> Res<Json<ent_db::ia_exclusion::ExclusionVue>> {
+    json(st.ent.ia_exclusion_poser(s.etablissement_id, s.user_id, &s.role, b.eleve_id, b.demandee_par).await)
+}
+
+/// Lever une marque absente n'est pas une erreur (idempotent) : réponse 204 dans les deux cas.
+async fn exclusion_lever(State(st): State<AppState>, s: EntSession, Path(eleve_id): Path<uuid::Uuid>) -> Res<StatusCode> {
+    st.ent.ia_exclusion_lever(s.etablissement_id, s.user_id, &s.role, eleve_id).await.map_err(map_db)?;
+    Ok(StatusCode::NO_CONTENT)
 }

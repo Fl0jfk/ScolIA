@@ -840,3 +840,6 @@ Les lots **CH0** (correctifs du copilote) et **AU0** (retrait d'`ent-brain`) n'o
 **3020** `postbac_pba1_statut_date` (socle 51, lot PBA1 : `ent_eleve_statut` en périodes sans chevauchement et immuables, `ent_eleve_statut_journal` en ajout seul ; RLS posée dans la migration). Compte RLS de `tests_rls.rs` : +2.
 
 **3021** `postbac_pba0_statut_inscription` (socle 51, lot PBA0 : six statuts admis sur `ent_eleve_inscription`, colonne annuelle réduite à une projection, réécriture refusée sur une année commencée avec faits). Aucune table nouvelle. 3022–3039 restent réservées au socle 51.
+
+### Socle 30, lot CH4 (suite) (2026-12-08)
+**2605** `ia_exclusion` (marque « hors IA » d'un élève : `ent_ia_exclusion`, une seule marque active par élève (index unique partiel), historique des levées conservé, FK composite vers `ent_eleve`, origine de la demande en liste fermée, aucun texte libre ; RLS posée dans la migration). **Fin de tableau** de `migrate.rs` (règle 38). `MIGRATION_TAG` inchangé. Compte RLS de `tests_rls.rs` : +1. Registre des données : `ent_ia_exclusion` (domaine `assistant_ia`, personnelle). 2603, 2604 (créée en CH2), 2606–2619 restent réservées au socle 30.
