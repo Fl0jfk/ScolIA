@@ -16,3 +16,7 @@ Tests : `tests_paie_rh2` (7). Hors lot : requalification (CRH-08), titres de sé
 ## Points de droit du travail à valider avec un juriste (Q-RH5), non tranchés par le code
 
 Durées maximales de l'essai et de son renouvellement selon le type de contrat et la convention EPNL ; délais de préavis selon le motif de rupture ; conditions du CDD à terme imprécis (remplacement, objet défini) et délais de carence entre CDD ; seuils de requalification ; mentions obligatoires du contrat écrit ; règle de l'antidatage d'une fin de contrat.
+
+## Rejeu des migrations (correctif)
+
+Le test de rejeu (`la_reprise_est_rejouable…`) rejoue toutes les migrations sur une base déjà peuplée : une contrainte `CHECK` recréée avec une liste plus étroite que les lignes existantes échoue. Les contraintes `ent_rh_journal_action_check` des migrations 2982, 2984 et 2985 sont donc créées `NOT VALID` (elles contrôlent toujours toute nouvelle ligne). **Règle pour les lots suivants** : toute migration qui recrée cette contrainte la déclare `NOT VALID`.

@@ -142,6 +142,7 @@ ALTER TABLE public.ent_rh_journal ADD CONSTRAINT ent_rh_journal_action_check CHE
     'employeur_declare', 'salarie_enrole', 'nir_lu', 'iban_lu', 'iban_demande', 'iban_valide', 'iban_refuse',
     'pieces_parametrees', 'piece_deposee', 'piece_retiree', 'dossier_lu',
     'contrat_prepare', 'contrat_signe', 'contrat_annule', 'avenant_prepare', 'avenant_signe', 'remuneration_fixee',
-    'remuneration_lue'));
+    'remuneration_lue'))
+    NOT VALID; -- rejouable : les gestes plus récents (lots suivants) existent déjà au rejeu
 
 SELECT ent_rls_poser(ARRAY['ent_rh_contrat', 'ent_rh_avenant', 'ent_rh_remuneration']);
