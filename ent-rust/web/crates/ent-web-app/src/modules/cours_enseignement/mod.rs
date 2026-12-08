@@ -342,7 +342,10 @@ fn DialoguePourvoir(
                     options.extend(noms.get().unwrap_or_default().into_iter().map(|p| (p.user_id.to_string(), p.label)));
                     view! { <Selection id="cp-prof" libelle="Professeur" valeur=prof options=options requis=true erreur=erreur_de(erreurs, "cp-prof")/> }
                 }}
-                <Case id="cp-principal" libelle="Professeur principal de la classe (remplace le précédent)" coche=principal/>
+                {move || cible.get().is_some_and(|c| c.classe_id.is_some()).then(|| view! {
+                    <Case id="cp-principal" libelle="Professeur principal de la classe (remplace le précédent)" coche=principal/>
+                })}
+                <p class="texte-attenue">"La liste montre les 100 premières personnes de l'annuaire du personnel."</p>
                 {move || (envoye.get() && !ecriture.en_cours.get()).then(|| ecriture.erreur.get()).flatten().map(|m| view! {
                     <Alerte niveau=Niveau::Erreur titre=m/>
                 })}

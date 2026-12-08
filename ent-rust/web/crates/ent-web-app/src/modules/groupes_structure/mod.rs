@@ -263,12 +263,22 @@ fn DialogueFermerGroupe(
     let apercu = RwSignal::new(None::<GroupeFermeDto>);
     let verification = RwSignal::new(false);
     let echec = RwSignal::new(None::<String>);
+    let envoye = RwSignal::new(false);
     Effect::new(move |_| {
         let _ = date.get();
         apercu.set(None);
+        echec.set(None);
+    });
+    // La boîte reste ouverte tant que la fermeture n'a pas réussi (l'erreur s'affiche dans la boîte).
+    Effect::new(move |_| {
+        if envoye.get() && !ecriture.en_cours.get() && ecriture.erreur.get().is_none() {
+            envoye.set(false);
+            ouvert.set(false);
+        }
     });
     Effect::new(move |_| {
         if !ouvert.get() {
+            envoye.set(false);
             date.set(String::new());
             erreurs.set(Vec::new());
             echec.set(None);
@@ -286,10 +296,15 @@ fn DialogueFermerGroupe(
                 erreurs.set(Vec::new());
                 echec.set(None);
                 verification.set(true);
+                let visee = g.id;
                 spawn_local(async move {
                     match session::client().fermer_groupe(g.id, d, true).await {
                         // Ignorée si la date a changé ou la boîte a été fermée pendant l'appel.
-                        Ok(a) if ouvert.get_untracked() && date.get_untracked() == envoyee => {
+                        Ok(a)
+                            if ouvert.get_untracked()
+                                && date.get_untracked() == envoyee
+                                && cible.get_untracked().map(|c| c.id) == Some(visee) =>
+                        {
                             apercu.set(Some(a))
                         }
                         Ok(_) => {}
@@ -310,11 +325,11 @@ fn DialogueFermerGroupe(
         match composer_fermeture(&date.get_untracked(), g.ouvert_le) {
             Err(e) => erreurs.set(e),
             Ok(d) => {
+                envoye.set(true);
                 ecriture.lancer(async move {
                     let r = session::client().fermer_groupe(g.id, d, false).await?;
                     Ok(message_fermeture(&r))
                 });
-                ouvert.set(false);
             }
         }
     };
@@ -325,6 +340,9 @@ fn DialogueFermerGroupe(
                 <ChampTexte id="gf-date" libelle="Dernier jour du groupe (facultatif)" valeur=date genre="date" erreur=erreur_de(erreurs, "gf-date")
                     aide="Sans date, le groupe est fermé aujourd'hui."/>
                 {move || echec.get().map(|m| view! { <Alerte niveau=Niveau::Erreur titre=m/> })}
+                {move || (envoye.get() && !ecriture.en_cours.get()).then(|| ecriture.erreur.get()).flatten().map(|m| view! {
+                    <Alerte niveau=Niveau::Erreur titre=m/>
+                })}
                 {move || apercu.get().map(|a| view! {
                     <Alerte niveau=Niveau::Avertissement titre="Ce que la fermeture touche".to_string()>
                         <ul>{phrase_apercu(&a).into_iter().map(|l| view! { <li>{l}</li> }).collect_view()}</ul>
