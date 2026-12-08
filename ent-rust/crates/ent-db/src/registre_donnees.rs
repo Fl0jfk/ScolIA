@@ -1693,7 +1693,7 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("pil_instantane_valeur", "etablissement", Portee::Etablissement).perso().exc(Exception::SansHorodatage, "ligne d'un instantané figé : l'horodatage est celui de l'instantané (`fige_le`)"),
     t("pil_modalite", "etablissement", Portee::Etablissement),
     t("pil_parametre_indicateur", "etablissement", Portee::Etablissement),
-    t("pil_parametre_journal", "etablissement", Portee::Etablissement).perso(),
+    t("pil_parametre_journal", "identite_acces", Portee::Etablissement).perso(),
     t("pil_periode", "etablissement", Portee::Etablissement),
     t("pil_valeur", "etablissement", Portee::Etablissement).perso().neutralise(N_PURGE),
     t("ref_asd_nature_motif", "assiduite", Portee::ReferentielGlobal),
