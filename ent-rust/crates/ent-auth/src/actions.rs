@@ -323,6 +323,8 @@ pub enum Action {
     PostbacCrous,
     /// Post-bac : enregistrer une dispense d'assiduité, signer et transmettre la liste CROUS (direction).
     PostbacCrousSigner,
+    /// Apprentissage (PBA7) : enregistrer les contrats d'apprentissage (copie de lecture), employeurs, maîtres et liens.
+    ApprentissageContrats,
     /// Socle 33, lot VI1c : entrer dans une salle de visio dont on est un participant attendu (le contexte décide, R-VI1).
     /// Droit des personnels : les familles et les élèves n'ont aucun droit de catalogue, leur accès vient du contexte.
     /// Socle 47, lot PI1 : lire les indicateurs de pilotage (agrégés, jamais nominatifs). Aucun rôle par défaut.
@@ -914,7 +916,7 @@ pub enum Portee {
 }
 
 impl Action {
-    pub const TOUTES: [Action; 373] = [
+    pub const TOUTES: [Action; 374] = [
         Action::NotesLire,
         Action::NotesSaisir,
         Action::CompetencesEvaluer,
@@ -1257,6 +1259,7 @@ impl Action {
         // Socle 51, lot PBA5 (sans rôle par défaut).
         Action::PostbacCrous,
         Action::PostbacCrousSigner,
+        Action::ApprentissageContrats,
         Action::VisioEntrer,
         Action::VisioAnimer,
         Action::VisioParametrer,
@@ -1474,6 +1477,7 @@ impl Action {
             Self::PilotageParametrer => "pilotage.parametrer",
             Self::PostbacCrous => "postbac.crous",
             Self::PostbacCrousSigner => "postbac.crous.signer",
+            Self::ApprentissageContrats => "apprentissage.contrats",
             Self::VisioEntrer => "visio.entrer",
             Self::VisioAnimer => "visio.animer",
             Self::VisioParametrer => "visio.parametrer",
@@ -1853,6 +1857,7 @@ impl Action {
             Self::PilotageParametrer => "Pilotage : masquer un indicateur, relever son seuil de diffusion, ouvrir les périodes",
             Self::PostbacCrous => "Post-bac : boursiers, justificatifs d'assiduité, préparation de la liste CROUS",
             Self::PostbacCrousSigner => "Post-bac : dispenses d'assiduité, signature et transmission de la liste CROUS",
+            Self::ApprentissageContrats => "Apprentissage : contrats, ruptures, maîtres d'apprentissage et liens employeur",
             Self::VisioEntrer => "Rejoindre une salle de visioconférence dont on est un participant attendu",
             Self::VisioAnimer => "Tenir une salle de visioconférence : ouvrir, admettre, exclure, fermer",
             Self::VisioParametrer => "Paramétrer la visioconférence de l'établissement",
@@ -2306,7 +2311,8 @@ impl Action {
             | Self::RhEtatsExporter
             | Self::ApprentissageCalendrier
             | Self::PostbacCrous
-            | Self::PostbacCrousSigner => &[Portee::Etablissement],
+            | Self::PostbacCrousSigner
+            | Self::ApprentissageContrats => &[Portee::Etablissement],
             Self::PilotageLire | Self::PilotageParametrer => &[Portee::Etablissement],
             Self::VisioEntrer | Self::VisioAnimer | Self::VisioParametrer => &[Portee::Etablissement],
             // Socle 23, lot B1 : la planification des conseils est d'établissement entier.
