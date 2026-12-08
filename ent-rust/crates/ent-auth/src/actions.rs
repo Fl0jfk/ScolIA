@@ -315,6 +315,9 @@ pub enum Action {
     PaieLireAgrege,
     /// Préparer les états aux payeurs externes (mutualisateur, rectorat).
     RhEtatsExporter,
+    // ── Socle 51, lot PBA6 : alternance (`51_POST_BAC_APPRENTISSAGE.md` §22.1). AUCUN rôle par défaut. ──
+    /// Apprentissage : tenir les calendriers d'alternance (création, exceptions individuelles, publication).
+    ApprentissageCalendrier,
     // ── Socle 51, lot PBA5 : bourses et assiduité étudiante (`51_POST_BAC_APPRENTISSAGE.md` §11, §22.1). AUCUN rôle par défaut. ──
     /// Post-bac : déclarer les boursiers, demander des justificatifs d'assiduité, préparer la liste CROUS.
     PostbacCrous,
@@ -911,7 +914,7 @@ pub enum Portee {
 }
 
 impl Action {
-    pub const TOUTES: [Action; 372] = [
+    pub const TOUTES: [Action; 373] = [
         Action::NotesLire,
         Action::NotesSaisir,
         Action::CompetencesEvaluer,
@@ -1247,6 +1250,8 @@ impl Action {
         Action::PaiePayer,
         Action::PaieLireAgrege,
         Action::RhEtatsExporter,
+        // Socle 51, lot PBA6 (sans rôle par défaut).
+        Action::ApprentissageCalendrier,
         Action::PilotageLire,
         Action::PilotageParametrer,
         // Socle 51, lot PBA5 (sans rôle par défaut).
@@ -1464,6 +1469,7 @@ impl Action {
             Self::PaiePayer => "paie.payer",
             Self::PaieLireAgrege => "paie.lire_agrege",
             Self::RhEtatsExporter => "rh.etats.exporter",
+            Self::ApprentissageCalendrier => "apprentissage.calendrier",
             Self::PilotageLire => "pilotage.lire",
             Self::PilotageParametrer => "pilotage.parametrer",
             Self::PostbacCrous => "postbac.crous",
@@ -1842,6 +1848,7 @@ impl Action {
             Self::PaiePayer => "Préparer le fichier des nets à payer via la comptabilité",
             Self::PaieLireAgrege => "Lire la masse salariale et les coûts agrégés (jamais nominatifs)",
             Self::RhEtatsExporter => "Préparer les états aux payeurs externes (mutualisateur, rectorat)",
+            Self::ApprentissageCalendrier => "Apprentissage : calendriers d'alternance, exceptions individuelles, publication",
             Self::PilotageLire => "Pilotage : lire les indicateurs agrégés de l'établissement",
             Self::PilotageParametrer => "Pilotage : masquer un indicateur, relever son seuil de diffusion, ouvrir les périodes",
             Self::PostbacCrous => "Post-bac : boursiers, justificatifs d'assiduité, préparation de la liste CROUS",
@@ -2297,6 +2304,7 @@ impl Action {
             | Self::PaiePayer
             | Self::PaieLireAgrege
             | Self::RhEtatsExporter
+            | Self::ApprentissageCalendrier
             | Self::PostbacCrous
             | Self::PostbacCrousSigner => &[Portee::Etablissement],
             Self::PilotageLire | Self::PilotageParametrer => &[Portee::Etablissement],

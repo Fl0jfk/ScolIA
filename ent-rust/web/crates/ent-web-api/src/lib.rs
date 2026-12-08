@@ -78,6 +78,8 @@ mod sante;
 mod sante_consignes;
 mod sante_inaptitudes;
 mod securite;
+mod structure_cours;
+mod structure_groupes;
 mod structure_offre;
 mod vie_scolaire;
 mod voyages;

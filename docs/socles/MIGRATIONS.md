@@ -839,6 +839,8 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 
 **2945** `pil_parametre_journal` (socle 47, lot PI1, réserve de contre-revue : journal en ajout seul des changements de paramètre d'indicateur, alimenté par déclencheur ; RLS posée dans la migration). Compte RLS : +1.
 
+**3027** `postbac_pba6_alternance` (socle 51, lot PBA6 : calendriers d'alternance versionnés et figés à la publication, jours, exceptions individuelles ; RLS posée dans la migration). Compte RLS de `tests_rls.rs` : +3. Droit `apprentissage.calendrier`.
+
 **2943** `pil_calcul_valeurs` (socle 47, lot PI3 : calculs, valeurs de cellules avec état de diffusion stocké, file à recalculer ; reconstructibles, purgées à la restauration ; RLS posée dans la migration).
 
 **2944** `pil_instantane` (socle 47, lot PI3 : instantanés figés et leurs lignes, jamais modifiés ni supprimés ; RLS posée dans la migration). Compte RLS de `tests_rls.rs` : +5 pour 2943 et 2944.
