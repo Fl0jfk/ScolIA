@@ -34,6 +34,7 @@ pub mod evaluations_secretariat;
 pub mod finances;
 pub mod finances_comptes;
 pub mod formulaires;
+pub mod groupes_structure;
 pub mod inclusion;
 pub mod individu;
 pub mod infirmerie;
