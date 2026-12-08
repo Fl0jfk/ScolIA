@@ -6,6 +6,30 @@ Légende des étapes d'un socle (D-021) : C = conception Opus, Pe = passe person
 
 ---
 
+## 2026-12-08 (mardi soir, 18 h 45 Paris) — point du jour
+
+Point court (consigne d'économie du quota). Pas de veille de la PR 93 : les verdicts viennent des runs d'ENT relevés ce soir.
+
+**Sur ENT.** ENT = **c7c0c775** (PR 413, écrans du socle 5, cours et groupes). **Pas de verdict sur cette tête** : son run « ENT Rust » est en attente. **Dernier run « ENT Rust » vert : 1248b01c** (PR 409, socle 47 PI0) ; le 71495a8d (PR 408) est en cours, a47fc861 a été annulé par le versement suivant. Le workflow « CI » est vert sur toutes les têtes récentes.
+
+ENT a été rouge cette nuit (runs sur 030aa60a et 2c02f50c, entre 0 h 30 et 1 h UTC) : le rejeu des migrations du journal RH (socle 49, PR 399/400) ; corrigé en avant par la PR 402 (gardes de rejeu, versée), puis revenu vert. Les versements s'étaient faits avant la fin d'ENT Rust sur leur dernier commit ; gel puis un versement à la fois jusqu'au retour stable.
+
+Versées depuis hier soir (vingt PR, par famille) : **paie (socle 49)** RH0, RH1a, RH1b, RH2a, RH2b, gardes de rejeu (402), RH3a ; **finances (socles 24 et 48)** guichet financier et payeurs F1/F2, comptes débiteurs, répartition à accepter côté famille, journal financier et quota ; **socle 51 (apprentissage)** PBA0, PBA1, PBA5 ; **socle 47 (indicateurs)** PI0, PI1 ; **socle 5 (structure)** écrans S5, S4, S6 ; **visio** VI1d ; **exercices en ligne** côté élève ; **CI** : garde mémoire du build serveur frontend (390).
+
+**Prêt mais pas encore sur ENT** : 92 PR ouvertes vers ENT, dont dix-huit hors brouillon : 414 (périodes d'évaluation), 411 (socle 47 PI3), 406 (socle 51 PBA6), 394 (visio VI1e), 389 (conseils B4), 382 (accueil AC4, un test des absences du personnel rouge de façon déterministe, à creuser), 371, 368, 354, 352, 344, 323, 317, 296, 281, 275, ainsi que la 262 et la 92 (anciennes, à trier).
+
+**En cours** : un fil de code actif (écrans de structure restants, fil 65) ; les autres sont en attente de relecture ou de CI.
+
+**Conçu mais pas codé** : la file écrite sur ent-mc0hoe n'a pas été remise à jour depuis le 26.
+
+**Décisions attendues de Florian** : aucune. L'autorisation permanente de versement tient ; au premier rouge, retour à une PR à la fois.
+
+**À fournir par Florian plus tard** : rien de nouveau (F-08 Scaleway, F-09 comptes Apple et Google Play avant mars 2027, exports anonymisés Charlemagne ; voir `A_FOURNIR_PAR_FLORIAN.md`).
+
+**Ce qui a coincé** : versements trop rapprochés cette nuit (399, 400, peut-être 398) avant le verdict d'ENT Rust : ENT rouge ~2 h, réparé en avant par la 402. Test r_ap10 des absences du personnel déterministe rouge sur la PR 382 (pas rouge sur ENT) : en cours d'analyse par son fil. Runners lents par moments ; relances impossibles tant que le run n'est pas terminé.
+
+---
+
 ## 2026-12-07 (lundi soir, 18 h 45 Paris) — point du jour
 
 Point court (consigne d'économie du quota). Pas de veille de la PR 93 : les verdicts viennent des runs d'ENT relevés ce soir.
