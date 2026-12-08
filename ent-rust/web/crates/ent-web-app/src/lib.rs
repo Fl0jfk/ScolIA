@@ -234,6 +234,7 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("referentiel/classes") view=modules::referentiel_admin::PageClassesAdmin/>
                     <Route path=path!("referentiel/calendrier") view=modules::referentiel_admin::PageCalendrier/>
                     <Route path=path!("referentiel/grille") view=modules::referentiel_admin::PageGrille/>
+                    <Route path=path!("referentiel/offre") view=modules::matieres_offre::PageMatieresOffre/>
                     <Route path=path!("direction/securite") view=modules::securite::PagePolitiqueSecurite/>
                     <Route path=path!("direction/protections") view=modules::protections::PageProtections/>
                     <Route path=path!("direction/fiches-reliees") view=modules::individu::PageFichesReliees/>

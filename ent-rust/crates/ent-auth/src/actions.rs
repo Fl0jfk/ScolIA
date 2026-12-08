@@ -325,6 +325,10 @@ pub enum Action {
     PostbacCrousSigner,
     /// Socle 33, lot VI1c : entrer dans une salle de visio dont on est un participant attendu (le contexte décide, R-VI1).
     /// Droit des personnels : les familles et les élèves n'ont aucun droit de catalogue, leur accès vient du contexte.
+    /// Socle 47, lot PI1 : lire les indicateurs de pilotage (agrégés, jamais nominatifs). Aucun rôle par défaut.
+    PilotageLire,
+    /// Socle 47, lot PI1 : paramétrer le pilotage (masquer un indicateur, relever le seuil k, périodes).
+    PilotageParametrer,
     VisioEntrer,
     /// Socle 33, lot VI1c : tenir une salle (ouvrir la session, admettre, exclure, fermer) comme hôte.
     VisioAnimer,
@@ -910,7 +914,7 @@ pub enum Portee {
 }
 
 impl Action {
-    pub const TOUTES: [Action; 371] = [
+    pub const TOUTES: [Action; 373] = [
         Action::NotesLire,
         Action::NotesSaisir,
         Action::CompetencesEvaluer,
@@ -1248,6 +1252,8 @@ impl Action {
         Action::RhEtatsExporter,
         // Socle 51, lot PBA6 (sans rôle par défaut).
         Action::ApprentissageCalendrier,
+        Action::PilotageLire,
+        Action::PilotageParametrer,
         // Socle 51, lot PBA5 (sans rôle par défaut).
         Action::PostbacCrous,
         Action::PostbacCrousSigner,
@@ -1464,6 +1470,8 @@ impl Action {
             Self::PaieLireAgrege => "paie.lire_agrege",
             Self::RhEtatsExporter => "rh.etats.exporter",
             Self::ApprentissageCalendrier => "apprentissage.calendrier",
+            Self::PilotageLire => "pilotage.lire",
+            Self::PilotageParametrer => "pilotage.parametrer",
             Self::PostbacCrous => "postbac.crous",
             Self::PostbacCrousSigner => "postbac.crous.signer",
             Self::VisioEntrer => "visio.entrer",
@@ -1841,6 +1849,8 @@ impl Action {
             Self::PaieLireAgrege => "Lire la masse salariale et les coûts agrégés (jamais nominatifs)",
             Self::RhEtatsExporter => "Préparer les états aux payeurs externes (mutualisateur, rectorat)",
             Self::ApprentissageCalendrier => "Apprentissage : calendriers d'alternance, exceptions individuelles, publication",
+            Self::PilotageLire => "Pilotage : lire les indicateurs agrégés de l'établissement",
+            Self::PilotageParametrer => "Pilotage : masquer un indicateur, relever son seuil de diffusion, ouvrir les périodes",
             Self::PostbacCrous => "Post-bac : boursiers, justificatifs d'assiduité, préparation de la liste CROUS",
             Self::PostbacCrousSigner => "Post-bac : dispenses d'assiduité, signature et transmission de la liste CROUS",
             Self::VisioEntrer => "Rejoindre une salle de visioconférence dont on est un participant attendu",
@@ -2297,6 +2307,7 @@ impl Action {
             | Self::ApprentissageCalendrier
             | Self::PostbacCrous
             | Self::PostbacCrousSigner => &[Portee::Etablissement],
+            Self::PilotageLire | Self::PilotageParametrer => &[Portee::Etablissement],
             Self::VisioEntrer | Self::VisioAnimer | Self::VisioParametrer => &[Portee::Etablissement],
             // Socle 23, lot B1 : la planification des conseils est d'établissement entier.
             Self::ConseilsPlanifier | Self::ConseilsDeleguer | Self::ConseilsParametrer | Self::ConseilsPreparer | Self::ConseilsTenir => &[Portee::Etablissement],
