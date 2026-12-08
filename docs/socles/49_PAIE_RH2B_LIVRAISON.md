@@ -16,3 +16,7 @@ Tests : `tests_paie_rh2` (7). Hors lot : requalification (CRH-08), titres de sé
 ## Points de droit du travail à valider avec un juriste (Q-RH5), non tranchés par le code
 
 Durées maximales de l'essai et de son renouvellement selon le type de contrat et la convention EPNL ; délais de préavis selon le motif de rupture ; conditions du CDD à terme imprécis (remplacement, objet défini) et délais de carence entre CDD ; seuils de requalification ; mentions obligatoires du contrat écrit ; règle de l'antidatage d'une fin de contrat.
+
+## Rejeu des migrations (correctif)
+
+Le test de rejeu (`la_reprise_est_rejouable…`) rejoue toutes les migrations sur une base déjà peuplée : une contrainte `CHECK` recréée avec une liste plus étroite que les lignes existantes échoue (`ent_rh_journal_action_check`, recréée par 2982, 2984 et 2985). Les migrations ne sont **pas** modifiées (règle 25, contrôle d'empreinte) : trois gardes de rejeu sont ajoutées à `GARDES_DE_REJEU` (`migrate.rs`), qui retirent juste avant chaque fichier les lignes de test portant un geste plus récent que la liste de ce fichier (journal en ajout seul : déclencheur suspendu le temps du DELETE). **Règle pour les lots suivants** : un lot qui élargit la liste des gestes du journal RH ajoute sa garde et met à jour celles de ses prédécesseurs.
