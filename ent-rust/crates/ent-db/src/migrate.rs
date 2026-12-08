@@ -1187,6 +1187,46 @@ const GARDES_DE_REJEU: &[(&str, &str)] = &[
         END IF;
     END $$",
     ),
+    // Socle 49 (paie) : 2982, 2984 et 2985 recréent chacune `ent_rh_journal_action_check` avec la liste des gestes de leur lot ;
+    // au rejeu, le journal contient déjà des gestes plus récents (tests des lots suivants) et l'ADD échouerait. On retire ces lignes
+    // de test (journal en ajout seul : le déclencheur est suspendu le temps du DELETE, puis rétabli). **Tout lot qui élargit la
+    // liste des gestes du journal RH ajoute ici sa garde et met à jour celle de ses prédécesseurs.**
+    // 2982 : gestes du dossier (RH1b).
+    (
+        "2982_paie_rh1b_dossier",
+        "DO $$ BEGIN
+        IF to_regclass('public.ent_rh_journal') IS NOT NULL THEN
+            ALTER TABLE public.ent_rh_journal DROP CONSTRAINT IF EXISTS ent_rh_journal_action_check;
+            ALTER TABLE public.ent_rh_journal DISABLE TRIGGER ent_rh_journal_ajout_seul;
+            DELETE FROM public.ent_rh_journal WHERE action NOT IN ('employeur_declare', 'salarie_enrole', 'nir_lu', 'iban_lu', 'iban_demande', 'iban_valide', 'iban_refuse', 'pieces_parametrees', 'piece_deposee', 'piece_retiree', 'dossier_lu');
+            ALTER TABLE public.ent_rh_journal ENABLE TRIGGER ent_rh_journal_ajout_seul;
+        END IF;
+    END $$",
+    ),
+    // 2984 : gestes des contrats (RH2a).
+    (
+        "2984_paie_rh2a_contrats",
+        "DO $$ BEGIN
+        IF to_regclass('public.ent_rh_journal') IS NOT NULL THEN
+            ALTER TABLE public.ent_rh_journal DROP CONSTRAINT IF EXISTS ent_rh_journal_action_check;
+            ALTER TABLE public.ent_rh_journal DISABLE TRIGGER ent_rh_journal_ajout_seul;
+            DELETE FROM public.ent_rh_journal WHERE action NOT IN ('employeur_declare', 'salarie_enrole', 'nir_lu', 'iban_lu', 'iban_demande', 'iban_valide', 'iban_refuse', 'pieces_parametrees', 'piece_deposee', 'piece_retiree', 'dossier_lu', 'contrat_prepare', 'contrat_signe', 'contrat_annule', 'avenant_prepare', 'avenant_signe', 'remuneration_fixee', 'remuneration_lue');
+            ALTER TABLE public.ent_rh_journal ENABLE TRIGGER ent_rh_journal_ajout_seul;
+        END IF;
+    END $$",
+    ),
+    // 2985 : gestes de l'essai et des fins de contrat (RH2b).
+    (
+        "2985_paie_rh2b_essai_ruptures",
+        "DO $$ BEGIN
+        IF to_regclass('public.ent_rh_journal') IS NOT NULL THEN
+            ALTER TABLE public.ent_rh_journal DROP CONSTRAINT IF EXISTS ent_rh_journal_action_check;
+            ALTER TABLE public.ent_rh_journal DISABLE TRIGGER ent_rh_journal_ajout_seul;
+            DELETE FROM public.ent_rh_journal WHERE action NOT IN ('employeur_declare', 'salarie_enrole', 'nir_lu', 'iban_lu', 'iban_demande', 'iban_valide', 'iban_refuse', 'pieces_parametrees', 'piece_deposee', 'piece_retiree', 'dossier_lu', 'contrat_prepare', 'contrat_signe', 'contrat_annule', 'avenant_prepare', 'avenant_signe', 'remuneration_fixee', 'remuneration_lue', 'essai_renouvele', 'contrat_termine', 'contrat_rompu', 'terme_modifie', 'fin_annoncee');
+            ALTER TABLE public.ent_rh_journal ENABLE TRIGGER ent_rh_journal_ajout_seul;
+        END IF;
+    END $$",
+    ),
     // 2412 rejoue la reprise de l'ancien cahier (`SELECT … FROM ent_cdt_reprise(NULL)`) ; en installation elle passe
     // avant 2407, mais au rejeu le gel des années closes (2407) existe déjà et refuserait, à raison, ses INSERT dans une
     // année figée : le gel n'a AUCUNE exception (une exception par pile d'appel ou par drapeau est contournable). On

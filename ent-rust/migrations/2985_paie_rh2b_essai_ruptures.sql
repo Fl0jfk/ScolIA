@@ -76,5 +76,4 @@ ALTER TABLE public.ent_rh_journal ADD CONSTRAINT ent_rh_journal_action_check CHE
     'employeur_declare', 'salarie_enrole', 'nir_lu', 'iban_lu', 'iban_demande', 'iban_valide', 'iban_refuse',
     'pieces_parametrees', 'piece_deposee', 'piece_retiree', 'dossier_lu',
     'contrat_prepare', 'contrat_signe', 'contrat_annule', 'avenant_prepare', 'avenant_signe', 'remuneration_fixee',
-    'remuneration_lue', 'essai_renouvele', 'contrat_termine', 'contrat_rompu', 'terme_modifie', 'fin_annoncee'))
-    NOT VALID; -- rejouable : les gestes des lots suivants existent déjà au rejeu
+    'remuneration_lue', 'essai_renouvele', 'contrat_termine', 'contrat_rompu', 'terme_modifie', 'fin_annoncee'));

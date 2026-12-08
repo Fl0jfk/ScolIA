@@ -51,7 +51,6 @@ CREATE UNIQUE INDEX IF NOT EXISTS ent_rh_dossier_piece_document_uq
 ALTER TABLE public.ent_rh_journal DROP CONSTRAINT IF EXISTS ent_rh_journal_action_check;
 ALTER TABLE public.ent_rh_journal ADD CONSTRAINT ent_rh_journal_action_check CHECK (action IN (
     'employeur_declare', 'salarie_enrole', 'nir_lu', 'iban_lu', 'iban_demande', 'iban_valide', 'iban_refuse',
-    'pieces_parametrees', 'piece_deposee', 'piece_retiree', 'dossier_lu'))
-    NOT VALID; -- rejouable : les gestes plus récents (lots suivants) existent déjà au rejeu
+    'pieces_parametrees', 'piece_deposee', 'piece_retiree', 'dossier_lu'));
 
 SELECT ent_rls_poser(ARRAY['ent_rh_piece_attendue', 'ent_rh_dossier_piece']);
