@@ -825,3 +825,5 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 **2985** `paie_rh2b_essai_ruptures` (renouvellement de l'essai, motif de fin, immuabilité du contrat signé avec terme modifiable par le seul avenant de durée signé, suppression d'un contrat ou avenant signé interdite ; gestes du journal RH étendus). Aucune table nouvelle : compte RLS inchangé.
 
 **2986** `paie_rh3a_compteurs_regime` (types de compteurs, mouvements en ajout seul en millièmes entiers, régime de temps d'un contrat ; gestes du journal RH étendus avec garde de rejeu). +3 tables RLS.
+
+**3026** `postbac_pba5_crous` (socle 51, lot PBA5 : `ent_postbac_boursier` sans échelon, `ent_postbac_dispense_assiduite`, `ent_postbac_justificatif_demande` (conclusion non modifiable), `ent_postbac_liste_crous` et ses lignes figées à la signature ; RLS posée dans la migration). Compte RLS de `tests_rls.rs` : +5. Droits `postbac.crous` et `postbac.crous.signer` (sans rôle par défaut).
