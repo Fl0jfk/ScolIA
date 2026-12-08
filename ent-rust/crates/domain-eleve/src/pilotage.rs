@@ -320,12 +320,12 @@ mod tests {
         assert_eq!(d[0][2], MasqueSecondaire);
         assert_eq!(d[1][1], MasqueSecondaire);
         // Chaque ligne et chaque colonne a désormais zéro ou au moins deux cases masquées.
-        for i in 0..2 {
-            let n = d[i].iter().filter(|x| x.masquee()).count();
+        for (i, ligne) in d.iter().enumerate() {
+            let n = ligne.iter().filter(|x| x.masquee()).count();
             assert!(n != 1, "ligne {i}");
         }
         for j in 0..3 {
-            let n = (0..2).filter(|&i| d[i][j].masquee()).count();
+            let n = d.iter().filter(|r| r[j].masquee()).count();
             assert!(n != 1, "colonne {j}");
         }
     }
