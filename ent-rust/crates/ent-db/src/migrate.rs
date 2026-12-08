@@ -930,6 +930,8 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("2942_pil_parametres_periodes"),
     // Socle 47, lot PI1 (2945 : journal en ajout seul des changements de paramètre ; **fin de tableau**, règle 38).
     m!("2945_pil_parametre_journal"),
+    // Socle 51, lot PBA6 (3027 : calendriers d'alternance versionnés et figés à la publication, exceptions individuelles ; **fin de tableau**, règle 38).
+    m!("3027_postbac_pba6_alternance"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un

@@ -838,3 +838,5 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 **2942** `pil_parametres_periodes` (socle 47, lot PI1 : paramètres d'indicateur, périodes, modalités ; RLS posée dans la migration). Compte RLS de `tests_rls.rs` : +3. Droits `pilotage.lire` et `pilotage.parametrer`.
 
 **2945** `pil_parametre_journal` (socle 47, lot PI1, réserve de contre-revue : journal en ajout seul des changements de paramètre d'indicateur, alimenté par déclencheur ; RLS posée dans la migration). Compte RLS : +1.
+
+**3027** `postbac_pba6_alternance` (socle 51, lot PBA6 : calendriers d'alternance versionnés et figés à la publication, jours, exceptions individuelles ; RLS posée dans la migration). Compte RLS de `tests_rls.rs` : +3. Droit `apprentissage.calendrier`.
