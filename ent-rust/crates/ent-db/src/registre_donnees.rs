@@ -1298,6 +1298,7 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_personne_preference_version_plage", "dossier_personnes", Portee::Etablissement).perso().export(),
     t("ent_personne_reserve", "dossier_personnes", Portee::Etablissement).perso().export(),
     t("ent_personne_version", "dossier_personnes", Portee::Etablissement).perso().export(),
+    t("ent_pil_consultation", "identite_acces", Portee::Etablissement).perso(),
     t("ent_politique_securite", "identite_acces", Portee::Etablissement),
     t("ent_preference_notification", "communication_technique", Portee::Etablissement).perso().export(),
     t("ent_preinscription_verification", "inscriptions", Portee::Etablissement).perso().neutralise(N_PURGE).exc(Exception::SansRls, "jeton de vérification d'e-mail résolu avant de connaître l'établissement (lien reçu par e-mail)"),
