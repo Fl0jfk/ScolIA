@@ -923,6 +923,8 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // réduite à une projection ; **fin de tableau**, règle 38). Sous 3808 : `MIGRATION_TAG` inchangé.
     m!("3020_postbac_pba1_statut_date"),
     m!("3021_postbac_pba0_statut_inscription"),
+    // Socle 47, lot PI0 (2940 : journal des lectures du copilote ; **fin de tableau**, règle 38).
+    m!("2940_pil_consultation"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
