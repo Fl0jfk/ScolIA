@@ -834,3 +834,7 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 **2941** `pil_catalogue` (socle 47, lot PI1 : catalogue des indicateurs en référence globale, sans RLS : domaines, axes, indicateurs, versions, axes autorisés, croisements interdits ; amorçage des 29 indicateurs d'effectifs, de structure, d'inscriptions et d'assiduité).
 
 **2942** `pil_parametres_periodes` (socle 47, lot PI1 : paramètres d'indicateur, périodes, modalités ; RLS posée dans la migration). Compte RLS de `tests_rls.rs` : +3. Droits `pilotage.lire` et `pilotage.parametrer`.
+
+**2943** `pil_calcul_valeurs` (socle 47, lot PI3 : calculs, valeurs de cellules avec état de diffusion stocké, file à recalculer ; reconstructibles, purgées à la restauration ; RLS posée dans la migration).
+
+**2944** `pil_instantane` (socle 47, lot PI3 : instantanés figés et leurs lignes, jamais modifiés ni supprimés ; RLS posée dans la migration). Compte RLS de `tests_rls.rs` : +5 pour 2943 et 2944.

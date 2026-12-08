@@ -460,3 +460,29 @@ fn masquer(grille: &mut [Vec<Diffusion>], eff: &[Vec<i64>]) -> bool {
     pilotage::masquage_secondaire(grille, eff)
 }
 
+
+#[cfg(test)]
+mod architecture {
+    /// R-PI4 : aucune autre fonction ne lit `pil_valeur` que la porte unique (et ce module). Les tests et les migrations sont exclus.
+    #[test]
+    fn aucune_autre_lecture_de_pil_valeur() {
+        let dossier = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut fautifs = Vec::new();
+        for e in std::fs::read_dir(dossier).unwrap() {
+            let p = e.unwrap().path();
+            let nom = p.file_name().unwrap().to_string_lossy().to_string();
+            if !nom.ends_with(".rs") || nom.starts_with("tests_") || nom == "pilotage_pi3.rs" || nom == "registre_donnees.rs" {
+                continue;
+            }
+            let src = std::fs::read_to_string(&p).unwrap();
+            let lu = src.lines().any(|l| {
+                let l = l.to_lowercase();
+                (l.contains("from pil_valeur") || l.contains("join pil_valeur") || l.contains("pil_valeur v")) && !l.trim_start().starts_with("//")
+            });
+            if lu {
+                fautifs.push(nom);
+            }
+        }
+        assert!(fautifs.is_empty(), "lecture de pil_valeur hors de la porte unique : {fautifs:?}");
+    }
+}

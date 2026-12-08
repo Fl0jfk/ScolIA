@@ -1088,6 +1088,8 @@ mod tests_paie_rh1b;
 #[cfg(all(test, feature = "labo"))]
 mod tests_pilotage_pi1;
 #[cfg(all(test, feature = "labo"))]
+mod tests_pilotage_pi3;
+#[cfg(all(test, feature = "labo"))]
 mod tests_postbac_pba5;
 #[cfg(all(test, feature = "labo"))]
 mod tests_postbac_pba1;
