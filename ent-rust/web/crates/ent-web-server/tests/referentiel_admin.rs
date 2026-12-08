@@ -441,7 +441,8 @@ async fn droits_du_moteur_navigation_et_refus() {
             navigation::VOYAGES,
             navigation::MESSAGES,
             navigation::REINSCRIPTION,
-            navigation::MES_FACTURES
+            navigation::MES_FACTURES,
+            navigation::REPARTITION_PAYEURS
         ]
     );
 
