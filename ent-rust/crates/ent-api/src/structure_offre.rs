@@ -776,3 +776,130 @@ mod tests_alignement_enseignements_web {
         assert_eq!(lu.avis.as_deref(), Some("favorable"));
     }
 }
+
+#[cfg(test)]
+mod tests_alignement_offre_gestion_web {
+    //! Garde : les corps de création et de modification des offres, des prérequis, des règles de choix et des
+    //! incompatibilités écrits par le frontend (`ent-types::structure_offre`) se lisent avec les types du serveur,
+    //! et les vues du serveur se lisent avec ceux du frontend.
+    use super::*;
+    use ent_types::structure_offre as dto;
+
+    #[test]
+    fn creation_d_offre_du_frontend_lisible_par_le_serveur() {
+        let corps = dto::OffreSaisieDto {
+            annee_id: Uuid::nil(),
+            code: "LATIN".into(),
+            libelle: "Latin".into(),
+            matiere_id: None,
+            modalite: "option_facultative".into(),
+            code_modalite_election: Some("LAT".into()),
+            admission: Some("sur_avis".into()),
+            hors_contrat: true,
+            capacite: Some(24),
+            ouvert_aux_voeux: true,
+            public_type: Some("groupe".into()),
+            date_limite_choix: NaiveDate::from_ymd_opt(2026, 6, 15),
+            ordre: Some(3),
+            niveau_ids: vec![Uuid::nil()],
+            mef_ids: vec![],
+        };
+        let lu: OffreSaisie =
+            serde_json::from_value(serde_json::to_value(&corps).unwrap()).unwrap();
+        assert_eq!(lu.code, "LATIN");
+        assert_eq!(lu.admission.as_deref(), Some("sur_avis"));
+        assert_eq!(lu.capacite, Some(24));
+        assert!(lu.hors_contrat && lu.ouvert_aux_voeux);
+        assert_eq!(lu.niveau_ids.len(), 1);
+        assert_eq!(lu.ordre, Some(3));
+    }
+
+    #[test]
+    fn modification_d_offre_n_envoie_que_ce_qui_change() {
+        let vide = serde_json::to_value(dto::OffreModifDto::default()).unwrap();
+        assert_eq!(vide, serde_json::json!({}));
+        let corps = dto::OffreModifDto {
+            libelle: Some("Latin renforcé".into()),
+            retirer_capacite: true,
+            niveau_ids: Some(vec![Uuid::nil()]),
+            ..Default::default()
+        };
+        let lu: OffreModif = serde_json::from_value(serde_json::to_value(&corps).unwrap()).unwrap();
+        assert_eq!(lu.libelle.as_deref(), Some("Latin renforcé"));
+        assert!(lu.retirer_capacite && lu.capacite.is_none());
+        assert_eq!(lu.niveau_ids.map(|n| n.len()), Some(1));
+        assert!(lu.mef_ids.is_none() && lu.modalite.is_none());
+    }
+
+    #[test]
+    fn prerequis_regle_et_incompatibilite_du_frontend_lisibles_par_le_serveur() {
+        let p = dto::PrerequisSaisieDto {
+            r#type: "offre_meme_annee".into(),
+            prerequis_offre_id: Some(Uuid::nil()),
+            prerequis_matiere_id: None,
+            bloquant: false,
+        };
+        let lu: PrerequisSaisie =
+            serde_json::from_value(serde_json::to_value(&p).unwrap()).unwrap();
+        assert_eq!(lu.r#type, "offre_meme_annee");
+        assert!(!lu.bloquant && lu.prerequis_offre_id.is_some());
+
+        let r = dto::RegleChoixSaisieDto {
+            annee_id: Uuid::nil(),
+            niveau_id: Some(Uuid::nil()),
+            mef_id: None,
+            libelle: "Langue 2".into(),
+            offre_ids: vec![Uuid::nil()],
+            min: 1,
+            max: Some(1),
+            bloquant: true,
+        };
+        let lu: RegleSaisie = serde_json::from_value(serde_json::to_value(&r).unwrap()).unwrap();
+        assert_eq!((lu.min, lu.max), (1, Some(1)));
+        assert!(lu.mef_id.is_none() && lu.bloquant);
+
+        let i = dto::IncompatibiliteSaisieDto {
+            offre_a: Uuid::nil(),
+            offre_b: Uuid::max(),
+            motif: Some("Même plage horaire".into()),
+            bloquant: false,
+        };
+        let lu: IncompatibiliteSaisie =
+            serde_json::from_value(serde_json::to_value(&i).unwrap()).unwrap();
+        assert_eq!(lu.offre_b, Uuid::max());
+        assert!(!lu.bloquant);
+    }
+
+    #[test]
+    fn regle_et_incompatibilite_du_serveur_lisibles_par_le_frontend() {
+        let v = RegleVue {
+            id: Uuid::nil(),
+            annee_id: Uuid::nil(),
+            niveau_id: None,
+            mef_id: Some(Uuid::nil()),
+            libelle: "Langue 2".into(),
+            offre_ids: vec![Uuid::nil()],
+            min: 1,
+            max: None,
+            bloquant: true,
+            archivee_le: None,
+        };
+        let lu: dto::RegleChoixDto =
+            serde_json::from_value(serde_json::to_value(&v).unwrap()).unwrap();
+        assert_eq!(lu.offre_ids.len(), 1);
+        assert!(lu.max.is_none() && lu.niveau_id.is_none() && lu.archivee_le.is_none());
+
+        let v = IncompatibiliteVue {
+            id: Uuid::nil(),
+            annee_id: Uuid::nil(),
+            offre_a: Uuid::nil(),
+            offre_b: Uuid::max(),
+            motif: None,
+            bloquant: true,
+            archivee_le: Some(chrono::Utc::now()),
+        };
+        let lu: dto::IncompatibiliteDto =
+            serde_json::from_value(serde_json::to_value(&v).unwrap()).unwrap();
+        assert!(lu.archivee_le.is_some() && lu.motif.is_none());
+    }
+}
