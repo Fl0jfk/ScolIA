@@ -91,6 +91,7 @@ async fn type_du_contrat(
     sqlx::query_scalar(
         "SELECT type_contrat FROM ent_rh_contrat WHERE etablissement_id = $1 AND salarie_id = $2 \
             AND etat IN ('prepare', 'signe', 'en_cours') AND (au IS NULL OR au >= $3) \
+            AND (fin_le IS NULL OR fin_le >= $3) \
           ORDER BY (du > $3), du LIMIT 1",
     )
     .bind(etab)
