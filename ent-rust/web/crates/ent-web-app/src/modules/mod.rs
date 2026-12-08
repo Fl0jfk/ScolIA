@@ -39,6 +39,7 @@ pub mod infirmerie;
 pub mod inscriptions;
 pub mod journee_vs;
 pub mod liens_en_attente;
+pub mod matieres_offre;
 pub mod mes_files;
 pub mod messagerie;
 pub mod messagerie_suivi;

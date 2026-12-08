@@ -543,3 +543,76 @@ async fn enseignements_reprise(
             .map_err(map_db)?,
     ))
 }
+
+#[cfg(test)]
+mod tests_alignement_web {
+    //! Garde : le JSON du serveur se lit avec les types partagés du frontend (`ent-types::structure_offre`),
+    //! et le corps envoyé par le frontend se lit avec les types du serveur.
+    use super::*;
+    use chrono::Utc;
+    use ent_types::structure_offre as dto;
+
+    #[test]
+    fn matiere_du_serveur_lisible_par_le_frontend() {
+        let m = MatiereDetail {
+            id: Uuid::nil(),
+            code: "FR".into(),
+            libelle: "Français".into(),
+            libelle_court: Some("Fr".into()),
+            couleur: Some("#2F6FED".into()),
+            famille: Some("Lettres".into()),
+            parent_id: None,
+            code_national: Some("100100".into()),
+            source_nomenclature: None,
+            archivee_le: Some(Utc::now()),
+        };
+        let lu: dto::MatiereDto =
+            serde_json::from_value(serde_json::to_value(&m).unwrap()).unwrap();
+        assert_eq!(lu.code, "FR");
+        assert_eq!(lu.famille.as_deref(), Some("Lettres"));
+        assert!(lu.archivee_le.is_some());
+    }
+
+    #[test]
+    fn corps_du_frontend_lisibles_par_le_serveur() {
+        let s = dto::MatiereSaisieDto {
+            code: "FR".into(),
+            libelle: "Français".into(),
+            libelle_court: None,
+            couleur: None,
+            famille: Some("Lettres".into()),
+            code_national: None,
+        };
+        let lu: MatiereSaisie = serde_json::from_value(serde_json::to_value(&s).unwrap()).unwrap();
+        assert_eq!(lu.famille.as_deref(), Some("Lettres"));
+        let modif = dto::MatiereModifDto {
+            famille: Some(String::new()),
+            ..Default::default()
+        };
+        let lu: MatiereModif =
+            serde_json::from_value(serde_json::to_value(&modif).unwrap()).unwrap();
+        assert_eq!(lu.famille.as_deref(), Some(""), "chaîne vide = effacer");
+        assert!(lu.libelle.is_none(), "champ absent = inchangé");
+        let f = dto::FermetureOffreDto {
+            motif: "Plus d'enseignant".into(),
+            effet: None,
+            confirmer: false,
+        };
+        let lu: FermetureBody = serde_json::from_value(serde_json::to_value(&f).unwrap()).unwrap();
+        assert!(!lu.confirmer && lu.effet.is_none());
+    }
+
+    #[test]
+    fn apercu_de_fermeture_lisible_sans_liste_d_eleves() {
+        let a = ApercuFermeture {
+            offre_id: Uuid::nil(),
+            ferme: false,
+            nb_acceptes: 3,
+            nb_en_attente: 1,
+            eleve_ids: vec![Uuid::nil()],
+        };
+        let json = serde_json::to_value(&a).unwrap();
+        let lu: dto::ApercuFermetureDto = serde_json::from_value(json).unwrap();
+        assert_eq!((lu.nb_acceptes, lu.nb_en_attente, lu.ferme), (3, 1, false));
+    }
+}
