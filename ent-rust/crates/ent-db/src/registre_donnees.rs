@@ -1345,7 +1345,7 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_revue_acces_ligne", "personnels", Portee::Etablissement).perso().export(),
     // Socle 49 (paie), lot RH1a : NIR et IBAN de salarié scellés ; aucun export de portabilité tant que la double validation
     // (D-041) n'est pas livrée (RH0 : aucune donnée de paie hors de cette brique).
-    t("ent_rh_avenant", "paie_rh", Portee::Etablissement),
+    t("ent_rh_avenant", "paie_rh", Portee::Etablissement).perso(),
     t("ent_rh_contrat", "paie_rh", Portee::Etablissement).perso(),
     t("ent_rh_dossier_piece", "paie_rh", Portee::Etablissement).perso(),
     t("ent_rh_employeur", "paie_rh", Portee::Etablissement).perso(),

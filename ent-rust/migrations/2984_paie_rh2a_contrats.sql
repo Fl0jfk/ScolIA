@@ -3,6 +3,9 @@
 -- immuable (déclencheur) ; un seul contrat actif à la fois par salarié (exclusion). Montants en centimes, quotité en points
 -- de base (10 000 = 100 %) : jamais de flottant. Aucune colonne JSON ni tableau (D-036). Additive et rejouable.
 
+-- Les exclusions ci-dessous combinent l'égalité d'uuid et le chevauchement de périodes (précédents : 2302, 2386, 2641).
+CREATE EXTENSION IF NOT EXISTS btree_gist;
+
 -- ───────────────────────── 1. Contrat ─────────────────────────
 CREATE TABLE IF NOT EXISTS public.ent_rh_contrat (
     id UUID PRIMARY KEY,
@@ -63,8 +66,13 @@ CREATE INDEX IF NOT EXISTS ent_rh_contrat_salarie_idx ON public.ent_rh_contrat (
 -- document peuvent évoluer.
 CREATE OR REPLACE FUNCTION public.ent_trg_rh_contrat_immuable() RETURNS trigger AS $$
 BEGIN
+    -- Un contrat signé ne redevient pas « préparé » (il serait modifiable puis signé de nouveau sans avenant).
+    IF OLD.etat <> 'prepare' AND NEW.etat = 'prepare' THEN
+        RAISE EXCEPTION 'contrat signé : retour à l''état préparé interdit';
+    END IF;
     IF OLD.etat <> 'prepare' AND (
-        NEW.type_contrat IS DISTINCT FROM OLD.type_contrat OR NEW.motif_cdd IS DISTINCT FROM OLD.motif_cdd
+        NEW.essai_fin IS DISTINCT FROM OLD.essai_fin OR NEW.terme_imprecis IS DISTINCT FROM OLD.terme_imprecis
+        OR NEW.type_contrat IS DISTINCT FROM OLD.type_contrat OR NEW.motif_cdd IS DISTINCT FROM OLD.motif_cdd
         OR NEW.remplace_salarie_id IS DISTINCT FROM OLD.remplace_salarie_id OR NEW.du IS DISTINCT FROM OLD.du
         OR NEW.au IS DISTINCT FROM OLD.au OR NEW.quotite_bps IS DISTINCT FROM OLD.quotite_bps
         OR NEW.duree_hebdo_minutes IS DISTINCT FROM OLD.duree_hebdo_minutes
