@@ -133,14 +133,16 @@ impl PgEnt {
         let sens = Sensibilite::depuis(&l.sensibilite).ok_or_else(introuvable)?;
         pilotage::k_applique(i64::from(l.k_defaut), sens, k).map_err(erreur)?;
         sqlx::query(
-            "INSERT INTO pil_parametre_indicateur (id, etablissement_id, indicateur_code, masque, k) VALUES ($1,$2,$3,$4,$5) \
-             ON CONFLICT (etablissement_id, indicateur_code) DO UPDATE SET masque = EXCLUDED.masque, k = EXCLUDED.k, modifie_le = now()",
+            "INSERT INTO pil_parametre_indicateur (id, etablissement_id, indicateur_code, masque, k, modifie_par_user_id) VALUES ($1,$2,$3,$4,$5,$6) \
+             ON CONFLICT (etablissement_id, indicateur_code) DO UPDATE SET masque = EXCLUDED.masque, k = EXCLUDED.k, \
+                modifie_par_user_id = EXCLUDED.modifie_par_user_id, modifie_le = now()",
         )
         .bind(Uuid::new_v4())
         .bind(etab)
         .bind(code)
         .bind(masque)
         .bind(k.map(|k| k as i16))
+        .bind(acteur)
         .execute(&mut *tx)
         .await
         .map_err(db)?;

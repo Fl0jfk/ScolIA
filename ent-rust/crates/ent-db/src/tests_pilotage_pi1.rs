@@ -42,6 +42,18 @@ async fn catalogue_parametres_periodes_et_controle_de_demande() {
     assert!(ent.pilotage_parametrer(etab, dir, "direction", "inconnu.x", false, None).await.is_err());
     let cat = ent.pilotage_catalogue(etab, dir, "direction").await.unwrap();
     assert_eq!(cat.iter().find(|i| i.code == "effectifs.au_jour").unwrap().k, 8);
+    // Trace en ajout seul de chaque changement : posé (k 8), puis les refus ne laissent rien.
+    let trace: Vec<(Option<i16>, Option<i16>, Option<Uuid>)> = sqlx::query_as(
+        "SELECT k_avant, k_apres, acteur_user_id FROM pil_parametre_journal WHERE etablissement_id = $1 AND indicateur_code = 'effectifs.au_jour' ORDER BY le",
+    ).bind(etab).fetch_all(ent.pool_verif()).await.unwrap();
+    assert_eq!(trace, vec![(None, Some(8), Some(dir))]);
+    ent.pilotage_parametrer(etab, dir, "direction", "effectifs.au_jour", false, Some(9)).await.unwrap();
+    let (n, avant): (i64, Option<i16>) = sqlx::query_as(
+        "SELECT count(*), max(k_avant) FROM pil_parametre_journal WHERE etablissement_id = $1 AND indicateur_code = 'effectifs.au_jour'",
+    ).bind(etab).fetch_one(ent.pool_verif()).await.unwrap();
+    assert_eq!((n, avant), (2, Some(8)));
+    assert!(sqlx::query("UPDATE pil_parametre_journal SET k_apres = 1 WHERE etablissement_id = $1").bind(etab).execute(ent.pool_verif()).await.is_err());
+    assert!(sqlx::query("DELETE FROM pil_parametre_journal WHERE etablissement_id = $1").bind(etab).execute(ent.pool_verif()).await.is_err());
     // Masquer : l'indicateur disparaît du catalogue et de toute demande.
     ent.pilotage_parametrer(etab, dir, "direction", "effectifs.moyen", true, None).await.unwrap();
     assert!(ent.pilotage_catalogue(etab, dir, "direction").await.unwrap().iter().all(|i| i.code != "effectifs.moyen"));
