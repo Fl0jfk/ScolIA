@@ -17,3 +17,9 @@ Aucune règle métier côté écran : somme des parts, pièce exigée, comptes l
 ## Reste à faire (lots suivants)
 - Espace famille : mes comptes (`/finances/mes-comptes`), acceptation ou refus d'une désignation, demande de répartition d'un parent seul.
 - Pièce jointe d'un jugement (document), transfert à l'élève majeur, journal financier, réglage du quota du guichet.
+
+## Journal financier et quota du guichet (`/web/journal-financier`)
+
+- Journal append-only des gestes financiers (50 / 100 / 200 / 500 lignes), dates en heure de Paris, gestes et casquettes en libellés lisibles.
+- Quota quotidien du guichet par agent (1 à 1000, 30 par défaut) : formulaire visible seulement avec `facturation.parametrer` ; le serveur reste seul juge (403 affiché en information).
+- Entrée de menu « Journal financier » dans le bloc facturation du personnel.
