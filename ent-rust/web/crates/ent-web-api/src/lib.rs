@@ -81,6 +81,7 @@ mod securite;
 mod structure_cours;
 mod structure_groupes;
 mod structure_offre;
+mod structure_periodes;
 mod vie_scolaire;
 mod voyages;
 mod voyages_series;
