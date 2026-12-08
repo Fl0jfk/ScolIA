@@ -297,3 +297,65 @@ pub struct EcheanceDto {
     pub le: NaiveDate,
     pub jours_restants: i32,
 }
+
+// ───────────────────────── Lot RH3a : compteurs et régime de temps ─────────────────────────
+
+/// Corps de `POST /rh/compteurs/types` (`rh.temps.gerer`) : déclare un type de compteur de l'établissement.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DeclarerCompteurBody {
+    /// `cp`, `repos`, `heures_annualisees` ou `cet`.
+    pub code: String,
+    pub libelle: String,
+    /// `jours` ou `heures`.
+    pub unite: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CompteurTypeDto {
+    pub id: Uuid,
+    pub code: String,
+    pub libelle: String,
+    pub unite: String,
+}
+
+/// Corps de `POST /rh/salaries/{id}/compteurs/{code}/mouvements` (`rh.temps.gerer`). La quantité est en millièmes,
+/// **positive** pour une acquisition ou une prise (le serveur donne le signe) ; signée pour une correction ou une reprise.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MouvementCompteurBody {
+    /// `acquisition`, `prise`, `correction` ou `reprise` (`recalage_paie` est réservé au retour de paie).
+    pub origine: String,
+    pub date: NaiveDate,
+    pub quantite_milli: i64,
+    #[serde(default)]
+    pub motif: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct SoldeDto {
+    pub code: String,
+    pub libelle: String,
+    pub unite: String,
+    pub solde_milli: i64,
+}
+
+/// Corps de `PUT /rh/contrats/{id}/regime-temps` (`rh.temps.gerer`).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DefinirRegimeBody {
+    pub du: NaiveDate,
+    pub annualise: bool,
+    /// Heures annuelles en millièmes (exigées si annualisé, interdites sinon).
+    #[serde(default)]
+    pub heures_annuelles_milli: Option<i64>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct RegimeTempsDto {
+    pub id: Uuid,
+    pub du: NaiveDate,
+    pub au: Option<NaiveDate>,
+    pub annualise: bool,
+    pub heures_annuelles_milli: Option<i64>,
+}
