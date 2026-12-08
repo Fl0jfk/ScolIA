@@ -27,6 +27,7 @@ pub mod edt;
 pub mod edt_semaine;
 pub mod eleves;
 pub mod eleves_qualite;
+pub mod enseignements_eleve;
 pub mod evaluations;
 pub mod evaluations_famille;
 pub mod evaluations_periode;
