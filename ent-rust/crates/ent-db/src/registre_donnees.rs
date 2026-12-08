@@ -849,6 +849,8 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_eleve_scolarisation", "dossier_eleve", Portee::Etablissement).perso().export(),
     t("ent_eleve_scolarite_annee", "dossier_eleve", Portee::Etablissement).perso().export(),
     t("ent_eleve_scolarite_ecart", "dossier_eleve", Portee::Etablissement).perso().export(),
+    t("ent_eleve_statut", "dossier_eleve", Portee::Etablissement).perso().export(),
+    t("ent_eleve_statut_journal", "dossier_eleve", Portee::Etablissement).perso(),
     t("ent_email_change", "identite_acces", Portee::Technique).perso().neutralise(N_PURGE).avec_etab(),
     t("ent_entreprise", "dossier_eleve", Portee::Etablissement).perso().export(),
     t("ent_entreprise_contact", "stages", Portee::Etablissement).perso().export(),

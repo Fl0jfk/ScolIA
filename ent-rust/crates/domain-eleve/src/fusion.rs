@@ -216,6 +216,8 @@ pub const TABLES_ELEVE: &[TableEleve] = &[
     d("ent_eleve_scolarisation", &["id"]),
     d("ent_eleve_scolarite_annee", &["id"]),
     r("ent_eleve_scolarite_ecart", &["id"], "diagnostic du statut dérivé"),
+    r("ent_eleve_statut", &["id"], "période de statut d'apprenant (socle 51, PBA1) : sans chevauchement et immuable (exclusion et déclencheur de 3020), elle reste sur la fiche où elle a été ouverte, lisible via la fusion"),
+    r("ent_eleve_statut_journal", &["id"], "journal du statut d'apprenant (socle 51, PBA1) : ajout seul, reste sur la fiche concernée"),
     d("ent_equipe_reunion", &["id"]),
     r("ent_fac_ligne", &["id"], "ligne de facture : pièce comptable immuable une fois émise (déclencheur de la migration 520) et écriture réservée au service de facturation (R-F1, socle 24) ; elle reste sur la fiche facturée, la fusion ne réécrit jamais une pièce"),
     d("ent_fiche_sante", &["id"]),
