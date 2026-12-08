@@ -840,3 +840,7 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 **2945** `pil_parametre_journal` (socle 47, lot PI1, réserve de contre-revue : journal en ajout seul des changements de paramètre d'indicateur, alimenté par déclencheur ; RLS posée dans la migration). Compte RLS : +1.
 
 **3027** `postbac_pba6_alternance` (socle 51, lot PBA6 : calendriers d'alternance versionnés et figés à la publication, jours, exceptions individuelles ; RLS posée dans la migration). Compte RLS de `tests_rls.rs` : +3. Droit `apprentissage.calendrier`.
+
+**3029** `postbac_pba6_exception_trace` (socle 51, correctif PBA6 : journal en ajout seul des exceptions individuelles d'alternance, alimenté par déclencheur ; RLS posée dans la migration).
+
+**3030** `postbac_pba7_contrats` (socle 51, lot PBA7 : contrats d'apprentissage en copie de lecture, faits en ajout seul, maîtres d'apprentissage, liens nominatifs par jeton haché et leur journal d'accès ; RLS posée dans la migration). Compte RLS de `tests_rls.rs` : +6 pour 3029 et 3030. Droit `apprentissage.contrats`.

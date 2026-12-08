@@ -316,7 +316,8 @@ impl PgEnt {
         Ok(id)
     }
 
-    /// PBA-171 : exception individuelle (un jour, un lieu, un motif obligatoire). Remplace l'exception du même jour.
+    /// PBA-171 : exception individuelle (un jour, un lieu, un motif obligatoire). Remplace l'exception du même jour **en gardant la trace** (journal en ajout seul, migration 3029) ; l'élève doit être, ce
+    /// jour-là, dans un groupe qui a un calendrier publié (sinon l'exception ne vise personne).
     pub async fn alternance_exception(
         &self,
         etab: Uuid,
@@ -335,6 +336,19 @@ impl PgEnt {
             return Err(refus("un motif est requis (300 caractères au plus)"));
         }
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
+        let (dans_un_groupe,): (bool,) = sqlx::query_as(
+            "SELECT EXISTS (SELECT 1 FROM ent_groupes_eleve_jour($1, $3, $2) g \
+               JOIN ent_alternance_calendrier c ON c.etablissement_id = $1 AND c.groupe_id = g.groupe_id AND c.publie_le IS NOT NULL)",
+        )
+        .bind(etab)
+        .bind(eleve)
+        .bind(jour)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(db)?;
+        if !dans_un_groupe {
+            return Err(refus("l'élève n'est dans aucun groupe doté d'un calendrier publié à cette date"));
+        }
         sqlx::query(
             "INSERT INTO ent_alternance_exception (id, etablissement_id, eleve_id, jour, lieu, motif, cree_par_user_id) \
              VALUES ($1,$2,$3,$4,$5,$6,$7) \
