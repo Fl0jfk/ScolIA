@@ -80,6 +80,7 @@ mod sante_inaptitudes;
 mod securite;
 mod structure_calendrier;
 mod structure_cours;
+mod structure_enseignements;
 mod structure_groupes;
 mod structure_offre;
 mod structure_periodes;
