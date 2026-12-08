@@ -919,6 +919,10 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // Socle 51 (post-bac), lot PBA5 (3026 : boursiers, dispenses, demandes de justificatif, liste CROUS figée à la signature ; **fin de
     // tableau**, règle 38). Sous 3808 : `MIGRATION_TAG` inchangé.
     m!("3026_postbac_pba5_crous"),
+    // Socle 51 (post-bac), lots PBA0 et PBA1 (plage 3020–3039 : statut d'apprenant daté, journal en ajout seul, colonne annuelle
+    // réduite à une projection ; **fin de tableau**, règle 38). Sous 3808 : `MIGRATION_TAG` inchangé.
+    m!("3020_postbac_pba1_statut_date"),
+    m!("3021_postbac_pba0_statut_inscription"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
