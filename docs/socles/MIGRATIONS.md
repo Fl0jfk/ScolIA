@@ -821,3 +821,5 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 **2982** `paie_rh1b_dossier` (`ent_rh_piece_attendue` par type de contrat, `ent_rh_dossier_piece` liée à un document du socle 7 ; actions du journal RH étendues ; RLS posée dans la migration). Compte RLS de `tests_rls.rs` : +2.
 
 **2984** `paie_rh2a_contrats` (`ent_rh_contrat` immuable une fois signé, un seul contrat vivant par salarié ; `ent_rh_avenant` ; `ent_rh_remuneration` en centimes sans chevauchement ; colonne `detail` et gestes du journal RH ; RLS posée dans la migration). 2983 (postes, candidats) reste libre. Compte RLS de `tests_rls.rs` : +3.
+
+**2985** `paie_rh2b_essai_ruptures` (renouvellement de l'essai, motif de fin, immuabilité du contrat signé avec terme modifiable par le seul avenant de durée signé, suppression d'un contrat ou avenant signé interdite ; gestes du journal RH étendus). Aucune table nouvelle : compte RLS inchangé.

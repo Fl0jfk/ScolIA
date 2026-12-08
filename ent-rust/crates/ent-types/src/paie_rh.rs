@@ -212,10 +212,13 @@ pub struct ContratDto {
     pub duree_hebdo_minutes: Option<i32>,
     pub anciennete_du: NaiveDate,
     pub essai_fin: Option<NaiveDate>,
+    pub essai_renouvele_fin: Option<NaiveDate>,
     pub document_id: Option<Uuid>,
     pub etat: String,
     pub signe_salarie_le: Option<NaiveDate>,
     pub signe_employeur_le: Option<NaiveDate>,
+    pub fin_le: Option<NaiveDate>,
+    pub fin_motif: Option<String>,
     /// Quotité en vigueur au jour demandé, avenants signés compris.
     pub quotite_effective_bps: i32,
     pub avenants: Vec<AvenantDto>,
@@ -263,4 +266,34 @@ pub struct RemunerationDto {
     pub au: Option<NaiveDate>,
     pub salaire_base_mensuel_centimes: i64,
     pub taux_horaire_centimes: Option<i64>,
+}
+
+// ───────────────────────── Lot RH2b : essai, fins de contrat, échéances ─────────────────────────
+
+/// Corps de `POST /rh/contrats/{id}/essai-renouvele` (`rh.dossier.gerer`).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RenouvelerEssaiBody {
+    pub nouvelle_fin: NaiveDate,
+}
+
+/// Corps de `POST /rh/contrats/{id}/fin` (`rh.dossier.gerer`) : rupture ou arrivée du terme.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TerminerContratBody {
+    pub fin_le: NaiveDate,
+    /// `echeance_terme` (arrivée du terme d'un CDD), `demission`, `licenciement`, `rupture_conventionnelle`,
+    /// `rupture_periode_essai`, `rupture_anticipee_cdd`, `depart_retraite` ou `autre`.
+    pub motif: String,
+}
+
+/// Une échéance à surveiller : fin d'essai (J-15) ou terme d'un CDD (J-30).
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct EcheanceDto {
+    pub contrat_id: Uuid,
+    pub salarie_id: Uuid,
+    /// `fin_essai` ou `terme_cdd`.
+    pub nature: String,
+    pub le: NaiveDate,
+    pub jours_restants: i32,
 }
