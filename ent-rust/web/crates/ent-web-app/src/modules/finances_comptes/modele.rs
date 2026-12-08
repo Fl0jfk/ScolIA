@@ -521,6 +521,60 @@ pub fn phrase_reponse(accepte: bool, statut: &str) -> String {
     }
 }
 
+// ── Journal financier et quota du guichet ──────────────────────────────────────────────────────
+
+/// Nombres de lignes proposés (le serveur borne à 500).
+pub const LIMITES_JOURNAL: [(&str, &str); 3] = [
+    ("50", "50 dernières"),
+    ("100", "100 dernières"),
+    ("500", "500 dernières"),
+];
+
+/// Geste du journal en français ; un code inconnu reste lisible.
+pub fn libelle_geste(code: &str) -> String {
+    match code {
+        "guichet.rechercher" => "Recherche au guichet".to_string(),
+        "guichet.consulter" => "Consultation au guichet".to_string(),
+        "designation.accepter" => "Répartition acceptée par un payeur".to_string(),
+        "designation.refuser" => "Répartition refusée par un payeur".to_string(),
+        "consequences.refuser" => "Conséquences refusées".to_string(),
+        "consequences.appliquer" => "Conséquences appliquées".to_string(),
+        "prise_en_charge.reactiver" => "Prise en charge réactivée".to_string(),
+        "prise_en_charge.creer" => "Prise en charge créée".to_string(),
+        "guichet.quota_depasse" => "Quota du guichet dépassé".to_string(),
+        "guichet.quota_regle" => "Quota du guichet modifié".to_string(),
+        "compte.consulter" => "Compte consulté".to_string(),
+        "compte.creer_organisme" => "Compte d'organisme créé".to_string(),
+        autre => autre.replace(['.', '_'], " "),
+    }
+}
+
+/// Casquette (rôle porté lors du geste) en clair ; inconnue = telle quelle.
+pub fn libelle_casquette(code: &str) -> String {
+    code.replace('_', " ")
+}
+
+/// Quota du guichet : entier de 1 à 1 000 ; le serveur contrôle aussi.
+pub fn valider_quota(saisie: &str) -> Result<i32, String> {
+    let n: i32 = saisie
+        .trim()
+        .parse()
+        .map_err(|_| "Indiquez un nombre entier d'actions par jour.".to_string())?;
+    if (1..=1000).contains(&n) {
+        Ok(n)
+    } else {
+        Err("Le quota va de 1 à 1 000 actions par jour.".into())
+    }
+}
+
+/// Limite choisie → nombre de lignes demandé (défaut 100).
+pub fn limite_depuis(code: &str) -> u32 {
+    code.parse()
+        .ok()
+        .filter(|n| (1..=500).contains(n))
+        .unwrap_or(100)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -727,5 +781,25 @@ mod tests {
         assert!(phrase_reponse(false, "refusee").contains("secrétariat"));
         assert!(phrase_reponse(true, "effective").contains("s'applique"));
         assert!(phrase_reponse(true, "en_attente").contains("autres payeurs"));
+    }
+
+    #[test]
+    fn journal_et_quota() {
+        assert_eq!(
+            libelle_geste("guichet.consulter"),
+            "Consultation au guichet"
+        );
+        assert_eq!(
+            libelle_geste("guichet.quota_regle"),
+            "Quota du guichet modifié"
+        );
+        assert_eq!(libelle_geste("compte.verifier_x"), "compte verifier x");
+        assert_eq!(valider_quota(" 30 "), Ok(30));
+        for m in ["0", "1001", "x", "", "2,5"] {
+            assert!(valider_quota(m).is_err(), "{m}");
+        }
+        assert_eq!(limite_depuis("500"), 500);
+        assert_eq!(limite_depuis("9999"), 100);
+        assert_eq!(limite_depuis("abc"), 100);
     }
 }

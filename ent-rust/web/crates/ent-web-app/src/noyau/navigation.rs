@@ -150,6 +150,7 @@ pub const MES_FACTURES: &str = "/web/mes-factures";
 pub const GUICHET_FINANCIER: &str = "/web/guichet";
 pub const PAYEURS_ELEVE: &str = "/web/payeurs";
 pub const COMPTES_DEBITEURS: &str = "/web/comptes-debiteurs";
+pub const JOURNAL_FINANCIER: &str = "/web/journal-financier";
 pub const REPARTITION_PAYEURS: &str = "/web/repartition-payeurs";
 /// Élèves : liste `/web/eleves` (E9a), fiche hub `/web/eleves/{id}` (E9b), dossier 360° `/web/eleves/{id}/dossier` (S2-1).
 pub const ELEVES: &str = "/web/eleves";

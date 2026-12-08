@@ -7,7 +7,7 @@
 use chrono::NaiveDate;
 use ent_types::finances_comptes::{
     CompteDto, ConsequenceDto, DesignationAAccepterDto, GuichetCompteDto, GuichetPayeurDto,
-    PayeursDto, PriseEnChargeDto, RapportAlertesDto, ResultatConsequencesDto,
+    JournalLigneDto, PayeursDto, PriseEnChargeDto, RapportAlertesDto, ResultatConsequencesDto,
     ResultatDesignationDto, TacheDto,
 };
 use serde::Serialize;
@@ -278,6 +278,28 @@ impl ApiClient {
             Methode::Post,
             &format!("/finances/designations/{groupe}/{action}"),
             Some(serde_json::json!({})),
+        )
+        .await
+    }
+
+    /// `GET /finances/journal?limite=` : le journal financier (ajout seul). `facturation.journal` voit tout ; un autre
+    /// membre de la facturation ne voit que ses propres gestes. 500 lignes au plus.
+    pub async fn finances_journal(&self, limite: u32) -> Result<Vec<JournalLigneDto>, ApiError> {
+        self.appel(
+            Methode::Get,
+            &format!("/finances/journal?limite={limite}"),
+            None,
+        )
+        .await
+    }
+
+    /// `POST /finances/guichet/quota` : nombre d'actions par agent et par jour au guichet (1 à 1 000) ; renvoie la valeur
+    /// enregistrée.
+    pub async fn finances_definir_quota_guichet(&self, par_jour: i32) -> Result<i32, ApiError> {
+        self.appel(
+            Methode::Post,
+            "/finances/guichet/quota",
+            Some(serde_json::json!({ "par_jour": par_jour })),
         )
         .await
     }
