@@ -540,6 +540,11 @@ pub fn libelle_geste(code: &str) -> String {
         "consequences.refuser" => "Conséquences refusées".to_string(),
         "consequences.appliquer" => "Conséquences appliquées".to_string(),
         "prise_en_charge.reactiver" => "Prise en charge réactivée".to_string(),
+        "prise_en_charge.creer" => "Prise en charge créée".to_string(),
+        "guichet.quota_depasse" => "Quota du guichet dépassé".to_string(),
+        "guichet.quota_regle" => "Quota du guichet modifié".to_string(),
+        "compte.consulter" => "Compte consulté".to_string(),
+        "compte.creer_organisme" => "Compte d'organisme créé".to_string(),
         autre => autre.replace(['.', '_'], " "),
     }
 }
@@ -783,6 +788,10 @@ mod tests {
         assert_eq!(
             libelle_geste("guichet.consulter"),
             "Consultation au guichet"
+        );
+        assert_eq!(
+            libelle_geste("guichet.quota_regle"),
+            "Quota du guichet modifié"
         );
         assert_eq!(libelle_geste("compte.verifier_x"), "compte verifier x");
         assert_eq!(valider_quota(" 30 "), Ok(30));
