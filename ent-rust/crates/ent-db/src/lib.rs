@@ -1085,6 +1085,7 @@ mod tests_paie_rh1;
 mod tests_paie_rh1b;
 #[cfg(all(test, feature = "labo"))]
 mod tests_postbac_pba5;
+#[cfg(all(test, feature = "labo"))]
 mod tests_postbac_pba1;
 #[cfg(all(test, feature = "labo"))]
 mod tests_paie_rh2;
