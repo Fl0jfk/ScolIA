@@ -812,5 +812,23 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 ### Socle 14, lot AC2 (2026-12-07)
 **2281** `accueil_ac2_remises` (lot AC2 : `ent_accueil_remise`, ajout seul, RLS). Fin de tableau de `migrate.rs`, après 2280. 2282–2299 libres.
 
+### Socle 23, lot B3 (2026-12-07)
+**2463** `conseils_b3_seance` (la séance : `cns_examen` (appréciation, avis pour l'examen, proposition de passage, de redoublement avec son motif, d'orientation, versionné), `cns_examen_mention`, `cns_examen_historique` et `cns_examen_historique_mention` en ajout seul, `cns_delegues_sortie` en ajout seul ; déclencheur `cns_seance_garde` : écriture seulement pendant la séance ou une réouverture, suppression après clôture ; RLS). **Fin de tableau** de `migrate.rs` (règle 38). `MIGRATION_TAG` inchangé. +5 tables avec RLS au compteur du test RLS. Plage du socle 23 : 2460–2479 ; 2464–2479 libres (B4 : avis sur vœux et spécialités, procès-verbal, synthèse des délégués).
+
+### Socle 49 (paie), lot RH1a (2026-12-07)
+**2981** `paie_rh1_salaries` (`ent_rh_employeur`, `ent_rh_salarie` à NIR et IBAN scellés, `ent_rh_salarie_iban_demande` validée par une autre personne, `ent_rh_journal` en ajout seul ; RLS posée dans la migration). Fin de tableau de `migrate.rs`, plage 2980–2999 : 2980 et 2982–2999 libres (2982 pièces du dossier au lot RH1b, 2994 RLS et registre des tables RH suivantes). `MIGRATION_TAG` inchangé. Compte RLS de `tests_rls.rs` : +4.
+
+**2982** `paie_rh1b_dossier` (`ent_rh_piece_attendue` par type de contrat, `ent_rh_dossier_piece` liée à un document du socle 7 ; actions du journal RH étendues ; RLS posée dans la migration). Compte RLS de `tests_rls.rs` : +2.
+
+**2984** `paie_rh2a_contrats` (`ent_rh_contrat` immuable une fois signé, un seul contrat vivant par salarié ; `ent_rh_avenant` ; `ent_rh_remuneration` en centimes sans chevauchement ; colonne `detail` et gestes du journal RH ; RLS posée dans la migration). 2983 (postes, candidats) reste libre. Compte RLS de `tests_rls.rs` : +3.
+
+**2985** `paie_rh2b_essai_ruptures` (renouvellement de l'essai, motif de fin, immuabilité du contrat signé avec terme modifiable par le seul avenant de durée signé, suppression d'un contrat ou avenant signé interdite ; gestes du journal RH étendus). Aucune table nouvelle : compte RLS inchangé.
+
+**2986** `paie_rh3a_compteurs_regime` (types de compteurs, mouvements en ajout seul en millièmes entiers, régime de temps d'un contrat ; gestes du journal RH étendus avec garde de rejeu). +3 tables RLS.
+
+**3020** `postbac_pba1_statut_date` (socle 51, lot PBA1 : `ent_eleve_statut` en périodes sans chevauchement et immuables, `ent_eleve_statut_journal` en ajout seul ; RLS posée dans la migration). Compte RLS de `tests_rls.rs` : +2.
+
+**3021** `postbac_pba0_statut_inscription` (socle 51, lot PBA0 : six statuts admis sur `ent_eleve_inscription`, colonne annuelle réduite à une projection, réécriture refusée sur une année commencée avec faits). Aucune table nouvelle. 3022–3039 restent réservées au socle 51.
+
 ### Socle 48, lot CG0 (2026-12-07)
 **2960** `cg0_export_comptable` (plage du socle 48 : 2960–2979 ; correctifs de l'export comptable du socle 24 : contenu conservé et figé de `ent_fin_export`, annulation tracée, pièces à identifiant avec index unique partiel sur les pièces actives, `RESTRICT` ; `ent_fin_export_compteur` numérotation continue persistée ; `ent_fin_tiers` tiers lisibles ; comptes par moyen d'encaissement dans `ent_fin_parametres` ; deux fonctions de déclencheur avec leur `search_path`). **Fin de tableau** de `migrate.rs` (règle 38). `MIGRATION_TAG` inchangé (6434). Compteurs (règle 28) : **+2 tables avec RLS** (`tests_rls.rs`), registre des données **+2** (domaine `finances`). 2961–2979 libres.

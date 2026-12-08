@@ -53,6 +53,7 @@ mod journal;
 mod doc_signer;
 mod conseil_classe;
 pub mod conseil_planif;
+pub mod paie_rh;
 mod info_comp;
 mod vacances;
 mod homonyme;

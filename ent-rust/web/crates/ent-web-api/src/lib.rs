@@ -26,6 +26,7 @@ mod assiduite;
 mod assiduite_tableau;
 mod auth;
 mod cahier;
+mod cahier_c10;
 mod cahier_c2;
 mod cahier_c3;
 mod cahier_c4;
@@ -56,6 +57,7 @@ mod evaluations_v3;
 mod evaluations_v7;
 mod evaluations_v8;
 mod finances;
+mod finances_comptes;
 mod inclusion;
 mod individu;
 mod inscriptions;
@@ -73,6 +75,8 @@ mod rgpd_extrait;
 mod rgpd_violations;
 mod roles;
 mod sante;
+mod sante_consignes;
+mod sante_inaptitudes;
 mod securite;
 mod vie_scolaire;
 mod voyages;
@@ -112,6 +116,11 @@ pub use roles::{
     ActionCatalogue, CatalogueRoles, ConfirmationRecuperation, DroitApi, PersonnelApi,
     PorteeCatalogue, RoleApi, SaisieRole,
 };
+pub use sante_consignes::{
+    ConsigneSante, ConsignesDuJour, ConsignesEleveSante, EntreeConsigne, LigneConsignesDuJour,
+    SaisieConsigne, TrousseConsigne,
+};
+pub use sante_inaptitudes::{InaptitudeEps, ResultatInaptitudeEps, SaisieInaptitude};
 pub use securite::EtatSession;
 pub use securite::{
     AppareilSession, ChallengeEnrolement, MoiSecurite, PasskeyCompte, PolitiqueSecurite,
@@ -131,6 +140,7 @@ pub use ent_types::auth::{
     AuthSessionDto as Session, LoginResponseDto, MeDto as Moi, PasskeyChallengeDto,
 };
 pub use ent_types::cahier as cahier_types;
+pub use ent_types::cahier_c10 as cahier_c10_types;
 pub use ent_types::cahier_c2 as cahier_c2_types;
 pub use ent_types::cahier_c3 as cahier_c3_types;
 pub use ent_types::cahier_c4 as cahier_c4_types;
@@ -151,6 +161,8 @@ pub use ent_types::dossier::{
 pub use ent_types::edt::EdtCreneauDto as Creneau;
 /// Types des finances (S2-9), partagés avec `ent-api`.
 pub use ent_types::finances as types_finances;
+/// Types des comptes payeurs (socle 24, F1 et F2), partagés avec `ent-api`.
+pub use ent_types::finances_comptes as finances_comptes_types;
 /// Types des inscriptions (S2-3), partagés avec `ent-api`.
 pub use ent_types::inscriptions as types_inscriptions;
 pub use ent_types::portail as types_portail;
@@ -173,6 +185,9 @@ pub use ent_types::vie_scolaire::{
     IncoherenceAppelDto as IncoherenceAppel, RetardDuJourDto as RetardDuJour,
     SeanceSansAppelDto as SeanceSansAppel, TableauJourDto as TableauJour,
     VerificationAppelsDto as VerificationAppels,
+};
+pub use finances_comptes::{
+    SaisieDesignation, SaisieOrganisme, SaisiePart, SaisiePiece, SaisiePriseEnCharge,
 };
 pub use inscriptions::ClientPreinscription;
 

@@ -376,9 +376,18 @@ mod internat_reactions;
 mod internat_rentree;
 mod internat_repo;
 mod accueil_ac0;
+mod visio_rdv;
 mod visio_vi1;
+pub use visio_rdv::EntreeVisio;
 mod conseils_b1;
 mod conseils_b2;
+mod paie_rh1;
+mod paie_rh1b;
+/// Socle 51, lots PBA0 et PBA1 : statut d'apprenant daté (périodes, journal, projection, reprise).
+pub mod postbac_pba1;
+mod paie_rh2;
+mod paie_rh3;
+mod conseils_b3;
 mod accueil_ac1;
 mod accueil_ac2;
 mod accueil_ac3;
@@ -926,6 +935,8 @@ mod tests_espaces_et0;
 mod tests_espaces_et1;
 #[cfg(test)]
 mod garde_espaces;
+#[cfg(test)]
+mod garde_paie_rh0;
 #[cfg(all(test, feature = "labo"))]
 mod tests_assiduite_as6;
 #[cfg(all(test, feature = "labo"))]
@@ -1055,6 +1066,8 @@ mod tests_conseils_b1;
 #[cfg(all(test, feature = "labo"))]
 mod tests_conseils_b2;
 #[cfg(all(test, feature = "labo"))]
+mod tests_conseils_b3;
+#[cfg(all(test, feature = "labo"))]
 mod tests_visio_vi1;
 #[cfg(all(test, feature = "labo"))]
 mod tests_accueil_ac1;
@@ -1062,6 +1075,18 @@ mod tests_accueil_ac1;
 mod tests_accueil_ac2;
 #[cfg(all(test, feature = "labo"))]
 mod tests_accueil_ac3;
+#[cfg(all(test, feature = "labo"))]
+mod tests_paie_rh0;
+#[cfg(all(test, feature = "labo"))]
+mod tests_paie_rh1;
+#[cfg(all(test, feature = "labo"))]
+mod tests_paie_rh1b;
+#[cfg(all(test, feature = "labo"))]
+mod tests_postbac_pba1;
+#[cfg(all(test, feature = "labo"))]
+mod tests_paie_rh2;
+#[cfg(all(test, feature = "labo"))]
+mod tests_paie_rh3;
 #[cfg(all(test, feature = "labo"))]
 mod tests_internat_i5;
 #[cfg(all(test, feature = "labo"))]

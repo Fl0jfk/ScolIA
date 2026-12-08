@@ -54,6 +54,10 @@ pub const REMISES_DISCIPLINE: &str = "/web/discipline/remises";
 pub const PROCEDURE_FAMILLE: &str = "/web/discipline/famille";
 /// Infirmerie (S2-11) : tableau du jour ; fiche d'un élève : `/web/infirmerie/eleves/{id}`.
 pub const INFIRMERIE: &str = "/web/infirmerie";
+/// Consignes de santé (socle 34, S2c) : liste du jour par audience, publication par le cercle de soins.
+pub const CONSIGNES_SANTE: &str = "/web/sante/consignes";
+/// Inaptitudes à l'EPS (socle 34, S4) : cercle de soins, direction, professeurs d'EPS.
+pub const INAPTITUDES_EPS: &str = "/web/sante/inaptitudes";
 /// Accompagnement (S2-11) : PAP, PPS, aménagements ; élève : `/web/accompagnement/eleves/{id}`.
 pub const ACCOMPAGNEMENT: &str = "/web/accompagnement";
 /// Aménagements des élèves d'un professeur et contraintes publiées (S2-11).
@@ -143,6 +147,11 @@ pub const FORMULAIRES: &str = "/web/formulaires";
 /// Finances (S2-9) : comptabilité (personnel) et factures des payeurs (familles).
 pub const COMPTABILITE: &str = "/web/comptabilite";
 pub const MES_FACTURES: &str = "/web/mes-factures";
+pub const GUICHET_FINANCIER: &str = "/web/guichet";
+pub const PAYEURS_ELEVE: &str = "/web/payeurs";
+pub const COMPTES_DEBITEURS: &str = "/web/comptes-debiteurs";
+pub const JOURNAL_FINANCIER: &str = "/web/journal-financier";
+pub const REPARTITION_PAYEURS: &str = "/web/repartition-payeurs";
 /// Élèves : liste `/web/eleves` (E9a), fiche hub `/web/eleves/{id}` (E9b), dossier 360° `/web/eleves/{id}/dossier` (S2-1).
 pub const ELEVES: &str = "/web/eleves";
 /// Qualité des fiches (E9d, E9e) : propositions de modification et doublons. Chemins disjoints de `/web/eleves`
@@ -395,6 +404,22 @@ pub fn entrees_avec_moteur(droits: Droits, moteur: &DroitsMoteur) -> Vec<EntreeN
     if moteur.peut_lire_sante() {
         v.push(entree("Infirmerie", INFIRMERIE, NomIcone::Personne));
     }
+    if moteur.peut_lire_sante()
+        || moteur.peut_saisir_sante()
+        || moteur.peut_gerer_accompagnement()
+        || moteur.peut_lire_amenagements()
+    {
+        v.push(entree(
+            "Consignes de santé",
+            CONSIGNES_SANTE,
+            NomIcone::Personne,
+        ));
+        v.push(entree(
+            "Inaptitudes à l'EPS",
+            INAPTITUDES_EPS,
+            NomIcone::Personne,
+        ));
+    }
     if moteur.peut_gerer_accompagnement() {
         v.push(entree("Accompagnement", ACCOMPAGNEMENT, NomIcone::Personne));
     }
@@ -521,10 +546,31 @@ pub fn entrees_avec_moteur(droits: Droits, moteur: &DroitsMoteur) -> Vec<EntreeN
     if droits.portail_famille {
         v.push(entree("Réinscription", REINSCRIPTION, NomIcone::Ecole));
         v.push(entree("Factures", MES_FACTURES, NomIcone::Annonce));
+        v.push(entree(
+            "Répartition de la facture",
+            REPARTITION_PAYEURS,
+            NomIcone::Annonce,
+        ));
     }
     // S2-9 : comptabilité selon le moteur de droits (rôles paramétrés compris).
     if moteur.peut_lire_facturation() {
         v.push(entree("Comptabilité", COMPTABILITE, NomIcone::Salle));
+    }
+    // Socle 24 : guichet (payeur présent) et payeurs d'un élève ; le serveur reste juge.
+    if moteur.a_etablissement("facturation.guichet") || moteur.peut_lire_facturation() {
+        v.push(entree(
+            "Guichet financier",
+            GUICHET_FINANCIER,
+            NomIcone::Salle,
+        ));
+    }
+    if moteur.peut_lire_facturation() || moteur.a_etablissement("facturation.engagements") {
+        v.push(entree("Payeurs d'un élève", PAYEURS_ELEVE, NomIcone::Salle));
+        v.push(entree(
+            "Comptes débiteurs",
+            COMPTES_DEBITEURS,
+            NomIcone::Salle,
+        ));
     }
     // Transverse « individu » : relier les fiches d'une même personne (direction, secrétariat ; le serveur reste juge).
     if moteur.a_etablissement("personnes.individu.relier") {
@@ -681,7 +727,8 @@ mod tests {
                 VOYAGES,
                 MESSAGES,
                 REINSCRIPTION,
-                MES_FACTURES
+                MES_FACTURES,
+                REPARTITION_PAYEURS
             ],
             "une famille ne voit pas l'appel"
         );
@@ -1040,7 +1087,8 @@ mod tests {
                 VOYAGES,
                 MESSAGES,
                 REINSCRIPTION,
-                MES_FACTURES
+                MES_FACTURES,
+                REPARTITION_PAYEURS
             ]
         );
         // Un parent ne voit jamais la comptabilité, même si le moteur répondait par erreur.
