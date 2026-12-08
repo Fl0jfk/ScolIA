@@ -4,12 +4,22 @@
 
 ALTER TABLE public.ent_rh_contrat ADD COLUMN IF NOT EXISTS essai_renouvele_fin DATE;
 ALTER TABLE public.ent_rh_contrat ADD COLUMN IF NOT EXISTS fin_motif TEXT;
+-- Une fin peut être ANNONCÉE (préavis : le contrat reste en cours jusqu'à `fin_le`) ou constatée (état rompu ou terminé).
+ALTER TABLE public.ent_rh_contrat DROP CONSTRAINT IF EXISTS ent_rh_contrat_fin_chk;
 ALTER TABLE public.ent_rh_contrat DROP CONSTRAINT IF EXISTS ent_rh_contrat_fin_motif_chk;
-ALTER TABLE public.ent_rh_contrat ADD CONSTRAINT ent_rh_contrat_fin_motif_chk CHECK (
-    (etat IN ('rompu', 'termine')) = (fin_motif IS NOT NULL)
+ALTER TABLE public.ent_rh_contrat ADD CONSTRAINT ent_rh_contrat_fin_chk CHECK (
+    (etat NOT IN ('rompu', 'termine') OR fin_le IS NOT NULL)
+    AND ((fin_le IS NULL) = (fin_motif IS NULL))
     AND (fin_motif IS NULL OR fin_motif IN (
         'echeance_terme', 'demission', 'licenciement', 'rupture_conventionnelle', 'rupture_periode_essai',
         'rupture_anticipee_cdd', 'depart_retraite', 'autre')));
+-- La période d'un contrat vivant s'arrête à la fin annoncée, sinon à son terme : un nouveau contrat peut suivre le préavis.
+ALTER TABLE public.ent_rh_contrat DROP CONSTRAINT IF EXISTS ent_rh_contrat_pas_de_chevauchement;
+ALTER TABLE public.ent_rh_contrat ADD CONSTRAINT ent_rh_contrat_pas_de_chevauchement
+    EXCLUDE USING gist (etablissement_id WITH =, salarie_id WITH =, daterange(du, COALESCE(fin_le, au), '[]') WITH &&)
+    WHERE (etat IN ('prepare', 'signe', 'en_cours'));
+-- Avenant de durée : date d'application du nouveau terme (au plus tôt à sa date d'effet).
+ALTER TABLE public.ent_rh_avenant ADD COLUMN IF NOT EXISTS applique_le DATE;
 ALTER TABLE public.ent_rh_contrat DROP CONSTRAINT IF EXISTS ent_rh_contrat_essai_renouvele_chk;
 ALTER TABLE public.ent_rh_contrat ADD CONSTRAINT ent_rh_contrat_essai_renouvele_chk CHECK (
     essai_renouvele_fin IS NULL OR (essai_fin IS NOT NULL AND essai_renouvele_fin > essai_fin));
@@ -66,4 +76,4 @@ ALTER TABLE public.ent_rh_journal ADD CONSTRAINT ent_rh_journal_action_check CHE
     'employeur_declare', 'salarie_enrole', 'nir_lu', 'iban_lu', 'iban_demande', 'iban_valide', 'iban_refuse',
     'pieces_parametrees', 'piece_deposee', 'piece_retiree', 'dossier_lu',
     'contrat_prepare', 'contrat_signe', 'contrat_annule', 'avenant_prepare', 'avenant_signe', 'remuneration_fixee',
-    'remuneration_lue', 'essai_renouvele', 'contrat_termine', 'contrat_rompu', 'terme_modifie'));
+    'remuneration_lue', 'essai_renouvele', 'contrat_termine', 'contrat_rompu', 'terme_modifie', 'fin_annoncee'));

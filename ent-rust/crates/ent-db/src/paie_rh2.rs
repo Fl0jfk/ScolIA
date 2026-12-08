@@ -165,6 +165,53 @@ async fn document_rh_de_l_agent(
     })
 }
 
+/// Applique le nouveau terme d'un avenant de durée signé (le déclencheur n'accepte que ce chemin).
+#[allow(clippy::too_many_arguments)]
+async fn appliquer_terme(
+    conn: &mut PgConnection,
+    etab: Uuid,
+    actor: Uuid,
+    salarie: Uuid,
+    contrat: Uuid,
+    avenant: Uuid,
+    terme: NaiveDate,
+    jour: NaiveDate,
+    maintenant: DateTime<Utc>,
+) -> Result<(), EntDbError> {
+    sqlx::query("UPDATE ent_rh_contrat SET au = $3 WHERE etablissement_id = $1 AND id = $2")
+        .bind(etab)
+        .bind(contrat)
+        .bind(terme)
+        .execute(&mut *conn)
+        .await
+        .map_err(|e| {
+            if exclusion(&e) {
+                conflit("le nouveau terme chevauche un autre contrat du salarié")
+            } else {
+                db(e)
+            }
+        })?;
+    sqlx::query(
+        "UPDATE ent_rh_avenant SET applique_le = $3 WHERE etablissement_id = $1 AND id = $2",
+    )
+    .bind(etab)
+    .bind(avenant)
+    .bind(jour)
+    .execute(&mut *conn)
+    .await
+    .map_err(db)?;
+    journaliser(
+        conn,
+        etab,
+        actor,
+        "terme_modifie",
+        Some(salarie),
+        Some(contrat),
+        maintenant,
+    )
+    .await
+}
+
 impl PgEnt {
     /// Prépare un contrat (`rh.contrat.preparer`).
     pub async fn rh_preparer_contrat_a(
@@ -606,9 +653,16 @@ impl PgEnt {
         self.fin_exiger(etab, actor, role, Action::RhContratSigner)
             .await?;
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
-        let (cree_par, contrat_id, objet, terme, debut): (Uuid, Uuid, String, Option<NaiveDate>, NaiveDate) =
+        let (cree_par, contrat_id, objet, terme, debut, effet): (
+            Uuid,
+            Uuid,
+            String,
+            Option<NaiveDate>,
+            NaiveDate,
+            NaiveDate,
+        ) =
             sqlx::query_as(
-                "SELECT a.cree_par_user_id, a.contrat_id, a.objet, a.nouveau_terme, c.du FROM ent_rh_avenant a \
+                "SELECT a.cree_par_user_id, a.contrat_id, a.objet, a.nouveau_terme, c.du, a.effet_le FROM ent_rh_avenant a \
                    JOIN ent_rh_contrat c ON c.etablissement_id = a.etablissement_id AND c.id = a.contrat_id \
                   WHERE a.etablissement_id = $1 AND a.id = $2 AND a.signe_le IS NULL",
             )
@@ -645,33 +699,14 @@ impl PgEnt {
         .fetch_one(&mut *tx)
         .await
         .map_err(db)?;
-        // Avenant de durée : le terme du contrat est modifié (le déclencheur l'autorise pour ce seul cas).
+        // Avenant de durée : le terme change à la date d'effet (tout de suite si elle est échue, sinon à l'actualisation).
         if let (true, Some(t)) = (objet == "duree", terme) {
-            sqlx::query(
-                "UPDATE ent_rh_contrat SET au = $3 WHERE etablissement_id = $1 AND id = $2",
-            )
-            .bind(etab)
-            .bind(contrat)
-            .bind(t)
-            .execute(&mut *tx)
-            .await
-            .map_err(|e| {
-                if exclusion(&e) {
-                    conflit("le nouveau terme chevauche un autre contrat du salarié")
-                } else {
-                    db(e)
-                }
-            })?;
-            journaliser(
-                &mut tx,
-                etab,
-                actor,
-                "terme_modifie",
-                Some(salarie),
-                Some(contrat),
-                maintenant,
-            )
-            .await?;
+            if effet <= jour {
+                appliquer_terme(
+                    &mut tx, etab, actor, salarie, contrat, avenant, t, jour, maintenant,
+                )
+                .await?;
+            }
         }
         journaliser(
             &mut tx,
@@ -704,7 +739,7 @@ impl PgEnt {
         }
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
         let (salarie, du, fin): (Uuid, NaiveDate, Option<NaiveDate>) = sqlx::query_as(
-            "SELECT salarie_id, du, au FROM ent_rh_contrat WHERE etablissement_id = $1 AND id = $2 \
+            "SELECT salarie_id, du, COALESCE(fin_le, au) FROM ent_rh_contrat WHERE etablissement_id = $1 AND id = $2 \
                 AND etat IN ('signe', 'en_cours')",
         )
         .bind(etab)
@@ -896,6 +931,7 @@ impl PgEnt {
         contrat: Uuid,
         s: &TerminerContratBody,
         maintenant: DateTime<Utc>,
+        jour: NaiveDate,
     ) -> Result<(), EntDbError> {
         self.fin_exiger(etab, actor, role, Action::RhDossierGerer)
             .await?;
@@ -913,8 +949,8 @@ impl PgEnt {
             return Err(refus("motif de fin de contrat inconnu"));
         }
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
-        let (salarie, du, au, type_c): (Uuid, NaiveDate, Option<NaiveDate>, String) = sqlx::query_as(
-            "SELECT salarie_id, du, au, type_contrat FROM ent_rh_contrat WHERE etablissement_id = $1 AND id = $2 \
+        let (salarie, du, au, type_c, deja): (Uuid, NaiveDate, Option<NaiveDate>, String, Option<NaiveDate>) = sqlx::query_as(
+            "SELECT salarie_id, du, au, type_contrat, fin_le FROM ent_rh_contrat WHERE etablissement_id = $1 AND id = $2 \
                 AND etat IN ('signe', 'en_cours')",
         )
         .bind(etab)
@@ -926,7 +962,23 @@ impl PgEnt {
         if s.fin_le < du {
             return Err(refus("la fin précède le début du contrat"));
         }
+        if deja.is_some() {
+            return Err(conflit("une fin est déjà annoncée pour ce contrat"));
+        }
+        // Une fin antidatée de plus d'un mois n'est pas une saisie courante : elle se régularise autrement.
+        if s.fin_le < jour - chrono::Duration::days(31) {
+            return Err(refus(
+                "fin antidatée de plus d'un mois : à régulariser avec la direction",
+            ));
+        }
         let echeance = s.motif == "echeance_terme";
+        // Préavis : une fin à venir est ANNONCÉE, le contrat reste en cours jusqu'à la date de fin.
+        let annonce = s.fin_le > jour;
+        if echeance && annonce {
+            return Err(refus(
+                "l'arrivée du terme se constate à la date du terme ou après",
+            ));
+        }
         if echeance && (type_c != "cdd" || au != Some(s.fin_le)) {
             return Err(refus(
                 "l'arrivée du terme concerne un CDD, à la date exacte de son terme",
@@ -935,9 +987,16 @@ impl PgEnt {
         if !echeance && au.is_some_and(|a| s.fin_le > a) {
             return Err(refus("la rupture ne peut pas suivre le terme du contrat"));
         }
-        let etat = if echeance { "termine" } else { "rompu" };
+        let etat = if annonce {
+            "signe"
+        } else if echeance {
+            "termine"
+        } else {
+            "rompu"
+        };
         sqlx::query(
-            "UPDATE ent_rh_contrat SET etat = $3, fin_le = $4, fin_motif = $5 WHERE etablissement_id = $1 AND id = $2",
+            "UPDATE ent_rh_contrat SET etat = CASE WHEN $3 = 'signe' THEN etat ELSE $3 END, fin_le = $4, fin_motif = $5 \
+              WHERE etablissement_id = $1 AND id = $2",
         )
         .bind(etab)
         .bind(contrat)
@@ -958,11 +1017,23 @@ impl PgEnt {
         .execute(&mut *tx)
         .await
         .map_err(db)?;
+        // Les rémunérations qui commenceraient après la fin ne s'appliqueront jamais : retirées.
+        sqlx::query(
+            "DELETE FROM ent_rh_remuneration WHERE etablissement_id = $1 AND contrat_id = $2 AND du > $3",
+        )
+        .bind(etab)
+        .bind(contrat)
+        .bind(s.fin_le)
+        .execute(&mut *tx)
+        .await
+        .map_err(db)?;
         journaliser_detail(
             &mut tx,
             etab,
             actor,
-            if echeance {
+            if annonce {
+                "fin_annoncee"
+            } else if echeance {
                 "contrat_termine"
             } else {
                 "contrat_rompu"
@@ -1013,5 +1084,68 @@ impl PgEnt {
                 jours_restants: i32::try_from((le - jour).num_days()).unwrap_or(0),
             })
             .collect())
+    }
+
+    /// Actualise les contrats au `jour` (`rh.dossier.gerer`) : applique les avenants de durée signés dont l'effet est échu
+    /// et constate les fins annoncées échues (`rompu` ou `termine`). Rend (termes appliqués, fins constatées).
+    pub async fn rh_actualiser_contrats_a(
+        &self,
+        etab: Uuid,
+        actor: Uuid,
+        role: &str,
+        jour: NaiveDate,
+        maintenant: DateTime<Utc>,
+    ) -> Result<(i32, i32), EntDbError> {
+        self.fin_exiger(etab, actor, role, Action::RhDossierGerer)
+            .await?;
+        let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
+        let avs: Vec<(Uuid, Uuid, Uuid, NaiveDate)> = sqlx::query_as(
+            "SELECT a.id, a.contrat_id, c.salarie_id, a.nouveau_terme FROM ent_rh_avenant a \
+               JOIN ent_rh_contrat c ON c.etablissement_id = a.etablissement_id AND c.id = a.contrat_id \
+              WHERE a.etablissement_id = $1 AND a.objet = 'duree' AND a.signe_le IS NOT NULL AND a.applique_le IS NULL \
+                AND a.effet_le <= $2 AND c.etat IN ('signe', 'en_cours') ORDER BY a.effet_le, a.id",
+        )
+        .bind(etab)
+        .bind(jour)
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(db)?;
+        let termes = i32::try_from(avs.len()).unwrap_or(i32::MAX);
+        for (avenant, contrat, salarie, terme) in avs {
+            appliquer_terme(
+                &mut tx, etab, actor, salarie, contrat, avenant, terme, jour, maintenant,
+            )
+            .await?;
+        }
+        let fins: Vec<(Uuid, Uuid, String)> = sqlx::query_as(
+            "UPDATE ent_rh_contrat SET etat = CASE WHEN fin_motif = 'echeance_terme' THEN 'termine' ELSE 'rompu' END \
+              WHERE etablissement_id = $1 AND etat IN ('signe', 'en_cours') AND fin_le IS NOT NULL AND fin_le < $2 \
+              RETURNING id, salarie_id, fin_motif",
+        )
+        .bind(etab)
+        .bind(jour)
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(db)?;
+        let n = i32::try_from(fins.len()).unwrap_or(i32::MAX);
+        for (contrat, salarie, motif) in fins {
+            journaliser_detail(
+                &mut tx,
+                etab,
+                actor,
+                if motif == "echeance_terme" {
+                    "contrat_termine"
+                } else {
+                    "contrat_rompu"
+                },
+                Some(salarie),
+                Some(contrat),
+                Some(&motif),
+                maintenant,
+            )
+            .await?;
+        }
+        tx.commit().await.map_err(db)?;
+        Ok((termes, n))
     }
 }

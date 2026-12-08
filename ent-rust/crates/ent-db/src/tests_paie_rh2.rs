@@ -879,33 +879,38 @@ async fn avenant_de_duree_essai_fin_et_echeances() {
         )
         .await,
     );
-    // Fin : l'échéance du terme exige un CDD à la date exacte ; la rupture clôt la rémunération.
+    // Une seconde période, qui commencerait après la fin annoncée : elle sera retirée.
+    ent.rh_fixer_remuneration_a(
+        c.etab,
+        c.valid,
+        COMPTA,
+        k.id,
+        &FixerRemunerationBody {
+            du: jour(12, 25),
+            salaire_base_mensuel_centimes: 205_000,
+            taux_horaire_centimes: None,
+        },
+        t(7, 15),
+    )
+    .await
+    .unwrap();
+    // Fin : l'échéance du terme exige un CDD à la date exacte ; la rupture se date, sans antidate excessive.
     let fin = |d: NaiveDate, m: &str| TerminerContratBody {
         fin_le: d,
         motif: m.into(),
     };
-    invalide(
-        ent.rh_terminer_contrat_a(
-            c.etab,
-            c.valid,
-            COMPTA,
-            k.id,
-            &fin(jour(12, 31), "echeance_terme"),
-            t(7, 16),
-        )
-        .await,
-    );
-    invalide(
-        ent.rh_terminer_contrat_a(
-            c.etab,
-            c.valid,
-            COMPTA,
-            k.id,
-            &fin(jour(12, 31), "licencie_pour_rire"),
-            t(7, 16),
-        )
-        .await,
-    );
+    let terminer = |d: NaiveDate, m: &'static str, j: NaiveDate| {
+        let ent = &ent;
+        let c = &c;
+        let k = k.id;
+        async move {
+            ent.rh_terminer_contrat_a(c.etab, c.valid, COMPTA, k, &fin(d, m), t(7, 16), j)
+                .await
+        }
+    };
+    invalide(terminer(jour(12, 31), "echeance_terme", jour(12, 7)).await);
+    invalide(terminer(jour(12, 31), "licencie_pour_rire", jour(12, 7)).await);
+    invalide(terminer(jour(10, 1), "demission", jour(12, 7)).await); // antidatée de plus d'un mois
     interdit(
         ent.rh_terminer_contrat_a(
             c.etab,
@@ -914,52 +919,158 @@ async fn avenant_de_duree_essai_fin_et_echeances() {
             k.id,
             &fin(jour(12, 20), "demission"),
             t(7, 16),
+            jour(12, 7),
         )
         .await,
     );
-    ent.rh_terminer_contrat_a(
-        c.etab,
-        c.valid,
-        COMPTA,
-        k.id,
-        &fin(jour(12, 20), "demission"),
-        t(7, 16),
-    )
-    .await
-    .unwrap();
-    en_conflit(
-        ent.rh_terminer_contrat_a(
-            c.etab,
-            c.valid,
-            COMPTA,
-            k.id,
-            &fin(jour(12, 21), "demission"),
-            t(7, 17),
-        )
-        .await,
-    );
+    // Préavis : la fin est ANNONCÉE ; le contrat reste en cours jusqu'à elle.
+    terminer(jour(12, 20), "demission", jour(12, 7))
+        .await
+        .unwrap();
+    en_conflit(terminer(jour(12, 21), "demission", jour(12, 7)).await);
     let apres = ent
         .rh_contrats_a(c.etab, c.gest, SEC, s.id, jour(12, 7))
         .await
         .unwrap();
-    assert_eq!(apres[0].etat, "rompu");
-    assert_eq!(apres[0].fin_motif.as_deref(), Some("demission"));
-    let au: Option<NaiveDate> = sqlx::query_scalar(
-        "SELECT au FROM ent_rh_remuneration WHERE etablissement_id = $1 AND contrat_id = $2",
+    assert_eq!(
+        apres[0].etat, "signe",
+        "le préavis court : le contrat est en cours"
+    );
+    assert_eq!(apres[0].fin_le, Some(jour(12, 20)));
+    let periodes: Vec<Option<NaiveDate>> = sqlx::query_scalar(
+        "SELECT au FROM ent_rh_remuneration WHERE etablissement_id = $1 AND contrat_id = $2 ORDER BY du",
     )
     .bind(c.etab)
     .bind(k.id)
-    .fetch_one(ent.pool_verif())
+    .fetch_all(ent.pool_verif())
     .await
     .unwrap();
-    assert_eq!(au, Some(jour(12, 20)));
-    // Rompu : la période se libère, un nouveau contrat est possible ; plus d'échéance.
+    assert_eq!(
+        periodes,
+        vec![Some(jour(12, 20))],
+        "close à la fin, la période postérieure retirée"
+    );
+    // Le dossier reste évalué sur ce contrat jusqu'à la fin ; un nouveau contrat peut suivre le préavis.
+    ent.rh_dossier_a(c.etab, c.gest, SEC, s.id, t(7, 17), jour(12, 7))
+        .await
+        .unwrap();
     ent.rh_preparer_contrat_a(c.etab, c.gest, SEC, s.id, &cdi(jour(12, 21)), t(7, 18))
         .await
         .unwrap();
+    // Actualisation : rien avant la fin, la fin constatée après.
+    assert_eq!(
+        ent.rh_actualiser_contrats_a(c.etab, c.gest, SEC, jour(12, 7), t(7, 19))
+            .await
+            .unwrap(),
+        (0, 0)
+    );
+    assert_eq!(
+        ent.rh_actualiser_contrats_a(c.etab, c.gest, SEC, jour(12, 21), t(7, 20))
+            .await
+            .unwrap(),
+        (0, 1)
+    );
+    let apres = ent
+        .rh_contrats_a(c.etab, c.gest, SEC, s.id, jour(12, 21))
+        .await
+        .unwrap();
+    assert_eq!(apres[0].etat, "rompu");
+    assert_eq!(apres[0].fin_motif.as_deref(), Some("demission"));
     assert!(ent
-        .rh_echeances_a(c.etab, c.gest, SEC, jour(12, 7))
+        .rh_echeances_a(c.etab, c.gest, SEC, jour(12, 21))
         .await
         .unwrap()
         .is_empty());
+}
+
+#[tokio::test]
+async fn avenant_de_duree_differe_a_la_date_d_effet() {
+    let Some((ent, cast)) = labo().await else {
+        return;
+    };
+    let c = cadre(&ent, &cast).await;
+    droits_contrat(&ent, &cast).await;
+    let agent = agent_de(&ent, c.etab, cast.prof.user_id).await;
+    let s = salarie(&ent, &c, agent).await;
+    let k = ent
+        .rh_preparer_contrat_a(
+            c.etab,
+            c.gest,
+            SEC,
+            s.id,
+            &cdd("usage", jour(9, 1), Some(jour(12, 31))),
+            t(7, 9),
+        )
+        .await
+        .unwrap();
+    ent.rh_signer_contrat_a(
+        c.etab,
+        c.valid,
+        COMPTA,
+        k.id,
+        &signature(),
+        t(7, 10),
+        jour(12, 7),
+    )
+    .await
+    .unwrap();
+    let nouveau = NaiveDate::from_ymd_opt(2027, 3, 31).unwrap();
+    let a = ent
+        .rh_preparer_avenant_a(
+            c.etab,
+            c.gest,
+            SEC,
+            k.id,
+            &PreparerAvenantBody {
+                effet_le: jour(12, 20),
+                objet: "duree".into(),
+                nouvelle_quotite_bps: None,
+                nouveau_terme: Some(nouveau),
+                document_id: None,
+            },
+            t(7, 11),
+        )
+        .await
+        .unwrap();
+    ent.rh_signer_avenant_a(
+        c.etab,
+        c.valid,
+        COMPTA,
+        a.id,
+        jour(12, 5),
+        t(7, 12),
+        jour(12, 7),
+    )
+    .await
+    .unwrap();
+    // Signé mais pas encore en vigueur : le terme ne bouge pas.
+    let l = ent
+        .rh_contrats_a(c.etab, c.gest, SEC, s.id, jour(12, 7))
+        .await
+        .unwrap();
+    assert_eq!(l[0].au, Some(jour(12, 31)));
+    assert_eq!(
+        ent.rh_actualiser_contrats_a(c.etab, c.gest, SEC, jour(12, 10), t(7, 13))
+            .await
+            .unwrap(),
+        (0, 0)
+    );
+    assert_eq!(
+        ent.rh_actualiser_contrats_a(c.etab, c.gest, SEC, jour(12, 20), t(7, 14))
+            .await
+            .unwrap(),
+        (1, 0)
+    );
+    let l = ent
+        .rh_contrats_a(c.etab, c.gest, SEC, s.id, jour(12, 20))
+        .await
+        .unwrap();
+    assert_eq!(l[0].au, Some(nouveau));
+    // Une seule application.
+    assert_eq!(
+        ent.rh_actualiser_contrats_a(c.etab, c.gest, SEC, jour(12, 21), t(7, 15))
+            .await
+            .unwrap(),
+        (0, 0)
+    );
 }
