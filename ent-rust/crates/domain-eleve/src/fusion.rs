@@ -447,6 +447,7 @@ pub fn domaine_fusion(table: &str) -> &'static str {
         ("ent_personne", "Responsables et contacts"),
         ("ent_conflit_interet", "Responsables et contacts"),
         ("ent_eleve_scolar", "Scolarité"),
+        ("ent_postbac", "Scolarité"),
         ("ent_eleve_inscription", "Scolarité"),
         ("ent_eleve_option", "Scolarité"),
         ("ent_eleve_enseignement", "Scolarité"),
