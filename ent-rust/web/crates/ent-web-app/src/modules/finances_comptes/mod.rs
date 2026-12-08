@@ -8,16 +8,19 @@
 //!
 //! - `/web/comptes-debiteurs` (`debiteurs.rs`, `facturation.lire` ou `facturation.engagements`) : comptes (filtres,
 //!   nouvel organisme), prises en charge d'organismes (création, réactivation, alertes), tâches financières.
+//! - `/web/repartition-payeurs` (`famille.rs`, familles) : accepter ou refuser un changement de payeur proposé.
 //!
 //! Routes d'`ent-api` : `/finances/guichet/*`, `/finances/comptes`, `/finances/eleves/{id}/payeurs|designations`,
 //! `/finances/consequences*`. Le serveur décide de tout ; l'écran affiche et relaie. L'espace famille (mes comptes,
 //! acceptation d'une désignation, demande de répartition) et les prises en charge d'organismes viennent après.
 
 mod debiteurs;
+mod famille;
 mod guichet;
 pub mod modele;
 mod payeurs;
 
 pub use debiteurs::{PageComptesDebiteurs, ADRESSE_DEBITEURS};
+pub use famille::{PageRepartitionFamille, ADRESSE_REPARTITION};
 pub use guichet::{PageGuichet, ADRESSE_GUICHET};
 pub use payeurs::{PagePayeurs, ADRESSE_PAYEURS};
