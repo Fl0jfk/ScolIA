@@ -19,8 +19,9 @@ use crate::noyau::erreurs::ErreurChargement;
 use crate::noyau::session;
 use modele::{
     a_valider, composer_compte, composer_entite, composer_exercice, composer_motif, composer_od,
-    contrepassable, libelle_anomalie, libelle_etat_periode, ligne_ecriture, phrase_integrite,
-    phrase_totaux, totaux_balance, LigneSaisie,
+    composer_periode_faits, contrepassable, libelle_anomalie, libelle_etat_periode,
+    libelle_type_fait, ligne_ecriture, phrase_integrite, phrase_rapport_faits, phrase_totaux,
+    totaux_balance, LigneSaisie,
 };
 
 #[component]
@@ -77,6 +78,7 @@ pub fn PageEcritures() -> impl IntoView {
                 </p>
                 <Exercices exercices=exercices exercice=exercice ecriture=ecriture/>
                 <Ecritures exercice=exercice etat=etat ecritures=ecritures ecriture=ecriture/>
+                {move || moteur.get().a("comptabilite.saisir").then(|| view! { <FaitsFinances ecriture=ecriture/> })}
                 {move || moteur.get().a("comptabilite.saisir").then(|| view! { <SaisirOd ecriture=ecriture/> })}
                 <Balance exercice=exercice balance=balance ecriture=ecriture/>
                 <Plan plan=plan ecriture=ecriture/>
@@ -256,6 +258,45 @@ fn Ecritures(
                 }
             }}
             {move || exercice.get().is_empty().then(|| view! { <p class="texte-attenue">"Choisissez un exercice."</p> })}
+        </section>
+    }
+}
+
+#[component]
+fn FaitsFinances(ecriture: Ecriture) -> impl IntoView {
+    let du = RwSignal::new(String::new());
+    let au = RwSignal::new(String::new());
+    let erreur = RwSignal::new(None::<String>);
+    let rapport = RwSignal::new(None::<ent_types::comptabilite::RapportFaitsDto>);
+    view! {
+        <section aria-labelledby="cg-faits">
+            <h2 id="cg-faits" class="vs-section-titre">"Comptabiliser les faits de la facturation"</h2>
+            <p class="texte-attenue">"Les factures, avoirs, règlements et rejets émis par la facturation deviennent des écritures en brouillard, une seule fois. Rejouer ne change rien."</p>
+            <ChampTexte id="cg-faits-du" libelle="Du" valeur=du genre="date"/>
+            <ChampTexte id="cg-faits-au" libelle="Au" valeur=au genre="date"/>
+            {move || erreur.get().map(|m| view! { <p class="champ-erreur" role="alert">{m}</p> })}
+            <Bouton en_cours=ecriture.en_cours on_click=Callback::new(move |_| {
+                match composer_periode_faits(&du.get_untracked(), &au.get_untracked()) {
+                    Err(m) => erreur.set(Some(m)),
+                    Ok((d, a)) => {
+                        erreur.set(None);
+                        ecriture.lancer(async move {
+                            let r = session::client().cg_comptabiliser_finances(d, a).await?;
+                            let phrase = phrase_rapport_faits(&r);
+                            rapport.set(Some(r));
+                            Ok(phrase)
+                        })
+                    }
+                }
+            })>"Comptabiliser la période"</Bouton>
+            {move || rapport.get().filter(|r| !r.refuses.is_empty()).map(|r| view! {
+                <p>"Faits à traiter (rien n'est écrit pour eux) :"</p>
+                <ul class="voy-liste voy-liste--simple">
+                    {r.refuses.into_iter().map(|f| view! {
+                        <li class="voy-ligne">{format!("{} {} : {}", libelle_type_fait(&f.type_fait), f.piece, f.motif)}</li>
+                    }).collect_view()}
+                </ul>
+            })}
         </section>
     }
 }

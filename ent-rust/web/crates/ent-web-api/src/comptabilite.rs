@@ -141,4 +141,18 @@ impl ApiClient {
         )
         .await
     }
+
+    /// `POST /comptabilite/faits/finances` : comptabilise en brouillard les faits des finances de la période.
+    pub async fn cg_comptabiliser_finances(
+        &self,
+        du: chrono::NaiveDate,
+        au: chrono::NaiveDate,
+    ) -> Result<RapportFaitsDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            "/comptabilite/faits/finances",
+            Some(corps(&ComptabiliserFinancesBody { du, au })?),
+        )
+        .await
+    }
 }

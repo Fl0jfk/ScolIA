@@ -247,3 +247,30 @@ pub struct IntegriteDto {
     pub ecritures_controlees: i64,
     pub anomalies: Vec<AnomalieDto>,
 }
+
+/// Corps de `POST /comptabilite/faits/finances` (`comptabilite.saisir`) : comptabilise, en brouillard, les faits des socles 24 et 25
+/// de la période (factures et avoirs émis, règlements, rejets de prélèvement) qui n'ont pas encore d'écriture. Rejouable sans effet.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ComptabiliserFinancesBody {
+    pub du: NaiveDate,
+    pub au: NaiveDate,
+}
+
+/// Un fait que le moteur n'a pas pu comptabiliser : il reste à traiter, rien n'est écrit pour lui.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FaitRefuseDto {
+    pub type_fait: String,
+    /// Numéro de la pièce (facture, avoir ou facture réglée) ; jamais un nom.
+    pub piece: String,
+    pub motif: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RapportFaitsDto {
+    pub factures: i64,
+    pub avoirs: i64,
+    pub encaissements: i64,
+    pub rejets: i64,
+    pub refuses: Vec<FaitRefuseDto>,
+}

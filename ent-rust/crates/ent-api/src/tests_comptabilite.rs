@@ -114,6 +114,11 @@ async fn comptabilite_http_sans_session_et_sans_droit() {
             Some(json!({ "motif": "erreur" })),
         ),
         ("GET", format!("/comptabilite/balance?{exercice}"), None),
+        (
+            "POST",
+            "/comptabilite/faits/finances".into(),
+            Some(json!({ "du": "2026-09-01", "au": "2026-09-30" })),
+        ),
     ];
     for (m, u, c) in &routes {
         assert_eq!(

@@ -1568,3 +1568,90 @@ async fn rls_tables_finances() {
         .await;
     assert!(r.is_err(), "écriture hors établissement refusée par la RLS");
 }
+
+/// Socle 48, lot CG1c : les faits émis des socles 24 et 25 deviennent des écritures en brouillard, une fois, équilibrées, sur un
+/// tiers « famille » sans nom (`C000…`) ; rejouer ne change rien.
+#[tokio::test]
+async fn faits_finances_comptabilises_une_fois() {
+    use crate::tests_paie_rh1::{donner, SEC};
+    let Some((ent, c)) = labo().await else { return };
+    let etab = c.etablissement_id;
+    let _g = grille(&ent, &c).await;
+    let eleve = eleve(&ent, etab, "Alice", d(2018, 3, 1), "demi_pension").await;
+    let fa = foyer(&ent, etab, "Foyer A").await;
+    payeur_compte(&ent, etab, eleve, c.parent_lea.user_id, fa, 100).await;
+    inscription_validee(&ent, etab, eleve).await;
+    distributeur(&ent, etab).distribuer_tout().await.unwrap();
+    let (u, rl) = compta(&c);
+    let pieces = brouillons(&ent, etab, fa, "facture").await;
+    let em = ent
+        .emettre_for_actor(etab, u, rl, &EmissionBody { factures: pieces })
+        .await
+        .unwrap();
+    assert_eq!(em.emises.len(), 1, "{:?}", em.refus);
+    let total = em.emises[0].total_centimes;
+
+    // Sans entité comptable : refus net, aucune écriture.
+    let sec = c.administratif.user_id;
+    donner(&ent, etab, sec, &["comptabilite.parametrer", "comptabilite.saisir", "comptabilite.lire"]).await;
+    let aujourd_hui = Utc::now().date_naive();
+    let periode = ent_types::comptabilite::ComptabiliserFinancesBody { du: aujourd_hui - Duration::days(2), au: aujourd_hui + Duration::days(2) };
+    assert!(ent.cg_comptabiliser_finances_a(etab, sec, SEC, &periode, Utc::now()).await.is_err());
+
+    // Entité et exercice couvrant le jour du test.
+    ent.cg_creer_entite_a(
+        etab,
+        sec,
+        SEC,
+        &ent_types::comptabilite::CreerEntiteBody {
+            raison_sociale: "OGEC de test".into(),
+            siren: None,
+            regime: None,
+            seuil_double_validation_centimes: None,
+        },
+        Utc::now(),
+    )
+    .await
+    .unwrap();
+    let annee = aujourd_hui.format("%Y").to_string().parse::<i32>().unwrap();
+    let ex = ent
+        .cg_ouvrir_exercice_a(
+            etab,
+            sec,
+            SEC,
+            &ent_types::comptabilite::OuvrirExerciceBody { du: d(annee, 1, 1), au: d(annee, 12, 31) },
+            Utc::now(),
+        )
+        .await
+        .unwrap();
+
+    let r1 = ent.cg_comptabiliser_finances_a(etab, sec, SEC, &periode, Utc::now()).await.unwrap();
+    assert_eq!((r1.factures, r1.avoirs, r1.refuses.len()), (1, 0, 0), "{r1:?}");
+    let ecritures = ent.cg_ecritures_a(etab, sec, SEC, ex.id, Some("brouillard"), None).await.unwrap();
+    assert_eq!(ecritures.len(), 1);
+    let e = &ecritures[0];
+    assert_eq!(e.origine_type.as_deref(), Some("facture_famille"));
+    assert_eq!(e.total_centimes, total);
+    let debit: i64 = e.lignes.iter().map(|l| l.debit_centimes).sum();
+    let credit: i64 = e.lignes.iter().map(|l| l.credit_centimes).sum();
+    assert_eq!((debit, credit), (total, total));
+    let tiers = e.lignes.iter().find_map(|l| l.tiers_numero.clone()).expect("tiers famille");
+    assert!(tiers.starts_with('C') && tiers.len() == 7, "numéro lisible, sans nom : {tiers}");
+
+    // Règlement par chèque : une écriture de plus ; la facture n'est pas recomptabilisée.
+    ent.enregistrer_reglement_for_actor(
+        etab,
+        u,
+        rl,
+        &ReglementBody { foyer_id: fa, montant_centimes: total, moyen: "cheque".into(), reference: None, recu_le: None },
+    )
+    .await
+    .unwrap();
+    let r2 = ent.cg_comptabiliser_finances_a(etab, sec, SEC, &periode, Utc::now()).await.unwrap();
+    assert_eq!((r2.factures, r2.encaissements, r2.refuses.len()), (0, 1, 0), "{r2:?}");
+    let r3 = ent.cg_comptabiliser_finances_a(etab, sec, SEC, &periode, Utc::now()).await.unwrap();
+    assert_eq!((r3.factures, r3.avoirs, r3.encaissements, r3.rejets, r3.refuses.len()), (0, 0, 0, 0, 0));
+    assert_eq!(ent.cg_ecritures_a(etab, sec, SEC, ex.id, None, None).await.unwrap().len(), 2);
+    // Droit : la lecture seule ne comptabilise pas.
+    assert!(ent.cg_comptabiliser_finances_a(etab, c.prof.user_id, "prof", &periode, Utc::now()).await.is_err());
+}

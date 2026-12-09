@@ -46,6 +46,7 @@ pub fn routes() -> Router<AppState> {
             "/comptabilite/ecritures/{id}/contrepasser",
             post(contrepasser),
         )
+        .route("/comptabilite/faits/finances", post(faits_finances))
         .route("/comptabilite/balance", get(balance))
 }
 
@@ -275,6 +276,20 @@ async fn integrite(
     Ok(Json(
         st.ent
             .cg_verifier_integrite_a(s.etablissement_id, s.user_id, &s.role, id, Utc::now())
+            .await
+            .map_err(map_db)?,
+    ))
+}
+
+/// Comptabilise en brouillard les faits des socles 24 et 25 de la période (CG1c) ; rejouable sans effet, les faits refusés sont listés.
+async fn faits_finances(
+    State(st): State<AppState>,
+    s: EntSession,
+    Json(b): Json<ComptabiliserFinancesBody>,
+) -> Res<Json<RapportFaitsDto>> {
+    Ok(Json(
+        st.ent
+            .cg_comptabiliser_finances_a(s.etablissement_id, s.user_id, &s.role, &b, Utc::now())
             .await
             .map_err(map_db)?,
     ))

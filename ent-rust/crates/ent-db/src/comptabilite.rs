@@ -85,7 +85,7 @@ pub(crate) fn empreinte(
     h.finalize().iter().map(|b| format!("{b:02x}")).collect()
 }
 
-async fn geste(
+pub(crate) async fn geste(
     conn: &mut PgConnection,
     etab: Uuid,
     acteur: Uuid,
@@ -111,7 +111,7 @@ async fn geste(
     Ok(())
 }
 
-async fn entite_id(conn: &mut PgConnection, etab: Uuid) -> Result<Uuid, EntDbError> {
+pub(crate) async fn entite_id(conn: &mut PgConnection, etab: Uuid) -> Result<Uuid, EntDbError> {
     let id: Option<Uuid> = sqlx::query_scalar("SELECT id FROM ent_cg_entite WHERE etablissement_id = $1")
         .bind(etab)
         .fetch_optional(conn)
@@ -142,7 +142,7 @@ async fn compteur_suivant(conn: &mut PgConnection, etab: Uuid, entite: Uuid, cle
     .map_err(db)
 }
 
-async fn compte_par_numero(
+pub(crate) async fn compte_par_numero(
     conn: &mut PgConnection,
     etab: Uuid,
     entite: Uuid,

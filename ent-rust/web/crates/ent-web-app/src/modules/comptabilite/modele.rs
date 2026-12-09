@@ -5,7 +5,7 @@
 use chrono::NaiveDate;
 use ent_types::comptabilite::{
     AjouterCompteBody, BalanceLigneDto, CreerEntiteBody, EcritureDto, IntegriteDto, LigneOdBody,
-    OuvrirExerciceBody, SaisirOdBody,
+    OuvrirExerciceBody, RapportFaitsDto, SaisirOdBody,
 };
 use uuid::Uuid;
 
@@ -238,6 +238,43 @@ pub fn libelle_anomalie(code: &str) -> &'static str {
     }
 }
 
+/// Période du rattrapage des faits des finances : deux dates lisibles, la fin après le début, un an au plus.
+pub fn composer_periode_faits(du: &str, au: &str) -> Result<(NaiveDate, NaiveDate), String> {
+    let (du, au) = (date(du, "Début")?, date(au, "Fin")?);
+    if au < du {
+        return Err("La fin précède le début.".into());
+    }
+    if (au - du).num_days() > 366 {
+        return Err("Un an au plus par passage.".into());
+    }
+    Ok((du, au))
+}
+
+pub fn phrase_rapport_faits(r: &RapportFaitsDto) -> String {
+    let n = r.factures + r.avoirs + r.encaissements + r.rejets;
+    if n == 0 && r.refuses.is_empty() {
+        return "Rien à comptabiliser : tout est déjà en écriture.".into();
+    }
+    format!(
+        "{} facture(s), {} avoir(s), {} règlement(s), {} rejet(s) mis en brouillard ; {} fait(s) à traiter.",
+        r.factures,
+        r.avoirs,
+        r.encaissements,
+        r.rejets,
+        r.refuses.len()
+    )
+}
+
+pub fn libelle_type_fait(t: &str) -> &'static str {
+    match t {
+        "facture_famille" => "Facture",
+        "avoir_famille" => "Avoir",
+        "encaissement_cheque" | "encaissement_especes" | "encaissement_banque" => "Règlement",
+        "rejet_prelevement" => "Rejet de prélèvement",
+        _ => "Fait",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -312,6 +349,27 @@ mod tests {
         assert!(phrase_totaux(&eq).contains("équilibrée"));
         let ecart = [l("a", "10", ""), l("b", "", "4")];
         assert!(phrase_totaux(&ecart).contains("écart de 6,00"));
+    }
+
+    #[test]
+    fn periode_des_faits() {
+        assert!(composer_periode_faits("2026-09-01", "2026-08-01").is_err());
+        assert!(composer_periode_faits("2025-01-01", "2026-09-01").is_err());
+        assert!(composer_periode_faits("", "2026-09-01").is_err());
+        assert!(composer_periode_faits("2026-09-01", "2026-09-30").is_ok());
+    }
+
+    #[test]
+    fn rapport_des_faits_en_phrase() {
+        let vide = RapportFaitsDto::default();
+        assert!(phrase_rapport_faits(&vide).contains("Rien à comptabiliser"));
+        let r = RapportFaitsDto {
+            factures: 2,
+            encaissements: 1,
+            ..Default::default()
+        };
+        assert!(phrase_rapport_faits(&r).starts_with("2 facture(s), 0 avoir(s), 1 règlement(s)"));
+        assert_eq!(libelle_type_fait("encaissement_especes"), "Règlement");
     }
 
     #[test]
