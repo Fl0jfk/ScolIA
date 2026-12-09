@@ -223,11 +223,11 @@ async fn comptabiliser_idempotent_equilibre_recalcul() {
     let fam = tiers(&ent, &c, "famille", Some(c.fin_compte)).await;
     let fait = Uuid::new_v4();
     let e1 = ent.cg_comptabiliser(c.etab, c.sec, &facture(fait, d(2026, 10, 5), fam.id, 90_00, 10_00), false, t(9, 13)).await.unwrap();
-    assert_eq!((e1.etat.as_str(), e1.journal_code.as_str(), e1.total_centimes), ("brouillard", "VT", 100_00));
+    assert_eq!((e1.etat.as_str(), e1.journal_code.as_str(), e1.total_centimes), ("brouillard", "VT", 10_000));
     assert_eq!(e1.lignes.len(), 3);
     assert!(e1.lignes.iter().any(|l| l.compte_numero == "411000" && l.tiers_numero.as_deref() == Some(fam.numero.as_str()) && l.debit_centimes == 90_00));
     assert!(e1.lignes.iter().any(|l| l.compte_numero == "709000" && l.debit_centimes == 10_00));
-    assert!(e1.lignes.iter().any(|l| l.compte_numero == "706100" && l.credit_centimes == 100_00));
+    assert!(e1.lignes.iter().any(|l| l.compte_numero == "706100" && l.credit_centimes == 10_000));
     // R-CG1 : idempotent (le second appel, même avec d'autres montants, ne change rien).
     let e2 = ent.cg_comptabiliser(c.etab, c.sec, &facture(fait, d(2026, 10, 5), fam.id, 50_00, 0), false, t(9, 14)).await.unwrap();
     assert_eq!(e2, e1);
@@ -417,7 +417,7 @@ async fn contrepassation_et_balance() {
     let bal = ent.cg_balance_a(c.etab, c.compta, COMPTA, c.exercice).await.unwrap();
     assert_eq!(bal.iter().map(|l| l.debit_centimes).sum::<i64>(), bal.iter().map(|l| l.credit_centimes).sum::<i64>());
     let l706 = bal.iter().find(|l| l.compte_numero == "706100").unwrap();
-    assert_eq!((l706.debit_centimes, l706.credit_centimes), (100_00, 100_00));
+    assert_eq!((l706.debit_centimes, l706.credit_centimes), (10_000, 10_000));
     // Liste filtrée.
     let valides = ent.cg_ecritures_a(c.etab, c.compta, COMPTA, c.exercice, Some("validee"), Some("VT")).await.unwrap();
     assert_eq!(valides.len(), 2);
