@@ -3,7 +3,8 @@
 
 use ent_types::materiel::EmprunteurDto;
 use ent_types::materiel::{
-    BienDto, BienSaisieDto, InterventionDto, InterventionSaisieDto, PretDto,
+    BienDto, BienSaisieDto, InterventionDto, InterventionSaisieDto, PretDto, ReservableDto,
+    ReservationDto, ReservationSaisieDto,
 };
 use serde_json::json;
 use uuid::Uuid;
@@ -134,6 +135,59 @@ impl ApiClient {
             Methode::Post,
             "/materiel/prets",
             Some(json!({ "bien_id": bien, "eleve_id": eleve, "user_id": user, "retour_prevu": retour_prevu })),
+        )
+        .await
+    }
+
+    /// `POST /materiel/biens/{id}/reservable` : rend un bien réservable ou non (gestionnaire).
+    pub async fn materiel_bien_reservable(
+        &self,
+        id: Uuid,
+        reservable: bool,
+        version: i32,
+    ) -> Result<ReservableDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/materiel/biens/{id}/reservable"),
+            Some(json!({ "reservable": reservable, "version": version })),
+        )
+        .await
+    }
+
+    /// `GET /materiel/reservables` : les biens que tout le personnel peut réserver.
+    pub async fn materiel_reservables(&self) -> Result<Vec<ReservableDto>, ApiError> {
+        self.appel(Methode::Get, "/materiel/reservables", None)
+            .await
+    }
+
+    /// `GET /materiel/reservations?miennes=…` : le planning à venir (sans nom de collègue).
+    pub async fn materiel_reservations(
+        &self,
+        miennes: bool,
+    ) -> Result<Vec<ReservationDto>, ApiError> {
+        self.appel(
+            Methode::Get,
+            &format!("/materiel/reservations?miennes={miennes}"),
+            None,
+        )
+        .await
+    }
+
+    /// `POST /materiel/reservations` : réserve un bien (heures murales de l'établissement).
+    pub async fn materiel_reservation_creer(
+        &self,
+        s: &ReservationSaisieDto,
+    ) -> Result<ReservationDto, ApiError> {
+        self.appel(Methode::Post, "/materiel/reservations", Some(corps(s)?))
+            .await
+    }
+
+    /// `POST /materiel/reservations/{id}/annuler`.
+    pub async fn materiel_reservation_annuler(&self, id: Uuid) -> Result<ReservationDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/materiel/reservations/{id}/annuler"),
+            Some(json!({})),
         )
         .await
     }

@@ -17,6 +17,9 @@ pub struct BienDto {
     pub etat: String,
     pub version: i32,
     pub prete: bool,
+    /// Réservable (lot M3).
+    #[serde(default)]
+    pub reservable: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -37,6 +40,13 @@ pub struct PretDto {
     pub libelle: String,
     pub eleve_id: Option<Uuid>,
     pub user_id: Option<Uuid>,
+    /// Prêt à une classe (lot M3) : libellé de la classe et responsable nommé.
+    #[serde(default)]
+    pub classe_id: Option<Uuid>,
+    #[serde(default)]
+    pub classe_libelle: Option<String>,
+    #[serde(default)]
+    pub responsable_user_id: Option<Uuid>,
     pub debut: NaiveDate,
     pub retour_prevu: NaiveDate,
     pub retour_le: Option<NaiveDate>,
@@ -79,4 +89,39 @@ pub struct EmprunteurDto {
     pub id: Uuid,
     pub nom: String,
     pub prenom: Option<String>,
+}
+
+/// Un bien réservable (lot M3).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReservableDto {
+    pub id: Uuid,
+    pub etiquette: String,
+    pub categorie: String,
+    pub libelle: String,
+    pub lieu_libelle: Option<String>,
+}
+
+/// Une réservation (lot M3) ; `mienne` distingue celles de l'acteur, aucun nom de collègue.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReservationDto {
+    pub id: Uuid,
+    pub bien_id: Uuid,
+    pub etiquette: String,
+    pub libelle: String,
+    pub debut: DateTime<Utc>,
+    pub fin: DateTime<Utc>,
+    pub intitule: String,
+    /// `confirmee` ou `annulee`.
+    pub statut: String,
+    pub version: i32,
+    pub mienne: bool,
+}
+
+/// Saisie d'une réservation : heures murales de l'établissement (le serveur applique le fuseau).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReservationSaisieDto {
+    pub bien_id: Uuid,
+    pub debut_locale: chrono::NaiveDateTime,
+    pub fin_locale: chrono::NaiveDateTime,
+    pub intitule: String,
 }

@@ -1180,6 +1180,7 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_materiel_intervention", "vie_pratique", Portee::Etablissement).perso(),
     t("ent_materiel_intervention_suivi", "vie_pratique", Portee::Etablissement).perso(),
     t("ent_materiel_journal", "vie_pratique", Portee::Etablissement).perso(),
+    t("ent_materiel_reservation", "vie_pratique", Portee::Etablissement).perso(),
     t("ent_materiel_pret", "vie_pratique", Portee::Etablissement).perso().export(),
     t("ent_matiere", "evaluations_pedagogie", Portee::Etablissement),
     t("ent_mef", "structure_scolaire", Portee::Etablissement),

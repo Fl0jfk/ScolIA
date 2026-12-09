@@ -55,6 +55,8 @@ pub struct BienVue {
     pub lieu_libelle: Option<String>,
     pub etat: String,
     pub version: i32,
+    /// Réservable (chariot, appareil mobile ; lot M3).
+    pub reservable: bool,
     /// Prêt ouvert : le bien est actuellement chez quelqu'un (jamais son nom ici).
     pub prete: bool,
 }
@@ -73,6 +75,11 @@ pub struct PretSaisie {
     pub eleve_id: Option<Uuid>,
     #[serde(default)]
     pub user_id: Option<Uuid>,
+    /// Prêt à une classe (lot M3) : un responsable agent nommé est alors obligatoire.
+    #[serde(default)]
+    pub classe_id: Option<Uuid>,
+    #[serde(default)]
+    pub responsable_user_id: Option<Uuid>,
     pub retour_prevu: NaiveDate,
     #[serde(default)]
     pub etat_depart: Option<String>,
@@ -92,6 +99,9 @@ pub struct PretVue {
     pub libelle: String,
     pub eleve_id: Option<Uuid>,
     pub user_id: Option<Uuid>,
+    pub classe_id: Option<Uuid>,
+    pub classe_libelle: Option<String>,
+    pub responsable_user_id: Option<Uuid>,
     pub debut: NaiveDate,
     pub retour_prevu: NaiveDate,
     pub retour_le: Option<NaiveDate>,
@@ -184,7 +194,7 @@ impl PgEnt {
         Ok((gerer, gerer || a_droit(Action::AgendaLieuxLire)))
     }
 
-    async fn materiel_gerer(&self, a: &Acteur<'_>) -> Result<(), EntDbError> {
+    pub(crate) async fn materiel_gerer(&self, a: &Acteur<'_>) -> Result<(), EntDbError> {
         if self.materiel_droits(a).await?.0 {
             Ok(())
         } else {
@@ -192,7 +202,7 @@ impl PgEnt {
         }
     }
 
-    async fn materiel_signaler(&self, a: &Acteur<'_>) -> Result<bool, EntDbError> {
+    pub(crate) async fn materiel_signaler(&self, a: &Acteur<'_>) -> Result<bool, EntDbError> {
         let (gerer, signaler) = self.materiel_droits(a).await?;
         if signaler {
             Ok(gerer)
@@ -364,7 +374,10 @@ impl PgEnt {
         s: PretSaisie,
     ) -> Result<PretVue, EntDbError> {
         self.materiel_gerer(a).await?;
-        if s.eleve_id.is_some() == s.user_id.is_some() {
+        let genres = usize::from(s.eleve_id.is_some())
+            + usize::from(s.user_id.is_some())
+            + usize::from(s.classe_id.is_some());
+        if genres != 1 || s.classe_id.is_some() != s.responsable_user_id.is_some() {
             return Err(invalide());
         }
         let etat_depart = texte_opt(s.etat_depart.as_deref(), 200)?;
@@ -402,7 +415,20 @@ impl PgEnt {
                 return Err(introuvable());
             }
         }
-        if let Some(u) = s.user_id {
+        if let Some(c) = s.classe_id {
+            let existe: bool = sqlx::query_scalar(
+                "SELECT EXISTS (SELECT 1 FROM ent_classe WHERE etablissement_id = $1 AND id = $2)",
+            )
+            .bind(a.etablissement_id)
+            .bind(c)
+            .fetch_one(&mut *t)
+            .await
+            .map_err(db)?;
+            if !existe {
+                return Err(introuvable());
+            }
+        }
+        for u in s.user_id.into_iter().chain(s.responsable_user_id) {
             let membre: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM ent_membership WHERE etablissement_id = $1 AND user_id = $2)")
                 .bind(a.etablissement_id)
                 .bind(u)
@@ -424,14 +450,16 @@ impl PgEnt {
         }
         let id = Uuid::new_v4();
         sqlx::query(
-            "INSERT INTO ent_materiel_pret (id, etablissement_id, bien_id, eleve_id, user_id, debut, retour_prevu, etat_depart, cree_par_user_id)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)",
+            "INSERT INTO ent_materiel_pret (id, etablissement_id, bien_id, eleve_id, user_id, classe_id, responsable_user_id, debut, retour_prevu, etat_depart, cree_par_user_id)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",
         )
         .bind(id)
         .bind(a.etablissement_id)
         .bind(s.bien_id)
         .bind(s.eleve_id)
         .bind(s.user_id)
+        .bind(s.classe_id)
+        .bind(s.responsable_user_id)
         .bind(jour)
         .bind(s.retour_prevu)
         .bind(&etat_depart)
@@ -506,7 +534,7 @@ impl PgEnt {
     pub async fn materiel_mes_prets(&self, a: &Acteur<'_>) -> Result<Vec<PretVue>, EntDbError> {
         self.materiel_signaler(a).await?;
         let mut t = tx(self, a).await?;
-        let l = sqlx::query_as::<_, PretVue>(&format!("{SELECT_PRET} WHERE p.etablissement_id = $1 AND p.user_id = $2 AND p.retour_le IS NULL ORDER BY p.retour_prevu"))
+        let l = sqlx::query_as::<_, PretVue>(&format!("{SELECT_PRET} WHERE p.etablissement_id = $1 AND (p.user_id = $2 OR p.responsable_user_id = $2) AND p.retour_le IS NULL ORDER BY p.retour_prevu"))
             .bind(a.etablissement_id)
             .bind(a.user_id)
             .fetch_all(&mut *t)
@@ -643,14 +671,15 @@ impl PgEnt {
     }
 }
 
-const SELECT_BIEN: &str = "SELECT b.id, b.etiquette, b.categorie, b.libelle, b.numero_serie, b.acquis_le, b.lieu_libelle, b.etat, b.version,
+const SELECT_BIEN: &str = "SELECT b.id, b.etiquette, b.categorie, b.libelle, b.numero_serie, b.acquis_le, b.lieu_libelle, b.etat, b.version, b.reservable,
     EXISTS (SELECT 1 FROM ent_materiel_pret p WHERE p.etablissement_id = b.etablissement_id AND p.bien_id = b.id AND p.retour_le IS NULL) AS prete
     FROM ent_materiel_bien b";
 
-const SELECT_PRET: &str = "SELECT p.id, p.bien_id, b.etiquette, b.libelle, p.eleve_id, p.user_id, p.debut, p.retour_prevu, p.retour_le,
-    p.etat_depart, p.etat_retour,
+const SELECT_PRET: &str = "SELECT p.id, p.bien_id, b.etiquette, b.libelle, p.eleve_id, p.user_id, p.classe_id, c.libelle AS classe_libelle, p.responsable_user_id,
+    p.debut, p.retour_prevu, p.retour_le, p.etat_depart, p.etat_retour,
     (p.retour_le IS NULL AND p.retour_prevu < ent_aujourdhui_etab(p.etablissement_id)) AS en_retard
-    FROM ent_materiel_pret p JOIN ent_materiel_bien b ON b.etablissement_id = p.etablissement_id AND b.id = p.bien_id";
+    FROM ent_materiel_pret p JOIN ent_materiel_bien b ON b.etablissement_id = p.etablissement_id AND b.id = p.bien_id
+    LEFT JOIN ent_classe c ON c.id = p.classe_id AND c.etablissement_id = p.etablissement_id";
 
 const SELECT_INTERVENTION: &str = "SELECT i.id, i.bien_id, i.lieu_libelle, i.nature, i.urgence, i.description, i.etat, i.version, i.cree_le,
     (i.demandeur_user_id = $3) AS mienne FROM ent_materiel_intervention i";

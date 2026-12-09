@@ -10,6 +10,7 @@ use ent_db::materiel_m1::{
     BienSaisie, BienVue, EmprunteurVue, EtatSaisie, InterventionSaisie, InterventionVue,
     PretSaisie, PretVue, RetourSaisie, SuiviSaisie,
 };
+use ent_db::materiel_m3::{ReservableSaisie, ReservableVue, ReservationSaisie, ReservationVue};
 use serde::Deserialize;
 use uuid::Uuid;
 
@@ -28,6 +29,16 @@ pub fn routes() -> Router<AppState> {
         .route("/materiel/prets/{id}/retour", post(retour))
         .route("/materiel/mes-prets", get(mes_prets))
         .route("/materiel/emprunteurs", get(emprunteurs))
+        .route("/materiel/biens/{id}/reservable", post(bien_reservable))
+        .route("/materiel/reservables", get(reservables))
+        .route(
+            "/materiel/reservations",
+            get(reservations).post(reservation_creer),
+        )
+        .route(
+            "/materiel/reservations/{id}/annuler",
+            post(reservation_annuler),
+        )
         .route(
             "/materiel/interventions",
             get(interventions).post(intervention_ouvrir),
@@ -200,6 +211,78 @@ async fn emprunteurs(
     Ok(Json(
         s.ent
             .materiel_emprunteurs(&acteur(&session), &f.q)
+            .await
+            .map_err(map_db)?,
+    ))
+}
+
+#[derive(Debug, Deserialize)]
+struct FiltreReservations {
+    bien_id: Option<Uuid>,
+    #[serde(default)]
+    miennes: bool,
+}
+
+async fn bien_reservable(
+    State(s): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<ReservableSaisie>,
+) -> Res<Json<ReservableVue>> {
+    Ok(Json(
+        s.ent
+            .materiel_bien_reservable(&acteur(&session), id, b)
+            .await
+            .map_err(map_db)?,
+    ))
+}
+
+async fn reservables(
+    State(s): State<AppState>,
+    session: EntSession,
+) -> Res<Json<Vec<ReservableVue>>> {
+    Ok(Json(
+        s.ent
+            .materiel_reservables(&acteur(&session))
+            .await
+            .map_err(map_db)?,
+    ))
+}
+
+async fn reservations(
+    State(s): State<AppState>,
+    session: EntSession,
+    Query(f): Query<FiltreReservations>,
+) -> Res<Json<Vec<ReservationVue>>> {
+    Ok(Json(
+        s.ent
+            .materiel_reservations(&acteur(&session), f.bien_id, f.miennes)
+            .await
+            .map_err(map_db)?,
+    ))
+}
+
+async fn reservation_creer(
+    State(s): State<AppState>,
+    session: EntSession,
+    Json(b): Json<ReservationSaisie>,
+) -> Res<(StatusCode, Json<ReservationVue>)> {
+    let v = s
+        .ent
+        .materiel_reservation_creer(&acteur(&session), b)
+        .await
+        .map_err(map_db)?;
+    Ok((StatusCode::CREATED, Json(v)))
+}
+
+async fn reservation_annuler(
+    State(s): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+) -> Res<Json<ReservationVue>> {
+    Ok(Json(
+        s.ent
+            .materiel_reservation_annuler(&acteur(&session), id)
             .await
             .map_err(map_db)?,
     ))

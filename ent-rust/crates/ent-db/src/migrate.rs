@@ -940,6 +940,8 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("2944_pil_instantane"),
     // Socle 44 (matériel), lot M1 (4400 : inventaire, prêts, demandes d'intervention ; **fin de tableau**, règle 38). Numéro sous 6434 : `MIGRATION_TAG` inchangé.
     m!("4400_materiel_m1"),
+    // Socle 44, lot M3 (4401 : réservation de matériel mobile, prêt à une classe ; **fin de tableau**, règle 38).
+    m!("4401_materiel_m3"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un

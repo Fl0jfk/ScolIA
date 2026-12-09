@@ -55,6 +55,8 @@ async fn inventaire_prets_et_retards() {
         bien_id: b.id,
         eleve_id: eleve,
         user_id: user,
+        classe_id: None,
+        responsable_user_id: None,
         retour_prevu: jour + Duration::days(7),
         etat_depart: Some("Écran intact".into()),
     };
