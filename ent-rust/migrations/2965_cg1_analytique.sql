@@ -104,3 +104,11 @@ CREATE TRIGGER ent_cg_analytique_garde BEFORE INSERT OR UPDATE OR DELETE ON publ
     FOR EACH ROW EXECUTE FUNCTION public.ent_trg_cg_analytique_garde();
 
 SELECT ent_rls_poser(ARRAY['ent_cg_axe', 'ent_cg_section', 'ent_cg_ecriture_analytique']);
+
+-- Gestes ajoutés par CG1c (faits 24 et 25), CG8 (FEC) et l'analytique : l'action doit figurer dans la liste fermée du journal.
+ALTER TABLE public.ent_cg_geste DROP CONSTRAINT IF EXISTS ent_cg_geste_action_check;
+ALTER TABLE public.ent_cg_geste ADD CONSTRAINT ent_cg_geste_action_check CHECK (action IN (
+    'entite_creee', 'exercice_ouvert', 'periode_close', 'compte_ajoute', 'compte_active', 'compte_desactive',
+    'tiers_cree', 'ecriture_saisie', 'ecriture_recalculee', 'ecriture_validee', 'ecriture_contrepassee',
+    'integrite_controlee', 'faits_finances_comptabilises', 'fec_produit', 'section_creee', 'section_activee',
+    'section_masquee', 'ligne_repartie'));

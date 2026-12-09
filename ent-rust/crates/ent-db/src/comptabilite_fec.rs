@@ -325,7 +325,7 @@ impl PgEnt {
             .collect::<BTreeSet<_>>()
             .len() as i64;
         let nb_lignes = lignes.len() as i64;
-        let detail = format!("{nb_ecritures} écritures, {} anomalie(s)", controles.len());
+        let detail = format!("e{nb_ecritures}_a{}", controles.len());
         crate::comptabilite::geste(
             &mut tx,
             etab,

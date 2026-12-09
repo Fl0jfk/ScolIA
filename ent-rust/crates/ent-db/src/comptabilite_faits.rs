@@ -382,7 +382,7 @@ impl PgEnt {
             })
             .collect();
         let detail = format!(
-            "{} factures, {} avoirs, {} règlements, {} rejets, {} refusés",
+            "f{}_a{}_r{}_j{}_x{}",
             rapport.factures,
             rapport.avoirs,
             rapport.encaissements,
