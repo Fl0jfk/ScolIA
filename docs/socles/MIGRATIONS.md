@@ -852,3 +852,7 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 ### Socle 44, lot M1 (2026-12-05)
 
 **4400** `materiel_m1` : inventaire, prêts et retours, demandes d'intervention (`ent_materiel_bien`, `ent_materiel_pret`, `ent_materiel_journal` et `ent_materiel_intervention_suivi` en ajout seul, `ent_materiel_intervention`) ; RLS posée ; additive. Plage du socle 44 : 4400–4499 (règle « 4000 + 100 × socle − 0 » du registre : 3000 + 100 × socle ; renumérotée de 743 lors du versement).
+
+**4401** `materiel_m3` (socle 44, lot M3 : `ent_materiel_bien.reservable`, `ent_materiel_pret.classe_id` et `responsable_user_id` avec contraintes, `ent_materiel_reservation` à contrainte d'exclusion `gist` sur le bien et la plage ; RLS posée). +1 table RLS.
+
+**4402** `materiel_m4` (socle 44, lot M4 : `ent_materiel_inventaire` à un seul inventaire ouvert par établissement, `ent_materiel_pointage` en ajout seul ; actions `importe` et `pointe` ajoutées au journal du bien ; RLS posée). +2 tables RLS. Plage du socle 44 : 4400–4499.
