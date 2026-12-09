@@ -9,7 +9,7 @@ use uuid::Uuid;
 
 /// Corps de `POST /comptabilite/entite` (`comptabilite.parametrer`) : crée l'entité de l'établissement, son plan ANC 2018-06,
 /// ses journaux et ses schémas livrés.
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CreerEntiteBody {
     pub raison_sociale: String,
@@ -37,7 +37,7 @@ pub struct EntiteDto {
 }
 
 /// Corps de `POST /comptabilite/exercices` (`comptabilite.parametrer`).
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct OuvrirExerciceBody {
     pub du: NaiveDate,
@@ -64,7 +64,7 @@ pub struct ExerciceDto {
 }
 
 /// Corps de `POST /comptabilite/comptes` : un **sous-compte** d'un compte du plan livré (D-048).
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AjouterCompteBody {
     pub numero: String,
@@ -85,7 +85,7 @@ pub struct CompteDto {
 }
 
 /// Corps de `POST /comptabilite/tiers` (`comptabilite.parametrer`).
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CreerTiersBody {
     /// `famille`, `fournisseur`, `client`, `personnel`, `financeur` ou `autre`.
@@ -144,7 +144,7 @@ pub struct FaitComptable {
 }
 
 /// Ligne d'une opération diverse (`POST /comptabilite/operations-diverses`).
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct LigneOdBody {
     pub compte_numero: String,
@@ -161,7 +161,7 @@ pub struct LigneOdBody {
 }
 
 /// Corps de `POST /comptabilite/operations-diverses` (`comptabilite.saisir`) : crée un brouillard, jamais une écriture validée.
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SaisirOdBody {
     /// Journal de saisie ; `OD` par défaut.
@@ -209,14 +209,14 @@ pub struct EcritureDto {
 }
 
 /// Corps de `POST /comptabilite/ecritures/valider` (`comptabilite.valider`) : tout ou rien.
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ValiderBody {
     pub ecriture_ids: Vec<Uuid>,
 }
 
 /// Corps de `POST /comptabilite/ecritures/{id}/contrepasser` (`comptabilite.valider`).
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ContrepasserBody {
     pub motif: String,

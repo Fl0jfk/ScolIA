@@ -148,6 +148,8 @@ pub const RENDEZ_VOUS: &str = "/web/rendez-vous";
 pub const FORMULAIRES: &str = "/web/formulaires";
 /// Finances (S2-9) : comptabilité (personnel) et factures des payeurs (familles).
 pub const COMPTABILITE: &str = "/web/comptabilite";
+/// Socle 48 : écritures comptables (droit `comptabilite.lire`, sans rôle par défaut).
+pub const ECRITURES_COMPTABLES: &str = "/web/comptabilite/ecritures";
 pub const MES_FACTURES: &str = "/web/mes-factures";
 pub const GUICHET_FINANCIER: &str = "/web/guichet";
 pub const PAYEURS_ELEVE: &str = "/web/payeurs";
@@ -561,6 +563,9 @@ pub fn entrees_avec_moteur(droits: Droits, moteur: &DroitsMoteur) -> Vec<EntreeN
     // S2-9 : comptabilité selon le moteur de droits (rôles paramétrés compris).
     if moteur.peut_lire_facturation() {
         v.push(entree("Comptabilité", COMPTABILITE, NomIcone::Salle));
+    }
+    if moteur.a_etablissement("comptabilite.lire") {
+        v.push(entree("Écritures", ECRITURES_COMPTABLES, NomIcone::Salle));
     }
     // Socle 24 : guichet (payeur présent) et payeurs d'un élève ; le serveur reste juge.
     if moteur.a_etablissement("facturation.guichet") || moteur.peut_lire_facturation() {
@@ -1190,6 +1195,18 @@ mod tests {
         assert!(gerer.peut_lire_facturation() && gerer.peut_gerer_facturation());
         let v = adresses(droits_du_role("prof"), &DroitsMoteur::default());
         assert!(!v.contains(&COMPTABILITE.to_string()));
+    }
+
+    /// Socle 48 : les écritures n'apparaissent qu'avec `comptabilite.lire` (aucun rôle par défaut).
+    #[test]
+    fn ecritures_comptables_selon_le_moteur_de_droits() {
+        let lire = DroitsMoteur::new(vec![droit("comptabilite.lire", "etablissement")]);
+        let v = adresses(droits_du_role("administratif"), &lire);
+        assert!(v.contains(&ECRITURES_COMPTABLES.to_string()));
+        let v = adresses(droits_du_role("administratif"), &DroitsMoteur::default());
+        assert!(!v.contains(&ECRITURES_COMPTABLES.to_string()));
+        let v = adresses(droits_du_role("parent"), &DroitsMoteur::default());
+        assert!(!v.contains(&ECRITURES_COMPTABLES.to_string()));
     }
 
     /// Socle 29 (P4) : « Mes files » pour qui a un droit de file ET le droit de prendre ; la supervision

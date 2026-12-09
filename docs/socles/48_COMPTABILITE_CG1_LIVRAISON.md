@@ -14,3 +14,9 @@ Droits : `comptabilite.lire`, `.saisir`, `.valider`, `.parametrer`, **sans rôle
 Reste (suites) : routes et écrans web, analytique (2965, avec CG11), branchement des faits des socles 24 et 25 sur `comptabiliser`, contrôles nocturnes planifiés, droit `comptabilite.exporter` (KD-07), rôles par défaut Compta et Direction.
 
 Vérification : migrations 2960 à 2964 appliquées deux fois sur PostgreSQL 16 local sans erreur ; gardes d'immuabilité rejouées en SQL ; tests de service (`tests_comptabilite.rs`) à jouer en CI (le binaire de test dépasse la mémoire de l'environnement de développement).
+
+## Lot CG1b : routes HTTP et écran web
+
+* **Serveur** (`ent-api/src/comptabilite.rs`) : `/comptabilite/entite`, `exercices`, `exercices/{id}/integrite`, `periodes/{id}/cloturer`, `plan`, `plan/comptes`, `plan/comptes/{numero}/actif`, `tiers`, `operations-diverses`, `ecritures` (liste, détail, `valider`, `{id}/contrepasser`), `balance`. Aucune règle dans la route.
+* **Web** (`/web/comptabilite/ecritures`, entrée « Écritures » avec `comptabilite.lire`) : création de l'entité, exercices et clôture des périodes, écritures filtrées par état, saisie d'une opération diverse avec totaux en direct, validation de la sélection, contrepassation motivée, balance, contrôle d'intégrité, plan de comptes et sous-comptes. L'écran n'ajoute aucune règle.
+* Reste dans CG1 : contrôles nocturnes planifiés, droit `comptabilite.exporter`, rôles par défaut Compta et Direction, branchement des faits des socles 24 et 25.
