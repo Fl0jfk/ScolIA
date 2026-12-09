@@ -1291,6 +1291,12 @@ async fn contrat_mobile_banc_de_parite() {
         refus_attendus.push(("eleve_harry", t.clone(), format!("/eleves/{tom}/notes")));
         refus_attendus.push(("eleve_harry", t, format!("/vs/absences?jour={jour}")));
     }
+    // Matériel (M6) : l'étiquette d'un autre établissement répond comme une étiquette inconnue.
+    refus_attendus.push((
+        "autre_etablissement",
+        autre_etab.clone(),
+        "/materiel/biens/scan?etiquette=INF-014".to_string(),
+    ));
     let mut fuites = Vec::new();
     // Grille et écritures `/eva/*` (contre-revue E1, M1) : statut exact (403 ou 404, jamais 400, 401 ni 429) et
     // enveloppe codée, pour chaque persona qui n'enseigne pas ce cours, y compris un collègue du même établissement.
