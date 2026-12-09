@@ -130,6 +130,7 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("infirmerie/eleves/:id/urgence") view=modules::infirmerie::PageFicheUrgence/>
                     <Route path=path!("eleves") view=modules::eleves::PageListeEleves/>
                     <Route path=path!("eleves/:id") view=PageEleve/>
+                    <Route path=path!("eleves/:id/enseignements") view=modules::enseignements_eleve::PageEnseignementsEleve/>
                     <Route path=path!("eleves/:id/dossier") view=modules::dossier::PageFicheEleve/>
                     <Route path=path!("fiches/propositions") view=modules::eleves_qualite::PagePropositionsEleves/>
                     <Route path=path!("fiches/doublons") view=modules::eleves_qualite::PageDoublonsEleves/>
@@ -157,6 +158,7 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("mon-agenda") view=modules::agenda::PageMonAgenda/>
                     <Route path=path!("salles") view=modules::agenda::salles::PageSalles/>
                     <Route path=path!("voyages") view=modules::voyages::PageVoyages/>
+                    <Route path=path!("materiel") view=modules::materiel::PageMateriel/>
                     <Route path=path!("voyages/nouveau") view=modules::voyages::PageNouveauVoyage/>
                     <Route path=path!("voyages/serie") view=modules::voyages::PageNouvelleSerie/>
                     <Route path=path!("voyages/:id") view=modules::voyages::PageVoyage/>
@@ -234,6 +236,16 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("referentiel/classes") view=modules::referentiel_admin::PageClassesAdmin/>
                     <Route path=path!("referentiel/calendrier") view=modules::referentiel_admin::PageCalendrier/>
                     <Route path=path!("referentiel/grille") view=modules::referentiel_admin::PageGrille/>
+                    <Route path=path!("referentiel/offre") view=modules::matieres_offre::PageMatieresOffre/>
+                    <Route path=path!("referentiel/cours") view=modules::cours_enseignement::PageCours/>
+                    <Route path=path!("referentiel/groupes") view=modules::groupes_structure::PageGroupes/>
+                    <Route path=path!("referentiel/calendrier-annee") view=modules::calendrier_structure::PageCalendrierAnnee/>
+                    <Route path=path!("referentiel/enseignements-controle") view=modules::enseignements_eleve::PageControleEnseignements/>
+                    <Route path=path!("referentiel/offre-gestion") view=modules::offre_gestion::PageOffreGestion/>
+                    <Route path=path!("referentiel/regles-choix") view=modules::offre_gestion::PageReglesChoix/>
+                    <Route path=path!("referentiel/semaines") view=modules::semaines_structure::PageSemaines/>
+                    <Route path=path!("referentiel/grilles") view=modules::grilles_structure::PageGrilles/>
+                    <Route path=path!("referentiel/periodisations") view=modules::periodisations_structure::PagePeriodisations/>
                     <Route path=path!("direction/securite") view=modules::securite::PagePolitiqueSecurite/>
                     <Route path=path!("direction/protections") view=modules::protections::PageProtections/>
                     <Route path=path!("direction/fiches-reliees") view=modules::individu::PageFichesReliees/>

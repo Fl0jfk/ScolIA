@@ -826,9 +826,36 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 
 **2986** `paie_rh3a_compteurs_regime` (types de compteurs, mouvements en ajout seul en millièmes entiers, régime de temps d'un contrat ; gestes du journal RH étendus avec garde de rejeu). +3 tables RLS.
 
+**3026** `postbac_pba5_crous` (socle 51, lot PBA5 : `ent_postbac_boursier` sans échelon, `ent_postbac_dispense_assiduite`, `ent_postbac_justificatif_demande` (conclusion non modifiable), `ent_postbac_liste_crous` et ses lignes figées à la signature ; RLS posée dans la migration). Compte RLS de `tests_rls.rs` : +5. Droits `postbac.crous` et `postbac.crous.signer` (sans rôle par défaut).
 **3020** `postbac_pba1_statut_date` (socle 51, lot PBA1 : `ent_eleve_statut` en périodes sans chevauchement et immuables, `ent_eleve_statut_journal` en ajout seul ; RLS posée dans la migration). Compte RLS de `tests_rls.rs` : +2.
 
 **3021** `postbac_pba0_statut_inscription` (socle 51, lot PBA0 : six statuts admis sur `ent_eleve_inscription`, colonne annuelle réduite à une projection, réécriture refusée sur une année commencée avec faits). Aucune table nouvelle. 3022–3039 restent réservées au socle 51.
+
+**2940** `pil_consultation` (socle 47, lot PI0 : journal en ajout seul des lectures du copilote ; RLS posée dans la migration). Compte RLS de `tests_rls.rs` : +1.
+
+**2941** `pil_catalogue` (socle 47, lot PI1 : catalogue des indicateurs en référence globale, sans RLS : domaines, axes, indicateurs, versions, axes autorisés, croisements interdits ; amorçage des 29 indicateurs d'effectifs, de structure, d'inscriptions et d'assiduité).
+
+**2942** `pil_parametres_periodes` (socle 47, lot PI1 : paramètres d'indicateur, périodes, modalités ; RLS posée dans la migration). Compte RLS de `tests_rls.rs` : +3. Droits `pilotage.lire` et `pilotage.parametrer`.
+
+**2945** `pil_parametre_journal` (socle 47, lot PI1, réserve de contre-revue : journal en ajout seul des changements de paramètre d'indicateur, alimenté par déclencheur ; RLS posée dans la migration). Compte RLS : +1.
+
+**3027** `postbac_pba6_alternance` (socle 51, lot PBA6 : calendriers d'alternance versionnés et figés à la publication, jours, exceptions individuelles ; RLS posée dans la migration). Compte RLS de `tests_rls.rs` : +3. Droit `apprentissage.calendrier`.
+
+**3029** `postbac_pba6_exception_trace` (socle 51, correctif PBA6 : journal en ajout seul des exceptions individuelles d'alternance, alimenté par déclencheur ; RLS posée dans la migration).
+
+**3030** `postbac_pba7_contrats` (socle 51, lot PBA7 : contrats d'apprentissage en copie de lecture, faits en ajout seul, maîtres d'apprentissage, liens nominatifs par jeton haché et leur journal d'accès ; RLS posée dans la migration). Compte RLS de `tests_rls.rs` : +6 pour 3029 et 3030. Droit `apprentissage.contrats`.
+
+**2943** `pil_calcul_valeurs` (socle 47, lot PI3 : calculs, valeurs de cellules avec état de diffusion stocké, file à recalculer ; reconstructibles, purgées à la restauration ; RLS posée dans la migration).
+
+**2944** `pil_instantane` (socle 47, lot PI3 : instantanés figés et leurs lignes, jamais modifiés ni supprimés ; RLS posée dans la migration). Compte RLS de `tests_rls.rs` : +5 pour 2943 et 2944.
+
+### Socle 44, lot M1 (2026-12-05)
+
+**4400** `materiel_m1` : inventaire, prêts et retours, demandes d'intervention (`ent_materiel_bien`, `ent_materiel_pret`, `ent_materiel_journal` et `ent_materiel_intervention_suivi` en ajout seul, `ent_materiel_intervention`) ; RLS posée ; additive. Plage du socle 44 : 4400–4499 (règle « 4000 + 100 × socle − 0 » du registre : 3000 + 100 × socle ; renumérotée de 743 lors du versement).
+
+**4401** `materiel_m3` (socle 44, lot M3 : `ent_materiel_bien.reservable`, `ent_materiel_pret.classe_id` et `responsable_user_id` avec contraintes, `ent_materiel_reservation` à contrainte d'exclusion `gist` sur le bien et la plage ; RLS posée). +1 table RLS.
+
+**4402** `materiel_m4` (socle 44, lot M4 : `ent_materiel_inventaire` à un seul inventaire ouvert par établissement, `ent_materiel_pointage` en ajout seul ; actions `importe` et `pointe` ajoutées au journal du bien ; RLS posée). +2 tables RLS. Plage du socle 44 : 4400–4499.
 
 ### Socle 48, lot CG0 (2026-12-07)
 **2960** `cg0_export_comptable` (plage du socle 48 : 2960–2979 ; correctifs de l'export comptable du socle 24 : contenu conservé et figé de `ent_fin_export`, annulation tracée, pièces à identifiant avec index unique partiel sur les pièces actives, `RESTRICT` ; `ent_fin_export_compteur` numérotation continue persistée ; `ent_fin_tiers` tiers lisibles ; comptes par moyen d'encaissement dans `ent_fin_parametres` ; deux fonctions de déclencheur avec leur `search_path`). **Fin de tableau** de `migrate.rs` (règle 38). `MIGRATION_TAG` inchangé (6434). Compteurs (règle 28) : **+2 tables avec RLS** (`tests_rls.rs`), registre des données **+2** (domaine `finances`). 2961–2979 libres.
