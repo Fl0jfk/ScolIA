@@ -4,7 +4,8 @@
 use ent_types::materiel::EmprunteurDto;
 use ent_types::materiel::{
     BienDto, BienSaisieDto, ErreurImportDto, ImportRapportDto, InterventionDto,
-    InterventionSaisieDto, PretDto, ReservationDto, ReservationSaisieDto,
+    InterventionSaisieDto, ParcCategorieDto, PretDto, ReservationDto, ReservationSaisieDto,
+    TableauDto,
 };
 
 pub const CATEGORIES: [(&str, &str); 8] = [
@@ -205,6 +206,48 @@ pub fn composer_pret(
     Ok((bien, genre, id, retour.trim().to_string()))
 }
 
+/// Une ligne du parc d'une catégorie.
+pub fn ligne_parc(p: &ParcCategorieDto) -> String {
+    let mut s = format!(
+        "{} : {} en service, {} en réparation, {} prêté(s)",
+        libelle_categorie(&p.categorie),
+        p.en_service,
+        p.en_reparation,
+        p.prets_ouverts
+    );
+    if p.perdus + p.reformes > 0 {
+        s.push_str(&format!(
+            ", {} perdu(s) ou réformé(s)",
+            p.perdus + p.reformes
+        ));
+    }
+    if p.anciens > 0 {
+        s.push_str(&format!(", {} ancien(s)", p.anciens));
+    }
+    s
+}
+
+/// Les points d'attention du tableau de bord, vides si tout va bien.
+pub fn alertes_tableau(t: &TableauDto) -> Vec<String> {
+    let mut v = Vec::new();
+    if t.prets_en_retard > 0 {
+        v.push(format!("{} prêt(s) en retard", t.prets_en_retard));
+    }
+    if t.interventions_urgentes > 0 {
+        v.push(format!(
+            "{} demande(s) urgente(s) à traiter",
+            t.interventions_urgentes
+        ));
+    }
+    if t.restitutions_a_faire > 0 {
+        v.push(format!(
+            "{} matériel(s) à récupérer après un départ d'élève",
+            t.restitutions_a_faire
+        ));
+    }
+    v
+}
+
 /// Une ligne refusée de l'import, avec son numéro dans le fichier.
 pub fn ligne_erreur_import(e: &ErreurImportDto) -> String {
     format!("Ligne {} : {}", e.ligne, e.message)
@@ -384,5 +427,36 @@ mod tests {
         });
         assert!(resume_import(&r).contains("rien n'est importé"));
         assert_eq!(ligne_erreur_import(&r.erreurs[0]), "Ligne 4 : x");
+    }
+
+    #[test]
+    fn tableau_alertes() {
+        let mut t = TableauDto {
+            parc: vec![],
+            prets_en_retard: 0,
+            interventions_ouvertes: 2,
+            interventions_urgentes: 0,
+            reservations_a_venir: 1,
+            restitutions_a_faire: 0,
+            age_ancien_annees: 8,
+        };
+        assert!(alertes_tableau(&t).is_empty());
+        t.prets_en_retard = 3;
+        t.restitutions_a_faire = 1;
+        assert_eq!(alertes_tableau(&t).len(), 2);
+        let p = ParcCategorieDto {
+            categorie: "informatique".into(),
+            total: 5,
+            en_service: 3,
+            en_reparation: 1,
+            perdus: 1,
+            reformes: 0,
+            prets_ouverts: 2,
+            anciens: 1,
+        };
+        let l = ligne_parc(&p);
+        assert!(
+            l.contains("3 en service") && l.contains("1 perdu(s)") && l.contains("1 ancien(s)")
+        );
     }
 }

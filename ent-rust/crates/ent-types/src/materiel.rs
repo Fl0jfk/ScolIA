@@ -172,3 +172,28 @@ pub struct EtiquetteDto {
     pub lieu_libelle: Option<String>,
     pub code: String,
 }
+
+/// Parc d'une catégorie (lot M5).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ParcCategorieDto {
+    pub categorie: String,
+    pub total: i64,
+    pub en_service: i64,
+    pub en_reparation: i64,
+    pub perdus: i64,
+    pub reformes: i64,
+    pub prets_ouverts: i64,
+    pub anciens: i64,
+}
+
+/// Tableau de bord de la direction (lot M5) : des comptes, jamais un nom.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TableauDto {
+    pub parc: Vec<ParcCategorieDto>,
+    pub prets_en_retard: i64,
+    pub interventions_ouvertes: i64,
+    pub interventions_urgentes: i64,
+    pub reservations_a_venir: i64,
+    pub restitutions_a_faire: i64,
+    pub age_ancien_annees: i32,
+}

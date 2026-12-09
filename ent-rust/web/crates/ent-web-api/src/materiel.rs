@@ -5,6 +5,7 @@ use ent_types::materiel::EmprunteurDto;
 use ent_types::materiel::{
     BienDto, BienSaisieDto, EtiquetteDto, ImportRapportDto, InterventionDto, InterventionSaisieDto,
     InventaireDto, PointageDto, PretDto, ReservableDto, ReservationDto, ReservationSaisieDto,
+    TableauDto,
 };
 use serde_json::json;
 use uuid::Uuid;
@@ -265,5 +266,16 @@ impl ApiClient {
             Some(json!({})),
         )
         .await
+    }
+
+    /// `GET /materiel/tableau` : parc, âge, pannes, retards (direction).
+    pub async fn materiel_tableau(&self) -> Result<TableauDto, ApiError> {
+        self.appel(Methode::Get, "/materiel/tableau", None).await
+    }
+
+    /// `GET /materiel/restitutions` : matériel encore prêté à un élève sorti.
+    pub async fn materiel_restitutions(&self) -> Result<Vec<PretDto>, ApiError> {
+        self.appel(Methode::Get, "/materiel/restitutions", None)
+            .await
     }
 }

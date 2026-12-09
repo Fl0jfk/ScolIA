@@ -73,6 +73,7 @@ pub fn PageMateriel() -> impl IntoView {
             }}
         </section>
         {move || moteur.get().a("agenda.lieux.gerer").then(|| view! {
+            <inventaire::Tableau ecriture=ecriture/>
             <Inventaire biens=biens ecriture=ecriture/>
             <inventaire::ImportTableur ecriture=ecriture/>
             <inventaire::InventairePointage ecriture=ecriture/>

@@ -15,6 +15,7 @@ use ent_db::materiel_m4::{
     EtiquetteVue, ImportRapport, ImportSaisie, InventaireSaisie, InventaireVue, PointageSaisie,
     PointageVue,
 };
+use ent_db::materiel_m5::TableauVue;
 use serde::Deserialize;
 use uuid::Uuid;
 
@@ -35,6 +36,8 @@ pub fn routes() -> Router<AppState> {
         .route("/materiel/emprunteurs", get(emprunteurs))
         .route("/materiel/biens/{id}/reservable", post(bien_reservable))
         .route("/materiel/reservables", get(reservables))
+        .route("/materiel/tableau", get(tableau))
+        .route("/materiel/restitutions", get(restitutions))
         .route("/materiel/import", post(import))
         .route("/materiel/etiquettes", get(etiquettes))
         .route(
@@ -392,6 +395,24 @@ async fn inventaire_clore(
     Ok(Json(
         s.ent
             .materiel_inventaire_clore(&acteur(&session), id)
+            .await
+            .map_err(map_db)?,
+    ))
+}
+
+async fn tableau(State(s): State<AppState>, session: EntSession) -> Res<Json<TableauVue>> {
+    Ok(Json(
+        s.ent
+            .materiel_tableau(&acteur(&session))
+            .await
+            .map_err(map_db)?,
+    ))
+}
+
+async fn restitutions(State(s): State<AppState>, session: EntSession) -> Res<Json<Vec<PretVue>>> {
+    Ok(Json(
+        s.ent
+            .materiel_restitutions(&acteur(&session))
             .await
             .map_err(map_db)?,
     ))

@@ -7,7 +7,9 @@ use ent_web_ui::{Bouton, ChampTexte, Squelette, Variante, ZoneTexte};
 use leptos::prelude::*;
 use uuid::Uuid;
 
-use super::modele::{libelle_etat_bien, ligne_erreur_import, resume_import};
+use super::modele::{
+    alertes_tableau, libelle_etat_bien, ligne_erreur_import, ligne_parc, ligne_pret, resume_import,
+};
 use crate::noyau::ecriture::Ecriture;
 use crate::noyau::erreurs::ErreurChargement;
 use crate::noyau::session;
@@ -193,6 +195,65 @@ pub fn Etiquettes() -> impl IntoView {
                         }).collect_view()}
                     </ul>
                 }.into_any(),
+            }}
+        </section>
+    }
+}
+
+#[component]
+pub fn Tableau(ecriture: Ecriture) -> impl IntoView {
+    let tableau = LocalResource::new(|| async { session::client().materiel_tableau().await });
+    let restitutions =
+        LocalResource::new(|| async { session::client().materiel_restitutions().await });
+    view! {
+        <section aria-labelledby="mat-tableau">
+            <h2 id="mat-tableau" class="vs-section-titre">"Tableau de bord"</h2>
+            {move || match tableau.get() {
+                None => view! { <Squelette lignes=3 libelle="Chargement du tableau de bord…"/> }.into_any(),
+                Some(Err(e)) => view! { <ErreurChargement erreur=e on_reessayer=Callback::new(move |_| tableau.refetch())/> }.into_any(),
+                Some(Ok(t)) => {
+                    let alertes = alertes_tableau(&t);
+                    let lignes: Vec<String> = t.parc.iter().map(ligne_parc).collect();
+                    let resume = format!(
+                        "{} demande(s) d'intervention ouverte(s) · {} réservation(s) à venir · « ancien » = acquis depuis {} ans ou plus.",
+                        t.interventions_ouvertes, t.reservations_a_venir, t.age_ancien_annees
+                    );
+                    view! {
+                        {(!alertes.is_empty()).then(|| view! {
+                            <ul class="voy-liste voy-liste--simple" role="status">
+                                {alertes.into_iter().map(|a| view! { <li class="voy-ligne"><strong>{a}</strong></li> }).collect_view()}
+                            </ul>
+                        })}
+                        <ul class="voy-liste voy-liste--simple">
+                            {lignes.into_iter().map(|l| view! { <li class="voy-ligne">{l}</li> }).collect_view()}
+                        </ul>
+                        <p class="texte-attenue">{resume}</p>
+                    }.into_any()
+                }
+            }}
+            {move || match restitutions.get() {
+                Some(Ok(l)) if !l.is_empty() => view! {
+                    <h3 class="vs-section-titre">"À récupérer après un départ d'élève"</h3>
+                    <ul class="voy-liste voy-liste--simple">
+                        {l.into_iter().map(|p| {
+                            let (id, texte) = (p.id, ligne_pret(&p));
+                            view! {
+                                <li class="voy-ligne">
+                                    <span>{texte}</span>
+                                    <Bouton variante=Variante::Secondaire en_cours=ecriture.en_cours on_click=Callback::new(move |_| {
+                                        ecriture.lancer(async move {
+                                            session::client().materiel_retour(id, None).await?;
+                                            restitutions.refetch();
+                                            tableau.refetch();
+                                            Ok("Retour enregistré.".to_string())
+                                        })
+                                    })>"Marquer comme rendu"</Bouton>
+                                </li>
+                            }
+                        }).collect_view()}
+                    </ul>
+                }.into_any(),
+                _ => ().into_any(),
             }}
         </section>
     }
