@@ -72,6 +72,42 @@ pub const CATALOGUE_NATIONAL: &[(&str, &str, bool, bool)] = &[
     ("taux_retraite_compl_sal", "millioniemes", false, true),
     ("taux_retraite_compl_pat", "millioniemes", false, true),
     ("grille_neutre_pas", "millioniemes", false, true),
+    // RH12 : paramètres lus par le moteur de calcul (`ent-paie::codes`), cloisonnés par le test `catalogue_couvre_le_moteur`.
+    ("plafond_ss_horaire", "centimes", false, false),
+    ("heures_temps_plein_mensuelles", "nombre", false, false),
+    ("pss_multiple_t2", "millioniemes", false, false),
+    ("pss_multiple_chomage", "millioniemes", false, false),
+    ("pss_multiple_csg", "millioniemes", false, false),
+    ("taux_maladie_pat_haut", "millioniemes", false, false),
+    ("seuil_maladie_pat_smic", "millioniemes", false, false),
+    (
+        "taux_allocations_familiales_pat_haut",
+        "millioniemes",
+        false,
+        false,
+    ),
+    (
+        "seuil_allocations_familiales_smic",
+        "millioniemes",
+        false,
+        false,
+    ),
+    ("taux_apec_sal", "millioniemes", false, false),
+    ("taux_apec_pat", "millioniemes", false, false),
+    ("taux_fnal_moins_50", "millioniemes", false, false),
+    ("taux_fnal_50_et_plus", "millioniemes", false, false),
+    ("taux_csa", "millioniemes", false, false),
+    ("taux_formation_moins_11", "millioniemes", false, false),
+    ("taux_formation_11_et_plus", "millioniemes", false, false),
+    ("taux_dialogue_social", "millioniemes", false, false),
+    ("taux_cpf_cdd", "millioniemes", false, false),
+    ("seuil_effectif_11", "nombre", false, false),
+    ("seuil_effectif_50", "nombre", false, false),
+    ("apprenti_seuil_smic", "millioniemes", false, false),
+    ("stagiaire_taux_franchise", "millioniemes", false, false),
+    ("hs_reduction_sal_taux", "millioniemes", false, false),
+    ("hs_exoneration_ir_plafond", "centimes", false, false),
+    ("contingent_heures_sup", "nombre", false, false),
     ("ccn_minimum_hierarchique", "centimes", true, true),
     ("ccn_valeur_point", "centimes", true, false),
     ("ccn_prime_anciennete", "millioniemes", true, true),
@@ -744,5 +780,39 @@ impl PgEnt {
                 }),
         );
         Ok(v)
+    }
+}
+
+#[cfg(test)]
+mod tests_catalogue_moteur {
+    use super::{CATALOGUE_EMPLOYEUR, CATALOGUE_NATIONAL};
+
+    /// Tout code que le moteur (`ent-paie`) lit existe au catalogue, avec la même unité et la même exigence de dimension :
+    /// sinon une valeur ne pourrait pas être saisie, ou serait refusée à la lecture du calcul (RH12).
+    #[test]
+    fn catalogue_couvre_le_moteur() {
+        for (code, unite, cles) in ent_paie::codes::NATIONAUX {
+            let Some(&(_, u, _, cle_requise)) = CATALOGUE_NATIONAL.iter().find(|c| c.0 == *code)
+            else {
+                panic!("code national {code} lu par le moteur, absent du catalogue");
+            };
+            assert_eq!(u, *unite, "unité de {code}");
+            assert_eq!(cle_requise, !cles.is_empty(), "dimension de {code}");
+        }
+        for (code, unite) in ent_paie::codes::EMPLOYEUR {
+            let Some(&(_, u)) = CATALOGUE_EMPLOYEUR.iter().find(|c| c.0 == *code) else {
+                panic!("code employeur {code} lu par le moteur, absent du catalogue");
+            };
+            assert_eq!(u, *unite, "unité de {code}");
+        }
+    }
+
+    #[test]
+    fn catalogue_sans_doublon() {
+        let mut v: Vec<&str> = CATALOGUE_NATIONAL.iter().map(|c| c.0).collect();
+        v.sort_unstable();
+        let n = v.len();
+        v.dedup();
+        assert_eq!(n, v.len());
     }
 }
