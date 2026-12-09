@@ -953,8 +953,10 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("2962_cg1_plan_journaux_tiers"),
     m!("2963_cg1_schemas"),
     m!("2964_cg1_ecritures"),
-    // Socle 48, lot CG1 (suite) : 2965 analytique à axes fixes (axes, sections, répartition des lignes) ; **fin de tableau** (règle 38).
+    // Socle 48, lot CG1 (suite) : 2965 analytique à axes fixes (axes, sections, répartition des lignes) .
     m!("2965_cg1_analytique"),
+    // Socle 49 (paie), lot RH11 (2980 : référentiels datés et sourcés ; **fin de tableau**, règle 38). Sa fonction porte son `search_path`.
+    m!("2980_paie_rh11_referentiels"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
