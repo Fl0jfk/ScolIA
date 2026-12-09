@@ -96,8 +96,8 @@ fun EcranMateriel(modele: AppModele) {
                 MiseAJour.exiger(e.message)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
-            } catch (e: ErreurApi.Refus) {
-                erreur = if (e.statut == 404) "Aucun objet n'a cette étiquette dans cet établissement." else e.message
+            } catch (e: ErreurApi.Introuvable) {
+                erreur = "Aucun objet n'a cette étiquette dans cet établissement."
             } catch (e: Exception) {
                 erreur = e.message
             } finally {
