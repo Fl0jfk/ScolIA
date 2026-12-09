@@ -856,3 +856,6 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 **4401** `materiel_m3` (socle 44, lot M3 : `ent_materiel_bien.reservable`, `ent_materiel_pret.classe_id` et `responsable_user_id` avec contraintes, `ent_materiel_reservation` à contrainte d'exclusion `gist` sur le bien et la plage ; RLS posée). +1 table RLS.
 
 **4402** `materiel_m4` (socle 44, lot M4 : `ent_materiel_inventaire` à un seul inventaire ouvert par établissement, `ent_materiel_pointage` en ajout seul ; actions `importe` et `pointe` ajoutées au journal du bien ; RLS posée). +2 tables RLS. Plage du socle 44 : 4400–4499.
+
+### Socle 48, lot CG0 (2026-12-07)
+**2960** `cg0_export_comptable` (plage du socle 48 : 2960–2979 ; correctifs de l'export comptable du socle 24 : contenu conservé et figé de `ent_fin_export`, annulation tracée, pièces à identifiant avec index unique partiel sur les pièces actives, `RESTRICT` ; `ent_fin_export_compteur` numérotation continue persistée ; `ent_fin_tiers` tiers lisibles ; comptes par moyen d'encaissement dans `ent_fin_parametres` ; deux fonctions de déclencheur avec leur `search_path`). **Fin de tableau** de `migrate.rs` (règle 38). `MIGRATION_TAG` inchangé (6434). Compteurs (règle 28) : **+2 tables avec RLS** (`tests_rls.rs`), registre des données **+2** (domaine `finances`). 2961–2979 libres.

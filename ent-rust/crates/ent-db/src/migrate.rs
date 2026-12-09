@@ -944,6 +944,9 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("4401_materiel_m3"),
     // Socle 44, lot M4 (4402 : inventaire par pointage ; actions du journal élargies ; **fin de tableau**, règle 38).
     m!("4402_materiel_m4"),
+    // Socle 48, lot CG0 (2960 : correctifs de l'export comptable ; **fin de tableau**, règle 38). Sous 6434 : `MIGRATION_TAG`
+    // inchangé. Ses fonctions portent leur `search_path`.
+    m!("2960_cg0_export_comptable"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
