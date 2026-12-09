@@ -129,6 +129,15 @@ pub const TRAITEMENTS_BASE: &[TraitementBase] = &[
         module: None,
     },
     TraitementBase {
+        code: "comptabilite_etablissement",
+        libelle: "Comptabilité de l'établissement",
+        finalite: "Tenir la comptabilité générale (écritures, tiers, exercices) et garantir son intégrité.",
+        personnes: &["responsables légaux", "fournisseurs", "personnels"],
+        domaines: &["comptabilite"],
+        lecture: &[ComptabiliteLire],
+        module: None,
+    },
+    TraitementBase {
         code: "restauration_internat",
         libelle: "Restauration et internat",
         finalite: "Organiser la restauration, l'internat et les présences associées.",
