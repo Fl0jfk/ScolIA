@@ -237,7 +237,12 @@ async fn faire_place(
             if deborde {
                 return Err(conflit("la valeur existante déborde de la période : publier une version qui couvre la suite"));
             }
-            sqlx::query(&format!("UPDATE {table} SET au = $2 WHERE id = $1"))
+            let fermer = if employeur.is_some() {
+                "UPDATE ent_paie_param_employeur SET au = $2 WHERE id = $1"
+            } else {
+                "UPDATE ent_paie_parametre SET au = $2 WHERE id = $1"
+            };
+            sqlx::query(fermer)
                 .bind(oid)
                 .bind(du.pred_opt().unwrap())
                 .execute(&mut *conn)
@@ -250,14 +255,17 @@ async fn faire_place(
                     "la nouvelle période ne couvre pas entièrement la valeur existante",
                 ));
             }
-            sqlx::query(&format!(
-                "UPDATE {table} SET etat = 'remplace', remplace_par_id = $2 WHERE id = $1"
-            ))
-            .bind(oid)
-            .bind(id)
-            .execute(&mut *conn)
-            .await
-            .map_err(db)?;
+            let remplacer = if employeur.is_some() {
+                "UPDATE ent_paie_param_employeur SET etat = 'remplace', remplace_par_id = $2 WHERE id = $1"
+            } else {
+                "UPDATE ent_paie_parametre SET etat = 'remplace', remplace_par_id = $2 WHERE id = $1"
+            };
+            sqlx::query(remplacer)
+                .bind(oid)
+                .bind(id)
+                .execute(&mut *conn)
+                .await
+                .map_err(db)?;
         }
     }
     Ok(())
