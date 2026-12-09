@@ -36,3 +36,10 @@ Page « Matériel » : réserver du matériel et planning (tout le personnel), t
 
 ## Reste (lot M6)
 Mobile (Android et iOS) : scan d'étiquette (caméra) et signalement de panne. Choix de la classe dans le formulaire de prêt du web. Actions de catalogue `materiel.*`.
+
+## Contre-revue (2026-12-09) : corrigé et limites connues
+- Corrigé : un bien réservé sur la période d'un prêt ne se prête plus (le gestionnaire annule d'abord la réservation) ; l'intitulé libre d'une réservation n'est lu que par son auteur et les gestionnaires (les autres lisent « Occupé »).
+- Limite connue : l'API de prêt vérifie que l'emprunteur agent (ou le responsable de classe) est membre de l'établissement, pas qu'il est agent ; l'écran ne propose que des agents. À durcir avec les actions `materiel.*` (Q-M1).
+- Limite connue : les « attendus » d'un inventaire et ses écarts sont calculés sur l'état courant des biens, pas figés à l'ouverture ; un inventaire clos garde donc des écarts qui peuvent évoluer. À figer si la direction veut un procès-verbal d'inventaire.
+- Limite connue : l'import ne lit pas les cellules entre guillemets contenant un retour à la ligne (la ligne est refusée, rien n'est créé).
+- Limite connue : pas d'index unique empêchant en base deux demandes d'intervention ouvertes sur le même bien (le doublon est évité par le code, sauf concurrence exacte).

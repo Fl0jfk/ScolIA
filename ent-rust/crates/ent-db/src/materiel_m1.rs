@@ -448,6 +448,21 @@ impl PgEnt {
         if deja {
             return Err(conflit());
         }
+        // R-M3 a posteriori : un bien réservé sur la période du prêt ne se prête pas (le gestionnaire annule d'abord la réservation).
+        let reserve: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM ent_materiel_reservation r WHERE r.etablissement_id = $1 AND r.bien_id = $2
+               AND r.statut = 'confirmee' AND r.fin > now()
+               AND ent_aujourdhui_etab($1, r.debut) <= $3)",
+        )
+        .bind(a.etablissement_id)
+        .bind(s.bien_id)
+        .bind(s.retour_prevu)
+        .fetch_one(&mut *t)
+        .await
+        .map_err(db)?;
+        if reserve {
+            return Err(conflit());
+        }
         let id = Uuid::new_v4();
         sqlx::query(
             "INSERT INTO ent_materiel_pret (id, etablissement_id, bien_id, eleve_id, user_id, classe_id, responsable_user_id, debut, retour_prevu, etat_depart, cree_par_user_id)

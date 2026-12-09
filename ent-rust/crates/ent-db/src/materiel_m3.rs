@@ -5,7 +5,7 @@
 //!   sienne = tout le personnel ; annuler celle d'un collègue = gérer.
 //! - Aucune double réservation d'un même bien, même en concurrence (contrainte d'exclusion en base, comme les salles) ;
 //!   un bien hors service, perdu, réformé, non réservable ou prêté sur la plage ne se réserve pas (R-M3).
-//! - Aucun message automatique (R-M7) ; la liste des réservations ne montre jamais un nom, seulement `mienne`.
+//! - Aucun message automatique (R-M7) ; la liste des réservations ne montre jamais un nom, seulement `mienne` ; l'intitulé libre n'est lu que par son auteur et les gestionnaires.
 
 use chrono::{DateTime, NaiveDateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -252,9 +252,9 @@ impl PgEnt {
         bien_id: Option<Uuid>,
         seulement_miennes: bool,
     ) -> Result<Vec<ReservationVue>, EntDbError> {
-        self.materiel_signaler(a).await?;
+        let gerer = self.materiel_signaler(a).await?;
         let mut t = tx(self, a).await?;
-        let l = sqlx::query_as::<_, ReservationVue>(&format!(
+        let mut l = sqlx::query_as::<_, ReservationVue>(&format!(
             "{SELECT_RESERVATION} WHERE r.etablissement_id = $1 AND r.statut = 'confirmee' AND r.fin > now()
                AND ($3::uuid IS NULL OR r.bien_id = $3) AND (NOT $4 OR r.demandeur_user_id = $2)
              ORDER BY r.debut LIMIT 500"
@@ -267,6 +267,10 @@ impl PgEnt {
         .await
         .map_err(db)?;
         t.commit().await.map_err(db)?;
+        // L'intitulé est un texte libre (« Mme X, 4B ») : seul son auteur ou un gestionnaire le lit.
+        for r in l.iter_mut().filter(|r| !r.mienne && !gerer) {
+            r.intitule = "Occupé".to_string();
+        }
         Ok(l)
     }
 
