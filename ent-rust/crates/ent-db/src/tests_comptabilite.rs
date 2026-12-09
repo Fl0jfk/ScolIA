@@ -507,3 +507,46 @@ async fn schemas_figes_et_gestes_en_ajout_seul() {
     let m = sql_echoue(&ent, "DELETE FROM ent_cg_compte WHERE numero = '512000'").await;
     assert!(!m.is_empty(), "{m}");
 }
+
+/// §35.5 FEC : seules les écritures validées, dans l'ordre de validation, tiers par leur numéro, fichier conforme au validateur ;
+/// droit `comptabilite.exporter` distinct ; exercice provisoire tant qu'il n'est pas clos.
+#[tokio::test]
+async fn fec_ecritures_validees_conforme() {
+    let Some((ent, cast)) = labo().await else { return };
+    let c = cadre_cg(&ent, &cast).await;
+    donner(&ent, c.etab, c.compta, &["comptabilite.exporter"]).await;
+    let fam = tiers(&ent, &c, "famille", Some(c.fin_compte)).await;
+    let a = ent.cg_comptabiliser(c.etab, c.sec, &facture(Uuid::new_v4(), d(2026, 10, 5), fam.id, 90_00, 10_00), false, t(9, 13)).await.unwrap();
+    let b = ent.cg_comptabiliser(c.etab, c.sec, &facture(Uuid::new_v4(), d(2026, 10, 6), fam.id, 45_50, 0), false, t(9, 13)).await.unwrap();
+    // Un brouillard n'apparaît pas au FEC.
+    ent.cg_comptabiliser(c.etab, c.sec, &facture(Uuid::new_v4(), d(2026, 10, 7), fam.id, 1_00, 0), false, t(9, 13)).await.unwrap();
+    ent.cg_valider_a(c.etab, c.compta, COMPTA, &ValiderBody { ecriture_ids: vec![a.id, b.id] }, t(9, 14)).await.unwrap();
+
+    // Droit : la validation ne donne pas l'export ; un professeur n'a rien.
+    assert!(matches!(ent.cg_fec_a(c.etab, c.sec, SEC, c.exercice, t(9, 15)).await, Err(EntDbError::Forbidden)));
+    assert!(matches!(ent.cg_fec_a(c.etab, cast.prof.user_id, "prof", c.exercice, t(9, 15)).await, Err(EntDbError::Forbidden)));
+    invalide(ent.cg_fec_a(c.etab, c.compta, COMPTA, Uuid::new_v4(), t(9, 15)).await);
+
+    let fec = ent.cg_fec_a(c.etab, c.compta, COMPTA, c.exercice, t(9, 15)).await.unwrap();
+    assert_eq!(fec.nom_fichier, "123456789FEC20270831.txt");
+    assert!(fec.provisoire);
+    assert_eq!(fec.nb_ecritures, 2);
+    assert_eq!(fec.controles, Vec::<String>::new(), "{}", fec.contenu);
+    let lignes: Vec<Vec<&str>> = fec.contenu.lines().skip(1).map(|l| l.split('\t').collect()).collect();
+    assert_eq!(lignes.len() as i64, fec.nb_lignes);
+    assert!(lignes.iter().all(|l| l.len() == 18 && l[0] == "VT"));
+    // Tiers par numéro, jamais par nom.
+    let client = lignes.iter().find(|l| l[4] == "411000").unwrap();
+    assert_eq!(client[6], fam.numero);
+    assert_eq!(client[7], format!("Payeur {}", fam.numero));
+    // Le total de la première facture : 90 € dus, 100 € de produit, 10 € de réduction.
+    assert!(lignes.iter().any(|l| l[4] == "706100" && l[12] == "100,00"));
+    assert!(lignes.iter().any(|l| l[4] == "709000" && l[11] == "10,00"));
+    // Intégrité : le geste est tracé en ajout seul.
+    let n: i64 = sqlx::query_scalar("SELECT count(*) FROM ent_cg_geste WHERE etablissement_id = $1 AND action = 'fec_produit'")
+        .bind(c.etab)
+        .fetch_one(ent.pool_verif())
+        .await
+        .unwrap();
+    assert_eq!(n, 1);
+}

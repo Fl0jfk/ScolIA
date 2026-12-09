@@ -4,8 +4,8 @@
 
 use chrono::NaiveDate;
 use ent_types::comptabilite::{
-    AjouterCompteBody, BalanceLigneDto, CreerEntiteBody, EcritureDto, IntegriteDto, LigneOdBody,
-    OuvrirExerciceBody, RapportFaitsDto, SaisirOdBody,
+    AjouterCompteBody, BalanceLigneDto, CreerEntiteBody, EcritureDto, FecDto, IntegriteDto,
+    LigneOdBody, OuvrirExerciceBody, RapportFaitsDto, SaisirOdBody,
 };
 use uuid::Uuid;
 
@@ -275,6 +275,23 @@ pub fn libelle_type_fait(t: &str) -> &'static str {
     }
 }
 
+pub fn phrase_fec(f: &FecDto) -> String {
+    let nature = if f.provisoire {
+        "provisoire"
+    } else {
+        "définitif"
+    };
+    let anomalies = if f.controles.is_empty() {
+        "aucune anomalie au contrôle de format".to_string()
+    } else {
+        format!("{} anomalie(s) au contrôle de format", f.controles.len())
+    };
+    format!(
+        "{} ({nature}) : {} écriture(s), {} ligne(s), {anomalies}.",
+        f.nom_fichier, f.nb_ecritures, f.nb_lignes
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -370,6 +387,28 @@ mod tests {
         };
         assert!(phrase_rapport_faits(&r).starts_with("2 facture(s), 0 avoir(s), 1 règlement(s)"));
         assert_eq!(libelle_type_fait("encaissement_especes"), "Règlement");
+    }
+
+    #[test]
+    fn fec_en_phrase() {
+        let mut f = FecDto {
+            nom_fichier: "123456789FEC20270831.txt".into(),
+            provisoire: true,
+            nb_ecritures: 2,
+            nb_lignes: 5,
+            controles: vec![],
+            contenu: String::new(),
+        };
+        let p = phrase_fec(&f);
+        assert!(
+            p.contains("provisoire")
+                && p.contains("aucune anomalie")
+                && p.contains("2 écriture(s)")
+        );
+        f.provisoire = false;
+        f.controles = vec!["x".into()];
+        let p = phrase_fec(&f);
+        assert!(p.contains("définitif") && p.contains("1 anomalie(s)"));
     }
 
     #[test]

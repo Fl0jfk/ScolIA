@@ -274,3 +274,18 @@ pub struct RapportFaitsDto {
     pub rejets: i64,
     pub refuses: Vec<FaitRefuseDto>,
 }
+
+/// Fichier des écritures comptables d'un exercice (FEC, article A47 A-1 du LPF), produit à la demande (`comptabilite.exporter`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FecDto {
+    /// `SirenFECAAAAMMJJ` (date de fin d'exercice), extension `.txt`.
+    pub nom_fichier: String,
+    /// Exercice non clos : fichier provisoire.
+    pub provisoire: bool,
+    pub nb_ecritures: i64,
+    pub nb_lignes: i64,
+    /// Anomalies relevées par le validateur de format (vide : aucune). Le fichier est remis tel quel, anomalies comprises.
+    pub controles: Vec<String>,
+    /// Contenu : en-tête puis une ligne par ligne d'écriture, champs séparés par une tabulation, UTF-8.
+    pub contenu: String,
+}

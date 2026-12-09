@@ -14,7 +14,7 @@ use serde::Deserialize;
 use uuid::Uuid;
 
 use crate::auth::EntSession;
-use crate::routes::map_db;
+use crate::routes::{map_db, tracer_acces};
 use crate::AppState;
 
 type Res<T> = Result<T, (StatusCode, String)>;
@@ -27,6 +27,7 @@ pub fn routes() -> Router<AppState> {
             get(exercices).post(ouvrir_exercice),
         )
         .route("/comptabilite/exercices/{id}/integrite", post(integrite))
+        .route("/comptabilite/exercices/{id}/fec", get(fec))
         .route(
             "/comptabilite/periodes/{id}/cloturer",
             post(cloturer_periode),
@@ -293,4 +294,22 @@ async fn faits_finances(
             .await
             .map_err(map_db)?,
     ))
+}
+
+/// Fichier des écritures comptables (FEC) d'un exercice (CG8) : `comptabilite.exporter`, accès tracé, contrôles du validateur joints.
+async fn fec(State(st): State<AppState>, s: EntSession, Path(id): Path<Uuid>) -> Res<Json<FecDto>> {
+    let f = st
+        .ent
+        .cg_fec_a(s.etablissement_id, s.user_id, &s.role, id, Utc::now())
+        .await
+        .map_err(map_db)?;
+    tracer_acces(
+        &st,
+        &s,
+        "export",
+        "comptabilite",
+        "Fichier des écritures comptables (FEC)",
+    )
+    .await?;
+    Ok(Json(f))
 }

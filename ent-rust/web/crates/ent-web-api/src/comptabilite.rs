@@ -155,4 +155,14 @@ impl ApiClient {
         )
         .await
     }
+
+    /// `GET /comptabilite/exercices/{id}/fec` : le fichier des écritures comptables et les anomalies du validateur.
+    pub async fn cg_fec(&self, exercice: Uuid) -> Result<FecDto, ApiError> {
+        self.appel(
+            Methode::Get,
+            &format!("/comptabilite/exercices/{exercice}/fec"),
+            None,
+        )
+        .await
+    }
 }

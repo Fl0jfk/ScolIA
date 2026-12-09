@@ -12,7 +12,7 @@ use leptos::prelude::*;
 use leptos_meta::Title;
 use uuid::Uuid;
 
-use crate::modules::finances::modele::euros;
+use crate::modules::finances::modele::{euros, lien_telechargement};
 use crate::noyau::coquille::use_droits_moteur;
 use crate::noyau::ecriture::{Ecriture, RetourEcriture};
 use crate::noyau::erreurs::ErreurChargement;
@@ -20,8 +20,8 @@ use crate::noyau::session;
 use modele::{
     a_valider, composer_compte, composer_entite, composer_exercice, composer_motif, composer_od,
     composer_periode_faits, contrepassable, libelle_anomalie, libelle_etat_periode,
-    libelle_type_fait, ligne_ecriture, phrase_integrite, phrase_rapport_faits, phrase_totaux,
-    totaux_balance, LigneSaisie,
+    libelle_type_fait, ligne_ecriture, phrase_fec, phrase_integrite, phrase_rapport_faits,
+    phrase_totaux, totaux_balance, LigneSaisie,
 };
 
 #[component]
@@ -395,6 +395,7 @@ fn Balance(
     balance: LocalResource<Result<Vec<ent_types::comptabilite::BalanceLigneDto>, ApiError>>,
     ecriture: Ecriture,
 ) -> impl IntoView {
+    let moteur = use_droits_moteur();
     view! {
         <section aria-labelledby="cg-balance">
             <h2 id="cg-balance" class="vs-section-titre">"Balance des écritures validées"</h2>
@@ -427,7 +428,34 @@ fn Balance(
                 }
             }}
             <Controle exercice=exercice ecriture=ecriture/>
+            {move || moteur.get().a("comptabilite.exporter").then(|| view! { <Fec exercice=exercice ecriture=ecriture/> })}
         </section>
+    }
+}
+
+#[component]
+fn Fec(exercice: RwSignal<String>, ecriture: Ecriture) -> impl IntoView {
+    let resultat = RwSignal::new(None::<ent_types::comptabilite::FecDto>);
+    view! {
+        <Bouton variante=Variante::Secondaire en_cours=ecriture.en_cours on_click=Callback::new(move |_| {
+            let Ok(id) = Uuid::parse_str(&exercice.get_untracked()) else { return };
+            ecriture.lancer(async move {
+                let f = session::client().cg_fec(id).await?;
+                let phrase = phrase_fec(&f);
+                resultat.set(Some(f));
+                Ok(phrase)
+            })
+        })>"Produire le fichier des écritures (FEC)"</Bouton>
+        {move || resultat.get().map(|f| {
+            let lien = lien_telechargement(&f.contenu, "text/plain");
+            view! {
+                <p>{phrase_fec(&f)}</p>
+                <ul>
+                    {f.controles.iter().map(|c| view! { <li>{c.clone()}</li> }).collect_view()}
+                </ul>
+                <p><a href=lien download=f.nom_fichier.clone()>{format!("Enregistrer {}", f.nom_fichier)}</a></p>
+            }
+        })}
     }
 }
 

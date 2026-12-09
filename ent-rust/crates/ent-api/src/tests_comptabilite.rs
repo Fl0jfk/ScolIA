@@ -74,6 +74,7 @@ async fn comptabilite_http_sans_session_et_sans_droit() {
             format!("/comptabilite/periodes/{id}/cloturer"),
             None,
         ),
+        ("GET", format!("/comptabilite/exercices/{id}/fec"), None),
         ("GET", "/comptabilite/plan".into(), None),
         (
             "POST",
