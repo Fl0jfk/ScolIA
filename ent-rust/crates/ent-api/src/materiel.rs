@@ -29,6 +29,7 @@ type Res<T> = Result<T, (StatusCode, String)>;
 pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/materiel/biens", get(biens).post(bien_creer))
+        .route("/materiel/biens/scan", get(bien_scan))
         .route("/materiel/biens/{id}/etat", post(bien_etat))
         .route("/materiel/prets", get(prets).post(preter))
         .route("/materiel/prets/{id}/retour", post(retour))
@@ -93,6 +94,25 @@ async fn biens(
     Ok(Json(
         s.ent
             .materiel_biens(&acteur(&session), f.categorie.as_deref(), f.etat.as_deref())
+            .await
+            .map_err(map_db)?,
+    ))
+}
+
+#[derive(Debug, Deserialize)]
+struct FiltreScan {
+    etiquette: String,
+}
+
+/// Lot M6 : le scan mobile retrouve un bien par son étiquette (tout le personnel qui peut signaler).
+async fn bien_scan(
+    State(s): State<AppState>,
+    session: EntSession,
+    Query(f): Query<FiltreScan>,
+) -> Res<Json<BienVue>> {
+    Ok(Json(
+        s.ent
+            .materiel_bien_par_etiquette(&acteur(&session), &f.etiquette)
             .await
             .map_err(map_db)?,
     ))

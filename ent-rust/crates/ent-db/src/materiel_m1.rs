@@ -277,6 +277,29 @@ impl PgEnt {
         Ok(l)
     }
 
+    /// Retrouve un bien par son étiquette (lot M6, scan mobile) : tout le personnel qui peut signaler (pas seulement
+    /// le gestionnaire), pour désigner l'objet d'une demande. Un bien inconnu de l'établissement est introuvable.
+    pub async fn materiel_bien_par_etiquette(
+        &self,
+        a: &Acteur<'_>,
+        etiquette: &str,
+    ) -> Result<BienVue, EntDbError> {
+        self.materiel_signaler(a).await?;
+        let etiquette = texte(etiquette, 120)?;
+        let mut t = tx(self, a).await?;
+        let v = sqlx::query_as::<_, BienVue>(&format!(
+            "{SELECT_BIEN} WHERE b.etablissement_id = $1 AND b.etiquette = $2"
+        ))
+        .bind(a.etablissement_id)
+        .bind(&etiquette)
+        .fetch_optional(&mut *t)
+        .await
+        .map_err(db)?
+        .ok_or_else(introuvable)?;
+        t.commit().await.map_err(db)?;
+        Ok(v)
+    }
+
     /// Change l'état d'un bien (réparation, perte, réforme, retour en service). Un bien prêté ne change d'état qu'après son retour.
     pub async fn materiel_bien_etat(
         &self,

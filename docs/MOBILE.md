@@ -57,6 +57,7 @@ Le serveur décide de tout (D-003) : la liste d'écrans n'est qu'un **affichage*
 | EDT | `GET /eleves/{id}/edt?jour=`, `GET /edt/mes-creneaux?jour=` |
 | Messagerie | `GET /messages/fils`, `GET /messages/fils/{id}`, `POST /messages/fils/{id}/repondre` (**confirmation** avant envoi) |
 | Mon compte | `GET /auth/sessions`, `DELETE /auth/sessions/{id}` (révoquer un autre appareil), `POST /auth/logout` ; ajout d'une passkey (mot de passe actuel) tant qu'il n'y en a aucune |
+| Matériel (personnel ; socle 44, M6) | `GET /materiel/biens/scan?etiquette=`, `POST /materiel/interventions` (**confirmation** avant envoi, clé d'idempotence rejouée si l'issue est incertaine), `GET /materiel/interventions`. Scan du code `MAT:<étiquette>` (zxing / AVFoundation) ou saisie ; panne sur un bien ou sur un lieu. Prêts, inventaire, réservations et file de suivi : web. |
 | Formulaires (famille, élève ; socle 18) | `GET /frm/a-repondre`, `GET /frm/{id}/eleves/{eleve_id}`, `POST /frm/{id}/repondre` (**confirmation** avant envoi, clé d'idempotence rejouée si l'issue est incertaine). Questions affichées selon les conditions du serveur ; texte, nombre, échelle, date, heure, choix, oui/non, prise de connaissance. **Grilles, classements et accords (autorisations) : sur le web** ; si l'une est obligatoire, l'envoi est refusé avec ce message. Jamais en cache hors ligne. |
 | Mise à jour requise (426) | aucune : écran bloquant, lien vers le magasin d'applis |
 
