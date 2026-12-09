@@ -108,7 +108,7 @@ Principes [R] :
 | **M3** | Réservation de matériel mobile (aucun chevauchement, y compris en concurrence) ; prêt à une classe avec responsable nommé | codé (migration 4401), écrans web : réserver, planning, marquer réservable ; choix de la classe dans le formulaire de prêt : à faire |
 | **M4** | Import de l'inventaire existant (tableur CSV, tout ou rien, simulation), inventaire par pointage, étiquettes à imprimer | codé (migration 4402), écrans web |
 | **M5** | Tableau de bord direction (parc, âge, pannes, retards), matériel à récupérer au départ d'un élève (listé, jamais bloquant) | codé (aucune migration), écrans web |
-| M6 | Mobile : scan d'étiquette, signalement de panne | à faire |
+| **M6** | Mobile (Android et iOS) : scan d'étiquette, signalement de panne, suivi de ses demandes ; route serveur de recherche par étiquette | codé (aucune migration), voir `44_MATERIEL_M6_LIVRAISON.md` |
 
 ## 11. Questions ouvertes
 
