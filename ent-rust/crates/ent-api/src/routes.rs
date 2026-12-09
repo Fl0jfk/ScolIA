@@ -803,6 +803,7 @@ pub fn router() -> Router<AppState> {
     let r = r.merge(crate::structure_groupes::routes());
     // Socle 42, lot V0a : sorties et voyages scolaires collectifs (`voyages.rs`).
     let r = r.merge(crate::voyages::routes());
+    let r = r.merge(crate::materiel::routes());
     let r = r.merge(crate::internat::routes());
     let r = r.merge(crate::accueil::routes());
     // Socle 33, lot VI1c : visio, salle d'un rendez-vous (`visio.rs`).

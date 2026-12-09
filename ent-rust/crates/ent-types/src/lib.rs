@@ -76,6 +76,7 @@ pub mod internat_rentree;
 pub mod internat_securite;
 pub mod internat_sorties;
 pub mod internat_vie;
+pub mod materiel;
 pub mod paie_rh;
 pub mod palette;
 pub mod personnels;

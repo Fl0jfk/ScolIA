@@ -97,6 +97,8 @@ pub const MON_CAHIER: &str = "/web/cahier/agenda";
 pub const MON_AGENDA: &str = "/web/mon-agenda";
 /// Sorties et voyages (socle 42, lot V0a) : personnel selon le moteur de droits, familles et élèves.
 pub const VOYAGES: &str = "/web/voyages";
+/// Socle 44 : matériel (inventaire, prêts, demandes d'intervention).
+pub const MATERIEL: &str = "/web/materiel";
 /// Évaluations, conseils, bulletins (S2-7).
 pub const EVALUATIONS: &str = "/web/evaluations";
 /// Pilotage des évaluations (socle 21, V10) : direction ; évaluations communes : personnel qui lit ou saisit des notes.
@@ -534,6 +536,10 @@ pub fn entrees_avec_moteur(droits: Droits, moteur: &DroitsMoteur) -> Vec<EntreeN
     // familles et les élèves voient les sorties où l'enfant est inscrit.
     if moteur.a("voyages.annuaire") || droits.portail_famille || droits.mes_absences {
         v.push(entree("Sorties", VOYAGES, NomIcone::Agenda));
+    }
+    // Socle 44 : tout le personnel signale un problème ; le gestionnaire voit l'inventaire (le serveur reste juge).
+    if moteur.a("agenda.lieux.lire") {
+        v.push(entree("Matériel", MATERIEL, NomIcone::Ecole));
     }
     if droits.messagerie {
         v.push(entree("Messages", MESSAGES, NomIcone::Messages));

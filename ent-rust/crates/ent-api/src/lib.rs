@@ -70,6 +70,7 @@ mod structure_cours;
 mod structure_groupes;
 mod structure_offre;
 mod structure_periodes;
+mod materiel;
 mod voyages;
 mod voyages_achats;
 mod voyages_v0d;

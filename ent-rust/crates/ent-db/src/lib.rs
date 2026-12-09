@@ -636,6 +636,10 @@ pub mod voyages_courrier_repo;
 pub mod voyages_journal_repo;
 pub mod voyages_rappels;
 pub mod voyages_reactions;
+pub mod materiel_m1;
+pub mod materiel_m3;
+pub mod materiel_m4;
+pub mod materiel_m5;
 pub mod voyages_repercussions;
 pub mod voyages_reprise;
 pub mod voyages_reprise_repo;
@@ -1162,6 +1166,14 @@ mod tests_voyages_v1;
 mod tests_voyages_v2a;
 #[cfg(test)]
 mod tests_voyages_v3;
+#[cfg(test)]
+mod tests_materiel_m1;
+#[cfg(test)]
+mod tests_materiel_m3;
+#[cfg(test)]
+mod tests_materiel_m4;
+#[cfg(test)]
+mod tests_materiel_m5;
 #[cfg(test)]
 mod tests_voyages_v7;
 #[cfg(test)]
