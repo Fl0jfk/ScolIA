@@ -408,7 +408,7 @@ mod tests {
         assert_eq!(c.lines().count(), 3);
         assert!(c.lines().skip(1).all(|x| x.split('\t').count() == 18));
         assert!(
-            !c.contains("avec tabulation\t"),
+            c.contains("Libellé avec tabulation") && !c.contains("Libellé\tavec"),
             "la tabulation du libellé devient une espace"
         );
         assert_eq!(controler(&c), Vec::<String>::new());
