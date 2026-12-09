@@ -862,3 +862,5 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 
 ### Socle 48, lot CG1 (2026-12-09)
 **2961** `cg1_entite_exercices` (entité comptable, exercices, périodes ; gardes de clôture). **2962** `cg1_plan_journaux_tiers` (plan, journaux, tiers, compteurs monotones, journal des gestes en ajout seul). **2963** `cg1_schemas` (schémas versionnés et figés). **2964** `cg1_ecritures` (écritures, lignes, gardes d'immuabilité et d'équilibre). **Fin de tableau** de `migrate.rs` (règle 38). Compteurs (règle 28) : **+12 tables avec RLS** (`tests_rls.rs`), registre des données **+12** (domaine `comptabilite`). 2965–2979 libres.
+
+**2980** `paie_rh11_referentiels` (paramètres de plateforme datés, sourcés et à double validation ; paramètres de l'employeur ; garde `ent_trg_paie_parametre_garde` avec `search_path` posé : valeur validée immuable, fermeture ou remplacement seulement). Ajoutée **à la fin** de `migrate.rs` (règle 38). +1 table RLS (`ent_paie_param_employeur`) ; registre des données +2.
