@@ -947,6 +947,12 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // Socle 48, lot CG0 (2960 : correctifs de l'export comptable ; **fin de tableau**, règle 38). Sous 6434 : `MIGRATION_TAG`
     // inchangé. Ses fonctions portent leur `search_path`.
     m!("2960_cg0_export_comptable"),
+    // Socle 48, lot CG1 (2961 : entité, exercices, périodes ; 2962 : plan, journaux, tiers, compteurs ; 2963 : schémas ; 2964 : écritures et
+    // gardes d'immuabilité ; **fin de tableau**, règle 38). Sous 6434 : `MIGRATION_TAG` inchangé.
+    m!("2961_cg1_entite_exercices"),
+    m!("2962_cg1_plan_journaux_tiers"),
+    m!("2963_cg1_schemas"),
+    m!("2964_cg1_ecritures"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un

@@ -1986,7 +1986,7 @@ async fn numero_continu_tx(
 }
 
 /// KD-05 : numéro de tiers lisible (`C000123`) porté par le compte débiteur (à défaut, le foyer).
-async fn tiers_tx(conn: &mut PgConnection, etab: Uuid, cle: Uuid) -> Result<String, EntDbError> {
+pub(crate) async fn tiers_tx(conn: &mut PgConnection, etab: Uuid, cle: Uuid) -> Result<String, EntDbError> {
     sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended('ent_fin_tiers:' || $1::TEXT, 0))")
         .bind(etab)
         .execute(&mut *conn)
