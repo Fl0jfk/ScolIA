@@ -7,8 +7,8 @@ use axum::http::StatusCode;
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use ent_db::materiel_m1::{
-    BienSaisie, BienVue, EmprunteurVue, EtatSaisie, InterventionSaisie, InterventionVue, PretSaisie, PretVue,
-    RetourSaisie, SuiviSaisie,
+    BienSaisie, BienVue, EmprunteurVue, EtatSaisie, InterventionSaisie, InterventionVue,
+    PretSaisie, PretVue, RetourSaisie, SuiviSaisie,
 };
 use serde::Deserialize;
 use uuid::Uuid;
@@ -192,6 +192,15 @@ struct FiltreEmprunteurs {
     q: String,
 }
 
-async fn emprunteurs(State(s): State<AppState>, session: EntSession, Query(f): Query<FiltreEmprunteurs>) -> Res<Json<Vec<EmprunteurVue>>> {
-    Ok(Json(s.ent.materiel_emprunteurs(&acteur(&session), &f.q).await.map_err(map_db)?))
+async fn emprunteurs(
+    State(s): State<AppState>,
+    session: EntSession,
+    Query(f): Query<FiltreEmprunteurs>,
+) -> Res<Json<Vec<EmprunteurVue>>> {
+    Ok(Json(
+        s.ent
+            .materiel_emprunteurs(&acteur(&session), &f.q)
+            .await
+            .map_err(map_db)?,
+    ))
 }
