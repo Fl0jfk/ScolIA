@@ -1594,7 +1594,7 @@ async fn faits_finances_comptabilises_une_fois() {
     // Sans entité comptable : refus net, aucune écriture.
     let sec = c.administratif.user_id;
     donner(&ent, etab, sec, &["comptabilite.parametrer", "comptabilite.saisir", "comptabilite.lire"]).await;
-    let aujourd_hui = Utc::now().date_naive();
+    let aujourd_hui = domain_eleve::horloge::jour_paris();
     let periode = ent_types::comptabilite::ComptabiliserFinancesBody { du: aujourd_hui - Duration::days(2), au: aujourd_hui + Duration::days(2) };
     assert!(ent.cg_comptabiliser_finances_a(etab, sec, SEC, &periode, Utc::now()).await.is_err());
 
