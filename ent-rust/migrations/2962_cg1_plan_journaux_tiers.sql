@@ -71,7 +71,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS ent_cg_tiers_fin_compte_uq ON public.ent_cg_ti
 CREATE TABLE IF NOT EXISTS public.ent_cg_compteur (
     etablissement_id UUID NOT NULL CHECK (etablissement_id <> '00000000-0000-0000-0000-000000000000'::uuid),
     entite_id UUID NOT NULL,
-    cle TEXT NOT NULL CHECK (cle ~ '^[a-z0-9_.:-]{1,120}$'),
+    cle TEXT NOT NULL CHECK (cle ~ '^[A-Za-z0-9_.:-]{1,120}$'),
     valeur BIGINT NOT NULL DEFAULT 0 CHECK (valeur >= 0),
     PRIMARY KEY (etablissement_id, entite_id, cle),
     CONSTRAINT ent_cg_compteur_entite_fk FOREIGN KEY (etablissement_id, entite_id)
