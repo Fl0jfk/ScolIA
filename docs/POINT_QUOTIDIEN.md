@@ -6,6 +6,28 @@ Légende des étapes d'un socle (D-021) : C = conception Opus, Pe = passe person
 
 ---
 
+## 2026-12-09 (mercredi soir, 18 h 45 Paris) — point du jour
+
+Point court (consigne d'économie du quota). Pas de veille de la PR 93 : les verdicts viennent des runs d'ENT relevés ce soir.
+
+**Sur ENT.** ENT = **a2cb9a55** (CG1, moteur d'écritures comptables, socle 48). **Verdict : « ENT Rust » vert sur cette tête** (et sur 3b1f69bc, PR 371). Un seul rouge depuis hier : c4a739ab (PR du socle 44, matériel M6 mobile), réparé en avant par les versements suivants. Plusieurs runs annulés par les versements rapprochés (cb4fb3aa, 85ecc1c7) : normal. Un avis de sécurité a de nouveau fait échouer « cargo deny » (serde 1.0.229 retiré de crates.io), corrigé par la PR 417 (serde 1.0.230).
+
+Versées depuis hier soir (une douzaine) : **socle 5 (structure, écrans)** périodes d'évaluation et grilles horaires, calendrier de l'année et fermetures (semaines A/B), enseignements suivis par un élève, création d'offre et prérequis ; **socle 47 (indicateurs)** PI3 calcul et porte unique ; **socle 51 (apprentissage)** PBA6 calendrier d'alternance, PBA7 contrats d'apprentissage ; **socle 44 (matériel)** M1, M2, M2b, puis M6 mobile ; **socle 48 (comptabilité)** CG0 correctifs de l'export et CG1 moteur d'écritures ; **CI** : serde 1.0.230.
+
+**Prêt mais pas encore sur ENT** : 88 PR ouvertes vers ENT, seize hors brouillon : 422 (CG1b, routes de la comptabilité), 412 (PI2, tableaux de bord), 394 (visio VI1e), 389 (conseils B4), 382 (accueil AC4), 368 (interopérabilité X1b), 354, 352, 344, 323, 317, 296, 281, 275, et deux anciennes à trier (262 et 92). Plusieurs de ces PR attendent depuis plusieurs jours : elles ont des conflits de compteurs partagés à résoudre par leurs fils.
+
+**En cours** : deux fils de code actifs (comptabilité, fil 69 ; lot suivant, fil 70) ; les autres attendent relecture ou CI.
+
+**Conçu mais pas codé** : la file écrite sur ent-mc0hoe n'a pas été remise à jour depuis le 26.
+
+**Décisions attendues de Florian** : aucune. L'autorisation permanente de versement tient ; au premier rouge, retour à une PR à la fois.
+
+**À fournir par Florian plus tard** : rien de nouveau (F-08 Scaleway, F-09 comptes Apple et Google Play avant mars 2027, exports anonymisés Charlemagne ; voir `A_FOURNIR_PAR_FLORIAN.md`).
+
+**Ce qui a coincé** : un nouvel avis de dépendance (serde retiré de crates.io) a rendu « cargo deny » rouge pour toutes les PR jusqu'à la 417. Les PR anciennes (275, 281, 296, 317, 323, 344, 352, 354) restent bloquées par des fusions d'ENT non refaites ; je n'ai plus de fil actif pour les pousser.
+
+---
+
 ## 2026-12-08 (mardi soir, 18 h 45 Paris) — point du jour
 
 Point court (consigne d'économie du quota). Pas de veille de la PR 93 : les verdicts viennent des runs d'ENT relevés ce soir.
