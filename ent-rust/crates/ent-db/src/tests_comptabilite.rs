@@ -615,7 +615,7 @@ async fn analytique_axes_fixes_repartition_et_realise() {
 
     // Validation par une autre personne ; ensuite, la répartition est immuable.
     ent.cg_valider_a(c.etab, c.compta, COMPTA, &ValiderBody { ecriture_ids: vec![e.id] }, t(9, 23)).await.unwrap();
-    en_conflit(ent.cg_repartir_ligne_a(c.etab, c.sec, SEC, ligne, &parts(50_00, 50_00), t(9, 24)).await);
+    en_conflit(ent.cg_repartir_ligne_a(c.etab, c.sec, SEC, ligne, &parts(50_00, 50_00), t(10, 0)).await);
     assert!(sqlx::query("DELETE FROM ent_cg_ecriture_analytique WHERE etablissement_id = $1")
         .bind(c.etab)
         .execute(ent.pool_verif())
@@ -634,7 +634,7 @@ async fn analytique_axes_fixes_repartition_et_realise() {
     invalide(ent.cg_realise_a(c.etab, c.compta, COMPTA, c.exercice, "libre").await);
 
     // Une validation dont la répartition est partielle est refusée (tout ou rien).
-    let e2 = ent.cg_saisir_od_a(c.etab, c.sec, SEC, &od(vec![l("606100", 10_00, 0, None), l("512000", 0, 10_00, None)]), t(9, 25)).await.unwrap();
+    let e2 = ent.cg_saisir_od_a(c.etab, c.sec, SEC, &od(vec![l("606100", 10_00, 0, None), l("512000", 0, 10_00, None)]), t(10, 1)).await.unwrap();
     let l2 = e2.lignes.iter().find(|x| x.compte_numero == "606100").unwrap().id;
     sqlx::query("INSERT INTO ent_cg_ecriture_analytique (id, etablissement_id, ligne_id, section_id, montant_centimes) VALUES ($1, $2, $3, $4, 400)")
         .bind(Uuid::new_v4())
@@ -644,5 +644,5 @@ async fn analytique_axes_fixes_repartition_et_realise() {
         .execute(ent.pool_verif())
         .await
         .unwrap();
-    invalide(ent.cg_valider_a(c.etab, c.compta, COMPTA, &ValiderBody { ecriture_ids: vec![e2.id] }, t(9, 26)).await);
+    invalide(ent.cg_valider_a(c.etab, c.compta, COMPTA, &ValiderBody { ecriture_ids: vec![e2.id] }, t(10, 2)).await);
 }
