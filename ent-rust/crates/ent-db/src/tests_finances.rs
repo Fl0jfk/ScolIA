@@ -1657,7 +1657,7 @@ async fn faits_finances_comptabilises_une_fois() {
     assert!(r3.refuses.is_empty(), "{r3:?}");
     // Rejouer ne recrée rien de ce qui est déjà comptabilisé (d'autres tests peuvent seulement en ajouter).
     assert!(ent.cg_ecritures_a(etab, sec, SEC, ex.id, None, None).await.unwrap().len() >= avant);
-    assert_eq!(r3.factures + r3.avoirs + r3.encaissements + r3.rejets, ent.cg_ecritures_a(etab, sec, SEC, ex.id, None, None).await.unwrap().len() - avant);
+    assert_eq!(r3.factures + r3.avoirs + r3.encaissements + r3.rejets, (ent.cg_ecritures_a(etab, sec, SEC, ex.id, None, None).await.unwrap().len() - avant) as i64);
     // Droit : la lecture seule ne comptabilise pas.
     assert!(ent.cg_comptabiliser_finances_a(etab, c.prof.user_id, "prof", &periode, Utc::now()).await.is_err());
 }
