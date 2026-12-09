@@ -942,6 +942,8 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("4400_materiel_m1"),
     // Socle 44, lot M3 (4401 : réservation de matériel mobile, prêt à une classe ; **fin de tableau**, règle 38).
     m!("4401_materiel_m3"),
+    // Socle 44, lot M4 (4402 : inventaire par pointage ; actions du journal élargies ; **fin de tableau**, règle 38).
+    m!("4402_materiel_m4"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un

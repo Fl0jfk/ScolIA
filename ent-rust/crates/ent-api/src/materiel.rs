@@ -11,6 +11,10 @@ use ent_db::materiel_m1::{
     PretSaisie, PretVue, RetourSaisie, SuiviSaisie,
 };
 use ent_db::materiel_m3::{ReservableSaisie, ReservableVue, ReservationSaisie, ReservationVue};
+use ent_db::materiel_m4::{
+    EtiquetteVue, ImportRapport, ImportSaisie, InventaireSaisie, InventaireVue, PointageSaisie,
+    PointageVue,
+};
 use serde::Deserialize;
 use uuid::Uuid;
 
@@ -31,6 +35,15 @@ pub fn routes() -> Router<AppState> {
         .route("/materiel/emprunteurs", get(emprunteurs))
         .route("/materiel/biens/{id}/reservable", post(bien_reservable))
         .route("/materiel/reservables", get(reservables))
+        .route("/materiel/import", post(import))
+        .route("/materiel/etiquettes", get(etiquettes))
+        .route(
+            "/materiel/inventaires",
+            get(inventaires).post(inventaire_ouvrir),
+        )
+        .route("/materiel/inventaires/{id}/pointer", post(pointer))
+        .route("/materiel/inventaires/{id}/ecarts", get(ecarts))
+        .route("/materiel/inventaires/{id}/clore", post(inventaire_clore))
         .route(
             "/materiel/reservations",
             get(reservations).post(reservation_creer),
@@ -283,6 +296,102 @@ async fn reservation_annuler(
     Ok(Json(
         s.ent
             .materiel_reservation_annuler(&acteur(&session), id)
+            .await
+            .map_err(map_db)?,
+    ))
+}
+
+#[derive(Debug, Deserialize)]
+struct FiltreEtiquettes {
+    categorie: Option<String>,
+}
+
+async fn import(
+    State(s): State<AppState>,
+    session: EntSession,
+    Json(b): Json<ImportSaisie>,
+) -> Res<Json<ImportRapport>> {
+    Ok(Json(
+        s.ent
+            .materiel_import(&acteur(&session), b)
+            .await
+            .map_err(map_db)?,
+    ))
+}
+
+async fn etiquettes(
+    State(s): State<AppState>,
+    session: EntSession,
+    Query(f): Query<FiltreEtiquettes>,
+) -> Res<Json<Vec<EtiquetteVue>>> {
+    Ok(Json(
+        s.ent
+            .materiel_etiquettes(&acteur(&session), f.categorie.as_deref())
+            .await
+            .map_err(map_db)?,
+    ))
+}
+
+async fn inventaires(
+    State(s): State<AppState>,
+    session: EntSession,
+) -> Res<Json<Vec<InventaireVue>>> {
+    Ok(Json(
+        s.ent
+            .materiel_inventaires(&acteur(&session))
+            .await
+            .map_err(map_db)?,
+    ))
+}
+
+async fn inventaire_ouvrir(
+    State(s): State<AppState>,
+    session: EntSession,
+    Json(b): Json<InventaireSaisie>,
+) -> Res<(StatusCode, Json<InventaireVue>)> {
+    let v = s
+        .ent
+        .materiel_inventaire_ouvrir(&acteur(&session), b)
+        .await
+        .map_err(map_db)?;
+    Ok((StatusCode::CREATED, Json(v)))
+}
+
+async fn pointer(
+    State(s): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<PointageSaisie>,
+) -> Res<Json<PointageVue>> {
+    Ok(Json(
+        s.ent
+            .materiel_pointer(&acteur(&session), id, b)
+            .await
+            .map_err(map_db)?,
+    ))
+}
+
+async fn ecarts(
+    State(s): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+) -> Res<Json<Vec<BienVue>>> {
+    Ok(Json(
+        s.ent
+            .materiel_inventaire_ecarts(&acteur(&session), id)
+            .await
+            .map_err(map_db)?,
+    ))
+}
+
+async fn inventaire_clore(
+    State(s): State<AppState>,
+    session: EntSession,
+    Path(id): Path<Uuid>,
+) -> Res<Json<InventaireVue>> {
+    Ok(Json(
+        s.ent
+            .materiel_inventaire_clore(&acteur(&session), id)
             .await
             .map_err(map_db)?,
     ))

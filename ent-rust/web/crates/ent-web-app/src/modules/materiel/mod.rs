@@ -2,6 +2,7 @@
 //! L'écran n'ajoute aucune règle (droits, états, unicité du prêt, doublons : serveur). Rien n'est envoyé : les retards
 //! sont listés, le rappel reste un geste humain. Lot M3 : tout le personnel réserve le matériel mobile marqué réservable.
 
+mod inventaire;
 mod modele;
 
 use ent_web_ui::{Bouton, ChampTexte, EnTetePage, Selection, Squelette, Variante, ZoneTexte};
@@ -73,6 +74,9 @@ pub fn PageMateriel() -> impl IntoView {
         </section>
         {move || moteur.get().a("agenda.lieux.gerer").then(|| view! {
             <Inventaire biens=biens ecriture=ecriture/>
+            <inventaire::ImportTableur ecriture=ecriture/>
+            <inventaire::InventairePointage ecriture=ecriture/>
+            <inventaire::Etiquettes/>
             <Preter biens=biens ecriture=ecriture/>
             <section aria-labelledby="mat-prets">
                 <h2 id="mat-prets" class="vs-section-titre">"Prêts en cours"</h2>

@@ -3,8 +3,8 @@
 
 use ent_types::materiel::EmprunteurDto;
 use ent_types::materiel::{
-    BienDto, BienSaisieDto, InterventionDto, InterventionSaisieDto, PretDto, ReservableDto,
-    ReservationDto, ReservationSaisieDto,
+    BienDto, BienSaisieDto, EtiquetteDto, ImportRapportDto, InterventionDto, InterventionSaisieDto,
+    InventaireDto, PointageDto, PretDto, ReservableDto, ReservationDto, ReservationSaisieDto,
 };
 use serde_json::json;
 use uuid::Uuid;
@@ -187,6 +187,81 @@ impl ApiClient {
         self.appel(
             Methode::Post,
             &format!("/materiel/reservations/{id}/annuler"),
+            Some(json!({})),
+        )
+        .await
+    }
+
+    /// `POST /materiel/import` : simulation (`appliquer = false`) ou import tout ou rien d'un tableur CSV.
+    pub async fn materiel_import(
+        &self,
+        contenu: &str,
+        appliquer: bool,
+    ) -> Result<ImportRapportDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            "/materiel/import",
+            Some(json!({ "contenu": contenu, "appliquer": appliquer })),
+        )
+        .await
+    }
+
+    /// `GET /materiel/etiquettes` : les étiquettes à imprimer.
+    pub async fn materiel_etiquettes(&self) -> Result<Vec<EtiquetteDto>, ApiError> {
+        self.appel(Methode::Get, "/materiel/etiquettes", None).await
+    }
+
+    /// `GET /materiel/inventaires` : les inventaires par pointage, le plus récent d'abord.
+    pub async fn materiel_inventaires(&self) -> Result<Vec<InventaireDto>, ApiError> {
+        self.appel(Methode::Get, "/materiel/inventaires", None)
+            .await
+    }
+
+    /// `POST /materiel/inventaires` : ouvre un inventaire (un seul à la fois).
+    pub async fn materiel_inventaire_ouvrir(
+        &self,
+        libelle: &str,
+    ) -> Result<InventaireDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            "/materiel/inventaires",
+            Some(json!({ "libelle": libelle })),
+        )
+        .await
+    }
+
+    /// `POST /materiel/inventaires/{id}/pointer` : pointe un bien par son étiquette.
+    pub async fn materiel_pointer(
+        &self,
+        inventaire: Uuid,
+        etiquette: &str,
+    ) -> Result<PointageDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/materiel/inventaires/{inventaire}/pointer"),
+            Some(json!({ "etiquette": etiquette })),
+        )
+        .await
+    }
+
+    /// `GET /materiel/inventaires/{id}/ecarts` : les biens attendus et non pointés.
+    pub async fn materiel_ecarts(&self, inventaire: Uuid) -> Result<Vec<BienDto>, ApiError> {
+        self.appel(
+            Methode::Get,
+            &format!("/materiel/inventaires/{inventaire}/ecarts"),
+            None,
+        )
+        .await
+    }
+
+    /// `POST /materiel/inventaires/{id}/clore` : clôt l'inventaire sans rien changer aux biens.
+    pub async fn materiel_inventaire_clore(
+        &self,
+        inventaire: Uuid,
+    ) -> Result<InventaireDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/materiel/inventaires/{inventaire}/clore"),
             Some(json!({})),
         )
         .await

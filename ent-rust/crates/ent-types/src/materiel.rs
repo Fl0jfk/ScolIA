@@ -125,3 +125,50 @@ pub struct ReservationSaisieDto {
     pub fin_locale: chrono::NaiveDateTime,
     pub intitule: String,
 }
+
+/// Une ligne de l'import refusée (lot M4) ; la ligne 1 du fichier est l'en-tête.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ErreurImportDto {
+    pub ligne: usize,
+    pub message: String,
+}
+
+/// Rapport d'import ou de simulation (lot M4).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ImportRapportDto {
+    pub lignes_lues: usize,
+    pub a_creer: usize,
+    pub deja_presents: Vec<String>,
+    pub erreurs: Vec<ErreurImportDto>,
+    pub crees: usize,
+}
+
+/// Un inventaire par pointage (lot M4).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct InventaireDto {
+    pub id: Uuid,
+    pub libelle: String,
+    /// `ouvert` ou `clos`.
+    pub statut: String,
+    pub ouvert_le: DateTime<Utc>,
+    pub clos_le: Option<DateTime<Utc>>,
+    pub attendus: i64,
+    pub pointes: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PointageDto {
+    pub etiquette: String,
+    pub libelle: String,
+    pub deja: bool,
+    pub a_examiner: bool,
+}
+
+/// Une étiquette à imprimer ; `code` est le contenu du code lu au scan.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EtiquetteDto {
+    pub etiquette: String,
+    pub libelle: String,
+    pub lieu_libelle: Option<String>,
+    pub code: String,
+}

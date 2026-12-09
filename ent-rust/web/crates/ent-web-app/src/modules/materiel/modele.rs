@@ -3,8 +3,8 @@
 
 use ent_types::materiel::EmprunteurDto;
 use ent_types::materiel::{
-    BienDto, BienSaisieDto, InterventionDto, InterventionSaisieDto, PretDto, ReservationDto,
-    ReservationSaisieDto,
+    BienDto, BienSaisieDto, ErreurImportDto, ImportRapportDto, InterventionDto,
+    InterventionSaisieDto, PretDto, ReservationDto, ReservationSaisieDto,
 };
 
 pub const CATEGORIES: [(&str, &str); 8] = [
@@ -205,6 +205,33 @@ pub fn composer_pret(
     Ok((bien, genre, id, retour.trim().to_string()))
 }
 
+/// Une ligne refusée de l'import, avec son numéro dans le fichier.
+pub fn ligne_erreur_import(e: &ErreurImportDto) -> String {
+    format!("Ligne {} : {}", e.ligne, e.message)
+}
+
+/// Résumé d'une simulation ou d'un import, dans les mots de l'utilisateur.
+pub fn resume_import(r: &ImportRapportDto) -> String {
+    let mut s = if !r.erreurs.is_empty() {
+        format!(
+            "{} ligne(s) lue(s), {} en erreur : rien n'est importé tant que le fichier n'est pas corrigé.",
+            r.lignes_lues,
+            r.erreurs.len()
+        )
+    } else if r.crees > 0 {
+        format!("{} bien(s) ajouté(s) à l'inventaire.", r.crees)
+    } else {
+        format!("{} bien(s) seraient ajoutés.", r.a_creer)
+    };
+    if !r.deja_presents.is_empty() {
+        s.push_str(&format!(
+            " {} étiquette(s) déjà présente(s), ignorée(s).",
+            r.deja_presents.len()
+        ));
+    }
+    s
+}
+
 /// Une réservation affichée : bien, plage (en heure de l'appareil) et intitulé ; jamais le nom d'un collègue.
 pub fn ligne_reservation(r: &ReservationDto) -> String {
     let fmt = |d: chrono::DateTime<chrono::Utc>| {
@@ -334,5 +361,28 @@ mod tests {
         let r = composer_reservation(&b, "2026-12-10", "09:00", "10:30", " SVT ").unwrap();
         assert_eq!(r.intitule, "SVT");
         assert_eq!(r.fin_locale.format("%H:%M").to_string(), "10:30");
+    }
+
+    #[test]
+    fn resume_de_l_import() {
+        let mut r = ImportRapportDto {
+            lignes_lues: 3,
+            a_creer: 2,
+            deja_presents: vec!["A1".into()],
+            erreurs: vec![],
+            crees: 0,
+        };
+        assert!(
+            resume_import(&r).contains("2 bien(s) seraient ajoutés")
+                && resume_import(&r).contains("1 étiquette")
+        );
+        r.crees = 2;
+        assert!(resume_import(&r).starts_with("2 bien(s) ajouté(s)"));
+        r.erreurs.push(ErreurImportDto {
+            ligne: 4,
+            message: "x".into(),
+        });
+        assert!(resume_import(&r).contains("rien n'est importé"));
+        assert_eq!(ligne_erreur_import(&r.erreurs[0]), "Ligne 4 : x");
     }
 }
