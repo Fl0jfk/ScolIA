@@ -581,7 +581,7 @@ async fn analytique_axes_fixes_repartition_et_realise() {
     // Une opération diverse de 100 € de charge, portée tout entière sur la restauration.
     let l = |n: &str, dd, cc, s| LigneOdBody { compte_numero: n.into(), section_activite_id: s, tiers_id: None, libelle: None, debit_centimes: dd, credit_centimes: cc, echeance: None };
     let od = |lignes| SaisirOdBody { journal_code: None, date_ecriture: d(2026, 10, 5), date_piece: None, piece_ref: Some("F-1".into()), libelle: "Denrées".into(), lignes };
-    let e = ent.cg_saisir_od_a(c.etab, c.sec, SEC, &od(vec![l("606100", 100_00, 0, Some(resto)), l("512000", 0, 100_00, None)]), t(9, 21)).await.unwrap();
+    let e = ent.cg_saisir_od_a(c.etab, c.sec, SEC, &od(vec![l("606100", 10_000, 0, Some(resto)), l("512000", 0, 10_000, None)]), t(9, 21)).await.unwrap();
     // Une section sur un compte de bilan est refusée.
     invalide(ent.cg_saisir_od_a(c.etab, c.sec, SEC, &od(vec![l("606100", 5_00, 0, None), l("512000", 0, 5_00, Some(resto))]), t(9, 21)).await);
     // Répartition en deux parts (60 / 40), puis tentative partielle : refusée.
@@ -606,12 +606,12 @@ async fn analytique_axes_fixes_repartition_et_realise() {
         .await,
     );
     // Un second axe (séjour) à 100 % s'ajoute sans toucher à l'activité.
-    ent.cg_repartir_ligne_a(c.etab, c.sec, SEC, ligne, &RepartirLigneBody { parts: vec![PartAnalytiqueBody { section_id: sejour.id, montant_centimes: 100_00 }] }, t(9, 22))
+    ent.cg_repartir_ligne_a(c.etab, c.sec, SEC, ligne, &RepartirLigneBody { parts: vec![PartAnalytiqueBody { section_id: sejour.id, montant_centimes: 10_000 }] }, t(9, 22))
         .await
         .unwrap();
     // Ligne de bilan : refusée.
     let banque = e.lignes.iter().find(|x| x.compte_numero == "512000").unwrap().id;
-    invalide(ent.cg_repartir_ligne_a(c.etab, c.sec, SEC, banque, &RepartirLigneBody { parts: vec![PartAnalytiqueBody { section_id: resto, montant_centimes: 100_00 }] }, t(9, 22)).await);
+    invalide(ent.cg_repartir_ligne_a(c.etab, c.sec, SEC, banque, &RepartirLigneBody { parts: vec![PartAnalytiqueBody { section_id: resto, montant_centimes: 10_000 }] }, t(9, 22)).await);
 
     // Validation par une autre personne ; ensuite, la répartition est immuable.
     ent.cg_valider_a(c.etab, c.compta, COMPTA, &ValiderBody { ecriture_ids: vec![e.id] }, t(9, 23)).await.unwrap();
@@ -630,7 +630,7 @@ async fn analytique_axes_fixes_repartition_et_realise() {
     assert_eq!((r.charges_non_reparties_centimes, r.produits_non_repartis_centimes), (0, 0));
     // Sur l'axe pôle, tout reste à répartir.
     let p = ent.cg_realise_a(c.etab, c.compta, COMPTA, c.exercice, "pole").await.unwrap();
-    assert_eq!(p.charges_non_reparties_centimes, 100_00);
+    assert_eq!(p.charges_non_reparties_centimes, 10_000);
     invalide(ent.cg_realise_a(c.etab, c.compta, COMPTA, c.exercice, "libre").await);
 
     // Une validation dont la répartition est partielle est refusée (tout ou rien).
