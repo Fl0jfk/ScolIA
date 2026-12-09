@@ -1,0 +1,249 @@
+//! Types JSON du socle 48 (comptabilité), lot CG1 : entité, exercices, plan, tiers, écritures.
+//!
+//! Aucune règle ici : le serveur décide (droits, équilibre, période ouverte, immuabilité). Montants en centimes (R-CG5), jamais
+//! de flottant. **Aucun nom d'élève ni de famille** (R-CG21) : un tiers « famille » se désigne par son numéro (`C000123`).
+
+use chrono::{DateTime, NaiveDate, Utc};
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
+
+/// Corps de `POST /comptabilite/entite` (`comptabilite.parametrer`) : crée l'entité de l'établissement, son plan ANC 2018-06,
+/// ses journaux et ses schémas livrés.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CreerEntiteBody {
+    pub raison_sociale: String,
+    #[serde(default)]
+    pub siren: Option<String>,
+    /// `prive_sous_contrat` (défaut), `prive_hors_contrat`, `public_eple` ou `autre`.
+    #[serde(default)]
+    pub regime: Option<String>,
+    /// Seuil de double validation d'une opération diverse (centimes) ; absent : aucun seuil.
+    #[serde(default)]
+    pub seuil_double_validation_centimes: Option<i64>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EntiteDto {
+    pub id: Uuid,
+    pub raison_sociale: String,
+    pub siren: Option<String>,
+    pub regime: String,
+    pub tva_regime: String,
+    pub seuil_double_validation_centimes: Option<i64>,
+    pub nb_comptes: i64,
+    pub nb_journaux: i64,
+    pub nb_schemas: i64,
+}
+
+/// Corps de `POST /comptabilite/exercices` (`comptabilite.parametrer`).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OuvrirExerciceBody {
+    pub du: NaiveDate,
+    pub au: NaiveDate,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PeriodeDto {
+    pub id: Uuid,
+    pub debut: NaiveDate,
+    pub fin: NaiveDate,
+    /// `ouverte` ou `close`.
+    pub etat: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ExerciceDto {
+    pub id: Uuid,
+    pub du: NaiveDate,
+    pub au: NaiveDate,
+    /// `ouvert`, `en_cloture` ou `clos`.
+    pub etat: String,
+    pub periodes: Vec<PeriodeDto>,
+}
+
+/// Corps de `POST /comptabilite/comptes` : un **sous-compte** d'un compte du plan livré (D-048).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AjouterCompteBody {
+    pub numero: String,
+    pub libelle: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CompteDto {
+    pub id: Uuid,
+    pub numero: String,
+    pub libelle: String,
+    pub classe: i16,
+    /// `general` ou `tiers_collectif`.
+    pub nature: String,
+    pub parent_numero: Option<String>,
+    pub actif: bool,
+    pub sensible: bool,
+}
+
+/// Corps de `POST /comptabilite/tiers` (`comptabilite.parametrer`).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CreerTiersBody {
+    /// `famille`, `fournisseur`, `client`, `personnel`, `financeur` ou `autre`.
+    pub type_tiers: String,
+    /// Compte payeur du socle 24 : exigé pour une famille, refusé sinon.
+    #[serde(default)]
+    pub fin_compte_id: Option<Uuid>,
+    /// Compte collectif ; par défaut 411 (famille, client), 401 (fournisseur), 421 (personnel), 441 (financeur), 467 (autre).
+    #[serde(default)]
+    pub compte_collectif_numero: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TiersDto {
+    pub id: Uuid,
+    pub numero: String,
+    pub type_tiers: String,
+    pub compte_collectif_numero: String,
+}
+
+/// Une imputation d'un fait : un montant, son rôle dans le schéma, et si le schéma le demande le compte et le tiers.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ImputationFait {
+    /// Rôle du montant dans le schéma : `ttc`, `produit`, `reduction`, `tva`, `montant`…
+    pub role: String,
+    pub montant_centimes: i64,
+    /// Compte demandé par une ligne de source `fait` (produit d'un article, catégorie d'achat).
+    #[serde(default)]
+    pub compte_numero: Option<String>,
+    /// Tiers de la ligne, si le schéma l'exige (source `tiers`).
+    #[serde(default)]
+    pub tiers_id: Option<Uuid>,
+}
+
+/// Un fait comptabilisable (R-CG1) : l'écriture naît du fait par le schéma de son type, en brouillard, de façon idempotente par
+/// (type, identifiant, version).
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FaitComptable {
+    pub type_fait: String,
+    pub fait_id: Uuid,
+    pub version: i32,
+    pub date_fait: NaiveDate,
+    #[serde(default)]
+    pub date_piece: Option<NaiveDate>,
+    #[serde(default)]
+    pub piece_ref: Option<String>,
+    pub libelle: String,
+    /// Code de journal imposé (sinon le premier journal du type du schéma).
+    #[serde(default)]
+    pub journal_code: Option<String>,
+    #[serde(default)]
+    pub parallele: bool,
+    pub imputations: Vec<ImputationFait>,
+}
+
+/// Ligne d'une opération diverse (`POST /comptabilite/operations-diverses`).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LigneOdBody {
+    pub compte_numero: String,
+    #[serde(default)]
+    pub tiers_id: Option<Uuid>,
+    #[serde(default)]
+    pub libelle: Option<String>,
+    #[serde(default)]
+    pub debit_centimes: i64,
+    #[serde(default)]
+    pub credit_centimes: i64,
+    #[serde(default)]
+    pub echeance: Option<NaiveDate>,
+}
+
+/// Corps de `POST /comptabilite/operations-diverses` (`comptabilite.saisir`) : crée un brouillard, jamais une écriture validée.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SaisirOdBody {
+    /// Journal de saisie ; `OD` par défaut.
+    #[serde(default)]
+    pub journal_code: Option<String>,
+    pub date_ecriture: NaiveDate,
+    #[serde(default)]
+    pub date_piece: Option<NaiveDate>,
+    /// Pièce obligatoire (R-CG13) sauf dans le journal des à-nouveaux.
+    #[serde(default)]
+    pub piece_ref: Option<String>,
+    pub libelle: String,
+    pub lignes: Vec<LigneOdBody>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LigneEcritureDto {
+    pub ordre: i16,
+    pub compte_numero: String,
+    pub compte_libelle: String,
+    pub tiers_numero: Option<String>,
+    pub libelle: Option<String>,
+    pub debit_centimes: i64,
+    pub credit_centimes: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EcritureDto {
+    pub id: Uuid,
+    pub journal_code: String,
+    /// `brouillard` ou `validee`.
+    pub etat: String,
+    pub numero: Option<i64>,
+    pub date_ecriture: NaiveDate,
+    pub date_piece: Option<NaiveDate>,
+    pub piece_ref: Option<String>,
+    pub libelle: String,
+    pub origine_type: Option<String>,
+    pub saisie_manuelle: bool,
+    pub contrepasse_ecriture_id: Option<Uuid>,
+    pub total_centimes: i64,
+    pub empreinte: Option<String>,
+    pub valide_le: Option<DateTime<Utc>>,
+    pub lignes: Vec<LigneEcritureDto>,
+}
+
+/// Corps de `POST /comptabilite/ecritures/valider` (`comptabilite.valider`) : tout ou rien.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ValiderBody {
+    pub ecriture_ids: Vec<Uuid>,
+}
+
+/// Corps de `POST /comptabilite/ecritures/{id}/contrepasser` (`comptabilite.valider`).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ContrepasserBody {
+    pub motif: String,
+    /// Date de la contrepassation ; absente : le jour (Europe/Paris), ou la première période ouverte (R-CG8).
+    #[serde(default)]
+    pub date: Option<NaiveDate>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BalanceLigneDto {
+    pub compte_numero: String,
+    pub compte_libelle: String,
+    pub debit_centimes: i64,
+    pub credit_centimes: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AnomalieDto {
+    /// `trou_numerotation`, `empreinte_invalide`, `chainage_rompu`, `desequilibre`.
+    pub code: String,
+    pub journal_code: String,
+    pub numero: Option<i64>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IntegriteDto {
+    pub exercice_id: Uuid,
+    pub ecritures_controlees: i64,
+    pub anomalies: Vec<AnomalieDto>,
+}

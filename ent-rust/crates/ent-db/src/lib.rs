@@ -393,6 +393,8 @@ pub mod postbac_pba1;
 pub mod postbac_pba6;
 pub mod postbac_pba7;
 mod paie_rh2;
+pub mod comptabilite;
+mod comptabilite_plan;
 mod paie_rh3;
 mod conseils_b3;
 mod accueil_ac1;
@@ -1106,6 +1108,8 @@ mod tests_postbac_pba6;
 mod tests_postbac_pba7;
 #[cfg(all(test, feature = "labo"))]
 mod tests_paie_rh2;
+#[cfg(all(test, feature = "labo"))]
+mod tests_comptabilite;
 #[cfg(all(test, feature = "labo"))]
 mod tests_paie_rh3;
 #[cfg(all(test, feature = "labo"))]
