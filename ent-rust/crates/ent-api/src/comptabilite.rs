@@ -1,0 +1,281 @@
+//! Routes `/comptabilite/*` du socle 48, lot CG1b : entité, exercices, plan, tiers, écritures, validation, balance.
+//!
+//! Aucune règle ici : droits (`comptabilite.*`, D-017), équilibre, période ouverte, immuabilité et cloisonnement par
+//! établissement sont dans `ent-db` (`comptabilite.rs`). Types JSON : `ent_types::comptabilite`. Montants en centimes,
+//! aucun nom de famille ni d'élève (R-CG21).
+
+use axum::extract::{Path, Query, State};
+use axum::http::StatusCode;
+use axum::routing::{get, post};
+use axum::{Json, Router};
+use chrono::Utc;
+use ent_types::comptabilite::*;
+use serde::Deserialize;
+use uuid::Uuid;
+
+use crate::auth::EntSession;
+use crate::routes::map_db;
+use crate::AppState;
+
+type Res<T> = Result<T, (StatusCode, String)>;
+
+pub fn routes() -> Router<AppState> {
+    Router::new()
+        .route("/comptabilite/entite", get(entite).post(creer_entite))
+        .route(
+            "/comptabilite/exercices",
+            get(exercices).post(ouvrir_exercice),
+        )
+        .route("/comptabilite/exercices/{id}/integrite", post(integrite))
+        .route(
+            "/comptabilite/periodes/{id}/cloturer",
+            post(cloturer_periode),
+        )
+        .route("/comptabilite/plan", get(plan))
+        .route("/comptabilite/plan/comptes", post(ajouter_compte))
+        .route(
+            "/comptabilite/plan/comptes/{numero}/actif",
+            post(activer_compte),
+        )
+        .route("/comptabilite/tiers", post(creer_tiers))
+        .route("/comptabilite/operations-diverses", post(saisir_od))
+        .route("/comptabilite/ecritures", get(ecritures))
+        .route("/comptabilite/ecritures/valider", post(valider))
+        .route("/comptabilite/ecritures/{id}", get(ecriture))
+        .route(
+            "/comptabilite/ecritures/{id}/contrepasser",
+            post(contrepasser),
+        )
+        .route("/comptabilite/balance", get(balance))
+}
+
+#[derive(Deserialize)]
+struct FiltreExercice {
+    exercice: Uuid,
+}
+
+#[derive(Deserialize)]
+struct FiltreEcritures {
+    exercice: Uuid,
+    etat: Option<String>,
+    journal: Option<String>,
+}
+
+/// Corps de `POST /comptabilite/plan/comptes/{numero}/actif`.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ActifBody {
+    actif: bool,
+}
+
+async fn entite(State(st): State<AppState>, s: EntSession) -> Res<Json<EntiteDto>> {
+    Ok(Json(
+        st.ent
+            .cg_entite_a(s.etablissement_id, s.user_id, &s.role)
+            .await
+            .map_err(map_db)?,
+    ))
+}
+
+async fn creer_entite(
+    State(st): State<AppState>,
+    s: EntSession,
+    Json(b): Json<CreerEntiteBody>,
+) -> Res<(StatusCode, Json<EntiteDto>)> {
+    let e = st
+        .ent
+        .cg_creer_entite_a(s.etablissement_id, s.user_id, &s.role, &b, Utc::now())
+        .await
+        .map_err(map_db)?;
+    Ok((StatusCode::CREATED, Json(e)))
+}
+
+async fn exercices(State(st): State<AppState>, s: EntSession) -> Res<Json<Vec<ExerciceDto>>> {
+    Ok(Json(
+        st.ent
+            .cg_exercices_a(s.etablissement_id, s.user_id, &s.role)
+            .await
+            .map_err(map_db)?,
+    ))
+}
+
+async fn ouvrir_exercice(
+    State(st): State<AppState>,
+    s: EntSession,
+    Json(b): Json<OuvrirExerciceBody>,
+) -> Res<(StatusCode, Json<ExerciceDto>)> {
+    let e = st
+        .ent
+        .cg_ouvrir_exercice_a(s.etablissement_id, s.user_id, &s.role, &b, Utc::now())
+        .await
+        .map_err(map_db)?;
+    Ok((StatusCode::CREATED, Json(e)))
+}
+
+async fn plan(State(st): State<AppState>, s: EntSession) -> Res<Json<Vec<CompteDto>>> {
+    Ok(Json(
+        st.ent
+            .cg_plan_a(s.etablissement_id, s.user_id, &s.role)
+            .await
+            .map_err(map_db)?,
+    ))
+}
+
+async fn ajouter_compte(
+    State(st): State<AppState>,
+    s: EntSession,
+    Json(b): Json<AjouterCompteBody>,
+) -> Res<(StatusCode, Json<CompteDto>)> {
+    let c = st
+        .ent
+        .cg_ajouter_compte_a(s.etablissement_id, s.user_id, &s.role, &b, Utc::now())
+        .await
+        .map_err(map_db)?;
+    Ok((StatusCode::CREATED, Json(c)))
+}
+
+async fn activer_compte(
+    State(st): State<AppState>,
+    s: EntSession,
+    Path(numero): Path<String>,
+    Json(b): Json<ActifBody>,
+) -> Res<StatusCode> {
+    st.ent
+        .cg_activer_compte_a(
+            s.etablissement_id,
+            s.user_id,
+            &s.role,
+            &numero,
+            b.actif,
+            Utc::now(),
+        )
+        .await
+        .map_err(map_db)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn creer_tiers(
+    State(st): State<AppState>,
+    s: EntSession,
+    Json(b): Json<CreerTiersBody>,
+) -> Res<(StatusCode, Json<TiersDto>)> {
+    let t = st
+        .ent
+        .cg_creer_tiers_a(s.etablissement_id, s.user_id, &s.role, &b, Utc::now())
+        .await
+        .map_err(map_db)?;
+    Ok((StatusCode::CREATED, Json(t)))
+}
+
+async fn saisir_od(
+    State(st): State<AppState>,
+    s: EntSession,
+    Json(b): Json<SaisirOdBody>,
+) -> Res<(StatusCode, Json<EcritureDto>)> {
+    let e = st
+        .ent
+        .cg_saisir_od_a(s.etablissement_id, s.user_id, &s.role, &b, Utc::now())
+        .await
+        .map_err(map_db)?;
+    Ok((StatusCode::CREATED, Json(e)))
+}
+
+async fn ecritures(
+    State(st): State<AppState>,
+    s: EntSession,
+    Query(f): Query<FiltreEcritures>,
+) -> Res<Json<Vec<EcritureDto>>> {
+    Ok(Json(
+        st.ent
+            .cg_ecritures_a(
+                s.etablissement_id,
+                s.user_id,
+                &s.role,
+                f.exercice,
+                f.etat.as_deref(),
+                f.journal.as_deref(),
+            )
+            .await
+            .map_err(map_db)?,
+    ))
+}
+
+async fn ecriture(
+    State(st): State<AppState>,
+    s: EntSession,
+    Path(id): Path<Uuid>,
+) -> Res<Json<EcritureDto>> {
+    Ok(Json(
+        st.ent
+            .cg_ecriture_a(s.etablissement_id, s.user_id, &s.role, id)
+            .await
+            .map_err(map_db)?,
+    ))
+}
+
+async fn valider(
+    State(st): State<AppState>,
+    s: EntSession,
+    Json(b): Json<ValiderBody>,
+) -> Res<Json<Vec<EcritureDto>>> {
+    Ok(Json(
+        st.ent
+            .cg_valider_a(s.etablissement_id, s.user_id, &s.role, &b, Utc::now())
+            .await
+            .map_err(map_db)?,
+    ))
+}
+
+async fn contrepasser(
+    State(st): State<AppState>,
+    s: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<ContrepasserBody>,
+) -> Res<(StatusCode, Json<EcritureDto>)> {
+    let e = st
+        .ent
+        .cg_contrepasser_a(s.etablissement_id, s.user_id, &s.role, id, &b, Utc::now())
+        .await
+        .map_err(map_db)?;
+    Ok((StatusCode::CREATED, Json(e)))
+}
+
+async fn cloturer_periode(
+    State(st): State<AppState>,
+    s: EntSession,
+    Path(id): Path<Uuid>,
+) -> Res<Json<PeriodeDto>> {
+    Ok(Json(
+        st.ent
+            .cg_cloturer_periode_a(s.etablissement_id, s.user_id, &s.role, id, Utc::now())
+            .await
+            .map_err(map_db)?,
+    ))
+}
+
+async fn balance(
+    State(st): State<AppState>,
+    s: EntSession,
+    Query(f): Query<FiltreExercice>,
+) -> Res<Json<Vec<BalanceLigneDto>>> {
+    Ok(Json(
+        st.ent
+            .cg_balance_a(s.etablissement_id, s.user_id, &s.role, f.exercice)
+            .await
+            .map_err(map_db)?,
+    ))
+}
+
+/// Contrôle d'intégrité (CGA-226) : `POST` car le résultat est journalisé ; ne modifie aucune écriture.
+async fn integrite(
+    State(st): State<AppState>,
+    s: EntSession,
+    Path(id): Path<Uuid>,
+) -> Res<Json<IntegriteDto>> {
+    Ok(Json(
+        st.ent
+            .cg_verifier_integrite_a(s.etablissement_id, s.user_id, &s.role, id, Utc::now())
+            .await
+            .map_err(map_db)?,
+    ))
+}
