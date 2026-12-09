@@ -862,3 +862,6 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 
 ### Socle 48, lot CG1 (2026-12-09)
 **2961** `cg1_entite_exercices` (entité comptable, exercices, périodes ; gardes de clôture). **2962** `cg1_plan_journaux_tiers` (plan, journaux, tiers, compteurs monotones, journal des gestes en ajout seul). **2963** `cg1_schemas` (schémas versionnés et figés). **2964** `cg1_ecritures` (écritures, lignes, gardes d'immuabilité et d'équilibre). **Fin de tableau** de `migrate.rs` (règle 38). Compteurs (règle 28) : **+12 tables avec RLS** (`tests_rls.rs`), registre des données **+12** (domaine `comptabilite`). 2965–2979 libres.
+
+### Socle 48, lot CG1 (suite, 2026-12-09)
+**2965** `cg1_analytique` (axes fixes, sections, répartition analytique des lignes de charge et de produit ; unicité `(etablissement_id, id)` ajoutée aux lignes d'écriture). **Fin de tableau** de `migrate.rs` (règle 38). Compteurs (règle 28) : **+3 tables avec RLS** (`tests_rls.rs`), registre des données **+3** (domaine `comptabilite`). 2966–2979 libres.

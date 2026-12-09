@@ -6,7 +6,7 @@
 
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
-use axum::routing::{get, post};
+use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use chrono::Utc;
 use ent_types::comptabilite::*;
@@ -48,6 +48,18 @@ pub fn routes() -> Router<AppState> {
             post(contrepasser),
         )
         .route("/comptabilite/faits/finances", post(faits_finances))
+        .route("/comptabilite/analytique/axes", get(axes))
+        .route(
+            "/comptabilite/analytique/initialiser",
+            post(initialiser_analytique),
+        )
+        .route("/comptabilite/analytique/sections", post(creer_section))
+        .route(
+            "/comptabilite/analytique/sections/{id}/actif",
+            post(activer_section),
+        )
+        .route("/comptabilite/analytique/lignes/{id}", put(repartir_ligne))
+        .route("/comptabilite/analytique/realise", get(realise))
         .route("/comptabilite/balance", get(balance))
 }
 
@@ -61,6 +73,12 @@ struct FiltreEcritures {
     exercice: Uuid,
     etat: Option<String>,
     journal: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct FiltreRealise {
+    exercice: Uuid,
+    axe: String,
 }
 
 /// Corps de `POST /comptabilite/plan/comptes/{numero}/actif`.
@@ -312,4 +330,88 @@ async fn fec(State(st): State<AppState>, s: EntSession, Path(id): Path<Uuid>) ->
     )
     .await?;
     Ok(Json(f))
+}
+
+/// Axes fixes et sections de l'analytique (CG11).
+async fn axes(State(st): State<AppState>, s: EntSession) -> Res<Json<Vec<AxeDto>>> {
+    Ok(Json(
+        st.ent
+            .cg_axes_a(s.etablissement_id, s.user_id, &s.role)
+            .await
+            .map_err(map_db)?,
+    ))
+}
+
+/// Pose les axes d'une entité créée avant l'analytique ; sans effet s'ils existent.
+async fn initialiser_analytique(
+    State(st): State<AppState>,
+    s: EntSession,
+) -> Res<Json<Vec<AxeDto>>> {
+    Ok(Json(
+        st.ent
+            .cg_analytique_initialiser_a(s.etablissement_id, s.user_id, &s.role, Utc::now())
+            .await
+            .map_err(map_db)?,
+    ))
+}
+
+async fn creer_section(
+    State(st): State<AppState>,
+    s: EntSession,
+    Json(b): Json<CreerSectionBody>,
+) -> Res<(StatusCode, Json<SectionDto>)> {
+    let sec = st
+        .ent
+        .cg_creer_section_a(s.etablissement_id, s.user_id, &s.role, &b, Utc::now())
+        .await
+        .map_err(map_db)?;
+    Ok((StatusCode::CREATED, Json(sec)))
+}
+
+async fn activer_section(
+    State(st): State<AppState>,
+    s: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<ActifBody>,
+) -> Res<StatusCode> {
+    st.ent
+        .cg_activer_section_a(
+            s.etablissement_id,
+            s.user_id,
+            &s.role,
+            id,
+            b.actif,
+            Utc::now(),
+        )
+        .await
+        .map_err(map_db)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Remplace la répartition d'une ligne en brouillard sur un axe (CGA-240).
+async fn repartir_ligne(
+    State(st): State<AppState>,
+    s: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<RepartirLigneBody>,
+) -> Res<StatusCode> {
+    st.ent
+        .cg_repartir_ligne_a(s.etablissement_id, s.user_id, &s.role, id, &b, Utc::now())
+        .await
+        .map_err(map_db)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Réalisé d'un exercice par section d'un axe.
+async fn realise(
+    State(st): State<AppState>,
+    s: EntSession,
+    Query(f): Query<FiltreRealise>,
+) -> Res<Json<RealiseDto>> {
+    Ok(Json(
+        st.ent
+            .cg_realise_a(s.etablissement_id, s.user_id, &s.role, f.exercice, &f.axe)
+            .await
+            .map_err(map_db)?,
+    ))
 }

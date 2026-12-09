@@ -76,6 +76,28 @@ async fn comptabilite_http_sans_session_et_sans_droit() {
         ),
         ("GET", format!("/comptabilite/exercices/{id}/fec"), None),
         ("GET", "/comptabilite/plan".into(), None),
+        ("GET", "/comptabilite/analytique/axes".into(), None),
+        ("POST", "/comptabilite/analytique/initialiser".into(), None),
+        (
+            "POST",
+            "/comptabilite/analytique/sections".into(),
+            Some(json!({ "axe_code": "sejour", "code": "rome", "libelle": "Rome" })),
+        ),
+        (
+            "POST",
+            format!("/comptabilite/analytique/sections/{id}/actif"),
+            Some(json!({ "actif": false })),
+        ),
+        (
+            "PUT",
+            format!("/comptabilite/analytique/lignes/{id}"),
+            Some(json!({ "parts": [{ "section_id": id, "montant_centimes": 100 }] })),
+        ),
+        (
+            "GET",
+            format!("/comptabilite/analytique/realise?{exercice}&axe=activite"),
+            None,
+        ),
         (
             "POST",
             "/comptabilite/plan/comptes".into(),

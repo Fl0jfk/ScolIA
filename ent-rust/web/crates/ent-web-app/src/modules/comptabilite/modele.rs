@@ -76,6 +76,8 @@ pub fn composer_compte(numero: &str, libelle: &str) -> Result<AjouterCompteBody,
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct LigneSaisie {
     pub compte: String,
+    /// Section de l'axe « activité » (identifiant en texte), vide si aucune.
+    pub section: String,
     pub debit: String,
     pub credit: String,
 }
@@ -147,8 +149,13 @@ pub fn composer_od(
                 "Ligne {n} : un débit ou un crédit, pas les deux, pas aucun."
             ));
         }
+        let section_activite_id = match l.section.trim() {
+            "" => None,
+            t => Some(Uuid::parse_str(t).map_err(|_| format!("Ligne {n} : section illisible."))?),
+        };
         out.push(LigneOdBody {
             compte_numero: compte.to_string(),
+            section_activite_id,
             tiers_id: None,
             libelle: None,
             debit_centimes: debit,
@@ -275,6 +282,53 @@ pub fn libelle_type_fait(t: &str) -> &'static str {
     }
 }
 
+/// Réalisé d'une section en une ligne : charges et produits nets.
+pub fn ligne_realise(s: &ent_types::comptabilite::RealiseSectionDto) -> String {
+    format!(
+        "{} : charges {}, produits {}",
+        s.section_libelle,
+        euros(s.charges_centimes),
+        euros(s.produits_centimes)
+    )
+}
+
+pub fn phrase_non_reparti(r: &ent_types::comptabilite::RealiseDto) -> Option<String> {
+    (r.charges_non_reparties_centimes != 0 || r.produits_non_repartis_centimes != 0).then(|| {
+        format!(
+            "Sans section sur cet axe : charges {}, produits {}.",
+            euros(r.charges_non_reparties_centimes),
+            euros(r.produits_non_repartis_centimes)
+        )
+    })
+}
+
+pub fn composer_section(
+    axe: &str,
+    code: &str,
+    libelle: &str,
+) -> Result<ent_types::comptabilite::CreerSectionBody, String> {
+    let code = code.trim();
+    if !(2..=40).contains(&code.len())
+        || !code
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+    {
+        return Err("Code : 2 à 40 caractères, minuscules, chiffres et tiret bas.".into());
+    }
+    let libelle = libelle.trim();
+    if libelle.is_empty() {
+        return Err("Le libellé est obligatoire.".into());
+    }
+    if axe.is_empty() {
+        return Err("Choisissez un axe.".into());
+    }
+    Ok(ent_types::comptabilite::CreerSectionBody {
+        axe_code: axe.into(),
+        code: code.into(),
+        libelle: libelle.into(),
+    })
+}
+
 pub fn phrase_fec(f: &FecDto) -> String {
     let nature = if f.provisoire {
         "provisoire"
@@ -299,6 +353,7 @@ mod tests {
     fn l(c: &str, d: &str, k: &str) -> LigneSaisie {
         LigneSaisie {
             compte: c.into(),
+            section: String::new(),
             debit: d.into(),
             credit: k.into(),
         }
@@ -360,6 +415,24 @@ mod tests {
     }
 
     #[test]
+    fn section_d_activite_d_une_ligne() {
+        let mut a = l("606100", "5", "");
+        a.section = Uuid::from_u128(9).to_string();
+        let b = composer_od(
+            "OD",
+            "2026-09-10",
+            "P1",
+            "x",
+            &[a.clone(), l("512000", "", "5")],
+        )
+        .unwrap();
+        assert_eq!(b.lignes[0].section_activite_id, Some(Uuid::from_u128(9)));
+        assert_eq!(b.lignes[1].section_activite_id, None);
+        a.section = "pas-un-identifiant".into();
+        assert!(composer_od("OD", "2026-09-10", "P1", "x", &[a, l("512000", "", "5")]).is_err());
+    }
+
+    #[test]
     fn totaux_et_ecart() {
         let eq = [l("a", "10", ""), l("b", "", "10")];
         assert_eq!(totaux_saisie(&eq), (1000, 1000));
@@ -409,6 +482,39 @@ mod tests {
         f.controles = vec!["x".into()];
         let p = phrase_fec(&f);
         assert!(p.contains("définitif") && p.contains("1 anomalie(s)"));
+    }
+
+    #[test]
+    fn section_a_creer() {
+        assert!(composer_section("", "rome", "Rome").is_err());
+        assert!(composer_section("sejour", "Rome 27", "Rome").is_err());
+        assert!(composer_section("sejour", "rome_27", " ").is_err());
+        let b = composer_section("sejour", " rome_27 ", " Voyage à Rome ").unwrap();
+        assert_eq!(
+            (b.code.as_str(), b.libelle.as_str()),
+            ("rome_27", "Voyage à Rome")
+        );
+    }
+
+    #[test]
+    fn realise_en_phrases() {
+        use ent_types::comptabilite::{RealiseDto, RealiseSectionDto};
+        let s = RealiseSectionDto {
+            section_code: "restauration".into(),
+            section_libelle: "Restauration".into(),
+            charges_centimes: 6_000,
+            produits_centimes: 0,
+        };
+        assert!(ligne_realise(&s).starts_with("Restauration : charges 60,00"));
+        let mut r = RealiseDto {
+            axe_code: "activite".into(),
+            sections: vec![s],
+            charges_non_reparties_centimes: 0,
+            produits_non_repartis_centimes: 0,
+        };
+        assert_eq!(phrase_non_reparti(&r), None);
+        r.charges_non_reparties_centimes = 10_000;
+        assert!(phrase_non_reparti(&r).unwrap().contains("100,00"));
     }
 
     #[test]

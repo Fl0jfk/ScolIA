@@ -165,4 +165,46 @@ impl ApiClient {
         )
         .await
     }
+
+    /// `GET /comptabilite/analytique/axes`.
+    pub async fn cg_axes(&self) -> Result<Vec<AxeDto>, ApiError> {
+        self.appel(Methode::Get, "/comptabilite/analytique/axes", None)
+            .await
+    }
+
+    /// `POST /comptabilite/analytique/initialiser` : pose les axes fixes d'une entité plus ancienne.
+    pub async fn cg_analytique_initialiser(&self) -> Result<Vec<AxeDto>, ApiError> {
+        self.appel(Methode::Post, "/comptabilite/analytique/initialiser", None)
+            .await
+    }
+
+    /// `POST /comptabilite/analytique/sections`.
+    pub async fn cg_creer_section(&self, b: &CreerSectionBody) -> Result<SectionDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            "/comptabilite/analytique/sections",
+            Some(corps(b)?),
+        )
+        .await
+    }
+
+    /// `POST /comptabilite/analytique/sections/{id}/actif`.
+    pub async fn cg_activer_section(&self, id: Uuid, actif: bool) -> Result<(), ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/comptabilite/analytique/sections/{id}/actif"),
+            Some(json!({ "actif": actif })),
+        )
+        .await
+    }
+
+    /// `GET /comptabilite/analytique/realise?exercice=…&axe=…`.
+    pub async fn cg_realise(&self, exercice: Uuid, axe: &str) -> Result<RealiseDto, ApiError> {
+        self.appel(
+            Methode::Get,
+            &format!("/comptabilite/analytique/realise?exercice={exercice}&axe={axe}"),
+            None,
+        )
+        .await
+    }
 }

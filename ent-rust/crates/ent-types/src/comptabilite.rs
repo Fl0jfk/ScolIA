@@ -148,6 +148,9 @@ pub struct FaitComptable {
 #[serde(deny_unknown_fields)]
 pub struct LigneOdBody {
     pub compte_numero: String,
+    /// Section de l'axe « activité » pour une ligne de charge ou de produit (classes 6 et 7) : répartition entière sur cette section.
+    #[serde(default)]
+    pub section_activite_id: Option<Uuid>,
     #[serde(default)]
     pub tiers_id: Option<Uuid>,
     #[serde(default)]
@@ -179,6 +182,7 @@ pub struct SaisirOdBody {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LigneEcritureDto {
+    pub id: Uuid,
     pub ordre: i16,
     pub compte_numero: String,
     pub compte_libelle: String,
@@ -288,4 +292,69 @@ pub struct FecDto {
     pub controles: Vec<String>,
     /// Contenu : en-tête puis une ligne par ligne d'écriture, champs séparés par une tabulation, UTF-8.
     pub contenu: String,
+}
+
+/// Une section d'un axe analytique (une activité, un séjour, un pôle, un site).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SectionDto {
+    pub id: Uuid,
+    pub code: String,
+    pub libelle: String,
+    pub actif: bool,
+    /// Section née d'un autre socle (un séjour du socle 42), sinon absente.
+    pub source_type: Option<String>,
+}
+
+/// Un axe analytique fixe et ses sections (D-048 : activité, séjour, pôle ou discipline, site).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AxeDto {
+    pub id: Uuid,
+    pub code: String,
+    pub libelle: String,
+    pub sections: Vec<SectionDto>,
+}
+
+/// Corps de `POST /comptabilite/analytique/sections` (`comptabilite.parametrer`).
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CreerSectionBody {
+    pub axe_code: String,
+    pub code: String,
+    pub libelle: String,
+}
+
+/// Part d'une ligne d'écriture sur une section.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PartAnalytiqueBody {
+    pub section_id: Uuid,
+    pub montant_centimes: i64,
+}
+
+/// Corps de `PUT /comptabilite/analytique/lignes/{id}` (`comptabilite.saisir`) : remplace la répartition de la ligne sur l'axe des
+/// sections citées. Le total des parts égale le montant de la ligne ; écriture en brouillard seulement.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RepartirLigneBody {
+    pub parts: Vec<PartAnalytiqueBody>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RealiseSectionDto {
+    pub section_code: String,
+    pub section_libelle: String,
+    /// Charges (classe 6) nettes, en centimes.
+    pub charges_centimes: i64,
+    /// Produits (classe 7) nets, en centimes.
+    pub produits_centimes: i64,
+}
+
+/// Réalisé d'un exercice par section d'un axe, sur les écritures **validées** (`comptabilite::realise`, §7.3).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RealiseDto {
+    pub axe_code: String,
+    pub sections: Vec<RealiseSectionDto>,
+    /// Charges et produits des écritures validées qui n'ont pas de section sur cet axe.
+    pub charges_non_reparties_centimes: i64,
+    pub produits_non_repartis_centimes: i64,
 }

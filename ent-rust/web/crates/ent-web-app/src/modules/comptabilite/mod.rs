@@ -19,9 +19,10 @@ use crate::noyau::erreurs::ErreurChargement;
 use crate::noyau::session;
 use modele::{
     a_valider, composer_compte, composer_entite, composer_exercice, composer_motif, composer_od,
-    composer_periode_faits, contrepassable, libelle_anomalie, libelle_etat_periode,
-    libelle_type_fait, ligne_ecriture, phrase_fec, phrase_integrite, phrase_rapport_faits,
-    phrase_totaux, totaux_balance, LigneSaisie,
+    composer_periode_faits, composer_section, contrepassable, libelle_anomalie,
+    libelle_etat_periode, libelle_type_fait, ligne_ecriture, ligne_realise, phrase_fec,
+    phrase_integrite, phrase_non_reparti, phrase_rapport_faits, phrase_totaux, totaux_balance,
+    LigneSaisie,
 };
 
 #[component]
@@ -53,7 +54,9 @@ pub fn PageEcritures() -> impl IntoView {
         }
     });
     let plan = LocalResource::new(|| async { session::client().cg_plan().await });
+    let axes = LocalResource::new(|| async { session::client().cg_axes().await });
     let ecriture = Ecriture::nouveau(Callback::new(move |_| {
+        axes.refetch();
         entite.refetch();
         exercices.refetch();
         ecritures.refetch();
@@ -79,8 +82,9 @@ pub fn PageEcritures() -> impl IntoView {
                 <Exercices exercices=exercices exercice=exercice ecriture=ecriture/>
                 <Ecritures exercice=exercice etat=etat ecritures=ecritures ecriture=ecriture/>
                 {move || moteur.get().a("comptabilite.saisir").then(|| view! { <FaitsFinances ecriture=ecriture/> })}
-                {move || moteur.get().a("comptabilite.saisir").then(|| view! { <SaisirOd ecriture=ecriture/> })}
+                {move || moteur.get().a("comptabilite.saisir").then(|| view! { <SaisirOd axes=axes ecriture=ecriture/> })}
                 <Balance exercice=exercice balance=balance ecriture=ecriture/>
+                <Analytique exercice=exercice axes=axes ecriture=ecriture/>
                 <Plan plan=plan ecriture=ecriture/>
             }.into_any(),
         }}
@@ -326,10 +330,17 @@ fn Contrepasser(id: Uuid, ecriture: Ecriture) -> impl IntoView {
     }
 }
 
-type ChampsLigne = (RwSignal<String>, RwSignal<String>, RwSignal<String>);
+/// Compte, débit, crédit et section d'activité (facultative) d'une ligne en cours de saisie.
+type ChampsLigne = (
+    RwSignal<String>,
+    RwSignal<String>,
+    RwSignal<String>,
+    RwSignal<String>,
+);
 
 fn nouvelle_ligne() -> ChampsLigne {
     (
+        RwSignal::new(String::new()),
         RwSignal::new(String::new()),
         RwSignal::new(String::new()),
         RwSignal::new(String::new()),
@@ -337,7 +348,10 @@ fn nouvelle_ligne() -> ChampsLigne {
 }
 
 #[component]
-fn SaisirOd(ecriture: Ecriture) -> impl IntoView {
+fn SaisirOd(
+    axes: LocalResource<Result<Vec<ent_types::comptabilite::AxeDto>, ApiError>>,
+    ecriture: Ecriture,
+) -> impl IntoView {
     let journal = RwSignal::new("OD".to_string());
     let jour = RwSignal::new(String::new());
     let piece = RwSignal::new(String::new());
@@ -347,8 +361,9 @@ fn SaisirOd(ecriture: Ecriture) -> impl IntoView {
         champs
             .get()
             .into_iter()
-            .map(|(c, d, k)| LigneSaisie {
+            .map(|(c, d, k, s)| LigneSaisie {
                 compte: c.get(),
+                section: s.get(),
                 debit: d.get(),
                 credit: k.get(),
             })
@@ -363,13 +378,28 @@ fn SaisirOd(ecriture: Ecriture) -> impl IntoView {
             <ChampTexte id="cg-od-jour" libelle="Date de l'écriture" valeur=jour genre="date"/>
             <ChampTexte id="cg-od-piece" libelle="Pièce justificative (référence)" valeur=piece/>
             <ChampTexte id="cg-od-libelle" libelle="Libellé" valeur=libelle/>
-            {move || champs.get().into_iter().enumerate().map(|(i, (compte, debit, credit))| view! {
-                <div class="voy-ligne">
-                    <ChampTexte id=format!("cg-od-compte-{i}") libelle=format!("Ligne {} · compte", i + 1) valeur=compte/>
-                    <ChampTexte id=format!("cg-od-debit-{i}") libelle="Débit" valeur=debit/>
-                    <ChampTexte id=format!("cg-od-credit-{i}") libelle="Crédit" valeur=credit/>
-                </div>
-            }).collect_view()}
+            {move || {
+                let activites: Vec<(String, String)> = std::iter::once((String::new(), "Aucune".to_string()))
+                    .chain(
+                        axes.get()
+                            .and_then(Result::ok)
+                            .unwrap_or_default()
+                            .into_iter()
+                            .filter(|a| a.code == "activite")
+                            .flat_map(|a| a.sections)
+                            .filter(|s| s.actif)
+                            .map(|s| (s.id.to_string(), s.libelle)),
+                    )
+                    .collect();
+                champs.get().into_iter().enumerate().map(|(i, (compte, debit, credit, section))| view! {
+                    <div class="voy-ligne">
+                        <ChampTexte id=format!("cg-od-compte-{i}") libelle=format!("Ligne {} · compte", i + 1) valeur=compte/>
+                        <ChampTexte id=format!("cg-od-debit-{i}") libelle="Débit" valeur=debit/>
+                        <ChampTexte id=format!("cg-od-credit-{i}") libelle="Crédit" valeur=credit/>
+                        <Selection id=format!("cg-od-section-{i}") libelle="Activité (charges et produits)" valeur=section options=activites.clone()/>
+                    </div>
+                }).collect_view()
+            }}
             <Bouton variante=Variante::Discret on_click=Callback::new(move |_| champs.update(|v| v.push(nouvelle_ligne())))>"Ajouter une ligne"</Bouton>
             <p aria-live="polite">{move || phrase_totaux(&lignes())}</p>
             {move || erreur.get().map(|m| view! { <p class="champ-erreur" role="alert">{m}</p> })}
@@ -480,6 +510,110 @@ fn Controle(exercice: RwSignal<String>, ecriture: Ecriture) -> impl IntoView {
                 }).collect_view()}
             </ul>
         })}
+    }
+}
+
+#[component]
+fn Analytique(
+    exercice: RwSignal<String>,
+    axes: LocalResource<Result<Vec<ent_types::comptabilite::AxeDto>, ApiError>>,
+    ecriture: Ecriture,
+) -> impl IntoView {
+    let moteur = use_droits_moteur();
+    let axe = RwSignal::new("activite".to_string());
+    let realise = LocalResource::new(move || {
+        let (ex, a) = (exercice.get(), axe.get());
+        async move {
+            match Uuid::parse_str(&ex) {
+                Ok(id) => session::client().cg_realise(id, &a).await.map(Some),
+                Err(_) => Ok(None),
+            }
+        }
+    });
+    let code = RwSignal::new(String::new());
+    let libelle = RwSignal::new(String::new());
+    let erreur = RwSignal::new(None::<String>);
+    view! {
+        <section aria-labelledby="cg-analytique">
+            <h2 id="cg-analytique" class="vs-section-titre">"Analytique"</h2>
+            <p class="texte-attenue">"Quatre axes fixes : activité, séjour, pôle ou discipline, site. Une charge ou un produit se répartit entre les sections d'un axe, en brouillard ; le réalisé se lit sur les écritures validées."</p>
+            {move || match axes.get() {
+                None => view! { <Squelette lignes=2 libelle="Chargement des axes…"/> }.into_any(),
+                Some(Err(e)) => view! { <ErreurChargement erreur=e on_reessayer=Callback::new(move |_| axes.refetch())/> }.into_any(),
+                Some(Ok(l)) if l.is_empty() => view! {
+                    <p class="texte-attenue">"L'analytique n'est pas encore posée sur cette comptabilité."</p>
+                    {moteur.get().a("comptabilite.parametrer").then(|| view! {
+                        <Bouton en_cours=ecriture.en_cours on_click=Callback::new(move |_| {
+                            ecriture.lancer(async move {
+                                session::client().cg_analytique_initialiser().await?;
+                                Ok("Axes analytiques posés.".to_string())
+                            })
+                        })>"Poser les axes"</Bouton>
+                    })}
+                }.into_any(),
+                Some(Ok(l)) => {
+                    let options: Vec<(String, String)> = l.iter().map(|a| (a.code.clone(), a.libelle.clone())).collect();
+                    let courant = l.into_iter().find(|a| a.code == axe.get());
+                    view! {
+                        <Selection id="cg-axe" libelle="Axe" valeur=axe options=options/>
+                        {move || match realise.get() {
+                            None => view! { <Squelette lignes=2 libelle="Chargement du réalisé…"/> }.into_any(),
+                            Some(Err(e)) => view! { <ErreurChargement erreur=e on_reessayer=Callback::new(move |_| realise.refetch())/> }.into_any(),
+                            Some(Ok(None)) => view! { <p class="texte-attenue">"Choisissez un exercice."</p> }.into_any(),
+                            Some(Ok(Some(r))) => {
+                                let non = phrase_non_reparti(&r);
+                                view! {
+                                    <ul class="voy-liste voy-liste--simple">
+                                        {r.sections.iter().map(|s| view! { <li class="voy-ligne">{ligne_realise(s)}</li> }).collect_view()}
+                                    </ul>
+                                    {non.map(|n| view! { <p class="texte-attenue">{n}</p> })}
+                                }.into_any()
+                            }
+                        }}
+                        {courant.map(|a| view! {
+                            <ul class="voy-liste voy-liste--simple">
+                                {a.sections.into_iter().map(|s| {
+                                    let (id, actif) = (s.id, s.actif);
+                                    view! {
+                                        <li class="voy-ligne">
+                                            <span>{format!("{}{}", s.libelle, if actif { "" } else { " (masquée)" })}</span>
+                                            {move || moteur.get().a("comptabilite.parametrer").then(|| view! {
+                                                <Bouton variante=Variante::Discret en_cours=ecriture.en_cours on_click=Callback::new(move |_| {
+                                                    ecriture.lancer(async move {
+                                                        session::client().cg_activer_section(id, !actif).await?;
+                                                        Ok(if actif { "Section masquée." } else { "Section réactivée." }.to_string())
+                                                    })
+                                                })>{if actif { "Masquer" } else { "Réactiver" }}</Bouton>
+                                            })}
+                                        </li>
+                                    }
+                                }).collect_view()}
+                            </ul>
+                        })}
+                    }.into_any()
+                }
+            }}
+            {move || moteur.get().a("comptabilite.parametrer").then(|| view! {
+                <details>
+                    <summary>"Ajouter une section à cet axe"</summary>
+                    <ChampTexte id="cg-section-code" libelle="Code (minuscules, chiffres, tiret bas)" valeur=code/>
+                    <ChampTexte id="cg-section-libelle" libelle="Libellé" valeur=libelle/>
+                    {move || erreur.get().map(|m| view! { <p class="champ-erreur" role="alert">{m}</p> })}
+                    <Bouton en_cours=ecriture.en_cours on_click=Callback::new(move |_| {
+                        match composer_section(&axe.get_untracked(), &code.get_untracked(), &libelle.get_untracked()) {
+                            Err(m) => erreur.set(Some(m)),
+                            Ok(b) => {
+                                erreur.set(None);
+                                ecriture.lancer(async move {
+                                    session::client().cg_creer_section(&b).await?;
+                                    Ok("Section ajoutée.".to_string())
+                                })
+                            }
+                        }
+                    })>"Ajouter"</Bouton>
+                </details>
+            })}
+        </section>
     }
 }
 
