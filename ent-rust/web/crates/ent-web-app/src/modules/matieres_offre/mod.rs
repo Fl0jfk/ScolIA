@@ -2,7 +2,7 @@
 //! catalogue des matières de l'établissement (créer, modifier, archiver) et l'offre d'enseignements d'une
 //! année (consulter, fermer avec aperçu, rouvrir). Routes `/structure/matieres` et `/structure/offres` d'`ent-api` :
 //! les droits (`referentiel.lire`, `referentiel.gerer`), l'unicité des codes et l'effet d'une fermeture sont décidés par le
-//! serveur ; `modele.rs` guide la saisie. Les créations d'offre, règles de choix et prérequis restent à écrire.
+//! serveur ; `modele.rs` guide la saisie. Créer une offre, ses prérequis et les règles de choix : voir `offre_gestion`.
 
 pub mod modele;
 
