@@ -58,6 +58,7 @@ struct LienLu {
     autorite: bool,
     sorties: bool,
     qualite: String,
+    majeur: bool,
     date_debut: Option<NaiveDate>,
     date_fin: Option<NaiveDate>,
 }
@@ -71,7 +72,7 @@ async fn lien_lire_tx(
     let sql = format!(
         "SELECT eleve_id, personne_id, autorite_parentale, peut_autoriser_sorties,
                 COALESCE(qualite, CASE WHEN autorite_parentale THEN 'titulaire_conjoint' ELSE 'sans_autorite' END),
-                date_debut, date_fin
+                date_debut, date_fin, lien = 'eleve_majeur'
            FROM ent_eleve_lien WHERE etablissement_id = $1 AND id = $2{}",
         if verrou { " FOR UPDATE" } else { "" }
     );
@@ -83,13 +84,15 @@ async fn lien_lire_tx(
         String,
         Option<NaiveDate>,
         Option<NaiveDate>,
+        bool,
     )> = sqlx::query_as(&sql)
         .bind(etab)
         .bind(lien_id)
         .fetch_optional(conn)
         .await
         .map_err(db)?;
-    let Some((eleve_id, personne_id, autorite, sorties, qualite, date_debut, date_fin)) = r else {
+    let Some((eleve_id, personne_id, autorite, sorties, qualite, date_debut, date_fin, majeur)) = r
+    else {
         return Err(EntDbError::Domain(DomainError::NotFound));
     };
     Ok(LienLu {
@@ -98,6 +101,7 @@ async fn lien_lire_tx(
         autorite,
         sorties,
         qualite,
+        majeur,
         date_debut,
         date_fin,
     })
@@ -161,6 +165,11 @@ impl PgEnt {
         let avant = lien_lire_tx(&mut tx, etab, lien_id, !body.apercu).await?;
         self.exiger_pas_de_conflit(etab, actor, role, avant.eleve_id)
             .await?;
+        if avant.majeur && !matches!(qualite, "aucune" | "sans_autorite" | "representant_majeur") {
+            return Err(invalide(
+                "le lien de l'élève majeur avec lui-même ne porte aucune autorité parentale",
+            ));
+        }
         let aujourdhui = aujourdhui_tx(&mut tx, etab).await?;
         if avant.date_fin.is_some_and(|f| f < aujourdhui) {
             return Err(conflit("lien terminé : aucune décision possible"));
@@ -209,6 +218,19 @@ impl PgEnt {
         let scelle = coffre_decision()
             .sceller(TABLE_DECISION, "motif_scelle", id, motif)
             .map_err(EntDbError::Domain)?;
+        if body.correction {
+            let (n,): (i64,) = sqlx::query_as(
+                "SELECT count(*) FROM ent_eleve_lien_decision WHERE etablissement_id = $1 AND lien_id = $2 AND nature <> 'fin'",
+            )
+            .bind(etab)
+            .bind(lien_id)
+            .fetch_one(&mut *tx)
+            .await
+            .map_err(db)?;
+            if n == 0 {
+                return Err(conflit("aucune décision à corriger"));
+            }
+        }
         let nature = if body.correction {
             "correction"
         } else {
@@ -291,12 +313,36 @@ impl PgEnt {
     ) -> Result<DecisionAutoriteDto, EntDbError> {
         self.dossier_exiger_action(etab, actor, role, Action::PersonnesGerer)
             .await?;
+        // Retirer l'autorité d'un titulaire est une décision juridique : droit dédié.
+        let porte: Option<(bool,)> = sqlx::query_as(
+            "SELECT autorite_parentale FROM ent_eleve_lien WHERE etablissement_id = $1 AND id = $2",
+        )
+        .bind(etab)
+        .bind(lien_id)
+        .fetch_optional(&mut *TenantTx::begin(self.pool(), etab).await.map_err(db)?)
+        .await
+        .map_err(db)?;
+        if porte.is_some_and(|p| p.0) {
+            self.dossier_exiger_action(etab, actor, role, Action::LiensJuridiqueGerer)
+                .await?;
+        }
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
         let avant = lien_lire_tx(&mut tx, etab, lien_id, true).await?;
         self.exiger_pas_de_conflit(etab, actor, role, avant.eleve_id)
             .await?;
+        if avant.majeur {
+            return Err(conflit(
+                "le lien de l'élève majeur avec lui-même ne se clôt pas",
+            ));
+        }
         let aujourdhui = aujourdhui_tx(&mut tx, etab).await?;
         let fin = body.date_fin.unwrap_or(aujourdhui);
+        if fin > aujourdhui {
+            return Err(invalide("la date de fin ne peut pas être dans le futur"));
+        }
+        if avant.date_fin.is_some_and(|f| fin > f) {
+            return Err(conflit("un lien ne peut pas être prolongé par une fin"));
+        }
         if avant.date_debut.is_some_and(|d| fin < d) {
             return Err(invalide("la date de fin précède le début du lien"));
         }
@@ -385,11 +431,20 @@ impl PgEnt {
     ) -> Result<HistoriqueLienDto, EntDbError> {
         self.dossier_exiger_action(etab, actor, role, Action::ResponsablesJuridiqueLire)
             .await?;
-        let avec_motif = self
+        let mut avec_motif = self
             .a_action_etablissement(etab, actor, role, Action::ResponsablesProtegeLire)
             .await?;
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
         let lien = lien_lire_tx(&mut tx, etab, lien_id, false).await?;
+        // Agent en conflit d'intérêts : l'historique reste lisible, jamais les motifs (R-A18).
+        if avec_motif
+            && self
+                .conflit_interet_eleve(etab, actor, role, lien.eleve_id)
+                .await?
+                .is_some()
+        {
+            avec_motif = false;
+        }
         let lignes: Vec<(
             Uuid,
             String,

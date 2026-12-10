@@ -16,3 +16,10 @@ Procuration (ADM-83), correspondant, relais, bascule à la majorité (A4b) ; éc
 
 ## Vérifications
 `cargo test -p ent-db --features labo --test administratif_a4a` ; clippy `-D warnings` ; matrice `separation.rs` (3 routes) ; compteurs règle 28 (+1 table RLS), registre des données +1, `TABLES_ELEVE` +1, `champs_chiffres` +1.
+
+## Suites connues (contre-revue)
+* `modifier_lien` refuse de changer l'autorité d'un lien déjà qualifié (passer par une décision) ; la clôture d'un lien porteur d'autorité exige `liens.juridique.gerer`.
+* Lien de l'élève majeur : aucune autorité possible, pas de clôture.
+* Fusion de personnes : refusée proprement tant qu'un lien en doublon porte des décisions (re-pointage des décisions à faire).
+* Lecture : un agent en conflit d'intérêts ne voit jamais les motifs.
+* À faire : rattacher une correction à la décision corrigée, verrou d'élève pour l'aperçu des titulaires restants, horloge de la vue `ent_eleve_lien_actif` (UTC) alignée sur le jour de l'établissement, tests de conflit d'intérêts en lecture et écriture.

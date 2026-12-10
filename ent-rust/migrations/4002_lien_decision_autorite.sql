@@ -51,4 +51,8 @@ DROP TRIGGER IF EXISTS ent_eleve_lien_decision_ajout_seul ON public.ent_eleve_li
 CREATE TRIGGER ent_eleve_lien_decision_ajout_seul BEFORE UPDATE OR DELETE ON public.ent_eleve_lien_decision
     FOR EACH ROW EXECUTE FUNCTION public.ent_trg_lien_decision_ajout_seul();
 
+DROP TRIGGER IF EXISTS ent_eleve_lien_decision_truncate ON public.ent_eleve_lien_decision;
+CREATE TRIGGER ent_eleve_lien_decision_truncate BEFORE TRUNCATE ON public.ent_eleve_lien_decision
+    FOR EACH STATEMENT EXECUTE FUNCTION public.ent_trg_lien_decision_ajout_seul();
+
 SELECT ent_rls_poser(ARRAY['ent_eleve_lien_decision']);

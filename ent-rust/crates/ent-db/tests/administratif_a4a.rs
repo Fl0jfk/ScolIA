@@ -259,18 +259,67 @@ async fn decision_sur_l_autorite_de_bout_en_bout() {
             .await
             .unwrap();
     assert!(fin.is_some());
-    // Lien terminé : plus de décision.
-    assert!(
-        refus(
-            &l.ent
-                .lien_decision_for_actor(
-                    l.etab,
-                    dir.0,
-                    dir.1,
-                    mere,
-                    &corps("tuteur", Some("O 1"), false)
-                )
-                .await
-        ) || true
-    );
+    // Lien terminé : plus de décision (fin rétroactive d'un jour).
+    let hier = chrono::Utc::now().date_naive() - chrono::Duration::days(3);
+    sqlx::query("UPDATE ent_eleve_lien SET date_fin = $2 WHERE id = $1")
+        .bind(mere)
+        .bind(hier)
+        .execute(&l.pool)
+        .await
+        .unwrap();
+    assert!(refus(
+        &l.ent
+            .lien_decision_for_actor(
+                l.etab,
+                dir.0,
+                dir.1,
+                mere,
+                &corps("tuteur", Some("O 1"), false)
+            )
+            .await
+    ));
+    // Pas de prolongation par une fin.
+    assert!(refus(
+        &l.ent
+            .lien_clore_for_actor(
+                l.etab,
+                dir.0,
+                dir.1,
+                mere,
+                &CloreLienBody {
+                    date_fin: Some(hier + chrono::Duration::days(1))
+                }
+            )
+            .await
+    ));
+    // Correction sans décision antérieure refusée ; lien de l'élève majeur : aucune autorité.
+    let (_e2, l1, _l2) = eleve_et_liens(&l).await;
+    let mut c = corps("sans_autorite", None, false);
+    c.correction = true;
+    assert!(refus(
+        &l.ent
+            .lien_decision_for_actor(l.etab, dir.0, dir.1, l1, &c)
+            .await
+    ));
+    sqlx::query("UPDATE ent_eleve_lien SET lien = 'eleve_majeur' WHERE id = $1")
+        .bind(l1)
+        .execute(&l.pool)
+        .await
+        .unwrap();
+    assert!(refus(
+        &l.ent
+            .lien_decision_for_actor(
+                l.etab,
+                dir.0,
+                dir.1,
+                l1,
+                &corps("tuteur", Some("O 2"), false)
+            )
+            .await
+    ));
+    assert!(refus(
+        &l.ent
+            .lien_clore_for_actor(l.etab, dir.0, dir.1, l1, &CloreLienBody::default())
+            .await
+    ));
 }
