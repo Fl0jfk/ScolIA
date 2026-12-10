@@ -55,6 +55,10 @@ pub fn routes() -> Router<AppState> {
         .route("/dossier/eleves/{id}/exceptions-residence", post(exception_declarer))
         .route("/dossier/eleves/{id}/exceptions-residence/{xid}/contester", post(exception_contester))
         .route("/dossier/eleves/{id}/exceptions-residence/{xid}/annuler", post(exception_annuler))
+        // Socle 4, lot A4a : qualité juridique d'un lien, décisions sur l'autorité, fin de lien.
+        .route("/dossier/liens/{id}/decision-autorite", post(lien_decision))
+        .route("/dossier/liens/{id}/clore", post(lien_clore))
+        .route("/dossier/liens/{id}/decisions", get(lien_decisions))
         .route("/dossier/eleves/{id}/fiche", get(fiche))
         .route("/dossier/eleves/{id}/chronologie", get(chronologie))
         .route(
@@ -2078,4 +2082,31 @@ async fn exception_annuler(
     Ok(Json(
         st.ent.exception_residence_changer_statut_for_actor(s.etablissement_id, s.user_id, &s.role, id, xid, false).await.map_err(map_db)?,
     ))
+}
+
+// ── Socle 4, lot A4a : qualité juridique d'un lien ──────────────────────────────────────────────────────────────
+// Aucune règle ici : droits, pièce exigée, effets et motif scellé sont dans `ent-db` (`dossier_liens_juridiques.rs`).
+
+use ent_types::dossier_liens_juridiques::*;
+
+async fn lien_decision(
+    State(st): State<AppState>,
+    s: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<DecisionAutoriteBody>,
+) -> Res<Json<DecisionAutoriteDto>> {
+    Ok(Json(st.ent.lien_decision_for_actor(s.etablissement_id, s.user_id, &s.role, id, &b).await.map_err(map_db)?))
+}
+
+async fn lien_clore(
+    State(st): State<AppState>,
+    s: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<CloreLienBody>,
+) -> Res<Json<DecisionAutoriteDto>> {
+    Ok(Json(st.ent.lien_clore_for_actor(s.etablissement_id, s.user_id, &s.role, id, &b).await.map_err(map_db)?))
+}
+
+async fn lien_decisions(State(st): State<AppState>, s: EntSession, Path(id): Path<Uuid>) -> Res<Json<HistoriqueLienDto>> {
+    Ok(Json(st.ent.lien_decisions_for_actor(s.etablissement_id, s.user_id, &s.role, id).await.map_err(map_db)?))
 }

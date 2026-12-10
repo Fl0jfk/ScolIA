@@ -34,6 +34,7 @@ pub mod cahier_c9;
 pub mod communication;
 pub mod comptabilite;
 pub mod dossier_foyers;
+pub mod dossier_liens_juridiques;
 pub mod conseils;
 pub mod demandes;
 pub mod discipline;

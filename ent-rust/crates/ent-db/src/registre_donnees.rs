@@ -976,6 +976,7 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_adresse", "dossier_personnes", Portee::Etablissement).perso().export(),
     t("ent_eleve_residence", "dossier_personnes", Portee::Etablissement).perso().export(),
     t("ent_eleve_residence_exception", "dossier_personnes", Portee::Etablissement).perso().export(),
+    t("ent_eleve_lien_decision", "dossier_personnes", Portee::Etablissement).perso().export(),
     t("ent_foyer_iban_histo", "finances", Portee::Etablissement).perso(),
     t("ent_foyer_quotient", "finances", Portee::Etablissement).perso().export(),
     t("ent_frm_audience_critere", "dossier_eleve", Portee::Etablissement).exc(Exception::SansHorodatage, "critère d'audience (ligne fille du formulaire), daté par le formulaire"),

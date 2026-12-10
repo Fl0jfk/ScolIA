@@ -554,6 +554,9 @@ pub mod types {
     pub const FOYER_ADRESSE_CORRIGEE: &str = "foyer.adresse_corrigee";
     pub const ELEVE_RESIDENCE_CHANGEE: &str = "eleve.residence_changee";
     pub const ELEVE_RESIDENCE_EXCEPTION: &str = "eleve.residence_exception";
+    /// Socle 4, lot A4a : qualité d'un lien et fin d'un lien (qualités et codes seulement, jamais de motif).
+    pub const LIEN_QUALITE_CHANGEE: &str = "lien.qualite_changee";
+    pub const LIEN_CLOS: &str = "lien.clos";
     pub const PERSONNE_COMPTE_RATTACHE: &str = "personne.compte_rattache";
     pub const PERSONNE_FUSIONNEE: &str = "personne.fusionnee";
     pub const PERSONNE_DEFUSIONNEE: &str = "personne.defusionnee";

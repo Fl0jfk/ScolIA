@@ -873,3 +873,6 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 
 ### Socle 4, lot A3a (2026-12-10)
 **4000** `foyer_adresse` (adresses structurées immuables, foyers datés : nature, fermeture, membres, adresses par usage ; exclusions gist ; reprise unique des liens existants) et **4001** `eleve_residence` (résidences et rythmes en colonnes typées, exceptions de résidence). Plage du socle 4 : 4000–4099 ; 4002–4099 libres. **Fin de tableau** de `migrate.rs` (règle 38). `MIGRATION_TAG` inchangé. Compteurs (règle 28) : **+5 tables avec RLS** (`tests_rls.rs`), registre des données **+5** (domaine `dossier_personnes`), `TABLES_ELEVE` **+2** (stratégie « reste »).
+
+### Socle 4, lot A4a (2026-12-10)
+**4002** `lien_decision_autorite` (colonne `ent_eleve_lien.qualite` nullable avec CHECK, déduite de `autorite_parentale` quand elle est vide ; journal `ent_eleve_lien_decision` en ajout seul, motif scellé). Plage 4000–4099 : 4003–4099 libres. **Fin de tableau** de `migrate.rs` (règle 38). Compteurs (règle 28) : **+1 table avec RLS**, registre des données **+1**, `TABLES_ELEVE` **+1** (stratégie « reste »), `champs_chiffres` +1 (`motif_scelle`).

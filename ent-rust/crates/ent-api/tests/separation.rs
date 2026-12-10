@@ -529,6 +529,11 @@ fn specs_domaine_eleve_dossier() -> Vec<Spec> {
             ecrire_sur_b("lever-conflit-interet-B", "POST",
                 "/dossier/conflits-interet/00000000-0000-0000-0000-000000000001/lever", None),
             lire("conflits-interet", "/dossier/conflits-interet", &[Admin, Direction], &[Admin, Direction]),
+            // Socle 4 (lot A4a) : décisions sur l'autorité d'un lien. Aucune lecture ni écriture sur le lien d'un autre établissement.
+            ecrire_sur_b("lien-decision-B", "POST", "/dossier/liens/00000000-0000-0000-0000-000000000001/decision-autorite",
+                Some(r#"{"qualite":"tuteur","reference_piece":"RG 1","motif":"Separation"}"#)),
+            ecrire_sur_b("lien-clore-B", "POST", "/dossier/liens/00000000-0000-0000-0000-000000000001/clore", Some("{}")),
+            ecrire_sur_b("lien-decisions-B", "GET", "/dossier/liens/00000000-0000-0000-0000-000000000001/decisions", None),
             // Socle 4 (lot A3a) : foyers datés, adresses, résidence et foyer du jour. Aucune lecture ni écriture sur
             // un foyer ou un élève d'un autre établissement ; jamais d'adresse dans un journal ni un événement.
             ecrire_sur_b("foyer-creation-B", "POST", "/dossier/foyers", Some(r#"{"libelle":"Separation"}"#)),

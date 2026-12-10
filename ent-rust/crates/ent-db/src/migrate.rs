@@ -962,6 +962,8 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // Socle 4, lot A3a (plage 4000–4099 : adresses structurées, foyers datés, résidence de l'élève ; **fin de tableau**, règle 38).
     m!("4000_foyer_adresse"),
     m!("4001_eleve_residence"),
+    // Lot A4a (qualité juridique du lien, décisions sur l'autorité ; **fin de tableau**, règle 38).
+    m!("4002_lien_decision_autorite"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un

@@ -687,6 +687,8 @@ mod contact;
 #[path = "dossier_foyers.rs"]
 mod foyers;
 pub use foyers::foyer_du_jour_tx;
+#[path = "dossier_liens_juridiques.rs"]
+mod liens_juridiques;
 pub use contact::*;
 
 // ---------------------------------------------------------------------------
