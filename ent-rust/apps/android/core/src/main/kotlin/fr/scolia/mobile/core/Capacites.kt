@@ -17,6 +17,8 @@ enum class Module(val titre: String) {
     /** Formulaires publiés à remplir (socle 18) : la famille pour son enfant, l'élève pour lui-même. */
     FORMULAIRES("Formulaires"),
     SIGNALER("Signaler un incident"),
+    /** Matériel (socle 44, M6) : scanner une étiquette, signaler une panne, suivre ses demandes. */
+    MATERIEL("Matériel"),
     /** Inclusion (IN10a) : élèves accompagnés par l'AESH connecté. */
     AESH("Mes élèves"),
     /** Inclusion (IN10a) : aménagements de l'élève, ou de l'enfant pour une famille. */
@@ -90,6 +92,9 @@ object Capacites {
                 // Registre des violations (socle 27) : tout personnel déclare en trente secondes ; le registre reste
                 // sur le web. Élèves et familles passent par le guichet des droits.
                 if (a("violations.declarer")) m += Module.SIGNALER
+                // Matériel (socle 44, M6) : tout le personnel signale une panne (`agenda.lieux.lire`, hypothèse H de la
+                // conception) ; prêts, inventaire et file de suivi restent sur le web.
+                if (a("agenda.lieux.lire") { it == PORTEE_ETABLISSEMENT }) m += Module.MATERIEL
                 // Inclusion (IN10a) : aucun droit n'est émis pour l'AESH (le serveur juge sur l'affectation en cours) ;
                 // « Mes élèves » est proposé au personnel qui n'a ni appel, ni vie scolaire, ni saisie de notes.
                 if (Module.APPEL !in m && Module.VIE_SCOLAIRE !in m && !a("notes.saisir")) m += Module.AESH
@@ -113,7 +118,7 @@ object Capacites {
     private fun ordreNavigation(modules: List<Module>): List<Module> {
         val prioritaires = listOf(
             Module.ACCUEIL, Module.APPEL, Module.VIE_SCOLAIRE, Module.ABSENCES,
-            Module.MESSAGERIE, Module.NOTES, Module.EDT, Module.AGENDA, Module.SAISIE_NOTES, Module.SIGNALER,
+            Module.MESSAGERIE, Module.NOTES, Module.EDT, Module.AGENDA, Module.SAISIE_NOTES, Module.SIGNALER, Module.MATERIEL,
         )
         val tri = modules.sortedBy { mod -> prioritaires.indexOf(mod).let { if (it < 0) Int.MAX_VALUE else it } }
         // « Mon compte » toujours en dernier.

@@ -463,7 +463,23 @@ async fn rls_politiques_presentes_et_forcees() {
     // + 5 du socle 23, lot B3 (migration 2463 : examens, mentions d'examen, historique, historique des mentions, délégués sortis).
     // + 2 du socle 23, lot B2 (migration 2462 : avis des professeurs et notes au président, élèves à discuter).
     // + 1 du socle 14, lot AC2 (migration 2281 : remises d'élèves).
-    assert_eq!(n, 22 + 17 + 6 + 2 + 15 + 2 + 5 + 6 + 9 + 7 + 11 + 5 + 5 + 2 + 2 + 18 + 17 + 1 + 1 + 4 + 4 + 150 + 2 + 9 + 5 + 10 + 11 + 4 + 1 + 9 + 9 + 6 + 10 + 9 + 3 + 13 + 41 + 7 + 4 + 2 + 5 + 1 + 4 + 4 + 9 + 4 + 2 + 7 + 5 + 8 + 8 + 6 + 1 + 6 + 3 + 1 + 14 + 3 + 8 + 4 + 1 + 1 + 2 + 7 + 3 + 2 + 14 + 3 + 2 + 2 + 2 + 1 + 7 + 15 + 6 + 4 + 3 + 4 + 2 + 5 + 6 + 9 + 5 + 16 + 18 + 5 + 1 + 1 + 7 + 14 + 3 + 31 + 13 + 5 + 2 + 2 + 4 + 8 + 1 + 6 + 8 + 6 + 10 + 5 + 3 + 1 + 1 + 2 + 5 + 1 + 6 + 3 + 3 + 1 + 2 + 5 + 2 + 2 + 6 + 7 + 11 + 5 + 1 + 9 + 6 + 1 + 8 + 3 + 1 + 9 + 2 + 12 + 8 + 13 + 10 + 5 + 7 + 9 + 9 + 5 + 1 - 14 + 6 + 4 + 3 + 8 + 6 + 2 + 1 + 3 + 5 + 4 + 3 + 3 + 3 + 4 + 2 + 1 + 2 + 5 + 1 + 3 + 3 + 3 + 1 + 1 + 1 + 1 + 1 + 7 + 2 + 2 + 3 + 2 + 3 + 4 + 6 + 3 + 6 + 1 + 2 + 5 + 2, "tables avec RLS activée et forcée");
+    // + 2 du socle 49, lot RH1b (migration 2982 : pièces attendues, pièces déposées au dossier).
+    // + 2 du socle 51, lot PBA1 (migration 3020 : périodes de statut d'apprenant, journal en ajout seul).
+    // + 2 du socle 48, lot CG0 (migration 2960 : compteur d'export persisté, tiers lisibles).
+    // + 5 du socle 51, lot PBA5 (migration 3026 : boursiers, dispenses, demandes de justificatif, liste CROUS et ses lignes).
+    // + 1 du socle 47, lot PI0 (migration 2940 : journal des lectures du copilote).
+    // + 3 du socle 47, lot PI1 (migration 2942 : paramètres d'indicateur, périodes, modalités ; le catalogue 2941 est global, sans RLS).
+    // + 1 du socle 47, lot PI1 (migration 2945 : journal des changements de paramètre d'indicateur).
+    // + 3 du socle 51, lot PBA6 (migration 3027 : calendriers d'alternance, jours, exceptions individuelles).
+    // + 6 du socle 51 : PBA6 (3029 : trace des exceptions) et PBA7 (3030 : contrats, faits, maîtres, liens, accès).
+    // + 5 du socle 47, lot PI3 (migrations 2943 et 2944 : calculs, valeurs, file à recalculer, instantanés figés).
+    // + 12 du socle 48, lot CG1 (migrations 2961 à 2964 : entité, exercices, périodes, plan, journaux, tiers, compteurs, gestes, schémas, écritures).
+    // + 3 du socle 48, lot CG1 (suite) (migration 2965 : axes, sections, répartition analytique des lignes).
+    // + 2 du socle 48, lot CG2 (migration 2966 : budgets en versions, lignes budgétaires).
+    // + 2 du socle 44, lot M4 (migration 4402 : inventaires, pointages).
+    // + 1 du socle 44, lot M3 (migration 4401 : réservations de matériel mobile).
+    // + 5 du socle 44, lot M1 (migration 4400 : biens, prêts, journal, demandes d'intervention et leur suivi).
+    assert_eq!(n, 22 + 17 + 6 + 2 + 15 + 2 + 5 + 6 + 9 + 7 + 11 + 5 + 5 + 2 + 2 + 18 + 17 + 1 + 1 + 4 + 4 + 150 + 2 + 9 + 5 + 10 + 11 + 4 + 1 + 9 + 9 + 6 + 10 + 9 + 3 + 13 + 41 + 7 + 4 + 2 + 5 + 1 + 4 + 4 + 9 + 4 + 2 + 7 + 5 + 8 + 8 + 6 + 1 + 6 + 3 + 1 + 14 + 3 + 8 + 4 + 1 + 1 + 2 + 7 + 3 + 2 + 14 + 3 + 2 + 2 + 2 + 1 + 7 + 15 + 6 + 4 + 3 + 4 + 2 + 5 + 6 + 9 + 5 + 16 + 18 + 5 + 1 + 1 + 7 + 14 + 3 + 31 + 13 + 5 + 2 + 2 + 4 + 8 + 1 + 6 + 8 + 6 + 10 + 5 + 3 + 1 + 1 + 2 + 5 + 1 + 6 + 3 + 3 + 1 + 2 + 5 + 2 + 2 + 6 + 7 + 11 + 5 + 1 + 9 + 6 + 1 + 8 + 3 + 1 + 9 + 2 + 12 + 8 + 13 + 10 + 5 + 7 + 9 + 9 + 5 + 1 - 14 + 6 + 4 + 3 + 8 + 6 + 2 + 1 + 3 + 5 + 4 + 3 + 3 + 3 + 4 + 2 + 1 + 2 + 5 + 1 + 3 + 3 + 3 + 1 + 1 + 1 + 1 + 1 + 7 + 2 + 2 + 3 + 2 + 3 + 4 + 6 + 3 + 6 + 1 + 2 + 5 + 4 + 2 + 3 + 3 + 2 + 5 + 1 + 4 + 3 + 6 + 5 + 1 + 2 + 5 + 2 + 12 + 1 + 3 + 2 + 2, "tables avec RLS activée et forcée");
     // Le rôle de test n'est ni propriétaire ni contournement.
     let (bypass, sup): (bool, bool) = sqlx::query_as("SELECT rolbypassrls, rolsuper FROM pg_roles WHERE rolname = $1")
         .bind(ROLE).fetch_one(&e.admin).await.unwrap();
