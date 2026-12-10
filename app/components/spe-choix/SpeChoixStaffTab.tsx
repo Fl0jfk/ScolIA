@@ -467,6 +467,12 @@ export default function SpeChoixStaffTab() {
             </div>
           </div>
 
+          {c.status === "brouillon" && (
+            <div className="rounded-xl bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-900 ring-1 ring-amber-200">
+              Campagne en brouillon : les QR fonctionnent, mais les élèves ne verront les créneaux qu&apos;après « Ouvrir aux élèves ».
+            </div>
+          )}
+
           <ModuleTabNav<Section>
             tabs={[
               { id: "eleves", label: "Élèves" },

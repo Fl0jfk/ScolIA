@@ -73,13 +73,18 @@ export default function SpeChoixEleveClient({ token, initial }: { token: string;
           </p>
         )}
 
-        {!c.editable && (
+        {c.status === "brouillon" && (
+          <div className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900 ring-1 ring-amber-200">
+            Ton QR code fonctionne, mais les choix ne sont pas encore ouverts. Garde-le et reviens plus tard.
+          </div>
+        )}
+        {!c.editable && c.status !== "brouillon" && (
           <div className="mt-4 rounded-xl bg-slate-200 px-4 py-3 text-sm font-semibold text-slate-700">
             Les choix sont fermés. Voici ton planning.
           </div>
         )}
 
-        <div
+        {c.status !== "brouillon" && <div
           className={`mt-4 rounded-2xl p-4 ring-1 ${d.valide ? "bg-emerald-50 ring-emerald-200" : "bg-white ring-slate-200"}`}
         >
           <div className="flex items-center justify-between">
@@ -124,7 +129,7 @@ export default function SpeChoixEleveClient({ token, initial }: { token: string;
               ))}
             </ul>
           )}
-        </div>
+        </div>}
 
         {error && (
           <div role="alert" className="mt-3 rounded-xl bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800 ring-1 ring-rose-200">

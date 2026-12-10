@@ -124,7 +124,11 @@ test("choix de spécialités — parcours complet", async () => {
       assert.ok(links.every((l) => l.url.startsWith("https://spe.exemple.test/choix-specialites/")));
       const tok: Record<string, string> = {};
       for (const l of links) tok[l.nom] = tokenOf(l.url);
-      assert.equal(await getEleveDossier(tok.A), null, "brouillon = invisible");
+      const brouillon = await getEleveDossier(tok.A);
+      assert.equal(brouillon?.campagne.status, "brouillon", "QR reconnu avant l'ouverture");
+      assert.equal(brouillon!.creneaux.length, 0, "créneaux cachés en brouillon");
+      await assert.rejects(() => eleveChoose(tok.A, svt1.id), /fermés/i);
+      await assert.rejects(() => eleveSetValidation(tok.A, true), /fermés/i);
 
       /* — ouverture — */
       await updateCampagne(camp.id, { status: "ouverte" });

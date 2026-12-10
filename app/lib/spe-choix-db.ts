@@ -587,7 +587,8 @@ async function resolveEleve(token: string) {
   if (!acc?.tokenHash || !sameHash(acc.tokenHash, hashSecret(parsed.secret))) return null;
   const [campagne] = await db.select().from(speCampagne).where(eq(speCampagne.id, acc.campagneId)).limit(1);
   const [el] = await db.select().from(eleve).where(eq(eleve.id, acc.eleveId)).limit(1);
-  if (!campagne || !el || campagne.status === "brouillon") return null;
+  // Un QR émis avant l'ouverture reste valable : la page l'annonce (voir getEleveDossier).
+  if (!campagne || !el) return null;
   return { etabId, acc, campagne, eleve: el };
 }
 
@@ -626,7 +627,8 @@ export async function getEleveDossier(token: string): Promise<SpeEleveDossier | 
     eleve: { prenom: el.prenom, classe: el.classe || "" },
     valide: Boolean(acc.validatedAt),
     nbChoix: mine.size,
-    creneaux: creneaux.map((c) => {
+    // Brouillon : les créneaux peuvent encore changer, on ne les montre pas.
+    creneaux: (campagne.status === "brouillon" ? [] : creneaux).map((c) => {
       const inscrits = counts.get(c.id) ?? 0;
       const choisi = mine.has(c.id);
       let blocage: string | null = null;
