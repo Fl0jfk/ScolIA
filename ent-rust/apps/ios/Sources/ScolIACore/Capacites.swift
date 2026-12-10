@@ -2,7 +2,7 @@ import Foundation
 
 /// Écrans de l'appli quotidienne (D-003), dans l'ordre d'affichage par défaut.
 public enum Module: String, CaseIterable, Identifiable, Sendable {
-    case accueil, appel, vieScolaire, absences, notes, saisieNotes, agenda, edt, messagerie, formulaires, signaler, aesh, mesAmenagements, profil
+    case accueil, appel, vieScolaire, absences, notes, saisieNotes, agenda, edt, messagerie, formulaires, signaler, materiel, aesh, mesAmenagements, elevesAmenages, mesConvocations, profil
     public var id: String { rawValue }
     public var titre: String {
         switch self {
@@ -17,8 +17,11 @@ public enum Module: String, CaseIterable, Identifiable, Sendable {
         case .messagerie: return "Messages"
         case .formulaires: return "Formulaires"
         case .signaler: return "Signaler un incident"
+        case .materiel: return "Matériel"
         case .aesh: return "Mes élèves"
         case .mesAmenagements: return "Mes aménagements"
+        case .elevesAmenages: return "Élèves à aménagement"
+        case .mesConvocations: return "Convocations"
         case .profil: return "Mon compte"
         }
     }
@@ -36,8 +39,11 @@ public enum Module: String, CaseIterable, Identifiable, Sendable {
         case .messagerie: return "envelope"
         case .formulaires: return "doc.text"
         case .signaler: return "lock.shield"
+        case .materiel: return "wrench.and.screwdriver"
         case .aesh: return "person.2"
         case .mesAmenagements: return "checkmark.shield"
+        case .elevesAmenages: return "person.badge.shield.checkmark"
+        case .mesConvocations: return "calendar.badge.clock"
         case .profil: return "person.crop.circle"
         }
     }
@@ -85,8 +91,8 @@ public enum Capacites {
         var m: [Module] = [.accueil]
         var enseigne = false
         switch profil {
-        case .eleve: m += [.edt, .agenda, .notes, .messagerie, .formulaires, .mesAmenagements]
-        case .famille: m += [.absences, .notes, .agenda, .messagerie, .edt, .formulaires, .mesAmenagements]
+        case .eleve: m += [.edt, .agenda, .notes, .messagerie, .formulaires, .mesAmenagements, .mesConvocations]
+        case .famille: m += [.absences, .notes, .agenda, .messagerie, .edt, .formulaires, .mesAmenagements, .mesConvocations]
         case .personnel:
             func a(_ action: String, _ portee: (String) -> Bool = { _ in true }) -> Bool {
                 droits.contains { $0.action == action && portee($0.portee) }
@@ -107,11 +113,17 @@ public enum Capacites {
             // Registre des violations (socle 27) : tout personnel déclare en trente secondes ; le registre reste
             // sur le web. Élèves et familles passent par le guichet des droits.
             if a("violations.declarer") { m.append(.signaler) }
+            // Matériel (socle 44, M6) : tout le personnel signale une panne (`agenda.lieux.lire`, hypothèse H de la
+            // conception) ; prêts, inventaire et file de suivi restent sur le web.
+            if a("agenda.lieux.lire", { $0 == "etablissement" }) { m.append(.materiel) }
             // Inclusion (IN10a) : aucun droit n'est émis pour l'AESH (le serveur juge sur l'affectation en cours) ;
             // « Mes élèves » est proposé au personnel qui n'a ni appel, ni vie scolaire, ni saisie de notes.
             if !m.contains(.appel) && !m.contains(.vieScolaire) && !a("notes.saisir") { m.append(.aesh) }
+            // Inclusion (IN10b) : liste « élèves à aménagement » du personnel qui lit les aménagements ; le serveur juge
+            // élève par élève (portée) et l'ouverture d'un élève vaut accusé de lecture.
+            if a(InclusionIn10b.actionListeProfesseur) { m.append(.elevesAmenages) }
         }
-        let ordre: [Module] = [.accueil, .appel, .vieScolaire, .absences, .messagerie, .notes, .edt, .agenda, .saisieNotes, .signaler]
+        let ordre: [Module] = [.accueil, .appel, .vieScolaire, .absences, .messagerie, .notes, .edt, .agenda, .saisieNotes, .signaler, .materiel]
         let tries = m.sorted { (ordre.firstIndex(of: $0) ?? 99) < (ordre.firstIndex(of: $1) ?? 99) }
         return Espace(profil: profil, modules: tries + [.profil], enrolementRequis: false, enseigne: enseigne)
     }
