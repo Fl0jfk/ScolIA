@@ -126,6 +126,9 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("competences/referentiels/:id") view=modules::competences::PageReferentiel/>
                     <Route path=path!("competences/versions/:id") view=modules::competences::PageVersion/>
                     <Route path=path!("competences/parametres") view=modules::competences::PageParametres/>
+                    // Socle 22, lots C2 et C3a : positionnements et synthèses de période d'un élève.
+                    <Route path=path!("competences/eleves") view=modules::competences_suivi::PageChoixEleve/>
+                    <Route path=path!("competences/eleves/:id") view=modules::competences_suivi::PageSuiviEleve/>
                     <Route path=path!("amenagements") view=modules::amenagements::PageAmenagements/>
                     <Route path=path!("sante-enfant") view=modules::sante_famille::PageSanteEnfant/>
                     <Route path=path!("sante/consignes") view=modules::sante_consignes::PageConsignesSante/>
