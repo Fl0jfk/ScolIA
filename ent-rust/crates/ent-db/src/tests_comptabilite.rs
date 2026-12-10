@@ -2402,7 +2402,7 @@ fn reglement(fait: Uuid, jour: NaiveDate, tiers_id: Uuid, montant: i64) -> FaitC
         version: 1,
         date_fait: jour,
         date_piece: None,
-        piece_ref: None,
+        piece_ref: Some("VIR-0001".into()),
         libelle: "Règlement famille".into(),
         journal_code: None,
         parallele: false,
