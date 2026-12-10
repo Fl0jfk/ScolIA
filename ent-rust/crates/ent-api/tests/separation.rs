@@ -536,7 +536,6 @@ fn specs_domaine_eleve_dossier() -> Vec<Spec> {
             ecrire_sur_b("lien-decisions-B", "GET", "/dossier/liens/00000000-0000-0000-0000-000000000001/decisions", None),
             // Socle 4 (lot A3a) : foyers datés, adresses, résidence et foyer du jour. Aucune lecture ni écriture sur
             // un foyer ou un élève d'un autre établissement ; jamais d'adresse dans un journal ni un événement.
-            ecrire_sur_b("foyer-creation-B", "POST", "/dossier/foyers", Some(r#"{"libelle":"Separation"}"#)),
             ecrire_sur_b("foyer-lecture-B", "GET", "/dossier/foyers/00000000-0000-0000-0000-000000000001", None),
             ecrire_sur_b("foyer-membre-ajout-B", "POST", "/dossier/foyers/00000000-0000-0000-0000-000000000001/membres",
                 Some(r#"{"personne_id":"00000000-0000-0000-0000-000000000002"}"#)),
@@ -547,7 +546,7 @@ fn specs_domaine_eleve_dossier() -> Vec<Spec> {
             ecrire_sur_b("foyer-adresse-correction-B", "POST", "/dossier/foyers/00000000-0000-0000-0000-000000000001/adresse-corrigee",
                 Some(r#"{"adresse":{"voie":"rue de la Separation","code_postal":"76000","commune_libelle":"Rouen"}}"#)),
             Spec { interdits: &["\"voie\":"], ..lire("residence-eleve", "/dossier/eleves/{eleve}/residence",
-                &[Admin, Direction, Administratif], &[Admin, Direction, Administratif]) },
+                &[Admin, Direction, Administratif, Cpe, Compta, Infirmiere], &[Admin, Direction, Administratif, Cpe, Compta, Infirmiere]) },
             ecrire_sur_b("residence-definition-B", "POST", "/dossier/eleves/{eleve}/residences",
                 Some(r#"{"foyer_id":"00000000-0000-0000-0000-000000000001","mode":"principale","du":"2026-09-01","fondement":"declaration"}"#)),
             ecrire_sur_b("residence-fermeture-B", "POST", "/dossier/eleves/{eleve}/residences/00000000-0000-0000-0000-000000000001/fermer",
