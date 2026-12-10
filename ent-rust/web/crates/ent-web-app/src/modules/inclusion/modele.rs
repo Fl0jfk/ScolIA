@@ -36,6 +36,10 @@ pub fn liens(acces: &AccesInclusion) -> Vec<(&'static str, &'static str)> {
     if acces.accompagnant() {
         v.push(("Mes accompagnés", "/web/inclusion/mes-accompagnes"));
     }
+    if acces.famille() || acces.eleve() {
+        v.push(("Mes aménagements", "/web/inclusion/mes-amenagements"));
+        v.push(("Mes convocations", "/web/inclusion/mes-convocations"));
+    }
     v
 }
 
@@ -71,7 +75,10 @@ mod tests {
         };
         assert!(liens(&dto(|d| d.gestion = Some("referent".into()))).len() == 1);
         assert!(liens(&dto(|d| d.coordonnateur_upe2a = true)).len() == 1);
-        assert!(liens(&dto(|d| d.famille = true)).is_empty());
+        // La famille n'a pas les modèles traduits (ses écrans sont « mes aménagements » et « mes convocations »).
+        assert!(!liens(&dto(|d| d.famille = true))
+            .iter()
+            .any(|(_, h)| h.ends_with("modeles-traduits")));
         assert!(liens(&AccesInclusion::default()).is_empty());
     }
 
@@ -92,11 +99,19 @@ mod tests {
             l,
             vec![("Mes accompagnés", "/web/inclusion/mes-accompagnes")]
         );
-        // La famille et l'élève n'ont pas ces écrans (les leurs arrivent avec « mes aménagements »).
-        assert!(liens(&dto(|d| {
-            d.famille = true;
-            d.eleve = true;
-        }))
-        .is_empty());
+        // La famille et l'élève ont leurs deux écrans, pas ceux du personnel.
+        for f in [
+            (|d: &mut MesAccesInclusionDto| d.famille = true) as fn(&mut MesAccesInclusionDto),
+            |d| d.eleve = true,
+        ] {
+            let l = liens(&dto(f));
+            assert_eq!(
+                l,
+                vec![
+                    ("Mes aménagements", "/web/inclusion/mes-amenagements"),
+                    ("Mes convocations", "/web/inclusion/mes-convocations"),
+                ]
+            );
+        }
     }
 }

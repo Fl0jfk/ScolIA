@@ -119,3 +119,59 @@ pub struct NoteAccompagnementDto {
 pub struct NouvelleNoteDto {
     pub texte: String,
 }
+
+/// Avis possibles de l'élève sur une mesure (liste fermée, la même que `ent-db::inclusion_in11b::AVIS`).
+pub const AVIS_ELEVE: [&str; 3] = ["aide", "gene", "ne_sait_pas"];
+
+/// Une mesure expliquée avec des mots simples (`GET /inclusion/mes-mesures?eleve=`). `avis` n'est jamais rendu à la
+/// famille : seul l'élève lit son propre dernier avis.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MaMesureDto {
+    pub code: String,
+    pub libelle: String,
+    #[serde(default)]
+    pub explication: String,
+    #[serde(default)]
+    pub avis: Option<String>,
+}
+
+/// Corps de `POST /inclusion/mesures/retour` (élève seulement).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DonnerRetourDto {
+    pub eleve_id: uuid::Uuid,
+    pub code: String,
+    pub avis: String,
+}
+
+/// Décision d'une réunion diffusée (relevé codé, jamais le compte rendu).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DecisionReunionDto {
+    pub decision: String,
+    #[serde(default)]
+    pub mesure_code: Option<String>,
+    #[serde(default)]
+    pub mesure_libelle: Option<String>,
+}
+
+/// Une convocation à une réunion de suivi (`GET /inclusion/mes-convocations`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MaConvocationDto {
+    pub reunion_id: uuid::Uuid,
+    pub eleve_id: uuid::Uuid,
+    pub nom: String,
+    pub prenom: String,
+    pub nature: String,
+    pub jour: chrono::NaiveDate,
+    #[serde(default)]
+    pub heure: Option<chrono::NaiveTime>,
+    #[serde(default)]
+    pub lieu: Option<String>,
+    pub statut: String,
+    pub qualite: String,
+    /// Présent seulement une fois la réunion diffusée.
+    #[serde(default)]
+    pub releve: Option<Vec<DecisionReunionDto>>,
+    /// Texte générique validé de la convocation dans la langue demandée, famille et élève seulement.
+    #[serde(default)]
+    pub modele_traduit: Option<ModeleTraduitDto>,
+}

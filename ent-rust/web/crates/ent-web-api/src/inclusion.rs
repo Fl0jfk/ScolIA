@@ -1,8 +1,9 @@
 //! Inclusion (socle 35) : routes `/inclusion/…` d'`ent-api`, inchangées ; types d'`ent-types::inclusion`.
 
 use ent_types::inclusion::{
-    AccuserLectureDto, EleveAmenageDto, MesAccesInclusionDto, MesureServieDto, ModeleTraduitDto,
-    MonAccompagneDto, NoteAccompagnementDto, NouveauModeleTraduitDto, NouvelleNoteDto,
+    AccuserLectureDto, DonnerRetourDto, EleveAmenageDto, MaConvocationDto, MaMesureDto,
+    MesAccesInclusionDto, MesureServieDto, ModeleTraduitDto, MonAccompagneDto,
+    NoteAccompagnementDto, NouveauModeleTraduitDto, NouvelleNoteDto,
 };
 
 use crate::{ApiClient, ApiError, Methode};
@@ -91,5 +92,58 @@ impl ApiClient {
             )
             .await?;
         Ok(())
+    }
+}
+
+impl ApiClient {
+    /// `GET /inclusion/mes-mesures?eleve=` : mesures expliquées d'un élève (lecture tracée : une fois par ouverture).
+    /// L'élève passe son propre identifiant, la famille celui de l'enfant choisi.
+    pub async fn inclusion_mes_mesures(
+        &self,
+        eleve_id: uuid::Uuid,
+    ) -> Result<Vec<MaMesureDto>, ApiError> {
+        self.appel(
+            Methode::Get,
+            &format!("/inclusion/mes-mesures?eleve={eleve_id}"),
+            None,
+        )
+        .await
+    }
+
+    /// `POST /inclusion/mesures/retour` (201) : l'élève donne son avis sur une mesure. Pas d'`Idempotency-Key`.
+    pub async fn inclusion_donner_retour(
+        &self,
+        eleve_id: uuid::Uuid,
+        code: &str,
+        avis: &str,
+    ) -> Result<(), ApiError> {
+        let corps = serde_json::to_value(DonnerRetourDto {
+            eleve_id,
+            code: code.to_string(),
+            avis: avis.to_string(),
+        })
+        .map_err(|e| ApiError::Decodage(e.to_string()))?;
+        let _: serde_json::Value = self
+            .appel(Methode::Post, "/inclusion/mesures/retour", Some(corps))
+            .await?;
+        Ok(())
+    }
+
+    /// `GET /inclusion/mes-convocations[?langue=xx]` : mes convocations ; avec `langue`, la famille et l'élève
+    /// reçoivent en plus le modèle validé dans cette langue. **L'appelant ne passe qu'une langue déjà contrôlée**
+    /// (2 ou 3 lettres ASCII minuscules) : elle est insérée telle quelle dans l'adresse.
+    pub async fn inclusion_mes_convocations(
+        &self,
+        langue: Option<&str>,
+    ) -> Result<Vec<MaConvocationDto>, ApiError> {
+        let chemin = match langue {
+            Some(l)
+                if l.len() <= 3 && l.bytes().all(|b| b.is_ascii_lowercase()) && l.len() >= 2 =>
+            {
+                format!("/inclusion/mes-convocations?langue={l}")
+            }
+            _ => "/inclusion/mes-convocations".to_string(),
+        };
+        self.appel(Methode::Get, &chemin, None).await
     }
 }

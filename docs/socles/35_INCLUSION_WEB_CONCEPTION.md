@@ -94,3 +94,9 @@ Conception : proposé. W0 à W2 : à implémenter et tester (natif + CI), non va
 - Types `ent-types::inclusion` (`EleveAmenageDto`, `MonAccompagneDto`, `PlageDto`, `NoteAccompagnementDto`…), client `ent-web-api::inclusion`, test de parité serveur/web sans base (`tests_inclusion_w2_parite`, dont la borne de 600 caractères), 15 tests natifs de logique d'écran.
 - Reste de W2 (tranche W2b) : « Mes aménagements » avec l'avis de l'élève et « Mes convocations » avec le modèle traduit.
 - Non vérifié ici : rendu navigateur, clavier, lecteur d'écran, 375 px ; test contre le vrai backend (`ent-web-server/tests/`) non écrit dans cette PR.
+
+## Livraison W2b (2026-12-10) : mes aménagements et mes convocations
+- `/web/inclusion/mes-amenagements` : l'élève (identifiant d'élève donné par la session) voit ses mesures expliquées, son dernier avis, et donne un avis (« m'aide », « me gêne », « je ne sais pas ») ; la famille choisit d'abord l'enfant (composant `choix_enfant`), voit les mêmes mesures **sans** l'avis de l'élève ni boutons d'avis (le serveur ne rend pas l'avis au titulaire). Après une erreur réseau ou 5xx, les mesures sont relues avant tout nouvel avis.
+- `/web/inclusion/mes-convocations` : nature, élève, jour, heure, lieu, statut, qualité, relevé codé des décisions une fois la réunion diffusée ; pour la famille et l'élève, champ « langue » (2 ou 3 lettres minuscules, contrôlé comme le serveur), bouton « Afficher dans cette langue » (la liste n'est relue que sur ce bouton), texte traduit montré seulement s'il porte la langue demandée, avec « Traduction indicative : seul le texte français fait foi ».
+- Accueil : ces deux liens pour `famille` ou `eleve` (sonde). Parité serveur/web étendue (`MaMesure`, `MaConvocation`, liste des avis). Aucune route serveur ajoutée ; seule `AVIS` passe en `pub(crate)` pour le test.
+- Non vérifié ici : rendu navigateur, clavier, lecteur d'écran, 375 px ; test contre le vrai backend non écrit.
