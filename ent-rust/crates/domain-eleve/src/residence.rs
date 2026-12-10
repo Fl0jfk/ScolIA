@@ -506,7 +506,7 @@ mod tests {
             jour += Duration::days(1);
         }
         // Parité : sur une année, moitié-moitié à un cycle près.
-        assert!((chez_a - chez_b as i32).abs() <= 7, "{chez_a} / {chez_b}");
+        assert!((chez_a - chez_b).abs() <= 7, "{chez_a} / {chez_b}");
         // Pas de la 2-2-5-5 : lundi 7 sept. = position 0 (A), mercredi 9 = position 2 (B), lundi 14 = position 7 (A).
         assert_eq!(
             foyer_du_jour(&r, &[], d("2026-09-07")),
