@@ -170,6 +170,7 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("journal-financier") view=modules::finances_comptes::PageJournalFinancier/>
                     <Route path=path!("payeurs") view=modules::finances_comptes::PagePayeurs/>
                     <Route path=path!("mes-factures") view=modules::finances::PageFinancesFamille/>
+                    <Route path=path!("mes-bourses") view=modules::bourses::PageBoursesFamille/>
                     <Route path=path!("messages") view=modules::messagerie::PageMessages/>
                     <Route path=path!("messages/nouveau") view=modules::messagerie::PageNouveauMessage/>
                     <Route path=path!("messages/non-traites") view=modules::messagerie_suivi::PageNonTraites/>

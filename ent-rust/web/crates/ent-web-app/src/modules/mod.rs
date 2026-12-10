@@ -11,6 +11,7 @@ pub mod agenda;
 pub mod amenagements;
 pub mod appel;
 pub mod assiduite_vs;
+pub mod bourses;
 pub mod cahier;
 pub mod calendrier_structure;
 pub mod campagnes;
