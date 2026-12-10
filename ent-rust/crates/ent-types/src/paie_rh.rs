@@ -359,3 +359,73 @@ pub struct RegimeTempsDto {
     pub annualise: bool,
     pub heures_annuelles_milli: Option<i64>,
 }
+
+// ───────────────────────── RH11 : référentiels datés et sourcés (R-RH51 à R-RH53) ─────────────────────────
+
+/// Saisie d'un paramètre de plateforme (national ou convention EPNL) : appel système, jamais une route utilisateur.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SaisirParametreBody {
+    pub code: String,
+    /// Dimension éventuelle (catégorie de grille, tranche) ; vide si aucune.
+    #[serde(default)]
+    pub cle: String,
+    /// `3218` pour la convention EPNL, absent pour une règle nationale.
+    #[serde(default)]
+    pub idcc: Option<String>,
+    pub valeur: i64,
+    pub du: NaiveDate,
+    #[serde(default)]
+    pub au: Option<NaiveDate>,
+    pub source_texte: String,
+    #[serde(default)]
+    pub source_url: Option<String>,
+}
+
+/// Saisie d'un paramètre propre à l'employeur (`rh.parametrer`, RHP-282).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SaisirParamEmployeurBody {
+    pub employeur_id: Uuid,
+    pub code: String,
+    #[serde(default)]
+    pub cle: String,
+    pub valeur: i64,
+    pub du: NaiveDate,
+    #[serde(default)]
+    pub au: Option<NaiveDate>,
+    pub source_texte: String,
+    #[serde(default)]
+    pub source_url: Option<String>,
+}
+
+/// Une version d'un paramètre : `id` et `version` sont ce que garde un bulletin (R-RH51).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ParametreDto {
+    pub id: Uuid,
+    pub code: String,
+    pub cle: String,
+    pub idcc: Option<String>,
+    pub version: i32,
+    pub valeur: i64,
+    /// `centimes`, `millioniemes` (taux ou coefficient × 10⁶) ou `nombre`.
+    pub unite: String,
+    pub du: NaiveDate,
+    pub au: Option<NaiveDate>,
+    pub source_texte: String,
+    pub source_url: Option<String>,
+    /// `saisi`, `valide` ou `remplace`.
+    pub etat: String,
+    pub saisi_par: String,
+    pub valide_par: Option<String>,
+}
+
+/// Version d'un référentiel à une date : l'empreinte de ce qu'un calcul a utilisé.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VersionReferentielDto {
+    pub portee: String,
+    pub code: String,
+    pub cle: String,
+    pub parametre_id: Uuid,
+    pub version: i32,
+}

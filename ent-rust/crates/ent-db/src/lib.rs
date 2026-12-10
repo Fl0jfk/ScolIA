@@ -394,7 +394,14 @@ pub mod postbac_pba1;
 pub mod postbac_pba6;
 pub mod postbac_pba7;
 mod paie_rh2;
+pub mod comptabilite;
+mod comptabilite_analytique;
+mod comptabilite_budget;
+mod comptabilite_faits;
+mod comptabilite_fec;
+mod comptabilite_plan;
 mod paie_rh3;
+mod paie_rh11;
 mod conseils_b3;
 mod accueil_ac1;
 mod accueil_ac2;
@@ -637,6 +644,10 @@ pub mod voyages_courrier_repo;
 pub mod voyages_journal_repo;
 pub mod voyages_rappels;
 pub mod voyages_reactions;
+pub mod materiel_m1;
+pub mod materiel_m3;
+pub mod materiel_m4;
+pub mod materiel_m5;
 pub mod voyages_repercussions;
 pub mod voyages_reprise;
 pub mod voyages_reprise_repo;
@@ -1106,7 +1117,11 @@ mod tests_postbac_pba7;
 #[cfg(all(test, feature = "labo"))]
 mod tests_paie_rh2;
 #[cfg(all(test, feature = "labo"))]
+mod tests_comptabilite;
+#[cfg(all(test, feature = "labo"))]
 mod tests_paie_rh3;
+#[cfg(all(test, feature = "labo"))]
+mod tests_paie_rh11;
 #[cfg(all(test, feature = "labo"))]
 mod tests_internat_i5;
 #[cfg(all(test, feature = "labo"))]
@@ -1165,6 +1180,14 @@ mod tests_voyages_v1;
 mod tests_voyages_v2a;
 #[cfg(test)]
 mod tests_voyages_v3;
+#[cfg(test)]
+mod tests_materiel_m1;
+#[cfg(test)]
+mod tests_materiel_m3;
+#[cfg(test)]
+mod tests_materiel_m4;
+#[cfg(test)]
+mod tests_materiel_m5;
 #[cfg(test)]
 mod tests_voyages_v7;
 #[cfg(test)]

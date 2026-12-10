@@ -850,3 +850,25 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 **2944** `pil_instantane` (socle 47, lot PI3 : instantanés figés et leurs lignes, jamais modifiés ni supprimés ; RLS posée dans la migration). Compte RLS de `tests_rls.rs` : +5 pour 2943 et 2944.
 
 **2946** `pil_tableaux` (socle 47, lot PI2 : modèles de tableau de bord par profil, tuiles, épingles personnelles ; RLS posée dans la migration). Compte RLS de `tests_rls.rs` : +3.
+
+### Socle 44, lot M1 (2026-12-05)
+
+**4400** `materiel_m1` : inventaire, prêts et retours, demandes d'intervention (`ent_materiel_bien`, `ent_materiel_pret`, `ent_materiel_journal` et `ent_materiel_intervention_suivi` en ajout seul, `ent_materiel_intervention`) ; RLS posée ; additive. Plage du socle 44 : 4400–4499 (règle « 4000 + 100 × socle − 0 » du registre : 3000 + 100 × socle ; renumérotée de 743 lors du versement).
+
+**4401** `materiel_m3` (socle 44, lot M3 : `ent_materiel_bien.reservable`, `ent_materiel_pret.classe_id` et `responsable_user_id` avec contraintes, `ent_materiel_reservation` à contrainte d'exclusion `gist` sur le bien et la plage ; RLS posée). +1 table RLS.
+
+**4402** `materiel_m4` (socle 44, lot M4 : `ent_materiel_inventaire` à un seul inventaire ouvert par établissement, `ent_materiel_pointage` en ajout seul ; actions `importe` et `pointe` ajoutées au journal du bien ; RLS posée). +2 tables RLS. Plage du socle 44 : 4400–4499.
+
+### Socle 48, lot CG0 (2026-12-07)
+**2960** `cg0_export_comptable` (plage du socle 48 : 2960–2979 ; correctifs de l'export comptable du socle 24 : contenu conservé et figé de `ent_fin_export`, annulation tracée, pièces à identifiant avec index unique partiel sur les pièces actives, `RESTRICT` ; `ent_fin_export_compteur` numérotation continue persistée ; `ent_fin_tiers` tiers lisibles ; comptes par moyen d'encaissement dans `ent_fin_parametres` ; deux fonctions de déclencheur avec leur `search_path`). **Fin de tableau** de `migrate.rs` (règle 38). `MIGRATION_TAG` inchangé (6434). Compteurs (règle 28) : **+2 tables avec RLS** (`tests_rls.rs`), registre des données **+2** (domaine `finances`). 2961–2979 libres.
+
+### Socle 48, lot CG1 (2026-12-09)
+**2961** `cg1_entite_exercices` (entité comptable, exercices, périodes ; gardes de clôture). **2962** `cg1_plan_journaux_tiers` (plan, journaux, tiers, compteurs monotones, journal des gestes en ajout seul). **2963** `cg1_schemas` (schémas versionnés et figés). **2964** `cg1_ecritures` (écritures, lignes, gardes d'immuabilité et d'équilibre). **Fin de tableau** de `migrate.rs` (règle 38). Compteurs (règle 28) : **+12 tables avec RLS** (`tests_rls.rs`), registre des données **+12** (domaine `comptabilite`). 2965–2979 libres.
+
+### Socle 48, lot CG1 (suite, 2026-12-09)
+**2965** `cg1_analytique` (axes fixes, sections, répartition analytique des lignes de charge et de produit ; unicité `(etablissement_id, id)` ajoutée aux lignes d'écriture). Précède 2980 dans le tableau de `migrate.rs` (règle 38). Compteurs (règle 28) : **+3 tables avec RLS** (`tests_rls.rs`), registre des données **+3** (domaine `comptabilite`). 2966–2979 libres.
+
+### Socle 48, lot CG2 (2026-12-10)
+**2966** `cg2_budget` (budgets en versions : brouillon, proposé, voté avec date, instance et référence de la délibération ; une seule version en cours par exercice ; lignes par compte de charge ou de produit, immuables hors brouillon ; gestes budgétaires ajoutés à la liste fermée du journal). Précède 2980 dans le tableau de `migrate.rs` (règle 38). Compteur RLS (règle 28) : +2 (`ent_cg_budget`, `ent_cg_budget_ligne`). Additive et rejouable.
+
+**2980** `paie_rh11_referentiels` (paramètres de plateforme datés, sourcés et à double validation ; paramètres de l'employeur ; garde `ent_trg_paie_parametre_garde` avec `search_path` posé : valeur validée immuable, fermeture ou remplacement seulement). Ajoutée **à la fin** de `migrate.rs` (règle 38). +1 table RLS (`ent_paie_param_employeur`) ; registre des données +2.

@@ -940,6 +940,27 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("2944_pil_instantane"),
     // Socle 47, lot PI2 (2946 : modèles de tableau de bord par profil et épingles ; **fin de tableau**, règle 38).
     m!("2946_pil_tableaux"),
+    // Socle 44 (matériel), lot M1 (4400 : inventaire, prêts, demandes d'intervention ; **fin de tableau**, règle 38). Numéro sous 6434 : `MIGRATION_TAG` inchangé.
+    m!("4400_materiel_m1"),
+    // Socle 44, lot M3 (4401 : réservation de matériel mobile, prêt à une classe ; **fin de tableau**, règle 38).
+    m!("4401_materiel_m3"),
+    // Socle 44, lot M4 (4402 : inventaire par pointage ; actions du journal élargies ; **fin de tableau**, règle 38).
+    m!("4402_materiel_m4"),
+    // Socle 48, lot CG0 (2960 : correctifs de l'export comptable ; **fin de tableau**, règle 38). Sous 6434 : `MIGRATION_TAG`
+    // inchangé. Ses fonctions portent leur `search_path`.
+    m!("2960_cg0_export_comptable"),
+    // Socle 48, lot CG1 (2961 : entité, exercices, périodes ; 2962 : plan, journaux, tiers, compteurs ; 2963 : schémas ; 2964 : écritures et
+    // gardes d'immuabilité ; **fin de tableau**, règle 38). Sous 6434 : `MIGRATION_TAG` inchangé.
+    m!("2961_cg1_entite_exercices"),
+    m!("2962_cg1_plan_journaux_tiers"),
+    m!("2963_cg1_schemas"),
+    m!("2964_cg1_ecritures"),
+    // Socle 48, lot CG1 (suite) : 2965 analytique à axes fixes (axes, sections, répartition des lignes) .
+    m!("2965_cg1_analytique"),
+    // Socle 48, lot CG2 : 2966 budget en versions (brouillon, proposé, voté ; lignes par compte de charge ou de produit).
+    m!("2966_cg2_budget"),
+    // Socle 49 (paie), lot RH11 (2980 : référentiels datés et sourcés ; **fin de tableau**, règle 38). Sa fonction porte son `search_path`.
+    m!("2980_paie_rh11_referentiels"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
