@@ -959,6 +959,9 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("2966_cg2_budget"),
     // Socle 49 (paie), lot RH11 (2980 : référentiels datés et sourcés ; **fin de tableau**, règle 38). Sa fonction porte son `search_path`.
     m!("2980_paie_rh11_referentiels"),
+    // Socle 4, lot A3a (plage 4000–4099 : adresses structurées, foyers datés, résidence de l'élève ; **fin de tableau**, règle 38).
+    m!("4000_foyer_adresse"),
+    m!("4001_eleve_residence"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un

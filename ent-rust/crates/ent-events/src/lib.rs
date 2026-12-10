@@ -547,6 +547,13 @@ pub mod types {
     pub const REFERENTIEL_CLASSE_ARCHIVEE: &str = "referentiel.classe_archivee";
     pub const REFERENTIEL_GROUPE_FERME: &str = "referentiel.groupe_ferme";
     pub const PERSONNE_COORDONNEES_MODIFIEES: &str = "personne.coordonnees_modifiees";
+    /// Socle 4, lot A3a : foyers et résidence. Charges utiles sans adresse ni nom (identifiants et codes seulement).
+    pub const FOYER_CREE: &str = "foyer.cree";
+    pub const FOYER_MEMBRES_MODIFIES: &str = "foyer.membres_modifies";
+    pub const FOYER_ADRESSE_CHANGEE: &str = "foyer.adresse_changee";
+    pub const FOYER_ADRESSE_CORRIGEE: &str = "foyer.adresse_corrigee";
+    pub const ELEVE_RESIDENCE_CHANGEE: &str = "eleve.residence_changee";
+    pub const ELEVE_RESIDENCE_EXCEPTION: &str = "eleve.residence_exception";
     pub const PERSONNE_COMPTE_RATTACHE: &str = "personne.compte_rattache";
     pub const PERSONNE_FUSIONNEE: &str = "personne.fusionnee";
     pub const PERSONNE_DEFUSIONNEE: &str = "personne.defusionnee";

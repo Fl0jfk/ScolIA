@@ -33,6 +33,7 @@ pub mod cahier_c8;
 pub mod cahier_c9;
 pub mod communication;
 pub mod comptabilite;
+pub mod dossier_foyers;
 pub mod conseils;
 pub mod demandes;
 pub mod discipline;
