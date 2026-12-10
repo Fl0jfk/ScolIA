@@ -432,7 +432,10 @@ pub fn Audience(
             {move || match apercu.get() {
                 None => view! { <Squelette lignes=1 libelle="Chargement de l'aperçu…"/> }.into_any(),
                 Some(Err(ApiError::Introuvable(_))) | Some(Err(ApiError::Interdit(_))) => {
-                    view! { <p class="texte-attenue">"Aucune audience définie pour le moment."</p> }.into_any()
+                    view! { <p class="texte-attenue">"L'aperçu des destinataires est réservé à l'auteur et aux co-auteurs."</p> }.into_any()
+                }
+                Some(Err(_)) if !modifiable => {
+                    view! { <p class="texte-attenue">"L'aperçu des destinataires n'est plus disponible pour ce formulaire."</p> }.into_any()
                 }
                 Some(Err(e)) => view! {
                     <ErreurChargement erreur=e on_reessayer=Callback::new(move |_| apercu.refetch())/>
