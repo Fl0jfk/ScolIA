@@ -62,6 +62,7 @@ pub mod personnels_revue;
 pub mod protections;
 pub mod recherche;
 pub mod recuperation;
+pub mod invitation_personnel;
 pub mod referentiel_admin;
 pub mod registre_courrier;
 pub mod remplacements;
