@@ -30,16 +30,18 @@ use leptos_router::hooks::{use_navigate, use_params_map};
 use uuid::Uuid;
 
 use crate::composants_metier::recherche_eleve::RechercheEleve;
+use crate::noyau::coquille::use_droits;
 use crate::noyau::ecriture::{Ecriture, RetourEcriture};
 use crate::noyau::erreurs::ErreurChargement;
 use crate::noyau::session;
 use crate::noyau::temps::{aujourdhui, date_heure_paris};
 use modele::{
     classer, decompte, echelle_synthese, elements_positionnables, libelle_source, libelle_statut,
-    niveau_propose, options_echelles, options_elements, options_motifs, options_niveaux,
-    options_statuts, options_statuts_synthese, peut_annuler, phrase_positionnement,
-    phrase_proposition, phrase_synthese, verifier_positionnement, verifier_synthese,
-    ErreursPositionnement, ErreursSynthese, STATUT_POSITIONNE, STATUT_SYNTHESE_VALIDE,
+    lignes_famille, niveau_propose, options_echelles, options_elements, options_motifs,
+    options_niveaux, options_statuts, options_statuts_synthese, peut_annuler, phrase_famille,
+    phrase_positionnement, phrase_proposition, phrase_synthese, verifier_positionnement,
+    verifier_synthese, ErreursPositionnement, ErreursSynthese, STATUT_POSITIONNE,
+    STATUT_SYNTHESE_VALIDE,
 };
 
 const RACINE: &str = "/web/competences";
@@ -84,7 +86,7 @@ pub fn PageChoixEleve() -> impl IntoView {
 // ───────────────────────────── Un élève ─────────────────────────────
 
 #[component]
-pub fn PageSuiviEleve() -> impl IntoView {
+pub fn PageSuiviEleve() -> AnyView {
     let params = use_params_map();
     let id = move || {
         params
@@ -92,6 +94,18 @@ pub fn PageSuiviEleve() -> impl IntoView {
             .get("id")
             .and_then(|s| Uuid::parse_str(&s).ok())
     };
+    // Familles et élèves : lecture seule de ce qui est publié ; le serveur reste juge (lien « voir les notes »).
+    let d = use_droits().get_untracked();
+    if d.portail_famille || d.mes_absences {
+        return view! {
+            <Title text="Compétences"/>
+            {move || match id() {
+                Some(e) => view! { <VueFamille eleve=e/> }.into_any(),
+                None => view! { <EtatVide titre="Élève introuvable" message="Adresse invalide."/> }.into_any(),
+            }}
+        }
+        .into_any();
+    }
     // Le libellé suffit pour titrer l'écran : la fiche complète ne s'ouvre pas ici (elle journalise la consultation).
     let fiche = LocalResource::new(move || async move {
         match id() {
@@ -117,6 +131,45 @@ pub fn PageSuiviEleve() -> impl IntoView {
             }.into_any(),
             Some(Err(e)) => view! { <ErreurChargement erreur=e on_reessayer=Callback::new(move |_| fiche.refetch())/> }.into_any(),
             Some(Ok((eleve, libelle))) => view! { <VueEleve eleve=eleve titre=libelle/> }.into_any(),
+        }}
+    }
+    .into_any()
+}
+
+// ───────────────────────────── Famille et élève (lecture) ─────────────────────────────
+
+#[component]
+fn VueFamille(eleve: Uuid) -> impl IntoView {
+    let national = LocalResource::new(|| async { session::client().cmp_national().await });
+    let liste = LocalResource::new(move || async move {
+        session::client().cmpsv_positionnements(eleve, None).await
+    });
+    view! {
+        <EnTetePage
+            surtitre="Compétences".to_string()
+            titre="Compétences travaillées".to_string()
+            sous_titre="Ce que l'équipe pédagogique a observé, en mots.".to_string()
+        />
+        <Alerte
+            niveau=Niveau::Info
+            titre="Les observations apparaissent après la publication du bulletin de la période. Ce ne sont pas des notes : elles disent où en est l'élève sur chaque compétence."
+        />
+        {move || match (national.get(), liste.get()) {
+            (Some(Err(e)), _) => view! { <ErreurChargement erreur=e on_reessayer=Callback::new(move |_| national.refetch())/> }.into_any(),
+            (_, Some(Err(e))) => view! { <ErreurChargement erreur=e on_reessayer=Callback::new(move |_| liste.refetch())/> }.into_any(),
+            (Some(Ok(n)), Some(Ok(l))) => {
+                let l = lignes_famille(l);
+                if l.is_empty() {
+                    view! { <EtatVide titre="Rien n'est encore publié" message="Aucune observation n'est publiée pour le moment."/> }.into_any()
+                } else {
+                    view! {
+                        <ul class="cmpsv-liste">
+                            {l.into_iter().map(|p| view! { <li>{phrase_famille(&p, &n.echelles)}</li> }).collect_view()}
+                        </ul>
+                    }.into_any()
+                }
+            }
+            _ => view! { <Squelette lignes=4 libelle="Chargement des compétences…"/> }.into_any(),
         }}
     }
 }

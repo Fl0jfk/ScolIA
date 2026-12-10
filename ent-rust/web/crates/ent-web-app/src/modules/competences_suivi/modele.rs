@@ -275,6 +275,43 @@ pub fn decompte(l: &[PositionnementDto]) -> String {
     }
 }
 
+/// Vue de la famille et de l'élève : seulement ce que le serveur a publié (R-C6), sans les annulés, **le plus récent par
+/// élément** (jour puis version), regroupé par composante puis code. Rien n'est recalculé ni converti en note.
+pub fn lignes_famille(l: Vec<PositionnementDto>) -> Vec<PositionnementDto> {
+    use std::collections::HashMap;
+    let mut derniers: HashMap<Uuid, PositionnementDto> = HashMap::new();
+    for p in l.into_iter().filter(est_actif) {
+        match derniers.get(&p.element_id) {
+            Some(x) if (x.date, x.version) >= (p.date, p.version) => {}
+            _ => {
+                derniers.insert(p.element_id, p);
+            }
+        }
+    }
+    let mut v: Vec<_> = derniers.into_values().collect();
+    v.sort_by(|a, b| {
+        (a.composante.clone().unwrap_or_default(), &a.element_code)
+            .cmp(&(b.composante.clone().unwrap_or_default(), &b.element_code))
+    });
+    v
+}
+
+/// Phrase de la famille, en mots (R-C7) : jamais un code, jamais « statut inconnu » sans le dire.
+pub fn phrase_famille(p: &PositionnementDto, echelles: &[EchelleDto]) -> String {
+    let etat = match p.niveau_code.as_deref() {
+        Some(c) => p
+            .niveau_libelle
+            .clone()
+            .unwrap_or_else(|| libelle_niveau(echelles, c)),
+        None => libelle_statut(&p.statut).to_string(),
+    };
+    format!(
+        "{} : {etat} (le {})",
+        p.element_libelle,
+        p.date.format("%d/%m/%Y")
+    )
+}
+
 /// Erreurs de saisie d'une synthèse, par champ.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ErreursSynthese {
@@ -748,5 +785,29 @@ mod tests {
             Some("maitrise")
         );
         assert!(echelle_synthese(&e[..1]).is_none());
+    }
+
+    #[test]
+    fn la_famille_voit_le_plus_recent_par_element_sans_les_annules() {
+        let mut a1 = pos(1, "positionne", Some("fragile"), 3, false);
+        a1.element_id = id(50);
+        let mut a2 = pos(2, "positionne", Some("satisfaisante"), 9, false);
+        a2.element_id = id(50);
+        let mut annule = pos(3, "positionne", Some("tres_bonne"), 11, true);
+        annule.element_id = id(50);
+        let mut b = pos(4, "non_evalue", None, 5, false);
+        b.element_id = id(51);
+        let v = lignes_famille(vec![a1, annule, b, a2]);
+        let ids: Vec<Uuid> = v.iter().map(|p| p.id).collect();
+        assert_eq!(ids, [id(2), id(4)]);
+        let e = [maitrise()];
+        assert_eq!(
+            phrase_famille(&v[0], &e),
+            "Élément 2 : Maîtrise satisfaisante (le 09/12/2026)"
+        );
+        assert_eq!(
+            phrase_famille(&v[1], &e),
+            "Élément 4 : Non évalué (le 05/12/2026)"
+        );
     }
 }

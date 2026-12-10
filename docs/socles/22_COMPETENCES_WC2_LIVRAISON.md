@@ -12,6 +12,8 @@ Conception : `22_COMPETENCES.md` §17.2 (CMP-125, CMP-128, CMP-129, CMP-140 à C
 | Positionnements d'un élève | `/web/competences/eleves/:id` (section « Positionnements ») | `competences.evaluer` sur l'élève | tableau (élément, date, état en toutes lettres, source, version), **actifs d'abord, annulés marqués et jamais cachés**, élément retiré signalé ; **saisie** (référentiel en vigueur → élément non bloc non retiré → statut → échelle → niveau → date facultative) ; **correction** = même saisie le même jour (nouvelle version, dite à l'écran) ; **annulation** avec motif codé obligatoire (jamais de suppression) ; **historique** des versions |
 | Synthèses de période | même adresse, section « Synthèses de période » | idem | période (celle en cours par défaut), synthèses posées par matière avec **l'écart à la proposition signalé** ; **proposition calculée** avec son explication, sur demande, reprise d'un geste (jamais appliquée d'office) ; pose « validée » (niveau de maîtrise) ou « non évaluée » |
 
+| Compétences travaillées (famille et élève) | même adresse | lien « voir les notes » (serveur) | **lecture seule**, publié seulement (R-C6) : le plus récent par élément, annulés écartés, en mots ; lien depuis le relevé expliqué |
+
 Code : `ent-types::competences_suivi`, `ent-web-api::competences_suivi` (méthodes `cmpsv_*`), `ent-web-app::modules::competences_suivi` (`modele.rs` pur + `mod.rs` vues), `style/competences-suivi.css` (une ligne d'`@import`).
 
 ## 2. Règles tenues à l'écran
