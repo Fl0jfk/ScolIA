@@ -110,6 +110,8 @@ pub mod documents_signature_repo;
 pub mod documents_signature_signer;
 #[cfg(all(test, feature = "labo"))]
 mod tests_mobile_mb0;
+#[cfg(all(test, feature = "labo"))]
+mod tests_mobile_mb4;
 mod evaluations_conseil;
 pub mod module_sante;
 pub mod sante_s1;
@@ -229,6 +231,7 @@ mod mail_repo;
 mod sms_repo;
 mod push_repo;
 pub mod idempotence;
+pub mod mobile_appareil;
 mod bank_repo;
 mod msg_repo;
 mod journal_limite;

@@ -25,12 +25,12 @@ fn session_web_max_heures() -> i64 {
 }
 
 /// Mobile (D-011) : durée glissante, en jours (défaut 90), prolongée à l'usage.
-fn session_mobile_jours() -> i64 {
+pub(crate) fn session_mobile_jours() -> i64 {
     env_i64("ENT_SESSION_MOBILE_JOURS", 90)
 }
 
 /// Mobile : plafond absolu depuis la connexion, en jours (défaut 365).
-fn session_mobile_max_jours() -> i64 {
+pub(crate) fn session_mobile_max_jours() -> i64 {
     env_i64("ENT_SESSION_MOBILE_MAX_JOURS", 365)
 }
 
@@ -276,6 +276,10 @@ pub struct SessionInfo {
     /// Casquette active (socle 6, P2) : `principale` (profil de l'accès) ou `parent`. Le champ
     /// `role` est celui de la casquette : jamais l'union des deux.
     pub casquette: String,
+    /// MB4 : appareil mobile qui lie la session (clé d'appareil). `None` = session web ou mobile pas encore liée.
+    pub appareil_id: Option<Uuid>,
+    /// MB4 : instant de la dernière requête signée par la clé d'appareil (fenêtre de lecture, R-MO5).
+    pub derniere_signature_le: Option<chrono::DateTime<Utc>>,
 }
 
 /// Identité vérifiée après contrôle du mot de passe et de l'appartenance à
@@ -531,11 +535,12 @@ impl PgAuthRepo {
                     now + Duration::minutes(session_enrolement_minutes()),
                     None,
                 ),
-                (_, ClientSession::Web) => (
+                // MB4 (DS2, R-MO3) : la durée mobile n'est accordée qu'**après** l'inscription de la clé d'appareil
+                // (`lier_appareil`) ; jusque-là une session mobile a la durée du web.
+                (_, ClientSession::Web | ClientSession::Mobile) => (
                     now + Duration::hours(session_web_max_heures()),
                     Some((session_web_inactivite_minutes() * 60).min(i32::MAX as i64) as i32),
                 ),
-                (_, ClientSession::Mobile) => (now + Duration::days(session_mobile_jours()), None),
             };
         let appareil = opts
             .appareil
@@ -578,6 +583,8 @@ impl PgAuthRepo {
             assurance: opts.assurance,
             portee: opts.portee,
             casquette: "principale".to_string(),
+            appareil_id: None,
+            derniere_signature_le: None,
         })
     }
 
@@ -592,10 +599,10 @@ impl PgAuthRepo {
             r#"
             UPDATE ent_session
                SET portee = 'complete',
-                   expires_at = CASE WHEN client = 'mobile' AND assurance = 'passkey'
+                   expires_at = CASE WHEN client = 'mobile' AND assurance = 'passkey' AND appareil_id IS NOT NULL
                        THEN now() + make_interval(days => $2)
                        ELSE now() + make_interval(hours => $3) END,
-                   inactivite_max_secs = CASE WHEN client = 'mobile' AND assurance = 'passkey'
+                   inactivite_max_secs = CASE WHEN client = 'mobile' AND assurance = 'passkey' AND appareil_id IS NOT NULL
                        THEN NULL ELSE $4 END,
                    last_seen_at = now()
              WHERE id = $1 AND portee = 'enrolement' AND revoked_at IS NULL
@@ -883,6 +890,8 @@ impl PgAuthRepo {
             String,
             bool,
             bool,
+            Option<Uuid>,
+            Option<chrono::DateTime<Utc>>,
         );
         // Inactivité (web) contrôlée en base : un jeton inutilisé depuis plus
         // longtemps que `inactivite_max_secs` est refusé, quel que soit le porteur.
@@ -893,7 +902,8 @@ impl PgAuthRepo {
                        s.casquette,
                        -- Socle 6 (P2) : casquette parent encore ouverte ; accès réduit avant l'arrivée.
                        ent_casquette_ouverte(s.user_id, s.etablissement_id, 'parent'),
-                       ent_agent_avant_arrivee(s.user_id, s.etablissement_id)
+                       ent_agent_avant_arrivee(s.user_id, s.etablissement_id),
+                       s.appareil_id, s.derniere_signature_le
                 FROM ent_session s
                 JOIN ent_user u ON u.id = s.user_id
                 JOIN ent_membership m
@@ -931,6 +941,8 @@ impl PgAuthRepo {
             casquette,
             parent_ouverte,
             avant_arrivee,
+            appareil_id,
+            derniere_signature_le,
         )) = row
         else {
             return Err(AuthError::InvalidSession);
@@ -961,8 +973,10 @@ impl PgAuthRepo {
         // Activité : écriture amortie (au plus une fois par minute). Mobile :
         // prolongation glissante, plafonnée depuis la connexion.
         if now - last_seen_at > Duration::seconds(60) {
+            // MB4 (R-MO3) : pas de prolongation glissante sans clé d'appareil inscrite.
             if client == ClientSession::Mobile
                 && portee == PorteeSession::Complete
+                && appareil_id.is_some()
             {
                 let plafond = created_at + Duration::days(session_mobile_max_jours());
                 let nouvelle = (now + Duration::days(session_mobile_jours())).min(plafond);
@@ -993,6 +1007,8 @@ impl PgAuthRepo {
             assurance: AssuranceSession::from_db(&assurance),
             portee,
             casquette,
+            appareil_id,
+            derniere_signature_le,
         })
     }
 

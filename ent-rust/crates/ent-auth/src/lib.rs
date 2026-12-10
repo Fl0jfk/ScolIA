@@ -4,6 +4,7 @@
 //! est stocké en Postgres (`ent_session`). Pas de Better-Auth, pas de JWT magique.
 
 mod actions;
+pub mod appareil_signature;
 mod env;
 mod minimisation;
 mod password;

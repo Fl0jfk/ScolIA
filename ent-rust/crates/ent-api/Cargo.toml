@@ -87,6 +87,7 @@ tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 uuid = { workspace = true }
 
 [dev-dependencies]
+ent-auth = { path = "../ent-auth", features = ["test-outils"] }
 ent-oidc = { path = "../ent-oidc" }
 ent-pdf = { path = "../ent-pdf" }
 http-body-util = "0.1"

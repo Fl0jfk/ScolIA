@@ -959,6 +959,12 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("2966_cg2_budget"),
     // Socle 49 (paie), lot RH11 (2980 : référentiels datés et sourcés ; **fin de tableau**, règle 38). Sa fonction porte son `search_path`.
     m!("2980_paie_rh11_referentiels"),
+    // Socle 11, lot MB4 (2221 et 2222, plage 2220–2239) : appareil mobile (clé publique P-256, état, révocation) et
+    // `ent_session.appareil_id` ; politique mobile de l'établissement. Règle 38 : en fin de tableau ; les fonctions portent
+    // `SET search_path = pg_catalog, pg_temp` et ne qualifient aucune relation (déclencheurs sur leur propre ligne). Sous
+    // 3808 : `MIGRATION_TAG` inchangé.
+    m!("2221_mob_mb4_appareil"),
+    m!("2222_mob_mb4_politique"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un

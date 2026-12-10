@@ -1213,6 +1213,15 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_mission", "personnels", Portee::Etablissement).perso().export(),
     t("ent_mission_perimetre", "personnels", Portee::Etablissement).perso().export(),
     t("ent_mission_type", "personnels", Portee::Etablissement).exc(Exception::EtabNullable, "types de missions fournis par ScolIA (etablissement_id NULL autorisé), copiés ou désactivés par établissement"),
+    // MB4 (2221, 2222) : appareils mobiles (clé publique, empreinte, état) et politique mobile de l'établissement. La
+    // personne reçoit les métadonnées de ses appareils (libellé, plateforme, dates, état), jamais la clé ; à la
+    // restauration les sessions sont purgées (donc plus aucun appareil lié) ; les appareils actifs restent inscrits, la
+    // clé d'un appareil volé après la date restaurée étant couverte par la révocation générale.
+    t("ent_mob_appareil", "identite_acces", Portee::Etablissement)
+        .perso()
+        .export()
+        .hors_export(&["cle_publique", "cle_empreinte", "session_id"]),
+    t("ent_mob_politique", "identite_acces", Portee::Etablissement),
     t("ent_module_etablissement", "etablissement", Portee::Etablissement),
     t("ent_msg", "messagerie", Portee::Etablissement).perso().export(),
     t("ent_msg_accuse", "messagerie", Portee::Etablissement).perso().export(),
