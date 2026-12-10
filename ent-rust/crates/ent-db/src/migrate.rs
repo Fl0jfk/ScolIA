@@ -1363,6 +1363,10 @@ pub(crate) async fn rejouer_liste(
         // pendant la reprise (PostgreSQL refuse alors l'`ALTER TABLE` : « being used by active queries »). La reprise
         // est rejouée par le bloc final de 472, avec les fonctions de 472 (qui lisent les archives).
         "469_eva_v1_reprise_executee",
+        // 2965 et 2966 recréent `ent_cg_geste_action_check` avec une liste plus courte que celle de 2967 : rejoués sur une base
+        // qui contient déjà des gestes de budget ou de lettrage, ils échoueraient. 2967 reprend la liste complète et est rejoué.
+        "2965_cg1_analytique",
+        "2966_cg2_budget",
     ];
     // Connexion détachée : fermée en fin de fonction, ce qui libère le verrou de session même en cas d'erreur.
     let mut verrou = pool.acquire().await?.detach();
