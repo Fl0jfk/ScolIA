@@ -20,7 +20,7 @@ const METHODES: [(&str, &str); 5] = [
 /// Toutes les sources qui déclarent des routes (routeurs fusionnés par
 /// `routes.rs` : cahier, communication_s28, dossier, edt_s2, évaluations, finances, inscriptions, santé, référentiel, référentiel S2-2, rôles,
 /// vie scolaire, personnels, services d'enseignement). Une nouvelle source de routes doit être ajoutée ici (le test d'inventaire compare avec les fichiers de `src/`).
-pub const SOURCES: [&str; 137] = [
+pub const SOURCES: [&str; 138] = [
     include_str!("../../src/routes.rs"),
     include_str!("../../src/materiel.rs"),
     include_str!("../../src/comptabilite.rs"),
@@ -158,10 +158,11 @@ pub const SOURCES: [&str; 137] = [
     include_str!("../../src/rgpd_extrait.rs"),
     include_str!("../../src/acces_traces.rs"),
     include_str!("../../src/rgpd_violations.rs"),
+    include_str!("../../src/mobile_appareils.rs"),
 ];
 
 /// Fichiers de `src/` contenant `.route(` : doit être couvert par `SOURCES`.
-pub const NOMS_SOURCES: [&str; 137] = [
+pub const NOMS_SOURCES: [&str; 138] = [
     "routes.rs",
     "comptabilite.rs",
     "competences_c1.rs",
@@ -299,6 +300,7 @@ pub const NOMS_SOURCES: [&str; 137] = [
     "acces_traces.rs",
     "rgpd_violations.rs",
     "materiel.rs",
+    "mobile_appareils.rs",
 ];
 
 pub fn routes() -> Vec<RouteDecl> {

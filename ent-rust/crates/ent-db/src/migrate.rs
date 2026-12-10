@@ -964,6 +964,9 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("3900_echanges_parametres"),
     m!("3901_echanges_reception_lot"),
     m!("3902_echanges_enregistrements"),
+    // Socle 11, lot MB4b (2221, plage 2220–2239) : appareils mobiles liés à un compte (clé publique, révocation). Règle 38 :
+    // **fin de tableau** ; numéro sous le tag : `MIGRATION_TAG` inchangé.
+    m!("2221_mob_mb4_appareils"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
