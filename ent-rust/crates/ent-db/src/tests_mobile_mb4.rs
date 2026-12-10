@@ -521,9 +521,10 @@ async fn un_appareil_se_lit_dans_son_etablissement_seulement() {
         .is_none());
 }
 
-/// La dernière signature est amortie : une seconde note dans l'intervalle ne réécrit rien.
+/// La dernière signature est amortie (une écriture par intervalle) et croissante sur l'heure signée : une signature
+/// rejouée n'ouvre pas une nouvelle fenêtre de lecture.
 #[tokio::test]
-async fn derniere_signature_amortie() {
+async fn derniere_signature_amortie_et_non_rejouable() {
     let Some(ent) = ent().await else { return };
     let etab = Uuid::new_v4();
     let (email, user) = compte(&ent, etab).await;
@@ -534,31 +535,108 @@ async fn derniere_signature_amortie() {
         .expect("inscription")
         .appareil;
     let lire = || async {
-        sqlx::query_scalar::<_, chrono::DateTime<chrono::Utc>>(
-            "SELECT derniere_signature_le FROM ent_session WHERE id = $1",
+        sqlx::query_as::<_, (chrono::DateTime<chrono::Utc>, Option<i64>)>(
+            "SELECT derniere_signature_le, derniere_signature_t_ms FROM ent_session WHERE id = $1",
         )
         .bind(s.session_id)
         .fetch_one(ent.pool())
         .await
         .expect("lecture")
     };
-    let t0 = lire().await;
-    ent.mob_noter_signature(etab, s.session_id, a.id)
+    let (t0, _) = lire().await;
+    ent.mob_noter_signature(etab, s.session_id, a.id, 1_000)
         .await
         .expect("note");
-    assert_eq!(lire().await, t0, "dans l'intervalle : aucune écriture");
-    sqlx::query(
-        "UPDATE ent_session SET derniere_signature_le = now() - interval '5 minutes' WHERE id = $1",
-    )
-    .bind(s.session_id)
-    .execute(ent.pool())
-    .await
-    .expect("forge");
-    let ancienne = lire().await;
-    ent.mob_noter_signature(etab, s.session_id, a.id)
+    assert_eq!(lire().await.0, t0, "dans l'intervalle : aucune écriture");
+    let vieillir = || async {
+        sqlx::query("UPDATE ent_session SET derniere_signature_le = now() - interval '5 minutes' WHERE id = $1")
+            .bind(s.session_id)
+            .execute(ent.pool())
+            .await
+            .expect("forge");
+    };
+    vieillir().await;
+    let ancienne = lire().await.0;
+    ent.mob_noter_signature(etab, s.session_id, a.id, 1_000)
         .await
         .expect("note");
-    assert!(lire().await > ancienne);
+    let (le, t) = lire().await;
+    assert!(le > ancienne);
+    assert_eq!(t, Some(1_000));
+    // Rejeu de la même signature (même heure), ou d'une plus ancienne : la fenêtre ne se rouvre pas.
+    vieillir().await;
+    let ancienne = lire().await.0;
+    for rejeu in [1_000, 999, 1] {
+        ent.mob_noter_signature(etab, s.session_id, a.id, rejeu)
+            .await
+            .expect("rejeu");
+        assert_eq!(lire().await.0, ancienne, "t = {rejeu} ne rouvre rien");
+    }
+    // Une heure plus récente la rouvre.
+    ent.mob_noter_signature(etab, s.session_id, a.id, 1_001)
+        .await
+        .expect("nouvelle");
+    assert!(lire().await.0 > ancienne);
+}
+
+/// Une clé ne s'inscrit que dans les minutes qui suivent l'ouverture de la session : un jeton ancien ne reçoit
+/// pas la durée longue.
+#[tokio::test]
+async fn inscription_refusee_sur_une_session_ancienne() {
+    let Some(ent) = ent().await else { return };
+    let etab = Uuid::new_v4();
+    let (email, user) = compte(&ent, etab).await;
+    let s = passkey_mobile(&ent, user, &email, etab).await;
+    sqlx::query("UPDATE ent_session SET created_at = now() - interval '20 minutes' WHERE id = $1")
+        .bind(s.session_id)
+        .execute(ent.pool())
+        .await
+        .expect("forge");
+    assert_eq!(
+        ent.mob_inscrire_appareil(cmd(etab, user, &s, &CleAppareil::nouvelle(), true))
+            .await
+            .unwrap_err(),
+        ErreurAppareil::SessionAncienne
+    );
+    assert!(
+        duree_accordee(&ent, s.session_id).await <= Duration::hours(13) + Duration::minutes(20)
+    );
+    let lue = ent
+        .resolve_session(&format!("Bearer {}", s.token))
+        .await
+        .expect("lecture");
+    assert!(lue.appareil_id.is_none());
+}
+
+/// Une session liée qui n'a pas reçu la durée longue (téléphone sans verrou) ne se prolonge pas à l'usage.
+#[tokio::test]
+async fn session_liee_sans_duree_longue_ne_se_prolonge_pas() {
+    let Some(ent) = ent().await else { return };
+    let etab = Uuid::new_v4();
+    let (email, user) = compte(&ent, etab).await;
+    let s = passkey_mobile(&ent, user, &email, etab).await;
+    let r = ent
+        .mob_inscrire_appareil(cmd(etab, user, &s, &CleAppareil::nouvelle(), false))
+        .await
+        .expect("inscription");
+    assert_eq!(r.duree, DureeAccordee::Web(RaisonDureeWeb::SansVerrou));
+    sqlx::query("UPDATE ent_session SET last_seen_at = now() - interval '2 minutes' WHERE id = $1")
+        .bind(s.session_id)
+        .execute(ent.pool())
+        .await
+        .expect("forge");
+    let avant = duree_accordee(&ent, s.session_id).await;
+    let lue = ent
+        .resolve_session(&format!("Bearer {}", s.token))
+        .await
+        .expect("lecture");
+    assert_eq!(lue.appareil_id, Some(r.appareil.id));
+    assert_eq!(
+        duree_accordee(&ent, s.session_id).await,
+        avant,
+        "aucune prolongation"
+    );
+    assert!(avant <= Duration::hours(13));
 }
 
 #[tokio::test]

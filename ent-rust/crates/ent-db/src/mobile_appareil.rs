@@ -19,6 +19,9 @@ use uuid::Uuid;
 pub const LECTURE_SANS_SIGNATURE_S: i64 = 15 * 60;
 /// Au plus une écriture de « dernière signature » par session et par intervalle (amortissement), en secondes.
 const AMORTISSEMENT_SIGNATURE_S: i64 = 30;
+/// Une clé d'appareil ne s'inscrit que dans les minutes qui suivent l'ouverture de la session (la preuve de passkey
+/// est alors récente) : un jeton volé plus tard ne permet pas de se faire accorder la durée longue.
+pub const INSCRIPTION_DELAI_MIN: i64 = 15;
 /// Nombre maximal d'appareils actifs par personne et par établissement (garde-fou).
 pub const APPAREILS_ACTIFS_MAX: i64 = 10;
 
@@ -121,6 +124,8 @@ pub struct AppareilInscrit {
 pub enum ErreurAppareil {
     /// Session morte, d'une autre personne, ou pas complète.
     SessionInvalide,
+    /// Session ouverte depuis plus de [`INSCRIPTION_DELAI_MIN`] minutes : se reconnecter pour associer l'appareil.
+    SessionAncienne,
     /// Cette clé est déjà inscrite par une autre personne de l'établissement.
     CleDejaInscrite,
     /// Cette clé appartient à un appareil révoqué, perdu ou expiré : une nouvelle clé est nécessaire.
@@ -152,13 +157,16 @@ impl PgEnt {
             .map_err(infra)?;
         // Verrou sur la session : l'inscription et la révocation de cette session ne se croisent pas.
         let session = sqlx::query(
-            r#"SELECT client, assurance, portee, appareil_id, created_at FROM ent_session
+            r#"SELECT client, assurance, portee, appareil_id,
+                      created_at >= now() - make_interval(mins => $4) AS fraiche
+                 FROM ent_session
                 WHERE id = $1 AND user_id = $2 AND etablissement_id = $3 AND ent_session_vivante(id)
                 FOR UPDATE"#,
         )
         .bind(cmd.session_id)
         .bind(cmd.compte_id)
         .bind(cmd.etablissement_id)
+        .bind(INSCRIPTION_DELAI_MIN as i32)
         .fetch_optional(&mut *tx)
         .await
         .map_err(infra)?
@@ -167,8 +175,14 @@ impl PgEnt {
         let assurance: String = session.get("assurance");
         let portee: String = session.get("portee");
         let deja_liee: Option<Uuid> = session.get("appareil_id");
+        let fraiche: bool = session.get("fraiche");
         if portee != "complete" {
             return Err(ErreurAppareil::SessionInvalide);
+        }
+        // Une session déjà liée au même appareil peut se réinscrire (rafraîchir ses métadonnées) ; une session non
+        // liée doit être récente.
+        if deja_liee.is_none() && !fraiche {
+            return Err(ErreurAppareil::SessionAncienne);
         }
 
         let existant = sqlx::query(&format!(
@@ -332,25 +346,29 @@ impl PgEnt {
     }
 
     /// Note une requête signée valide : fenêtre de lecture de la session et dernier contact de l'appareil.
-    /// Écriture amortie (au plus une par intervalle).
+    /// Écriture amortie (au plus une par intervalle) et **strictement croissante** sur l'heure signée : une signature
+    /// rejouée (même heure, ou plus ancienne) n'ouvre pas de nouvelle fenêtre de lecture.
     pub async fn mob_noter_signature(
         &self,
         etablissement_id: Uuid,
         session_id: Uuid,
         appareil_id: Uuid,
+        heure_signee_ms: i64,
     ) -> Result<(), ErreurAppareil> {
         let mut tx = TenantTx::begin(self.pool(), etablissement_id)
             .await
             .map_err(infra)?;
         let res = sqlx::query(
-            r#"UPDATE ent_session SET derniere_signature_le = now()
+            r#"UPDATE ent_session SET derniere_signature_le = now(), derniere_signature_t_ms = $4
                 WHERE id = $1 AND appareil_id = $2 AND revoked_at IS NULL
                   AND (derniere_signature_le IS NULL
-                       OR derniere_signature_le < now() - make_interval(secs => $3))"#,
+                       OR derniere_signature_le < now() - make_interval(secs => $3))
+                  AND (derniere_signature_t_ms IS NULL OR derniere_signature_t_ms < $4)"#,
         )
         .bind(session_id)
         .bind(appareil_id)
         .bind(AMORTISSEMENT_SIGNATURE_S as f64)
+        .bind(heure_signee_ms)
         .execute(&mut *tx)
         .await
         .map_err(infra)?;

@@ -184,7 +184,12 @@ pub async fn signature_appareil(
     }
     if state
         .ent
-        .mob_noter_signature(info.etablissement_id, info.session_id, appareil_id)
+        .mob_noter_signature(
+            info.etablissement_id,
+            info.session_id,
+            appareil_id,
+            e.heure_ms,
+        )
         .await
         .is_err()
     {

@@ -970,29 +970,33 @@ impl PgAuthRepo {
             portee = PorteeSession::Arrivee;
         }
 
-        // Activité : écriture amortie (au plus une fois par minute). Mobile :
-        // prolongation glissante, plafonnée depuis la connexion.
+        // Activité : écriture amortie (au plus une fois par minute). Mobile : prolongation glissante, plafonnée depuis
+        // la connexion, **seulement** pour une session qui a reçu la durée longue (appareil lié, pas de délai
+        // d'inactivité : MB4, R-MO3, R-MO9). Une session liée à un appareil sans verrou, ou sans passkey, garde la
+        // durée du web : la condition est dans la requête, sur les colonnes que l'inscription a posées.
         if now - last_seen_at > Duration::seconds(60) {
-            // MB4 (R-MO3) : pas de prolongation glissante sans clé d'appareil inscrite.
-            if client == ClientSession::Mobile
-                && portee == PorteeSession::Complete
-                && appareil_id.is_some()
-            {
-                let plafond = created_at + Duration::days(session_mobile_max_jours());
-                let nouvelle = (now + Duration::days(session_mobile_jours())).min(plafond);
-                if nouvelle > expires_at {
-                    expires_at = nouvelle;
-                }
-            }
-            let _ = sqlx::query(
-                r#"UPDATE ent_session SET last_seen_at = $2, expires_at = $3
-                    WHERE id = $1 AND revoked_at IS NULL"#,
+            let plafond = created_at + Duration::days(session_mobile_max_jours());
+            let candidate = (now + Duration::days(session_mobile_jours())).min(plafond);
+            let prolongeable = client == ClientSession::Mobile && portee == PorteeSession::Complete;
+            let nouvelle: Option<(DateTime<Utc>,)> = sqlx::query_as(
+                r#"UPDATE ent_session
+                      SET last_seen_at = $2,
+                          expires_at = CASE WHEN $4 AND appareil_id IS NOT NULL AND inactivite_max_secs IS NULL
+                                            THEN GREATEST(expires_at, $3) ELSE expires_at END
+                    WHERE id = $1 AND revoked_at IS NULL
+                RETURNING expires_at"#,
             )
             .bind(session_id)
             .bind(now)
-            .bind(expires_at)
-            .execute(&self.pool)
-            .await;
+            .bind(candidate)
+            .bind(prolongeable)
+            .fetch_optional(&self.pool)
+            .await
+            .ok()
+            .flatten();
+            if let Some((e,)) = nouvelle {
+                expires_at = e;
+            }
         }
 
         Ok(SessionInfo {

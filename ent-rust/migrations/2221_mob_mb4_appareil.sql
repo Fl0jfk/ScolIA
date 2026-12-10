@@ -98,6 +98,8 @@ SELECT ent_rls_poser(ARRAY['ent_mob_appareil']);
 -- requête signée (un jeton copié sans la clé ne lit que 15 minutes après celle-ci : R-MO5).
 ALTER TABLE ent_session ADD COLUMN IF NOT EXISTS appareil_id UUID NULL;
 ALTER TABLE ent_session ADD COLUMN IF NOT EXISTS derniere_signature_le TIMESTAMPTZ NULL;
+-- Heure signée (ms) de la dernière requête qui a ouvert la fenêtre : une signature rejouée n'en ouvre pas une autre.
+ALTER TABLE ent_session ADD COLUMN IF NOT EXISTS derniere_signature_t_ms BIGINT NULL;
 
 DO $$
 BEGIN
