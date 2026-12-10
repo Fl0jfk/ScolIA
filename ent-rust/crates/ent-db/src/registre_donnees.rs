@@ -589,6 +589,8 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_cdt_visa", "evaluations_pedagogie", Portee::Etablissement).perso().export(),
     t("ent_cdt_visa_element", "cahier_textes", Portee::Etablissement),
     t("ent_cg_axe", "comptabilite", Portee::Etablissement),
+    t("ent_cg_budget", "comptabilite", Portee::Etablissement).export(),
+    t("ent_cg_budget_ligne", "comptabilite", Portee::Etablissement).export(),
     t("ent_cg_compte", "comptabilite", Portee::Etablissement),
     t("ent_cg_compteur", "comptabilite", Portee::Etablissement).exc(Exception::SansHorodatage, "compteur technique (numérotation), valeur seule"),
     t("ent_cg_ecriture", "comptabilite", Portee::Etablissement).export(),
