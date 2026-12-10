@@ -151,7 +151,7 @@ pub fn transition(statut: &str, geste: &str) -> Option<&'static str> {
 }
 
 impl PgEnt {
-    async fn b0_droit(&self, etab: Uuid, acteur: Uuid, role: &str) -> Result<(), EntDbError> {
+    pub(crate) async fn b0_droit(&self, etab: Uuid, acteur: Uuid, role: &str) -> Result<(), EntDbError> {
         if self.a_action_etablissement(etab, acteur, role, Action::BoursesGerer).await? {
             Ok(())
         } else {
