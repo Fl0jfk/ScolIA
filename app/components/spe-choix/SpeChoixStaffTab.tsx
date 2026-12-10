@@ -272,7 +272,8 @@ export default function SpeChoixStaffTab() {
       }
       await exportQrSheetsPdf(c.title, j.liens);
       await loadOv(selectedId);
-      flash(`${j.liens.length} QR généré${j.liens.length > 1 ? "s" : ""} (PDF téléchargé).`);
+      const attention = c.status === "brouillon" ? " Attention : ouvrez la campagne aux élèves avant de les distribuer." : "";
+      flash(`${j.liens.length} QR généré${j.liens.length > 1 ? "s" : ""} (PDF téléchargé).${attention}`);
     });
   }
 
@@ -423,6 +424,27 @@ export default function SpeChoixStaffTab() {
 
       {c && ov && stats && (
         <>
+          {c.status === "brouillon" && (
+            <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-amber-100 p-4 ring-2 ring-amber-400">
+              <div>
+                <div className="text-base font-bold text-amber-950">⚠ Les élèves ne peuvent pas encore choisir</div>
+                <p className="mt-0.5 text-sm text-amber-900">
+                  {ov.creneaux.length === 0
+                    ? "Étape 1 : ajoutez les créneaux (onglet Créneaux). Étape 2 : ouvrez la campagne aux élèves."
+                    : `La campagne est en brouillon. Les ${ov.creneaux.length} créneaux sont prêts : ouvrez-la pour que les QR codes permettent de choisir.`}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="rounded-xl bg-emerald-600 px-5 py-3 text-sm font-bold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-40"
+                disabled={busy || ov.creneaux.length === 0}
+                onClick={() => patchCampagne({ status: "ouverte" }, "Campagne ouverte : les élèves peuvent choisir.")}
+              >
+                Ouvrir aux élèves
+              </button>
+            </div>
+          )}
+
           {/* En-tête de la campagne */}
           <div className={`${card} space-y-3`}>
             <div className="flex flex-wrap items-start justify-between gap-3">
@@ -441,15 +463,14 @@ export default function SpeChoixStaffTab() {
                 </div>
               </div>
               <div className="flex flex-wrap gap-2">
-                {c.status !== "ouverte" && (
+                {c.status === "close" && (
                   <button
                     type="button"
                     className={btnDark}
                     disabled={busy || ov.creneaux.length === 0}
-                    title={ov.creneaux.length === 0 ? "Ajoutez d'abord des créneaux" : undefined}
-                    onClick={() => patchCampagne({ status: "ouverte" }, "Campagne ouverte aux élèves.")}
+                    onClick={() => patchCampagne({ status: "ouverte" }, "Campagne rouverte aux élèves.")}
                   >
-                    {c.status === "close" ? "Rouvrir aux élèves" : "Ouvrir aux élèves"}
+                    Rouvrir aux élèves
                   </button>
                 )}
                 {c.status === "ouverte" && (
@@ -466,12 +487,6 @@ export default function SpeChoixStaffTab() {
               <Stat label="Places prises" value={`${stats.pris} / ${stats.places}`} />
             </div>
           </div>
-
-          {c.status === "brouillon" && (
-            <div className="rounded-xl bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-900 ring-1 ring-amber-200">
-              Campagne en brouillon : les QR fonctionnent, mais les élèves ne verront les créneaux qu&apos;après « Ouvrir aux élèves ».
-            </div>
-          )}
 
           <ModuleTabNav<Section>
             tabs={[
