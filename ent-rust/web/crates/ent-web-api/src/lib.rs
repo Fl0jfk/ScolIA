@@ -39,6 +39,7 @@ mod communication;
 mod communication_s28;
 mod communication_suivi;
 mod comptabilite;
+mod competences;
 mod demandes;
 mod discipline_d1;
 mod discipline_d2;
