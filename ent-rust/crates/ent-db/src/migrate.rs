@@ -965,6 +965,11 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // 3808 : `MIGRATION_TAG` inchangé.
     m!("2221_mob_mb4_appareil"),
     m!("2222_mob_mb4_politique"),
+    // Socle 9 (interopérabilité), plage 3900–3999 : lot X1b (moteur d'échanges : paramétrage, réception et lots,
+    // enregistrements). **Fin de tableau**, règle 38. Numéros sous 6434 : `MIGRATION_TAG` inchangé.
+    m!("3900_echanges_parametres"),
+    m!("3901_echanges_reception_lot"),
+    m!("3902_echanges_enregistrements"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
