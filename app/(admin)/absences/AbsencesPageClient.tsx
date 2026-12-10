@@ -74,6 +74,7 @@ import AbsenceMakeupSlotsEditor from "@/app/components/absences/AbsenceMakeupSlo
 import { AbsenceInternalThreadPanel } from "@/app/components/absences/AbsenceInternalThreadPanel";
 import AbsenceSuiviBlock from "@/app/components/absences/AbsenceSuiviBlock";
 import AbsencesSuiviTraitees from "@/app/components/absences/AbsencesSuiviTraitees";
+import AbsenceMotifEditor from "@/app/components/absences/AbsenceMotifEditor";
 
 const AbsencesDeclareOther = dynamic(
   () => import("@/app/components/absences/AbsencesDeclareOther"),
@@ -884,6 +885,20 @@ export default function AbsencesPageClient({
       }),
     [sorted, processorNotifications, viewerIsProcessor, canTreat, user, roles, establishments],
   );
+  // Administratifs / compta / admins : demandes pas encore validées, motif corrigeable.
+  const awaitingDirectionItems = useMemo(
+    () =>
+      canOnBehalf
+        ? sorted
+            .filter(
+              (i) =>
+                isPendingAbsence(i) && i.source !== "admin_manual" && i.source !== "admin_pdf",
+            )
+            .sort((a, b) => compareAbsenceRecordsAlphabetically(asRecord(a), asRecord(b)))
+        : [],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [sorted, canOnBehalf],
+  );
   const treatedItems = selfItems.filter((i) => i.workflowStatus === "CLOTUREE");
   const pendingSelfCount = selfItems.filter(
     (i) => isPendingAbsence(i) || isWaitingAdminTreatment(i) || needsMakeupSlotsFromStaff(i),
@@ -898,6 +913,7 @@ export default function AbsencesPageClient({
     { id: "calendrier", label: "Calendrier", show: showCalendar },
     { id: "se-declarer", label: "Demande d'autorisation", show: true },
     { id: "a-traiter", label: "Absences à valider", show: canTreat },
+    { id: "en-attente", label: "En attente direction", show: canOnBehalf },
     { id: "traitement", label: "Traitement RH / rectorat", show: showTraitementTab },
     { id: "suivi", label: "Suivi des absences traitées", show: showSuiviTab },
     { id: "parametrage", label: "Paramétrage", show: canConfigureProcessors },
@@ -1575,6 +1591,17 @@ export default function AbsencesPageClient({
                 )}
                 {canManageItem(item) && isPendingAbsence(item) && (
                   <div className="mt-3 pt-3 border-t border-slate-100">
+                    <div className="mb-3">
+                      <AbsenceMotifEditor
+                        key={`${item.id}-${item.updatedAt || ""}`}
+                        item={item}
+                        scope={resolveAbsenceScope(asRecord(item))}
+                        onSaved={async () => {
+                          await fetchItems();
+                          setCalendarRefresh((n) => n + 1);
+                        }}
+                      />
+                    </div>
                     <p className="text-xs text-slate-500 mb-2">
                       Mauvais type déclaré ?{" "}
                       <button
@@ -1820,6 +1847,69 @@ export default function AbsencesPageClient({
                     disabled={itemDecision(item) === "REFUSEE"}
                   />
                 ) : null}
+              </div>
+            ))
+          )}
+        </div>
+      ) : null}
+
+      {activeTab === "en-attente" && canOnBehalf ? (
+        <div className="space-y-4">
+          <div className="bg-white border border-slate-200 rounded-3xl p-4">
+            <h3 className="font-black text-slate-900">En attente de validation direction</h3>
+            <p className="text-xs text-slate-500">
+              Demandes pas encore validées. Si la personne s&apos;est trompée de motif ou de
+              traitement (ex. congé exceptionnel au lieu d&apos;un rattrapage), corrigez-le ici
+              avant la décision de la direction.
+            </p>
+          </div>
+          {loading ? (
+            <div className="bg-white border border-slate-200 rounded-3xl p-8 text-slate-500">Chargement…</div>
+          ) : awaitingDirectionItems.length === 0 ? (
+            <div className="bg-white border border-dashed border-slate-300 rounded-3xl p-8 text-slate-500">
+              Aucune demande en attente.
+            </div>
+          ) : (
+            awaitingDirectionItems.map((item) => (
+              <div key={item.id} className="bg-white border border-slate-200 rounded-3xl p-5">
+                <p className="font-black text-slate-900">
+                  {item.createdBy.name} —{" "}
+                  {resolveAbsenceScope(asRecord(item)) === "ogec"
+                    ? "Personnel OGEC"
+                    : `Professeur (${item.data.etablissement || "—"})`}
+                </p>
+                <p className="text-xs text-slate-500">{formatAbsencePeriod(item.data)}</p>
+                <p className="text-sm text-slate-700 mt-2">
+                  <span className="font-bold">Motif :</span> {item.data.reason}
+                </p>
+                {item.staffPreferredTreatment ? (
+                  <p className="text-sm text-slate-700 mt-1">
+                    <span className="font-bold">Traitement souhaité :</span>{" "}
+                    {formatStaffPreferredTreatment(item.staffPreferredTreatment)}
+                  </p>
+                ) : null}
+                {item.staffPreferredMakeupSlots ? (
+                  <p className="text-sm text-slate-700 mt-1">
+                    <span className="font-bold">Rattrapage prévu :</span>{" "}
+                    {item.staffPreferredMakeupSlots}
+                  </p>
+                ) : null}
+                {item.data.details ? (
+                  <p className="text-sm text-slate-600 mt-1">
+                    <span className="font-bold">Détails :</span> {item.data.details}
+                  </p>
+                ) : null}
+                <div className="mt-3 pt-3 border-t border-slate-100">
+                  <AbsenceMotifEditor
+                    key={`${item.id}-${item.updatedAt || ""}`}
+                    item={item}
+                    scope={resolveAbsenceScope(asRecord(item))}
+                    onSaved={async () => {
+                      await fetchItems();
+                      setCalendarRefresh((n) => n + 1);
+                    }}
+                  />
+                </div>
               </div>
             ))
           )}
