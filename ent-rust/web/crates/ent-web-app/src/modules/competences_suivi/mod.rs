@@ -92,9 +92,16 @@ pub fn PageSuiviEleve() -> impl IntoView {
             .get("id")
             .and_then(|s| Uuid::parse_str(&s).ok())
     };
+    // Le libellé suffit pour titrer l'écran : la fiche complète ne s'ouvre pas ici (elle journalise la consultation).
     let fiche = LocalResource::new(move || async move {
         match id() {
-            Some(i) => session::client().eleve_fiche(i).await,
+            Some(i) => {
+                let l = session::client().messagerie_libelles_eleves(&[i]).await?;
+                l.into_iter()
+                    .find(|x| x.id == i)
+                    .map(|x| (i, x.label))
+                    .ok_or_else(|| ApiError::Introuvable("élève".into()))
+            }
             None => Err(ApiError::Introuvable("identifiant invalide".into())),
         }
     });
@@ -109,21 +116,17 @@ pub fn PageSuiviEleve() -> impl IntoView {
                 </EtatVide>
             }.into_any(),
             Some(Err(e)) => view! { <ErreurChargement erreur=e on_reessayer=Callback::new(move |_| fiche.refetch())/> }.into_any(),
-            Some(Ok(f)) => {
-                let titre = format!("{} {}", f.prenom, f.nom).trim().to_string();
-                let sous = f.classe.clone().unwrap_or_default();
-                view! { <VueEleve eleve=f.id titre=titre sous_titre=sous/> }.into_any()
-            }
+            Some(Ok((eleve, libelle))) => view! { <VueEleve eleve=eleve titre=libelle/> }.into_any(),
         }}
     }
 }
 
 #[component]
-fn VueEleve(eleve: Uuid, titre: String, sous_titre: String) -> impl IntoView {
+fn VueEleve(eleve: Uuid, titre: String) -> impl IntoView {
     let section = RwSignal::new("positionnements".to_string());
     let national = LocalResource::new(|| async { session::client().cmp_national().await });
     view! {
-        <EnTetePage surtitre="Compétences".to_string() titre=titre sous_titre=sous_titre>
+        <EnTetePage surtitre="Compétences".to_string() titre=titre sous_titre="Positionnements et synthèses de période.".to_string()>
             <LienBouton href=format!("{RACINE}/eleves") variante=Variante::Secondaire>"Autre élève"</LienBouton>
         </EnTetePage>
         <Segmente
