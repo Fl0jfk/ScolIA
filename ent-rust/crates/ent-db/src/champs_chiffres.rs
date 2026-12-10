@@ -80,6 +80,9 @@ pub const CHAMPS_CHIFFRES: &[(&str, &[&str])] = &[
     // Socle 49, lot RH1a : NIR et IBAN d'un salarié, IBAN d'une demande en attente (toujours scellés à l'écriture).
     ("ent_rh_salarie", &["nir_chiffre", "iban_chiffre"]),
     ("ent_rh_salarie_iban_demande", &["iban_chiffre"]),
+    // Socle 19, lot AG4 : motif libre d'un rendez-vous et suite rédigée par l'hôte (privée à son service).
+    ("ent_agenda_rdv", &["motif_detail"]),
+    ("ent_agenda_rdv_suite", &["texte"]),
 ];
 
 /// Coffre des champs sensibles (clone bon marché).
