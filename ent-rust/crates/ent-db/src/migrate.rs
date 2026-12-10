@@ -896,11 +896,67 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("2809_resto_r5_menus"),
     // Socle 14, lot AC0 (2280 : registre des visiteurs ; **fin de tableau**, règle 38). Fonctions avec leur `search_path`.
     m!("2280_accueil_ac0_visiteurs"),
+    // Socle 23, lot B1 (2461 : conseils de classe, modèle et planification ; **fin de tableau**, règle 38). Fonctions avec leur `search_path`.
+    m!("2461_conseils_b1_modele"),
+    // Socle 23, lot B2 (2462 : préparation du conseil, avis, notes au président, élèves à discuter ; **fin de tableau**, règle 38).
+    m!("2462_conseils_b2_preparation"),
+    // Socle 23, lot B3 (2463 : séance, examens, historique, délégués sortis ; **fin de tableau**, règle 38).
+    m!("2463_conseils_b3_seance"),
+    // Socle 49 (paie), lot RH1a (plage 2980–2999 : employeur, salariés à NIR et IBAN scellés, demandes d'IBAN, journal en ajout seul ; **fin de tableau**,
+    // règle 38). Sous 3808 : `MIGRATION_TAG` inchangé.
+    m!("2981_paie_rh1_salaries"),
+    m!("2982_paie_rh1b_dossier"),
+    m!("2984_paie_rh2a_contrats"),
+    m!("2985_paie_rh2b_essai_ruptures"),
+    m!("2986_paie_rh3a_compteurs_regime"),
     // Socle 33 (visio), lot VI1 (plage 2660–2679) : salles, sessions, participations, invités, journal en ajout seul,
     // réglages (2660). **Fin de tableau**, règle 38. Sa fonction porte son `search_path`. Sous 6434 : `MIGRATION_TAG` inchangé.
     m!("2660_visio_vi1_salles"),
     // Socle 7, lot D10 (3708 : registre du courrier ; fin de tableau, règle 38). Sous 3808 : `MIGRATION_TAG` inchangé.
     m!("3708_documents_courrier"),
+    // Socle 14, lot AC2 (2281 : remises d'élèves et refus ; après 2280, dont il réutilise la fonction d'ajout seul).
+    m!("2281_accueil_ac2_remises"),
+    // Socle 51 (post-bac), lot PBA5 (3026 : boursiers, dispenses, demandes de justificatif, liste CROUS figée à la signature ; **fin de
+    // tableau**, règle 38). Sous 3808 : `MIGRATION_TAG` inchangé.
+    m!("3026_postbac_pba5_crous"),
+    // Socle 51 (post-bac), lots PBA0 et PBA1 (plage 3020–3039 : statut d'apprenant daté, journal en ajout seul, colonne annuelle
+    // réduite à une projection ; **fin de tableau**, règle 38). Sous 3808 : `MIGRATION_TAG` inchangé.
+    m!("3020_postbac_pba1_statut_date"),
+    m!("3021_postbac_pba0_statut_inscription"),
+    // Socle 47, lot PI0 (2940 : journal des lectures du copilote ; **fin de tableau**, règle 38).
+    m!("2940_pil_consultation"),
+    // Socle 47, lot PI1 (2941 : catalogue des indicateurs en référence globale ; 2942 : paramètres, périodes, modalités ; **fin de tableau**, règle 38).
+    m!("2941_pil_catalogue"),
+    m!("2942_pil_parametres_periodes"),
+    // Socle 47, lot PI1 (2945 : journal en ajout seul des changements de paramètre ; **fin de tableau**, règle 38).
+    m!("2945_pil_parametre_journal"),
+    // Socle 51, lot PBA6 (3027 : calendriers d'alternance versionnés et figés à la publication, exceptions individuelles ; **fin de tableau**, règle 38).
+    m!("3027_postbac_pba6_alternance"),
+    // Socle 51, PBA6 (correctif) : trace en ajout seul des exceptions individuelles (3029) ; PBA7 : contrats d'apprentissage en lecture, maîtres, liens (3030 ; **fin de tableau**, règle 38).
+    m!("3029_postbac_pba6_exception_trace"),
+    m!("3030_postbac_pba7_contrats"),
+    // Socle 47, lot PI3 (2943 : calculs, valeurs, file à recalculer ; 2944 : instantanés figés ; **fin de tableau**, règle 38).
+    m!("2943_pil_calcul_valeurs"),
+    m!("2944_pil_instantane"),
+    // Socle 44 (matériel), lot M1 (4400 : inventaire, prêts, demandes d'intervention ; **fin de tableau**, règle 38). Numéro sous 6434 : `MIGRATION_TAG` inchangé.
+    m!("4400_materiel_m1"),
+    // Socle 44, lot M3 (4401 : réservation de matériel mobile, prêt à une classe ; **fin de tableau**, règle 38).
+    m!("4401_materiel_m3"),
+    // Socle 44, lot M4 (4402 : inventaire par pointage ; actions du journal élargies ; **fin de tableau**, règle 38).
+    m!("4402_materiel_m4"),
+    // Socle 48, lot CG0 (2960 : correctifs de l'export comptable ; **fin de tableau**, règle 38). Sous 6434 : `MIGRATION_TAG`
+    // inchangé. Ses fonctions portent leur `search_path`.
+    m!("2960_cg0_export_comptable"),
+    // Socle 48, lot CG1 (2961 : entité, exercices, périodes ; 2962 : plan, journaux, tiers, compteurs ; 2963 : schémas ; 2964 : écritures et
+    // gardes d'immuabilité ; **fin de tableau**, règle 38). Sous 6434 : `MIGRATION_TAG` inchangé.
+    m!("2961_cg1_entite_exercices"),
+    m!("2962_cg1_plan_journaux_tiers"),
+    m!("2963_cg1_schemas"),
+    m!("2964_cg1_ecritures"),
+    // Socle 48, lot CG1 (suite) : 2965 analytique à axes fixes (axes, sections, répartition des lignes) .
+    m!("2965_cg1_analytique"),
+    // Socle 49 (paie), lot RH11 (2980 : référentiels datés et sourcés ; **fin de tableau**, règle 38). Sa fonction porte son `search_path`.
+    m!("2980_paie_rh11_referentiels"),
     // Socle 9 (interopérabilité), plage 3900–3999 : lot X1b (moteur d'échanges : paramétrage, réception et lots,
     // enregistrements). **Fin de tableau**, règle 38. Numéros sous 6434 : `MIGRATION_TAG` inchangé.
     m!("3900_echanges_parametres"),
@@ -1175,6 +1231,58 @@ const GARDES_DE_REJEU: &[(&str, &str)] = &[
             ALTER TABLE public.ent_inc_acces DISABLE TRIGGER ent_inc_acces_ajout_seul_trg;
             DELETE FROM public.ent_inc_acces WHERE objet NOT IN ('parametre', 'referent', 'invite', 'journal', 'dossier', 'mesure', 'accompagnement');
             ALTER TABLE public.ent_inc_acces ENABLE TRIGGER ent_inc_acces_ajout_seul_trg;
+        END IF;
+    END $$",
+    ),
+    // Socle 49 (paie) : 2982, 2984 et 2985 recréent chacune `ent_rh_journal_action_check` avec la liste des gestes de leur lot ;
+    // au rejeu, le journal contient déjà des gestes plus récents (tests des lots suivants) et l'ADD échouerait. On retire ces lignes
+    // de test (journal en ajout seul : le déclencheur est suspendu le temps du DELETE, puis rétabli). **Tout lot qui élargit la
+    // liste des gestes du journal RH ajoute ici sa garde et met à jour celle de ses prédécesseurs.**
+    // 2982 : gestes du dossier (RH1b).
+    (
+        "2982_paie_rh1b_dossier",
+        "DO $$ BEGIN
+        IF to_regclass('public.ent_rh_journal') IS NOT NULL THEN
+            ALTER TABLE public.ent_rh_journal DROP CONSTRAINT IF EXISTS ent_rh_journal_action_check;
+            ALTER TABLE public.ent_rh_journal DISABLE TRIGGER ent_rh_journal_ajout_seul;
+            DELETE FROM public.ent_rh_journal WHERE action NOT IN ('employeur_declare', 'salarie_enrole', 'nir_lu', 'iban_lu', 'iban_demande', 'iban_valide', 'iban_refuse', 'pieces_parametrees', 'piece_deposee', 'piece_retiree', 'dossier_lu');
+            ALTER TABLE public.ent_rh_journal ENABLE TRIGGER ent_rh_journal_ajout_seul;
+        END IF;
+    END $$",
+    ),
+    // 2984 : gestes des contrats (RH2a).
+    (
+        "2984_paie_rh2a_contrats",
+        "DO $$ BEGIN
+        IF to_regclass('public.ent_rh_journal') IS NOT NULL THEN
+            ALTER TABLE public.ent_rh_journal DROP CONSTRAINT IF EXISTS ent_rh_journal_action_check;
+            ALTER TABLE public.ent_rh_journal DISABLE TRIGGER ent_rh_journal_ajout_seul;
+            DELETE FROM public.ent_rh_journal WHERE action NOT IN ('employeur_declare', 'salarie_enrole', 'nir_lu', 'iban_lu', 'iban_demande', 'iban_valide', 'iban_refuse', 'pieces_parametrees', 'piece_deposee', 'piece_retiree', 'dossier_lu', 'contrat_prepare', 'contrat_signe', 'contrat_annule', 'avenant_prepare', 'avenant_signe', 'remuneration_fixee', 'remuneration_lue');
+            ALTER TABLE public.ent_rh_journal ENABLE TRIGGER ent_rh_journal_ajout_seul;
+        END IF;
+    END $$",
+    ),
+    // 2985 : gestes de l'essai et des fins de contrat (RH2b).
+    (
+        "2985_paie_rh2b_essai_ruptures",
+        "DO $$ BEGIN
+        IF to_regclass('public.ent_rh_journal') IS NOT NULL THEN
+            ALTER TABLE public.ent_rh_journal DROP CONSTRAINT IF EXISTS ent_rh_journal_action_check;
+            ALTER TABLE public.ent_rh_journal DISABLE TRIGGER ent_rh_journal_ajout_seul;
+            DELETE FROM public.ent_rh_journal WHERE action NOT IN ('employeur_declare', 'salarie_enrole', 'nir_lu', 'iban_lu', 'iban_demande', 'iban_valide', 'iban_refuse', 'pieces_parametrees', 'piece_deposee', 'piece_retiree', 'dossier_lu', 'contrat_prepare', 'contrat_signe', 'contrat_annule', 'avenant_prepare', 'avenant_signe', 'remuneration_fixee', 'remuneration_lue', 'essai_renouvele', 'contrat_termine', 'contrat_rompu', 'terme_modifie', 'fin_annoncee');
+            ALTER TABLE public.ent_rh_journal ENABLE TRIGGER ent_rh_journal_ajout_seul;
+        END IF;
+    END $$",
+    ),
+    // 2986 : gestes des compteurs et du régime de temps (RH3a).
+    (
+        "2986_paie_rh3a_compteurs_regime",
+        "DO $$ BEGIN
+        IF to_regclass('public.ent_rh_journal') IS NOT NULL THEN
+            ALTER TABLE public.ent_rh_journal DROP CONSTRAINT IF EXISTS ent_rh_journal_action_check;
+            ALTER TABLE public.ent_rh_journal DISABLE TRIGGER ent_rh_journal_ajout_seul;
+            DELETE FROM public.ent_rh_journal WHERE action NOT IN ('employeur_declare', 'salarie_enrole', 'nir_lu', 'iban_lu', 'iban_demande', 'iban_valide', 'iban_refuse', 'pieces_parametrees', 'piece_deposee', 'piece_retiree', 'dossier_lu', 'contrat_prepare', 'contrat_signe', 'contrat_annule', 'avenant_prepare', 'avenant_signe', 'remuneration_fixee', 'remuneration_lue', 'essai_renouvele', 'contrat_termine', 'contrat_rompu', 'terme_modifie', 'fin_annoncee', 'compteur_declare', 'compteur_mouvement', 'regime_defini');
+            ALTER TABLE public.ent_rh_journal ENABLE TRIGGER ent_rh_journal_ajout_seul;
         END IF;
     END $$",
     ),
