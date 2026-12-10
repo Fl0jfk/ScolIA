@@ -198,6 +198,7 @@ pub fn App() -> impl IntoView {
                     // Socle 18 (FO2, FO3) : moteur de formulaires.
                     <Route path=path!("frm") view=modules::frm::PageFrm/>
                     <Route path=path!("frm/a-repondre") view=modules::frm::PageFrmARepondre/>
+                    <Route path=path!("frm/desaccords/:eleve") view=modules::frm::PageDesaccords/>
                     <Route path=path!("frm/:id") view=modules::frm::PageFrmFormulaire/>
                     <Route path=path!("frm/:id/eleves/:eleve") view=modules::frm::PageFrmRepondre/>
                     // Socle 27, lot G3a : guichet des demandes de droits et page « Mes données ».
