@@ -4,6 +4,8 @@
 //! immuabilité sont ceux du serveur. Montants en centimes ; aucun nom de famille ni d'élève (R-CG21).
 
 mod budget;
+mod etats;
+mod lettrage;
 mod modele;
 
 use ent_types::comptabilite::{EcritureDto, ExerciceDto};
@@ -19,6 +21,8 @@ use crate::noyau::ecriture::{Ecriture, RetourEcriture};
 use crate::noyau::erreurs::ErreurChargement;
 use crate::noyau::session;
 use budget::Budget;
+use etats::Etats;
+use lettrage::Lettrage;
 use modele::{
     a_valider, composer_compte, composer_entite, composer_exercice, composer_motif, composer_od,
     composer_periode_faits, composer_section, contrepassable, libelle_anomalie,
@@ -58,8 +62,10 @@ pub fn PageEcritures() -> impl IntoView {
     let plan = LocalResource::new(|| async { session::client().cg_plan().await });
     let axes = LocalResource::new(|| async { session::client().cg_axes().await });
     let budget_rev = RwSignal::new(0u32);
+    let lettrage_rev = RwSignal::new(0u32);
     let ecriture = Ecriture::nouveau(Callback::new(move |_| {
         budget_rev.update(|n| *n += 1);
+        lettrage_rev.update(|n| *n += 1);
         axes.refetch();
         entite.refetch();
         exercices.refetch();
@@ -90,6 +96,8 @@ pub fn PageEcritures() -> impl IntoView {
                 <Balance exercice=exercice balance=balance ecriture=ecriture/>
                 <Analytique exercice=exercice axes=axes ecriture=ecriture/>
                 <Budget exercice=exercice rev=budget_rev ecriture=ecriture/>
+                <Etats exercice=exercice/>
+                <Lettrage ecriture=ecriture rev=lettrage_rev/>
                 <Plan plan=plan ecriture=ecriture/>
             }.into_any(),
         }}

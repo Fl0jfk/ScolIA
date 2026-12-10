@@ -329,7 +329,9 @@ impl StorageProvider for FaultyProvider {
 
     fn delete(&self, key: &str) -> Result<(), ObjectStoreError> {
         if actif(&self.pannes.echec_suppression) {
-            return Err(ObjectStoreError::Backend("panne simulée (suppression)".into()));
+            return Err(ObjectStoreError::Backend(
+                "panne simulée (suppression)".into(),
+            ));
         }
         self.interne.delete(key)
     }
@@ -370,7 +372,10 @@ mod tests_suppression {
         f.put("e/a/b.bin", b"x", &sha(b"x")).unwrap();
         pannes.echec_suppression.store(true, Ordering::SeqCst);
         assert!(f.delete("e/a/b.bin").is_err());
-        assert!(f.head("e/a/b.bin").unwrap().is_some(), "rien n'a été supprimé");
+        assert!(
+            f.head("e/a/b.bin").unwrap().is_some(),
+            "rien n'a été supprimé"
+        );
         pannes.echec_suppression.store(false, Ordering::SeqCst);
         f.delete("e/a/b.bin").unwrap();
         // Un fournisseur qui ne sait pas supprimer ne ment pas.

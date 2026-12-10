@@ -142,13 +142,54 @@ async fn comptabilite_http_sans_session_et_sans_droit() {
             "/comptabilite/faits/finances".into(),
             Some(json!({ "du": "2026-09-01", "au": "2026-09-30" })),
         ),
+        (
+            "GET",
+            format!("/comptabilite/etats/grand-livre?{exercice}&compte=706100"),
+            None,
+        ),
+        (
+            "GET",
+            format!("/comptabilite/etats/journaux?{exercice}"),
+            None,
+        ),
+        (
+            "GET",
+            format!("/comptabilite/etats/balance?{exercice}"),
+            None,
+        ),
+        (
+            "GET",
+            format!("/comptabilite/etats/balance-agee?{exercice}&au=2026-12-31"),
+            None,
+        ),
+        ("GET", "/comptabilite/lettrage/lignes".into(), None),
+        ("GET", "/comptabilite/lettrage/propositions".into(), None),
+        (
+            "POST",
+            "/comptabilite/lettrage".into(),
+            Some(json!({ "ligne_ids": [id, id] })),
+        ),
+        (
+            "POST",
+            "/comptabilite/lettrage/annuler".into(),
+            Some(json!({ "ligne_id": id })),
+        ),
+        (
+            "POST",
+            "/comptabilite/lettrage/auto".into(),
+            Some(json!({})),
+        ),
         ("GET", format!("/comptabilite/budgets?{exercice}"), None),
         (
             "POST",
             "/comptabilite/budgets".into(),
             Some(json!({ "exercice_id": id, "libelle": "Budget" })),
         ),
-        ("GET", format!("/comptabilite/budgets/suivi?{exercice}"), None),
+        (
+            "GET",
+            format!("/comptabilite/budgets/suivi?{exercice}"),
+            None,
+        ),
         ("GET", format!("/comptabilite/budgets/{id}"), None),
         ("DELETE", format!("/comptabilite/budgets/{id}"), None),
         (

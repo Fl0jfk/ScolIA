@@ -112,7 +112,12 @@ pub fn adresse_publique(url: &str) -> Result<(), String> {
     use std::net::{IpAddr, ToSocketAddrs};
     let reste = url.strip_prefix("https://").ok_or("HTTPS exigé")?;
     let autorite = reste.split(['/', '?', '#']).next().unwrap_or("");
-    if autorite.is_empty() || autorite.contains('@') || autorite.chars().any(|c| c.is_whitespace() || c.is_control()) {
+    if autorite.is_empty()
+        || autorite.contains('@')
+        || autorite
+            .chars()
+            .any(|c| c.is_whitespace() || c.is_control())
+    {
         return Err("adresse invalide".into());
     }
     let (hote, port) = if let Some(v6) = autorite.strip_prefix('[') {
@@ -208,7 +213,11 @@ impl ClientRfc3161 {
     }
 
     /// Demande un jeton pour l'empreinte ; `nonce` vient de l'appelant (aléatoire).
-    pub fn horodater(&self, empreinte: &[u8; 32], nonce: [u8; 8]) -> Result<Vec<u8>, ErreurRfc3161> {
+    pub fn horodater(
+        &self,
+        empreinte: &[u8; 32],
+        nonce: [u8; 8],
+    ) -> Result<Vec<u8>, ErreurRfc3161> {
         if self.garde_reseau {
             adresse_publique(&self.url).map_err(ErreurRfc3161::Indisponible)?;
         }
@@ -259,7 +268,10 @@ mod tests {
         if avec_jeton {
             let mut j = vec![0x30, 0x30];
             j.extend_from_slice(&H);
-            j.extend_from_slice(&[0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f, 0x10]);
+            j.extend_from_slice(&[
+                0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e,
+                0x0f, 0x10,
+            ]);
             let mut j2 = vec![0x30, (j.len() - 2 + 8) as u8];
             j2.extend_from_slice(&j[2..]);
             j2.extend_from_slice(&[0x01, 1, 2, 3, 4, 5, 6, 7]);
@@ -315,7 +327,10 @@ mod tests {
         ] {
             assert!(adresse_publique(u).is_err(), "{u} devrait être refusée");
         }
-        for u in ["https://93.184.216.34/tsr", "https://[2606:2800:220:1:248:1893:25c8:1946]:8443/x"] {
+        for u in [
+            "https://93.184.216.34/tsr",
+            "https://[2606:2800:220:1:248:1893:25c8:1946]:8443/x",
+        ] {
             assert!(adresse_publique(u).is_ok(), "{u} devrait être admise");
         }
     }
@@ -323,7 +338,9 @@ mod tests {
     #[test]
     fn client_refuse_une_adresse_privee_sans_rien_envoyer() {
         let c = ClientRfc3161::new("https://127.0.0.1:1/tsa", None, None);
-        assert!(matches!(c.horodater(&H, N), Err(ErreurRfc3161::Indisponible(m)) if m.contains("non publique")));
+        assert!(
+            matches!(c.horodater(&H, N), Err(ErreurRfc3161::Indisponible(m)) if m.contains("non publique"))
+        );
     }
 
     #[test]
@@ -336,7 +353,8 @@ mod tests {
             let mut tampon = [0u8; 4096];
             let n = s.read(&mut tampon).unwrap();
             let vu = String::from_utf8_lossy(&tampon[..n]).to_lowercase();
-            let ok = vu.contains("application/timestamp-query") && vu.contains("authorization: basic");
+            let ok =
+                vu.contains("application/timestamp-query") && vu.contains("authorization: basic");
             let tete = format!(
                 "HTTP/1.1 {} X\r\nContent-Type: application/timestamp-reply\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
                 if ok { 200 } else { 400 },
@@ -345,7 +363,12 @@ mod tests {
             s.write_all(tete.as_bytes()).unwrap();
             s.write_all(&corps).unwrap();
         });
-        let c = ClientRfc3161::new(&format!("http://127.0.0.1:{port}/tsa"), Some("u"), Some("p")).sans_garde_reseau();
+        let c = ClientRfc3161::new(
+            &format!("http://127.0.0.1:{port}/tsa"),
+            Some("u"),
+            Some("p"),
+        )
+        .sans_garde_reseau();
         let jeton = c.horodater(&H, N).expect("jeton");
         assert!(contient(&jeton, &H));
         fil.join().unwrap();

@@ -60,7 +60,10 @@ pub fn controler_decision(reponse_due_le: NaiveDate, aujourdhui: NaiveDate) -> R
 /// Sanctions visées par une demande au changement d'établissement : toutes, **sauf** l'exclusion définitive
 /// (R511-13 IV).
 pub fn visee_par_demande(c: CategorieSanction) -> bool {
-    !matches!(c, CategorieSanction::ExclusionDefinitive | CategorieSanction::ExclusionDefinitiveService)
+    !matches!(
+        c,
+        CategorieSanction::ExclusionDefinitive | CategorieSanction::ExclusionDefinitiveService
+    )
 }
 
 /// Motivation d'un refus, d'un gel ou de sa levée (R-DS8) : vingt caractères au moins.
@@ -77,7 +80,11 @@ pub fn motivation(texte: &str) -> Result<String, Refus> {
 // ---------------------------------------------------------------------------------------------------------------
 
 /// Date de revue d'un gel : après aujourd'hui, au plus douze mois après le début. Sans choix : six mois.
-pub fn revue_gel(choisie: Option<NaiveDate>, debut: NaiveDate, aujourdhui: NaiveDate) -> Result<NaiveDate, Refus> {
+pub fn revue_gel(
+    choisie: Option<NaiveDate>,
+    debut: NaiveDate,
+    aujourdhui: NaiveDate,
+) -> Result<NaiveDate, Refus> {
     let max = debut
         .checked_add_months(Months::new(bornes::REVUE_GEL_MOIS_MAX))
         .unwrap_or(NaiveDate::MAX);
@@ -154,14 +161,19 @@ mod tests {
         assert_eq!(reponse_due(d(2027, 1, 15)), d(2027, 3, 15));
         assert!(!silence_vaut_acceptation(d(2027, 3, 15), d(2027, 3, 15)));
         assert!(silence_vaut_acceptation(d(2027, 3, 15), d(2027, 3, 16)));
-        assert_eq!(controler_decision(d(2027, 3, 15), d(2027, 3, 16)), Err(Refus::ReponseEchue));
+        assert_eq!(
+            controler_decision(d(2027, 3, 15), d(2027, 3, 16)),
+            Err(Refus::ReponseEchue)
+        );
         assert_eq!(controler_decision(d(2027, 3, 15), d(2027, 3, 15)), Ok(()));
     }
 
     #[test]
     fn exclusion_definitive_jamais_visee() {
         assert!(!visee_par_demande(CategorieSanction::ExclusionDefinitive));
-        assert!(!visee_par_demande(CategorieSanction::ExclusionDefinitiveService));
+        assert!(!visee_par_demande(
+            CategorieSanction::ExclusionDefinitiveService
+        ));
         assert!(visee_par_demande(CategorieSanction::Avertissement));
         assert!(visee_par_demande(CategorieSanction::ExclusionEtablissement));
     }
@@ -170,11 +182,23 @@ mod tests {
     fn revue_du_gel_bornee() {
         let debut = d(2027, 1, 10);
         assert_eq!(revue_gel(None, debut, debut), Ok(d(2027, 7, 10)));
-        assert_eq!(revue_gel(Some(d(2028, 1, 10)), debut, debut), Ok(d(2028, 1, 10)));
-        assert_eq!(revue_gel(Some(d(2028, 1, 11)), debut, debut), Err(Refus::RevueGelInvalide));
-        assert_eq!(revue_gel(Some(debut), debut, debut), Err(Refus::RevueGelInvalide));
+        assert_eq!(
+            revue_gel(Some(d(2028, 1, 10)), debut, debut),
+            Ok(d(2028, 1, 10))
+        );
+        assert_eq!(
+            revue_gel(Some(d(2028, 1, 11)), debut, debut),
+            Err(Refus::RevueGelInvalide)
+        );
+        assert_eq!(
+            revue_gel(Some(debut), debut, debut),
+            Err(Refus::RevueGelInvalide)
+        );
         // Un gel ne commence pas dans le futur.
-        assert_eq!(revue_gel(None, d(2027, 2, 1), debut), Err(Refus::RevueGelInvalide));
+        assert_eq!(
+            revue_gel(None, d(2027, 2, 1), debut),
+            Err(Refus::RevueGelInvalide)
+        );
         assert_eq!(revue_reportee(d(2027, 12, 1), debut), Ok(d(2027, 12, 1)));
     }
 
@@ -187,9 +211,19 @@ mod tests {
         // Le 1er septembre 2028, tout ce qui précède la rentrée 2027 est purgeable.
         assert_eq!(observations_purgeables_avant(d(2028, 9, 1)), d(2027, 9, 1));
         assert_eq!(observations_purgeables_avant(d(2028, 8, 31)), d(2026, 9, 1));
-        for j in [d(2026, 9, 1), d(2027, 3, 1), d(2027, 8, 31), d(2027, 9, 1), d(2028, 6, 30)] {
+        for j in [
+            d(2026, 9, 1),
+            d(2027, 3, 1),
+            d(2027, 8, 31),
+            d(2027, 9, 1),
+            d(2028, 6, 30),
+        ] {
             for jour in [d(2028, 8, 31), d(2028, 9, 1), d(2029, 9, 1)] {
-                assert_eq!(purge_observation(j) <= jour, j < observations_purgeables_avant(jour), "{j} {jour}");
+                assert_eq!(
+                    purge_observation(j) <= jour,
+                    j < observations_purgeables_avant(jour),
+                    "{j} {jour}"
+                );
             }
         }
         assert_eq!(purge_punition(d(2027, 2, 28)), d(2028, 2, 28));

@@ -16,7 +16,8 @@ pub mod bornes {
 }
 
 /// Faits d'une procédure « hors ScolIA » : lus par la famille, donc neutres.
-pub const FAITS_HORS_SCOLIA: &str = "Sanction prononcée hors de ScolIA et enregistrée par la direction.";
+pub const FAITS_HORS_SCOLIA: &str =
+    "Sanction prononcée hors de ScolIA et enregistrée par la direction.";
 /// Une sanction prononcée hors ScolIA, telle que la direction la saisit (DIS-274).
 #[derive(Debug, Clone)]
 pub struct SanctionExterne {
@@ -72,10 +73,21 @@ mod tests {
         NaiveDate::from_ymd_opt(a, m, j).unwrap()
     }
 
-    fn ext(categorie: CategorieSanction, autorite: AutoriteExterne, decision_le: NaiveDate) -> SanctionExterne {
+    fn ext(
+        categorie: CategorieSanction,
+        autorite: AutoriteExterne,
+        decision_le: NaiveDate,
+    ) -> SanctionExterne {
         SanctionExterne {
-            categorie, autorite, decision_le, service: false, duree_jours: None, debut: None, heures: None,
-            sursis: Sursis::Aucun, sursis_jours: None,
+            categorie,
+            autorite,
+            decision_le,
+            service: false,
+            duree_jours: None,
+            debut: None,
+            heures: None,
+            sursis: Sursis::Aucun,
+            sursis_jours: None,
         }
     }
 
@@ -83,20 +95,69 @@ mod tests {
     fn sanction_externe() {
         let jour = d(2026, 11, 30);
         // Un blâme de mars 2026 s'efface au 1er septembre 2027.
-        assert_eq!(controler_externe(&ext(CategorieSanction::Blame, AutoriteExterne::Chef, d(2026, 3, 2)), jour),
-                   Ok(Some(d(2027, 9, 1))));
+        assert_eq!(
+            controler_externe(
+                &ext(
+                    CategorieSanction::Blame,
+                    AutoriteExterne::Chef,
+                    d(2026, 3, 2)
+                ),
+                jour
+            ),
+            Ok(Some(d(2027, 9, 1)))
+        );
         // Un avertissement de mars 2026 est déjà effacé (1er septembre 2026).
-        assert_eq!(controler_externe(&ext(CategorieSanction::Avertissement, AutoriteExterne::Chef, d(2026, 3, 2)), jour),
-                   Err(Refus::SanctionDejaEffacee));
-        assert_eq!(controler_externe(&ext(CategorieSanction::Blame, AutoriteExterne::Chef, d(2026, 12, 1)), jour),
-                   Err(Refus::DateFuture));
+        assert_eq!(
+            controler_externe(
+                &ext(
+                    CategorieSanction::Avertissement,
+                    AutoriteExterne::Chef,
+                    d(2026, 3, 2)
+                ),
+                jour
+            ),
+            Err(Refus::SanctionDejaEffacee)
+        );
+        assert_eq!(
+            controler_externe(
+                &ext(
+                    CategorieSanction::Blame,
+                    AutoriteExterne::Chef,
+                    d(2026, 12, 1)
+                ),
+                jour
+            ),
+            Err(Refus::DateFuture)
+        );
         // Le chef seul ne prononce pas l'exclusion définitive ; le conseil, si.
-        assert_eq!(controler_externe(&ext(CategorieSanction::ExclusionDefinitive, AutoriteExterne::Chef,
-                                          d(2026, 10, 1)), jour), Err(Refus::HorsCompetence));
-        assert_eq!(controler_externe(&ext(CategorieSanction::ExclusionDefinitive, AutoriteExterne::Conseil,
-                                          d(2026, 10, 1)), jour), Ok(None));
+        assert_eq!(
+            controler_externe(
+                &ext(
+                    CategorieSanction::ExclusionDefinitive,
+                    AutoriteExterne::Chef,
+                    d(2026, 10, 1)
+                ),
+                jour
+            ),
+            Err(Refus::HorsCompetence)
+        );
+        assert_eq!(
+            controler_externe(
+                &ext(
+                    CategorieSanction::ExclusionDefinitive,
+                    AutoriteExterne::Conseil,
+                    d(2026, 10, 1)
+                ),
+                jour
+            ),
+            Ok(None)
+        );
         // Une exclusion temporaire exige sa durée et son début (au plus tôt le jour de la décision).
-        let mut e = ext(CategorieSanction::ExclusionEtablissement, AutoriteExterne::Chef, d(2026, 10, 1));
+        let mut e = ext(
+            CategorieSanction::ExclusionEtablissement,
+            AutoriteExterne::Chef,
+            d(2026, 10, 1),
+        );
         assert_eq!(controler_externe(&e, jour), Err(Refus::DureeExclusion));
         e.duree_jours = Some(3);
         e.debut = Some(d(2026, 10, 5));

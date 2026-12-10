@@ -9,8 +9,8 @@
 
 use crate::regles::Refus;
 use crate::vocab::{
-    CadreProcedure, CategorieSanction, CodeFait, EtatProcedure, EtatRemise, ModeRemise, MotifEngagement,
-    MotifSaisine, NaturePieceProcedure, Sursis,
+    CadreProcedure, CategorieSanction, CodeFait, EtatProcedure, EtatRemise, ModeRemise,
+    MotifEngagement, MotifSaisine, NaturePieceProcedure, Sursis,
 };
 use chrono::{DateTime, Datelike, Duration, NaiveDate, Utc};
 
@@ -58,7 +58,9 @@ pub const MENTION_DROIT_DE_SE_TAIRE: &str = "Vous disposez du droit de garder le
 pub fn motif_engagement(code: CodeFait) -> Option<MotifEngagement> {
     match code {
         CodeFait::ViolenceVerbalePersonnel => Some(MotifEngagement::A),
-        CodeFait::ActeGrave | CodeFait::ViolencePhysiquePersonnel | CodeFait::Arme => Some(MotifEngagement::B),
+        CodeFait::ActeGrave | CodeFait::ViolencePhysiquePersonnel | CodeFait::Arme => {
+            Some(MotifEngagement::B)
+        }
         CodeFait::PrincipesRepublique => Some(MotifEngagement::C),
         CodeFait::Harcelement => Some(MotifEngagement::D),
         _ => None,
@@ -83,7 +85,10 @@ pub struct Obligations {
 
 impl Obligations {
     pub fn de(codes: &[CodeFait]) -> Self {
-        let mut engagement = codes.iter().filter_map(|c| motif_engagement(*c)).collect::<Vec<_>>();
+        let mut engagement = codes
+            .iter()
+            .filter_map(|c| motif_engagement(*c))
+            .collect::<Vec<_>>();
         engagement.sort();
         Self {
             engagement: engagement.first().copied(),
@@ -156,7 +161,11 @@ pub fn reprise(information_emise: bool) -> EtatProcedure {
 /// coffre (ouvert après authentification forte), la remise contre signature ou le recommandé ; une **exclusion** et
 /// une **mesure conservatoire** jamais par le coffre seul ; le courrier simple et le courriel ne servent qu'à
 /// l'information d'un parent et à la réponse au demandeur d'une saisine.
-pub fn mode_admis(nature: NaturePieceProcedure, mode: ModeRemise, exclusion: bool) -> Result<(), Refus> {
+pub fn mode_admis(
+    nature: NaturePieceProcedure,
+    mode: ModeRemise,
+    exclusion: bool,
+) -> Result<(), Refus> {
     use ModeRemise::*;
     use NaturePieceProcedure as N;
     let ok = match nature {
@@ -179,13 +188,21 @@ pub fn mode_admis(nature: NaturePieceProcedure, mode: ModeRemise, exclusion: boo
 
 /// Un mode qui vaut notification par lui-même dès l'émission (pièces sans délai : information, réponse au demandeur).
 pub fn notifie_a_l_emission(nature: NaturePieceProcedure, mode: ModeRemise) -> bool {
-    matches!(nature, NaturePieceProcedure::InformationParent | NaturePieceProcedure::RefusSaisine
-                     | NaturePieceProcedure::LeveeMesure | NaturePieceProcedure::ConvocationConseil)
-        && matches!(mode, ModeRemise::CourrierSimple | ModeRemise::Courriel)
+    matches!(
+        nature,
+        NaturePieceProcedure::InformationParent
+            | NaturePieceProcedure::RefusSaisine
+            | NaturePieceProcedure::LeveeMesure
+            | NaturePieceProcedure::ConvocationConseil
+    ) && matches!(mode, ModeRemise::CourrierSimple | ModeRemise::Courriel)
 }
 
 /// Transitions d'un exemplaire remis (R-DS35). Un exemplaire distribué, non réclamé, retourné ou refusé est clos.
-pub fn transition_remise(mode: ModeRemise, avant: EtatRemise, apres: EtatRemise) -> Result<(), Refus> {
+pub fn transition_remise(
+    mode: ModeRemise,
+    avant: EtatRemise,
+    apres: EtatRemise,
+) -> Result<(), Refus> {
     use EtatRemise::*;
     let ok = match mode {
         ModeRemise::Recommande => matches!(
@@ -196,7 +213,9 @@ pub fn transition_remise(mode: ModeRemise, avant: EtatRemise, apres: EtatRemise)
         ),
         ModeRemise::RemiseMainPropre => matches!((avant, apres), (Emise, Distribuee | Refusee)),
         ModeRemise::Coffre => matches!((avant, apres), (Emise, Distribuee)),
-        ModeRemise::CourrierSimple | ModeRemise::Courriel => matches!((avant, apres), (Emise, Distribuee | Retournee)),
+        ModeRemise::CourrierSimple | ModeRemise::Courriel => {
+            matches!((avant, apres), (Emise, Distribuee | Retournee))
+        }
     };
     if ok {
         Ok(())
@@ -226,12 +245,16 @@ pub struct FaitsRemise {
 pub fn date_retenue(f: FaitsRemise) -> Option<DateTime<Utc>> {
     let brute = match (f.mode, f.etat) {
         (ModeRemise::Coffre, EtatRemise::Distribuee) if f.authentification_forte => f.distribuee_le,
-        (ModeRemise::RemiseMainPropre | ModeRemise::Recommande, EtatRemise::Distribuee) => f.distribuee_le,
+        (ModeRemise::RemiseMainPropre | ModeRemise::Recommande, EtatRemise::Distribuee) => {
+            f.distribuee_le
+        }
         (ModeRemise::Recommande, EtatRemise::NonReclamee) => f.presentee_le,
         _ => None,
     }?;
     match f.saisie_le {
-        Some(s) if !f.preuve && brute < s - Duration::minutes(TOLERANCE_DATE_DECLAREE_MINUTES) => Some(s),
+        Some(s) if !f.preuve && brute < s - Duration::minutes(TOLERANCE_DATE_DECLAREE_MINUTES) => {
+            Some(s)
+        }
         _ => Some(brute),
     }
 }
@@ -269,12 +292,20 @@ pub fn plus_jours(depart: NaiveDate, n: u32, ouvrable: impl Fn(NaiveDate) -> boo
 
 /// Dernier jour du délai de défense ouvert par une notification effective le `notifiee` (R421-10-1 : au moins deux
 /// jours ouvrables ; la procédure fige son délai et son calendrier à l'engagement, R-DS34).
-pub fn fin_delai_defense(notifiee: NaiveDate, jours: u32, ouvrable: impl Fn(NaiveDate) -> bool) -> NaiveDate {
+pub fn fin_delai_defense(
+    notifiee: NaiveDate,
+    jours: u32,
+    ouvrable: impl Fn(NaiveDate) -> bool,
+) -> NaiveDate {
     plus_jours(notifiee, jours.max(2), ouvrable)
 }
 
 /// Première date de décision : le lendemain de la fin du délai de défense (même lecture prudente que D0).
-pub fn decision_possible_le(notifiee: NaiveDate, jours: u32, ouvrable: impl Fn(NaiveDate) -> bool) -> NaiveDate {
+pub fn decision_possible_le(
+    notifiee: NaiveDate,
+    jours: u32,
+    ouvrable: impl Fn(NaiveDate) -> bool,
+) -> NaiveDate {
     fin_delai_defense(notifiee, jours, ouvrable) + Duration::days(1)
 }
 
@@ -293,8 +324,12 @@ impl Manque {
     pub fn message(self) -> &'static str {
         match self {
             Self::InformationNonEmise => "l'information préalable n'a pas été émise",
-            Self::NotificationNonEffective => "l'information préalable n'est pas encore notifiée à tous ses destinataires",
-            Self::DelaiDefenseEnCours => "le délai laissé pour présenter la défense n'est pas écoulé",
+            Self::NotificationNonEffective => {
+                "l'information préalable n'est pas encore notifiée à tous ses destinataires"
+            }
+            Self::DelaiDefenseEnCours => {
+                "le délai laissé pour présenter la défense n'est pas écoulé"
+            }
             Self::SaisineConseilImposee => "les faits imposent la saisine du conseil de discipline",
             Self::ProcedureSuspendue => "la procédure est suspendue",
         }
@@ -351,7 +386,10 @@ pub fn controler_sanction(d: &DecisionSanction, decision_le: NaiveDate) -> Resul
 
 /// Contrôle d'une sanction prononcée par le conseil de discipline (lot D5) : toute l'échelle, exclusion définitive
 /// comprise (R511-14), avec les mêmes bornes que pour le chef.
-pub fn controler_sanction_conseil(d: &DecisionSanction, decision_le: NaiveDate) -> Result<(), Refus> {
+pub fn controler_sanction_conseil(
+    d: &DecisionSanction,
+    decision_le: NaiveDate,
+) -> Result<(), Refus> {
     controler(d, decision_le, true)
 }
 
@@ -376,7 +414,8 @@ fn controler(d: &DecisionSanction, decision_le: NaiveDate, conseil: bool) -> Res
         return Err(Refus::DureeExclusion);
     }
     match (c, d.heures) {
-        (CategorieSanction::Responsabilisation, Some(h)) if (1..=bornes::HEURES_RESPONSABILISATION_MAX).contains(&h) => {}
+        (CategorieSanction::Responsabilisation, Some(h))
+            if (1..=bornes::HEURES_RESPONSABILISATION_MAX).contains(&h) => {}
         (CategorieSanction::Responsabilisation, _) => return Err(Refus::HeuresResponsabilisation),
         (_, Some(_)) => return Err(Refus::HeuresResponsabilisation),
         _ => {}
@@ -410,7 +449,11 @@ pub fn motivation(texte: &str) -> Result<String, Refus> {
 /// 1ᵉʳ septembre qui suit la fin de la `k`-ième année scolaire à compter de celle de `jour` (convention de D0 :
 /// l'année scolaire finit le 31 août, Q-DS3).
 pub(crate) fn rentree_apres(jour: NaiveDate, k: i32) -> NaiveDate {
-    let debut = if jour.month() >= 9 { jour.year() } else { jour.year() - 1 };
+    let debut = if jour.month() >= 9 {
+        jour.year()
+    } else {
+        jour.year() - 1
+    };
     NaiveDate::from_ymd_opt(debut + k, 9, 1).expect("1er septembre")
 }
 
@@ -424,11 +467,15 @@ pub fn fin_annee_scolaire(jour: NaiveDate) -> NaiveDate {
 pub fn echeance_effacement(c: CategorieSanction, decision_le: NaiveDate) -> Option<NaiveDate> {
     match c {
         CategorieSanction::Avertissement => Some(rentree_apres(decision_le, 1)),
-        CategorieSanction::Blame | CategorieSanction::Responsabilisation => Some(rentree_apres(decision_le, 2)),
+        CategorieSanction::Blame | CategorieSanction::Responsabilisation => {
+            Some(rentree_apres(decision_le, 2))
+        }
         CategorieSanction::ExclusionClasse
         | CategorieSanction::ExclusionEtablissement
         | CategorieSanction::ExclusionService => Some(rentree_apres(decision_le, 3)),
-        CategorieSanction::ExclusionDefinitive | CategorieSanction::ExclusionDefinitiveService => None,
+        CategorieSanction::ExclusionDefinitive | CategorieSanction::ExclusionDefinitiveService => {
+            None
+        }
     }
 }
 
@@ -449,7 +496,11 @@ pub fn revocable_jusqu_au(
 
 /// Dernier jour d'une exclusion de `duree` jours de classe à partir de `debut` (jour de classe compris). Lecture
 /// prudente en jours de classe (Q-DS28 au juriste) ; l'exécution jour par jour vient avec le lot D4.
-pub fn fin_exclusion(debut: NaiveDate, duree: i16, jour_de_classe: impl Fn(NaiveDate) -> bool) -> NaiveDate {
+pub fn fin_exclusion(
+    debut: NaiveDate,
+    duree: i16,
+    jour_de_classe: impl Fn(NaiveDate) -> bool,
+) -> NaiveDate {
     let mut d = debut;
     while !jour_de_classe(d) {
         d += Duration::days(1);
@@ -500,7 +551,11 @@ pub fn texte_information_prealable(
     jours_mode: &str,
     mineur: bool,
 ) -> String {
-    let jours = if jours_mode == "ouvres" { "jours ouvrés" } else { "jours ouvrables" };
+    let jours = if jours_mode == "ouvres" {
+        "jours ouvrés"
+    } else {
+        "jours ouvrables"
+    };
     let representant = if mineur {
         " Vos représentants légaux reçoivent la même information et peuvent, comme vous, consulter le dossier."
     } else {
@@ -517,7 +572,12 @@ pub fn texte_information_prealable(
 }
 
 /// Mesure conservatoire (RG-15) : ce n'est pas une sanction.
-pub fn texte_mesure_conservatoire(numero: &str, debut: NaiveDate, fin: NaiveDate, motif: &str) -> String {
+pub fn texte_mesure_conservatoire(
+    numero: &str,
+    debut: NaiveDate,
+    fin: NaiveDate,
+    motif: &str,
+) -> String {
     format!(
         "Mesure conservatoire (procédure {numero}).\n\nL'accès à l'établissement vous est interdit du {} au {} \
          inclus, pendant le délai laissé pour présenter votre défense.\n\nRaison de cette mesure : {motif}\n\n\
@@ -603,7 +663,11 @@ pub fn texte_notification(n: &Notification<'_>) -> String {
     s.push('.');
     if !n.protegee {
         if let (Some(d), Some(f)) = (n.debut, n.fin) {
-            s.push_str(&format!("\nDates d'exécution : du {} au {} inclus.", jj(d), jj(f)));
+            s.push_str(&format!(
+                "\nDates d'exécution : du {} au {} inclus.",
+                jj(d),
+                jj(f)
+            ));
         }
     }
     match n.sursis {
@@ -637,7 +701,10 @@ pub fn texte_notification(n: &Notification<'_>) -> String {
         ));
     }
     if n.cadre != CadreProcedure::Eple
-        && matches!(n.categorie, CategorieSanction::ExclusionDefinitive | CategorieSanction::ExclusionDefinitiveService)
+        && matches!(
+            n.categorie,
+            CategorieSanction::ExclusionDefinitive | CategorieSanction::ExclusionDefinitiveService
+        )
     {
         s.push_str(
             "\nSi l'élève a moins de seize ans, il reste soumis à l'obligation scolaire et doit être inscrit dans un \
@@ -656,7 +723,11 @@ pub fn texte_notification(n: &Notification<'_>) -> String {
         ),
     }
     s.push_str("\n\n");
-    s.push_str(if n.conseil { voies_de_recours_conseil(n.cadre) } else { voies_de_recours(n.cadre) });
+    s.push_str(if n.conseil {
+        voies_de_recours_conseil(n.cadre)
+    } else {
+        voies_de_recours(n.cadre)
+    });
     s
 }
 
@@ -669,7 +740,11 @@ pub fn texte_classement(numero: &str) -> String {
 
 /// Information du parent sans exercice de l'autorité parentale, sur sa demande (DIS-304) : la décision, sans pièce
 /// de défense ni motivation.
-pub fn texte_information_parent(numero: &str, categorie: CategorieSanction, decision_le: NaiveDate) -> String {
+pub fn texte_information_parent(
+    numero: &str,
+    categorie: CategorieSanction,
+    decision_le: NaiveDate,
+) -> String {
     format!(
         "Information sur une décision disciplinaire (procédure {numero}).\n\nLe {} , le chef d'établissement a \
          prononcé la sanction suivante : {}.",
@@ -773,7 +848,11 @@ mod tests {
         assert_eq!(o.engagement, Some(MotifEngagement::B));
         assert!(!o.renoncement_possible());
         let o = Obligations::de(&[CodeFait::PrincipesRepublique]);
-        assert_eq!(o.engagement, Some(MotifEngagement::C), "R421-10 c, absent du drapeau de D1");
+        assert_eq!(
+            o.engagement,
+            Some(MotifEngagement::C),
+            "R421-10 c, absent du drapeau de D1"
+        );
         assert!(Obligations::de(&[CodeFait::Telephone]).renoncement_possible());
         // CD-64 : celui qui insulte un professeur doit être poursuivi, sans saisine imposée.
         let o = Obligations::de(&[CodeFait::ViolenceVerbalePersonnel]);
@@ -784,11 +863,24 @@ mod tests {
     fn machine_d_etats() {
         use EtatProcedure::*;
         use GesteProcedure as G;
-        assert_eq!(transition(Engagee, G::Decider), Err(Refus::TransitionInterdite), "pas sans information");
+        assert_eq!(
+            transition(Engagee, G::Decider),
+            Err(Refus::TransitionInterdite),
+            "pas sans information"
+        );
         assert_eq!(transition(InformationEmise, G::Decider), Ok(Decidee));
-        assert_eq!(transition(Decidee, G::Classer), Err(Refus::TransitionInterdite));
+        assert_eq!(
+            transition(Decidee, G::Classer),
+            Err(Refus::TransitionInterdite)
+        );
         for fini in [Notifiee, Classee, Abandonnee] {
-            for g in [G::EmettreInformation, G::Decider, G::Classer, G::Abandonner, G::RecevoirDefense] {
+            for g in [
+                G::EmettreInformation,
+                G::Decider,
+                G::Classer,
+                G::Abandonner,
+                G::RecevoirDefense,
+            ] {
                 assert_eq!(transition(fini, g), Err(Refus::TransitionInterdite));
             }
         }
@@ -800,12 +892,27 @@ mod tests {
         use NaturePieceProcedure as N;
         assert!(mode_admis(N::InformationPrealable, ModeRemise::Coffre, false).is_ok());
         assert!(mode_admis(N::InformationPrealable, ModeRemise::CourrierSimple, false).is_err());
-        assert!(mode_admis(N::NotificationSanction, ModeRemise::Coffre, true).is_err(), "R-DS33 : exclusion");
+        assert!(
+            mode_admis(N::NotificationSanction, ModeRemise::Coffre, true).is_err(),
+            "R-DS33 : exclusion"
+        );
         assert!(mode_admis(N::NotificationSanction, ModeRemise::Coffre, false).is_ok());
         assert!(mode_admis(N::MesureConservatoire, ModeRemise::Coffre, false).is_err());
-        assert!(transition_remise(ModeRemise::Recommande, EtatRemise::Avisee, EtatRemise::NonReclamee).is_ok());
-        assert!(transition_remise(ModeRemise::Coffre, EtatRemise::Emise, EtatRemise::Refusee).is_err());
-        assert!(transition_remise(ModeRemise::RemiseMainPropre, EtatRemise::Distribuee, EtatRemise::Refusee).is_err());
+        assert!(transition_remise(
+            ModeRemise::Recommande,
+            EtatRemise::Avisee,
+            EtatRemise::NonReclamee
+        )
+        .is_ok());
+        assert!(
+            transition_remise(ModeRemise::Coffre, EtatRemise::Emise, EtatRemise::Refusee).is_err()
+        );
+        assert!(transition_remise(
+            ModeRemise::RemiseMainPropre,
+            EtatRemise::Distribuee,
+            EtatRemise::Refusee
+        )
+        .is_err());
     }
 
     #[test]
@@ -820,8 +927,18 @@ mod tests {
             saisie_le: Some(t(20, 17)),
             authentification_forte: false,
         };
-        assert_eq!(date_retenue(base), None, "CD-61 : coffre ouvert sans authentification forte");
-        assert_eq!(date_retenue(FaitsRemise { authentification_forte: true, ..base }), Some(t(20, 17)));
+        assert_eq!(
+            date_retenue(base),
+            None,
+            "CD-61 : coffre ouvert sans authentification forte"
+        );
+        assert_eq!(
+            date_retenue(FaitsRemise {
+                authentification_forte: true,
+                ..base
+            }),
+            Some(t(20, 17))
+        );
         // Recommandé non réclamé : première présentation (Q-DS2).
         let rec = FaitsRemise {
             mode: ModeRemise::Recommande,
@@ -834,10 +951,29 @@ mod tests {
         };
         assert_eq!(date_retenue(rec), Some(t(18, 10)));
         // Date déclarée sans pièce : le délai part de la saisie (R-DS34).
-        assert_eq!(date_retenue(FaitsRemise { preuve: false, ..rec }), Some(t(25, 9)));
-        assert_eq!(date_retenue(FaitsRemise { etat: EtatRemise::Retournee, ..rec }), None);
-        assert_eq!(notification_effective(&[Some(t(18, 10)), None]), None, "R-DS12 : tous les dus");
-        assert_eq!(notification_effective(&[Some(t(18, 10)), Some(t(19, 8))]), Some(t(19, 8)));
+        assert_eq!(
+            date_retenue(FaitsRemise {
+                preuve: false,
+                ..rec
+            }),
+            Some(t(25, 9))
+        );
+        assert_eq!(
+            date_retenue(FaitsRemise {
+                etat: EtatRemise::Retournee,
+                ..rec
+            }),
+            None
+        );
+        assert_eq!(
+            notification_effective(&[Some(t(18, 10)), None]),
+            None,
+            "R-DS12 : tous les dus"
+        );
+        assert_eq!(
+            notification_effective(&[Some(t(18, 10)), Some(t(19, 8))]),
+            Some(t(19, 8))
+        );
         assert_eq!(notification_effective(&[]), None);
     }
 
@@ -847,11 +983,31 @@ mod tests {
         let v = d(2026, 11, 20);
         assert_eq!(fin_delai_defense(v, 2, lundi_samedi), d(2026, 11, 23));
         assert_eq!(decision_possible_le(v, 2, lundi_samedi), d(2026, 11, 24));
-        assert_eq!(decision_possible_le(v, 2, semaine), d(2026, 11, 25), "jours ouvrés du privé");
-        assert_eq!(fin_delai_defense(v, 0, lundi_samedi), d(2026, 11, 23), "jamais moins de deux jours");
-        let m = avant_de_decider(EtatProcedure::InformationEmise, true, Some(d(2026, 11, 24)), d(2026, 11, 23), false);
+        assert_eq!(
+            decision_possible_le(v, 2, semaine),
+            d(2026, 11, 25),
+            "jours ouvrés du privé"
+        );
+        assert_eq!(
+            fin_delai_defense(v, 0, lundi_samedi),
+            d(2026, 11, 23),
+            "jamais moins de deux jours"
+        );
+        let m = avant_de_decider(
+            EtatProcedure::InformationEmise,
+            true,
+            Some(d(2026, 11, 24)),
+            d(2026, 11, 23),
+            false,
+        );
         assert_eq!(m, vec![Manque::DelaiDefenseEnCours]);
-        let m = avant_de_decider(EtatProcedure::InformationEmise, true, Some(d(2026, 11, 24)), d(2026, 11, 24), true);
+        let m = avant_de_decider(
+            EtatProcedure::InformationEmise,
+            true,
+            Some(d(2026, 11, 24)),
+            d(2026, 11, 24),
+            true,
+        );
         assert_eq!(m, vec![Manque::SaisineConseilImposee]);
         let m = avant_de_decider(EtatProcedure::Engagee, false, None, d(2026, 11, 24), false);
         assert_eq!(m, vec![Manque::InformationNonEmise]);
@@ -874,33 +1030,58 @@ mod tests {
     fn echelle_et_sursis() {
         let j = d(2026, 11, 30);
         assert!(controler_sanction(&dec(CategorieSanction::Avertissement), j).is_ok());
-        assert_eq!(controler_sanction(&dec(CategorieSanction::ExclusionDefinitive), j), Err(Refus::HorsCompetence));
+        assert_eq!(
+            controler_sanction(&dec(CategorieSanction::ExclusionDefinitive), j),
+            Err(Refus::HorsCompetence)
+        );
         let mut e = dec(CategorieSanction::ExclusionEtablissement);
         assert_eq!(controler_sanction(&e, j), Err(Refus::DureeExclusion));
         e.duree_jours = Some(9);
         e.debut = Some(d(2026, 12, 1));
-        assert_eq!(controler_sanction(&e, j), Err(Refus::DureeExclusion), "9 jours refusés");
+        assert_eq!(
+            controler_sanction(&e, j),
+            Err(Refus::DureeExclusion),
+            "9 jours refusés"
+        );
         e.duree_jours = Some(3);
         assert!(controler_sanction(&e, j).is_ok());
         e.sursis = Sursis::Partiel;
         e.sursis_jours = Some(3);
-        assert_eq!(controler_sanction(&e, j), Err(Refus::SursisNonAdmis), "sursis partiel < durée");
+        assert_eq!(
+            controler_sanction(&e, j),
+            Err(Refus::SursisNonAdmis),
+            "sursis partiel < durée"
+        );
         e.sursis_jours = Some(1);
         assert!(controler_sanction(&e, j).is_ok());
         let mut b = dec(CategorieSanction::Blame);
         b.sursis = Sursis::Total;
-        assert_eq!(controler_sanction(&b, j), Err(Refus::SursisNonAdmis), "pas de sursis sur un blâme");
+        assert_eq!(
+            controler_sanction(&b, j),
+            Err(Refus::SursisNonAdmis),
+            "pas de sursis sur un blâme"
+        );
         b.sursis = Sursis::Aucun;
         b.alternative_proposee = true;
         assert_eq!(controler_sanction(&b, j), Err(Refus::AlternativeNonAdmise));
         let mut r = dec(CategorieSanction::Responsabilisation);
-        assert_eq!(controler_sanction(&r, j), Err(Refus::HeuresResponsabilisation));
+        assert_eq!(
+            controler_sanction(&r, j),
+            Err(Refus::HeuresResponsabilisation)
+        );
         r.heures = Some(21);
-        assert_eq!(controler_sanction(&r, j), Err(Refus::HeuresResponsabilisation));
+        assert_eq!(
+            controler_sanction(&r, j),
+            Err(Refus::HeuresResponsabilisation)
+        );
         r.heures = Some(12);
         assert!(controler_sanction(&r, j).is_ok());
         let s = dec(CategorieSanction::ExclusionService);
-        let s = DecisionSanction { duree_jours: Some(2), debut: Some(j), ..s };
+        let s = DecisionSanction {
+            duree_jours: Some(2),
+            debut: Some(j),
+            ..s
+        };
         assert_eq!(controler_sanction(&s, j), Err(Refus::ServiceAnnexe));
         assert_eq!(motivation("trop court"), Err(Refus::MotivationTropCourte));
     }
@@ -908,25 +1089,59 @@ mod tests {
     #[test]
     fn effacement_et_recours() {
         let j = d(2026, 11, 30);
-        assert_eq!(echeance_effacement(CategorieSanction::Avertissement, j), Some(d(2027, 9, 1)));
-        assert_eq!(echeance_effacement(CategorieSanction::Blame, j), Some(d(2028, 9, 1)));
-        assert_eq!(echeance_effacement(CategorieSanction::ExclusionClasse, j), Some(d(2029, 9, 1)));
-        assert_eq!(echeance_effacement(CategorieSanction::ExclusionDefinitive, j), None);
+        assert_eq!(
+            echeance_effacement(CategorieSanction::Avertissement, j),
+            Some(d(2027, 9, 1))
+        );
+        assert_eq!(
+            echeance_effacement(CategorieSanction::Blame, j),
+            Some(d(2028, 9, 1))
+        );
+        assert_eq!(
+            echeance_effacement(CategorieSanction::ExclusionClasse, j),
+            Some(d(2029, 9, 1))
+        );
+        assert_eq!(
+            echeance_effacement(CategorieSanction::ExclusionDefinitive, j),
+            None
+        );
         // CD-44 : avertissement du 30 juin, effacé à la rentrée.
-        assert_eq!(echeance_effacement(CategorieSanction::Avertissement, d(2027, 6, 30)), Some(d(2027, 9, 1)));
-        assert_eq!(revocable_jusqu_au(None, j, Some(d(2029, 9, 1))), Ok(d(2027, 8, 31)));
-        assert!(revocable_jusqu_au(Some(d(2027, 1, 1)), j, None).is_err(), "au moins l'année en cours");
+        assert_eq!(
+            echeance_effacement(CategorieSanction::Avertissement, d(2027, 6, 30)),
+            Some(d(2027, 9, 1))
+        );
+        assert_eq!(
+            revocable_jusqu_au(None, j, Some(d(2029, 9, 1))),
+            Ok(d(2027, 8, 31))
+        );
+        assert!(
+            revocable_jusqu_au(Some(d(2027, 1, 1)), j, None).is_err(),
+            "au moins l'année en cours"
+        );
         assert!(revocable_jusqu_au(Some(d(2029, 9, 1)), j, Some(d(2029, 9, 1))).is_err());
-        assert_eq!(recours_jusqu_au(CadreProcedure::Eple, j), Some(d(2027, 1, 30)));
+        assert_eq!(
+            recours_jusqu_au(CadreProcedure::Eple, j),
+            Some(d(2027, 1, 30))
+        );
         assert_eq!(recours_jusqu_au(CadreProcedure::PriveSousContrat, j), None);
         // Exclusion de 3 jours de classe à partir d'un vendredi : vendredi, lundi, mardi.
         assert_eq!(fin_exclusion(d(2026, 12, 4), 3, semaine), d(2026, 12, 8));
-        assert_eq!(fin_exclusion(d(2026, 12, 5), 1, semaine), d(2026, 12, 7), "commence au jour de classe suivant");
+        assert_eq!(
+            fin_exclusion(d(2026, 12, 5), 1, semaine),
+            d(2026, 12, 7),
+            "commence au jour de classe suivant"
+        );
     }
 
     #[test]
     fn pieces_et_mentions() {
-        let info = texte_information_prealable("PROC-2026-0001", "Insulte envers un surveillant.", 2, "ouvrables", true);
+        let info = texte_information_prealable(
+            "PROC-2026-0001",
+            "Insulte envers un surveillant.",
+            2,
+            "ouvrables",
+            true,
+        );
         assert!(mentions_obligatoires(NaturePieceProcedure::InformationPrealable, &info).is_ok());
         assert!(info.contains("représentants légaux"));
         assert_eq!(
@@ -956,12 +1171,31 @@ mod tests {
         let t = texte_notification(&n);
         assert!(t.contains("07/12/2026") && t.contains("01/09/2029") && t.contains("deux mois"));
         assert!(mentions_obligatoires(NaturePieceProcedure::NotificationSanction, &t).is_ok());
-        let p = texte_notification(&Notification { protegee: true, ..n });
-        assert!(!p.contains("07/12/2026"), "R-DS40 : notification protégée sans dates d'exécution");
-        let c = texte_notification(&Notification { conseil: true, ..n.clone() });
-        assert!(c.contains("conseil de discipline") && c.contains("huit jours") && !c.contains("deux mois"));
-        assert_eq!(appel_conseil_jusqu_au(CadreProcedure::Eple, d(2026, 11, 30)), Some(d(2026, 12, 8)));
-        assert!(texte_information_parent("P", CategorieSanction::Blame, d(2026, 11, 30)).contains("Blâme"));
+        let p = texte_notification(&Notification {
+            protegee: true,
+            ..n
+        });
+        assert!(
+            !p.contains("07/12/2026"),
+            "R-DS40 : notification protégée sans dates d'exécution"
+        );
+        let c = texte_notification(&Notification {
+            conseil: true,
+            ..n.clone()
+        });
+        assert!(
+            c.contains("conseil de discipline")
+                && c.contains("huit jours")
+                && !c.contains("deux mois")
+        );
+        assert_eq!(
+            appel_conseil_jusqu_au(CadreProcedure::Eple, d(2026, 11, 30)),
+            Some(d(2026, 12, 8))
+        );
+        assert!(
+            texte_information_parent("P", CategorieSanction::Blame, d(2026, 11, 30))
+                .contains("Blâme")
+        );
         // Privé (D6) : décision du chef après l'avis, voies du règlement intérieur, obligation scolaire rappelée.
         let pr = texte_notification(&Notification {
             cadre: CadreProcedure::PriveSousContrat,
@@ -973,9 +1207,17 @@ mod tests {
             apres_avis: Some(d(2026, 11, 27)),
             ..n.clone()
         });
-        assert!(pr.contains("avis du conseil") && pr.contains("27/11/2026") && pr.contains("règlement intérieur"));
+        assert!(
+            pr.contains("avis du conseil")
+                && pr.contains("27/11/2026")
+                && pr.contains("règlement intérieur")
+        );
         assert!(pr.contains("obligation scolaire") && !pr.contains("recteur"));
         assert!(mentions_obligatoires(NaturePieceProcedure::NotificationSanction, &pr).is_ok());
-        assert!(vos_droits(NaturePieceProcedure::ConvocationConseil, CadreProcedure::PriveSousContrat).contains("avis"));
+        assert!(vos_droits(
+            NaturePieceProcedure::ConvocationConseil,
+            CadreProcedure::PriveSousContrat
+        )
+        .contains("avis"));
     }
 }

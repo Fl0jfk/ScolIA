@@ -101,7 +101,12 @@ impl TestIdp {
 
     /// Comme [`Self::sign_id_token`], avec le claim `email_verified` au choix
     /// (`None` = claim absent, comme certains IdP).
-    pub fn sign_id_token_with(&self, nonce: &str, exp: i64, email_verified: Option<bool>) -> String {
+    pub fn sign_id_token_with(
+        &self,
+        nonce: &str,
+        exp: i64,
+        email_verified: Option<bool>,
+    ) -> String {
         let header = serde_json::json!({ "alg": "RS256", "typ": "JWT", "kid": self.kid });
         let mut claims = serde_json::json!({
             "iss": self.issuer,

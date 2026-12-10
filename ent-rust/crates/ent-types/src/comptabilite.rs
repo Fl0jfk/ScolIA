@@ -456,3 +456,142 @@ pub struct SuiviBudgetDto {
     pub vote_produits_centimes: i64,
     pub realise_produits_centimes: i64,
 }
+
+// ── États de contrôle (lot CG9, §21.7 : CGA-236 et CGA-237) ─────────────────────────────────────────────────────
+
+/// Une ligne du grand livre d'un compte (écritures **validées** seulement).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GrandLivreLigneDto {
+    pub date_ecriture: NaiveDate,
+    pub journal_code: String,
+    pub numero: Option<i64>,
+    pub piece_ref: Option<String>,
+    pub libelle: String,
+    /// Numéro du tiers (`C000123`), jamais un nom (R-CG21).
+    pub tiers_numero: Option<String>,
+    pub debit_centimes: i64,
+    pub credit_centimes: i64,
+    /// Solde progressif après la ligne (débit − crédit), report de début de période compris.
+    pub solde_centimes: i64,
+}
+
+/// Grand livre d'un compte sur une période.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GrandLivreDto {
+    pub compte_numero: String,
+    pub compte_libelle: String,
+    /// Solde (débit − crédit) des écritures validées antérieures au début de la période.
+    pub report_centimes: i64,
+    pub lignes: Vec<GrandLivreLigneDto>,
+    pub total_debit_centimes: i64,
+    pub total_credit_centimes: i64,
+    pub solde_centimes: i64,
+}
+
+/// Récapitulatif d'un journal sur une période.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct JournalRecapDto {
+    pub journal_code: String,
+    pub journal_libelle: String,
+    pub nb_ecritures: i64,
+    pub premier_numero: Option<i64>,
+    pub dernier_numero: Option<i64>,
+    pub debit_centimes: i64,
+    pub credit_centimes: i64,
+}
+
+/// Une ligne de la balance détaillée, à une date.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BalanceDetailLigneDto {
+    pub compte_numero: String,
+    pub compte_libelle: String,
+    pub debit_centimes: i64,
+    pub credit_centimes: i64,
+    pub solde_debiteur_centimes: i64,
+    pub solde_crediteur_centimes: i64,
+}
+
+/// Balance à la date `au` (toute l'ouverture de l'exercice si absente) : totaux et soldes par compte.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BalanceDetailleeDto {
+    pub au: Option<NaiveDate>,
+    pub lignes: Vec<BalanceDetailLigneDto>,
+    pub total_debit_centimes: i64,
+    pub total_credit_centimes: i64,
+}
+
+/// Solde d'un tiers par ancienneté (échéance, à défaut date d'écriture) ; les montants non lettrés les plus anciens sont réglés en premier.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BalanceAgeeLigneDto {
+    pub tiers_numero: String,
+    pub type_tiers: String,
+    pub non_echu_centimes: i64,
+    pub jusqu_a_30_centimes: i64,
+    pub de_31_a_60_centimes: i64,
+    pub de_61_a_90_centimes: i64,
+    pub plus_de_90_centimes: i64,
+    /// Règlements reçus ou versés en avance, au-delà de ce qui était dû.
+    pub avance_centimes: i64,
+    pub total_centimes: i64,
+}
+
+/// Balance âgée : créances (familles, clients, financeurs, personnel) et dettes (fournisseurs), par numéro de tiers.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BalanceAgeeDto {
+    pub au: NaiveDate,
+    pub creances: Vec<BalanceAgeeLigneDto>,
+    pub dettes: Vec<BalanceAgeeLigneDto>,
+    pub total_creances_centimes: i64,
+    pub total_dettes_centimes: i64,
+}
+
+// ── Lettrage des comptes de tiers (lot CG9, CGA-229) ────────────────────────────────────────────────────────────
+
+/// Une ligne de tiers validée et non lettrée, à lettrer.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LigneALettrerDto {
+    pub ligne_id: Uuid,
+    pub date_ecriture: NaiveDate,
+    pub journal_code: String,
+    pub numero: Option<i64>,
+    pub piece_ref: Option<String>,
+    pub libelle: String,
+    pub compte_numero: String,
+    /// Numéro du tiers, jamais un nom (R-CG21).
+    pub tiers_numero: String,
+    pub debit_centimes: i64,
+    pub credit_centimes: i64,
+}
+
+/// Corps de `POST /comptabilite/lettrage` (`comptabilite.saisir`) : lettre des lignes d'un même tiers et d'un même compte dont les débits
+/// égalent les crédits.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LettrerBody {
+    pub ligne_ids: Vec<Uuid>,
+}
+
+/// Corps de `POST /comptabilite/lettrage/annuler` : défait le lettrage auquel appartient la ligne.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DelettrerBody {
+    pub ligne_id: Uuid,
+}
+
+/// Un lettrage posé ou proposé.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LettrageDto {
+    /// Code posé (`A`, `B`… `AA`) ; vide pour une proposition.
+    pub code: String,
+    pub tiers_numero: String,
+    pub compte_numero: String,
+    pub ligne_ids: Vec<Uuid>,
+    pub montant_centimes: i64,
+}
+
+/// Résultat du lettrage automatique : débits et crédits de même montant, même tiers, même compte.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RapportLettrageDto {
+    pub lettrages: i64,
+    pub lignes: i64,
+}

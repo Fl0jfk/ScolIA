@@ -297,4 +297,115 @@ impl ApiClient {
         )
         .await
     }
+
+    /// `GET /comptabilite/etats/grand-livre?exercice=…&compte=…[&du=…][&au=…]`.
+    pub async fn cg_grand_livre(
+        &self,
+        exercice: Uuid,
+        compte: &str,
+        du: Option<chrono::NaiveDate>,
+        au: Option<chrono::NaiveDate>,
+    ) -> Result<GrandLivreDto, ApiError> {
+        let mut u = format!("/comptabilite/etats/grand-livre?exercice={exercice}&compte={compte}");
+        if let Some(d) = du {
+            u.push_str(&format!("&du={d}"));
+        }
+        if let Some(a) = au {
+            u.push_str(&format!("&au={a}"));
+        }
+        self.appel(Methode::Get, &u, None).await
+    }
+
+    /// `GET /comptabilite/etats/journaux?exercice=…[&du=…][&au=…]`.
+    pub async fn cg_journaux(
+        &self,
+        exercice: Uuid,
+        du: Option<chrono::NaiveDate>,
+        au: Option<chrono::NaiveDate>,
+    ) -> Result<Vec<JournalRecapDto>, ApiError> {
+        let mut u = format!("/comptabilite/etats/journaux?exercice={exercice}");
+        if let Some(d) = du {
+            u.push_str(&format!("&du={d}"));
+        }
+        if let Some(a) = au {
+            u.push_str(&format!("&au={a}"));
+        }
+        self.appel(Methode::Get, &u, None).await
+    }
+
+    /// `GET /comptabilite/etats/balance?exercice=…[&au=…]`.
+    pub async fn cg_balance_detaillee(
+        &self,
+        exercice: Uuid,
+        au: Option<chrono::NaiveDate>,
+    ) -> Result<BalanceDetailleeDto, ApiError> {
+        let mut u = format!("/comptabilite/etats/balance?exercice={exercice}");
+        if let Some(a) = au {
+            u.push_str(&format!("&au={a}"));
+        }
+        self.appel(Methode::Get, &u, None).await
+    }
+
+    /// `GET /comptabilite/etats/balance-agee?exercice=…&au=…`.
+    pub async fn cg_balance_agee(
+        &self,
+        exercice: Uuid,
+        au: chrono::NaiveDate,
+    ) -> Result<BalanceAgeeDto, ApiError> {
+        self.appel(
+            Methode::Get,
+            &format!("/comptabilite/etats/balance-agee?exercice={exercice}&au={au}"),
+            None,
+        )
+        .await
+    }
+
+    /// `GET /comptabilite/lettrage/lignes?tiers=…`.
+    pub async fn cg_lignes_a_lettrer(
+        &self,
+        tiers: Option<&str>,
+    ) -> Result<Vec<LigneALettrerDto>, ApiError> {
+        let q = match tiers.filter(|t| !t.trim().is_empty()) {
+            Some(t) => format!("?tiers={}", t.trim()),
+            None => String::new(),
+        };
+        self.appel(
+            Methode::Get,
+            &format!("/comptabilite/lettrage/lignes{q}"),
+            None,
+        )
+        .await
+    }
+
+    /// `GET /comptabilite/lettrage/propositions`.
+    pub async fn cg_lettrage_propositions(&self) -> Result<Vec<LettrageDto>, ApiError> {
+        self.appel(Methode::Get, "/comptabilite/lettrage/propositions", None)
+            .await
+    }
+
+    /// `POST /comptabilite/lettrage`.
+    pub async fn cg_lettrer(&self, b: &LettrerBody) -> Result<LettrageDto, ApiError> {
+        self.appel(Methode::Post, "/comptabilite/lettrage", Some(corps(b)?))
+            .await
+    }
+
+    /// `POST /comptabilite/lettrage/annuler`.
+    pub async fn cg_delettrer(&self, b: &DelettrerBody) -> Result<i64, ApiError> {
+        self.appel(
+            Methode::Post,
+            "/comptabilite/lettrage/annuler",
+            Some(corps(b)?),
+        )
+        .await
+    }
+
+    /// `POST /comptabilite/lettrage/auto`.
+    pub async fn cg_lettrer_auto(&self) -> Result<RapportLettrageDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            "/comptabilite/lettrage/auto",
+            Some(json!({})),
+        )
+        .await
+    }
 }

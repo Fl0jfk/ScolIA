@@ -73,17 +73,11 @@ impl Role {
     }
 
     pub fn can_manage_eleves(self) -> bool {
-        matches!(
-            self,
-            Self::Admin | Self::Direction | Self::Administratif
-        )
+        matches!(self, Self::Admin | Self::Direction | Self::Administratif)
     }
 
     pub fn can_manage_matieres(self) -> bool {
-        matches!(
-            self,
-            Self::Admin | Self::Direction | Self::Administratif
-        )
+        matches!(self, Self::Admin | Self::Direction | Self::Administratif)
     }
 
     pub fn can_saisir_notes(self) -> bool {
@@ -156,10 +150,7 @@ impl Role {
 
     /// Déposer / accorder un grant document élève.
     pub fn can_manage_documents(self) -> bool {
-        matches!(
-            self,
-            Self::Admin | Self::Direction | Self::Administratif
-        )
+        matches!(self, Self::Admin | Self::Direction | Self::Administratif)
     }
 
     /// Voir le tiroir santé sans grant : l'infirmerie seule. Socle 34 S0 (SD-01, SD-05) : ni la direction, ni
@@ -201,11 +192,7 @@ impl Role {
     pub fn can_scan_repas(self) -> bool {
         matches!(
             self,
-            Self::Admin
-                | Self::Direction
-                | Self::Administratif
-                | Self::Compta
-                | Self::Cpe
+            Self::Admin | Self::Direction | Self::Administratif | Self::Compta | Self::Cpe
         )
     }
 
@@ -239,10 +226,7 @@ impl Role {
 
     /// Ouvrir campagne réinscription / montée rapide (préparation rentrée).
     pub fn can_manage_continuum(self) -> bool {
-        matches!(
-            self,
-            Self::Admin | Self::Direction | Self::Administratif
-        )
+        matches!(self, Self::Admin | Self::Direction | Self::Administratif)
     }
 
     /// Paramétrer types / motifs incidents & sanctions.
@@ -341,7 +325,10 @@ mod tests {
     fn capacites_par_role() {
         assert!(Role::Cpe.can_trancher_justificatif());
         assert!(!Role::Prof.can_trancher_justificatif());
-        assert!(!Role::Prof.can_annuler_absence_vers_present(), "DA-02 : réservé à la vie scolaire");
+        assert!(
+            !Role::Prof.can_annuler_absence_vers_present(),
+            "DA-02 : réservé à la vie scolaire"
+        );
         assert!(Role::Cpe.can_annuler_absence_vers_present());
         assert!(Role::Infirmerie.can_read_all_eleves());
         assert!(!Role::Infirmerie.can_manage_eleves());
@@ -355,10 +342,23 @@ mod tests {
         assert!(!Role::Infirmerie.can_saisir_psy());
         assert!(!Role::Cpe.can_saisir_psy());
         // Socle 34 S0 (SD-01, SD-05) : secret médical et secret du psychologue.
-        for r in [Role::Admin, Role::Direction, Role::Administratif, Role::Cpe, Role::Prof, Role::Compta] {
+        for r in [
+            Role::Admin,
+            Role::Direction,
+            Role::Administratif,
+            Role::Cpe,
+            Role::Prof,
+            Role::Compta,
+        ] {
             assert!(!r.can_saisir_infirmerie(), "{r:?} ne lit pas la santé");
-            assert!(!r.can_read_sante_docs(), "{r:?} ne lit pas les pièces de santé");
-            assert!(!r.can_saisir_psy(), "{r:?} ne lit pas le dossier du psychologue");
+            assert!(
+                !r.can_read_sante_docs(),
+                "{r:?} ne lit pas les pièces de santé"
+            );
+            assert!(
+                !r.can_saisir_psy(),
+                "{r:?} ne lit pas le dossier du psychologue"
+            );
         }
         assert!(Role::Cpe.can_manage_edt());
         assert!(!Role::Prof.can_manage_edt());

@@ -86,9 +86,8 @@ impl OvhConfig {
         }
         let requise = |nom: &str| var(nom).ok_or_else(|| format!("{nom} manquante"));
         let endpoint_nom = var("ENT_SMS_OVH_ENDPOINT").unwrap_or_else(|| "ovh-eu".into());
-        let endpoint = endpoint_url(&endpoint_nom).ok_or_else(|| {
-            "ENT_SMS_OVH_ENDPOINT inconnu (ovh-eu, ovh-ca ou ovh-us)".to_string()
-        })?;
+        let endpoint = endpoint_url(&endpoint_nom)
+            .ok_or_else(|| "ENT_SMS_OVH_ENDPOINT inconnu (ovh-eu, ovh-ca ou ovh-us)".to_string())?;
         let cfg = Self {
             endpoint,
             application_key: requise("ENT_SMS_OVH_APPLICATION_KEY")?,
@@ -212,7 +211,9 @@ pub struct OvhClient {
 
 impl std::fmt::Debug for OvhClient {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("OvhClient").field("config", &self.config).finish()
+        f.debug_struct("OvhClient")
+            .field("config", &self.config)
+            .finish()
     }
 }
 
@@ -265,7 +266,10 @@ impl OvhClient {
             .parse()
             .map_err(|_| SmsError::Provider("OVH /auth/time : réponse illisible".into()))?;
         if rep.statut != 200 {
-            return Err(SmsError::Provider(format!("OVH /auth/time : HTTP {}", rep.statut)));
+            return Err(SmsError::Provider(format!(
+                "OVH /auth/time : HTTP {}",
+                rep.statut
+            )));
         }
         let ecart = serveur - maintenant_unix();
         if let Ok(mut g) = self.ecart.lock() {
@@ -281,12 +285,8 @@ impl OvhClient {
             "{}/sms/{}/jobs",
             self.config.endpoint, self.config.service_name
         );
-        let corps = serde_json_minimal(
-            message,
-            to,
-            &self.config.sender,
-            self.config.no_stop_clause,
-        );
+        let corps =
+            serde_json_minimal(message, to, &self.config.sender, self.config.no_stop_clause);
         let sig = signature(
             &self.config.application_secret,
             &self.config.consumer_key,
@@ -301,7 +301,10 @@ impl OvhClient {
                 methode: "POST",
                 url,
                 en_tetes: vec![
-                    ("X-Ovh-Application".into(), self.config.application_key.clone()),
+                    (
+                        "X-Ovh-Application".into(),
+                        self.config.application_key.clone(),
+                    ),
                     ("X-Ovh-Consumer".into(), self.config.consumer_key.clone()),
                     ("X-Ovh-Timestamp".into(), ts.to_string()),
                     ("X-Ovh-Signature".into(), sig),
@@ -336,7 +339,10 @@ const GSM_EXT: &str = "^{}\\[~]|€\u{c}";
 /// typographique ne sont plus déformés par un `7bit` forcé. Hypothèse à confirmer à l'essai
 /// OVH : le fournisseur choisit alors lui-même l'encodage 16 bits (voir N5).
 pub fn codage_pour(message: &str) -> &'static str {
-    if message.chars().all(|c| GSM_BASE.contains(c) || GSM_EXT.contains(c)) {
+    if message
+        .chars()
+        .all(|c| GSM_BASE.contains(c) || GSM_EXT.contains(c))
+    {
         "7bit"
     } else {
         "8bit"
@@ -491,14 +497,22 @@ mod tests {
                 },
             }),
         );
-        let id = c.envoyer("+33612345678", "Bonjour \"à tous\"").await.unwrap();
+        let id = c
+            .envoyer("+33612345678", "Bonjour \"à tous\"")
+            .await
+            .unwrap();
         assert_eq!(id, "4242");
         let v = vues.lock().unwrap();
         assert_eq!(v.len(), 2, "horloge puis envoi");
         let post = &v[1];
         assert_eq!(post.methode, "POST");
         assert!(post.url.ends_with("/sms/sms-ab1-1/jobs"));
-        let en = |n: &str| post.en_tetes.iter().find(|(k, _)| k == n).map(|(_, v)| v.clone());
+        let en = |n: &str| {
+            post.en_tetes
+                .iter()
+                .find(|(k, _)| k == n)
+                .map(|(_, v)| v.clone())
+        };
         assert_eq!(en("X-Ovh-Application").as_deref(), Some("AK"));
         assert_eq!(en("X-Ovh-Consumer").as_deref(), Some("CK"));
         let ts: i64 = en("X-Ovh-Timestamp").unwrap().parse().unwrap();
@@ -523,15 +537,23 @@ mod tests {
                 }),
             )
         };
-        assert!(faux(403, "{\"message\":\"This call has not been granted\"}")
+        assert!(
+            faux(403, "{\"message\":\"This call has not been granted\"}")
+                .envoyer("+33612345678", "x")
+                .await
+                .is_err()
+        );
+        assert!(faux(
+            200,
+            "{\"ids\":[],\"validReceivers\":[],\"invalidReceivers\":[\"+33\"]}"
+        )
+        .envoyer("+33", "x")
+        .await
+        .is_err());
+        assert!(faux(200, "pas du json")
             .envoyer("+33612345678", "x")
             .await
             .is_err());
-        assert!(faux(200, "{\"ids\":[],\"validReceivers\":[],\"invalidReceivers\":[\"+33\"]}")
-            .envoyer("+33", "x")
-            .await
-            .is_err());
-        assert!(faux(200, "pas du json").envoyer("+33612345678", "x").await.is_err());
     }
 
     #[test]

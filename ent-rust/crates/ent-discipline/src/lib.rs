@@ -17,8 +17,8 @@ pub mod effacement;
 pub mod evenements;
 pub mod execution;
 pub mod harcelement;
-pub mod projections;
 pub mod procedures;
+pub mod projections;
 pub mod punitions;
 pub mod regles;
 pub mod reprise;
@@ -29,22 +29,22 @@ pub use contenu::{controler, exiger_texte_famille, Alerte, NomProtege};
 pub use projections::{fait_famille, retour_declarant, FaitFamille, RetourDeclarant};
 pub use regles::{bornes, Cible, Geste, Refus};
 pub use vocab::{
-    Accompagnement, CadreProcedure, CodeFait, EtatIncident, EtatPunition, Gravite, IssueContestation,
-    LieuType, NaturePiece, NaturePunition, NatureSuite, ObjetConfisque, Origine, Precision,
-    PresenceRetenue, RemisePrevue, RoleImplique, SensObservation,
-    CategorieSanction, EtatProcedure, EtatRemise, FondementMesure, InstanceProcedure, ModeRemise,
-    MotifEngagement, MotifSaisine, NatureDefense, NaturePieceProcedure, QualiteDestinataire,
-    ReponseDemandeProcedure, ReponseSaisine, ServiceAnnexe, Sursis,
-    EtatAttendu, EtatResponsabilisation, IssueAlternative, MotifRemiseEleve, MotifSuspension, NatureStructure,
-    OrigineResponsabilisation, PorteeMesure, PresenceAccueil, QualiteSuspendu, SourceEtatAttendu,
-    DecisionDemande, MotifConsultation, MotifEffacement, MotifGel, QualiteDemandeur,
-    AuteurRecours, EtatSeance, FormationConseil, InstanceSeance, IssueRecours, MotifDeport, NatureRecours,
-    QualiteAudition, QualiteMembre,
-    EtatCasCommission, EtatMesure, EtatSeanceCommission, MotifCommission, MotifSuivi, NatureEntreeSuivi, NatureMesure,
-    OrigineMesure, QualiteCommission, VisibiliteSuivi, MotifLectureConfidentielle, SignataireEngagement,
-    CadreSignalement, DestinataireTransmission, EtapeSituation, EtatSignalement, EtatSituation, IssueSituation,
-    LienSituation, NatureSituation, PorteeEloignement, RoleSituation, SourceSignalement, TypeProtection,
-    ClotureAlerte, DestinataireExterne, EtatAlerteVigilance, IndicateurVigilance, ObjetSignalementExterne,
-    SensibiliteVigilance,
-    AutoriteExterne,
+    Accompagnement, AuteurRecours, AutoriteExterne, CadreProcedure, CadreSignalement,
+    CategorieSanction, ClotureAlerte, CodeFait, DecisionDemande, DestinataireExterne,
+    DestinataireTransmission, EtapeSituation, EtatAlerteVigilance, EtatAttendu, EtatCasCommission,
+    EtatIncident, EtatMesure, EtatProcedure, EtatPunition, EtatRemise, EtatResponsabilisation,
+    EtatSeance, EtatSeanceCommission, EtatSignalement, EtatSituation, FondementMesure,
+    FormationConseil, Gravite, IndicateurVigilance, InstanceProcedure, InstanceSeance,
+    IssueAlternative, IssueContestation, IssueRecours, IssueSituation, LienSituation, LieuType,
+    ModeRemise, MotifCommission, MotifConsultation, MotifDeport, MotifEffacement, MotifEngagement,
+    MotifGel, MotifLectureConfidentielle, MotifRemiseEleve, MotifSaisine, MotifSuivi,
+    MotifSuspension, NatureDefense, NatureEntreeSuivi, NatureMesure, NaturePiece,
+    NaturePieceProcedure, NaturePunition, NatureRecours, NatureSituation, NatureStructure,
+    NatureSuite, ObjetConfisque, ObjetSignalementExterne, Origine, OrigineMesure,
+    OrigineResponsabilisation, PorteeEloignement, PorteeMesure, Precision, PresenceAccueil,
+    PresenceRetenue, QualiteAudition, QualiteCommission, QualiteDemandeur, QualiteDestinataire,
+    QualiteMembre, QualiteSuspendu, RemisePrevue, ReponseDemandeProcedure, ReponseSaisine,
+    RoleImplique, RoleSituation, SensObservation, SensibiliteVigilance, ServiceAnnexe,
+    SignataireEngagement, SourceEtatAttendu, SourceSignalement, Sursis, TypeProtection,
+    VisibiliteSuivi,
 };

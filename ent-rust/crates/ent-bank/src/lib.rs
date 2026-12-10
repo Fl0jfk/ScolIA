@@ -169,8 +169,7 @@ impl BankConnector {
     }
 
     pub fn ingest_count(&self) -> usize {
-        self.ingest_count
-            .load(std::sync::atomic::Ordering::Relaxed)
+        self.ingest_count.load(std::sync::atomic::Ordering::Relaxed)
     }
 
     /// Ingest relevé — dry-run = parse only ; live = stub (pas encore d'API banque).
@@ -209,7 +208,10 @@ SEPA-B;2500;rejected;AC04\n";
         assert_eq!(lines.len(), 2);
         assert_eq!(lines[0].result, BankLineResult::Settled);
         assert_eq!(lines[1].motif.as_deref(), Some("AC04"));
-        assert_eq!(plan_action_ligne(&lines[0]).action, BankMatchAction::Execute);
+        assert_eq!(
+            plan_action_ligne(&lines[0]).action,
+            BankMatchAction::Execute
+        );
         assert_eq!(plan_action_ligne(&lines[1]).action, BankMatchAction::Reject);
     }
 }

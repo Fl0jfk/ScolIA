@@ -514,7 +514,9 @@ mod tests {
         ));
         let vues = f.vues.lock().unwrap();
         assert!(vues[0].starts_with("DELETE /"), "{}", vues[0]);
-        assert!(vues[0].to_lowercase().contains("authorization: aws4-hmac-sha256"));
+        assert!(vues[0]
+            .to_lowercase()
+            .contains("authorization: aws4-hmac-sha256"));
     }
 
     #[test]

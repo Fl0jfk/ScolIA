@@ -317,29 +317,84 @@ mod tests {
         // retenue manquée, une confiscation ou une contestation ne s'y affichent pas.
         assert_eq!(titre_chronologie(PUNITION_DONNEE), Some("Punition"));
         // Lot D3 : l'engagement et la décision non notifiée n'y entrent pas ; l'information préalable et la notification oui.
-        assert_eq!(titre_chronologie(SANCTION_NOTIFIEE), Some("Décision disciplinaire"));
-        for t in [PROCEDURE_ENGAGEE, SANCTION_PRONONCEE, PROCEDURE_DEMANDEE, DEFENSE_RECUE, PIECE_REMISE] {
+        assert_eq!(
+            titre_chronologie(SANCTION_NOTIFIEE),
+            Some("Décision disciplinaire")
+        );
+        for t in [
+            PROCEDURE_ENGAGEE,
+            SANCTION_PRONONCEE,
+            PROCEDURE_DEMANDEE,
+            DEFENSE_RECUE,
+            PIECE_REMISE,
+        ] {
             assert_eq!(titre_chronologie(t), None, "{t}");
         }
-        for t in [PUNITION_ANNULEE, RETENUE_MANQUEE, OBJET_CONFISQUE, PUNITION_CONTESTEE, EXCLUSION_COURS] {
+        for t in [
+            PUNITION_ANNULEE,
+            RETENUE_MANQUEE,
+            OBJET_CONFISQUE,
+            PUNITION_CONTESTEE,
+            EXCLUSION_COURS,
+        ] {
             assert_eq!(titre_chronologie(t), None, "{t}");
         }
         // Lot D4 : les effets publiés, la remise, la suspension d'un parent et l'accueil n'entrent pas au dossier.
-        for t in [EXCLUSION_EFFET, ELEVE_REMIS, SUSPENSION_ACCES, ACCUEIL_EXCLUSION_POINTE, RESPONSABILISATION_HEURES,
-                  SURSIS_ECHU, LISTE_ACCUEIL_LUE] {
+        for t in [
+            EXCLUSION_EFFET,
+            ELEVE_REMIS,
+            SUSPENSION_ACCES,
+            ACCUEIL_EXCLUSION_POINTE,
+            RESPONSABILISATION_HEURES,
+            SURSIS_ECHU,
+            LISTE_ACCUEIL_LUE,
+        ] {
             assert_eq!(titre_chronologie(t), None, "{t}");
         }
-        assert_eq!(titre_chronologie(SURSIS_REVOQUE), Some("Décision disciplinaire"));
+        assert_eq!(
+            titre_chronologie(SURSIS_REVOQUE),
+            Some("Décision disciplinaire")
+        );
         // Lot D5 : le travail du conseil (séance, votes, PV) n'entre pas au dossier ; la décision y entre par sa
         // notification, et une réforme sur recours aussi.
-        for t in [CONSEIL_SAISI, CONSEIL_PLANIFIE, CONVOCATION_EMISE, CONSEIL_VOTE, CONSEIL_DECIDE, PV_SIGNE,
-                  RECOURS_FORME, DOSSIER_MEMBRE_CONSULTE, CONSEIL_AVIS,
-                  SUIVI_OUVERT, SUIVI_ENTREE, ENGAGEMENT_SIGNE, SUIVI_CLOS, MESURE_PREVUE, MESURE_TERMINEE,
-                  COMMISSION_PROPOSEE, COMMISSION_SAISIE, COMMISSION_PLANIFIEE, COMMISSION_INVITATION,
-                  COMMISSION_CAS_EXAMINE, COMMISSION_TENUE, ANCIEN_DOSSIER_REQUALIFIE,
-                  SITUATION_SIGNALEE, SITUATION_OUVERTE, SITUATION_ETAPE, SITUATION_FAITS_ETABLIS, ELOIGNEMENT_POSE,
-                  ELOIGNEMENT_LEVE, PROTECTION_POSEE, SITUATION_TRANSMISE, SITUATION_CLOSE, VIGILANCE_ALERTE,
-                  VIGILANCE_ALERTE_CLOSE, SIGNALEMENT_EXTERNE, SANCTION_ENREGISTREE, REPRISE_EXECUTEE] {
+        for t in [
+            CONSEIL_SAISI,
+            CONSEIL_PLANIFIE,
+            CONVOCATION_EMISE,
+            CONSEIL_VOTE,
+            CONSEIL_DECIDE,
+            PV_SIGNE,
+            RECOURS_FORME,
+            DOSSIER_MEMBRE_CONSULTE,
+            CONSEIL_AVIS,
+            SUIVI_OUVERT,
+            SUIVI_ENTREE,
+            ENGAGEMENT_SIGNE,
+            SUIVI_CLOS,
+            MESURE_PREVUE,
+            MESURE_TERMINEE,
+            COMMISSION_PROPOSEE,
+            COMMISSION_SAISIE,
+            COMMISSION_PLANIFIEE,
+            COMMISSION_INVITATION,
+            COMMISSION_CAS_EXAMINE,
+            COMMISSION_TENUE,
+            ANCIEN_DOSSIER_REQUALIFIE,
+            SITUATION_SIGNALEE,
+            SITUATION_OUVERTE,
+            SITUATION_ETAPE,
+            SITUATION_FAITS_ETABLIS,
+            ELOIGNEMENT_POSE,
+            ELOIGNEMENT_LEVE,
+            PROTECTION_POSEE,
+            SITUATION_TRANSMISE,
+            SITUATION_CLOSE,
+            VIGILANCE_ALERTE,
+            VIGILANCE_ALERTE_CLOSE,
+            SIGNALEMENT_EXTERNE,
+            SANCTION_ENREGISTREE,
+            REPRISE_EXECUTEE,
+        ] {
             assert_eq!(titre_chronologie(t), None, "{t}");
         }
         assert!(titre_chronologie(SANCTION_REFORMEE).is_some());
