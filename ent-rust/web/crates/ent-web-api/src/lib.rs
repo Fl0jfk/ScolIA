@@ -59,6 +59,7 @@ mod evaluations_v7;
 mod evaluations_v8;
 mod finances;
 mod finances_comptes;
+mod frm;
 mod inclusion;
 mod individu;
 mod inscriptions;

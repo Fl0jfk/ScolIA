@@ -63,6 +63,7 @@ pub mod evaluations_v8;
 pub mod finances;
 pub mod finances_comptes;
 pub mod finances_grilles;
+pub mod frm;
 pub mod fusion;
 pub mod identifiants;
 pub mod identite;

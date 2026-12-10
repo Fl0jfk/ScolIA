@@ -146,6 +146,9 @@ pub const CAMPAGNES: &str = "/web/campagnes";
 pub const RENCONTRES: &str = "/web/rencontres";
 pub const RENDEZ_VOUS: &str = "/web/rendez-vous";
 pub const FORMULAIRES: &str = "/web/formulaires";
+/// Socle 18 : moteur de formulaires (création par les personnels, réponse des familles et des élèves).
+pub const FORMULAIRES_FRM: &str = "/web/frm";
+pub const FORMULAIRES_A_REPONDRE: &str = "/web/frm/a-repondre";
 /// Finances (S2-9) : comptabilité (personnel) et factures des payeurs (familles).
 pub const COMPTABILITE: &str = "/web/comptabilite";
 /// Socle 48 : écritures comptables (droit `comptabilite.lire`, sans rôle par défaut).
@@ -525,6 +528,25 @@ pub fn entrees_avec_moteur(droits: Droits, moteur: &DroitsMoteur) -> Vec<EntreeN
     if droits.portail_famille || droits.mes_absences || moteur.peut_gerer_formulaires() {
         v.push(entree("Formulaires", FORMULAIRES, NomIcone::Annonce));
     }
+    // Socle 18 : créer et suivre des formulaires (le serveur borne l'audience selon la portée) ; la famille et l'élève
+    // répondent depuis « Formulaires à remplir ».
+    if moteur.a("formulaires.creer")
+        || moteur.a("formulaires.valider")
+        || moteur.a_etablissement("formulaires.gerer")
+    {
+        v.push(entree(
+            "Créer un formulaire",
+            FORMULAIRES_FRM,
+            NomIcone::Annonce,
+        ));
+    }
+    if droits.portail_famille || droits.mes_absences {
+        v.push(entree(
+            "Formulaires à remplir",
+            FORMULAIRES_A_REPONDRE,
+            NomIcone::Annonce,
+        ));
+    }
     if moteur.peut_lancer_campagne() {
         v.push(entree("Campagnes", CAMPAGNES, NomIcone::Annonce));
     }
@@ -734,6 +756,7 @@ mod tests {
                 PROCEDURE_FAMILLE,
                 RENDEZ_VOUS,
                 FORMULAIRES,
+                FORMULAIRES_A_REPONDRE,
                 SANTE_ENFANT,
                 VOYAGES,
                 MESSAGES,
@@ -793,6 +816,7 @@ mod tests {
                 ABSENCES,
                 PROCEDURE_FAMILLE,
                 FORMULAIRES,
+                FORMULAIRES_A_REPONDRE,
                 VOYAGES,
                 MESSAGES
             ]
@@ -1094,6 +1118,7 @@ mod tests {
                 PROCEDURE_FAMILLE,
                 RENDEZ_VOUS,
                 FORMULAIRES,
+                FORMULAIRES_A_REPONDRE,
                 SANTE_ENFANT,
                 VOYAGES,
                 MESSAGES,
@@ -1195,6 +1220,30 @@ mod tests {
         assert!(gerer.peut_lire_facturation() && gerer.peut_gerer_facturation());
         let v = adresses(droits_du_role("prof"), &DroitsMoteur::default());
         assert!(!v.contains(&COMPTABILITE.to_string()));
+    }
+
+    /// Socle 18 : « Créer un formulaire » selon le moteur de droits ; « Formulaires à remplir » pour les familles et élèves.
+    #[test]
+    fn formulaires_du_moteur_selon_le_moteur_de_droits() {
+        let sans = adresses(droits_du_role("prof"), &DroitsMoteur::default());
+        assert!(!sans.contains(&FORMULAIRES_FRM.to_string()));
+        for action in ["formulaires.creer", "formulaires.valider"] {
+            let moteur = DroitsMoteur::new(vec![droit(action, "mes_classes")]);
+            assert!(
+                adresses(droits_du_role("prof"), &moteur).contains(&FORMULAIRES_FRM.to_string()),
+                "{action}"
+            );
+        }
+        let gerer = DroitsMoteur::new(vec![droit("formulaires.gerer", "etablissement")]);
+        assert!(adresses(droits_du_role("administratif"), &gerer)
+            .contains(&FORMULAIRES_FRM.to_string()));
+        for role in ["parent", "eleve"] {
+            let v = adresses(droits_du_role(role), &DroitsMoteur::default());
+            assert!(v.contains(&FORMULAIRES_A_REPONDRE.to_string()), "{role}");
+            assert!(!v.contains(&FORMULAIRES_FRM.to_string()), "{role}");
+        }
+        let prof = adresses(droits_du_role("prof"), &DroitsMoteur::default());
+        assert!(!prof.contains(&FORMULAIRES_A_REPONDRE.to_string()));
     }
 
     /// Socle 48 : les écritures n'apparaissent qu'avec `comptabilite.lire` (aucun rôle par défaut).
