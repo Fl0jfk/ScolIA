@@ -67,6 +67,8 @@ fn tableau_trie_et_filtre() {
         date,
         salarie: Some(s.into()),
     };
+    let proche_hors_horizon = tableau(vec![e(Nature::TitreSejour, d(2027, 2, 20), "z")], auj, 30);
+    assert!(proche_hors_horizon.is_empty());
     let t = tableau(
         vec![
             e(Nature::FinEssai, d(2026, 12, 20), "b"),

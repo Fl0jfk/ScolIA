@@ -156,7 +156,7 @@ pub struct Echeance {
     pub salarie: Option<String>,
 }
 
-/// Tableau trié : dépassées d'abord, puis par date, puis par nature. Ne garde que ce qui est dépassé ou à moins de `horizon_jours`.
+/// Tableau trié : dépassées d'abord, puis par date, puis par nature. Ne garde que ce qui est dépassé, du jour ou à moins de `horizon_jours` (une échéance proche au-delà de l'horizon est écartée).
 pub fn tableau(
     mut v: Vec<Echeance>,
     aujourdhui: Date,
@@ -171,7 +171,8 @@ pub fn tableau(
             (e, n)
         })
         .filter(|(e, n)| {
-            *n != Niveau::Lointaine || jours_entre(aujourdhui, e.date) <= horizon_jours
+            matches!(n, Niveau::Depassee | Niveau::Aujourdhui)
+                || jours_entre(aujourdhui, e.date) <= horizon_jours
         })
         .collect()
 }
