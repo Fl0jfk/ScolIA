@@ -866,6 +866,9 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 ### Socle 48, lot CG1 (suite, 2026-12-09)
 **2965** `cg1_analytique` (axes fixes, sections, répartition analytique des lignes de charge et de produit ; unicité `(etablissement_id, id)` ajoutée aux lignes d'écriture). Précède 2980 dans le tableau de `migrate.rs` (règle 38). Compteurs (règle 28) : **+3 tables avec RLS** (`tests_rls.rs`), registre des données **+3** (domaine `comptabilite`). 2966–2979 libres.
 
+### Socle 48, lot CG2 (2026-12-10)
+**2966** `cg2_budget` (budgets en versions : brouillon, proposé, voté avec date, instance et référence de la délibération ; une seule version en cours par exercice ; lignes par compte de charge ou de produit, immuables hors brouillon ; gestes budgétaires ajoutés à la liste fermée du journal). Précède 2980 dans le tableau de `migrate.rs` (règle 38). Compteur RLS (règle 28) : +2 (`ent_cg_budget`, `ent_cg_budget_ligne`). Additive et rejouable.
+
 **2980** `paie_rh11_referentiels` (paramètres de plateforme datés, sourcés et à double validation ; paramètres de l'employeur ; garde `ent_trg_paie_parametre_garde` avec `search_path` posé : valeur validée immuable, fermeture ou remplacement seulement). Ajoutée **à la fin** de `migrate.rs` (règle 38). +1 table RLS (`ent_paie_param_employeur`) ; registre des données +2.
 
 ## Mise à jour du 2026-12-10 (paie, lot RH12b, `claude/project-thread-1vbhod`)
