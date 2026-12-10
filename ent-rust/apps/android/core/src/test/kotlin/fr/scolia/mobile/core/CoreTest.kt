@@ -192,6 +192,14 @@ class CapacitesTest {
     }
 
     @Test
+    fun fiche_eleve_allegee_pour_le_personnel_qui_a_l_annuaire() {
+        assertTrue(Capacites.espacePour(me("prof"), droitsProf + Droit("eleves.annuaire", "mes_classes")).contient(Module.ELEVES))
+        assertFalse(Capacites.espacePour(me("prof"), droitsProf).contient(Module.ELEVES))
+        assertFalse(Capacites.espacePour(me("parent"), emptyList()).contient(Module.ELEVES))
+        assertFalse(Capacites.espacePour(me("eleve", "el1"), emptyList()).contient(Module.ELEVES))
+    }
+
+    @Test
     fun saisie_de_notes_par_la_grille_avec_le_droit() {
         // Palier « notes eva » : la saisie passe par `/eva/*` (l'ancienne `POST /eleves/{id}/notes` reste fermée, 410).
         val e = Capacites.espacePour(me("x"), listOf(Droit("notes.saisir", "designes", listOf("c1"))))

@@ -118,6 +118,7 @@ struct EcranModule: View {
         case .mesAmenagements: EcranMesAmenagements(modele: modele, me: me, espace: espace)
         case .elevesAmenages: EcranElevesAmenages(modele: modele)
         case .mesConvocations: EcranMesConvocations(modele: modele)
+        case .eleves: EcranEleves(modele: modele)
         case .profil: EcranProfil(modele: modele, me: me)
         }
     }
