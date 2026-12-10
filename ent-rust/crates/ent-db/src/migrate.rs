@@ -339,6 +339,7 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("2366_acc_desaccords_sources"),
     m!("2380_agenda_ag0_rencontres"),
     m!("2381_agenda_evenement"),
+    m!("2384_agenda_rdv"),
     m!("2386_agenda_reservation_lieu"),
     m!("2400_cdt_c0_correctifs"),
     m!("2401_cdt_reglages_natures"),
