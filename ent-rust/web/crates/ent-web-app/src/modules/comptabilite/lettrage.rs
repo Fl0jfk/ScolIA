@@ -116,9 +116,9 @@ mod tests {
     use super::*;
     use chrono::NaiveDate;
 
-    fn l(d: i64, c: i64) -> LigneALettrerDto {
+    fn l(n: u128, d: i64, c: i64) -> LigneALettrerDto {
         LigneALettrerDto {
-            ligne_id: Uuid::new_v4(),
+            ligne_id: Uuid::from_u128(n),
             date_ecriture: NaiveDate::from_ymd_opt(2026, 12, 3).unwrap(),
             journal_code: "VT".into(),
             numero: Some(12),
@@ -133,13 +133,13 @@ mod tests {
 
     #[test]
     fn phrase_sans_nom_de_tiers() {
-        let p = phrase_ligne_a_lettrer(&l(12000, 0));
+        let p = phrase_ligne_a_lettrer(&l(1, 12000, 0));
         assert!(p.contains("C000123") && p.contains("n°12") && p.contains("débit"));
     }
 
     #[test]
     fn solde_de_la_selection() {
-        let (a, b) = (l(12000, 0), l(0, 12000));
+        let (a, b) = (l(1, 12000, 0), l(2, 0, 12000));
         let ids = vec![a.ligne_id, b.ligne_id];
         assert_eq!(solde_selection(&[a.clone(), b], &ids), 0);
         assert_eq!(
