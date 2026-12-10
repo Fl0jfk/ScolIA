@@ -401,6 +401,7 @@ pub mod postbac_pba7;
 mod paie_rh2;
 pub mod comptabilite;
 mod comptabilite_analytique;
+mod comptabilite_budget;
 mod comptabilite_faits;
 mod comptabilite_fec;
 mod comptabilite_plan;
