@@ -30,6 +30,7 @@ pub fn routes() -> Router<AppState> {
         .route("/bourses/dossiers/{id}/annulation", post(annuler))
         .route("/bourses/dossiers/{id}/historique", get(historique))
         .route("/eleves/{id}/bourses/dossiers", get(de_l_eleve))
+        .route("/moi/bourses", get(mes_dossiers))
         .layer(axum::middleware::map_response(sans_cache))
 }
 
@@ -94,4 +95,9 @@ async fn historique(State(st): State<AppState>, s: EntSession, Path(id): Path<Uu
 
 async fn de_l_eleve(State(st): State<AppState>, s: EntSession, Path(id): Path<Uuid>) -> Res<Json<Vec<DossierVue>>> {
     json(st.ent.bourses_dossiers_eleve_for_actor(s.etablissement_id, s.user_id, &s.role, id).await)
+}
+
+/// Lot B1 : la famille et l'élève majeur lisent leurs dossiers (motif codé seulement, jamais le texte libre).
+async fn mes_dossiers(State(st): State<AppState>, s: EntSession) -> Res<Json<Vec<ent_db::bourses_b1::DossierFamilleVue>>> {
+    json(st.ent.bourses_mes_dossiers_for_actor(s.etablissement_id, s.user_id, &s.role).await)
 }

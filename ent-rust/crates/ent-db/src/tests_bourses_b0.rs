@@ -47,11 +47,11 @@ async fn parcours_d_un_dossier_de_la_demande_a_l_accord_puis_l_annulation() {
     let d = ent.bourses_dossier_accorder_for_actor(etab, compta, "compta", d.id, ac(2, 3, 45_000, "deduction")).await.unwrap();
     assert_eq!((d.statut.as_str(), d.echelon, d.montant_annuel_centimes), ("accordee", Some(3), Some(45_000)));
     // Un dossier accordé ne se refuse pas ; il s'annule avec un motif.
-    let refus_apres = ent.bourses_dossier_refuser_for_actor(etab, compta, "compta", d.id, MotiverDossier { version: 3, motif: "non".into() }).await;
+    let refus_apres = ent.bourses_dossier_refuser_for_actor(etab, compta, "compta", d.id, MotiverDossier { version: 3, motif: "non".into(), motif_code: None }).await;
     assert!(matches!(refus_apres, Err(EntDbError::Refus(RefusMetier::Conflit, _))));
-    let sans_motif = ent.bourses_dossier_annuler_for_actor(etab, compta, "compta", d.id, MotiverDossier { version: 3, motif: "  ".into() }).await;
+    let sans_motif = ent.bourses_dossier_annuler_for_actor(etab, compta, "compta", d.id, MotiverDossier { version: 3, motif: "  ".into(), motif_code: None }).await;
     assert!(matches!(sans_motif, Err(EntDbError::Refus(RefusMetier::Invalide, _))));
-    let d = ent.bourses_dossier_annuler_for_actor(etab, compta, "compta", d.id, MotiverDossier { version: 3, motif: "Erreur de saisie".into() }).await.unwrap();
+    let d = ent.bourses_dossier_annuler_for_actor(etab, compta, "compta", d.id, MotiverDossier { version: 3, motif: "Erreur de saisie".into(), motif_code: None }).await.unwrap();
     assert_eq!((d.statut.as_str(), d.montant_annuel_centimes), ("annulee", None));
 
     // L'historique garde les quatre états ; il ne se modifie pas.
@@ -84,7 +84,7 @@ async fn une_campagne_close_n_accepte_plus_de_dossier_et_le_refus_est_definitif(
     let autre = OuvrirDossier { campagne_id: camp.id, eleve_id: cast.eleve_lea_id, reference_externe: None };
     assert!(matches!(ent.bourses_dossier_ouvrir_for_actor(etab, dir, "direction", autre).await, Err(EntDbError::Refus(RefusMetier::Conflit, _))));
     // Les dossiers en cours se décident quand même ; le refus porte un motif et ne se rouvre pas.
-    let r = ent.bourses_dossier_refuser_for_actor(etab, dir, "direction", d.id, MotiverDossier { version: 1, motif: "Ressources au-dessus du plafond".into() }).await.unwrap();
+    let r = ent.bourses_dossier_refuser_for_actor(etab, dir, "direction", d.id, MotiverDossier { version: 1, motif: "Ressources au-dessus du plafond".into(), motif_code: None }).await.unwrap();
     assert_eq!(r.statut, "refusee");
     let apres = ent.bourses_dossier_instruire_for_actor(etab, dir, "direction", d.id, InstruireDossier { version: 2 }).await;
     assert!(matches!(apres, Err(EntDbError::Refus(RefusMetier::Conflit, _))));

@@ -56,6 +56,8 @@ pub struct DossierVue {
     pub montant_annuel_centimes: Option<i64>,
     pub mode_versement: Option<String>,
     pub motif: Option<String>,
+    /// Motif codé (lot B1) : seule forme que la famille lit.
+    pub motif_code: Option<String>,
     pub reference_externe: Option<String>,
     pub version: i32,
 }
@@ -69,6 +71,7 @@ pub struct HistoriqueDossierVue {
     pub montant_annuel_centimes: Option<i64>,
     pub mode_versement: Option<String>,
     pub motif: Option<String>,
+    pub motif_code: Option<String>,
     pub auteur_user_id: Uuid,
     pub cree_le: DateTime<Utc>,
 }
@@ -110,6 +113,9 @@ pub struct AccorderDossier {
 pub struct MotiverDossier {
     pub version: i32,
     pub motif: String,
+    /// Motif codé (lot B1, Q5) : ce que la famille lira à la place du texte libre. Absent : la famille ne voit qu'un motif générique.
+    #[serde(default)]
+    pub motif_code: Option<String>,
 }
 
 /// L'année scolaire s'écrit `AAAA-AAAA` avec deux années consécutives.
@@ -279,7 +285,7 @@ impl PgEnt {
 
     pub async fn bourses_dossier_instruire_for_actor(&self, etab: Uuid, acteur: Uuid, role: &str, id: Uuid, cmd: InstruireDossier) -> Result<DossierVue, EntDbError> {
         self.b0_droit(etab, acteur, role).await?;
-        self.b0_geste(etab, acteur, id, cmd.version, "instruction", None, None).await
+        self.b0_geste(etab, acteur, id, cmd.version, "instruction", None, None, None).await
     }
 
     pub async fn bourses_dossier_accorder_for_actor(&self, etab: Uuid, acteur: Uuid, role: &str, id: Uuid, cmd: AccorderDossier) -> Result<DossierVue, EntDbError> {
@@ -293,19 +299,21 @@ impl PgEnt {
         if !matches!(cmd.mode_versement.as_str(), "deduction" | "famille") {
             return Err(refus(RefusMetier::Invalide, "mode de versement : deduction ou famille"));
         }
-        self.b0_geste(etab, acteur, id, cmd.version, "accord", None, Some((cmd.echelon, cmd.montant_annuel_centimes, cmd.mode_versement))).await
+        self.b0_geste(etab, acteur, id, cmd.version, "accord", None, None, Some((cmd.echelon, cmd.montant_annuel_centimes, cmd.mode_versement))).await
     }
 
     pub async fn bourses_dossier_refuser_for_actor(&self, etab: Uuid, acteur: Uuid, role: &str, id: Uuid, cmd: MotiverDossier) -> Result<DossierVue, EntDbError> {
         self.b0_droit(etab, acteur, role).await?;
         let motif = motif_valide(&cmd.motif)?;
-        self.b0_geste(etab, acteur, id, cmd.version, "refus", Some(motif), None).await
+        let code = crate::bourses_b1::motif_code_valide(cmd.motif_code.as_deref())?;
+        self.b0_geste(etab, acteur, id, cmd.version, "refus", Some(motif), code, None).await
     }
 
     pub async fn bourses_dossier_annuler_for_actor(&self, etab: Uuid, acteur: Uuid, role: &str, id: Uuid, cmd: MotiverDossier) -> Result<DossierVue, EntDbError> {
         self.b0_droit(etab, acteur, role).await?;
         let motif = motif_valide(&cmd.motif)?;
-        self.b0_geste(etab, acteur, id, cmd.version, "annulation", Some(motif), None).await
+        let code = crate::bourses_b1::motif_code_valide(cmd.motif_code.as_deref())?;
+        self.b0_geste(etab, acteur, id, cmd.version, "annulation", Some(motif), code, None).await
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -317,6 +325,7 @@ impl PgEnt {
         version: i32,
         geste: &str,
         motif: Option<String>,
+        motif_code: Option<String>,
         accord: Option<(i16, i64, String)>,
     ) -> Result<DossierVue, EntDbError> {
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
@@ -343,7 +352,7 @@ impl PgEnt {
         sqlx::query(
             "UPDATE brs_dossier SET statut = $3, version = version + 1, modifie_le = now(),
                     echelon = CASE WHEN $3 IN ('accordee') THEN $4 ELSE echelon END,
-                    montant_annuel_centimes = $5, mode_versement = $6, motif = $7,
+                    montant_annuel_centimes = $5, mode_versement = $6, motif = $7, motif_code = $10,
                     decide_par = CASE WHEN $8 THEN $9 ELSE decide_par END, decide_le = CASE WHEN $8 THEN now() ELSE decide_le END
               WHERE etablissement_id = $1 AND id = $2",
         )
@@ -356,6 +365,7 @@ impl PgEnt {
         .bind(&motif)
         .bind(decide)
         .bind(acteur)
+        .bind(&motif_code)
         .execute(&mut *tx)
         .await
         .map_err(db)?;
@@ -415,7 +425,7 @@ impl PgEnt {
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
         b0_dossier(&mut tx, etab, id).await?;
         let rows = sqlx::query(
-            "SELECT version, geste, statut, echelon, montant_annuel_centimes, mode_versement, motif, auteur_user_id, cree_le
+            "SELECT version, geste, statut, echelon, montant_annuel_centimes, mode_versement, motif, motif_code, auteur_user_id, cree_le
                FROM brs_dossier_historique WHERE etablissement_id = $1 AND dossier_id = $2 ORDER BY version",
         )
         .bind(etab)
@@ -434,6 +444,7 @@ impl PgEnt {
                 montant_annuel_centimes: r.get("montant_annuel_centimes"),
                 mode_versement: r.get("mode_versement"),
                 motif: r.get("motif"),
+                motif_code: r.get("motif_code"),
                 auteur_user_id: r.get("auteur_user_id"),
                 cree_le: r.get("cree_le"),
             })
@@ -461,7 +472,7 @@ async fn b0_campagne(conn: &mut PgConnection, etab: Uuid, id: Uuid) -> Result<Ca
 
 async fn b0_dossier(conn: &mut PgConnection, etab: Uuid, id: Uuid) -> Result<DossierVue, EntDbError> {
     let r = sqlx::query(
-        "SELECT id, campagne_id, eleve_id, statut, echelon, montant_annuel_centimes, mode_versement, motif, reference_externe, version
+        "SELECT id, campagne_id, eleve_id, statut, echelon, montant_annuel_centimes, mode_versement, motif, motif_code, reference_externe, version
            FROM brs_dossier WHERE etablissement_id = $1 AND id = $2",
     )
     .bind(etab)
@@ -479,6 +490,7 @@ async fn b0_dossier(conn: &mut PgConnection, etab: Uuid, id: Uuid) -> Result<Dos
         montant_annuel_centimes: r.get("montant_annuel_centimes"),
         mode_versement: r.get("mode_versement"),
         motif: r.get("motif"),
+        motif_code: r.get("motif_code"),
         reference_externe: r.get("reference_externe"),
         version: r.get("version"),
     })
@@ -487,8 +499,8 @@ async fn b0_dossier(conn: &mut PgConnection, etab: Uuid, id: Uuid) -> Result<Dos
 async fn b0_historique(conn: &mut PgConnection, etab: Uuid, id: Uuid, version: i32, geste: &str, acteur: Uuid) -> Result<(), EntDbError> {
     sqlx::query(
         "INSERT INTO brs_dossier_historique (id, etablissement_id, dossier_id, version, geste, statut, echelon, montant_annuel_centimes,
-                mode_versement, motif, auteur_user_id)
-         SELECT $1, etablissement_id, id, $3, $4, statut, echelon, montant_annuel_centimes, mode_versement, motif, $5
+                mode_versement, motif, motif_code, auteur_user_id)
+         SELECT $1, etablissement_id, id, $3, $4, statut, echelon, montant_annuel_centimes, mode_versement, motif, motif_code, $5
            FROM brs_dossier WHERE etablissement_id = $2 AND id = $6",
     )
     .bind(Uuid::new_v4())
