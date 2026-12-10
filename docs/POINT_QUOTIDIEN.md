@@ -6,6 +6,28 @@ Légende des étapes d'un socle (D-021) : C = conception Opus, Pe = passe person
 
 ---
 
+## 2026-12-10 (jeudi soir, 18 h 45 Paris) — point du jour
+
+Point court (consigne d'économie du quota). Pas de veille de la PR 93 : les verdicts viennent des runs d'ENT relevés ce soir.
+
+**Sur ENT.** ENT = **ea6bc15c** (PR 428, avis de sécurité lettre 0.11.26, RUSTSEC-2026-0665). **Pas de verdict sur cette tête** : son run « ENT Rust » est en cours depuis 13 h 32 UTC. **Dernier run « ENT Rust » vert : a2cb9a55** (CG1, hier 15 h 32 UTC). Depuis, **quatre têtes d'ENT sont rouges** : 27a04a7f (paie RH11), 590466bb (paie RH12), a186f301 (comptabilité CG1b), 6dbc458d (CG2). Causes relevées : 6dbc458d = « cargo deny » seul (avis lettre, corrigé par la 428) ; 590466bb et a186f301 = archive et clippy du frontend, plus la tranche labo 16 et le contrôle « aucun test ne disparaît » sur a186f301. Je n'ai pas encore le détail des causes pour 27a04a7f et 590466bb (archive frontend, sans journal).
+
+Versées depuis hier soir (une douzaine, par famille) : **paie (socle 49)** RH11 référentiels datés, RH12 moteur de calcul ; **comptabilité (socle 48)** CG1b routes HTTP, CG2 budget en versions ; **CI et sécurité** 428 (lettre) après 417 (serde) ; plus les PR du socle 5, 47 et 51 versées hier soir.
+
+**Prêt mais pas encore sur ENT** : 100 PR ouvertes vers ENT, vingt-huit hors brouillon : 439 (agenda AG4), 438 (formulaires WF1), 437 et 436 et 427 (paie), 435 (inclusion IN10b), 434 et 430 (mobile MB3a, MB4), 433 (foyers A3a), 432 (compétences WC2), 431 (PBA2), 429 (CG9), 425 (bourses), 412, 394, 389, 382, 368, 354, 352, 344, 323, 317, 296, 281, 275, et deux anciennes (262, 92).
+
+**En cours** : un fil de code actif (lot suivant, fil 82).
+
+**Conçu mais pas codé** : la file écrite sur ent-mc0hoe n'a pas été remise à jour depuis le 26.
+
+**Décisions attendues de Florian** : aucune. L'autorisation permanente de versement tient ; avec ENT rouge, la règle est un versement à la fois et correction en avant en priorité.
+
+**À fournir par Florian plus tard** : rien de nouveau (F-08 Scaleway, F-09 comptes Apple et Google Play avant mars 2027, exports anonymisés Charlemagne ; voir `A_FOURNIR_PAR_FLORIAN.md`).
+
+**Ce qui a coincé** : ENT rouge sur quatre têtes de suite (archive frontend, clippy frontend, tranche labo, avis de dépendance), ce qui rallonge tous les délais ; durée d'un run vert d'ENT : médiane 55 min jusqu'au 2 décembre, 105 à 208 min du 3 au 8, 69 min le 9 (relevé fait à la demande de Florian). Nouveaux avis de dépendance à répétition (serde, lettre) qui rendent « cargo deny » rouge pour toutes les PR à chaque fois. Les PR anciennes (275, 281, 296, 317, 323, 344, 352, 354) sont toujours sans fil actif.
+
+---
+
 ## 2026-12-09 (mercredi soir, 18 h 45 Paris) — point du jour
 
 Point court (consigne d'économie du quota). Pas de veille de la PR 93 : les verdicts viennent des runs d'ENT relevés ce soir.
