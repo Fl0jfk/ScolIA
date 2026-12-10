@@ -494,8 +494,8 @@ mod tests {
         let a = [0u16, 1, 4, 5, 6, 7, 8];
         let b = [2u16, 3, 9, 10, 11, 12, 13];
         let r = [jours(1, &a), jours(2, &b)];
-        let mut chez_a = 0;
-        let mut chez_b = 0;
+        let mut chez_a = 0_i32;
+        let mut chez_b = 0_i32;
         let mut jour = d("2026-09-01");
         while jour <= d("2027-06-30") {
             match foyer_du_jour(&r, &[], jour) {
