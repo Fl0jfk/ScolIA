@@ -9,7 +9,7 @@ use uuid::Uuid;
 
 fn annee_unique() -> String {
     // Une année par exécution : la base de test est partagée entre les passes.
-    let n = (Uuid::new_v4().as_u128() % 7000) as i32 + 2100;
+    let n = (Uuid::new_v4().as_u128() % 200) as i32 + 2000;
     format!("{n}-{}", n + 1)
 }
 

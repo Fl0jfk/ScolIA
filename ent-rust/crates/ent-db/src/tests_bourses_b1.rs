@@ -8,7 +8,7 @@ use chrono::Duration;
 use uuid::Uuid;
 
 fn annee_unique() -> String {
-    let n = (Uuid::new_v4().as_u128() % 7000) as i32 + 2100;
+    let n = (Uuid::new_v4().as_u128() % 200) as i32 + 2000;
     format!("{n}-{}", n + 1)
 }
 
