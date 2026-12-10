@@ -684,6 +684,11 @@ mod coordonnees;
 pub use coordonnees::*;
 #[path = "dossier_contact.rs"]
 mod contact;
+#[path = "dossier_foyers.rs"]
+mod foyers;
+pub use foyers::foyer_du_jour_tx;
+#[path = "dossier_liens_juridiques.rs"]
+mod liens_juridiques;
 pub use contact::*;
 
 // ---------------------------------------------------------------------------
@@ -1528,6 +1533,21 @@ impl PgEnt {
             return Err(invalide("lien réservé à l'élève majeur"));
         }
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
+        let (incoherent,): (bool,) = sqlx::query_as(
+            "SELECT COALESCE(bool_or(qualite IS NOT NULL AND autorite_parentale <> $3), false)
+               FROM ent_eleve_lien WHERE etablissement_id = $1 AND id = $2",
+        )
+        .bind(etab)
+        .bind(lien_id)
+        .bind(saisie.autorite_parentale && !soi_meme)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(db)?;
+        if incoherent {
+            return Err(EntDbError::ConflitDossier(
+                "l'autorité de ce lien est fixée par une décision juridique : passer par une décision",
+            ));
+        }
         if let Some(f) = saisie.foyer_id {
             self.exiger_foyer_tx(&mut tx, etab, f).await?;
         }
@@ -2179,6 +2199,26 @@ impl PgEnt {
         // Liens : doublons (même élève) retirés et copiés tels quels dans la table de fusion
         // (D-036 : copie typée, colonne pour colonne), autres déplacés. La clé étrangère vers la
         // fusion est différée : la ligne de fusion est écrite en fin de transaction.
+        // Un lien en doublon qui porte des décisions juridiques (A4a, ajout seul) ne peut pas disparaître : la fusion attend.
+        let (decisions,): (bool,) = sqlx::query_as(
+            "SELECT EXISTS (SELECT 1 FROM ent_eleve_lien l JOIN ent_eleve_lien_decision d
+                              ON d.etablissement_id = l.etablissement_id AND d.lien_id = l.id
+                             WHERE l.etablissement_id = $1 AND l.personne_id = $2
+                               AND EXISTS (SELECT 1 FROM ent_eleve_lien c
+                                            WHERE c.etablissement_id = l.etablissement_id
+                                              AND c.eleve_id = l.eleve_id AND c.personne_id = $3))",
+        )
+        .bind(etab)
+        .bind(source.id)
+        .bind(cible.id)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(db)?;
+        if decisions {
+            return Err(EntDbError::ConflitDossier(
+                "fusion impossible : un lien en doublon porte des décisions juridiques, à traiter d'abord",
+            ));
+        }
         let fusion_id = Uuid::new_v4();
         let liens_supprimes: Vec<(Uuid,)> = sqlx::query_as(
             "WITH sup AS (
