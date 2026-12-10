@@ -96,6 +96,7 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("personnels/missions") view=modules::personnels_missions::PageMissions/>
                     <Route path=path!("personnels/repartition") view=modules::personnels_repartition::PageRepartition/>
                     <Route path=path!("personnels/revue-acces") view=modules::personnels_revue::PageRevueAcces/>
+                    <Route path=path!("documents/courrier") view=modules::registre_courrier::PageRegistreCourrier/>
                     <Route path=path!("appel") view=modules::appel::PageAppel/>
                     <Route path=path!("classes") view=modules::classes::PageClasses/>
                     <Route path=path!("classes/:id") view=modules::classes::PageClasse/>
@@ -119,14 +120,21 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("personnel/parametrage-absences") view=modules::absences_personnels::PageParametrageAbsences/>
                     <Route path=path!("accompagnement") view=modules::accompagnement::PageAccompagnement/>
                     <Route path=path!("accompagnement/eleves/:id") view=modules::accompagnement::PageAccompagnementEleve/>
+                    <Route path=path!("inclusion") view=modules::inclusion::PageInclusion/>
+                    <Route path=path!("inclusion/modeles-traduits") view=modules::inclusion::PageModelesTraduits/>
                     <Route path=path!("amenagements") view=modules::amenagements::PageAmenagements/>
                     <Route path=path!("sante-enfant") view=modules::sante_famille::PageSanteEnfant/>
+                    <Route path=path!("sante/consignes") view=modules::sante_consignes::PageConsignesSante/>
+                    <Route path=path!("sante/inaptitudes") view=modules::sante_inaptitudes::PageInaptitudes/>
                     <Route path=path!("infirmerie") view=modules::infirmerie::PageInfirmerie/>
                     <Route path=path!("infirmerie/eleves/:id") view=modules::infirmerie::PageInfirmerieEleve/>
                     <Route path=path!("infirmerie/eleves/:id/urgence") view=modules::infirmerie::PageFicheUrgence/>
                     <Route path=path!("eleves") view=modules::eleves::PageListeEleves/>
                     <Route path=path!("eleves/:id") view=PageEleve/>
+                    <Route path=path!("eleves/:id/enseignements") view=modules::enseignements_eleve::PageEnseignementsEleve/>
                     <Route path=path!("eleves/:id/dossier") view=modules::dossier::PageFicheEleve/>
+                    <Route path=path!("fiches/propositions") view=modules::eleves_qualite::PagePropositionsEleves/>
+                    <Route path=path!("fiches/doublons") view=modules::eleves_qualite::PageDoublonsEleves/>
                     <Route path=path!("inscriptions") view=modules::inscriptions::PageInscriptions/>
                     <Route path=path!("reinscription") view=modules::inscriptions::PageReinscription/>
                     <Route path=path!("cahier") view=modules::cahier::PageCahier/>
@@ -144,19 +152,30 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("cahier/inspection/lecture") view=modules::cahier::PageLectureInspection/>
                     <Route path=path!("cahier/archives") view=modules::cahier::PageArchives/>
                     <Route path=path!("cahier/progressions") view=modules::cahier::PageProgressions/>
+                    <Route path=path!("cahier/exercices/:travail") view=modules::cahier::PageExercices/>
                     <Route path=path!("cahier/rendu/:id") view=modules::cahier::PageRendu/>
                     <Route path=path!("cahier/suivi/:id") view=modules::cahier::PageSuiviRendus/>
                     <Route path=path!("agenda") view=modules::cahier::PageAgenda/>
                     <Route path=path!("mon-agenda") view=modules::agenda::PageMonAgenda/>
                     <Route path=path!("salles") view=modules::agenda::salles::PageSalles/>
                     <Route path=path!("voyages") view=modules::voyages::PageVoyages/>
+                    <Route path=path!("materiel") view=modules::materiel::PageMateriel/>
                     <Route path=path!("voyages/nouveau") view=modules::voyages::PageNouveauVoyage/>
                     <Route path=path!("voyages/serie") view=modules::voyages::PageNouvelleSerie/>
                     <Route path=path!("voyages/:id") view=modules::voyages::PageVoyage/>
                     <Route path=path!("comptabilite") view=modules::finances::PageComptabilite/>
+                    <Route path=path!("comptabilite/ecritures") view=modules::comptabilite::PageEcritures/>
+                    <Route path=path!("guichet") view=modules::finances_comptes::PageGuichet/>
+                    <Route path=path!("comptes-debiteurs") view=modules::finances_comptes::PageComptesDebiteurs/>
+                    <Route path=path!("repartition-payeurs") view=modules::finances_comptes::PageRepartitionFamille/>
+                    <Route path=path!("journal-financier") view=modules::finances_comptes::PageJournalFinancier/>
+                    <Route path=path!("payeurs") view=modules::finances_comptes::PagePayeurs/>
                     <Route path=path!("mes-factures") view=modules::finances::PageFinancesFamille/>
                     <Route path=path!("messages") view=modules::messagerie::PageMessages/>
                     <Route path=path!("messages/nouveau") view=modules::messagerie::PageNouveauMessage/>
+                    <Route path=path!("messages/non-traites") view=modules::messagerie_suivi::PageNonTraites/>
+                    <Route path=path!("messages/liens-a-verifier") view=modules::messagerie_suivi::PageLiensAVerifier/>
+                    <Route path=path!("parametres/messagerie") view=modules::messagerie_suivi::PagePlageCalme/>
                     <Route path=path!("messages/:id") view=modules::messagerie::PageConversation/>
                     <Route path=path!("securite") view=modules::securite::PageSecurite/>
                     // Transverse « individu » : mes autres comptes (tout compte), fiches reliées (direction, secrétariat).
@@ -184,6 +203,16 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("discipline") view=modules::discipline::PageFileDiscipline/>
                     <Route path=path!("discipline/declarer") view=modules::discipline::PageDeclarerIncident/>
                     <Route path=path!("discipline/incidents/:id") view=modules::discipline::PageIncident/>
+                    <Route path=path!("discipline/punitions/donner") view=modules::discipline::PageDonnerPunition/>
+                    <Route path=path!("discipline/punitions") view=modules::discipline::PageMesPunitions/>
+                    <Route path=path!("discipline/punitions/a-suivre") view=modules::discipline::PageASuivre/>
+                    <Route path=path!("discipline/retenues") view=modules::discipline::PagePlanningRetenues/>
+                    <Route path=path!("discipline/retenues/:id") view=modules::discipline::PageSeanceRetenue/>
+                    <Route path=path!("discipline/procedures") view=modules::discipline::PageProcedures/>
+                    <Route path=path!("discipline/procedures/:id") view=modules::discipline::PageProcedure/>
+                    <Route path=path!("discipline/remises") view=modules::discipline::PageRemises/>
+                    <Route path=path!("discipline/famille") view=modules::discipline::PageProcedureFamille/>
+                    <Route path=path!("discipline/saisines") view=modules::discipline::PageSaisines/>
                     <Route path=path!("signalements") view=modules::assiduite_vs::signalements::PageSignalements/>
                     <Route path=path!("evaluations") view=modules::evaluations::PageEvaluations/>
                     <Route path=path!("evaluations/grille") view=modules::evaluations::PageGrilleV3/>
@@ -191,13 +220,34 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("evaluations/classes/:id") view=modules::evaluations::PageVueClasse/>
                     <Route path=path!("evaluations/conseils/:id") view=modules::evaluations::PageConseil/>
                     <Route path=path!("evaluations/bulletins") view=modules::evaluations::PageBulletins/>
+                    // Socle 21, lot V10 : pilotage, évaluations communes, charge d'évaluations.
+                    <Route path=path!("evaluations/pilotage") view=modules::evaluations_pilotage::PagePilotage/>
+                    <Route path=path!("evaluations/communes") view=modules::evaluations_pilotage::PageCommunes/>
+                    <Route path=path!("evaluations/communes/:id") view=modules::evaluations_pilotage::PageCommune/>
+                    <Route path=path!("evaluations/charge") view=modules::evaluations_pilotage::PageCharge/>
+                    // Socle 21, lot V15 : secrétariat des bulletins (contrôle, programmation, lots, registre, guichet).
+                    <Route path=path!("evaluations/secretariat") view=modules::evaluations_secretariat::PageSecretariat/>
+                    <Route path=path!("evaluations/guichet-bulletins") view=modules::evaluations_secretariat::PageGuichet/>
                     <Route path=path!("evaluations/eleves/:id") view=modules::evaluations::PageEvaluationsEleve/>
+                    <Route path=path!("evaluations/eleves/:id/detail") view=modules::evaluations_famille::PageReleveExplique/>
+                    <Route path=path!("evaluations/fin-de-periode") view=modules::evaluations_periode::PageFinDePeriode/>
+                    <Route path=path!("evaluations/corrections") view=modules::evaluations_periode::PageCorrections/>
                     <Route path=path!("referentiel") view=modules::referentiel_admin::PageReferentiel/>
                     <Route path=path!("referentiel/annees") view=modules::referentiel_admin::PageAnnees/>
                     <Route path=path!("referentiel/structure") view=modules::referentiel_admin::PageStructure/>
                     <Route path=path!("referentiel/classes") view=modules::referentiel_admin::PageClassesAdmin/>
                     <Route path=path!("referentiel/calendrier") view=modules::referentiel_admin::PageCalendrier/>
                     <Route path=path!("referentiel/grille") view=modules::referentiel_admin::PageGrille/>
+                    <Route path=path!("referentiel/offre") view=modules::matieres_offre::PageMatieresOffre/>
+                    <Route path=path!("referentiel/cours") view=modules::cours_enseignement::PageCours/>
+                    <Route path=path!("referentiel/groupes") view=modules::groupes_structure::PageGroupes/>
+                    <Route path=path!("referentiel/calendrier-annee") view=modules::calendrier_structure::PageCalendrierAnnee/>
+                    <Route path=path!("referentiel/enseignements-controle") view=modules::enseignements_eleve::PageControleEnseignements/>
+                    <Route path=path!("referentiel/offre-gestion") view=modules::offre_gestion::PageOffreGestion/>
+                    <Route path=path!("referentiel/regles-choix") view=modules::offre_gestion::PageReglesChoix/>
+                    <Route path=path!("referentiel/semaines") view=modules::semaines_structure::PageSemaines/>
+                    <Route path=path!("referentiel/grilles") view=modules::grilles_structure::PageGrilles/>
+                    <Route path=path!("referentiel/periodisations") view=modules::periodisations_structure::PagePeriodisations/>
                     <Route path=path!("direction/securite") view=modules::securite::PagePolitiqueSecurite/>
                     <Route path=path!("direction/protections") view=modules::protections::PageProtections/>
                     <Route path=path!("direction/fiches-reliees") view=modules::individu::PageFichesReliees/>

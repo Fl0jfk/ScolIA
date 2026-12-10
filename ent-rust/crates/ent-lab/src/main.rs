@@ -806,10 +806,12 @@ async fn explorer_repas_bourses(
                 eleve_id: cast.eleve_lea_id,
                 activite_id: midi.id,
                 jour: jour_prevenance,
-                motif: "Sortie scolaire".into(),
+                cause: domain_eleve::CauseDispense::SortieScolaire,
                 source: DispenseSource::Parent,
                 actor_user_id: Some(cast.parent_lea.user_id.to_string()),
             },
+            // R0 : la veille du jour dispensé, avant l'heure limite (le scénario ne dépend pas de la date réelle).
+            instant_lab(jour_prevenance - Duration::days(1)),
         )
         .await
         .map_err(|e| e.to_string())?;
@@ -845,10 +847,11 @@ async fn explorer_repas_bourses(
                 eleve_id: cast.eleve_lea_id,
                 activite_id: midi.id,
                 jour: NaiveDate::from_ymd_opt(2026, 10, 15).unwrap(),
-                motif: "Intrusion".into(),
+                cause: domain_eleve::CauseDispense::Autre,
                 source: DispenseSource::Parent,
                 actor_user_id: Some(cast.parent_tom.user_id.to_string()),
             },
+            instant_lab(NaiveDate::from_ymd_opt(2026, 10, 14).unwrap()),
         )
         .await;
     if narc.is_ok() {
@@ -942,7 +945,7 @@ async fn explorer_repas_bourses(
         }
     }
     let jour_badge = jour_badge.ok_or("aucun jour ouvré libre pour le badge")?;
-    let (passage, eleve_scan) = ent
+    let (passage, eleve_scan, _consignes) = ent
         .scan_badge_repas_for_actor(
             cast.etablissement_id,
             Role::Cpe.as_str(),
@@ -950,6 +953,8 @@ async fn explorer_repas_bourses(
             RepasActiviteKind::Midi,
             jour_badge,
             cast.cpe.user_id,
+            instant_lab(jour_badge),
+            None,
         )
         .await
         .map_err(|e| e.to_string())?;
@@ -964,6 +969,8 @@ async fn explorer_repas_bourses(
             RepasActiviteKind::Midi,
             jour_badge,
             cast.cpe.user_id,
+            instant_lab(jour_badge),
+            None,
         )
         .await;
     if doublon.is_ok() {
@@ -977,6 +984,8 @@ async fn explorer_repas_bourses(
             RepasActiviteKind::Midi,
             jour_prevenance,
             cast.cpe.user_id,
+            instant_lab(jour_prevenance),
+            None,
         )
         .await;
     if refuse_dispense.is_ok() {
@@ -990,6 +999,8 @@ async fn explorer_repas_bourses(
             RepasActiviteKind::Midi,
             jour_badge,
             cast.cpe.user_id,
+            instant_lab(jour_badge),
+            None,
         )
         .await;
     if inconnu.is_ok() {
@@ -1014,6 +1025,8 @@ async fn explorer_repas_bourses(
             RepasActiviteKind::Midi,
             jour_badge,
             cast.parent_lea.user_id,
+            instant_lab(jour_badge),
+            None,
         )
         .await;
     if refuse_parent.is_ok() {
@@ -10538,4 +10551,10 @@ async fn explorer_observabilite_pra(
         "PRA: inventaire d'intégrité vérifiable (lignes + digest par table + empreinte de schéma), procédure inventaire → sauvegarde → restauration → vérification — les scripts pg_dump/pg_restore et les snapshots RDB Scaleway restent la mécanique de sauvegarde (absents de cette machine)",
     );
     Ok(())
+}
+
+/// Instant du scénario : midi (UTC) du jour donné, après l'heure limite de 9 h 30 (Paris) et le même jour civil
+/// à Paris, pour que les règles de jour du lot R0 (R-RS8, R-RS9) s'appliquent à la date simulée, pas à l'horloge.
+fn instant_lab(jour: NaiveDate) -> chrono::DateTime<chrono::Utc> {
+    chrono::DateTime::from_naive_utc_and_offset(jour.and_hms_opt(10, 0, 0).expect("10 h valide"), chrono::Utc)
 }

@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "crates/ent-types",
     "crates/ent-pdf",
+    "crates/ent-paie",
     "crates/ent-events",
     "crates/domain-eleve",
     "crates/ent-brain",
@@ -19,10 +20,13 @@ members = [
     "crates/ent-lab",
     "crates/ent-reprise",
     "crates/ent-discipline",
+    "crates/ent-echanges",
+    "crates/ent-visio",
 ]
 default-members = [
     "crates/ent-types",
     "crates/ent-pdf",
+    "crates/ent-paie",
     "crates/ent-events",
     "crates/domain-eleve",
     "crates/ent-brain",
@@ -39,6 +43,8 @@ default-members = [
     "crates/ent-lab",
     "crates/ent-reprise",
     "crates/ent-discipline",
+    "crates/ent-echanges",
+    "crates/ent-visio",
 ]
 
 [workspace.package]

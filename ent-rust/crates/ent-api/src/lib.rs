@@ -41,9 +41,13 @@ mod finances_grilles;
 mod inscriptions;
 mod inscriptions_decisions;
 mod inscriptions_pieces;
+mod documents_courrier;
 mod documents_verif;
 mod internat;
 mod internat_nuit;
+mod accueil;
+mod visio;
+mod visio_transport;
 mod internat_securite;
 mod internat_rentree;
 mod internat_sorties;
@@ -66,6 +70,8 @@ mod structure_cours;
 mod structure_groupes;
 mod structure_offre;
 mod structure_periodes;
+mod comptabilite;
+mod materiel;
 mod voyages;
 mod voyages_achats;
 mod voyages_v0d;
@@ -147,6 +153,9 @@ mod inclusion_in7b;
 mod inclusion_in8a;
 mod inclusion_in8d;
 mod inclusion_in9;
+mod competences_c1;
+mod competences_c2;
+mod competences_c3;
 pub mod tenant;
 mod ui;
 
@@ -476,6 +485,8 @@ mod tests_edt_s2;
 mod tests_sante_module;
 #[cfg(all(test, feature = "labo"))]
 mod tests_finances;
+#[cfg(all(test, feature = "labo"))]
+mod tests_comptabilite;
 #[cfg(all(test, feature = "labo"))]
 mod tests_structure;
 #[cfg(all(test, feature = "labo"))]

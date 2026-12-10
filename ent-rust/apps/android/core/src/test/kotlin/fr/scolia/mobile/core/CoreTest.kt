@@ -170,10 +170,25 @@ class CapacitesTest {
     fun inclusion_mes_amenagements_pour_l_eleve_et_la_famille_mes_eleves_pour_le_personnel_sans_appel() {
         assertTrue(Capacites.espacePour(me("parent"), emptyList()).contient(Module.MES_AMENAGEMENTS))
         assertTrue(Capacites.espacePour(me("eleve", "el1"), emptyList()).contient(Module.MES_AMENAGEMENTS))
+        // Formulaires à remplir (socle 18) : famille et élève seulement ; le personnel passe par le web.
+        assertTrue(Capacites.espacePour(me("parent"), emptyList()).contient(Module.FORMULAIRES))
+        assertTrue(Capacites.espacePour(me("eleve", "el1"), emptyList()).contient(Module.FORMULAIRES))
+        assertTrue(!Capacites.espacePour(me("prof"), emptyList()).contient(Module.FORMULAIRES))
         assertFalse(Capacites.espacePour(me("prof"), droitsProf).contient(Module.AESH), "un professeur passe par l'appel")
         assertFalse(Capacites.espacePour(me("cpe"), listOf(Droit("appel.verifier", "etablissement"))).contient(Module.AESH))
         assertFalse(Capacites.espacePour(me("parent"), emptyList()).contient(Module.AESH))
         assertTrue(Capacites.espacePour(me("aesh"), emptyList()).contient(Module.AESH))
+    }
+
+    @Test
+    fun inclusion_in10b_convocations_pour_la_famille_et_l_eleve_liste_pour_qui_lit_les_amenagements() {
+        assertTrue(Capacites.espacePour(me("parent"), emptyList()).contient(Module.MES_CONVOCATIONS))
+        assertTrue(Capacites.espacePour(me("eleve", "el1"), emptyList()).contient(Module.MES_CONVOCATIONS))
+        assertFalse(Capacites.espacePour(me("prof"), droitsProf).contient(Module.MES_CONVOCATIONS))
+        val lecteur = listOf(Droit("amenagements.lire", "mes_classes"))
+        assertTrue(Capacites.espacePour(me("prof"), droitsProf + lecteur).contient(Module.ELEVES_AMENAGES))
+        assertFalse(Capacites.espacePour(me("prof"), droitsProf).contient(Module.ELEVES_AMENAGES), "sans le droit, pas de liste")
+        assertFalse(Capacites.espacePour(me("parent"), emptyList()).contient(Module.ELEVES_AMENAGES))
     }
 
     @Test
