@@ -123,6 +123,9 @@ class ApiClient(
     val appli: String = APPLI_INCONNUE,
     /** Générateur de clés d'idempotence (UUID v4) ; injectable pour les tests. */
     private val nouvelleCle: () -> String = { UUID.randomUUID().toString() },
+    /** Clé de l'appareil (MB4) : si elle est fournie, toute requête authentifiée porte `X-ScolIA-Signature`. */
+    private val signataire: SignataireAppareil? = null,
+    private val horloge: HorlogeServeur = HorlogeServeur(),
 ) {
     internal val json = Json {
         ignoreUnknownKeys = true
@@ -382,11 +385,14 @@ class ApiClient(
             if (authentifie) {
                 val t = jeton() ?: throw ErreurApi.NonAuthentifie("Session absente.")
                 put("Authorization", "Bearer $t")
+                var cleIdem = ""
                 // Toute écriture authentifiée porte une clé d'idempotence (§5.2) ; l'authentification (`/auth/*`)
                 // est hors registre côté serveur : pas de clé (aucun mot de passe ni jeton conservé).
                 if (methode in ECRITURES && !chemin.startsWith("/auth")) {
-                    put("Idempotency-Key", cle ?: nouvelleCle())
+                    cleIdem = cle ?: nouvelleCle()
+                    put("Idempotency-Key", cleIdem)
                 }
+                signataire?.let { put(SignatureAppareil.EN_TETE, signer(it, methode, chemin, corps, cleIdem)) }
             }
         }
         val reponse = try {
@@ -400,6 +406,18 @@ class ApiClient(
         }
         if (reponse.statut in 200..299) return reponse.corps
         throw erreurDe(reponse, authentifie, chemin)
+    }
+
+    /**
+     * Signature MB4. Les routes `/mobile/appareils/{id}/…` sont des gestes ★ : le titulaire confirme (biométrie ou code)
+     * au moment de signer, et la signature l'atteste (`p=1`).
+     */
+    private suspend fun signer(s: SignataireAppareil, methode: String, chemin: String, corps: String?, cleIdem: String): String {
+        val presence = s.presenceDisponible && chemin.startsWith("/mobile/appareils/")
+        val t = horloge.maintenant()
+        val message = SignatureAppareil.message(methode, chemin, (corps ?: "").toByteArray(Charsets.UTF_8), cleIdem, t, presence)
+        val sig = s.signer(message, presence)
+        return SignatureAppareil.enTete(SignatureAppareil.empreinte(s.clePubliqueSpki), t, presence, sig)
     }
 
     /** Traduit une réponse d'erreur : enveloppe codée d'abord, texte court du serveur en repli (anciennes routes). */

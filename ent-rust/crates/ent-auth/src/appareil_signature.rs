@@ -447,4 +447,41 @@ mod tests {
         let autre_session = message_inscription("s-2", &k.cle_canonique(), 10);
         assert!(verifier(&k.cle_canonique(), &autre_session, &p).is_err());
     }
+
+    /// Vecteur doré partagé avec les cœurs Kotlin et Swift (`contrat/mobile/signature/vecteur_v1.json`) : si le format
+    /// change côté serveur, ce test et ceux des applis deviennent rouges ensemble.
+    #[test]
+    fn le_vecteur_dore_des_applis_est_valide() {
+        use base64::engine::general_purpose::STANDARD;
+        let chemin = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../contrat/mobile/signature/vecteur_v1.json"
+        );
+        let v: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(chemin).expect("vecteur")).unwrap();
+        let t = |p: &serde_json::Value| p.as_str().unwrap().to_string();
+        let spki = STANDARD.decode(t(&v["cle_publique_spki"])).unwrap();
+        let canon = canoniser_cle_publique(&spki).unwrap();
+        assert_eq!(canon, t(&v["cle_canonique"]));
+        assert_eq!(empreinte_cle(&canon).unwrap(), t(&v["kid"]));
+        let r = &v["requete"];
+        let corps = t(&r["corps"]);
+        let message = message_requete(
+            &t(&r["methode"]),
+            &t(&r["chemin"]),
+            corps.as_bytes(),
+            &t(&r["cle_idempotence"]),
+            r["t"].as_i64().unwrap(),
+            r["presence"].as_bool().unwrap(),
+        );
+        assert_eq!(message, t(&r["message"]).into_bytes());
+        let en_tete = lire_en_tete(&t(&r["en_tete"])).unwrap();
+        assert_eq!(en_tete.empreinte_cle, t(&v["kid"]));
+        verifier(&canon, &message, &en_tete.signature).unwrap();
+        let i = &v["inscription"];
+        let m = message_inscription(&t(&i["session_id"]), &canon, i["t"].as_i64().unwrap());
+        assert_eq!(m, t(&i["message"]).into_bytes());
+        let preuve = URL_SAFE_NO_PAD.decode(t(&i["preuve"])).unwrap();
+        verifier(&canon, &m, &preuve).unwrap();
+    }
 }
