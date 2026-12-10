@@ -934,8 +934,7 @@ impl PgEnt {
         }
         let mut tx = TenantTx::begin(self.pool(), e).await.map_err(db)?;
         // Qui demande, et pour quel élève ?
-        let initiative;
-        if role == Some(Role::Parent) {
+        let initiative = if role == Some(Role::Parent) {
             let (ok,): (bool,) = sqlx::query_as(
                 "SELECT EXISTS (SELECT 1 FROM ent_eleve_lien_sollicitable
                   WHERE etablissement_id = $1 AND user_id = $2 AND eleve_id = $3 AND autorite_parentale)",
@@ -949,7 +948,7 @@ impl PgEnt {
             if !ok {
                 return Err(introuvable());
             }
-            initiative = "famille";
+            "famille"
         } else {
             let (ok,): (bool,) = sqlx::query_as(
                 "SELECT EXISTS (SELECT 1 FROM ent_eleve_compte
@@ -964,8 +963,8 @@ impl PgEnt {
             if !ok {
                 return Err(introuvable());
             }
-            initiative = "eleve";
-        }
+            "eleve"
+        };
         // L'hôte : un membre du personnel qui peut lui-même recevoir une demande sur cet élève (R-AG9).
         let Some(hote_role) = role_de(&mut tx, e, d.hote_user_id).await? else {
             return Err(introuvable());
