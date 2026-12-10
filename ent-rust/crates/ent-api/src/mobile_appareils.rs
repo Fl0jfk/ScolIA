@@ -325,6 +325,11 @@ fn erreur(e: ErreurAppareil) -> Response<Body> {
         ErreurAppareil::SessionInvalide => {
             avec_code(CodeErreur::SessionRevoquee, "Session invalide.")
         }
+        // Reconnexion demandée : l'appli revient à l'écran de connexion et recommence l'association.
+        ErreurAppareil::SessionAncienne => avec_code(
+            CodeErreur::SessionExpiree,
+            "Reconnectez-vous pour associer cet appareil.",
+        ),
         ErreurAppareil::CleDejaInscrite
         | ErreurAppareil::AppareilNonActif
         | ErreurAppareil::SessionDejaLiee => avec_code(

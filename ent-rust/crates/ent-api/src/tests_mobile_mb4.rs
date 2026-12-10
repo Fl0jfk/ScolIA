@@ -889,3 +889,32 @@ async fn mb4_inscription_sans_verrou_garde_la_duree_du_web() {
         .unwrap();
     assert!(secs <= 13.0 * 3600.0, "durée {secs}");
 }
+
+#[tokio::test]
+async fn mb4_un_jeton_ancien_ne_peut_pas_associer_d_appareil() {
+    let Some(b) = banc().await else {
+        return eprintln!("skip MB4 : ENT_DATABASE_URL");
+    };
+    let (email, _, jeton) = personne(&b).await;
+    let s = session_id(&b, &email).await;
+    sqlx::query("UPDATE ent_session SET created_at = now() - interval '20 minutes' WHERE id = $1")
+        .bind(s)
+        .execute(&b.pool)
+        .await
+        .unwrap();
+    let k = CleAppareil::nouvelle();
+    let t = b.maintenant().timestamp_millis();
+    let r = envoyer(
+        &b,
+        "POST",
+        "/mobile/appareils",
+        Some(&jeton),
+        &[APPLI.into_pair(), ("idempotency-key", cle())],
+        Some(&corps_inscription(&k, s, t, true, true)),
+    )
+    .await;
+    assert_eq!(
+        (r.statut, r.code().as_str()),
+        (StatusCode::UNAUTHORIZED, "session.expiree")
+    );
+}
