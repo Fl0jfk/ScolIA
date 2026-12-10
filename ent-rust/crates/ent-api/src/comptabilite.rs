@@ -65,9 +65,20 @@ pub fn routes() -> Router<AppState> {
         .route("/comptabilite/etats/journaux", get(journaux))
         .route("/comptabilite/etats/balance", get(balance_detaillee))
         .route("/comptabilite/etats/balance-agee", get(balance_agee))
+        .route("/comptabilite/lettrage/lignes", get(lignes_a_lettrer))
+        .route(
+            "/comptabilite/lettrage/propositions",
+            get(propositions_lettrage),
+        )
+        .route("/comptabilite/lettrage", post(lettrer))
+        .route("/comptabilite/lettrage/annuler", post(delettrer))
+        .route("/comptabilite/lettrage/auto", post(lettrer_auto))
         .route("/comptabilite/budgets", get(budgets).post(creer_budget))
         .route("/comptabilite/budgets/suivi", get(suivi_budget))
-        .route("/comptabilite/budgets/{id}", get(budget).delete(supprimer_budget))
+        .route(
+            "/comptabilite/budgets/{id}",
+            get(budget).delete(supprimer_budget),
+        )
         .route("/comptabilite/budgets/{id}/lignes", put(ligne_budget))
         .route("/comptabilite/budgets/{id}/proposer", post(proposer_budget))
         .route("/comptabilite/budgets/{id}/renvoyer", post(renvoyer_budget))
@@ -584,7 +595,14 @@ async fn grand_livre(
 ) -> Res<Json<GrandLivreDto>> {
     Ok(Json(
         st.ent
-            .cg_grand_livre_a(s.etablissement_id, s.user_id, &s.role, f.exercice, &f.compte, (f.du, f.au))
+            .cg_grand_livre_a(
+                s.etablissement_id,
+                s.user_id,
+                &s.role,
+                f.exercice,
+                &f.compte,
+                (f.du, f.au),
+            )
             .await
             .map_err(map_db)?,
     ))
@@ -598,7 +616,14 @@ async fn journaux(
 ) -> Res<Json<Vec<JournalRecapDto>>> {
     Ok(Json(
         st.ent
-            .cg_journaux_recap_a(s.etablissement_id, s.user_id, &s.role, f.exercice, f.du, f.au)
+            .cg_journaux_recap_a(
+                s.etablissement_id,
+                s.user_id,
+                &s.role,
+                f.exercice,
+                f.du,
+                f.au,
+            )
             .await
             .map_err(map_db)?,
     ))
@@ -627,6 +652,82 @@ async fn balance_agee(
     Ok(Json(
         st.ent
             .cg_balance_agee_a(s.etablissement_id, s.user_id, &s.role, f.exercice, f.au)
+            .await
+            .map_err(map_db)?,
+    ))
+}
+
+#[derive(Deserialize)]
+struct FiltreTiers {
+    tiers: Option<String>,
+}
+
+/// Lignes validées de tiers non lettrées (éventuellement d'un seul tiers).
+async fn lignes_a_lettrer(
+    State(st): State<AppState>,
+    s: EntSession,
+    Query(f): Query<FiltreTiers>,
+) -> Res<Json<Vec<LigneALettrerDto>>> {
+    Ok(Json(
+        st.ent
+            .cg_lignes_a_lettrer_a(s.etablissement_id, s.user_id, &s.role, f.tiers.as_deref())
+            .await
+            .map_err(map_db)?,
+    ))
+}
+
+/// Propositions de lettrage (appariements équilibrés), sans rien écrire.
+async fn propositions_lettrage(
+    State(st): State<AppState>,
+    s: EntSession,
+) -> Res<Json<Vec<LettrageDto>>> {
+    Ok(Json(
+        st.ent
+            .cg_lettrage_propositions_a(s.etablissement_id, s.user_id, &s.role)
+            .await
+            .map_err(map_db)?,
+    ))
+}
+
+/// Pose un lettrage sur des lignes choisies.
+async fn lettrer(
+    State(st): State<AppState>,
+    s: EntSession,
+    Json(b): Json<LettrerBody>,
+) -> Res<Json<LettrageDto>> {
+    Ok(Json(
+        st.ent
+            .cg_lettrer_a(s.etablissement_id, s.user_id, &s.role, &b, Utc::now())
+            .await
+            .map_err(map_db)?,
+    ))
+}
+
+/// Défait le lettrage auquel appartient une ligne ; renvoie le nombre de lignes libérées.
+async fn delettrer(
+    State(st): State<AppState>,
+    s: EntSession,
+    Json(b): Json<DelettrerBody>,
+) -> Res<Json<i64>> {
+    Ok(Json(
+        st.ent
+            .cg_delettrer_a(
+                s.etablissement_id,
+                s.user_id,
+                &s.role,
+                b.ligne_id,
+                Utc::now(),
+            )
+            .await
+            .map_err(map_db)?,
+    ))
+}
+
+/// Lettrage automatique des appariements évidents.
+async fn lettrer_auto(State(st): State<AppState>, s: EntSession) -> Res<Json<RapportLettrageDto>> {
+    Ok(Json(
+        st.ent
+            .cg_lettrer_auto_a(s.etablissement_id, s.user_id, &s.role, Utc::now())
             .await
             .map_err(map_db)?,
     ))

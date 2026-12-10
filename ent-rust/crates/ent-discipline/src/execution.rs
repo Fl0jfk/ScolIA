@@ -10,7 +10,8 @@
 use crate::procedures::{plus_jours, rentree_apres};
 use crate::regles::Refus;
 use crate::vocab::{
-    CategorieSanction, EtatAttendu, EtatResponsabilisation, IssueAlternative, OrigineResponsabilisation, Sursis,
+    CategorieSanction, EtatAttendu, EtatResponsabilisation, IssueAlternative,
+    OrigineResponsabilisation, Sursis,
 };
 use chrono::{Duration, NaiveDate};
 
@@ -67,7 +68,11 @@ pub fn jours_avec_sursis(duree: i16, sursis: Sursis, sursis_jours: Option<i16>) 
 }
 
 /// Les `n` jours de classe d'exécution à partir de `debut` (premier jour de classe à partir de `debut` compris).
-pub fn jours_d_execution(debut: NaiveDate, n: i16, jour_de_classe: impl Fn(NaiveDate) -> bool) -> Vec<NaiveDate> {
+pub fn jours_d_execution(
+    debut: NaiveDate,
+    n: i16,
+    jour_de_classe: impl Fn(NaiveDate) -> bool,
+) -> Vec<NaiveDate> {
     if n <= 0 {
         return Vec::new();
     }
@@ -85,7 +90,10 @@ pub fn jours_d_execution(debut: NaiveDate, n: i16, jour_de_classe: impl Fn(Naive
 
 /// Plages continues de jours d'exécution : deux jours se suivent si seuls des jours sans classe les séparent (un
 /// week-end ne coupe pas une exclusion). Sert aux états attendus et aux situations de l'appel.
-pub fn plages(jours: &[NaiveDate], jour_de_classe: impl Fn(NaiveDate) -> bool) -> Vec<(NaiveDate, NaiveDate)> {
+pub fn plages(
+    jours: &[NaiveDate],
+    jour_de_classe: impl Fn(NaiveDate) -> bool,
+) -> Vec<(NaiveDate, NaiveDate)> {
     let mut j: Vec<NaiveDate> = jours.to_vec();
     j.sort();
     j.dedup();
@@ -175,7 +183,8 @@ pub fn sursis_echu(revocable_jusqu_au: NaiveDate, aujourdhui: NaiveDate) -> bool
 /// Début d'une exécution (reprogrammée après une alternative refusée ou un sursis révoqué) : à partir d'aujourd'hui,
 /// au plus 120 jours après.
 pub fn controler_debut_execution(debut: NaiveDate, aujourdhui: NaiveDate) -> Result<(), Refus> {
-    if debut < aujourdhui || debut > aujourdhui + Duration::days(bornes::REPROGRAMMATION_JOURS_MAX) {
+    if debut < aujourdhui || debut > aujourdhui + Duration::days(bornes::REPROGRAMMATION_JOURS_MAX)
+    {
         return Err(Refus::DatesExecution);
     }
     Ok(())
@@ -235,7 +244,10 @@ pub fn pointer(prevues: i16, realisees: i16, ajout: i16) -> Result<i16, Refus> {
 
 /// Machine d'états d'une mesure : prévue → en cours → réalisée | non réalisée ; annulée depuis prévue ou en cours
 /// (sanction annulée) ; les états finaux sont figés.
-pub fn transition_responsabilisation(avant: EtatResponsabilisation, apres: EtatResponsabilisation) -> Result<(), Refus> {
+pub fn transition_responsabilisation(
+    avant: EtatResponsabilisation,
+    apres: EtatResponsabilisation,
+) -> Result<(), Refus> {
     use EtatResponsabilisation::*;
     match (avant, apres) {
         (Prevue, EnCours)
@@ -260,17 +272,26 @@ pub fn realisable(prevues: i16, realisees: i16) -> bool {
 
 /// Machine d'états de l'alternative : proposée → acceptée (engagement signé) | refusée ; acceptée → respectée | non
 /// respectée.
-pub fn transition_alternative(avant: IssueAlternative, apres: IssueAlternative) -> Result<(), Refus> {
+pub fn transition_alternative(
+    avant: IssueAlternative,
+    apres: IssueAlternative,
+) -> Result<(), Refus> {
     use IssueAlternative::*;
     match (avant, apres) {
-        (Proposee, Acceptee) | (Proposee, Refusee) | (Acceptee, Respectee) | (Acceptee, NonRespectee) => Ok(()),
+        (Proposee, Acceptee)
+        | (Proposee, Refusee)
+        | (Acceptee, Respectee)
+        | (Acceptee, NonRespectee) => Ok(()),
         _ => Err(Refus::TransitionInterdite),
     }
 }
 
 /// L'exclusion initiale est exécutée (et reste inscrite) quand l'alternative est refusée ou non respectée.
 pub fn exclusion_executee(issue: IssueAlternative) -> bool {
-    matches!(issue, IssueAlternative::Refusee | IssueAlternative::NonRespectee)
+    matches!(
+        issue,
+        IssueAlternative::Refusee | IssueAlternative::NonRespectee
+    )
 }
 
 /// Alternative respectée : seule la mesure est inscrite au dossier, effacée **à la fin de l'année scolaire suivante**
@@ -284,7 +305,11 @@ pub fn echeance_alternative(decision_le: NaiveDate) -> NaiveDate {
 // ---------------------------------------------------------------------------------------------------------------
 
 /// Cinq jours au plus, début aujourd'hui ou plus tard.
-pub fn controler_suspension(debut: NaiveDate, fin: NaiveDate, aujourdhui: NaiveDate) -> Result<(), Refus> {
+pub fn controler_suspension(
+    debut: NaiveDate,
+    fin: NaiveDate,
+    aujourdhui: NaiveDate,
+) -> Result<(), Refus> {
     if debut < aujourdhui || fin < debut {
         return Err(Refus::DatesExecution);
     }
@@ -318,15 +343,31 @@ mod tests {
 
     #[test]
     fn effets_selon_la_categorie() {
-        assert_eq!(etat_attendu(CategorieSanction::ExclusionClasse), Some(EtatAttendu::ExcluClasse));
-        assert_eq!(etat_attendu(CategorieSanction::ExclusionEtablissement), Some(EtatAttendu::ExcluEtablissement));
-        assert_eq!(etat_attendu(CategorieSanction::ExclusionService), Some(EtatAttendu::ExcluService));
-        for c in [CategorieSanction::Avertissement, CategorieSanction::Blame, CategorieSanction::Responsabilisation] {
+        assert_eq!(
+            etat_attendu(CategorieSanction::ExclusionClasse),
+            Some(EtatAttendu::ExcluClasse)
+        );
+        assert_eq!(
+            etat_attendu(CategorieSanction::ExclusionEtablissement),
+            Some(EtatAttendu::ExcluEtablissement)
+        );
+        assert_eq!(
+            etat_attendu(CategorieSanction::ExclusionService),
+            Some(EtatAttendu::ExcluService)
+        );
+        for c in [
+            CategorieSanction::Avertissement,
+            CategorieSanction::Blame,
+            CategorieSanction::Responsabilisation,
+        ] {
             assert_eq!(etat_attendu(c), None);
         }
         assert!(EtatAttendu::ExcluEtablissement.acces_interdit());
         assert!(!EtatAttendu::ExcluClasse.acces_interdit());
-        assert!(EtatAttendu::ExcluClasse.hors_des_cours() && !EtatAttendu::ExcluService.hors_des_cours());
+        assert!(
+            EtatAttendu::ExcluClasse.hors_des_cours()
+                && !EtatAttendu::ExcluService.hors_des_cours()
+        );
     }
 
     #[test]
@@ -346,10 +387,19 @@ mod tests {
         assert_eq!(j, vec![d(2026, 12, 4), d(2026, 12, 7), d(2026, 12, 8)]);
         assert_eq!(plages(&j, classe), vec![(d(2026, 12, 4), d(2026, 12, 8))]);
         // Un samedi demandé commence le lundi.
-        assert_eq!(jours_d_execution(d(2026, 12, 5), 1, classe), vec![d(2026, 12, 7)]);
+        assert_eq!(
+            jours_d_execution(d(2026, 12, 5), 1, classe),
+            vec![d(2026, 12, 7)]
+        );
         // Deux exécutions séparées par des jours de classe : deux plages.
         let p = plages(&[d(2026, 12, 1), d(2026, 12, 2), d(2026, 12, 9)], classe);
-        assert_eq!(p, vec![(d(2026, 12, 1), d(2026, 12, 2)), (d(2026, 12, 9), d(2026, 12, 9))]);
+        assert_eq!(
+            p,
+            vec![
+                (d(2026, 12, 1), d(2026, 12, 2)),
+                (d(2026, 12, 9), d(2026, 12, 9))
+            ]
+        );
         assert!(jours_d_execution(d(2026, 12, 1), 0, classe).is_empty());
     }
 
@@ -372,19 +422,60 @@ mod tests {
     #[test]
     fn revocation_controlee() {
         assert!(controler_revocation(&rev()).is_ok());
-        assert_eq!(controler_revocation(&Revocation { sursis: Sursis::Aucun, ..rev() }), Err(Refus::PasDeSursis));
-        assert_eq!(controler_revocation(&Revocation { notifiee: false, ..rev() }), Err(Refus::SanctionNonNotifiee));
-        assert_eq!(controler_revocation(&Revocation { deja_revoque: true, ..rev() }), Err(Refus::SursisDejaRevoque));
-        assert_eq!(controler_revocation(&Revocation { meme_procedure: true, ..rev() }), Err(Refus::MemeProcedure));
-        assert_eq!(controler_revocation(&Revocation { faits_le: d(2027, 9, 1), ..rev() }), Err(Refus::SursisEchu));
         assert_eq!(
-            controler_revocation(&Revocation { niveau_nouveaux_faits: CategorieSanction::Blame, ..rev() }),
+            controler_revocation(&Revocation {
+                sursis: Sursis::Aucun,
+                ..rev()
+            }),
+            Err(Refus::PasDeSursis)
+        );
+        assert_eq!(
+            controler_revocation(&Revocation {
+                notifiee: false,
+                ..rev()
+            }),
+            Err(Refus::SanctionNonNotifiee)
+        );
+        assert_eq!(
+            controler_revocation(&Revocation {
+                deja_revoque: true,
+                ..rev()
+            }),
+            Err(Refus::SursisDejaRevoque)
+        );
+        assert_eq!(
+            controler_revocation(&Revocation {
+                meme_procedure: true,
+                ..rev()
+            }),
+            Err(Refus::MemeProcedure)
+        );
+        assert_eq!(
+            controler_revocation(&Revocation {
+                faits_le: d(2027, 9, 1),
+                ..rev()
+            }),
+            Err(Refus::SursisEchu)
+        );
+        assert_eq!(
+            controler_revocation(&Revocation {
+                niveau_nouveaux_faits: CategorieSanction::Blame,
+                ..rev()
+            }),
             Err(Refus::NiveauInsuffisant)
         );
         // Niveau égal : l'exclusion d'un service vaut l'exclusion de l'établissement (rang 5°).
-        assert!(controler_revocation(&Revocation { niveau_nouveaux_faits: CategorieSanction::ExclusionService, ..rev() }).is_ok());
+        assert!(controler_revocation(&Revocation {
+            niveau_nouveaux_faits: CategorieSanction::ExclusionService,
+            ..rev()
+        })
+        .is_ok());
         assert_eq!(
-            controler_revocation(&Revocation { jours_deja: 5, jours_revoques: 4, ..rev() }),
+            controler_revocation(&Revocation {
+                jours_deja: 5,
+                jours_revoques: 4,
+                ..rev()
+            }),
             Err(Refus::PlafondHuitJours)
         );
         assert_eq!(
@@ -410,13 +501,38 @@ mod tests {
             engagement_signe: false,
         };
         assert_eq!(controler_debut(&m), Err(Refus::AccordManquant));
-        assert_eq!(controler_debut(&DebutMesure { accord_recueilli: true, ..m }), Err(Refus::ConventionManquante));
-        assert!(controler_debut(&DebutMesure { accord_recueilli: true, convention_signee: true, ..m }).is_ok());
+        assert_eq!(
+            controler_debut(&DebutMesure {
+                accord_recueilli: true,
+                ..m
+            }),
+            Err(Refus::ConventionManquante)
+        );
+        assert!(controler_debut(&DebutMesure {
+            accord_recueilli: true,
+            convention_signee: true,
+            ..m
+        })
+        .is_ok());
         // Dans l'établissement, pendant le temps scolaire : ni accord ni convention.
-        assert!(controler_debut(&DebutMesure { hors_temps_scolaire: false, dans_une_structure: false, ..m }).is_ok());
-        let alt = DebutMesure { origine: OrigineResponsabilisation::Alternative, hors_temps_scolaire: false, dans_une_structure: false, ..m };
+        assert!(controler_debut(&DebutMesure {
+            hors_temps_scolaire: false,
+            dans_une_structure: false,
+            ..m
+        })
+        .is_ok());
+        let alt = DebutMesure {
+            origine: OrigineResponsabilisation::Alternative,
+            hors_temps_scolaire: false,
+            dans_une_structure: false,
+            ..m
+        };
         assert_eq!(controler_debut(&alt), Err(Refus::EngagementNonSigne));
-        assert!(controler_debut(&DebutMesure { engagement_signe: true, ..alt }).is_ok());
+        assert!(controler_debut(&DebutMesure {
+            engagement_signe: true,
+            ..alt
+        })
+        .is_ok());
         assert!(controler_heures_prevues(20).is_ok());
         assert_eq!(controler_heures_prevues(21), Err(Refus::HeuresDepassees));
         assert_eq!(pointer(10, 8, 2), Ok(10));
@@ -445,7 +561,13 @@ mod tests {
     fn suspension_cinq_jours_au_plus() {
         let a = d(2026, 12, 1);
         assert!(controler_suspension(a, a + Duration::days(4), a).is_ok());
-        assert_eq!(controler_suspension(a, a + Duration::days(5), a), Err(Refus::SuspensionTropLongue));
-        assert_eq!(controler_suspension(a - Duration::days(1), a, a), Err(Refus::DatesExecution));
+        assert_eq!(
+            controler_suspension(a, a + Duration::days(5), a),
+            Err(Refus::SuspensionTropLongue)
+        );
+        assert_eq!(
+            controler_suspension(a - Duration::days(1), a, a),
+            Err(Refus::DatesExecution)
+        );
     }
 }

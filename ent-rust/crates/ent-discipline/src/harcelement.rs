@@ -52,11 +52,18 @@ pub fn depuis_debit(maintenant: DateTime<Utc>) -> DateTime<Utc> {
 /// l'établissement part des mêmes étapes, que les référents ajustent.
 pub fn etapes_prereglees(ouverture: NaiveDate) -> Vec<(EtapeSituation, NaiveDate)> {
     use EtapeSituation::*;
-    [(AccueilCible, 1), (Evaluation, 3), (EntretienAuteur, 7), (InformationFamilleCible, 3),
-     (InformationFamilleAuteur, 10), (MesureProtection, 3), (PointSuivi, 21)]
-        .into_iter()
-        .map(|(e, j)| (e, ouverture + Duration::days(j)))
-        .collect()
+    [
+        (AccueilCible, 1),
+        (Evaluation, 3),
+        (EntretienAuteur, 7),
+        (InformationFamilleCible, 3),
+        (InformationFamilleAuteur, 10),
+        (MesureProtection, 3),
+        (PointSuivi, 21),
+    ]
+    .into_iter()
+    .map(|(e, j)| (e, ouverture + Duration::days(j)))
+    .collect()
 }
 
 /// Échéance d'une étape ajoutée ou replanifiée : pas dans le passé, au plus six mois.
@@ -96,8 +103,11 @@ pub fn etat_apres_etape(e: EtatSituation, etape: EtapeSituation) -> EtatSituatio
     use EtatSituation::*;
     let cible = match etape {
         EtapeSituation::AccueilCible | EtapeSituation::Evaluation => Evaluation,
-        EtapeSituation::EntretienAuteur | EtapeSituation::MesureProtection | EtapeSituation::InformationFamilleCible
-        | EtapeSituation::InformationFamilleAuteur | EtapeSituation::Transmission => PriseEnCharge,
+        EtapeSituation::EntretienAuteur
+        | EtapeSituation::MesureProtection
+        | EtapeSituation::InformationFamilleCible
+        | EtapeSituation::InformationFamilleAuteur
+        | EtapeSituation::Transmission => PriseEnCharge,
         EtapeSituation::PointSuivi => Suivi,
         EtapeSituation::Cloture => e,
     };
@@ -146,16 +156,27 @@ pub fn suites_dues(faits_etablis: bool, auteurs: &[Uuid], avec_suite: &[Uuid]) -
     if !faits_etablis {
         return Vec::new();
     }
-    auteurs.iter().copied().filter(|a| !avec_suite.contains(a)).collect()
+    auteurs
+        .iter()
+        .copied()
+        .filter(|a| !avec_suite.contains(a))
+        .collect()
 }
 
 /// Clôture (DIS-258) : « transmise » exige une transmission tracée ; « résolue » exige qu'aucune suite ne reste due ;
 /// « non confirmée » n'est possible que tant que les faits ne sont pas établis.
-pub fn cloture(issue: IssueSituation, faits_etablis: bool, transmissions: usize, dues: usize) -> Result<(), Refus> {
+pub fn cloture(
+    issue: IssueSituation,
+    faits_etablis: bool,
+    transmissions: usize,
+    dues: usize,
+) -> Result<(), Refus> {
     match issue {
         IssueSituation::Transmise if transmissions == 0 => Err(Refus::TransitionInterdite),
         IssueSituation::NonConfirmee if faits_etablis => Err(Refus::FaitsDejaEtablis),
-        IssueSituation::Resolue | IssueSituation::Transmise if dues > 0 => Err(Refus::EngagementsDus),
+        IssueSituation::Resolue | IssueSituation::Transmise if dues > 0 => {
+            Err(Refus::EngagementsDus)
+        }
         _ => Ok(()),
     }
 }
@@ -172,7 +193,9 @@ pub fn texte_accuse(numero: &str) -> String {
 
 /// Consigne aux professeurs et aux services : jamais le motif, jamais le rôle de chacun (R-DS23).
 pub fn texte_consigne(eleve_a: &str, eleve_b: &str, portee: &str) -> String {
-    format!("Consigne de la vie scolaire : ne pas placer {eleve_a} et {eleve_b} ensemble ({portee}).")
+    format!(
+        "Consigne de la vie scolaire : ne pas placer {eleve_a} et {eleve_b} ensemble ({portee})."
+    )
 }
 
 /// Information de la famille de l'élève cible (DIS-255) : les mesures prises pour son enfant, jamais le nom d'un
@@ -181,7 +204,11 @@ pub fn texte_information_famille(numero: &str, mesures: &[String]) -> String {
     let liste = if mesures.is_empty() {
         "Les adultes référents restent à votre écoute.".to_string()
     } else {
-        mesures.iter().map(|m| format!("- {m}")).collect::<Vec<_>>().join("\n")
+        mesures
+            .iter()
+            .map(|m| format!("- {m}"))
+            .collect::<Vec<_>>()
+            .join("\n")
     };
     format!(
         "Situation {numero}\n\nL'établissement a pris en charge la situation signalée concernant votre enfant. \
@@ -206,22 +233,47 @@ mod tests {
         assert_eq!(etapes_prereglees(a).len(), 7);
         assert!(etapes_prereglees(a).iter().all(|(_, l)| *l > a));
         assert!(echeance_etape(a, a).is_ok());
-        assert_eq!(echeance_etape(a, a - Duration::days(1)), Err(Refus::BilanHorsDelai));
+        assert_eq!(
+            echeance_etape(a, a - Duration::days(1)),
+            Err(Refus::BilanHorsDelai)
+        );
         assert_eq!(date_faits(a, a + Duration::days(1)), Err(Refus::DateFuture));
         assert!(point_suivi(a, a + Duration::days(7)).is_ok());
-        assert_eq!(point_suivi(a, a + Duration::days(6)), Err(Refus::BilanHorsDelai));
+        assert_eq!(
+            point_suivi(a, a + Duration::days(6)),
+            Err(Refus::BilanHorsDelai)
+        );
     }
 
     #[test]
     fn etats_et_cloture() {
         use EtatSituation::*;
-        assert_eq!(etat_apres_etape(Signalee, EtapeSituation::AccueilCible), Evaluation);
-        assert_eq!(etat_apres_etape(Suivi, EtapeSituation::AccueilCible), Suivi, "l'état n'avance que");
-        assert_eq!(etat_apres_etape(Evaluation, EtapeSituation::MesureProtection), PriseEnCharge);
+        assert_eq!(
+            etat_apres_etape(Signalee, EtapeSituation::AccueilCible),
+            Evaluation
+        );
+        assert_eq!(
+            etat_apres_etape(Suivi, EtapeSituation::AccueilCible),
+            Suivi,
+            "l'état n'avance que"
+        );
+        assert_eq!(
+            etat_apres_etape(Evaluation, EtapeSituation::MesureProtection),
+            PriseEnCharge
+        );
         assert_eq!(ouverte(Close), Err(Refus::SituationClose));
-        assert_eq!(cloture(IssueSituation::Transmise, false, 0, 0), Err(Refus::TransitionInterdite));
-        assert_eq!(cloture(IssueSituation::NonConfirmee, true, 0, 0), Err(Refus::FaitsDejaEtablis));
-        assert_eq!(cloture(IssueSituation::Resolue, true, 0, 1), Err(Refus::EngagementsDus));
+        assert_eq!(
+            cloture(IssueSituation::Transmise, false, 0, 0),
+            Err(Refus::TransitionInterdite)
+        );
+        assert_eq!(
+            cloture(IssueSituation::NonConfirmee, true, 0, 0),
+            Err(Refus::FaitsDejaEtablis)
+        );
+        assert_eq!(
+            cloture(IssueSituation::Resolue, true, 0, 1),
+            Err(Refus::EngagementsDus)
+        );
         assert!(cloture(IssueSituation::Resolue, true, 0, 0).is_ok());
     }
 

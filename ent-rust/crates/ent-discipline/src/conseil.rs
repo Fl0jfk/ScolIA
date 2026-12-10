@@ -10,8 +10,8 @@ use chrono::{Datelike, Duration, Months, NaiveDate};
 use crate::procedures::MENTION_DROIT_DE_SE_TAIRE;
 use crate::regles::Refus;
 use crate::vocab::{
-    AuteurRecours, CadreProcedure, CategorieSanction, FormationConseil, ModeRemise, NatureRecours, QualiteAudition,
-    QualiteDestinataire, QualiteMembre,
+    AuteurRecours, CadreProcedure, CategorieSanction, FormationConseil, ModeRemise, NatureRecours,
+    QualiteAudition, QualiteDestinataire, QualiteMembre,
 };
 
 /// Bornes du lot.
@@ -88,17 +88,30 @@ pub fn sieges_vacants(f: FormationConseil, pourvus: &[(QualiteMembre, u8)]) -> V
     sieges(f)
         .iter()
         .filter_map(|&(q, n)| {
-            let p = pourvus.iter().filter(|(x, _)| *x == q).map(|(_, k)| *k).sum::<u8>();
-            (p < n).then_some(SiegeVacant { qualite: q, attendus: n, pourvus: p })
+            let p = pourvus
+                .iter()
+                .filter(|(x, _)| *x == q)
+                .map(|(_, k)| *k)
+                .sum::<u8>();
+            (p < n).then_some(SiegeVacant {
+                qualite: q,
+                attendus: n,
+                pourvus: p,
+            })
         })
         .collect()
 }
 
 /// Un siège ne reçoit pas plus de membres que la composition n'en prévoit.
 pub fn sieges_depasses(f: FormationConseil, pourvus: &[(QualiteMembre, u8)]) -> bool {
-    sieges(f)
-        .iter()
-        .any(|&(q, n)| pourvus.iter().filter(|(x, _)| *x == q).map(|(_, k)| *k).sum::<u8>() > n)
+    sieges(f).iter().any(|&(q, n)| {
+        pourvus
+            .iter()
+            .filter(|(x, _)| *x == q)
+            .map(|(_, k)| *k)
+            .sum::<u8>()
+            > n
+    })
 }
 
 /// Privé (lot D6, §5.4) : la composition est celle du règlement intérieur ; ScolIA exige au moins
@@ -151,8 +164,12 @@ pub fn jours_comptes(debut: NaiveDate, fin: NaiveDate, compte: fn(NaiveDate) -> 
 
 /// Date d'une séance planifiée : au moins le délai de convocation après aujourd'hui (une convocation ne peut pas
 /// être remise à temps sinon), compté selon le calendrier ; au plus [`HORIZON_SEANCE_JOURS`] calendaires.
-pub fn date_seance(aujourdhui: NaiveDate, seance: NaiveDate, delai_convocation: i64, compte: fn(NaiveDate) -> bool)
-    -> Result<(), Refus> {
+pub fn date_seance(
+    aujourdhui: NaiveDate,
+    seance: NaiveDate,
+    delai_convocation: i64,
+    compte: fn(NaiveDate) -> bool,
+) -> Result<(), Refus> {
     let j = (seance - aujourdhui).num_days();
     if jours_comptes(aujourdhui, seance, compte) < delai_convocation || j > HORIZON_SEANCE_JOURS {
         return Err(Refus::SeanceDateInvalide);
@@ -162,7 +179,11 @@ pub fn date_seance(aujourdhui: NaiveDate, seance: NaiveDate, delai_convocation: 
 
 /// Nouvelle réunion faute de quorum (D511-35) : entre cinq et dix jours après la première ; en cas d'urgence motivée,
 /// plus tôt (mais pas le jour même).
-pub fn date_report_quorum(premiere: NaiveDate, nouvelle: NaiveDate, urgence: bool) -> Result<(), Refus> {
+pub fn date_report_quorum(
+    premiere: NaiveDate,
+    nouvelle: NaiveDate,
+    urgence: bool,
+) -> Result<(), Refus> {
     let j = (nouvelle - premiere).num_days();
     let min = if urgence { 1 } else { REPORT_MIN_JOURS };
     if j < min || j > REPORT_MAX_JOURS {
@@ -173,7 +194,12 @@ pub fn date_report_quorum(premiere: NaiveDate, nouvelle: NaiveDate, urgence: boo
 
 /// Une convocation remise (ou présentée) le jour `remise` laisse au moins `delai` jours (comptés selon le
 /// calendrier) avant la séance.
-pub fn convocation_a_temps(remise: NaiveDate, seance: NaiveDate, delai: i64, compte: fn(NaiveDate) -> bool) -> bool {
+pub fn convocation_a_temps(
+    remise: NaiveDate,
+    seance: NaiveDate,
+    delai: i64,
+    compte: fn(NaiveDate) -> bool,
+) -> bool {
     jours_comptes(remise, seance, compte) >= delai
 }
 
@@ -198,8 +224,12 @@ pub fn mode_convocation(qualite: QualiteDestinataire, mode: ModeRemise) -> Resul
 
 /// Une partie (élève, représentant légal, personne qui assiste) : sa convocation tardive bloque la séance.
 pub fn partie(qualite: QualiteDestinataire) -> bool {
-    matches!(qualite, QualiteDestinataire::Eleve | QualiteDestinataire::RepresentantLegal
-                      | QualiteDestinataire::PersonneAssistante)
+    matches!(
+        qualite,
+        QualiteDestinataire::Eleve
+            | QualiteDestinataire::RepresentantLegal
+            | QualiteDestinataire::PersonneAssistante
+    )
 }
 
 /// Fin de l'accès des membres au dossier (lecture seule, temporaire).
@@ -227,7 +257,11 @@ pub struct Comptes {
 /// Contrôle les comptes et dit si la proposition est adoptée : seuls les membres présents à voix délibérative votent ;
 /// majorité des suffrages exprimés (blancs et nuls non comptés) ; partage des voix : voix prépondérante du président,
 /// dont le sens doit être donné (et seulement dans ce cas).
-pub fn resultat_vote(c: Comptes, votants: i16, preponderante_pour: Option<bool>) -> Result<bool, Refus> {
+pub fn resultat_vote(
+    c: Comptes,
+    votants: i16,
+    preponderante_pour: Option<bool>,
+) -> Result<bool, Refus> {
     if c.pour < 0 || c.contre < 0 || c.blancs_nuls < 0 {
         return Err(Refus::VoteIncoherent);
     }
@@ -292,7 +326,9 @@ pub fn recours_admis(
 pub fn recours_forme_au_plus_tard(nature: NatureRecours, notifiee: NaiveDate) -> Option<NaiveDate> {
     match nature {
         NatureRecours::AppelRecteur => Some(notifiee + Duration::days(8)),
-        NatureRecours::Gracieux | NatureRecours::Hierarchique | NatureRecours::ContentieuxAdministratif => {
+        NatureRecours::Gracieux
+        | NatureRecours::Hierarchique
+        | NatureRecours::ContentieuxAdministratif => {
             notifiee.checked_add_months(Months::new(RECOURS_CHEF_MOIS))
         }
         _ => None,
@@ -304,7 +340,9 @@ pub fn recours_forme_au_plus_tard(nature: NatureRecours, notifiee: NaiveDate) ->
 pub fn decision_recours_due(nature: NatureRecours, forme: NaiveDate) -> Option<NaiveDate> {
     match nature {
         NatureRecours::AppelRecteur => forme.checked_add_months(Months::new(DECISION_APPEL_MOIS)),
-        NatureRecours::Gracieux | NatureRecours::Hierarchique => forme.checked_add_months(Months::new(2)),
+        NatureRecours::Gracieux | NatureRecours::Hierarchique => {
+            forme.checked_add_months(Months::new(2))
+        }
         _ => None,
     }
 }
@@ -472,7 +510,10 @@ pub fn texte_pv(pv: &Pv<'_>) -> String {
         s.push_str(&format!("Membres absents ou déportés : {}.\n", pv.excuses));
     }
     for p in &pv.procedures {
-        s.push_str(&format!("\nProcédure {}\n\nFaits reprochés :\n{}\n", p.numero, p.faits));
+        s.push_str(&format!(
+            "\nProcédure {}\n\nFaits reprochés :\n{}\n",
+            p.numero, p.faits
+        ));
         if !p.auditions.is_empty() {
             s.push_str("\nAuditions :\n");
             for a in &p.auditions {
@@ -494,12 +535,28 @@ pub fn texte_pv(pv: &Pv<'_>) -> String {
                     v.comptes.pour,
                     v.comptes.contre,
                     v.comptes.blancs_nuls,
-                    if v.adoptee { "adoptée" } else { "non adoptée" },
-                    if v.preponderante { " (voix prépondérante du président)" } else { "" }
+                    if v.adoptee {
+                        "adoptée"
+                    } else {
+                        "non adoptée"
+                    },
+                    if v.preponderante {
+                        " (voix prépondérante du président)"
+                    } else {
+                        ""
+                    }
                 ));
             }
         }
-        s.push_str(&format!("\n{} : {}\n", if pv.consultatif { "Avis du conseil" } else { "Décision" }, p.decision));
+        s.push_str(&format!(
+            "\n{} : {}\n",
+            if pv.consultatif {
+                "Avis du conseil"
+            } else {
+                "Décision"
+            },
+            p.decision
+        ));
     }
     s
 }
@@ -529,11 +586,20 @@ mod tests {
         assert_eq!(total_sieges(FormationConseil::College), 14);
         assert_eq!(total_sieges(FormationConseil::Lycee), 14);
         assert_eq!(quorum(FormationConseil::Lycee), 8);
-        let pourvus = [(QualiteMembre::President, 1), (QualiteMembre::Parent, 2), (QualiteMembre::Eleve, 3)];
+        let pourvus = [
+            (QualiteMembre::President, 1),
+            (QualiteMembre::Parent, 2),
+            (QualiteMembre::Eleve, 3),
+        ];
         let v = sieges_vacants(FormationConseil::College, &pourvus);
-        assert!(v.iter().any(|s| s.qualite == QualiteMembre::Parent && s.attendus == 3 && s.pourvus == 2));
+        assert!(v
+            .iter()
+            .any(|s| s.qualite == QualiteMembre::Parent && s.attendus == 3 && s.pourvus == 2));
         assert!(!v.iter().any(|s| s.qualite == QualiteMembre::President));
-        assert!(sieges_depasses(FormationConseil::College, &pourvus), "trois élèves en collège : un de trop");
+        assert!(
+            sieges_depasses(FormationConseil::College, &pourvus),
+            "trois élèves en collège : un de trop"
+        );
         assert!(!sieges_depasses(FormationConseil::Lycee, &pourvus));
     }
 
@@ -541,49 +607,117 @@ mod tests {
     fn quorum_et_seconde_reunion() {
         assert!(!delibere_valablement(FormationConseil::College, 7, false));
         assert!(delibere_valablement(FormationConseil::College, 8, false));
-        assert!(delibere_valablement(FormationConseil::College, 3, true), "D511-35 : quel que soit le nombre");
+        assert!(
+            delibere_valablement(FormationConseil::College, 3, true),
+            "D511-35 : quel que soit le nombre"
+        );
         assert!(date_report_quorum(d(2026, 12, 1), d(2026, 12, 6), false).is_ok());
-        assert_eq!(date_report_quorum(d(2026, 12, 1), d(2026, 12, 4), false), Err(Refus::ReportHorsFenetre));
-        assert!(date_report_quorum(d(2026, 12, 1), d(2026, 12, 4), true).is_ok(), "urgence");
-        assert_eq!(date_report_quorum(d(2026, 12, 1), d(2026, 12, 12), true), Err(Refus::ReportHorsFenetre));
+        assert_eq!(
+            date_report_quorum(d(2026, 12, 1), d(2026, 12, 4), false),
+            Err(Refus::ReportHorsFenetre)
+        );
+        assert!(
+            date_report_quorum(d(2026, 12, 1), d(2026, 12, 4), true).is_ok(),
+            "urgence"
+        );
+        assert_eq!(
+            date_report_quorum(d(2026, 12, 1), d(2026, 12, 12), true),
+            Err(Refus::ReportHorsFenetre)
+        );
     }
 
     #[test]
     fn dates_et_convocations() {
         let t = tous_les_jours;
         assert!(date_seance(d(2026, 12, 1), d(2026, 12, 6), 5, t).is_ok());
-        assert_eq!(date_seance(d(2026, 12, 1), d(2026, 12, 5), 5, t), Err(Refus::SeanceDateInvalide));
-        assert_eq!(date_seance(d(2026, 12, 1), d(2027, 6, 1), 5, t), Err(Refus::SeanceDateInvalide));
+        assert_eq!(
+            date_seance(d(2026, 12, 1), d(2026, 12, 5), 5, t),
+            Err(Refus::SeanceDateInvalide)
+        );
+        assert_eq!(
+            date_seance(d(2026, 12, 1), d(2027, 6, 1), 5, t),
+            Err(Refus::SeanceDateInvalide)
+        );
         assert!(convocation_a_temps(d(2026, 12, 1), d(2026, 12, 6), 5, t));
         assert!(!convocation_a_temps(d(2026, 12, 2), d(2026, 12, 6), 5, t));
         // Jours ouvrés (privé, S-1302) : du mardi 1er au dimanche 6 décembre 2026, trois jours ouvrés seulement
         // (mercredi, jeudi, vendredi : le jour de remise ne compte pas).
         let ouvre = |j: NaiveDate| j.weekday().number_from_monday() <= 5;
         assert_eq!(jours_comptes(d(2026, 12, 1), d(2026, 12, 6), ouvre), 3);
-        assert!(!convocation_a_temps(d(2026, 12, 1), d(2026, 12, 6), 5, ouvre));
-        assert!(convocation_a_temps(d(2026, 12, 1), d(2026, 12, 8), 5, ouvre));
-        assert_eq!(date_seance(d(2026, 12, 1), d(2026, 12, 8), 5, ouvre), Ok(()));
-        assert_eq!(date_seance(d(2026, 12, 1), d(2026, 12, 7), 5, ouvre), Err(Refus::SeanceDateInvalide));
-        assert!(mode_convocation(QualiteDestinataire::RepresentantLegal, ModeRemise::Recommande).is_ok());
-        assert_eq!(mode_convocation(QualiteDestinataire::Eleve, ModeRemise::Coffre), Err(Refus::ModeNonAdmis),
-                   "l'ouverture dans l'ENT ne vaut pas convocation");
+        assert!(!convocation_a_temps(
+            d(2026, 12, 1),
+            d(2026, 12, 6),
+            5,
+            ouvre
+        ));
+        assert!(convocation_a_temps(
+            d(2026, 12, 1),
+            d(2026, 12, 8),
+            5,
+            ouvre
+        ));
+        assert_eq!(
+            date_seance(d(2026, 12, 1), d(2026, 12, 8), 5, ouvre),
+            Ok(())
+        );
+        assert_eq!(
+            date_seance(d(2026, 12, 1), d(2026, 12, 7), 5, ouvre),
+            Err(Refus::SeanceDateInvalide)
+        );
+        assert!(mode_convocation(
+            QualiteDestinataire::RepresentantLegal,
+            ModeRemise::Recommande
+        )
+        .is_ok());
+        assert_eq!(
+            mode_convocation(QualiteDestinataire::Eleve, ModeRemise::Coffre),
+            Err(Refus::ModeNonAdmis),
+            "l'ouverture dans l'ENT ne vaut pas convocation"
+        );
         assert!(mode_convocation(QualiteDestinataire::Membre, ModeRemise::Courriel).is_ok());
-        assert!(partie(QualiteDestinataire::PersonneAssistante) && !partie(QualiteDestinataire::Temoin));
+        assert!(
+            partie(QualiteDestinataire::PersonneAssistante) && !partie(QualiteDestinataire::Temoin)
+        );
         assert_eq!(acces_membres_jusqu_au(d(2026, 12, 6)), d(2026, 12, 8));
         assert_eq!(copie_recteur_due(d(2026, 12, 6)), d(2026, 12, 11));
     }
 
     #[test]
     fn vote_secret() {
-        let c = |p, c, b| Comptes { pour: p, contre: c, blancs_nuls: b };
+        let c = |p, c, b| Comptes {
+            pour: p,
+            contre: c,
+            blancs_nuls: b,
+        };
         assert_eq!(resultat_vote(c(7, 3, 2), 12, None), Ok(true));
         assert_eq!(resultat_vote(c(3, 7, 2), 12, None), Ok(false));
-        assert_eq!(resultat_vote(c(4, 4, 4), 12, None), Err(Refus::VoixPreponderante));
-        assert_eq!(resultat_vote(c(4, 4, 4), 12, Some(true)), Ok(true), "R511-27 : voix prépondérante");
-        assert_eq!(resultat_vote(c(5, 4, 0), 12, Some(true)), Err(Refus::VoteIncoherent));
-        assert_eq!(resultat_vote(c(7, 4, 2), 12, None), Err(Refus::VoteIncoherent), "plus de bulletins que de votants");
-        assert_eq!(resultat_vote(c(0, 0, 5), 12, None), Ok(false), "blancs et nuls non comptés");
-        assert_eq!(resultat_vote(c(0, 0, 0), 12, None), Err(Refus::VoteIncoherent));
+        assert_eq!(
+            resultat_vote(c(4, 4, 4), 12, None),
+            Err(Refus::VoixPreponderante)
+        );
+        assert_eq!(
+            resultat_vote(c(4, 4, 4), 12, Some(true)),
+            Ok(true),
+            "R511-27 : voix prépondérante"
+        );
+        assert_eq!(
+            resultat_vote(c(5, 4, 0), 12, Some(true)),
+            Err(Refus::VoteIncoherent)
+        );
+        assert_eq!(
+            resultat_vote(c(7, 4, 2), 12, None),
+            Err(Refus::VoteIncoherent),
+            "plus de bulletins que de votants"
+        );
+        assert_eq!(
+            resultat_vote(c(0, 0, 5), 12, None),
+            Ok(false),
+            "blancs et nuls non comptés"
+        );
+        assert_eq!(
+            resultat_vote(c(0, 0, 0), 12, None),
+            Err(Refus::VoteIncoherent)
+        );
     }
 
     #[test]
@@ -592,24 +726,63 @@ mod tests {
         use NatureRecours as N;
         let e = CadreProcedure::Eple;
         let p = CadreProcedure::PriveSousContrat;
-        assert!(recours_admis(N::AppelRecteur, true, A::Chef, e, false).is_ok(), "R511-49 : le chef peut faire appel");
-        assert_eq!(recours_admis(N::AppelRecteur, false, A::Representant, e, false), Err(Refus::RecoursNonAdmis));
+        assert!(
+            recours_admis(N::AppelRecteur, true, A::Chef, e, false).is_ok(),
+            "R511-49 : le chef peut faire appel"
+        );
+        assert_eq!(
+            recours_admis(N::AppelRecteur, false, A::Representant, e, false),
+            Err(Refus::RecoursNonAdmis)
+        );
         assert!(recours_admis(N::Gracieux, false, A::Representant, e, false).is_ok());
-        assert_eq!(recours_admis(N::Gracieux, true, A::Representant, e, false), Err(Refus::RecoursNonAdmis),
-                   "l'appel au recteur est le recours préalable obligatoire");
-        assert_eq!(recours_admis(N::InternePrive, true, A::Representant, e, true), Err(Refus::RecoursNonAdmis));
+        assert_eq!(
+            recours_admis(N::Gracieux, true, A::Representant, e, false),
+            Err(Refus::RecoursNonAdmis),
+            "l'appel au recteur est le recours préalable obligatoire"
+        );
+        assert_eq!(
+            recours_admis(N::InternePrive, true, A::Representant, e, true),
+            Err(Refus::RecoursNonAdmis)
+        );
         // Privé : ni recteur ni juge administratif ; recours interne seulement s'il est prévu.
-        assert_eq!(recours_admis(N::AppelRecteur, true, A::Representant, p, true), Err(Refus::RecoursNonAdmis));
-        assert_eq!(recours_admis(N::ContentieuxAdministratif, true, A::Representant, p, true),
-                   Err(Refus::RecoursNonAdmis));
+        assert_eq!(
+            recours_admis(N::AppelRecteur, true, A::Representant, p, true),
+            Err(Refus::RecoursNonAdmis)
+        );
+        assert_eq!(
+            recours_admis(N::ContentieuxAdministratif, true, A::Representant, p, true),
+            Err(Refus::RecoursNonAdmis)
+        );
         assert!(recours_admis(N::InternePrive, true, A::Representant, p, true).is_ok());
-        assert_eq!(recours_admis(N::InternePrive, true, A::Representant, p, false), Err(Refus::RecoursNonAdmis));
-        assert!(recours_admis(N::MediationTutelle, true, A::EleveMajeur, CadreProcedure::PriveHorsContrat, false).is_ok());
+        assert_eq!(
+            recours_admis(N::InternePrive, true, A::Representant, p, false),
+            Err(Refus::RecoursNonAdmis)
+        );
+        assert!(recours_admis(
+            N::MediationTutelle,
+            true,
+            A::EleveMajeur,
+            CadreProcedure::PriveHorsContrat,
+            false
+        )
+        .is_ok());
         assert!(recours_admis(N::ContentieuxJudiciaire, false, A::Representant, p, false).is_ok());
-        assert_eq!(recours_admis(N::MediationTutelle, true, A::Chef, p, true), Err(Refus::RecoursNonAdmis));
-        assert_eq!(recours_forme_au_plus_tard(N::AppelRecteur, d(2026, 12, 7)), Some(d(2026, 12, 15)));
-        assert_eq!(decision_recours_due(N::AppelRecteur, d(2026, 12, 10)), Some(d(2027, 1, 10)));
-        assert_eq!(decision_recours_due(N::ContentieuxAdministratif, d(2026, 12, 10)), None);
+        assert_eq!(
+            recours_admis(N::MediationTutelle, true, A::Chef, p, true),
+            Err(Refus::RecoursNonAdmis)
+        );
+        assert_eq!(
+            recours_forme_au_plus_tard(N::AppelRecteur, d(2026, 12, 7)),
+            Some(d(2026, 12, 15))
+        );
+        assert_eq!(
+            decision_recours_due(N::AppelRecteur, d(2026, 12, 10)),
+            Some(d(2027, 1, 10))
+        );
+        assert_eq!(
+            decision_recours_due(N::ContentieuxAdministratif, d(2026, 12, 10)),
+            None
+        );
     }
 
     #[test]
@@ -625,7 +798,10 @@ mod tests {
     fn obligation_scolaire_seize_ans() {
         assert!(obligation_scolaire(Some(d(2011, 12, 2)), d(2027, 12, 1)));
         assert!(!obligation_scolaire(Some(d(2011, 12, 1)), d(2027, 12, 1)));
-        assert!(obligation_scolaire(None, d(2027, 12, 1)), "date inconnue : prudence");
+        assert!(
+            obligation_scolaire(None, d(2027, 12, 1)),
+            "date inconnue : prudence"
+        );
     }
 
     #[test]
@@ -641,11 +817,21 @@ mod tests {
             consultatif: false,
         };
         let t = texte_convocation_partie(&c);
-        assert!(t.contains(MENTION_DROIT_DE_SE_TAIRE) && t.contains("10/12/2026") && t.contains("représentants"));
-        assert!(crate::procedures::mentions_obligatoires(crate::vocab::NaturePieceProcedure::ConvocationConseil, &t)
-            .is_ok());
+        assert!(
+            t.contains(MENTION_DROIT_DE_SE_TAIRE)
+                && t.contains("10/12/2026")
+                && t.contains("représentants")
+        );
+        assert!(crate::procedures::mentions_obligatoires(
+            crate::vocab::NaturePieceProcedure::ConvocationConseil,
+            &t
+        )
+        .is_ok());
         let m = texte_convocation_membre(&c, false);
-        assert!(!m.contains("Coups"), "un membre ne reçoit pas les faits par la convocation");
+        assert!(
+            !m.contains("Coups"),
+            "un membre ne reçoit pas les faits par la convocation"
+        );
         let pv = Pv {
             date: d(2026, 12, 10),
             lieu: "salle du conseil",
@@ -659,11 +845,20 @@ mod tests {
             procedures: vec![ProcedurePv {
                 numero: "PROC-2026-0001",
                 faits: "Coups portés à un surveillant.",
-                auditions: vec![AuditionPv { qualite: QualiteAudition::Eleve, nom: "L'élève", resume: None, silence: true }],
+                auditions: vec![AuditionPv {
+                    qualite: QualiteAudition::Eleve,
+                    nom: "L'élève",
+                    resume: None,
+                    silence: true,
+                }],
                 votes: vec![VotePv {
                     tour: 1,
                     proposition: "Exclusion définitive de l'établissement",
-                    comptes: Comptes { pour: 6, contre: 6, blancs_nuls: 0 },
+                    comptes: Comptes {
+                        pour: 6,
+                        contre: 6,
+                        blancs_nuls: 0,
+                    },
                     preponderante: true,
                     adoptee: true,
                 }],
@@ -671,16 +866,33 @@ mod tests {
             }],
         };
         let t = texte_pv(&pv);
-        assert!(t.contains("droit de se taire") && t.contains("pour 6, contre 6") && t.contains("prépondérante"));
+        assert!(
+            t.contains("droit de se taire")
+                && t.contains("pour 6, contre 6")
+                && t.contains("prépondérante")
+        );
         assert!(!t.contains("a voté"), "jamais de vote nominatif");
         assert!(t.contains("Décision : Exclusion"));
         // Privé : avis du conseil, décision du chef.
-        let prive = Convocation { consultatif: true, ..c };
+        let prive = Convocation {
+            consultatif: true,
+            ..c
+        };
         let t = texte_convocation_partie(&prive);
-        assert!(t.contains("rend un avis") && t.contains("instance consultative") && !t.contains("le jour même"));
-        assert!(crate::procedures::mentions_obligatoires(crate::vocab::NaturePieceProcedure::ConvocationConseil, &t)
-            .is_ok());
-        let t = texte_pv(&Pv { consultatif: true, ..pv });
+        assert!(
+            t.contains("rend un avis")
+                && t.contains("instance consultative")
+                && !t.contains("le jour même")
+        );
+        assert!(crate::procedures::mentions_obligatoires(
+            crate::vocab::NaturePieceProcedure::ConvocationConseil,
+            &t
+        )
+        .is_ok());
+        let t = texte_pv(&Pv {
+            consultatif: true,
+            ..pv
+        });
         assert!(t.contains("Avis du conseil : Exclusion") && !t.contains("Décision :"));
     }
 }

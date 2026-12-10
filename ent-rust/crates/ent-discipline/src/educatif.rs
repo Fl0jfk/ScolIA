@@ -59,7 +59,9 @@ pub enum Lecteur {
     /// Un conseiller principal d'éducation de l'établissement.
     Cpe,
     /// La direction ; le texte confidentiel de la CPE ne se lit que sur un motif tracé.
-    Direction { motif: bool },
+    Direction {
+        motif: bool,
+    },
     /// Le référent ou un membre actif de l'équipe du suivi.
     Equipe,
     /// Un représentant légal de l'élève (vue famille).
@@ -128,11 +130,20 @@ pub fn date_seance(maintenant: DateTime<Utc>, debut: DateTime<Utc>) -> Result<()
 }
 
 /// Horaire d'un cas : dans la demi-journée de la séance, et à quinze minutes au moins de chacun des autres.
-pub fn horaire_cas(debut_seance: DateTime<Utc>, horaire: DateTime<Utc>, autres: &[DateTime<Utc>]) -> Result<(), Refus> {
-    if horaire < debut_seance || horaire > debut_seance + Duration::hours(bornes::DUREE_SEANCE_HEURES) {
+pub fn horaire_cas(
+    debut_seance: DateTime<Utc>,
+    horaire: DateTime<Utc>,
+    autres: &[DateTime<Utc>],
+) -> Result<(), Refus> {
+    if horaire < debut_seance
+        || horaire > debut_seance + Duration::hours(bornes::DUREE_SEANCE_HEURES)
+    {
         return Err(Refus::HoraireHorsSeance);
     }
-    if autres.iter().any(|a| (horaire - *a).num_minutes().abs() < bornes::ECART_FAMILLES_MINUTES) {
+    if autres
+        .iter()
+        .any(|a| (horaire - *a).num_minutes().abs() < bornes::ECART_FAMILLES_MINUTES)
+    {
         return Err(Refus::HorairesRapproches);
     }
     Ok(())
@@ -142,7 +153,9 @@ pub fn horaire_cas(debut_seance: DateTime<Utc>, horaire: DateTime<Utc>, autres: 
 /// professeur) et au moins un parent.
 pub fn commission_complete(qualites: &[QualiteCommission]) -> bool {
     qualites.contains(&QualiteCommission::President)
-        && qualites.iter().any(|q| matches!(q, QualiteCommission::Cpe | QualiteCommission::Professeur))
+        && qualites
+            .iter()
+            .any(|q| matches!(q, QualiteCommission::Cpe | QualiteCommission::Professeur))
         && qualites.contains(&QualiteCommission::Parent)
 }
 
@@ -186,7 +199,10 @@ mod tests {
         assert!(date_entree(a, a).is_ok());
         assert_eq!(date_entree(a, d(2026, 12, 2)), Err(Refus::DateFuture));
         assert!(date_entree(a, d(2026, 10, 2)).is_ok());
-        assert_eq!(date_entree(a, d(2026, 10, 1)), Err(Refus::EntreeTropAncienne));
+        assert_eq!(
+            date_entree(a, d(2026, 10, 1)),
+            Err(Refus::EntreeTropAncienne)
+        );
     }
 
     #[test]
@@ -194,30 +210,63 @@ mod tests {
         use VisibiliteSuivi::*;
         assert!(peut_lire(Cpe, Lecteur::Auteur) && peut_lire(Cpe, Lecteur::Cpe));
         assert!(!peut_lire(Cpe, Lecteur::Equipe) && !peut_lire(Cpe, Lecteur::Famille));
-        assert!(!peut_lire(Cpe, Lecteur::Direction { motif: false }), "texte confidentiel : motif tracé");
+        assert!(
+            !peut_lire(Cpe, Lecteur::Direction { motif: false }),
+            "texte confidentiel : motif tracé"
+        );
         assert!(peut_lire(Cpe, Lecteur::Direction { motif: true }));
         assert!(peut_lire(Equipe, Lecteur::Equipe) && !peut_lire(Equipe, Lecteur::Famille));
-        assert!(peut_lire(Famille, Lecteur::Famille) && peut_lire(Famille, Lecteur::Direction { motif: false }));
+        assert!(
+            peut_lire(Famille, Lecteur::Famille)
+                && peut_lire(Famille, Lecteur::Direction { motif: false })
+        );
         assert!(!peut_lire(Famille, Lecteur::Autre));
     }
 
     #[test]
     fn transitions() {
-        assert_eq!(transition_mesure(EtatMesure::Prevue, GesteMesure::Demarrer), Ok(EtatMesure::EnCours));
-        assert_eq!(transition_mesure(EtatMesure::Realisee, GesteMesure::Abandonner), Err(Refus::TransitionInterdite));
-        assert_eq!(transition_cas(EtatCasCommission::Propose, GesteCas::Saisir), Ok(EtatCasCommission::Saisi));
-        assert_eq!(transition_cas(EtatCasCommission::Propose, GesteCas::Inscrire), Err(Refus::TransitionInterdite));
-        assert_eq!(transition_cas(EtatCasCommission::Inscrit, GesteCas::Desinscrire), Ok(EtatCasCommission::Saisi));
-        assert_eq!(transition_cas(EtatCasCommission::Examine, GesteCas::Retirer), Err(Refus::TransitionInterdite));
+        assert_eq!(
+            transition_mesure(EtatMesure::Prevue, GesteMesure::Demarrer),
+            Ok(EtatMesure::EnCours)
+        );
+        assert_eq!(
+            transition_mesure(EtatMesure::Realisee, GesteMesure::Abandonner),
+            Err(Refus::TransitionInterdite)
+        );
+        assert_eq!(
+            transition_cas(EtatCasCommission::Propose, GesteCas::Saisir),
+            Ok(EtatCasCommission::Saisi)
+        );
+        assert_eq!(
+            transition_cas(EtatCasCommission::Propose, GesteCas::Inscrire),
+            Err(Refus::TransitionInterdite)
+        );
+        assert_eq!(
+            transition_cas(EtatCasCommission::Inscrit, GesteCas::Desinscrire),
+            Ok(EtatCasCommission::Saisi)
+        );
+        assert_eq!(
+            transition_cas(EtatCasCommission::Examine, GesteCas::Retirer),
+            Err(Refus::TransitionInterdite)
+        );
     }
 
     #[test]
     fn horaires_et_composition() {
         let s = Utc.with_ymd_and_hms(2026, 12, 3, 16, 0, 0).unwrap();
         assert!(horaire_cas(s, s, &[]).is_ok());
-        assert_eq!(horaire_cas(s, s - Duration::minutes(5), &[]), Err(Refus::HoraireHorsSeance));
-        assert_eq!(horaire_cas(s, s + Duration::hours(7), &[]), Err(Refus::HoraireHorsSeance));
-        assert_eq!(horaire_cas(s, s + Duration::minutes(10), &[s]), Err(Refus::HorairesRapproches));
+        assert_eq!(
+            horaire_cas(s, s - Duration::minutes(5), &[]),
+            Err(Refus::HoraireHorsSeance)
+        );
+        assert_eq!(
+            horaire_cas(s, s + Duration::hours(7), &[]),
+            Err(Refus::HoraireHorsSeance)
+        );
+        assert_eq!(
+            horaire_cas(s, s + Duration::minutes(10), &[s]),
+            Err(Refus::HorairesRapproches)
+        );
         assert!(horaire_cas(s, s + Duration::minutes(15), &[s]).is_ok());
         use QualiteCommission::*;
         assert!(commission_complete(&[President, Cpe, Parent]));
@@ -225,6 +274,8 @@ mod tests {
         assert!(!commission_complete(&[Cpe, Professeur, Parent]));
         let t = texte_invitation("CE-2026-0001", "3 décembre 2026 à 17 h", "salle 12");
         assert!(t.contains("ne prononce aucune sanction"));
-        assert!(texte_engagement("SUI-2026-0001", "Je m'engage.").contains("n'est pas une sanction"));
+        assert!(
+            texte_engagement("SUI-2026-0001", "Je m'engage.").contains("n'est pas une sanction")
+        );
     }
 }

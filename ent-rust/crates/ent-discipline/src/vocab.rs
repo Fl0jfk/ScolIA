@@ -301,7 +301,11 @@ impl NaturePunition {
 
     /// Préréglage du catalogue (S-1303) : six types, un par nature sauf « autre ».
     pub const PREREGLAGE: [(NaturePunition, &'static str, Option<i16>); 6] = [
-        (Self::InscriptionCarnet, "Mot dans le carnet de liaison", None),
+        (
+            Self::InscriptionCarnet,
+            "Mot dans le carnet de liaison",
+            None,
+        ),
         (Self::Excuse, "Excuse orale ou écrite", None),
         (Self::DevoirSupplementaire, "Devoir supplémentaire", None),
         (Self::Retenue, "Retenue", Some(60)),
@@ -426,14 +430,20 @@ impl EtatProcedure {
     pub fn en_cours(self) -> bool {
         matches!(
             self,
-            Self::Engagee | Self::InformationEmise | Self::ConseilSaisi | Self::Decidee | Self::Suspendue
+            Self::Engagee
+                | Self::InformationEmise
+                | Self::ConseilSaisi
+                | Self::Decidee
+                | Self::Suspendue
         )
     }
 
     /// État dit à la famille, en mots simples (§15).
     pub fn mot_famille(self) -> &'static str {
         match self {
-            Self::Engagee | Self::InformationEmise => "Procédure en cours : vous pouvez présenter vos observations",
+            Self::Engagee | Self::InformationEmise => {
+                "Procédure en cours : vous pouvez présenter vos observations"
+            }
             Self::ConseilSaisi => "Conseil de discipline saisi",
             Self::Decidee => "Décision prise, notification en cours",
             Self::Notifiee => "Décision notifiée",
@@ -479,7 +489,10 @@ impl CategorieSanction {
 
     /// Exclusion temporaire : une durée de 1 à 8 jours (RG-01).
     pub fn exclusion_temporaire(self) -> bool {
-        matches!(self, Self::ExclusionClasse | Self::ExclusionEtablissement | Self::ExclusionService)
+        matches!(
+            self,
+            Self::ExclusionClasse | Self::ExclusionEtablissement | Self::ExclusionService
+        )
     }
 
     /// Toute exclusion (temporaire ou définitive) : notifiée par remise ou recommandé (R-DS33), PPS rappelé (R-DS43).
@@ -499,7 +512,10 @@ impl CategorieSanction {
 
     /// Une exclusion d'un service annexe désigne ce service.
     pub fn exige_service(self) -> bool {
-        matches!(self, Self::ExclusionService | Self::ExclusionDefinitiveService)
+        matches!(
+            self,
+            Self::ExclusionService | Self::ExclusionDefinitiveService
+        )
     }
 }
 
@@ -654,7 +670,10 @@ impl EtatAttendu {
     /// L'élève n'entre pas dans l'établissement (vue de l'accueil, DIS-279) : jamais pour l'exclusion de la classe ni
     /// d'un service.
     pub fn acces_interdit(self) -> bool {
-        matches!(self, Self::ExcluEtablissement | Self::MesureConservatoire | Self::AccesSuspendu)
+        matches!(
+            self,
+            Self::ExcluEtablissement | Self::MesureConservatoire | Self::AccesSuspendu
+        )
     }
 
     /// L'élève est retiré de ses cours : l'appel ne le compte pas absent (R-DS19), le cahier de textes ouvre une
@@ -1212,7 +1231,12 @@ liste_fermee! {
 impl PorteeEloignement {
     /// Portée numérique, appliquée par la messagerie (socle 16) sans explication à l'auteur (R-DS39).
     pub fn numerique(self) -> bool {
-        matches!(self, PorteeEloignement::Messagerie | PorteeEloignement::EspacesPartages | PorteeEloignement::Tout)
+        matches!(
+            self,
+            PorteeEloignement::Messagerie
+                | PorteeEloignement::EspacesPartages
+                | PorteeEloignement::Tout
+        )
     }
 }
 

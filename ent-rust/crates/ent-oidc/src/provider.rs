@@ -192,7 +192,8 @@ mod tests {
         assert_eq!(discovery.token_endpoint, idp.token_endpoint());
 
         let (verifier, challenge) = crate::generate_pkce();
-        let url = build_authorization_url(&discovery, &config(&idp), "state-1", "nonce-1", &challenge);
+        let url =
+            build_authorization_url(&discovery, &config(&idp), "state-1", "nonce-1", &challenge);
         assert!(url.starts_with(&idp.authorization_endpoint()));
         assert!(url.contains("code_challenge_method=S256"));
         assert!(url.contains("scope=openid%20email%20profile"));
@@ -266,14 +267,24 @@ mod tests {
 
     #[tokio::test]
     async fn email_verified_est_transmis_tel_quel_sans_filtre() {
-        for (emis, attendu) in [(Some(true), Some(true)), (Some(false), Some(false)), (None, None)] {
+        for (emis, attendu) in [
+            (Some(true), Some(true)),
+            (Some(false), Some(false)),
+            (None, None),
+        ] {
             let idp = TestIdp::new();
             let transport = FakeOidcTransport::new(idp.clone());
             let discovery = discover(&transport, &idp.issuer).await.expect("découverte");
             transport.arm_nonce("n");
             transport.set_email_verified(emis);
             let id = exchange_authorization_code(
-                &transport, &discovery, &config(&idp), "c", "v", "n", 1_800_000_000,
+                &transport,
+                &discovery,
+                &config(&idp),
+                "c",
+                "v",
+                "n",
+                1_800_000_000,
             )
             .await
             .expect("échange : la décision revient à l'appelant");

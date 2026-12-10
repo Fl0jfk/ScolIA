@@ -10,35 +10,31 @@
 
 use chrono::{Duration, NaiveDate, NaiveTime, Timelike};
 use domain_eleve::{
-    annee_scolaire_de, annees_continuum, lundi_iso, today_utc,
-    AbsenceStatut, AffecterBourse,
-    BourseStatus, CreerBourseType, DeciderBourse, ArchiverFil, AttacherPiece, CarnetCategorie, SignalAbsenceStatut, ChoisirOptionN1, ClasserFil,
-    ConfigurerAcompteCampagne, ConfigurerEdtCalendrierAb, ConfirmerReinscription,
-    CreerCarnetEntree, CreerDevoir, CreerFacture, CreerMsgModele, CreerNotePeriode,
-    SaisirAppreciation,
-    CreerEntretienPsy, CreerPassageInfirmerie, CreerRdvPsy, DeciderGrant, AttacherOrdonnancePai, DeclareAbsence, UpsertDossierPsy, UpsertFicheSante, UpsertPai,
-    SignerPaiFamille, ChangerStatutRdvPsy, RdvPsyStatut, DemanderGrant,
-    DispenseSource, EcheanceCouverture, EncaisserFacture, EntretienPsyKind, ExporterVolumesRepas,
-    FactureStatut, InviterCompteEleve, JoursMasque, LigneFactureCmd, MonteeRapide, MoyenPaiement,
-    MsgPriorite, NotePeriodeStatut, OptionNature, OuvrirCampagneReinscription, OuvrirFil,
-    PassageInfirmerieMotif, PoserDispenseRepas, PoserEdtException, PoserGrilleRepas,
-    RepasActiviteKind, RepondreFil, ScolariteAnneeStatut,
-    ScolariteSource, CreerCahierTexte, EdtExceptionKind, EdtSemaineAb, NATURE_CANTINE_BADGE,
-    NATURE_REINSCRIPTION_ACOMPTE, ControleSortieVerdict, DeciderDemandeSortie,
-    DemanderSortieExceptionnelle, SortieCreneau, UpsertAutorisationSortie,
-    UpsertSortieParamEtab, UpsertSortieRegleNiveau, UpsertSortieRegleRegime,
-    AffecterEleveInternat, ChangeClasse, ChangeRegime, CreerChambreInternat, CreerSuiviInternat,
-    PointerPresenceInternat, PresenceInternatStatut, DispenseVsStatut, PoserDispenseVs,
-    AjouterDossierConseil, CreerAnnonce, CreerConseilClasse, DeciderDossierConseil, DocSignerStatut,
-    DeclarerRetard,
-    CreerCompetenceItem, EvaluerCompetence, NiveauMaitrise,
-    PublierDocASigner, SignerDocASigner, CreerInfoCompChamp, UpsertInfoCompValeur,
-    CreerPeriodeVacances, RechercherHomonymes, UpsertMenuCantine,
-    CreerTauxTva, UpsertQuotientFoyer, CreerSalle, UpsertParamEtab,
-    CreerFiliere, PoserVoeu, UpsertInscriptionSuivi, ExporterLsl, ExporterOnde,
-    CreerTarifConso, ExporterNotanet, DeclarerAbsenceRh, AffecterEdtCreneau,
-    ExporterLsun, ExporterParcoursup, CreerConventionStage, CreerEntreprise,
-    CreerEdtContrainte, EdtContrainteKind, EleveStatus, SortirEleve,
+    annee_scolaire_de, annees_continuum, lundi_iso, today_utc, AbsenceStatut, AffecterBourse,
+    AffecterEdtCreneau, AffecterEleveInternat, AjouterDossierConseil, ArchiverFil,
+    AttacherOrdonnancePai, AttacherPiece, BourseStatus, CarnetCategorie, ChangeClasse,
+    ChangeRegime, ChangerStatutRdvPsy, ChoisirOptionN1, ClasserFil, ConfigurerAcompteCampagne,
+    ConfigurerEdtCalendrierAb, ConfirmerReinscription, ControleSortieVerdict, CreerAnnonce,
+    CreerBourseType, CreerCahierTexte, CreerCarnetEntree, CreerChambreInternat,
+    CreerCompetenceItem, CreerConseilClasse, CreerConventionStage, CreerDevoir, CreerEdtContrainte,
+    CreerEntreprise, CreerEntretienPsy, CreerFacture, CreerFiliere, CreerInfoCompChamp,
+    CreerMsgModele, CreerNotePeriode, CreerPassageInfirmerie, CreerPeriodeVacances, CreerRdvPsy,
+    CreerSalle, CreerSuiviInternat, CreerTarifConso, CreerTauxTva, DeciderBourse,
+    DeciderDemandeSortie, DeciderDossierConseil, DeciderGrant, DeclareAbsence, DeclarerAbsenceRh,
+    DeclarerRetard, DemanderGrant, DemanderSortieExceptionnelle, DispenseSource, DispenseVsStatut,
+    DocSignerStatut, EcheanceCouverture, EdtContrainteKind, EdtExceptionKind, EdtSemaineAb,
+    EleveStatus, EncaisserFacture, EntretienPsyKind, EvaluerCompetence, ExporterLsl, ExporterLsun,
+    ExporterNotanet, ExporterOnde, ExporterParcoursup, ExporterVolumesRepas, FactureStatut,
+    InviterCompteEleve, JoursMasque, LigneFactureCmd, MonteeRapide, MoyenPaiement, MsgPriorite,
+    NiveauMaitrise, NotePeriodeStatut, OptionNature, OuvrirCampagneReinscription, OuvrirFil,
+    PassageInfirmerieMotif, PointerPresenceInternat, PoserDispenseRepas, PoserDispenseVs,
+    PoserEdtException, PoserGrilleRepas, PoserVoeu, PresenceInternatStatut, PublierDocASigner,
+    RdvPsyStatut, RechercherHomonymes, RepasActiviteKind, RepondreFil, SaisirAppreciation,
+    ScolariteAnneeStatut, ScolariteSource, SignalAbsenceStatut, SignerDocASigner, SignerPaiFamille,
+    SortieCreneau, SortirEleve, UpsertAutorisationSortie, UpsertDossierPsy, UpsertFicheSante,
+    UpsertInfoCompValeur, UpsertInscriptionSuivi, UpsertMenuCantine, UpsertPai, UpsertParamEtab,
+    UpsertQuotientFoyer, UpsertSortieParamEtab, UpsertSortieRegleNiveau, UpsertSortieRegleRegime,
+    NATURE_CANTINE_BADGE, NATURE_REINSCRIPTION_ACOMPTE,
 };
 use ent_auth::Role;
 use ent_db::{
@@ -79,7 +75,11 @@ async fn main() {
     let personas = args
         .iter()
         .any(|a| matches!(a.as_str(), "personas" | "--personas" | "cast"));
-    let res = if personas { run_personas().await } else { run().await };
+    let res = if personas {
+        run_personas().await
+    } else {
+        run().await
+    };
     if let Err(e) = res {
         eprintln!("ent-lab ÉCHEC: {e}");
         std::process::exit(1);
@@ -128,7 +128,11 @@ async fn run_personas() -> Result<(), String> {
         ));
     }
     for (i, p) in cast.cpes.iter().enumerate().skip(1) {
-        out.push_str(&format!("- cpe  #{i:<9} {:>12}  {}\n", p.role.as_str(), p.email));
+        out.push_str(&format!(
+            "- cpe  #{i:<9} {:>12}  {}\n",
+            p.role.as_str(),
+            p.email
+        ));
     }
     for (i, p) in cast.infirmieres.iter().enumerate() {
         out.push_str(&format!(
@@ -138,7 +142,11 @@ async fn run_personas() -> Result<(), String> {
         ));
     }
     for (i, p) in cast.psys.iter().enumerate() {
-        out.push_str(&format!("- psy  #{i:<9} {:>12}  {}\n", p.role.as_str(), p.email));
+        out.push_str(&format!(
+            "- psy  #{i:<9} {:>12}  {}\n",
+            p.role.as_str(),
+            p.email
+        ));
     }
 
     out.push_str("\n## Élèves & familles\n");
@@ -155,7 +163,10 @@ async fn run_personas() -> Result<(), String> {
 
     println!("{out}");
     std::fs::write("personas-lab.txt", &out).map_err(|e| e.to_string())?;
-    println!("(personas écrits dans personas-lab.txt — {} élèves)", cast.eleves.len());
+    println!(
+        "(personas écrits dans personas-lab.txt — {} élèves)",
+        cast.eleves.len()
+    );
     Ok(())
 }
 
@@ -273,7 +284,12 @@ async fn explorer_dossier_eleve(
     println!("# dossier élève (module monté → lab)");
 
     let found = ent
-        .search_eleves(cast.etablissement_id, "potter", 10, ent_db::NiveauIdentite::Complet)
+        .search_eleves(
+            cast.etablissement_id,
+            "potter",
+            10,
+            ent_db::NiveauIdentite::Complet,
+        )
         .await
         .map_err(|e| e.to_string())?;
     if !found.iter().any(|e| e.id == cast.eleve_lea_id) {
@@ -1007,11 +1023,7 @@ async fn explorer_repas_bourses(
         return Err("badge inconnu doit être refusé".into());
     }
     let passages = ent
-        .list_passages_repas_jour_for_actor(
-            cast.etablissement_id,
-            Role::Cpe.as_str(),
-            jour_badge,
-        )
+        .list_passages_repas_jour_for_actor(cast.etablissement_id, Role::Cpe.as_str(), jour_badge)
         .await
         .map_err(|e| e.to_string())?;
     if !passages.iter().any(|p| p.id == passage.id) {
@@ -1093,9 +1105,7 @@ async fn explorer_repas_bourses(
         .await
         .map_err(|e| e.to_string())?;
     if n_prev != 1 {
-        return Err(format!(
-            "aperçu badge attendu 1 passage, obtenu {n_prev}"
-        ));
+        return Err(format!("aperçu badge attendu 1 passage, obtenu {n_prev}"));
     }
     let (fac_badge, lignes_badge, nb) = ent
         .creer_facture_cantine_badge_for_actor(
@@ -1360,7 +1370,10 @@ async fn explorer_continuum_montee(
         .await
         .map_err(|e| e.to_string())?;
     if exigence.code != "ASSURANCE_RC" {
-        return Err(format!("exigence code attendu ASSURANCE_RC, got {}", exigence.code));
+        return Err(format!(
+            "exigence code attendu ASSURANCE_RC, got {}",
+            exigence.code
+        ));
     }
     r.geste("admini pose exigence documentaire ASSURANCE_RC pour N+1");
 
@@ -1632,9 +1645,7 @@ async fn explorer_continuum_montee(
     if !lot2.montes.is_empty() {
         return Err("2ᵉ lot 6e ne doit rien remonter (idempotent)".into());
     }
-    if lot2.ignores.len() < 2
-        || !lot2.ignores.iter().all(|i| i.motif == "deja_projetee")
-    {
+    if lot2.ignores.len() < 2 || !lot2.ignores.iter().all(|i| i.motif == "deja_projetee") {
         return Err(format!(
             "2ᵉ lot doit ignorer deja_projetee (got {:?})",
             lot2.ignores
@@ -1702,7 +1713,8 @@ async fn explorer_nomenclature_et_notes(
         .map_err(|e| e.to_string())?;
     r.geste(format!(
         "admini ouvre période notes {} ({})",
-        periode.code, periode.statut.as_str()
+        periode.code,
+        periode.statut.as_str()
     ));
 
     let classe_lea = cast
@@ -1843,12 +1855,7 @@ async fn explorer_nomenclature_et_notes(
         .await
         .map_err(|e| e.to_string())?;
     let moy = ent
-        .moyenne_matiere(
-            cast.etablissement_id,
-            lea.id,
-            periode.id,
-            maths.id,
-        )
+        .moyenne_matiere(cast.etablissement_id, lea.id, periode.id, maths.id)
         .await
         .map_err(|e| e.to_string())?
         .ok_or("moyenne Léa attendue")?;
@@ -1930,7 +1937,9 @@ async fn explorer_nomenclature_et_notes(
         .map_err(|e| e.to_string())?;
     // V0 (D3a) : les appréciations ne sont visibles de la famille qu'avec le bulletin publié.
     if !apps_lily.is_empty() {
-        return Err("Lily ne doit pas lire les appréciations avant la publication du bulletin".into());
+        return Err(
+            "Lily ne doit pas lire les appréciations avant la publication du bulletin".into(),
+        );
     }
     r.geste("Lily ne lit aucune appréciation avant publication du bulletin (attendu)");
 
@@ -1981,7 +1990,9 @@ async fn explorer_nomenclature_et_notes(
         .filter(|a| a.matiere_id == Some(maths.id))
         .count();
     if maths_apps != 1 {
-        return Err(format!("upsert appréciation matière: attendu 1, got {maths_apps}"));
+        return Err(format!(
+            "upsert appréciation matière: attendu 1, got {maths_apps}"
+        ));
     }
     r.geste("upsert appréciation matière idempotent (1 seule ligne)");
 
@@ -2529,15 +2540,12 @@ async fn explorer_edt_exceptions(
     if ex.kind != EdtExceptionKind::Remplacement || ex.remplacant_user_id != Some(mcg) {
         return Err("exception remplacement McGonagall attendue".into());
     }
-    r.geste(format!("CPE pose remplacement Potions 4B J+7 → McGonagall ({j7})"));
+    r.geste(format!(
+        "CPE pose remplacement Potions 4B J+7 → McGonagall ({j7})"
+    ));
 
     let mes_rogue = ent
-        .list_mes_creneaux(
-            cast.etablissement_id,
-            rogue,
-            Role::Prof.as_str(),
-            j7,
-        )
+        .list_mes_creneaux(cast.etablissement_id, rogue, Role::Prof.as_str(), j7)
         .await
         .map_err(|e| e.to_string())?;
     if mes_rogue.iter().any(|c| c.id == cast.creneau_rogue_4b) {
@@ -2970,11 +2978,7 @@ async fn explorer_edt_exceptions(
     Ok(())
 }
 
-async fn explorer_foyer_admin(
-    ent: &PgEnt,
-    cast: &LaboCast,
-    r: &mut Rapport,
-) -> Result<(), String> {
+async fn explorer_foyer_admin(ent: &PgEnt, cast: &LaboCast, r: &mut Rapport) -> Result<(), String> {
     println!("# administratif — fiche foyer + parts atomiques");
 
     let list = ent
@@ -3348,7 +3352,10 @@ async fn explorer_portail_famille(
         )
         .await
         .map_err(|e| e.to_string())?;
-    if enfants_narcissa.iter().any(|e| e.eleve.id == cast.eleve_lea_id) {
+    if enfants_narcissa
+        .iter()
+        .any(|e| e.eleve.id == cast.eleve_lea_id)
+    {
         return Err("Narcissa ne doit pas voir Harry".into());
     }
     r.geste(format!(
@@ -3416,11 +3423,7 @@ async fn explorer_portail_famille(
     Ok(())
 }
 
-async fn explorer_messagerie(
-    ent: &PgEnt,
-    cast: &LaboCast,
-    r: &mut Rapport,
-) -> Result<(), String> {
+async fn explorer_messagerie(ent: &PgEnt, cast: &LaboCast, r: &mut Rapport) -> Result<(), String> {
     println!("# messagerie établissement ↔ famille");
 
     let (fil, _) = ent
@@ -3450,9 +3453,13 @@ async fn explorer_messagerie(
         return Err("push mémoire doit tracer un titre neutre « Nouveau message »".into());
     }
     if ent.push().count_with_title_contains("Rendez-vous") > 0 {
-        return Err("le sujet du fil ne doit jamais figurer dans le titre d'un push (M0a, D4)".into());
+        return Err(
+            "le sujet du fil ne doit jamais figurer dans le titre d'un push (M0a, D4)".into(),
+        );
     }
-    r.geste(format!("push messagerie dry-run → {push_msg} notif(s) outbox"));
+    r.geste(format!(
+        "push messagerie dry-run → {push_msg} notif(s) outbox"
+    ));
 
     let reponse = ent
         .repondre_fil_for_actor(
@@ -3629,7 +3636,10 @@ async fn explorer_messagerie(
     if !fils_lily.iter().any(|f| f.id == fil.id) {
         return Err("Lily doit voir le fil Harry".into());
     }
-    r.geste(format!("Lily voit {} fil(s) dans sa boîte", fils_lily.len()));
+    r.geste(format!(
+        "Lily voit {} fil(s) dans sa boîte",
+        fils_lily.len()
+    ));
 
     // Compta hors messagerie staff
     let compta = ent
@@ -3679,16 +3689,10 @@ async fn explorer_messagerie(
         return Err("fil depuis modèle doit porter modele_id".into());
     }
     if !fil_modele.sujet.contains("Harry") || !fil_modele.sujet.contains("Potter") {
-        return Err(format!(
-            "sujet modèle non interpolé: {}",
-            fil_modele.sujet
-        ));
+        return Err(format!("sujet modèle non interpolé: {}", fil_modele.sujet));
     }
     if !msg_modele.corps.contains("4B") {
-        return Err(format!(
-            "corps modèle sans classe: {}",
-            msg_modele.corps
-        ));
+        return Err(format!("corps modèle sans classe: {}", msg_modele.corps));
     }
     r.geste(format!(
         "CPE ouvre fil depuis modèle → « {} »",
@@ -3842,11 +3846,7 @@ async fn explorer_messagerie(
     Ok(())
 }
 
-async fn explorer_facturation(
-    ent: &PgEnt,
-    cast: &LaboCast,
-    r: &mut Rapport,
-) -> Result<(), String> {
+async fn explorer_facturation(ent: &PgEnt, cast: &LaboCast, r: &mut Rapport) -> Result<(), String> {
     println!("# facturation foyer (compta → famille)");
 
     let (brouillon, lignes) = ent
@@ -3979,7 +3979,10 @@ async fn explorer_facturation(
     }
     let brut: i64 = echs.iter().map(|e| e.montant_brut_centimes()).sum();
     if brut != 9000 {
-        return Err(format!("brut échéances {} ≠ 9000 (cantine avant bourse)", brut));
+        return Err(format!(
+            "brut échéances {} ≠ 9000 (cantine avant bourse)",
+            brut
+        ));
     }
     r.geste(format!(
         "Slughorn pose échéancier 3× · dû={} c · bourse ventilée={} c · brut={}",
@@ -4084,7 +4087,9 @@ async fn explorer_facturation(
         )
         .await
         .map_err(|e| e.to_string())?;
-    if detail2.statut != FactureStatut::Soldee || encs.len() != 2 || encaisse != emise.total_centimes
+    if detail2.statut != FactureStatut::Soldee
+        || encs.len() != 2
+        || encaisse != emise.total_centimes
     {
         return Err("Lily doit voir facture soldée + 2 paiements".into());
     }
@@ -4113,7 +4118,10 @@ async fn explorer_facturation(
         )
         .await
         .map_err(|e| e.to_string())?;
-    if !quittances_famille.iter().any(|q| q.id == q1.id || q.id == q2.id) {
+    if !quittances_famille
+        .iter()
+        .any(|q| q.id == q1.id || q.id == q2.id)
+    {
         return Err("boîte quittances famille incomplète".into());
     }
     r.geste(format!(
@@ -4302,7 +4310,10 @@ async fn explorer_facturation(
     if !sepa_txt.contains("date_execution;rum") || !sepa_txt.contains(&rum) {
         return Err(format!("export SEPA incomplet : {sepa_txt}"));
     }
-    r.geste(format!("export SEPA CSV {} octets · RUM {rum}", sepa_csv.len()));
+    r.geste(format!(
+        "export SEPA CSV {} octets · RUM {rum}",
+        sepa_csv.len()
+    ));
     let (executed, effet_sepa) = ent
         .executer_prelevement_for_actor(
             cast.etablissement_id,
@@ -4321,7 +4332,8 @@ async fn explorer_facturation(
     }
     r.geste(format!(
         "exécution SEPA → quittance {} · facture {}",
-        quit_sepa.numero, fac_sepa.statut.as_str()
+        quit_sepa.numero,
+        fac_sepa.statut.as_str()
     ));
 
     // 2ᵉ facture : export pain.008 (RCUR) + rejet banque
@@ -4404,7 +4416,10 @@ async fn explorer_facturation(
         || !pain_txt.contains("<SeqTp>RCUR</SeqTp>")
         || !pain_txt.contains(&prev2.end_to_end_id)
     {
-        return Err(format!("pain.008 invalide : {}", pain_txt.chars().take(280).collect::<String>()));
+        return Err(format!(
+            "pain.008 invalide : {}",
+            pain_txt.chars().take(280).collect::<String>()
+        ));
     }
     r.geste(format!(
         "export pain.008 {} octets · SeqTp=RCUR · e2e {}",
@@ -4677,13 +4692,21 @@ UNKNOWN-E2E;999;settled;\n",
             rappels.len()
         ));
     }
-    if !rappels.iter().any(|r| r.kind == domain_eleve::RappelKind::EnRetard) {
+    if !rappels
+        .iter()
+        .any(|r| r.kind == domain_eleve::RappelKind::EnRetard)
+    {
         return Err("rappel en_retard manquant".into());
     }
-    if !rappels.iter().any(|r| r.kind == domain_eleve::RappelKind::JMoins3) {
+    if !rappels
+        .iter()
+        .any(|r| r.kind == domain_eleve::RappelKind::JMoins3)
+    {
         return Err("rappel j_moins_3 manquant".into());
     }
-    if !rappels.iter().any(|r| r.fil_id.is_some() && r.canal == domain_eleve::RappelCanal::Message)
+    if !rappels
+        .iter()
+        .any(|r| r.fil_id.is_some() && r.canal == domain_eleve::RappelCanal::Message)
     {
         return Err("rappel doit ouvrir un fil famille".into());
     }
@@ -4774,11 +4797,7 @@ async fn explorer_motifs_etab(
     Ok(())
 }
 
-async fn explorer_face_eleve(
-    ent: &PgEnt,
-    cast: &LaboCast,
-    r: &mut Rapport,
-) -> Result<(), String> {
+async fn explorer_face_eleve(ent: &PgEnt, cast: &LaboCast, r: &mut Rapport) -> Result<(), String> {
     println!("# face élève");
 
     let avec = cast
@@ -4799,10 +4818,7 @@ async fn explorer_face_eleve(
     if !voit_soi {
         return Err(format!("{} devrait lire ses notes", avec.prenom));
     }
-    r.geste(format!(
-        "{} (compte élève) lit ses notes — OK",
-        avec.prenom
-    ));
+    r.geste(format!("{} (compte élève) lit ses notes — OK", avec.prenom));
 
     let periodes_notes = ent
         .list_note_periodes(cast.etablissement_id)
@@ -4868,11 +4884,7 @@ async fn explorer_face_eleve(
         journal_soi.len()
     ));
 
-    let autre = cast
-        .eleves
-        .iter()
-        .find(|e| e.id != avec.id)
-        .expect("autre");
+    let autre = cast.eleves.iter().find(|e| e.id != avec.id).expect("autre");
     let voit_autre = ent
         .actor_can_read_notes(
             cast.etablissement_id,
@@ -4939,7 +4951,11 @@ async fn explorer_face_eleve(
     ));
 
     let sans_avant = ent
-        .list_eleves_sans_compte_for_actor(cast.etablissement_id, cast.administratif.user_id, Role::Administratif.as_str())
+        .list_eleves_sans_compte_for_actor(
+            cast.etablissement_id,
+            cast.administratif.user_id,
+            Role::Administratif.as_str(),
+        )
         .await
         .map_err(|e| e.to_string())?;
     if sans_avant.is_empty() {
@@ -5013,17 +5029,28 @@ async fn explorer_face_eleve(
         lot.len()
     ));
     let reste = ent
-        .list_eleves_sans_compte_for_actor(cast.etablissement_id, cast.administratif.user_id, Role::Administratif.as_str())
+        .list_eleves_sans_compte_for_actor(
+            cast.etablissement_id,
+            cast.administratif.user_id,
+            Role::Administratif.as_str(),
+        )
         .await
         .map_err(|e| e.to_string())?;
     if !reste.is_empty() {
-        return Err(format!("encore {} élève(s) sans compte après lot", reste.len()));
+        return Err(format!(
+            "encore {} élève(s) sans compte après lot",
+            reste.len()
+        ));
     }
     r.geste("plus aucun élève actif sans compte");
 
     // Prof / parent hors invitation
     let prof_refuse = ent
-        .list_eleves_sans_compte_for_actor(cast.etablissement_id, cast.prof.user_id, Role::Prof.as_str())
+        .list_eleves_sans_compte_for_actor(
+            cast.etablissement_id,
+            cast.prof.user_id,
+            Role::Prof.as_str(),
+        )
         .await;
     if prof_refuse.is_ok() {
         return Err("prof ne doit pas lister les sans-compte".into());
@@ -5347,7 +5374,9 @@ async fn explorer_carnet(
     if push_carnet < 1 {
         return Err("push carnet attendu sur device Lily".into());
     }
-    r.geste(format!("push carnet dry-run → {push_carnet} notif(s) outbox"));
+    r.geste(format!(
+        "push carnet dry-run → {push_carnet} notif(s) outbox"
+    ));
 
     let interne = ent
         .creer_carnet_entree_for_actor(
@@ -5802,15 +5831,15 @@ async fn explorer_sorties(
     r.geste("badge Harry midi après forbid → refusée");
 
     let recap = ent
-        .get_recap_sortie_for_actor(
-            cast.etablissement_id,
-            lily,
-            Role::Parent.as_str(),
-            harry.id,
-        )
+        .get_recap_sortie_for_actor(cast.etablissement_id, lily, Role::Parent.as_str(), harry.id)
         .await
         .map_err(|e| e.to_string())?;
-    if recap.autorisation.as_ref().map(|a| a.interdit_etablissement) != Some(true) {
+    if recap
+        .autorisation
+        .as_ref()
+        .map(|a| a.interdit_etablissement)
+        != Some(true)
+    {
         return Err("récap famille doit montrer forbid".into());
     }
     r.geste("Lily lit récap sorties Harry (interdit établissement)");
@@ -6231,12 +6260,7 @@ async fn explorer_dispenses_vs(
     r.geste("infirmière pose dispense médicale Harry (3j)");
 
     let couvre_eps = ent
-        .dispense_vs_pour_appel(
-            cast.etablissement_id,
-            harry.id,
-            jour,
-            Some("EPS 4B"),
-        )
+        .dispense_vs_pour_appel(cast.etablissement_id, harry.id, jour, Some("EPS 4B"))
         .await
         .map_err(|e| e.to_string())?;
     let Some(couvre) = couvre_eps else {
@@ -6255,7 +6279,12 @@ async fn explorer_dispenses_vs(
     ));
 
     let jour_file = ent
-        .list_dispenses_vs_jour_for_actor(cast.etablissement_id, cast.cpe.user_id, Role::Cpe.as_str(), jour)
+        .list_dispenses_vs_jour_for_actor(
+            cast.etablissement_id,
+            cast.cpe.user_id,
+            Role::Cpe.as_str(),
+            jour,
+        )
         .await
         .map_err(|e| e.to_string())?;
     if jour_file.len() < 2 {
@@ -6267,12 +6296,7 @@ async fn explorer_dispenses_vs(
     r.geste(format!("file VS dispenses du jour: {}", jour_file.len()));
 
     let closed = ent
-        .clore_dispense_vs_for_actor(
-            cast.etablissement_id,
-            Role::Cpe.as_str(),
-            medical.id,
-            cpe,
-        )
+        .clore_dispense_vs_for_actor(cast.etablissement_id, Role::Cpe.as_str(), medical.id, cpe)
         .await
         .map_err(|e| e.to_string())?;
     if closed.statut != DispenseVsStatut::Close {
@@ -6317,19 +6341,16 @@ async fn explorer_dispenses_vs(
     ));
 
     let journal_staff = ent
-        .list_journal_eleve_for_actor(
-            cast.etablissement_id,
-            cpe,
-            Role::Cpe.as_str(),
-            harry.id,
-            20,
-        )
+        .list_journal_eleve_for_actor(cast.etablissement_id, cpe, Role::Cpe.as_str(), harry.id, 20)
         .await
         .map_err(|e| e.to_string())?;
     if journal_staff.len() < journal.len() {
         return Err("staff doit voir au moins autant d'entrées journal".into());
     }
-    r.geste(format!("CPE lit journal Harry — {} entrée(s)", journal_staff.len()));
+    r.geste(format!(
+        "CPE lit journal Harry — {} entrée(s)",
+        journal_staff.len()
+    ));
 
     r.trou(
         "dispenses VS + journal: EPS parent + médical + appel + clôture + journal famille OK — UI /famille + natives EPS + staff /app/dispenses",
@@ -6532,12 +6553,7 @@ async fn explorer_conseil_classe(
     r.geste("CPE décide → encouragements (visible famille)");
 
     let tenu = ent
-        .tenir_conseil_classe_for_actor(
-            cast.etablissement_id,
-            Role::Cpe.as_str(),
-            conseil.id,
-            cpe,
-        )
+        .tenir_conseil_classe_for_actor(cast.etablissement_id, Role::Cpe.as_str(), conseil.id, cpe)
         .await
         .map_err(|e| e.to_string())?;
     if tenu.statut.as_str() != "tenu" {
@@ -6546,12 +6562,7 @@ async fn explorer_conseil_classe(
     r.geste("CPE clôture le conseil (tenu)");
 
     let vue = ent
-        .list_conseils_eleve_for_actor(
-            cast.etablissement_id,
-            lily,
-            Role::Parent.as_str(),
-            harry.id,
-        )
+        .list_conseils_eleve_for_actor(cast.etablissement_id, lily, Role::Parent.as_str(), harry.id)
         .await
         .map_err(|e| e.to_string())?;
     if !vue.iter().any(|d| d.id == dossier.id) {
@@ -6700,7 +6711,9 @@ async fn explorer_info_comp(
         vals_f.len()
     ));
 
-    r.trou("info-comp: champs paramétrables + valeurs + filtre famille OK — UI /app/etab + natives");
+    r.trou(
+        "info-comp: champs paramétrables + valeurs + filtre famille OK — UI /app/etab + natives",
+    );
     Ok(())
 }
 
@@ -6787,7 +6800,10 @@ async fn explorer_vacances_homonymes_menus(
         )
         .await
         .map_err(|e| e.to_string())?;
-    if !homos.iter().any(|h| h.eleve_id == harry.id && h.score >= 80) {
+    if !homos
+        .iter()
+        .any(|h| h.eleve_id == harry.id && h.score >= 80)
+    {
         return Err(format!(
             "homonyme Harry attendu score≥80, got {:?}",
             homos
@@ -6924,7 +6940,10 @@ async fn explorer_vacances_homonymes_menus(
         .list_tarifs_conso_for_actor(cast.etablissement_id, Role::Compta.as_str(), Some(jour))
         .await
         .map_err(|e| e.to_string())?;
-    if !tarifs.iter().any(|t| t.id == tarif.id && t.montant_centimes == 450) {
+    if !tarifs
+        .iter()
+        .any(|t| t.id == tarif.id && t.montant_centimes == 450)
+    {
         return Err("tarif MIDI 4,50 € attendu au jour J".into());
     }
     r.geste(format!(
@@ -7096,7 +7115,9 @@ async fn explorer_quotient_tva_trombi(
     }
     r.geste("Lily télécharge la photo de Harry");
 
-    r.trou("quotient + TVA + trombi photo OK — UI /app/facturation quotient/TVA + trombi /app/eleves");
+    r.trou(
+        "quotient + TVA + trombi photo OK — UI /app/facturation quotient/TVA + trombi /app/eleves",
+    );
     Ok(())
 }
 
@@ -7142,11 +7163,7 @@ async fn explorer_param_salles(
     r.geste("prof refusé sur écriture params (attendu)");
 
     let lu = ent
-        .get_param_etab_for_actor(
-            cast.etablissement_id,
-            Role::Prof.as_str(),
-            "seuil_absences",
-        )
+        .get_param_etab_for_actor(cast.etablissement_id, Role::Prof.as_str(), "seuil_absences")
         .await
         .map_err(|e| e.to_string())?
         .ok_or_else(|| "Rogue doit lire seuil_absences".to_string())?;
@@ -7241,10 +7258,7 @@ async fn explorer_filieres_voeux_mails(
         )
         .await
         .map_err(|e| e.to_string())?;
-    r.geste(format!(
-        "admini crée filières {} + {}",
-        sti.code, gen.code
-    ));
+    r.geste(format!("admini crée filières {} + {}", sti.code, gen.code));
 
     let v1 = ent
         .poser_voeu_for_actor(
@@ -7427,7 +7441,10 @@ async fn explorer_inscription_suivi_iban(
         .map_err(|e| e.to_string())?
         .ok_or_else(|| "Lily doit voir le suivi".to_string())?;
     if lu.etape.as_str() != "entretien" {
-        return Err(format!("étape attendue entretien, got {}", lu.etape.as_str()));
+        return Err(format!(
+            "étape attendue entretien, got {}",
+            lu.etape.as_str()
+        ));
     }
     r.geste("Lily lit suivi inscription (entretien)");
 
@@ -7443,7 +7460,10 @@ async fn explorer_inscription_suivi_iban(
     if !file.iter().any(|s| s.eleve_id == harry.id) {
         return Err("file entretien doit contenir Harry".into());
     }
-    r.geste(format!("admini file étape entretien: {} dossier(s)", file.len()));
+    r.geste(format!(
+        "admini file étape entretien: {} dossier(s)",
+        file.len()
+    ));
 
     let histo = ent
         .list_iban_histo_foyer_for_actor(
@@ -7501,12 +7521,7 @@ async fn explorer_absence_rh(
     ));
 
     let refuse = ent
-        .valider_absence_rh_for_actor(
-            cast.etablissement_id,
-            Role::Prof.as_str(),
-            abs.id,
-            rogue,
-        )
+        .valider_absence_rh_for_actor(cast.etablissement_id, Role::Prof.as_str(), abs.id, rogue)
         .await;
     if refuse.is_ok() {
         return Err("prof ne doit pas valider sa propre absence RH".into());
@@ -7540,7 +7555,10 @@ async fn explorer_absence_rh(
     if !list.iter().any(|a| a.id == abs.id && a.statut == "validee") {
         return Err("direction doit voir l'absence validée".into());
     }
-    r.geste(format!("direction liste {} absence(s) RH période", list.len()));
+    r.geste(format!(
+        "direction liste {} absence(s) RH période",
+        list.len()
+    ));
 
     r.trou("absences RH: déclaration + validation OK — UI /app/rh");
     Ok(())
@@ -7588,7 +7606,10 @@ async fn explorer_edt_affectation_editions(
         )
         .await
         .map_err(|e| e.to_string())?;
-    r.geste(format!("admini crée salle {} pour affectation EDT", salle.code));
+    r.geste(format!(
+        "admini crée salle {} pour affectation EDT",
+        salle.code
+    ));
 
     let refuse_prof = ent
         .affecter_edt_creneau_for_actor(
@@ -7885,20 +7906,14 @@ async fn explorer_staff_sans_metier(
     // Infirmière / psy : lisent l'effectif mais aucun geste santé / entretien.
     let inf = &cast.infirmieres[0];
     let voit = ent
-        .get_eleve(
-            cast.etablissement_id,
-            cast.eleve_lea_id,
-        )
+        .get_eleve(cast.etablissement_id, cast.eleve_lea_id)
         .await
         .map_err(|e| e.to_string())?
         .is_some();
     if !voit {
         return Err("infirmière devrait lire l'élève (staff)".into());
     }
-    r.geste(format!(
-        "{} voit le dossier élève (lecture)",
-        inf.email
-    ));
+    r.geste(format!("{} voit le dossier élève (lecture)", inf.email));
 
     let passage = ent
         .creer_passage_infirmerie_for_actor(
@@ -7930,7 +7945,10 @@ async fn explorer_staff_sans_metier(
         )
         .await
         .map_err(|e| e.to_string())?;
-    let vu = lily.iter().find(|p| p.id == passage.id).ok_or("Lily doit voir le passage")?;
+    let vu = lily
+        .iter()
+        .find(|p| p.id == passage.id)
+        .ok_or("Lily doit voir le passage")?;
     if !vu.note_soins.is_empty() {
         return Err("Lily ne doit pas voir la note de soins".into());
     }
@@ -7983,7 +8001,8 @@ async fn explorer_staff_sans_metier(
                 pai_actif: true,
                 medecin_nom: Some("Dr Pomfrey".into()),
                 urgence_tel: Some("0601020304".into()),
-                note_confidentielle: "asthme d'effort — ne pas communiquer aux autres parents".into(),
+                note_confidentielle: "asthme d'effort — ne pas communiquer aux autres parents"
+                    .into(),
                 actor_user_id: inf.user_id,
             },
         )
@@ -8431,7 +8450,9 @@ async fn explorer_staff_sans_metier(
     if rdv.statut != RdvPsyStatut::Planifie {
         return Err("RDV doit naître planifié".into());
     }
-    r.geste(format!("psy planifie RDV orientation Harry le {j_rdv} 14:00"));
+    r.geste(format!(
+        "psy planifie RDV orientation Harry le {j_rdv} 14:00"
+    ));
 
     let lily_rdv = ent
         .list_rdvs_psy_for_actor(
@@ -8638,7 +8659,10 @@ async fn explorer_staff_sans_metier(
         return Err("PDF courrier orientation invalide".into());
     }
     let pdf_txt = String::from_utf8_lossy(&pdf_psy);
-    if pdf_txt.contains("CMP") || pdf_txt.contains("evolution positive") || pdf_txt.contains("évolution") {
+    if pdf_txt.contains("CMP")
+        || pdf_txt.contains("evolution positive")
+        || pdf_txt.contains("évolution")
+    {
         return Err("PDF courrier ne doit pas contenir note/contacts".into());
     }
     r.geste(format!(
@@ -8905,9 +8929,7 @@ async fn explorer_seuils_et_signaux(
         r.geste(format!(
             "SMTP seuil absences dry-run → {mails_seuil} mail(s) outbox"
         ));
-        r.trou(
-            "seuil absences: alerte + SMTP + clôture CPE OK — live SMS/push optionnels",
-        );
+        r.trou("seuil absences: alerte + SMTP + clôture CPE OK — live SMS/push optionnels");
     }
 
     r.geste(
@@ -8963,7 +8985,10 @@ async fn explorer_vie_croisee_changement_classe(
     if !edt_avant.is_empty() {
         return Err("3C non planifié: EDT élève attendu vide avant".into());
     }
-    r.geste(format!("parent {}: 0 créneau (3C non planifié)", parent.email));
+    r.geste(format!(
+        "parent {}: 0 créneau (3C non planifié)",
+        parent.email
+    ));
 
     // L'unique écriture.
     ent.change_classe(ChangeClasse {
@@ -9034,7 +9059,10 @@ async fn explorer_vie_croisee_changement_classe(
         .events_for_eleve(cast.etablissement_id, cedric.id)
         .await
         .map_err(|e| e.to_string())?;
-    if !events.iter().any(|e| e.type_name == "scolarite.classe_changed") {
+    if !events
+        .iter()
+        .any(|e| e.type_name == "scolarite.classe_changed")
+    {
         return Err("event scolarite.classe_changed attendu".into());
     }
     r.geste("event scolarite.classe_changed publié (hook Brain)");
@@ -9209,9 +9237,7 @@ async fn explorer_vie_croisee_sortie_eleve(
         }
         r.geste("compte face élève détaché + sessions révoquées à la sortie");
     }
-    let revoque = events
-        .iter()
-        .any(|e| e.type_name == "eleve.compte_revoque");
+    let revoque = events.iter().any(|e| e.type_name == "eleve.compte_revoque");
     if eleve.compte.is_some() && !revoque {
         return Err("event eleve.compte_revoque attendu".into());
     }
@@ -9227,7 +9253,10 @@ async fn explorer_vie_croisee_sortie_eleve(
         .await
         .map_err(|e| e.to_string())?;
     let veille = la_veille;
-    if grilles.iter().any(|g| g.date_fin.map(|f| f >= sortie).unwrap_or(true)) {
+    if grilles
+        .iter()
+        .any(|g| g.date_fin.map(|f| f >= sortie).unwrap_or(true))
+    {
         return Err("sortie: les grilles repas doivent être clôturées avant la sortie".into());
     }
     if !grilles.is_empty() {
@@ -9305,7 +9334,10 @@ async fn explorer_copilote(
 
     let questions: &[(&str, &str)] = &[
         (Role::Administratif.as_str(), "Combien d'élèves au total ?"),
-        (Role::Cpe.as_str(), "absences non justifiées depuis 30 jours"),
+        (
+            Role::Cpe.as_str(),
+            "absences non justifiées depuis 30 jours",
+        ),
         (Role::Compta.as_str(), "Quelles factures sont impayées ?"),
         (Role::Administratif.as_str(), "élèves sans compte ?"),
         (Role::Cpe.as_str(), "alertes CPE ouvertes ?"),
@@ -9323,9 +9355,14 @@ async fn explorer_copilote(
             .await
             .map_err(|e| e.to_string())?;
         if rep.refusee {
-            r.trou(format!("copilote: question refusée pour {role} — {question}"));
+            r.trou(format!(
+                "copilote: question refusée pour {role} — {question}"
+            ));
         } else {
-            r.geste(format!("copilote [{role}] « {question} » → {}", rep.reponse));
+            r.geste(format!(
+                "copilote [{role}] « {question} » → {}",
+                rep.reponse
+            ));
         }
     }
 
@@ -9356,9 +9393,7 @@ async fn explorer_copilote(
         .await
         .map_err(|e| e.to_string())?;
     if refus.refusee {
-        r.geste(
-            "copilote: impayés refusés au prof (capacité) OK — HTTP POST /copilote/ask",
-        );
+        r.geste("copilote: impayés refusés au prof (capacité) OK — HTTP POST /copilote/ask");
     } else {
         r.trou("copilote: le prof a lu les impayés — fuite de capacité");
     }
@@ -9729,9 +9764,16 @@ async fn explorer_retards_vie_scolaire(
         )
         .await
         .map_err(|e| e.to_string())?;
-    ent.marquer_appel_ligne(etab, appel.id, cast.prof.user_id, Role::Prof.as_str(), lea, LigneEtat::Retard)
-        .await
-        .map_err(|e| e.to_string())?;
+    ent.marquer_appel_ligne(
+        etab,
+        appel.id,
+        cast.prof.user_id,
+        Role::Prof.as_str(),
+        lea,
+        LigneEtat::Retard,
+    )
+    .await
+    .map_err(|e| e.to_string())?;
     let avant = ent
         .list_absences_a_traiter(etab, jour)
         .await
@@ -9739,9 +9781,15 @@ async fn explorer_retards_vie_scolaire(
         .into_iter()
         .filter(|a| a.eleve_id == lea)
         .count();
-    ent.clore_appel(etab, appel.id, cast.prof.user_id, Role::Prof.as_str(), Some(cast.prof.user_id.to_string()))
-        .await
-        .map_err(|e| e.to_string())?;
+    ent.clore_appel(
+        etab,
+        appel.id,
+        cast.prof.user_id,
+        Role::Prof.as_str(),
+        Some(cast.prof.user_id.to_string()),
+    )
+    .await
+    .map_err(|e| e.to_string())?;
     r.geste("prof pointe Harry en retard à l'appel 4B puis clôture");
 
     // 2) Le retard est un fait VS persistant (pas l'état éphémère d'un appel).
@@ -9769,7 +9817,13 @@ async fn explorer_retards_vie_scolaire(
 
     // 4) La famille liée voit le retard de son enfant.
     let vus = ent
-        .list_retards_eleve_for_actor(etab, cast.parent_lea.user_id, Role::Parent.as_str(), lea, 50)
+        .list_retards_eleve_for_actor(
+            etab,
+            cast.parent_lea.user_id,
+            Role::Parent.as_str(),
+            lea,
+            50,
+        )
         .await
         .map_err(|e| e.to_string())?;
     if vus.len() != 1 {
@@ -9803,7 +9857,13 @@ async fn explorer_retards_vie_scolaire(
 
     // 6) Cloisonnement : une autre famille ne lit pas ces retards.
     if ent
-        .list_retards_eleve_for_actor(etab, cast.parent_tom.user_id, Role::Parent.as_str(), lea, 50)
+        .list_retards_eleve_for_actor(
+            etab,
+            cast.parent_tom.user_id,
+            Role::Parent.as_str(),
+            lea,
+            50,
+        )
         .await
         .is_ok()
     {
@@ -9834,7 +9894,10 @@ async fn explorer_competences_lsu(
         .await
         .map_err(|e| e.to_string())?;
     if items.len() < 10 {
-        return Err(format!("référentiel socle attendu ≥10, got {}", items.len()));
+        return Err(format!(
+            "référentiel socle attendu ≥10, got {}",
+            items.len()
+        ));
     }
     r.geste(format!(
         "référentiel de compétences : {} item(s) sur {} domaine(s)",
@@ -9936,7 +9999,10 @@ async fn explorer_competences_lsu(
         .await
         .map_err(|e| e.to_string())?;
     if vus.len() != 2 {
-        return Err(format!("le professeur attend 2 évaluations, got {}", vus.len()));
+        return Err(format!(
+            "le professeur attend 2 évaluations, got {}",
+            vus.len()
+        ));
     }
     if ent
         .list_evaluations_eleve_for_actor(
@@ -10009,7 +10075,10 @@ async fn explorer_competences_lsu(
         .await
         .map_err(|e| e.to_string())?;
     if publiees.len() != 2 {
-        return Err(format!("famille attend 2 évaluations après publication, got {}", publiees.len()));
+        return Err(format!(
+            "famille attend 2 évaluations après publication, got {}",
+            publiees.len()
+        ));
     }
 
     // Contrôle : le niveau stocké est bien re-lu (fragile sur D2.3).
@@ -10046,7 +10115,13 @@ async fn explorer_passkeys_websauthn(
     let email = format!("passkey-lab-{}@ent.local", Uuid::new_v4());
     let password = "PasskeyLab1!";
     let user = ent
-        .register_user(&email, password, Some("Claire Labo"), etab, Role::Prof.as_str())
+        .register_user(
+            &email,
+            password,
+            Some("Claire Labo"),
+            etab,
+            Role::Prof.as_str(),
+        )
         .await
         .map_err(|e| e.to_string())?;
     let user_id = user.id;
@@ -10117,7 +10192,11 @@ async fn explorer_passkeys_websauthn(
         return Err("session passkey sur un mauvais compte".into());
     }
     // Rejeu refusé (challenge à usage unique).
-    if ent.passkey_login_finish(&auth_token, &assertion).await.is_ok() {
+    if ent
+        .passkey_login_finish(&auth_token, &assertion)
+        .await
+        .is_ok()
+    {
         return Err("un challenge d'authentification rejoué est accepté".into());
     }
     r.geste("assertion vérifiée → session ouverte ; le rejeu du même challenge est refusé");
@@ -10197,7 +10276,9 @@ async fn explorer_sso_oidc(
             .ok_or_else(|| format!("paramètre {key} absent de l'URL d'autorisation"))
     }
 
-    println!("# SSO OIDC → l'établissement délègue l'identité, l'ENT ne voit jamais le mot de passe");
+    println!(
+        "# SSO OIDC → l'établissement délègue l'identité, l'ENT ne voit jamais le mot de passe"
+    );
 
     let etab = cast.etablissement_id;
     let mut idp = TestIdp::new();
@@ -10271,7 +10352,9 @@ async fn explorer_sso_oidc(
     if session.user_id != user.id || session.etablissement_id != etab {
         return Err("session SSO ouverte sur un mauvais compte".into());
     }
-    r.geste("parcours SSO : PKCE + nonce vérifiés, id_token RS256 validé → session sur le compte local");
+    r.geste(
+        "parcours SSO : PKCE + nonce vérifiés, id_token RS256 validé → session sur le compte local",
+    );
 
     // 4) `state` à usage unique.
     if ent.oidc_complete("code-labo", &state, &lien).await.is_ok() {
@@ -10292,7 +10375,8 @@ async fn explorer_sso_oidc(
     transport_inconnu.arm_nonce(&param(&url, "nonce")?);
     transport_inconnu.arm_code_challenge(&param(&url, "code_challenge")?);
     if !matches!(
-        ent.oidc_complete("code-inconnu", &param(&url, "state")?, &lien).await,
+        ent.oidc_complete("code-inconnu", &param(&url, "state")?, &lien)
+            .await,
         Err(ent_db::EntDbError::OidcCompteInconnu)
     ) {
         return Err("une identité SSO inconnue doit être refusée".into());
@@ -10406,12 +10490,14 @@ async fn explorer_observabilite_pra(
     );
     obs.jauge_definir("ent_http_requetes_en_cours", &[], 0);
     let texte = obs.rendre();
-    if !texte.contains("ent_http_requetes_total{methode=\"GET\",route=\"/eleves/{id}\",statut=\"200\"} 2")
-    {
+    if !texte.contains(
+        "ent_http_requetes_total{methode=\"GET\",route=\"/eleves/{id}\",statut=\"200\"} 2",
+    ) {
         return Err("le compteur par gabarit de route n'est pas rendu".into());
     }
-    if !texte.contains("ent_http_duree_secondes_bucket{methode=\"GET\",route=\"/eleves/{id}\",le=\"+Inf\"} 1")
-    {
+    if !texte.contains(
+        "ent_http_duree_secondes_bucket{methode=\"GET\",route=\"/eleves/{id}\",le=\"+Inf\"} 1",
+    ) {
         return Err("l'histogramme de latence n'est pas rendu".into());
     }
     r.geste("métriques : compteurs par gabarit de route (jamais l'identifiant brut), jauge « en cours », histogramme de latence, export texte Prometheus");
@@ -10449,7 +10535,11 @@ async fn explorer_observabilite_pra(
         .inventaire_etablissement(etab)
         .await
         .map_err(|e| e.to_string())?;
-    if inv1.tables.iter().any(|t| ent_db::TABLES_VOLATILES.contains(&t.nom.as_str())) {
+    if inv1
+        .tables
+        .iter()
+        .any(|t| ent_db::TABLES_VOLATILES.contains(&t.nom.as_str()))
+    {
         return Err("une table volatile figure à l'inventaire (sessions / défis / verrous)".into());
     }
     r.geste(format!(
@@ -10460,9 +10550,15 @@ async fn explorer_observabilite_pra(
         inv1.migration_tag,
     ));
 
-    let conforme = ent.verifier_inventaire(&inv1).await.map_err(|e| e.to_string())?;
+    let conforme = ent
+        .verifier_inventaire(&inv1)
+        .await
+        .map_err(|e| e.to_string())?;
     if !conforme.conforme {
-        return Err(format!("intégrité non conforme à vide : {}", conforme.resume()));
+        return Err(format!(
+            "intégrité non conforme à vide : {}",
+            conforme.resume()
+        ));
     }
     r.geste("vérification à vide : la base recalcule exactement l'inventaire (empreinte + digest par table)");
 
@@ -10488,7 +10584,10 @@ async fn explorer_observabilite_pra(
     })
     .await
     .map_err(|e| e.to_string())?;
-    let rapport = ent.verifier_inventaire(&inv1).await.map_err(|e| e.to_string())?;
+    let rapport = ent
+        .verifier_inventaire(&inv1)
+        .await
+        .map_err(|e| e.to_string())?;
     if rapport.conforme {
         return Err("une inscription de plus n'a pas été détectée par l'inventaire".into());
     }
@@ -10529,7 +10628,9 @@ async fn explorer_observabilite_pra(
         .await
     {
         Err(ent_db::EntDbError::InventairePorteeEtrangere) => {}
-        _ => return Err("un inventaire d'un autre établissement est accepté comme référence".into()),
+        _ => {
+            return Err("un inventaire d'un autre établissement est accepté comme référence".into())
+        }
     }
     r.geste("direction / admin only, et un inventaire d'un autre établissement ne peut pas servir de référence");
 
@@ -10556,5 +10657,8 @@ async fn explorer_observabilite_pra(
 /// Instant du scénario : midi (UTC) du jour donné, après l'heure limite de 9 h 30 (Paris) et le même jour civil
 /// à Paris, pour que les règles de jour du lot R0 (R-RS8, R-RS9) s'appliquent à la date simulée, pas à l'horloge.
 fn instant_lab(jour: NaiveDate) -> chrono::DateTime<chrono::Utc> {
-    chrono::DateTime::from_naive_utc_and_offset(jour.and_hms_opt(10, 0, 0).expect("10 h valide"), chrono::Utc)
+    chrono::DateTime::from_naive_utc_and_offset(
+        jour.and_hms_opt(10, 0, 0).expect("10 h valide"),
+        chrono::Utc,
+    )
 }

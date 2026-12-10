@@ -22,7 +22,10 @@ fn trouver(h: &[u8], a: &[u8], depuis: usize) -> Option<usize> {
     if a.is_empty() || h.len() < a.len() || depuis > h.len() - a.len() {
         return None;
     }
-    h[depuis..].windows(a.len()).position(|w| w == a).map(|p| p + depuis)
+    h[depuis..]
+        .windows(a.len())
+        .position(|w| w == a)
+        .map(|p| p + depuis)
 }
 
 fn dernier(h: &[u8], a: &[u8]) -> Option<usize> {
@@ -88,13 +91,19 @@ pub fn ajouter_page_signatures(
     let mut c: Vec<u8> = Vec::new();
     let mut y = HAUTEUR - 80.0;
     let ecrire = |c: &mut Vec<u8>, gras: bool, t: f32, txt: &str, y: &mut f32| {
-        let police = if gras { Police::HelveticaGras } else { Police::Helvetica };
+        let police = if gras {
+            Police::HelveticaGras
+        } else {
+            Police::Helvetica
+        };
         let nom = if gras { "FB" } else { "F1" };
         for l in couper(police, t, &encoder_winansi(txt), MARGE_D - MARGE_G) {
             if *y < 60.0 {
                 return;
             }
-            c.extend_from_slice(format!("BT /{nom} {} Tf {} {} Td ", nb(t), nb(MARGE_G), nb(*y)).as_bytes());
+            c.extend_from_slice(
+                format!("BT /{nom} {} Tf {} {} Td ", nb(t), nb(MARGE_G), nb(*y)).as_bytes(),
+            );
             litterale(&l, c);
             c.extend_from_slice(b" Tj ET\n");
             *y -= t * 1.35;
@@ -124,8 +133,12 @@ pub fn ajouter_page_signatures(
     objet(
         &mut sortie,
         pages_id,
-        format!("<< /Type /Pages /Kids [ {}{id_page} 0 R ] /Count {} >>", kids.trim_start().to_string() + if kids.trim().is_empty() { "" } else { " " }, compte + 1)
-            .as_bytes(),
+        format!(
+            "<< /Type /Pages /Kids [ {}{id_page} 0 R ] /Count {} >>",
+            kids.trim_start().to_string() + if kids.trim().is_empty() { "" } else { " " },
+            compte + 1
+        )
+        .as_bytes(),
     );
     objet(
         &mut sortie,

@@ -281,7 +281,8 @@ pub mod types {
     pub const FACTURATION_COMPTE_MODIFIE: &str = "facturation.compte_modifie";
     pub const FACTURATION_REPRISE_COMPTES: &str = "facturation.reprise_comptes";
     pub const FACTURATION_CONSEQUENCES_PROPOSEES: &str = "facturation.consequences_proposees";
-    pub const FACTURATION_CHANGEMENT_PAYEUR_APPLIQUE: &str = "facturation.changement_payeur_applique";
+    pub const FACTURATION_CHANGEMENT_PAYEUR_APPLIQUE: &str =
+        "facturation.changement_payeur_applique";
     pub const FACTURATION_TACHE_PAYEUR: &str = "facturation.tache_payeur";
     pub const FACTURATION_PRISE_EN_CHARGE: &str = "facturation.prise_en_charge";
     pub const FACTURATION_GEL: &str = "facturation.gel";
@@ -646,23 +647,41 @@ pub mod types {
 pub const ALIAS_FACTURATION: &[(&str, &str)] = &[
     ("fac.facture_creee", types::FACTURATION_BROUILLON_CREE),
     ("fac.facture_emise", types::FACTURATION_PIECE_EMISE),
-    ("fac.encaissement", types::FACTURATION_ENCAISSEMENT_ENREGISTRE),
+    (
+        "fac.encaissement",
+        types::FACTURATION_ENCAISSEMENT_ENREGISTRE,
+    ),
     ("fac.facture_soldee", types::FACTURATION_PIECE_SOLDEE),
     ("fac.echeancier_pose", types::FACTURATION_ECHEANCIER_POSE),
     ("fac.quittance_emise", types::FACTURATION_QUITTANCE_EMISE),
     ("fac.sepa_mandat", types::FACTURATION_MANDAT_MODIFIE),
-    ("fac.sepa_prelevement", types::FACTURATION_PRELEVEMENT_PREPARE),
+    (
+        "fac.sepa_prelevement",
+        types::FACTURATION_PRELEVEMENT_PREPARE,
+    ),
     ("fac.sepa_export", types::FACTURATION_PRELEVEMENTS_EXPORTES),
     ("fac.sepa_execute", types::FACTURATION_PRELEVEMENT_EXECUTE),
     ("fac.sepa_rejet", types::FACTURATION_PRELEVEMENT_REJETE),
     ("fac.rappel_envoye", types::FACTURATION_RAPPEL_ENVOYE),
-    ("fin.crediteur_modifie", types::FACTURATION_CREDITEUR_MODIFIE),
+    (
+        "fin.crediteur_modifie",
+        types::FACTURATION_CREDITEUR_MODIFIE,
+    ),
     ("fac.tarif_defini", types::FACTURATION_TARIF_DEFINI),
-    ("fac.remise_appliquee", types::FACTURATION_REDUCTION_ACCORDEE),
-    ("fac.generation_annuelle", types::FACTURATION_GENERATION_ANNUELLE),
+    (
+        "fac.remise_appliquee",
+        types::FACTURATION_REDUCTION_ACCORDEE,
+    ),
+    (
+        "fac.generation_annuelle",
+        types::FACTURATION_GENERATION_ANNUELLE,
+    ),
     ("fac.ligne_ajoutee", types::FACTURATION_LIGNE_AJOUTEE),
     ("fac.avoir_emis", types::FACTURATION_AVOIR_EMIS),
-    ("fac.sepa_prenotification", types::FACTURATION_PRENOTIFICATION_EMISE),
+    (
+        "fac.sepa_prenotification",
+        types::FACTURATION_PRENOTIFICATION_EMISE,
+    ),
     ("fac.reglement", types::FACTURATION_REGLEMENT_ENREGISTRE),
     ("fac.relance_proposee", types::FACTURATION_RELANCE_PROPOSEE),
     ("fac.relance_annulee", types::FACTURATION_RELANCE_ANNULEE),
@@ -695,7 +714,6 @@ pub fn equivalents_facturation(type_name: &str) -> Vec<&str> {
     }
     v
 }
-
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -892,7 +910,11 @@ impl EventBus for InMemoryEventBus {
             let mut store = self.inner.lock().expect("event bus store lock");
             store.push(event.clone());
         }
-        let handlers = self.handlers.lock().expect("event bus handlers lock").clone();
+        let handlers = self
+            .handlers
+            .lock()
+            .expect("event bus handlers lock")
+            .clone();
         for handler in handlers {
             handler.on_event(&event)?;
         }
@@ -986,7 +1008,10 @@ mod tests {
         let mut anciens = std::collections::BTreeSet::new();
         let mut canons = std::collections::BTreeSet::new();
         for (ancien, canon) in ALIAS_FACTURATION {
-            assert!(ancien.starts_with("fac.") || ancien.starts_with("fin."), "{ancien}");
+            assert!(
+                ancien.starts_with("fac.") || ancien.starts_with("fin."),
+                "{ancien}"
+            );
             assert!(canon.starts_with("facturation."), "{canon}");
             assert!(anciens.insert(*ancien), "ancien en double : {ancien}");
             assert!(canons.insert(*canon), "canonique en double : {canon}");
@@ -996,7 +1021,10 @@ mod tests {
             assert_eq!(equivalents_facturation(canon), vec![*canon, *ancien]);
         }
         // Un type sans alias n'a qu'un élément.
-        assert_eq!(equivalents_facturation(types::ELEVE_CREATED), vec![types::ELEVE_CREATED]);
+        assert_eq!(
+            equivalents_facturation(types::ELEVE_CREATED),
+            vec![types::ELEVE_CREATED]
+        );
         assert_eq!(
             equivalents_facturation(types::FACTURATION_GEL),
             vec![types::FACTURATION_GEL]

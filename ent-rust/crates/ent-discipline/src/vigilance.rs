@@ -52,15 +52,20 @@ pub fn prereglage(s: SensibiliteVigilance) -> Vec<Prereglage> {
         SensibiliteVigilance::Normale => 0,
         SensibiliteVigilance::Haute => -1,
     };
-    [(Punitions, 3, 15), (ExclusionsCours, 2, 30), (ObservationsNegatives, 5, 30), (RetenuesManquees, 2, 30),
-     (Incidents, 3, 30)]
-        .into_iter()
-        .map(|(indicateur, seuil, fenetre_jours)| Prereglage {
-            indicateur,
-            seuil: (seuil + ecart).clamp(bornes::SEUIL_MIN, bornes::SEUIL_MAX),
-            fenetre_jours,
-        })
-        .collect()
+    [
+        (Punitions, 3, 15),
+        (ExclusionsCours, 2, 30),
+        (ObservationsNegatives, 5, 30),
+        (RetenuesManquees, 2, 30),
+        (Incidents, 3, 30),
+    ]
+    .into_iter()
+    .map(|(indicateur, seuil, fenetre_jours)| Prereglage {
+        indicateur,
+        seuil: (seuil + ecart).clamp(bornes::SEUIL_MIN, bornes::SEUIL_MAX),
+        fenetre_jours,
+    })
+    .collect()
 }
 
 /// Une règle réglée à la main reste dans les bornes.
@@ -81,10 +86,18 @@ pub fn debut_fenetre(jour: NaiveDate, fenetre_jours: i16) -> NaiveDate {
 
 /// Décide l'alerte : parmi les faits **nouveaux** (pas déjà comptés par une alerte de la même règle), ceux de la
 /// fenêtre ; on alerte s'ils atteignent le seuil. Rend les faits retenus, triés par date.
-pub fn faits_retenus<T: Clone>(faits: &[(T, NaiveDate)], seuil: i16, fenetre_jours: i16, jour: NaiveDate)
-    -> Option<Vec<(T, NaiveDate)>> {
+pub fn faits_retenus<T: Clone>(
+    faits: &[(T, NaiveDate)],
+    seuil: i16,
+    fenetre_jours: i16,
+    jour: NaiveDate,
+) -> Option<Vec<(T, NaiveDate)>> {
     let debut = debut_fenetre(jour, fenetre_jours);
-    let mut dans: Vec<(T, NaiveDate)> = faits.iter().filter(|(_, d)| *d >= debut && *d <= jour).cloned().collect();
+    let mut dans: Vec<(T, NaiveDate)> = faits
+        .iter()
+        .filter(|(_, d)| *d >= debut && *d <= jour)
+        .cloned()
+        .collect();
     if dans.len() < usize::try_from(seuil).unwrap_or(usize::MAX) {
         return None;
     }
@@ -97,18 +110,30 @@ pub fn raisons(indicateur: IndicateurVigilance, dates: &[NaiveDate]) -> String {
     let nom = match indicateur {
         IndicateurVigilance::Punitions => ("punition", "punitions"),
         IndicateurVigilance::ExclusionsCours => ("exclusion de cours", "exclusions de cours"),
-        IndicateurVigilance::ObservationsNegatives => ("observation négative", "observations négatives"),
+        IndicateurVigilance::ObservationsNegatives => {
+            ("observation négative", "observations négatives")
+        }
         IndicateurVigilance::RetenuesManquees => ("retenue manquée", "retenues manquées"),
         IndicateurVigilance::Incidents => ("incident", "incidents"),
     };
     let n = dates.len();
-    let liste: Vec<String> = dates.iter().map(|d| format!("{}/{}", d.day(), d.month())).collect();
-    format!("{n} {} : {}", if n > 1 { nom.1 } else { nom.0 }, liste.join(", "))
+    let liste: Vec<String> = dates
+        .iter()
+        .map(|d| format!("{}/{}", d.day(), d.month()))
+        .collect();
+    format!(
+        "{n} {} : {}",
+        if n > 1 { nom.1 } else { nom.0 },
+        liste.join(", ")
+    )
 }
 
 /// Libellé de la règle : « 3 punitions en 15 jours ».
 pub fn libelle_regle(indicateur: IndicateurVigilance, seuil: i16, fenetre_jours: i16) -> String {
-    format!("{seuil} {} en {fenetre_jours} jours", indicateur.libelle().to_lowercase())
+    format!(
+        "{seuil} {} en {fenetre_jours} jours",
+        indicateur.libelle().to_lowercase()
+    )
 }
 
 /// Fin du suivi d'un élève par un adulte (DIS-239) : `jours` de 1 à 90, 30 par défaut.
@@ -164,13 +189,22 @@ mod tests {
     fn prereglages_bornes_et_sensibilite() {
         let n = prereglage(SensibiliteVigilance::Normale);
         assert_eq!(n.len(), IndicateurVigilance::TOUS.len());
-        assert_eq!(n[0], Prereglage { indicateur: IndicateurVigilance::Punitions, seuil: 3, fenetre_jours: 15 });
+        assert_eq!(
+            n[0],
+            Prereglage {
+                indicateur: IndicateurVigilance::Punitions,
+                seuil: 3,
+                fenetre_jours: 15
+            }
+        );
         let h = prereglage(SensibiliteVigilance::Haute);
         assert!(h.iter().all(|r| r.seuil >= bornes::SEUIL_MIN));
         assert_eq!(h[1].seuil, 2, "jamais sous 2");
         assert_eq!(prereglage(SensibiliteVigilance::Basse)[0].seuil, 4);
         for s in SensibiliteVigilance::TOUS {
-            assert!(prereglage(*s).iter().all(|r| regle_valide(r.seuil, r.fenetre_jours).is_ok()));
+            assert!(prereglage(*s)
+                .iter()
+                .all(|r| regle_valide(r.seuil, r.fenetre_jours).is_ok()));
         }
         assert_eq!(regle_valide(1, 15), Err(Refus::VigilanceHorsBornes));
         assert_eq!(regle_valide(3, 121), Err(Refus::VigilanceHorsBornes));
@@ -182,20 +216,32 @@ mod tests {
         let r = faits_retenus(&faits, 3, 15, d(11, 12)).unwrap();
         assert_eq!(r.iter().map(|x| x.0).collect::<Vec<_>>(), vec![1, 2, 3]);
         let dates: Vec<_> = r.iter().map(|x| x.1).collect();
-        assert_eq!(raisons(IndicateurVigilance::Punitions, &dates), "3 punitions : 3/11, 7/11, 12/11");
+        assert_eq!(
+            raisons(IndicateurVigilance::Punitions, &dates),
+            "3 punitions : 3/11, 7/11, 12/11"
+        );
         // Fenêtre glissante : le 3/11 sort le 18/11.
         assert!(faits_retenus(&faits, 3, 15, d(11, 18)).is_none());
         assert!(faits_retenus(&faits, 4, 15, d(11, 12)).is_none());
         // Un fait futur n'est pas compté.
         assert!(faits_retenus(&[(1, d(11, 13)), (2, d(11, 12))], 2, 15, d(11, 12)).is_none());
-        assert_eq!(raisons(IndicateurVigilance::Incidents, &[d(1, 2)]), "1 incident : 2/1");
-        assert_eq!(libelle_regle(IndicateurVigilance::Punitions, 3, 15), "3 punitions en 15 jours");
+        assert_eq!(
+            raisons(IndicateurVigilance::Incidents, &[d(1, 2)]),
+            "1 incident : 2/1"
+        );
+        assert_eq!(
+            libelle_regle(IndicateurVigilance::Punitions, 3, 15),
+            "3 punitions en 15 jours"
+        );
     }
 
     #[test]
     fn suivi_secret_et_signalement() {
         assert_eq!(fin_suivi(d(11, 1), None), Ok(d(12, 1)));
-        assert_eq!(fin_suivi(d(11, 1), Some(91)), Err(Refus::SuiviEleveTropLong));
+        assert_eq!(
+            fin_suivi(d(11, 1), Some(91)),
+            Err(Refus::SuiviEleveTropLong)
+        );
         assert_eq!(fin_suivi(d(11, 1), Some(0)), Err(Refus::SuiviEleveTropLong));
         assert_eq!(secret(0), Some(0));
         assert_eq!(secret(4), None);

@@ -544,3 +544,54 @@ pub struct BalanceAgeeDto {
     pub total_creances_centimes: i64,
     pub total_dettes_centimes: i64,
 }
+
+// ── Lettrage des comptes de tiers (lot CG9, CGA-229) ────────────────────────────────────────────────────────────
+
+/// Une ligne de tiers validée et non lettrée, à lettrer.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LigneALettrerDto {
+    pub ligne_id: Uuid,
+    pub date_ecriture: NaiveDate,
+    pub journal_code: String,
+    pub numero: Option<i64>,
+    pub piece_ref: Option<String>,
+    pub libelle: String,
+    pub compte_numero: String,
+    /// Numéro du tiers, jamais un nom (R-CG21).
+    pub tiers_numero: String,
+    pub debit_centimes: i64,
+    pub credit_centimes: i64,
+}
+
+/// Corps de `POST /comptabilite/lettrage` (`comptabilite.saisir`) : lettre des lignes d'un même tiers et d'un même compte dont les débits
+/// égalent les crédits.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LettrerBody {
+    pub ligne_ids: Vec<Uuid>,
+}
+
+/// Corps de `POST /comptabilite/lettrage/annuler` : défait le lettrage auquel appartient la ligne.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DelettrerBody {
+    pub ligne_id: Uuid,
+}
+
+/// Un lettrage posé ou proposé.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LettrageDto {
+    /// Code posé (`A`, `B`… `AA`) ; vide pour une proposition.
+    pub code: String,
+    pub tiers_numero: String,
+    pub compte_numero: String,
+    pub ligne_ids: Vec<Uuid>,
+    pub montant_centimes: i64,
+}
+
+/// Résultat du lettrage automatique : débits et crédits de même montant, même tiers, même compte.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RapportLettrageDto {
+    pub lettrages: i64,
+    pub lignes: i64,
+}

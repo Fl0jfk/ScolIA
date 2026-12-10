@@ -36,3 +36,12 @@ Hors de ce lot : enveloppes et crédits par discipline (CGA-131 à CGA-138), eng
 ## États de contrôle (lot CG9, sans migration)
 
 Lecture seule, droit `comptabilite.lire`, sur les écritures **validées** (le brouillard n'y figure jamais) : **grand livre** d'un compte (période facultative, report de début de période, solde progressif, tiers par numéro ; plafond de 5 000 lignes), **récapitulatif des journaux** (écritures, bornes de numérotation, totaux), **balance à une date** (totaux et soldes par compte, mention d'équilibre), **balance âgée** des tiers (créances : familles, clients, financeurs, personnel ; dettes : fournisseurs) par tranches non échu, 30, 60, 90 jours et plus, sur l'échéance ou à défaut la date d'écriture, les lignes non lettrées les plus anciennes étant réglées en premier, les règlements en trop apparaissant comme avance. Hors de ce lot : lettrage manuel et automatique (CGA-229), rapprochement avec la balance du cabinet (CGA-235), dossier de révision (CGA-239), nom du tiers avec `facturation.lire`.
+
+## Lettrage (CG9b, migration 2967)
+
+- **Principe** : rapprocher, pour un même tiers (par numéro, jamais par nom, R-CG21) et un même compte collectif, les lignes de facture et de règlement des écritures **validées**. Seules les colonnes `lettrage_code` et `lettre_le` d'une ligne validée peuvent changer (trigger `ent_trg_cg_ligne_fige`) ; montants, comptes et tiers restent figés (R-CG10).
+- **Règles** : 2 à 50 lignes distinctes, même tiers et même compte, total des débits égal au total des crédits (non nul), aucune ligne déjà lettrée (conflit). Code `A`…`Z`, `AA`… propre à chaque couple tiers/compte.
+- **Droits** : lecture des lignes et propositions avec `comptabilite.lire` ; pose, défaire et lettrage automatique avec `comptabilite.saisir`. Chaque geste est tracé (`lettrage_pose`, `lettrage_retire`).
+- **API** : `GET /comptabilite/lettrage/lignes?tiers=`, `GET /comptabilite/lettrage/propositions`, `POST /comptabilite/lettrage`, `POST /comptabilite/lettrage/annuler` (défait tout le lettrage de la ligne donnée), `POST /comptabilite/lettrage/auto` (apparie les débits et crédits de même montant).
+- **Écran** : section « Lettrage » (sélection de lignes, écart de la sélection, lettrage manuel et automatique). Le défaire n'a pas encore d'écran (il faut d'abord une liste des lignes lettrées).
+- **Test** : `lettrage_pose_et_defait` (droits, déséquilibre, double lettrage, défaire, automatique).

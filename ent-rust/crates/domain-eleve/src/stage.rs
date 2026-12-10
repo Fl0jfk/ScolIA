@@ -403,7 +403,11 @@ mod tests {
         assert!(tous.iter().all(|e| !e.message().is_empty()));
     }
 
-    fn convention(debut: (i32, u32, u32), fin: (i32, u32, u32), tuteur: &str) -> CreerConventionStage {
+    fn convention(
+        debut: (i32, u32, u32),
+        fin: (i32, u32, u32),
+        tuteur: &str,
+    ) -> CreerConventionStage {
         CreerConventionStage {
             etablissement_id: Uuid::new_v4(),
             eleve_id: Uuid::new_v4(),
@@ -425,7 +429,8 @@ mod tests {
     #[test]
     fn convention_tuteur() {
         assert_eq!(
-            plan_creer_convention_stage(convention((2026, 11, 1), (2026, 11, 5), "  ")).unwrap_err(),
+            plan_creer_convention_stage(convention((2026, 11, 1), (2026, 11, 5), "  "))
+                .unwrap_err(),
             DomainError::Stage(StageErreur::TuteurManquant)
         );
         assert_eq!(
@@ -438,7 +443,8 @@ mod tests {
     /// RS-01 : le statut créé est `declaree`, jamais `active`, et ne vaut pas convention signée.
     #[test]
     fn convention_creee_declaree_pas_signee() {
-        let c = plan_creer_convention_stage(convention((2026, 11, 2), (2026, 11, 6), "Dupont")).unwrap();
+        let c = plan_creer_convention_stage(convention((2026, 11, 2), (2026, 11, 6), "Dupont"))
+            .unwrap();
         assert_eq!(c.statut, "declaree");
         assert!(!c.convention_signee());
         assert_eq!(c.mention(), Some("convention non signée dans ScolIA"));

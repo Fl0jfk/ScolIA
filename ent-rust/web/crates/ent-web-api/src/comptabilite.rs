@@ -359,4 +359,53 @@ impl ApiClient {
         )
         .await
     }
+
+    /// `GET /comptabilite/lettrage/lignes?tiers=…`.
+    pub async fn cg_lignes_a_lettrer(
+        &self,
+        tiers: Option<&str>,
+    ) -> Result<Vec<LigneALettrerDto>, ApiError> {
+        let q = match tiers.filter(|t| !t.trim().is_empty()) {
+            Some(t) => format!("?tiers={}", t.trim()),
+            None => String::new(),
+        };
+        self.appel(
+            Methode::Get,
+            &format!("/comptabilite/lettrage/lignes{q}"),
+            None,
+        )
+        .await
+    }
+
+    /// `GET /comptabilite/lettrage/propositions`.
+    pub async fn cg_lettrage_propositions(&self) -> Result<Vec<LettrageDto>, ApiError> {
+        self.appel(Methode::Get, "/comptabilite/lettrage/propositions", None)
+            .await
+    }
+
+    /// `POST /comptabilite/lettrage`.
+    pub async fn cg_lettrer(&self, b: &LettrerBody) -> Result<LettrageDto, ApiError> {
+        self.appel(Methode::Post, "/comptabilite/lettrage", Some(corps(b)?))
+            .await
+    }
+
+    /// `POST /comptabilite/lettrage/annuler`.
+    pub async fn cg_delettrer(&self, b: &DelettrerBody) -> Result<i64, ApiError> {
+        self.appel(
+            Methode::Post,
+            "/comptabilite/lettrage/annuler",
+            Some(corps(b)?),
+        )
+        .await
+    }
+
+    /// `POST /comptabilite/lettrage/auto`.
+    pub async fn cg_lettrer_auto(&self) -> Result<RapportLettrageDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            "/comptabilite/lettrage/auto",
+            Some(json!({})),
+        )
+        .await
+    }
 }

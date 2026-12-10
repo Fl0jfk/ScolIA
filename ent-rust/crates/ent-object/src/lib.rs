@@ -123,7 +123,11 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
 }
 
 impl ObjectStore {
-    fn avec(provider: Arc<dyn StorageProvider>, kind: BackendKind, disk_root: Option<PathBuf>) -> Self {
+    fn avec(
+        provider: Arc<dyn StorageProvider>,
+        kind: BackendKind,
+        disk_root: Option<PathBuf>,
+    ) -> Self {
         Self {
             provider: Some(provider),
             kind,
@@ -320,10 +324,14 @@ impl ObjectStore {
         match e {
             ObjectStoreError::NotFound(_) | ObjectStoreError::InvalidKey => {}
             ObjectStoreError::Integrity => {
-                self.compteurs.integrite_echec.fetch_add(1, Ordering::Relaxed);
+                self.compteurs
+                    .integrite_echec
+                    .fetch_add(1, Ordering::Relaxed);
             }
             _ => {
-                self.compteurs.lectures_echec.fetch_add(1, Ordering::Relaxed);
+                self.compteurs
+                    .lectures_echec
+                    .fetch_add(1, Ordering::Relaxed);
             }
         }
     }
@@ -338,9 +346,13 @@ impl ObjectStore {
                 self.compteurs.ecritures_ok.fetch_add(1, Ordering::Relaxed);
             }
             Err(e) => {
-                self.compteurs.ecritures_echec.fetch_add(1, Ordering::Relaxed);
+                self.compteurs
+                    .ecritures_echec
+                    .fetch_add(1, Ordering::Relaxed);
                 if matches!(e, ObjectStoreError::Integrity) {
-                    self.compteurs.integrite_echec.fetch_add(1, Ordering::Relaxed);
+                    self.compteurs
+                        .integrite_echec
+                        .fetch_add(1, Ordering::Relaxed);
                 }
                 tracing::error!(
                     fournisseur = self.provider_name(),
@@ -376,7 +388,11 @@ impl ObjectStore {
     }
 
     /// Lit un objet et le compare à l'empreinte et à la taille **enregistrées en base**.
-    pub fn get_attendu(&self, key: &str, attendu: &ObjectAttendu) -> Result<Vec<u8>, ObjectStoreError> {
+    pub fn get_attendu(
+        &self,
+        key: &str,
+        attendu: &ObjectAttendu,
+    ) -> Result<Vec<u8>, ObjectStoreError> {
         self.get_interne(key, Some(attendu))
     }
 
@@ -409,7 +425,10 @@ impl ObjectStore {
             }
             Err(e) => {
                 self.compter_echec_lecture(e);
-                if !matches!(e, ObjectStoreError::NotFound(_) | ObjectStoreError::InvalidKey) {
+                if !matches!(
+                    e,
+                    ObjectStoreError::NotFound(_) | ObjectStoreError::InvalidKey
+                ) {
                     tracing::error!(
                         fournisseur = self.provider_name(),
                         erreur = %e,
@@ -558,7 +577,10 @@ mod tests {
         assert!(dir.join(&key).is_file());
         // Même contenu : idempotent ; contenu différent : refusé, original intact.
         store.put(&key, b"disk-bytes").unwrap();
-        assert!(matches!(store.put(&key, b"autre"), Err(ObjectStoreError::Immutable)));
+        assert!(matches!(
+            store.put(&key, b"autre"),
+            Err(ObjectStoreError::Immutable)
+        ));
         assert_eq!(store.get(&key).unwrap(), b"disk-bytes");
         let _ = fs::remove_dir_all(&dir);
     }
@@ -568,7 +590,10 @@ mod tests {
         let store = ObjectStore::memory_only();
         let key = cle();
         store.put(&key, b"v1").unwrap();
-        assert!(matches!(store.put(&key, b"v2"), Err(ObjectStoreError::Immutable)));
+        assert!(matches!(
+            store.put(&key, b"v2"),
+            Err(ObjectStoreError::Immutable)
+        ));
         assert_eq!(store.get(&key).unwrap(), b"v1");
         assert_eq!(store.metrics().ecritures_echec, 1);
     }
@@ -624,25 +649,51 @@ mod tests {
         let store = ObjectStore::memory_only();
         let key = cle();
         let info = store.put(&key, b"abc").unwrap();
-        let ok = ObjectAttendu { taille: info.taille, sha256: info.sha256.clone() };
+        let ok = ObjectAttendu {
+            taille: info.taille,
+            sha256: info.sha256.clone(),
+        };
         assert_eq!(store.get_attendu(&key, &ok).unwrap(), b"abc");
-        let mauvais = ObjectAttendu { taille: 3, sha256: sha256_hex(b"zzz") };
-        assert!(matches!(store.get_attendu(&key, &mauvais), Err(ObjectStoreError::Integrity)));
-        let mauvaise_taille = ObjectAttendu { taille: 4, sha256: info.sha256 };
-        assert!(matches!(store.get_attendu(&key, &mauvaise_taille), Err(ObjectStoreError::Integrity)));
+        let mauvais = ObjectAttendu {
+            taille: 3,
+            sha256: sha256_hex(b"zzz"),
+        };
+        assert!(matches!(
+            store.get_attendu(&key, &mauvais),
+            Err(ObjectStoreError::Integrity)
+        ));
+        let mauvaise_taille = ObjectAttendu {
+            taille: 4,
+            sha256: info.sha256,
+        };
+        assert!(matches!(
+            store.get_attendu(&key, &mauvaise_taille),
+            Err(ObjectStoreError::Integrity)
+        ));
     }
 
     #[test]
     fn magasin_indisponible_refuse_tout() {
         let store = ObjectStore::unavailable();
         let key = cle();
-        assert!(matches!(store.put(&key, b"x"), Err(ObjectStoreError::Unavailable)));
-        assert!(matches!(store.get(&key), Err(ObjectStoreError::Unavailable)));
+        assert!(matches!(
+            store.put(&key, b"x"),
+            Err(ObjectStoreError::Unavailable)
+        ));
+        assert!(matches!(
+            store.get(&key),
+            Err(ObjectStoreError::Unavailable)
+        ));
         assert!(store.existe(&key).is_err());
     }
 
     fn vars(paires: &'static [(&'static str, &'static str)]) -> impl Fn(&str) -> Option<String> {
-        move |k| paires.iter().find(|(n, _)| *n == k).map(|(_, v)| v.to_string())
+        move |k| {
+            paires
+                .iter()
+                .find(|(n, _)| *n == k)
+                .map(|(_, v)| v.to_string())
+        }
     }
 
     const S3_OK: &[(&str, &str)] = &[
@@ -718,8 +769,14 @@ mod tests {
             long.as_str(),
         ];
         for k in bad {
-            assert!(matches!(store.get(k), Err(ObjectStoreError::InvalidKey)), "get {k:?}");
-            assert!(matches!(store.put(k, b"x"), Err(ObjectStoreError::InvalidKey)), "put {k:?}");
+            assert!(
+                matches!(store.get(k), Err(ObjectStoreError::InvalidKey)),
+                "get {k:?}"
+            );
+            assert!(
+                matches!(store.put(k, b"x"), Err(ObjectStoreError::InvalidKey)),
+                "put {k:?}"
+            );
             assert!(!store.exists(k), "exists {k:?}");
         }
         assert_eq!(store.put_count(), 0);
