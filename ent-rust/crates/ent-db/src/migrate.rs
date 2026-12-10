@@ -1336,6 +1336,11 @@ pub(crate) async fn rejouer_liste(pool: &PgPool, liste: &[(&str, &str)]) -> Resu
         // pendant la reprise (PostgreSQL refuse alors l'`ALTER TABLE` : « being used by active queries »). La reprise
         // est rejouée par le bloc final de 472, avec les fonctions de 472 (qui lisent les archives).
         "469_eva_v1_reprise_executee",
+        // 2965 pose la liste fermée du journal comptable (`ent_cg_geste_action_check`) SANS les gestes budgétaires que 2966 y
+        // ajoute. Rejoué après un test du budget (CG2), son `ADD CONSTRAINT` est refusé (23514) par les lignes du journal
+        // qui portent déjà une action budgétaire (le journal est en ajout seul). 2966, rejoué juste après, repose la liste
+        // définitive et complète ; la première pose de 2965 reste couverte par `apply_all` sur base neuve.
+        "2965_cg1_analytique",
     ];
     // Connexion détachée : fermée en fin de fonction, ce qui libère le verrou de session même en cas d'erreur.
     let mut verrou = pool.acquire().await?.detach();
