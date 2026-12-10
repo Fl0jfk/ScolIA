@@ -14,6 +14,9 @@ BEGIN
     END IF;
 END $$;
 
+-- Copie typée des liens supprimés par une fusion de personnes : même colonne (garde de dérive tests_d036).
+ALTER TABLE public.ent_personne_fusion_lien_supprime ADD COLUMN IF NOT EXISTS qualite TEXT;
+
 CREATE TABLE IF NOT EXISTS public.ent_eleve_lien_decision (
     id UUID PRIMARY KEY,
     etablissement_id UUID NOT NULL CHECK (etablissement_id <> '00000000-0000-0000-0000-000000000000'::uuid),

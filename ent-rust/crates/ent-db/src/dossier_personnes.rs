@@ -2232,11 +2232,11 @@ impl PgEnt {
                  (fusion_id, etablissement_id, id, eleve_id, user_id, foyer_id, lien, peut_voir_notes,
                   peut_voir_vs, peut_justifier_absence, created_at, peut_autoriser_sorties, est_payeur,
                   part_paiement, personne_id, autorite_parentale, garde, date_debut, date_fin, suspendu_le,
-                  suspendu_par, suspension_motif, suspension_reference, updated_at)
+                  suspendu_par, suspension_motif, suspension_reference, updated_at, qualite)
              SELECT $4, s.etablissement_id, s.id, s.eleve_id, s.user_id, s.foyer_id, s.lien, s.peut_voir_notes,
                     s.peut_voir_vs, s.peut_justifier_absence, s.created_at, s.peut_autoriser_sorties, s.est_payeur,
                     s.part_paiement, s.personne_id, s.autorite_parentale, s.garde, s.date_debut, s.date_fin,
-                    s.suspendu_le, s.suspendu_par, s.suspension_motif, s.suspension_reference, s.updated_at
+                    s.suspendu_le, s.suspendu_par, s.suspension_motif, s.suspension_reference, s.updated_at, s.qualite
                FROM sup s
              RETURNING eleve_id",
         )
@@ -2512,12 +2512,12 @@ impl PgEnt {
                  (id, etablissement_id, eleve_id, user_id, foyer_id, lien, peut_voir_notes, peut_voir_vs,
                   peut_justifier_absence, created_at, peut_autoriser_sorties, est_payeur, part_paiement,
                   personne_id, autorite_parentale, garde, date_debut, date_fin, suspendu_le, suspendu_par,
-                  suspension_motif, suspension_reference, updated_at)
+                  suspension_motif, suspension_reference, updated_at, qualite)
              SELECT s.id, s.etablissement_id, s.eleve_id, s.user_id, s.foyer_id, s.lien, s.peut_voir_notes,
                     s.peut_voir_vs, s.peut_justifier_absence, s.created_at, s.peut_autoriser_sorties,
                     s.est_payeur, s.part_paiement, s.personne_id, s.autorite_parentale, s.garde, s.date_debut,
                     s.date_fin, s.suspendu_le, s.suspendu_par, s.suspension_motif, s.suspension_reference,
-                    s.updated_at
+                    s.updated_at, s.qualite
                FROM ent_personne_fusion_lien_supprime s
               WHERE s.etablissement_id = $1 AND s.fusion_id = $2
              RETURNING eleve_id",
