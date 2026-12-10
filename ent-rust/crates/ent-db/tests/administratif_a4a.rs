@@ -260,7 +260,12 @@ async fn decision_sur_l_autorite_de_bout_en_bout() {
             .unwrap();
     assert!(fin.is_some());
     // Lien terminé : plus de décision (fin rétroactive d'un jour).
-    let hier = chrono::Utc::now().date_naive() - chrono::Duration::days(3);
+    let (jour,): (chrono::NaiveDate,) = sqlx::query_as("SELECT ent_aujourdhui_etab($1)")
+        .bind(l.etab)
+        .fetch_one(&l.pool)
+        .await
+        .unwrap();
+    let hier = jour - chrono::Duration::days(3);
     sqlx::query("UPDATE ent_eleve_lien SET date_fin = $2 WHERE id = $1")
         .bind(mere)
         .bind(hier)
