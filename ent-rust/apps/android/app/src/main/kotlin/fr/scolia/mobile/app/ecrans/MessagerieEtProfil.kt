@@ -205,6 +205,7 @@ fun EcranProfil(modele: AppModele, c: EtatConnexion.Connecte) {
             }
         }
         MessageErreur(erreur)
+        SectionMesAppareils(modele) // MB4 (MesAppareils.kt)
         if (modele.rattachements.size > 1) {
             Titre("Changer d'établissement")
             modele.rattachements.filter { it.baseUrl != modele.actif?.baseUrl }.forEach { r ->
