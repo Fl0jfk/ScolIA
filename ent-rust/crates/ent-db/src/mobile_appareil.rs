@@ -210,7 +210,7 @@ impl PgEnt {
                           SET libelle = $2, modele_generique = $3, version_systeme = $4, version_appli = $5,
                               cle_materielle = $6, cle_presence = $7, verrou_configure = $8,
                               dernier_contact_le = now(), modifie_le = now()
-                        WHERE id = $1"#,
+                        WHERE id = $1 AND etablissement_id = $9"#,
                 )
                 .bind(a.id)
                 .bind(&cmd.libelle)
@@ -220,6 +220,7 @@ impl PgEnt {
                 .bind(cmd.cle_materielle)
                 .bind(cmd.cle_presence)
                 .bind(cmd.verrou_configure)
+                .bind(cmd.etablissement_id)
                 .execute(&mut *tx)
                 .await
                 .map_err(infra)?;
@@ -271,10 +272,11 @@ impl PgEnt {
         // Un appareil n'a qu'une session vivante : la précédente est fermée (les inscriptions de notification
         // qu'elle portait sont révoquées par le déclencheur de MB0, dans la même transaction).
         sqlx::query(
-            "UPDATE ent_session SET revoked_at = now() WHERE appareil_id = $1 AND id <> $2 AND revoked_at IS NULL",
+            "UPDATE ent_session SET revoked_at = now() WHERE appareil_id = $1 AND id <> $2 AND revoked_at IS NULL AND etablissement_id = $3",
         )
         .bind(appareil_id)
         .bind(cmd.session_id)
+        .bind(cmd.etablissement_id)
         .execute(&mut *tx)
         .await
         .map_err(infra)?;
@@ -295,27 +297,32 @@ impl PgEnt {
                                                            created_at + make_interval(days => $5))
                                         ELSE expires_at END,
                       inactivite_max_secs = CASE WHEN $3 THEN NULL ELSE inactivite_max_secs END
-                WHERE id = $1"#,
+                WHERE id = $1 AND etablissement_id = $6"#,
         )
         .bind(cmd.session_id)
         .bind(appareil_id)
         .bind(duree == DureeAccordee::Mobile)
         .bind(jours)
         .bind(max_jours)
+        .bind(cmd.etablissement_id)
         .execute(&mut *tx)
         .await
         .map_err(infra)?;
-        sqlx::query("UPDATE ent_mob_appareil SET session_id = $2 WHERE id = $1")
-            .bind(appareil_id)
-            .bind(cmd.session_id)
-            .execute(&mut *tx)
-            .await
-            .map_err(infra)?;
+        sqlx::query(
+            "UPDATE ent_mob_appareil SET session_id = $2 WHERE id = $1 AND etablissement_id = $3",
+        )
+        .bind(appareil_id)
+        .bind(cmd.session_id)
+        .bind(cmd.etablissement_id)
+        .execute(&mut *tx)
+        .await
+        .map_err(infra)?;
 
         let r = sqlx::query(&format!(
-            "SELECT {COLONNES} FROM ent_mob_appareil WHERE id = $1"
+            "SELECT {COLONNES} FROM ent_mob_appareil WHERE id = $1 AND etablissement_id = $2"
         ))
         .bind(appareil_id)
+        .bind(cmd.etablissement_id)
         .fetch_one(&mut *tx)
         .await
         .map_err(infra)?;
@@ -363,18 +370,21 @@ impl PgEnt {
                 WHERE id = $1 AND appareil_id = $2 AND revoked_at IS NULL
                   AND (derniere_signature_le IS NULL
                        OR derniere_signature_le < now() - make_interval(secs => $3))
-                  AND (derniere_signature_t_ms IS NULL OR derniere_signature_t_ms < $4)"#,
+                  AND (derniere_signature_t_ms IS NULL OR derniere_signature_t_ms < $4)
+                  AND etablissement_id = $5"#,
         )
         .bind(session_id)
         .bind(appareil_id)
         .bind(AMORTISSEMENT_SIGNATURE_S as f64)
         .bind(heure_signee_ms)
+        .bind(etablissement_id)
         .execute(&mut *tx)
         .await
         .map_err(infra)?;
         if res.rows_affected() > 0 {
-            sqlx::query("UPDATE ent_mob_appareil SET dernier_contact_le = now() WHERE id = $1 AND etat = 'actif'")
+            sqlx::query("UPDATE ent_mob_appareil SET dernier_contact_le = now() WHERE id = $1 AND etat = 'actif' AND etablissement_id = $2")
                 .bind(appareil_id)
+                .bind(etablissement_id)
                 .execute(&mut *tx)
                 .await
                 .map_err(infra)?;
@@ -437,24 +447,27 @@ impl PgEnt {
                 ("revoque", "revocation_personne")
             };
             sqlx::query(
-                "UPDATE ent_mob_appareil SET etat = $2, revoque_motif = $3, etat_le = now(), modifie_le = now() WHERE id = $1",
+                "UPDATE ent_mob_appareil SET etat = $2, revoque_motif = $3, etat_le = now(), modifie_le = now() WHERE id = $1 AND etablissement_id = $4",
             )
             .bind(appareil_id)
             .bind(etat)
             .bind(motif)
+            .bind(etablissement_id)
             .execute(&mut *tx)
             .await
             .map_err(infra)?;
         }
-        sqlx::query("UPDATE ent_session SET revoked_at = now() WHERE appareil_id = $1 AND revoked_at IS NULL")
+        sqlx::query("UPDATE ent_session SET revoked_at = now() WHERE appareil_id = $1 AND revoked_at IS NULL AND etablissement_id = $2")
             .bind(appareil_id)
+            .bind(etablissement_id)
             .execute(&mut *tx)
             .await
             .map_err(infra)?;
         let r = sqlx::query(&format!(
-            "SELECT {COLONNES} FROM ent_mob_appareil WHERE id = $1"
+            "SELECT {COLONNES} FROM ent_mob_appareil WHERE id = $1 AND etablissement_id = $2"
         ))
         .bind(appareil_id)
+        .bind(etablissement_id)
         .fetch_one(&mut *tx)
         .await
         .map_err(infra)?;
