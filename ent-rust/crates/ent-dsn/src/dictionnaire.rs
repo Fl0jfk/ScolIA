@@ -173,7 +173,7 @@ pub const BLOCS: &[Bloc] = &[
 ];
 
 const OUI_NON_01_02: &[&str] = &["01", "02"];
-const NATURE_DECLARATION: &[&str] = &["01"];
+const NATURE_DECLARATION: &[&str] = &["01", "02", "04", "05"];
 const TYPE_DECLARATION: &[&str] = &["01", "02", "03"];
 const NORMES: &[&str] = &["P26V01", "P27V01"];
 const SEXE: &[&str] = &["01", "02"];
@@ -182,6 +182,7 @@ const NATURE_CONTRAT: &[&str] = &[
     "90",
 ];
 const MODALITE_TEMPS: &[&str] = &["10", "20", "21"];
+const MOTIF_ARRET: &[&str] = &["01", "02", "03", "04", "05", "06", "07", "08"];
 const UNITE_QUOTITE: &[&str] = &["10", "20", "21", "30", "31", "32"];
 
 pub const RUBRIQUES: &[Rubrique] = &[
@@ -557,6 +558,55 @@ pub const RUBRIQUES: &[Rubrique] = &[
         "numéro du contrat de la cotisation",
         Format::Texte(20),
         true,
+    ),
+    r(
+        "S21.G00.60.001",
+        "motif de l'arrêt de travail",
+        Format::Code(MOTIF_ARRET),
+        true,
+    ),
+    r(
+        "S21.G00.60.002",
+        "dernier jour travaillé",
+        Format::Date,
+        true,
+    ),
+    r(
+        "S21.G00.60.003",
+        "fin prévisionnelle de l'arrêt",
+        Format::Date,
+        false,
+    ),
+    r("S21.G00.60.004", "date de reprise", Format::Date, false),
+    r(
+        "S21.G00.60.010",
+        "subrogation",
+        Format::Code(OUI_NON_01_02),
+        true,
+    ),
+    r(
+        "S21.G00.60.011",
+        "date de connaissance de l'arrêt",
+        Format::Date,
+        false,
+    ),
+    r(
+        "S21.G00.62.001",
+        "date de fin du contrat",
+        Format::Date,
+        true,
+    ),
+    r(
+        "S21.G00.62.002",
+        "motif de rupture",
+        Format::ChiffresExact(3),
+        true,
+    ),
+    r(
+        "S21.G00.62.003",
+        "dernier jour travaillé et payé",
+        Format::Date,
+        false,
     ),
     r("S21.G00.50.001", "date du versement", Format::Date, true),
     r(

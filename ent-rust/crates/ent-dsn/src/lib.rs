@@ -8,7 +8,7 @@
 //! * `echeance` : le 5 ou le 15 du mois suivant, reporté au jour ouvrable (RR-34).
 //! * `dictionnaire` : seul endroit où vivent numéros de rubrique et formats ; marqué [NV] (voir son en-tête).
 //!
-//! Hors de ce lot : signalements d'événements et retours (RH18), persistance et droits (migration 2997), adaptateur depuis les bulletins
+//! Signalements d'événements (arrêt, reprise, fin de contrat) : module `signalement` (RH18a). Hors de ce lot : retours et CRM (RH18b), persistance et droits (migration 2997), adaptateur depuis les bulletins
 //! validés (RH17b), dépôt machine à machine.
 
 pub mod controle;
@@ -16,10 +16,12 @@ pub mod date;
 pub mod dictionnaire;
 pub mod echeance;
 pub mod generation;
+pub mod signalement;
 pub mod types;
 
 pub use controle::{controler_declaration, controler_texte, nir_valide, siret_valide};
 pub use date::Date;
 pub use echeance::{echeance_depot, jour_echeance, JourEcheance};
 pub use generation::{decimal, generer};
+pub use signalement::{delai_signalement, generer_signalement, Evenement, Signalement};
 pub use types::*;

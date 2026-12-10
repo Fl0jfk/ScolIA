@@ -462,3 +462,106 @@ fn mois_invalide() {
     x.mois = 13;
     assert!(codes(&generer(&x)).contains(&"MOIS_INVALIDE"));
 }
+
+fn signalement(e: Evenement) -> Signalement {
+    let mut cadre = declaration();
+    cadre.individus.clear();
+    Signalement {
+        cadre,
+        individu: individu("2900476001001", "DUPONT", "C1"),
+        evenement: e,
+        connaissance: d(2026, 11, 10),
+    }
+}
+
+fn arret() -> Evenement {
+    Evenement::Arret {
+        motif: "01".into(),
+        dernier_jour_travaille: d(2026, 11, 9),
+        fin_previsionnelle: Some(d(2026, 11, 20)),
+        subrogation: false,
+    }
+}
+
+#[test]
+fn signalement_arret_sain() {
+    let f = generer_signalement(&signalement(arret()), d(2026, 11, 14));
+    assert!(f.anomalies.is_empty(), "{:?}", f.anomalies);
+    assert!(f.texte.contains("S20.G00.05.001,'02'"));
+    assert!(f.texte.contains("S21.G00.60.001,'01'"));
+    assert!(f.texte.contains("S21.G00.60.011,'10112026'"));
+    assert!(!f.texte.contains("S21.G00.50"));
+    assert!(f.deposable(&[]));
+}
+
+#[test]
+fn signalement_en_retard_non_bloquant() {
+    let s = signalement(arret());
+    assert_eq!(delai_signalement(s.connaissance), d(2026, 11, 15));
+    let f = generer_signalement(&s, d(2026, 11, 16));
+    assert_eq!(f.bloquantes(), 0);
+    assert!(f
+        .anomalies
+        .iter()
+        .any(|a| a.code == "SIGNALEMENT_EN_RETARD"));
+    assert!(!f.deposable(&[]));
+    assert!(f.deposable(&["SIGNALEMENT_EN_RETARD"]));
+    let g = generer_signalement(&s, d(2026, 11, 9));
+    assert!(g
+        .anomalies
+        .iter()
+        .any(|a| a.code == "DEPOT_AVANT_CONNAISSANCE"));
+}
+
+#[test]
+fn signalement_reprise_et_fin() {
+    let r = Evenement::Reprise {
+        motif: "01".into(),
+        dernier_jour_travaille: d(2026, 11, 9),
+        date_reprise: d(2026, 11, 17),
+        subrogation: true,
+    };
+    let f = generer_signalement(&signalement(r), d(2026, 11, 12));
+    assert!(f.anomalies.is_empty(), "{:?}", f.anomalies);
+    assert!(f.texte.contains("S20.G00.05.001,'04'") && f.texte.contains("S21.G00.60.010,'01'"));
+    let fin = Evenement::FinContrat {
+        date_fin: d(2026, 11, 30),
+        motif_rupture: "059".into(),
+        dernier_jour_paye: Some(d(2026, 11, 30)),
+    };
+    let f = generer_signalement(&signalement(fin), d(2026, 11, 12));
+    assert!(f.anomalies.is_empty(), "{:?}", f.anomalies);
+    assert!(f.texte.contains("S20.G00.05.001,'05'") && f.texte.contains("S21.G00.62.002,'059'"));
+}
+
+#[test]
+fn signalement_dates_incoherentes() {
+    let a = Evenement::Arret {
+        motif: "01".into(),
+        dernier_jour_travaille: d(2026, 11, 9),
+        fin_previsionnelle: Some(d(2026, 11, 9)),
+        subrogation: false,
+    };
+    assert!(generer_signalement(&signalement(a), d(2026, 11, 12))
+        .anomalies
+        .iter()
+        .any(|a| a.code == "ARRET_DATES"));
+    let r = Evenement::Reprise {
+        motif: "01".into(),
+        dernier_jour_travaille: d(2026, 11, 9),
+        date_reprise: d(2026, 11, 8),
+        subrogation: false,
+    };
+    assert!(generer_signalement(&signalement(r), d(2026, 11, 12))
+        .anomalies
+        .iter()
+        .any(|a| a.code == "REPRISE_DATES"));
+    let f = Evenement::FinContrat {
+        date_fin: d(2026, 11, 30),
+        motif_rupture: "59".into(),
+        dernier_jour_paye: Some(d(2026, 12, 2)),
+    };
+    let c = generer_signalement(&signalement(f), d(2026, 11, 12));
+    assert!(c.anomalies.iter().any(|a| a.code == "DERNIER_JOUR_PAYE"));
+    assert!(c.anomalies.iter().any(|a| a.code == "FORMAT_INVALIDE"));
+}

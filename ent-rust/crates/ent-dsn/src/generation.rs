@@ -44,7 +44,7 @@ impl Ecrivain {
     }
 }
 
-fn texte_de(lignes: &[(String, String)]) -> String {
+pub(crate) fn texte_de(lignes: &[(String, String)]) -> String {
     let mut s = String::new();
     for (n, v) in lignes {
         s.push_str(n);
@@ -56,7 +56,7 @@ fn texte_de(lignes: &[(String, String)]) -> String {
 }
 
 /// Écrit les rubriques de la déclaration, sans le bloc de total.
-fn rubriques(d: &Declaration) -> Vec<(String, String)> {
+pub(crate) fn rubriques(d: &Declaration) -> Vec<(String, String)> {
     let mut w = Ecrivain { lignes: Vec::new() };
     let premier = Date {
         annee: d.annee,
