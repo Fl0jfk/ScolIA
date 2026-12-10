@@ -20291,6 +20291,22 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
             reponse.refusee,
         )
         .await;
+        // Socle 47, PI0 (RD-05) : toute question est aussi tracée pour le pilotage, sans le texte ni les noms.
+        let nb_nommes = reponse.donnees.get("eleves").and_then(|e| e.as_array()).map_or(0, |e| e.len()) as i32;
+        let mut tx = TenantTx::begin(self.pool(), etablissement_id).await.map_err(crate::internat_nuit::db)?;
+        sqlx::query(
+            "INSERT INTO ent_pil_consultation (id, etablissement_id, user_id, intention, refusee, nb_eleves_nommes) VALUES ($1,$2,$3,$4,$5,$6)",
+        )
+        .bind(Uuid::new_v4())
+        .bind(etablissement_id)
+        .bind(actor_user_id)
+        .bind(&reponse.intention)
+        .bind(reponse.refusee)
+        .bind(nb_nommes)
+        .execute(&mut *tx)
+        .await
+        .map_err(crate::internat_nuit::db)?;
+        tx.commit().await.map_err(crate::internat_nuit::db)?;
         Ok(reponse)
     }
 
@@ -20458,7 +20474,7 @@ Sans action de votre part, l'adresse changera dès que la nouvelle aura été co
                                 })
                                 .collect();
                             let mut msg = format!(
-                                "Absences non justifiées ({contexte}{jours} derniers jours, depuis {depuis}) : {total} au total chez {nb_eleves} élève(s)."
+                                "Absences à traiter, comptées par séance ({contexte}{jours} derniers jours, depuis {depuis}) : {total} au total chez {nb_eleves} élève(s). Ce ne sont pas des demi-journées non justifiées au sens légal."
                             );
                             if !detail.is_empty() {
                                 msg.push_str(&format!(" Détail : {detail}."));

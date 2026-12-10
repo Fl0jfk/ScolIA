@@ -916,10 +916,49 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("3708_documents_courrier"),
     // Socle 14, lot AC2 (2281 : remises d'élèves et refus ; après 2280, dont il réutilise la fonction d'ajout seul).
     m!("2281_accueil_ac2_remises"),
+    // Socle 51 (post-bac), lot PBA5 (3026 : boursiers, dispenses, demandes de justificatif, liste CROUS figée à la signature ; **fin de
+    // tableau**, règle 38). Sous 3808 : `MIGRATION_TAG` inchangé.
+    m!("3026_postbac_pba5_crous"),
     // Socle 51 (post-bac), lots PBA0 et PBA1 (plage 3020–3039 : statut d'apprenant daté, journal en ajout seul, colonne annuelle
     // réduite à une projection ; **fin de tableau**, règle 38). Sous 3808 : `MIGRATION_TAG` inchangé.
     m!("3020_postbac_pba1_statut_date"),
     m!("3021_postbac_pba0_statut_inscription"),
+    // Socle 47, lot PI0 (2940 : journal des lectures du copilote ; **fin de tableau**, règle 38).
+    m!("2940_pil_consultation"),
+    // Socle 47, lot PI1 (2941 : catalogue des indicateurs en référence globale ; 2942 : paramètres, périodes, modalités ; **fin de tableau**, règle 38).
+    m!("2941_pil_catalogue"),
+    m!("2942_pil_parametres_periodes"),
+    // Socle 47, lot PI1 (2945 : journal en ajout seul des changements de paramètre ; **fin de tableau**, règle 38).
+    m!("2945_pil_parametre_journal"),
+    // Socle 51, lot PBA6 (3027 : calendriers d'alternance versionnés et figés à la publication, exceptions individuelles ; **fin de tableau**, règle 38).
+    m!("3027_postbac_pba6_alternance"),
+    // Socle 51, PBA6 (correctif) : trace en ajout seul des exceptions individuelles (3029) ; PBA7 : contrats d'apprentissage en lecture, maîtres, liens (3030 ; **fin de tableau**, règle 38).
+    m!("3029_postbac_pba6_exception_trace"),
+    m!("3030_postbac_pba7_contrats"),
+    // Socle 47, lot PI3 (2943 : calculs, valeurs, file à recalculer ; 2944 : instantanés figés ; **fin de tableau**, règle 38).
+    m!("2943_pil_calcul_valeurs"),
+    m!("2944_pil_instantane"),
+    // Socle 44 (matériel), lot M1 (4400 : inventaire, prêts, demandes d'intervention ; **fin de tableau**, règle 38). Numéro sous 6434 : `MIGRATION_TAG` inchangé.
+    m!("4400_materiel_m1"),
+    // Socle 44, lot M3 (4401 : réservation de matériel mobile, prêt à une classe ; **fin de tableau**, règle 38).
+    m!("4401_materiel_m3"),
+    // Socle 44, lot M4 (4402 : inventaire par pointage ; actions du journal élargies ; **fin de tableau**, règle 38).
+    m!("4402_materiel_m4"),
+    // Socle 48, lot CG0 (2960 : correctifs de l'export comptable ; **fin de tableau**, règle 38). Sous 6434 : `MIGRATION_TAG`
+    // inchangé. Ses fonctions portent leur `search_path`.
+    m!("2960_cg0_export_comptable"),
+    // Socle 48, lot CG1 (2961 : entité, exercices, périodes ; 2962 : plan, journaux, tiers, compteurs ; 2963 : schémas ; 2964 : écritures et
+    // gardes d'immuabilité ; **fin de tableau**, règle 38). Sous 6434 : `MIGRATION_TAG` inchangé.
+    m!("2961_cg1_entite_exercices"),
+    m!("2962_cg1_plan_journaux_tiers"),
+    m!("2963_cg1_schemas"),
+    m!("2964_cg1_ecritures"),
+    // Socle 48, lot CG1 (suite) : 2965 analytique à axes fixes (axes, sections, répartition des lignes) .
+    m!("2965_cg1_analytique"),
+    // Socle 48, lot CG2 : 2966 budget en versions (brouillon, proposé, voté ; lignes par compte de charge ou de produit).
+    m!("2966_cg2_budget"),
+    // Socle 49 (paie), lot RH11 (2980 : référentiels datés et sourcés ; **fin de tableau**, règle 38). Sa fonction porte son `search_path`.
+    m!("2980_paie_rh11_referentiels"),
     // Socle 30 (assistant IA, cœur IA), lot CH1 (plage 2600–2619) : réglages de l'assistant par établissement (inactif par
     // défaut, activation soumise à l'AIPD attestée), fournisseurs autorisés, tâches ouvertes par profil, ouvertures
     // familles et élèves, langues. **Fin de tableau**, règle 38 ; aucune fonction. `MIGRATION_TAG` inchangé.
