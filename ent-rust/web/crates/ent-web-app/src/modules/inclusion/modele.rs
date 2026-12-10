@@ -30,6 +30,12 @@ pub fn liens(acces: &AccesInclusion) -> Vec<(&'static str, &'static str)> {
             "/web/inclusion/modeles-traduits",
         ));
     }
+    if acces.lecture_mesures() {
+        v.push(("Mes élèves à aménagement", "/web/inclusion/mes-eleves"));
+    }
+    if acces.accompagnant() {
+        v.push(("Mes accompagnés", "/web/inclusion/mes-accompagnes"));
+    }
     v
 }
 
@@ -67,5 +73,30 @@ mod tests {
         assert!(liens(&dto(|d| d.coordonnateur_upe2a = true)).len() == 1);
         assert!(liens(&dto(|d| d.famille = true)).is_empty());
         assert!(liens(&AccesInclusion::default()).is_empty());
+    }
+
+    #[test]
+    fn les_ecrans_quotidiens_suivent_les_capacites() {
+        let dto = |f: fn(&mut MesAccesInclusionDto)| {
+            let mut d = MesAccesInclusionDto::default();
+            f(&mut d);
+            AccesInclusion::new(d)
+        };
+        let l = liens(&dto(|d| d.lecture_mesures = true));
+        assert_eq!(
+            l,
+            vec![("Mes élèves à aménagement", "/web/inclusion/mes-eleves")]
+        );
+        let l = liens(&dto(|d| d.accompagnant = true));
+        assert_eq!(
+            l,
+            vec![("Mes accompagnés", "/web/inclusion/mes-accompagnes")]
+        );
+        // La famille et l'élève n'ont pas ces écrans (les leurs arrivent avec « mes aménagements »).
+        assert!(liens(&dto(|d| {
+            d.famille = true;
+            d.eleve = true;
+        }))
+        .is_empty());
     }
 }
