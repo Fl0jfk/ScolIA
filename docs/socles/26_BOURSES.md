@@ -50,7 +50,7 @@ Gardes de la base : pas de suppression ; élève et campagne figés ; refusé et
 | Lot | Contenu | État |
 |---|---|---|
 | **B0** | campagnes, dossiers, instruction, accord, refus, annulation, historique (API, base, RLS, tests) | ce lot |
-| B1 | lecture par la famille et l'élève majeur ; notification de décision ; pièces justificatives (socle 7) | à faire |
+| B1 | lecture par la famille et l'élève majeur (`GET /moi/bourses`, écran web `/web/mes-bourses`) ; **motif codé** (Q5) | **fait** (migration 2611). Reste : notification de décision, pièces justificatives (socle 7), mobile (après la PR 364 des factures) |
 | B2 | barème par échelon par campagne (reprise de `ent_fin_bourse_bareme`), montant proposé à l'accord, **échelon borné par le cycle (collège 1 à 3, lycée 1 à 6)**, plafonds de ressources de l'année [H] | à faire |
 | B3 | branchement sur la facturation : déduction de l'accord (`mode = deduction`) **par trimestre**, fin de la double source `ent_eleve_bourse` | à faire |
 | B4 | versement à la famille **en trois échéances trimestrielles** (`ent_echeance_bourse`), reliquat après déduction, rapprochement avec le socle 25 | à faire |
