@@ -324,6 +324,8 @@ pub enum Action {
     ComptabiliteValider,
     /// Paramétrer l'entité comptable : exercices, sous-comptes, journaux, tiers.
     ComptabiliteParametrer,
+    /// Produire le fichier des écritures comptables (FEC) d'un exercice (KD-07).
+    ComptabiliteExporter,
     // ── Socle 51, lot PBA6 : alternance (`51_POST_BAC_APPRENTISSAGE.md` §22.1). AUCUN rôle par défaut. ──
     /// Apprentissage : tenir les calendriers d'alternance (création, exceptions individuelles, publication).
     ApprentissageCalendrier,
@@ -925,7 +927,7 @@ pub enum Portee {
 }
 
 impl Action {
-    pub const TOUTES: [Action; 378] = [
+    pub const TOUTES: [Action; 379] = [
         Action::NotesLire,
         Action::NotesSaisir,
         Action::CompetencesEvaluer,
@@ -1266,6 +1268,7 @@ impl Action {
         Action::ComptabiliteSaisir,
         Action::ComptabiliteValider,
         Action::ComptabiliteParametrer,
+        Action::ComptabiliteExporter,
         // Socle 51, lot PBA6 (sans rôle par défaut).
         Action::ApprentissageCalendrier,
         Action::PilotageLire,
@@ -1490,6 +1493,7 @@ impl Action {
             Self::ComptabiliteSaisir => "comptabilite.saisir",
             Self::ComptabiliteValider => "comptabilite.valider",
             Self::ComptabiliteParametrer => "comptabilite.parametrer",
+            Self::ComptabiliteExporter => "comptabilite.exporter",
             Self::ApprentissageCalendrier => "apprentissage.calendrier",
             Self::PilotageLire => "pilotage.lire",
             Self::PilotageParametrer => "pilotage.parametrer",
@@ -1874,6 +1878,7 @@ impl Action {
             Self::ComptabiliteSaisir => "Saisir une opération diverse et recalculer un brouillard",
             Self::ComptabiliteValider => "Valider, contrepasser les écritures et clore une période comptable",
             Self::ComptabiliteParametrer => "Paramétrer l'entité comptable : exercices, sous-comptes, journaux, tiers",
+            Self::ComptabiliteExporter => "Produire le fichier des écritures comptables (FEC) d'un exercice",
             Self::ApprentissageCalendrier => "Apprentissage : calendriers d'alternance, exceptions individuelles, publication",
             Self::PilotageLire => "Pilotage : lire les indicateurs agrégés de l'établissement",
             Self::PilotageParametrer => "Pilotage : masquer un indicateur, relever son seuil de diffusion, ouvrir les périodes",
@@ -2155,7 +2160,12 @@ impl Action {
             Self::RhDossierLire => &[Self::RhDossierGerer],
             Self::PaieLireRemunerations => &[Self::PaieRemunerationsGerer],
             // Socle 48 (§23.1) : saisir, valider ou paramétrer suppose de lire ; la validation ne s'obtient par aucun autre droit.
-            Self::ComptabiliteLire => &[Self::ComptabiliteSaisir, Self::ComptabiliteValider, Self::ComptabiliteParametrer],
+            Self::ComptabiliteLire => &[
+                Self::ComptabiliteSaisir,
+                Self::ComptabiliteValider,
+                Self::ComptabiliteParametrer,
+                Self::ComptabiliteExporter,
+            ],
             // Socle 5, S6 (§13.2) : `referentiel.gerer` reste un raccourci qui les couvre toutes ; composer son
             // groupe et créer une activité sont aussi couverts par les droits de gestion correspondants.
             Self::StructureGerer | Self::AffectationsGerer => &[Self::ReferentielGerer],
@@ -2337,6 +2347,7 @@ impl Action {
             | Self::ComptabiliteSaisir
             | Self::ComptabiliteValider
             | Self::ComptabiliteParametrer
+            | Self::ComptabiliteExporter
             | Self::ApprentissageCalendrier
             | Self::PostbacCrous
             | Self::PostbacCrousSigner
@@ -5285,7 +5296,13 @@ mod f1_droits_fins {
     /// historique ne les détient par défaut ; la lecture est incluse dans les trois autres, la validation dans aucune.
     #[test]
     fn cg1_droits_comptables_vides_par_defaut() {
-        let cg = [Action::ComptabiliteLire, Action::ComptabiliteSaisir, Action::ComptabiliteValider, Action::ComptabiliteParametrer];
+        let cg = [
+            Action::ComptabiliteLire,
+            Action::ComptabiliteSaisir,
+            Action::ComptabiliteValider,
+            Action::ComptabiliteParametrer,
+            Action::ComptabiliteExporter,
+        ];
         for a in cg {
             assert_eq!(Action::parse(a.code()), Some(a));
             assert!(a.code().starts_with("comptabilite."));
@@ -5300,9 +5317,19 @@ mod f1_droits_fins {
         }
         assert_eq!(
             Action::ComptabiliteLire.accordee_par(),
-            &[Action::ComptabiliteSaisir, Action::ComptabiliteValider, Action::ComptabiliteParametrer]
+            &[
+                Action::ComptabiliteSaisir,
+                Action::ComptabiliteValider,
+                Action::ComptabiliteParametrer,
+                Action::ComptabiliteExporter
+            ]
         );
-        for a in [Action::ComptabiliteSaisir, Action::ComptabiliteValider, Action::ComptabiliteParametrer] {
+        for a in [
+            Action::ComptabiliteSaisir,
+            Action::ComptabiliteValider,
+            Action::ComptabiliteParametrer,
+            Action::ComptabiliteExporter,
+        ] {
             assert!(a.accordee_par().is_empty(), "{} ne s'obtient par aucun autre droit", a.code());
         }
     }

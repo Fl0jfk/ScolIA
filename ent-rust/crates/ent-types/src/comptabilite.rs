@@ -9,7 +9,7 @@ use uuid::Uuid;
 
 /// Corps de `POST /comptabilite/entite` (`comptabilite.parametrer`) : crée l'entité de l'établissement, son plan ANC 2018-06,
 /// ses journaux et ses schémas livrés.
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CreerEntiteBody {
     pub raison_sociale: String,
@@ -37,7 +37,7 @@ pub struct EntiteDto {
 }
 
 /// Corps de `POST /comptabilite/exercices` (`comptabilite.parametrer`).
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct OuvrirExerciceBody {
     pub du: NaiveDate,
@@ -64,7 +64,7 @@ pub struct ExerciceDto {
 }
 
 /// Corps de `POST /comptabilite/comptes` : un **sous-compte** d'un compte du plan livré (D-048).
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AjouterCompteBody {
     pub numero: String,
@@ -85,7 +85,7 @@ pub struct CompteDto {
 }
 
 /// Corps de `POST /comptabilite/tiers` (`comptabilite.parametrer`).
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CreerTiersBody {
     /// `famille`, `fournisseur`, `client`, `personnel`, `financeur` ou `autre`.
@@ -144,10 +144,13 @@ pub struct FaitComptable {
 }
 
 /// Ligne d'une opération diverse (`POST /comptabilite/operations-diverses`).
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct LigneOdBody {
     pub compte_numero: String,
+    /// Section de l'axe « activité » pour une ligne de charge ou de produit (classes 6 et 7) : répartition entière sur cette section.
+    #[serde(default)]
+    pub section_activite_id: Option<Uuid>,
     #[serde(default)]
     pub tiers_id: Option<Uuid>,
     #[serde(default)]
@@ -161,7 +164,7 @@ pub struct LigneOdBody {
 }
 
 /// Corps de `POST /comptabilite/operations-diverses` (`comptabilite.saisir`) : crée un brouillard, jamais une écriture validée.
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SaisirOdBody {
     /// Journal de saisie ; `OD` par défaut.
@@ -179,6 +182,7 @@ pub struct SaisirOdBody {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LigneEcritureDto {
+    pub id: Uuid,
     pub ordre: i16,
     pub compte_numero: String,
     pub compte_libelle: String,
@@ -209,14 +213,14 @@ pub struct EcritureDto {
 }
 
 /// Corps de `POST /comptabilite/ecritures/valider` (`comptabilite.valider`) : tout ou rien.
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ValiderBody {
     pub ecriture_ids: Vec<Uuid>,
 }
 
 /// Corps de `POST /comptabilite/ecritures/{id}/contrepasser` (`comptabilite.valider`).
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ContrepasserBody {
     pub motif: String,
@@ -246,4 +250,111 @@ pub struct IntegriteDto {
     pub exercice_id: Uuid,
     pub ecritures_controlees: i64,
     pub anomalies: Vec<AnomalieDto>,
+}
+
+/// Corps de `POST /comptabilite/faits/finances` (`comptabilite.saisir`) : comptabilise, en brouillard, les faits des socles 24 et 25
+/// de la période (factures et avoirs émis, règlements, rejets de prélèvement) qui n'ont pas encore d'écriture. Rejouable sans effet.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ComptabiliserFinancesBody {
+    pub du: NaiveDate,
+    pub au: NaiveDate,
+}
+
+/// Un fait que le moteur n'a pas pu comptabiliser : il reste à traiter, rien n'est écrit pour lui.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FaitRefuseDto {
+    pub type_fait: String,
+    /// Numéro de la pièce (facture, avoir ou facture réglée) ; jamais un nom.
+    pub piece: String,
+    pub motif: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RapportFaitsDto {
+    pub factures: i64,
+    pub avoirs: i64,
+    pub encaissements: i64,
+    pub rejets: i64,
+    pub refuses: Vec<FaitRefuseDto>,
+}
+
+/// Fichier des écritures comptables d'un exercice (FEC, article A47 A-1 du LPF), produit à la demande (`comptabilite.exporter`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FecDto {
+    /// `SirenFECAAAAMMJJ` (date de fin d'exercice), extension `.txt`.
+    pub nom_fichier: String,
+    /// Exercice non clos : fichier provisoire.
+    pub provisoire: bool,
+    pub nb_ecritures: i64,
+    pub nb_lignes: i64,
+    /// Anomalies relevées par le validateur de format (vide : aucune). Le fichier est remis tel quel, anomalies comprises.
+    pub controles: Vec<String>,
+    /// Contenu : en-tête puis une ligne par ligne d'écriture, champs séparés par une tabulation, UTF-8.
+    pub contenu: String,
+}
+
+/// Une section d'un axe analytique (une activité, un séjour, un pôle, un site).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SectionDto {
+    pub id: Uuid,
+    pub code: String,
+    pub libelle: String,
+    pub actif: bool,
+    /// Section née d'un autre socle (un séjour du socle 42), sinon absente.
+    pub source_type: Option<String>,
+}
+
+/// Un axe analytique fixe et ses sections (D-048 : activité, séjour, pôle ou discipline, site).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AxeDto {
+    pub id: Uuid,
+    pub code: String,
+    pub libelle: String,
+    pub sections: Vec<SectionDto>,
+}
+
+/// Corps de `POST /comptabilite/analytique/sections` (`comptabilite.parametrer`).
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CreerSectionBody {
+    pub axe_code: String,
+    pub code: String,
+    pub libelle: String,
+}
+
+/// Part d'une ligne d'écriture sur une section.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PartAnalytiqueBody {
+    pub section_id: Uuid,
+    pub montant_centimes: i64,
+}
+
+/// Corps de `PUT /comptabilite/analytique/lignes/{id}` (`comptabilite.saisir`) : remplace la répartition de la ligne sur l'axe des
+/// sections citées. Le total des parts égale le montant de la ligne ; écriture en brouillard seulement.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RepartirLigneBody {
+    pub parts: Vec<PartAnalytiqueBody>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RealiseSectionDto {
+    pub section_code: String,
+    pub section_libelle: String,
+    /// Charges (classe 6) nettes, en centimes.
+    pub charges_centimes: i64,
+    /// Produits (classe 7) nets, en centimes.
+    pub produits_centimes: i64,
+}
+
+/// Réalisé d'un exercice par section d'un axe, sur les écritures **validées** (`comptabilite::realise`, §7.3).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RealiseDto {
+    pub axe_code: String,
+    pub sections: Vec<RealiseSectionDto>,
+    /// Charges et produits des écritures validées qui n'ont pas de section sur cet axe.
+    pub charges_non_reparties_centimes: i64,
+    pub produits_non_repartis_centimes: i64,
 }

@@ -85,7 +85,7 @@ pub(crate) fn empreinte(
     h.finalize().iter().map(|b| format!("{b:02x}")).collect()
 }
 
-async fn geste(
+pub(crate) async fn geste(
     conn: &mut PgConnection,
     etab: Uuid,
     acteur: Uuid,
@@ -111,7 +111,7 @@ async fn geste(
     Ok(())
 }
 
-async fn entite_id(conn: &mut PgConnection, etab: Uuid) -> Result<Uuid, EntDbError> {
+pub(crate) async fn entite_id(conn: &mut PgConnection, etab: Uuid) -> Result<Uuid, EntDbError> {
     let id: Option<Uuid> = sqlx::query_scalar("SELECT id FROM ent_cg_entite WHERE etablissement_id = $1")
         .bind(etab)
         .fetch_optional(conn)
@@ -142,7 +142,7 @@ async fn compteur_suivant(conn: &mut PgConnection, etab: Uuid, entite: Uuid, cle
     .map_err(db)
 }
 
-async fn compte_par_numero(
+pub(crate) async fn compte_par_numero(
     conn: &mut PgConnection,
     etab: Uuid,
     entite: Uuid,
@@ -185,6 +185,7 @@ const COLONNES_ENTETE: &str = "id, entite_id, exercice_id, journal_id, etat, num
 
 #[derive(sqlx::FromRow)]
 struct LigneLue {
+    id: Uuid,
     ordre: i16,
     compte_numero: String,
     compte_libelle: String,
@@ -196,7 +197,7 @@ struct LigneLue {
 
 async fn lignes_de(conn: &mut PgConnection, etab: Uuid, ecriture: Uuid) -> Result<Vec<LigneLue>, EntDbError> {
     sqlx::query_as(
-        "SELECT l.ordre, c.numero AS compte_numero, c.libelle AS compte_libelle, t.numero AS tiers_numero, l.libelle, \
+        "SELECT l.id, l.ordre, c.numero AS compte_numero, c.libelle AS compte_libelle, t.numero AS tiers_numero, l.libelle, \
                 l.debit_centimes, l.credit_centimes \
            FROM ent_cg_ecriture_ligne l \
            JOIN ent_cg_compte c ON c.etablissement_id = l.etablissement_id AND c.id = l.compte_id \
@@ -238,6 +239,7 @@ async fn ecriture_dto(conn: &mut PgConnection, etab: Uuid, h: EnteteEcriture) ->
         lignes: lignes
             .into_iter()
             .map(|l| LigneEcritureDto {
+                id: l.id,
                 ordre: l.ordre,
                 compte_numero: l.compte_numero,
                 compte_libelle: l.compte_libelle,
@@ -513,6 +515,7 @@ impl PgEnt {
                 .map_err(db)?;
             }
         }
+        crate::comptabilite_analytique::semer_axes(&mut tx, etab, id, maintenant).await?;
         geste(&mut tx, etab, actor, "entite_creee", Some(id), None, maintenant).await?;
         let e: EntiteLue = sqlx::query_as(
             "SELECT id, raison_sociale, siren, regime, tva_regime, seuil_double_validation_centimes FROM ent_cg_entite \
@@ -1199,11 +1202,12 @@ impl PgEnt {
                 }
                 _ => {}
             }
+            let ligne_id = Uuid::new_v4();
             sqlx::query(
                 "INSERT INTO ent_cg_ecriture_ligne (id, etablissement_id, ecriture_id, ordre, compte_id, tiers_id, libelle, \
                         debit_centimes, credit_centimes, echeance) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
             )
-            .bind(Uuid::new_v4())
+            .bind(ligne_id)
             .bind(etab)
             .bind(id)
             .bind(i16::try_from(i + 1).unwrap_or(i16::MAX))
@@ -1216,6 +1220,21 @@ impl PgEnt {
             .execute(&mut *tx)
             .await
             .map_err(db)?;
+            if let Some(section) = l.section_activite_id {
+                if !matches!(l.compte_numero.trim().as_bytes().first(), Some(b'6' | b'7')) {
+                    return Err(refus("seules les lignes de charge et de produit (classes 6 et 7) ont une section analytique"));
+                }
+                crate::comptabilite_analytique::poser_part(
+                    &mut tx,
+                    etab,
+                    ligne_id,
+                    section,
+                    l.debit_centimes + l.credit_centimes,
+                    Some("activite"),
+                    maintenant,
+                )
+                .await?;
+            }
         }
         geste(&mut tx, etab, actor, "ecriture_saisie", Some(id), None, maintenant).await?;
         let dto = charger_ecriture(&mut tx, etab, id).await?;
@@ -1659,6 +1678,21 @@ async fn valider_une(
     .map_err(db)?;
     if periode.as_deref() != Some("ouverte") {
         return Err(conflit("période comptable close : aucune écriture (R-CG8)"));
+    }
+    let incomplete: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM (SELECT l.id, s.axe_id, sum(a.montant_centimes) AS parts, max(l.debit_centimes + l.credit_centimes) AS montant \
+                FROM ent_cg_ecriture_analytique a \
+                JOIN ent_cg_section s ON s.etablissement_id = a.etablissement_id AND s.id = a.section_id \
+                JOIN ent_cg_ecriture_ligne l ON l.etablissement_id = a.etablissement_id AND l.id = a.ligne_id \
+               WHERE l.etablissement_id = $1 AND l.ecriture_id = $2 GROUP BY l.id, s.axe_id) x WHERE x.parts <> x.montant)",
+    )
+    .bind(etab)
+    .bind(id)
+    .fetch_one(&mut *conn)
+    .await
+    .map_err(db)?;
+    if incomplete {
+        return Err(refus("répartition analytique incomplète : chaque axe renseigné couvre le montant de la ligne"));
     }
     if h.saisie_manuelle && h.cree_par_user_id == actor {
         let seuil: Option<i64> =

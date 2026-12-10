@@ -70,6 +70,7 @@ mod structure_cours;
 mod structure_groupes;
 mod structure_offre;
 mod structure_periodes;
+mod comptabilite;
 mod materiel;
 mod voyages;
 mod voyages_achats;
@@ -484,6 +485,8 @@ mod tests_edt_s2;
 mod tests_sante_module;
 #[cfg(all(test, feature = "labo"))]
 mod tests_finances;
+#[cfg(all(test, feature = "labo"))]
+mod tests_comptabilite;
 #[cfg(all(test, feature = "labo"))]
 mod tests_structure;
 #[cfg(all(test, feature = "labo"))]

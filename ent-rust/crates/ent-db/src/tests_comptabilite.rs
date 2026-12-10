@@ -336,7 +336,7 @@ async fn saisie_manuelle_regles() {
     let Some((ent, cast)) = labo().await else { return };
     let c = cadre_cg(&ent, &cast).await;
     let fam = tiers(&ent, &c, "famille", Some(c.fin_compte)).await;
-    let ligne = |compte: &str, debit, credit| LigneOdBody { compte_numero: compte.into(), tiers_id: None, libelle: None, debit_centimes: debit, credit_centimes: credit, echeance: None };
+    let ligne = |compte: &str, debit, credit| LigneOdBody { compte_numero: compte.into(), section_activite_id: None, tiers_id: None, libelle: None, debit_centimes: debit, credit_centimes: credit, echeance: None };
     let od = |lignes: Vec<LigneOdBody>, piece: Option<&str>, journal: Option<&str>, jour| SaisirOdBody {
         journal_code: journal.map(Into::into),
         date_ecriture: jour,
@@ -444,7 +444,7 @@ async fn cloture_de_periode() {
     let tard = ent.cg_comptabiliser(c.etab, c.sec, &facture(Uuid::new_v4(), d(2026, 9, 20), fam.id, 5_00, 0), false, t(9, 16)).await.unwrap();
     assert_eq!((tard.date_ecriture, tard.date_piece), (d(2026, 10, 1), Some(d(2026, 9, 20))));
     // Une saisie manuelle n'est pas reportée en silence.
-    let l = |n: &str, dd, cc| LigneOdBody { compte_numero: n.into(), tiers_id: None, libelle: None, debit_centimes: dd, credit_centimes: cc, echeance: None };
+    let l = |n: &str, dd, cc| LigneOdBody { compte_numero: n.into(), section_activite_id: None, tiers_id: None, libelle: None, debit_centimes: dd, credit_centimes: cc, echeance: None };
     en_conflit(
         ent.cg_saisir_od_a(c.etab, c.sec, SEC, &SaisirOdBody { journal_code: None, date_ecriture: d(2026, 9, 25), date_piece: None, piece_ref: Some("P".into()), libelle: "x".into(), lignes: vec![l("627000", 1, 0), l("512000", 0, 1)] }, t(9, 16)).await,
     );
@@ -506,4 +506,143 @@ async fn schemas_figes_et_gestes_en_ajout_seul() {
     // Un compte référencé par une écriture ne se supprime pas ; un tiers non plus (RESTRICT).
     let m = sql_echoue(&ent, "DELETE FROM ent_cg_compte WHERE numero = '512000'").await;
     assert!(!m.is_empty(), "{m}");
+}
+
+/// §35.5 FEC : seules les écritures validées, dans l'ordre de validation, tiers par leur numéro, fichier conforme au validateur ;
+/// droit `comptabilite.exporter` distinct ; exercice provisoire tant qu'il n'est pas clos.
+#[tokio::test]
+async fn fec_ecritures_validees_conforme() {
+    let Some((ent, cast)) = labo().await else { return };
+    let c = cadre_cg(&ent, &cast).await;
+    donner(&ent, c.etab, c.compta, &["comptabilite.exporter"]).await;
+    let fam = tiers(&ent, &c, "famille", Some(c.fin_compte)).await;
+    let a = ent.cg_comptabiliser(c.etab, c.sec, &facture(Uuid::new_v4(), d(2026, 10, 5), fam.id, 90_00, 10_00), false, t(9, 13)).await.unwrap();
+    let b = ent.cg_comptabiliser(c.etab, c.sec, &facture(Uuid::new_v4(), d(2026, 10, 6), fam.id, 45_50, 0), false, t(9, 13)).await.unwrap();
+    // Un brouillard n'apparaît pas au FEC.
+    ent.cg_comptabiliser(c.etab, c.sec, &facture(Uuid::new_v4(), d(2026, 10, 7), fam.id, 1_00, 0), false, t(9, 13)).await.unwrap();
+    ent.cg_valider_a(c.etab, c.compta, COMPTA, &ValiderBody { ecriture_ids: vec![a.id, b.id] }, t(9, 14)).await.unwrap();
+
+    // Droit : la validation ne donne pas l'export ; un professeur n'a rien.
+    assert!(matches!(ent.cg_fec_a(c.etab, c.sec, SEC, c.exercice, t(9, 15)).await, Err(EntDbError::Forbidden)));
+    assert!(matches!(ent.cg_fec_a(c.etab, cast.prof.user_id, "prof", c.exercice, t(9, 15)).await, Err(EntDbError::Forbidden)));
+    invalide(ent.cg_fec_a(c.etab, c.compta, COMPTA, Uuid::new_v4(), t(9, 15)).await);
+
+    let fec = ent.cg_fec_a(c.etab, c.compta, COMPTA, c.exercice, t(9, 15)).await.unwrap();
+    assert_eq!(fec.nom_fichier, "123456789FEC20270831.txt");
+    assert!(fec.provisoire);
+    assert_eq!(fec.nb_ecritures, 2);
+    assert_eq!(fec.controles, Vec::<String>::new(), "{}", fec.contenu);
+    let lignes: Vec<Vec<&str>> = fec.contenu.lines().skip(1).map(|l| l.split('\t').collect()).collect();
+    assert_eq!(lignes.len() as i64, fec.nb_lignes);
+    assert!(lignes.iter().all(|l| l.len() == 18 && l[0] == "VT"));
+    // Tiers par numéro, jamais par nom.
+    let client = lignes.iter().find(|l| l[4] == "411000").unwrap();
+    assert_eq!(client[6], fam.numero);
+    assert_eq!(client[7], format!("Payeur {}", fam.numero));
+    // Le total de la première facture : 90 € dus, 100 € de produit, 10 € de réduction.
+    assert!(lignes.iter().any(|l| l[4] == "706100" && l[12] == "100,00"));
+    assert!(lignes.iter().any(|l| l[4] == "709000" && l[11] == "10,00"));
+    // Intégrité : le geste est tracé en ajout seul.
+    let n: i64 = sqlx::query_scalar("SELECT count(*) FROM ent_cg_geste WHERE etablissement_id = $1 AND action = 'fec_produit'")
+        .bind(c.etab)
+        .fetch_one(ent.pool_verif())
+        .await
+        .unwrap();
+    assert_eq!(n, 1);
+}
+
+/// Analytique à axes fixes (§16, migration 2965) : quatre axes et huit activités livrés avec l'entité ; répartition d'une ligne de
+/// charge ou de produit en brouillard, exacte, d'un seul axe ; validation refusée si elle est partielle ; immuable une fois validée ;
+/// réalisé par section sur les écritures validées.
+#[tokio::test]
+async fn analytique_axes_fixes_repartition_et_realise() {
+    let Some((ent, cast)) = labo().await else { return };
+    let c = cadre_cg(&ent, &cast).await;
+    // Axes livrés.
+    let axes = ent.cg_axes_a(c.etab, c.sec, SEC).await.unwrap();
+    assert_eq!(axes.iter().map(|a| a.code.as_str()).collect::<Vec<_>>(), vec!["activite", "pole", "sejour", "site"]);
+    let activite = axes.iter().find(|a| a.code == "activite").unwrap();
+    assert_eq!(activite.sections.len(), 8);
+    let section = |code: &str| activite.sections.iter().find(|s| s.code == code).unwrap().id;
+    let (resto, enseignement) = (section("restauration"), section("enseignement"));
+    assert!(matches!(ent.cg_axes_a(c.etab, cast.prof.user_id, "prof").await, Err(EntDbError::Forbidden)));
+
+    // Sections ajoutées : jamais d'axe ; code et libellé contrôlés ; doublon refusé.
+    let sejour = ent
+        .cg_creer_section_a(c.etab, c.sec, SEC, &CreerSectionBody { axe_code: "sejour".into(), code: "rome_2027".into(), libelle: "Voyage à Rome".into() }, t(9, 20))
+        .await
+        .unwrap();
+    en_conflit(
+        ent.cg_creer_section_a(c.etab, c.sec, SEC, &CreerSectionBody { axe_code: "sejour".into(), code: "rome_2027".into(), libelle: "x".into() }, t(9, 20)).await,
+    );
+    invalide(ent.cg_creer_section_a(c.etab, c.sec, SEC, &CreerSectionBody { axe_code: "libre".into(), code: "abc".into(), libelle: "x".into() }, t(9, 20)).await);
+    invalide(ent.cg_creer_section_a(c.etab, c.sec, SEC, &CreerSectionBody { axe_code: "site".into(), code: "A B".into(), libelle: "x".into() }, t(9, 20)).await);
+
+    // Une opération diverse de 100 € de charge, portée tout entière sur la restauration.
+    let l = |n: &str, dd, cc, s| LigneOdBody { compte_numero: n.into(), section_activite_id: s, tiers_id: None, libelle: None, debit_centimes: dd, credit_centimes: cc, echeance: None };
+    let od = |lignes| SaisirOdBody { journal_code: None, date_ecriture: d(2026, 10, 5), date_piece: None, piece_ref: Some("F-1".into()), libelle: "Denrées".into(), lignes };
+    let e = ent.cg_saisir_od_a(c.etab, c.sec, SEC, &od(vec![l("606100", 10_000, 0, Some(resto)), l("512000", 0, 10_000, None)]), t(9, 21)).await.unwrap();
+    // Une section sur un compte de bilan est refusée.
+    invalide(ent.cg_saisir_od_a(c.etab, c.sec, SEC, &od(vec![l("606100", 5_00, 0, None), l("512000", 0, 5_00, Some(resto))]), t(9, 21)).await);
+    // Répartition en deux parts (60 / 40), puis tentative partielle : refusée.
+    let ligne = e.lignes.iter().find(|x| x.compte_numero == "606100").unwrap().id;
+    let parts = |a, b| RepartirLigneBody {
+        parts: vec![PartAnalytiqueBody { section_id: resto, montant_centimes: a }, PartAnalytiqueBody { section_id: enseignement, montant_centimes: b }],
+    };
+    invalide(ent.cg_repartir_ligne_a(c.etab, c.sec, SEC, ligne, &parts(60_00, 30_00), t(9, 22)).await);
+    ent.cg_repartir_ligne_a(c.etab, c.sec, SEC, ligne, &parts(60_00, 40_00), t(9, 22)).await.unwrap();
+    // Deux axes différents dans une même répartition : refusé.
+    invalide(
+        ent.cg_repartir_ligne_a(
+            c.etab,
+            c.sec,
+            SEC,
+            ligne,
+            &RepartirLigneBody {
+                parts: vec![PartAnalytiqueBody { section_id: resto, montant_centimes: 50_00 }, PartAnalytiqueBody { section_id: sejour.id, montant_centimes: 50_00 }],
+            },
+            t(9, 22),
+        )
+        .await,
+    );
+    // Un second axe (séjour) à 100 % s'ajoute sans toucher à l'activité.
+    ent.cg_repartir_ligne_a(c.etab, c.sec, SEC, ligne, &RepartirLigneBody { parts: vec![PartAnalytiqueBody { section_id: sejour.id, montant_centimes: 10_000 }] }, t(9, 22))
+        .await
+        .unwrap();
+    // Ligne de bilan : refusée.
+    let banque = e.lignes.iter().find(|x| x.compte_numero == "512000").unwrap().id;
+    invalide(ent.cg_repartir_ligne_a(c.etab, c.sec, SEC, banque, &RepartirLigneBody { parts: vec![PartAnalytiqueBody { section_id: resto, montant_centimes: 10_000 }] }, t(9, 22)).await);
+
+    // Validation par une autre personne ; ensuite, la répartition est immuable.
+    ent.cg_valider_a(c.etab, c.compta, COMPTA, &ValiderBody { ecriture_ids: vec![e.id] }, t(9, 23)).await.unwrap();
+    en_conflit(ent.cg_repartir_ligne_a(c.etab, c.sec, SEC, ligne, &parts(50_00, 50_00), t(10, 0)).await);
+    assert!(sqlx::query("DELETE FROM ent_cg_ecriture_analytique WHERE etablissement_id = $1")
+        .bind(c.etab)
+        .execute(ent.pool_verif())
+        .await
+        .is_err());
+
+    // Réalisé : 60 € en restauration, 40 € en enseignement ; rien de non réparti sur l'axe activité.
+    let r = ent.cg_realise_a(c.etab, c.compta, COMPTA, c.exercice, "activite").await.unwrap();
+    let ligne_r = |code: &str| r.sections.iter().find(|s| s.section_code == code).unwrap();
+    assert_eq!((ligne_r("restauration").charges_centimes, ligne_r("enseignement").charges_centimes), (60_00, 40_00));
+    assert_eq!(ligne_r("internat").charges_centimes, 0);
+    assert_eq!((r.charges_non_reparties_centimes, r.produits_non_repartis_centimes), (0, 0));
+    // Sur l'axe pôle, tout reste à répartir.
+    let p = ent.cg_realise_a(c.etab, c.compta, COMPTA, c.exercice, "pole").await.unwrap();
+    assert_eq!(p.charges_non_reparties_centimes, 10_000);
+    invalide(ent.cg_realise_a(c.etab, c.compta, COMPTA, c.exercice, "libre").await);
+
+    // Une validation dont la répartition est partielle est refusée (tout ou rien).
+    let e2 = ent.cg_saisir_od_a(c.etab, c.sec, SEC, &od(vec![l("606100", 10_00, 0, None), l("512000", 0, 10_00, None)]), t(10, 1)).await.unwrap();
+    let l2 = e2.lignes.iter().find(|x| x.compte_numero == "606100").unwrap().id;
+    sqlx::query("INSERT INTO ent_cg_ecriture_analytique (id, etablissement_id, ligne_id, section_id, montant_centimes) VALUES ($1, $2, $3, $4, 400)")
+        .bind(Uuid::new_v4())
+        .bind(c.etab)
+        .bind(l2)
+        .bind(resto)
+        .execute(ent.pool_verif())
+        .await
+        .unwrap();
+    invalide(ent.cg_valider_a(c.etab, c.compta, COMPTA, &ValiderBody { ecriture_ids: vec![e2.id] }, t(10, 2)).await);
 }
