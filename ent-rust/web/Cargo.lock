@@ -813,6 +813,7 @@ dependencies = [
  "ent-mail",
  "ent-object",
  "ent-oidc",
+ "ent-paie",
  "ent-pdf",
  "ent-push",
  "ent-reprise",
@@ -895,6 +896,10 @@ dependencies = [
  "url",
  "uuid",
 ]
+
+[[package]]
+name = "ent-paie"
+version = "0.1.0"
 
 [[package]]
 name = "ent-pdf"
