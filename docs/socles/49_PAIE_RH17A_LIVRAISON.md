@@ -16,3 +16,7 @@ Nouveau crate **`ent-rust/crates/ent-dsn`** : fonctions pures, seule dépendance
 ## Complément RH18a : signalements d'événements
 
 Module `signalement` du même crate : `generer_signalement` écrit le fichier d'un arrêt de travail, d'une reprise ou d'une fin de contrat (nature 02, 04, 05 [NV]) pour un individu et un contrat, sans versement ni cotisation ; contrôle des dates (fin après le dernier jour travaillé, reprise postérieure, fin de contrat après le début, dernier jour payé), `delai_signalement` (connaissance + 5 jours, RR-35, R-RH20) et alerte **non bloquante** `SIGNALEMENT_EN_RETARD` (il faut déposer quand même, en motivant). Le motif d'arrêt est un code, jamais un diagnostic (R-RH6). 4 tests de plus (26 au total). Reste pour RH18b : import des retours (accusés, bilans, CRM nominatifs) et persistance.
+
+## Complément RH18b : retours
+
+Module `retour` : cycle d'état d'une déclaration (`deposer`, `appliquer` : accusé, bilan, CRM nominatif, CRM de cotisations), rattachement par l'empreinte du fichier déposé (retour d'une autre DSN refusé), bilan bloquant → `Rejetee` et tâche datée à J+2, non bloquant → `Acceptee` et tâche à J+10 (libellé sans donnée personnelle), validation des taux de prélèvement à la source (0 à 100 %), `taux_applicable` (taux CRM le plus récent à la date, sinon grille neutre), `ecarts_cotisations` (déclaré contre retenu par organisme et code). 5 tests de plus (31). **Non fait** : la lecture des fichiers de retour eux-mêmes (RH18c), dont le format réel est à consulter ; persistance (migration 2997).

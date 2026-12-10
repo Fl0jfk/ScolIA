@@ -565,3 +565,179 @@ fn signalement_dates_incoherentes() {
     assert!(c.anomalies.iter().any(|a| a.code == "DERNIER_JOUR_PAYE"));
     assert!(c.anomalies.iter().any(|a| a.code == "FORMAT_INVALIDE"));
 }
+
+mod retours {
+    use super::d;
+    use ent_dsn::retour::*;
+
+    fn r(c: ContenuRetour) -> Retour {
+        Retour {
+            empreinte_declaration: "E1".into(),
+            recu_le: d(2026, 12, 5),
+            contenu: c,
+        }
+    }
+    fn an(g: GraviteRetour) -> AnomalieRetour {
+        AnomalieRetour {
+            code: "CTL_01".into(),
+            gravite: g,
+            rubrique: "S21.G00.30.001".into(),
+            salarie: Some("s1".into()),
+        }
+    }
+
+    #[test]
+    fn depot_et_cycle() {
+        assert_eq!(deposer(EtatDsn::Controlee), Ok(EtatDsn::Deposee));
+        assert!(deposer(EtatDsn::Generee).is_err());
+        assert!(deposer(EtatDsn::Acceptee).is_err());
+    }
+
+    #[test]
+    fn bilan_accepte_ou_rejete() {
+        let dep = d(2026, 12, 4);
+        let ok = appliquer(
+            EtatDsn::Deposee,
+            "E1",
+            dep,
+            &r(ContenuRetour::Bilan {
+                anomalies: vec![
+                    an(GraviteRetour::NonBloquante),
+                    an(GraviteRetour::Information),
+                ],
+            }),
+        )
+        .unwrap();
+        assert_eq!(ok.etat, EtatDsn::Acceptee);
+        assert_eq!(ok.taches.len(), 1);
+        assert_eq!(ok.taches[0].echeance, d(2026, 12, 15));
+        let ko = appliquer(
+            EtatDsn::Deposee,
+            "E1",
+            dep,
+            &r(ContenuRetour::Bilan {
+                anomalies: vec![an(GraviteRetour::Bloquante)],
+            }),
+        )
+        .unwrap();
+        assert_eq!(ko.etat, EtatDsn::Rejetee);
+        assert_eq!(ko.taches[0].echeance, d(2026, 12, 7));
+        assert!(!ko.taches[0].libelle.contains("s1"));
+    }
+
+    #[test]
+    fn rattachement_et_etats() {
+        let dep = d(2026, 12, 4);
+        let acc = ContenuRetour::Accuse {
+            recu_le: d(2026, 12, 5),
+            identifiant_depot: "X".into(),
+        };
+        let mut autre = r(acc.clone());
+        autre.empreinte_declaration = "E2".into();
+        assert_eq!(
+            appliquer(EtatDsn::Deposee, "E1", dep, &autre),
+            Err(ErreurRetour::AutreDeclaration)
+        );
+        assert!(appliquer(EtatDsn::Controlee, "E1", dep, &r(acc.clone())).is_err());
+        assert_eq!(
+            appliquer(EtatDsn::Deposee, "E1", d(2026, 12, 6), &r(acc)),
+            Err(ErreurRetour::DateAvantDepot)
+        );
+        assert!(appliquer(
+            EtatDsn::Rejetee,
+            "E1",
+            dep,
+            &r(ContenuRetour::Bilan { anomalies: vec![] })
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn crm_nominatif_et_taux() {
+        let dep = d(2026, 12, 4);
+        let t = |taux, j| TauxPas {
+            salarie: "s1".into(),
+            taux_centiemes: taux,
+            date_effet: d(2026, 9, j),
+        };
+        let ok = appliquer(
+            EtatDsn::Acceptee,
+            "E1",
+            dep,
+            &r(ContenuRetour::CrmNominatif {
+                taux: vec![t(1050, 1), t(1200, 10)],
+            }),
+        )
+        .unwrap();
+        assert_eq!(ok.taux_a_enregistrer.len(), 2);
+        assert_eq!(
+            appliquer(
+                EtatDsn::Acceptee,
+                "E1",
+                dep,
+                &r(ContenuRetour::CrmNominatif {
+                    taux: vec![t(10_001, 1)]
+                })
+            ),
+            Err(ErreurRetour::TauxHorsBornes)
+        );
+        assert_eq!(
+            appliquer(
+                EtatDsn::Acceptee,
+                "E1",
+                dep,
+                &r(ContenuRetour::CrmNominatif {
+                    taux: vec![t(-1, 1)]
+                })
+            ),
+            Err(ErreurRetour::TauxHorsBornes)
+        );
+        assert!(appliquer(
+            EtatDsn::Generee,
+            "E1",
+            dep,
+            &r(ContenuRetour::CrmNominatif { taux: vec![] })
+        )
+        .is_err());
+        let recus = ok.taux_a_enregistrer;
+        assert_eq!(
+            taux_applicable("s1", d(2026, 9, 5), &recus),
+            (Some(1050), SourceTaux::Crm)
+        );
+        assert_eq!(
+            taux_applicable("s1", d(2026, 12, 1), &recus),
+            (Some(1200), SourceTaux::Crm)
+        );
+        assert_eq!(
+            taux_applicable("s1", d(2026, 8, 1), &recus),
+            (None, SourceTaux::Neutre)
+        );
+        assert_eq!(
+            taux_applicable("s2", d(2026, 12, 1), &recus),
+            (None, SourceTaux::Neutre)
+        );
+    }
+
+    #[test]
+    fn ecarts() {
+        let c = |o: &str, k: &str, m| CotisationRetour {
+            organisme: o.into(),
+            code: k.into(),
+            montant_centimes: m,
+        };
+        let dec = vec![c("U", "100", 500), c("U", "200", 300), c("R", "300", 10)];
+        let ret = vec![c("U", "100", 500), c("U", "200", 310), c("P", "400", 7)];
+        let e = ecarts_cotisations(&dec, &ret);
+        assert_eq!(e.len(), 3);
+        assert_eq!(
+            (
+                e[0].organisme.as_str(),
+                e[0].declare_centimes,
+                e[0].retenu_centimes
+            ),
+            ("P", 0, 7)
+        );
+        assert_eq!(e[2].code, "200");
+        assert!(ecarts_cotisations(&dec, &dec).is_empty());
+    }
+}

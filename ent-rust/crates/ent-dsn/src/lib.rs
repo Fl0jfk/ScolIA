@@ -16,6 +16,7 @@ pub mod date;
 pub mod dictionnaire;
 pub mod echeance;
 pub mod generation;
+pub mod retour;
 pub mod signalement;
 pub mod types;
 
