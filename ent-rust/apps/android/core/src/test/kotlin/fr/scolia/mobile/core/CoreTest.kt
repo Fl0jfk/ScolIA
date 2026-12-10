@@ -217,6 +217,17 @@ class RattachementTest {
     }
 
     @Test
+    fun lien_d_invitation_d_agent() {
+        val jeton = "ab".repeat(48)
+        val ok = assertIs<LecteurRattachement.Resultat.Ok>(l.lire("https://lpnb.scolia.fr/invitation-personnel?token=$jeton")).rattachement
+        assertEquals("https://lpnb.scolia.fr", ok.baseUrl)
+        assertEquals(jeton, ok.invitation)
+        // Le paramètre n'est lu que sur son chemin.
+        assertNull(assertIs<LecteurRattachement.Resultat.Ok>(l.lire("https://lpnb.scolia.fr/rejoindre?token=$jeton")).rattachement.invitation)
+        assertNull(assertIs<LecteurRattachement.Resultat.Ok>(l.lire("https://lpnb.scolia.fr/autre?invitation=AbCdEf123456")).rattachement.invitation)
+    }
+
+    @Test
     fun saisie_courte() {
         val ok = assertIs<LecteurRattachement.Resultat.Ok>(l.lire(" LPNB ")).rattachement
         assertEquals("https://lpnb.scolia.fr", ok.baseUrl)
