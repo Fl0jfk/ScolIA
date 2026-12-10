@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS public.ent_eleve_residence (
     -- Le rythme n'existe que pour l'alternance, et il est complet.
     CONSTRAINT ent_eleve_residence_rythme_chk CHECK (
         (mode = 'alternee') = (rythme_type IS NOT NULL)
-        AND (rythme_type IS DISTINCT FROM 'semaines' OR (rythme_cycle BETWEEN 2 AND 8 AND rythme_rang < rythme_cycle
+        AND (rythme_type IS DISTINCT FROM 'semaines' OR (rythme_cycle IS NOT NULL AND rythme_rang IS NOT NULL AND rythme_cycle BETWEEN 2 AND 8 AND rythme_rang < rythme_cycle
               AND rythme_ref IS NOT NULL AND rythme_bascule IS NOT NULL AND rythme_jours IS NULL))
         AND (rythme_type IS DISTINCT FROM 'jours' OR (rythme_cycle IS NOT NULL AND rythme_ref IS NOT NULL
               AND rythme_jours IS NOT NULL AND cardinality(rythme_jours) BETWEEN 1 AND 56 AND rythme_rang IS NULL AND rythme_bascule IS NULL))

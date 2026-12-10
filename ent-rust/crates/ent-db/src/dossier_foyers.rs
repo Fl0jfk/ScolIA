@@ -298,7 +298,7 @@ async fn foyer_dto_tx(
     let (libelle, nature, ferme_le) = f.ok_or(EntDbError::Domain(DomainError::NotFound))?;
     let membres: Vec<(Uuid, String, Option<String>, NaiveDate)> = sqlx::query_as(
         "SELECT p.id, p.nom, p.prenom, m.du FROM ent_foyer_membre m
-           JOIN ent_personne p ON p.etablissement_id = m.etablissement_id AND p.id = m.personne_id
+           JOIN ent_personne p ON p.etablissement_id = m.etablissement_id AND p.id = m.personne_id AND p.fusionnee_dans IS NULL
           WHERE m.etablissement_id = $1 AND m.foyer_id = $2 AND m.au IS NULL ORDER BY m.du, p.nom, p.id",
     )
     .bind(etab)
@@ -311,7 +311,8 @@ async fn foyer_dto_tx(
             "SELECT fa.usage, fa.du, fa.nature, a.id, a.pays_cog, a.numero, a.indice_repetition, a.voie, a.complement_1, a.complement_2,
                     a.code_postal, a.commune_cog, a.commune_libelle, a.lignes_libres, a.normalisee
                FROM ent_foyer_adresse fa JOIN ent_adresse a ON a.etablissement_id = fa.etablissement_id AND a.id = fa.adresse_id
-              WHERE fa.etablissement_id = $1 AND fa.foyer_id = $2 AND fa.au IS NULL ORDER BY fa.usage",
+              WHERE fa.etablissement_id = $1 AND fa.foyer_id = $2 AND fa.du <= ent_aujourdhui_etab($1)
+                AND (fa.au IS NULL OR fa.au >= ent_aujourdhui_etab($1)) ORDER BY fa.usage",
         )
         .bind(etab)
         .bind(foyer)
@@ -739,8 +740,25 @@ impl PgEnt {
             .await?;
         self.exiger_pas_de_conflit_personne(etab, actor, role, b.personne_id)
             .await?;
+        self.exiger_pas_de_conflit_foyer(etab, actor, role, foyer)
+            .await?;
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
         foyer_ouvert_tx(&mut tx, etab, foyer, true).await?;
+        // Une adresse protégée en attente pour la personne ajoutée ne doit pas devenir lisible via l'adresse du foyer.
+        let (protegee,): (bool,) = sqlx::query_as(
+            "SELECT EXISTS (SELECT 1 FROM ent_adresse_protegee WHERE etablissement_id = $1 AND personne_id = $2)",
+        )
+        .bind(etab)
+        .bind(b.personne_id)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(db)?;
+        if protegee {
+            return Err(EntDbError::Refus(
+                RefusMetier::Interdit,
+                "adresse protégée : voir la direction avant de rattacher cette personne à un foyer",
+            ));
+        }
         let (n,): (i64,) = sqlx::query_as(
             "SELECT count(*) FROM ent_foyer_membre WHERE etablissement_id = $1 AND foyer_id = $2 AND au IS NULL",
         )
@@ -809,6 +827,8 @@ impl PgEnt {
             .await?;
         self.exiger_pas_de_conflit_personne(etab, actor, role, personne)
             .await?;
+        self.exiger_pas_de_conflit_foyer(etab, actor, role, foyer)
+            .await?;
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
         foyer_ouvert_tx(&mut tx, etab, foyer, true).await?;
         let au = b.au;
@@ -831,6 +851,9 @@ impl PgEnt {
                 .unwrap_or(du),
         };
         if au < du {
+            if b.au.is_some() {
+                return Err(invalide("la fin précède l'entrée dans le foyer"));
+            }
             // Entrée du jour retirée le jour même : erreur de saisie, l'appartenance n'a jamais pris effet (le geste est journalisé).
             if du < super::ports::aujourdhui_tx(&mut tx, etab).await? {
                 return Err(invalide("la fin précède l'entrée dans le foyer"));
@@ -1064,6 +1087,8 @@ impl PgEnt {
             .await?;
         let _ = self.dossier_exiger_eleve(etab, eleve).await?;
         self.exiger_pas_de_conflit(etab, actor, role, eleve).await?;
+        self.exiger_pas_de_conflit_foyer(etab, actor, role, b.foyer_id)
+            .await?;
         let mode = ModeResidence::depuis_code(b.mode.trim())
             .ok_or_else(|| invalide("mode de résidence inconnu"))?;
         if !FONDEMENTS_RESIDENCE.contains(&b.fondement.trim()) {
@@ -1480,7 +1505,7 @@ async fn effet_tx(
     .await
     .map_err(db)?;
     let (eleves,): (i64,) = sqlx::query_as(
-        "SELECT count(DISTINCT eleve_id) FROM ent_eleve_residence WHERE etablissement_id = $1 AND foyer_id = $2 AND au IS NULL",
+        "SELECT count(DISTINCT eleve_id) FROM ent_eleve_residence WHERE etablissement_id = $1 AND foyer_id = $2 AND du <= ent_aujourdhui_etab($1) AND (au IS NULL OR au >= ent_aujourdhui_etab($1))",
     )
     .bind(etab)
     .bind(foyer)
