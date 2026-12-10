@@ -7,7 +7,9 @@
 pub mod modele;
 
 use ent_web_api::ApiError;
-use ent_web_ui::{Alerte, Annonce, Bouton, ChampTexte, Icone, LienBouton, Niveau, NomIcone, Variante};
+use ent_web_ui::{
+    Alerte, Annonce, Bouton, ChampTexte, Icone, LienBouton, Niveau, NomIcone, Variante,
+};
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 use leptos_meta::{Meta, Title};
