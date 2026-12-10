@@ -252,17 +252,17 @@ function QuickDecisionPanel({
       <label className="mt-2 block text-[11px] font-medium text-stone-700">
         {refuse ? "Motif (obligatoire)" : "Ce qu'il faut modifier (facultatif)"}
         <textarea
-          className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm min-h-[56px]"
+          className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-base sm:text-sm min-h-[72px] sm:min-h-[56px]"
           value={note}
           maxLength={STAGE_REFUSAL_REASON_MAX}
           onChange={(e) => onNote(e.target.value)}
         />
       </label>
-      <div className="mt-2 flex flex-wrap justify-end gap-2">
+      <div className="mt-3 flex flex-col-reverse gap-2 sm:mt-2 sm:flex-row sm:flex-wrap sm:justify-end">
         <button
           type="button"
           onClick={onCancel}
-          className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-semibold text-stone-700"
+          className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-sm font-semibold text-stone-700 sm:w-auto sm:py-1.5 sm:text-xs"
         >
           Annuler
         </button>
@@ -270,7 +270,7 @@ function QuickDecisionPanel({
           type="button"
           disabled={busy || missing}
           onClick={onConfirm}
-          className={`rounded-lg px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50 ${
+          className={`w-full rounded-lg px-3 py-2.5 text-sm font-bold text-white disabled:opacity-50 sm:w-auto sm:py-1.5 sm:text-xs ${
             refuse ? "bg-rose-700 hover:bg-rose-800" : "bg-amber-600 hover:bg-amber-700"
           }`}
         >
@@ -447,8 +447,9 @@ function BoardList({
                         )}
                       </div>
                       {canQuickReview && onQuickReview && !c.companyChangePending ? (
-                        <div className="flex shrink-0 flex-col gap-2 sm:items-end">
-                          <div className="flex flex-wrap gap-2">
+                        <div className="flex w-full flex-col gap-2 sm:w-auto sm:shrink-0 sm:items-end">
+                          {/* Mobile : boutons pleine largeur, plus grands, jamais hors du cadre. */}
+                          <div className="flex flex-wrap gap-2 [&>button]:flex-1 [&>button]:whitespace-nowrap [&>button]:py-2.5 [&>button]:text-sm sm:[&>button]:flex-none sm:[&>button]:whitespace-normal sm:[&>button]:py-1.5 sm:[&>button]:text-xs">
                             <button
                               type="button"
                               disabled={busy}

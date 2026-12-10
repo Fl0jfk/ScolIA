@@ -285,7 +285,7 @@ export default function StageConventionDetail({
               <label className="block text-xs font-semibold text-indigo-950">
                 Motif (envoyé aux parties)
                 <textarea
-                  className="mt-1 w-full rounded-lg border border-indigo-300 px-3 py-2 text-sm min-h-[72px] bg-white"
+                  className="mt-1 w-full rounded-lg border border-indigo-300 px-3 py-2 text-base sm:text-sm min-h-[72px] bg-white"
                   value={amendNote}
                   onChange={(e) => setAmendNote(e.target.value)}
                 />
@@ -647,7 +647,7 @@ export default function StageConventionDetail({
       )}
 
       {permissions?.canReviewPreconvention && c.status === "convention_deposited" && (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 [&>button]:flex-1 [&>button]:whitespace-nowrap [&>button]:py-2.5 [&>button]:text-sm sm:[&>button]:flex-none sm:[&>button]:whitespace-normal sm:[&>button]:py-1.5 sm:[&>button]:text-xs">
           <button
             type="button"
             onClick={() => onAdminReview(true)}
@@ -688,7 +688,7 @@ export default function StageConventionDetail({
           <label className="block text-xs max-w-xl">
             Motif (demande de modification : facultatif · refus : obligatoire)
             <textarea
-              className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm min-h-[64px]"
+              className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-base sm:text-sm min-h-[64px]"
               value={adminReviewNote}
               maxLength={STAGE_REFUSAL_REASON_MAX}
               onChange={(e) => onAdminReviewNote(e.target.value)}
@@ -703,7 +703,7 @@ export default function StageConventionDetail({
               Motif : doublon — ce stage existe déjà
             </button>
           ) : null}
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 [&>button]:flex-1 [&>button]:whitespace-nowrap [&>button]:py-2.5 [&>button]:text-sm sm:[&>button]:flex-none sm:[&>button]:whitespace-normal sm:[&>button]:py-1.5 sm:[&>button]:text-xs">
             <button
               type="button"
               onClick={() => onAdminReview(true)}
