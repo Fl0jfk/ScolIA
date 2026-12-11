@@ -6,6 +6,28 @@ Légende des étapes d'un socle (D-021) : C = conception Opus, Pe = passe person
 
 ---
 
+## 2026-12-11 (vendredi soir, 18 h 45 Paris) — point du jour
+
+Point court (consigne d'économie du quota). Pas de veille de la PR 93 : les verdicts viennent des runs d'ENT relevés ce soir.
+
+**Sur ENT.** ENT = **893b3d14** (inclusion web W2, mes élèves à aménagement). **Pas de verdict sur cette tête** : son run « ENT Rust » est en attente. **Dernier run « ENT Rust » vert : cfcc98bf** (PR 368, socle 9 X1b, hier 19 h 41 UTC). Depuis, huit têtes se sont succédé : sept runs annulés par le versement suivant (comportement voulu de la concurrence), et **un rouge : ad679248** (PR 438, formulaires WF1, ce matin 10 h 43 UTC) : clippy du backend et archive « avec labo » en échec. Le run de a6c526ae (PR 449) est encore en cours depuis 12 h 27 UTC. Aucune tête d'ENT n'a donc de verdict vert depuis hier soir : le risque est que le rouge de 438 (clippy) soit encore dans ENT.
+
+Versées depuis hier soir (une quinzaine) : **inclusion** W2 écrans web, IN10b mobile ; **mobile (socle 11 et 5)** MB3a, MB4a, E10 fiche élève allégée, mes classes et calendrier ; **annonces et formulaires** WF1 écrans du moteur ; **bourses** B0 et B1 ; **paie (49)** RH17a, RH18a, RH18b ; **socle 9** X1b ; **compétences** WC2 ; **boîtes de service (16)** M3 ; mon espace du personnel P11f (275) ; **CI** : rejeu des migrations 2965 (442).
+
+**Prêt mais pas encore sur ENT** : 100 PR ouvertes, quarante-deux hors brouillon : 470, 469, 468, 467 et 460 (CI : échange 12 Go, earlyoom, PostgreSQL de test sur tmpfs, voir « ce qui a coincé »), 466 (chargeur de démo), 465, 464, 462, 461, 459 à 450, 448, 446, 445, 444, 440, 439, 437, 434, 433, 431, 429, 427, 412, 394, 389, 382, 369 (interopérabilité X2a, rouge par perte de runner, relancée), 354, 352, 323.
+
+**En cours** : deux fils de code actifs (messagerie, fil 81).
+
+**Conçu mais pas codé** : la file écrite sur ent-mc0hoe n'a pas été remise à jour depuis le 26.
+
+**Décisions attendues de Florian** : aucune. L'autorisation permanente de versement tient ; un versement à la fois jusqu'au retour d'un vert stable sur ENT.
+
+**À fournir par Florian plus tard** : rien de nouveau (F-08 Scaleway, F-09 comptes Apple et Google Play avant mars 2027, exports anonymisés Charlemagne ; voir `A_FOURNIR_PAR_FLORIAN.md`).
+
+**Ce qui a coincé** : pas de vert sur ENT depuis plus de 22 h, parce que les versements arrivent plus vite que la CI (environ un toutes les 2 heures) et que chaque run est annulé par le suivant ; le seul run terminé depuis est rouge. Pertes de runner répétées sur l'archive nextest du backend (PR 369) ; la relance est refusée par GitHub tant que le job « Veille du pilote » n'a pas tourné (il n'est créé qu'à la fin du run, deux minutes après le dernier job). Quatre PR de CI en attente (460, 467, 468, 463) pour réduire mémoire et temps.
+
+---
+
 ## 2026-12-10 (jeudi soir, 18 h 45 Paris) — point du jour
 
 Point court (consigne d'économie du quota). Pas de veille de la PR 93 : les verdicts viennent des runs d'ENT relevés ce soir.
