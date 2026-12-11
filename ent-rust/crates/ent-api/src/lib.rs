@@ -33,8 +33,8 @@ mod dto;
 pub mod http_garde;
 pub mod enveloppe;
 pub mod idempotence;
-#[cfg(feature = "labo")]
 mod mobile_appareils;
+#[cfg(feature = "labo")]
 mod mobile_labo;
 mod ical;
 mod finances;
