@@ -805,6 +805,7 @@ pub fn router() -> Router<AppState> {
     let r = r.merge(crate::voyages::routes());
     let r = r.merge(crate::materiel::routes());
     let r = r.merge(crate::messagerie_m3::routes());
+    let r = r.merge(crate::messagerie_m2_m4::routes());
     let r = r.merge(crate::internat::routes());
     let r = r.merge(crate::accueil::routes());
     // Socle 33, lot VI1c : visio, salle d'un rendez-vous (`visio.rs`).
