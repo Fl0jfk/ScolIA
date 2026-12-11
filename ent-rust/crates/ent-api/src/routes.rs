@@ -940,6 +940,7 @@ pub fn router() -> Router<AppState> {
     let r = r.merge(crate::inclusion_in9::routes());
     let r = r.merge(crate::competences_c1::routes());
     let r = r.merge(crate::competences_c2::routes());
+    let r = r.merge(crate::competences_c7::routes());
     let r = r.merge(crate::competences_c3::routes());
     let r = r.merge(crate::inclusion_in11a::routes());
     let r = r.merge(crate::inclusion_in11b::routes());

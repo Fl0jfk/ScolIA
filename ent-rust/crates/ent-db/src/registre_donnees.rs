@@ -331,6 +331,7 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("acc_purge", "conformite", Portee::Technique),
     t("acc_trace", "conformite", Portee::Etablissement).perso(),
     t("cmp_element", "evaluations_pedagogie", Portee::Etablissement),
+    t("cmp_element_echelle", "evaluations_pedagogie", Portee::Etablissement),
     t("cmp_element_niveau", "evaluations_pedagogie", Portee::Etablissement).exc(Exception::SansHorodatage, "table de liaison (élément, niveau), figée avec la version publiée"),
     t("cmp_parametre_annee", "evaluations_pedagogie", Portee::Etablissement),
     t("cmp_parametre_annee_journal", "evaluations_pedagogie", Portee::Etablissement),

@@ -33,6 +33,8 @@ fn json_des_vues_relu_par_le_web() {
         statut: "positionne".into(),
         niveau_code: Some("satisfaisante".into()),
         niveau_libelle: Some("Maîtrise satisfaisante".into()),
+        echelle_code: Some("maitrise".into()),
+        motif_non_evaluable: None,
         source: "observation".into(),
         version: 2,
         auteur_user_id: Some(Uuid::new_v4()),
