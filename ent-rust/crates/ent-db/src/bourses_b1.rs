@@ -124,7 +124,7 @@ pub(crate) async fn notifier_decision(
                 corps: &corps,
                 eleve_id: Some(eleve),
                 notification_id: None,
-                source_type: "bourse",
+                source_type: "systeme",
                 source_id: dossier,
                 cle_dedup: format!("bourse:{dossier}:decision"),
                 droit_requis: lien.then_some("lien"),
