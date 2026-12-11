@@ -959,9 +959,16 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("2966_cg2_budget"),
     // Socle 49 (paie), lot RH11 (2980 : référentiels datés et sourcés ; **fin de tableau**, règle 38). Sa fonction porte son `search_path`.
     m!("2980_paie_rh11_referentiels"),
+<<<<<<< HEAD
     // Socle 49 (paie), lot RH12b (2996 : profils de cotisation, calculs, bulletins rejouables, cumuls ; **fin de tableau**, règle 38).
     // Ses fonctions portent leur `search_path` ; sous 6434 : `MIGRATION_TAG` inchangé.
     m!("2996_paie_rh12b_calculs"),
+=======
+    // Socle 26, lot B0 (2610 : campagnes, dossiers de bourse, historique en ajout seul ; **fin de tableau**, règle 38). Numéro sous 6429 : `MIGRATION_TAG` inchangé.
+    m!("2610_bourses_b0_campagnes_dossiers"),
+    // Socle 26, lot B1 (2611 : motif codé des refus et annulations ; **fin de tableau**, règle 38). Numéro sous 6429 : `MIGRATION_TAG` inchangé.
+    m!("2611_bourses_b1_motif_code"),
+>>>>>>> origin/ENT
     // Socle 9 (interopérabilité), plage 3900–3999 : lot X1b (moteur d'échanges : paramétrage, réception et lots,
     // enregistrements). **Fin de tableau**, règle 38. Numéros sous 6434 : `MIGRATION_TAG` inchangé.
     m!("3900_echanges_parametres"),
