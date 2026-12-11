@@ -23,6 +23,9 @@ pub const ANNUAIRE_PERSONNEL: &str = "/web/personnels/annuaire";
 pub const MISSIONS_PERSONNEL: &str = "/web/personnels/missions";
 /// Préparation de la répartition N+1 (socle 6, P11d) : réservée à `services.gerer`.
 pub const REPARTITION_PERSONNEL: &str = "/web/personnels/repartition";
+/// Services d'enseignement de l'établissement (socle 6, P3) et services de l'agent connecté.
+pub const SERVICES_PERSONNEL: &str = "/web/personnels/services";
+pub const MES_SERVICES: &str = "/web/mes-services";
 /// Revue des accès du personnel et qualité (socle 6, P11g) : réservée à `acces.revue`.
 pub const REVUE_ACCES_PERSONNEL: &str = "/web/personnels/revue-acces";
 /// Registre du courrier (socle 7, D12) : « Mon courrier » pour tout le personnel, registre selon `documents.courrier.gerer`.
@@ -468,6 +471,12 @@ pub fn entrees_avec_moteur(droits: Droits, moteur: &DroitsMoteur) -> Vec<EntreeN
             NomIcone::Personne,
         ));
         v.push(entree("Missions", MISSIONS_PERSONNEL, NomIcone::Personne));
+        v.push(entree("Mes services", MES_SERVICES, NomIcone::Agenda));
+        v.push(entree(
+            "Services d'enseignement",
+            SERVICES_PERSONNEL,
+            NomIcone::Ecole,
+        ));
     }
     if droits.personnel && moteur.peut_gerer_services() {
         v.push(entree(
@@ -676,6 +685,8 @@ mod tests {
                 DELEGATIONS,
                 ANNUAIRE_PERSONNEL,
                 MISSIONS_PERSONNEL,
+                MES_SERVICES,
+                SERVICES_PERSONNEL,
                 MES_ABSENCES_PERSONNEL,
                 MES_REMPLACEMENTS,
                 RENDEZ_VOUS,
@@ -705,6 +716,8 @@ mod tests {
                 DELEGATIONS,
                 ANNUAIRE_PERSONNEL,
                 MISSIONS_PERSONNEL,
+                MES_SERVICES,
+                SERVICES_PERSONNEL,
                 MES_ABSENCES_PERSONNEL,
                 MES_REMPLACEMENTS,
                 MESSAGES,
@@ -730,6 +743,8 @@ mod tests {
                 DELEGATIONS,
                 ANNUAIRE_PERSONNEL,
                 MISSIONS_PERSONNEL,
+                MES_SERVICES,
+                SERVICES_PERSONNEL,
                 MES_ABSENCES_PERSONNEL,
                 MES_REMPLACEMENTS
             ],
@@ -787,6 +802,8 @@ mod tests {
                 DELEGATIONS,
                 ANNUAIRE_PERSONNEL,
                 MISSIONS_PERSONNEL,
+                MES_SERVICES,
+                SERVICES_PERSONNEL,
                 MES_ABSENCES_PERSONNEL,
                 MES_REMPLACEMENTS,
                 MESSAGES
