@@ -35,6 +35,7 @@ pub mod idempotence;
 #[cfg(feature = "labo")]
 mod mobile_labo;
 pub mod mobile_appareils;
+pub mod mobile_domaines;
 mod ical;
 mod finances;
 mod finances_comptes;
