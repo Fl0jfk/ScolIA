@@ -56,8 +56,9 @@ struct Compte {
     non_servies: BTreeMap<&'static str, i16>,
 }
 
-/// Agrège une nuit d'un élève. `exceptionnelle` : une nuit exceptionnelle active ne compte jamais comme due.
-fn compter(c: &mut Compte, statut: &str, motif: Option<&str>, exceptionnelle: bool) {
+/// Agrège une nuit d'un élève. `exceptionnelle` : nuit exceptionnelle active ; `du_rythme` : le rythme du séjour
+/// couvre la nuit (l'attendu donne alors la priorité au rythme).
+fn compter(c: &mut Compte, statut: &str, motif: Option<&str>, exceptionnelle: bool, du_rythme: bool) {
     match statut {
         "attendu" => {
             c.dues += 1;
@@ -67,7 +68,9 @@ fn compter(c: &mut Compte, statut: &str, motif: Option<&str>, exceptionnelle: bo
             c.servies += 1;
             c.exceptionnelles += 1;
         }
-        "retire" if !exceptionnelle => {
+        // Une nuit exceptionnelle sur une nuit déjà due par le rythme reste due ; seule une nuit purement exceptionnelle
+        // (hors rythme) retirée n'est ni due ni non servie.
+        "retire" if !exceptionnelle || du_rythme => {
             c.dues += 1;
             *c.non_servies.entry(cause_regroupee(motif.unwrap_or(""))).or_insert(0) += 1;
         }
@@ -82,6 +85,26 @@ async fn jour_local_tx(conn: &mut PgConnection, etab: Uuid, instant: DateTime<Ut
         .fetch_one(&mut *conn)
         .await
         .map_err(db)
+}
+
+/// Le rythme du séjour de l'élève couvre-t-il cette nuit (même règle que l'attendu de l'appel) ?
+async fn du_rythme_tx(conn: &mut PgConnection, etab: Uuid, eleve: Uuid, nuit: NaiveDate) -> Result<bool, EntDbError> {
+    sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM ent_internat_sejour s \
+          WHERE s.etablissement_id = $1 AND s.eleve_id = $2 AND s.du <= $3 AND (s.au IS NULL OR s.au >= $3) \
+            AND COALESCE((SELECT CASE extract(dow FROM $3::date)::int \
+                     WHEN 0 THEN r.dimanche WHEN 1 THEN r.lundi WHEN 2 THEN r.mardi WHEN 3 THEN r.mercredi \
+                     WHEN 4 THEN r.jeudi WHEN 5 THEN r.vendredi ELSE r.samedi END \
+                  FROM ent_internat_rythme r \
+                 WHERE r.etablissement_id = $1 AND r.sejour_id = s.id AND r.du <= $3 \
+                 ORDER BY r.du DESC LIMIT 1), false))",
+    )
+    .bind(etab)
+    .bind(eleve)
+    .bind(nuit)
+    .fetch_one(&mut *conn)
+    .await
+    .map_err(db)
 }
 
 fn fin_de_mois(mois: NaiveDate) -> NaiveDate {
@@ -141,19 +164,33 @@ impl PgEnt {
                     .map_err(db)?;
             for (eleve, statut, motif) in lignes {
                 let c = par_eleve.entry(eleve).or_default();
-                compter(c, &statut, motif.as_deref(), exceptionnelles.contains(&(eleve, nuit)));
+                let exc = exceptionnelles.contains(&(eleve, nuit));
+                let rythme = statut == "retire" && exc && du_rythme_tx(&mut tx, etab, eleve, nuit).await?;
+                compter(c, &statut, motif.as_deref(), exc, rythme);
             }
             nuit += Duration::days(1);
         }
         let (mut nouvelles, mut inchangees) = (0_i64, 0_i64);
         let mut eleves = 0_i64;
+        // Un élève déjà transmis dont les nuits disparaissent (séjour retiré ou raccourci) reçoit une version à zéro.
+        let deja: Vec<Uuid> = sqlx::query_scalar(
+            "SELECT DISTINCT eleve_id FROM ent_internat_nuit_mois WHERE etablissement_id = $1 AND mois = $2",
+        )
+        .bind(etab)
+        .bind(s.mois)
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(db)?;
+        for e in deja {
+            par_eleve.entry(e).or_default();
+        }
         for (eleve, c) in &par_eleve {
-            if c.dues == 0 && c.servies == 0 && c.exceptionnelles == 0 {
-                continue;
+            let vide = c.dues == 0 && c.servies == 0 && c.exceptionnelles == 0;
+            if !vide {
+                eleves += 1;
             }
-            eleves += 1;
-            let courante: Option<(Uuid, i32, i16, i16, i16)> = sqlx::query_as(
-                "SELECT id, version, dues, servies, exceptionnelles FROM ent_internat_nuit_mois \
+            let courante: Option<(Uuid, i32, i16, i16, i16, NaiveDate)> = sqlx::query_as(
+                "SELECT id, version, dues, servies, exceptionnelles, jusqu_a FROM ent_internat_nuit_mois \
                   WHERE etablissement_id = $1 AND eleve_id = $2 AND mois = $3 ORDER BY version DESC LIMIT 1",
             )
             .bind(etab)
@@ -162,7 +199,10 @@ impl PgEnt {
             .fetch_optional(&mut *tx)
             .await
             .map_err(db)?;
-            if let Some((id, _, d, sv, ex)) = courante {
+            if vide && courante.is_none() {
+                continue;
+            }
+            if let Some((id, _, d, sv, ex, ju)) = courante {
                 let causes: Vec<(String, i16)> = sqlx::query_as(
                     "SELECT cause, nombre FROM ent_internat_nuit_non_servie \
                       WHERE etablissement_id = $1 AND nuit_mois_id = $2 ORDER BY cause",
@@ -174,8 +214,10 @@ impl PgEnt {
                 .map_err(db)?;
                 let nouvelles_causes: Vec<(String, i16)> =
                     c.non_servies.iter().map(|(k, v)| ((*k).to_string(), *v)).collect();
-                if (d, sv, ex) == (c.dues, c.servies, c.exceptionnelles) && causes == nouvelles_causes {
-                    inchangees += 1;
+                if (d, sv, ex, ju) == (c.dues, c.servies, c.exceptionnelles, derniere) && causes == nouvelles_causes {
+                    if !vide {
+                        inchangees += 1;
+                    }
                     continue;
                 }
             }
@@ -240,8 +282,9 @@ impl PgEnt {
         role: &str,
         mois: NaiveDate,
     ) -> Result<Vec<NuitsMoisDto>, EntDbError> {
-        if self.fin_exiger(etab, actor, role, Action::InternatGerer).await.is_err() {
-            self.fin_exiger(etab, actor, role, Action::FacturationLire).await?;
+        match self.fin_exiger(etab, actor, role, Action::InternatGerer).await {
+            Err(EntDbError::Forbidden) => self.fin_exiger(etab, actor, role, Action::FacturationLire).await?,
+            autre => autre?,
         }
         if mois.day() != 1 {
             return Err(invalide("le mois est désigné par son premier jour"));
@@ -301,14 +344,15 @@ mod tests_purs {
     #[test]
     fn comptes_par_statut() {
         let mut c = Compte::default();
-        compter(&mut c, "attendu", None, false);
-        compter(&mut c, "retire", Some("fermeture"), false);
-        compter(&mut c, "retire", Some("sante"), false);
-        compter(&mut c, "retire", Some("sortie"), true);
-        compter(&mut c, "ajoute", None, true);
-        compter(&mut c, "non_attendu", None, false);
-        assert_eq!((c.dues, c.servies, c.exceptionnelles), (3, 2, 1));
-        assert_eq!(c.non_servies.get("fermeture"), Some(&1));
+        compter(&mut c, "attendu", None, false, false);
+        compter(&mut c, "retire", Some("fermeture"), false, false);
+        compter(&mut c, "retire", Some("sante"), false, false);
+        compter(&mut c, "retire", Some("sortie"), true, false);
+        compter(&mut c, "retire", Some("fermeture"), true, true);
+        compter(&mut c, "ajoute", None, true, false);
+        compter(&mut c, "non_attendu", None, false, false);
+        assert_eq!((c.dues, c.servies, c.exceptionnelles), (4, 2, 1));
+        assert_eq!(c.non_servies.get("fermeture"), Some(&2));
         assert_eq!(c.non_servies.get("decision_etablissement"), Some(&1));
     }
 

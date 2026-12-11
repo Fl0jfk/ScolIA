@@ -81,11 +81,22 @@ async fn nuits_mois_calcul_idempotent_et_versions() {
         .execute(b.ent.pool_verif())
         .await
         .unwrap();
-    // Retirée ce soir-là : la nuit exceptionnelle retirée ne compte plus comme due (31 - 1).
+    // Le rythme couvre déjà cette nuit (retirée par la fermeture) : elle reste due et non servie.
     b.ent.calculer_nuits_mois_a(b.etab, b.cpe, CPE, &calculer(), maintenant).await.unwrap();
     let v = b.ent.nuits_mois_a(b.etab, b.cpe, CPE, mars()).await.unwrap();
     let e = v.iter().find(|x| x.eleve_id == b.a[0]).unwrap();
-    assert_eq!(e.dues, 30);
+    assert_eq!((e.dues, e.servies), (31, 28));
+    // Des nuits qui disparaissent (séjour retiré) donnent une version à zéro, jamais une valeur périmée.
+    sqlx::query("UPDATE ent_eleve SET date_sortie = '2026-02-01' WHERE etablissement_id = $1 AND id = $2")
+        .bind(b.etab)
+        .bind(b.a[1])
+        .execute(b.ent.pool_verif())
+        .await
+        .unwrap();
+    b.ent.calculer_nuits_mois_a(b.etab, b.cpe, CPE, &calculer(), maintenant).await.unwrap();
+    let v = b.ent.nuits_mois_a(b.etab, b.cpe, CPE, mars()).await.unwrap();
+    let e = v.iter().find(|x| x.eleve_id == b.a[1]).unwrap();
+    assert_eq!((e.dues, e.servies, e.version), (0, 0, 2));
 }
 
 #[tokio::test]

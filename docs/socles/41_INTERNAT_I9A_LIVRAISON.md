@@ -21,5 +21,8 @@ Conception : `docs/socles/41_INTERNAT.md` §16, INT-233, R-IT35, D-034 (mode sui
 - Cautions (clé, badge, chambre) : à faire (dépôts du 24, états des lieux du 44).
 - Une nuit retirée est classée par le **motif prioritaire** de l'attendu (fermeture, exclusion, santé, séjour, stage, mobilité, sortie) : une nuit à deux causes n'en porte qu'une.
 - Pas de calcul planifié en fin de mois : à la demande.
-- Une nuit exceptionnelle retirée ce soir-là n'est ni due ni non servie.
+- Une nuit exceptionnelle posée sur une nuit déjà due par le rythme reste due ; si elle est retirée, elle est non servie. Une nuit purement exceptionnelle retirée n'est ni due ni non servie.
+- Des nuits qui disparaissent (séjour retiré, date de sortie) produisent une version à zéro ; `jusqu_a` fait partie de la comparaison (un mois devenu complet ajoute une version).
+- Aucune garde sur un mois déjà consommé par le 24 : à décider avec le socle 24 (version consommée, mois clos).
+- Élèves protégés : seuls des identifiants sortent ; le 24 masquera les noms à la jointure.
 - Écrans : non.
