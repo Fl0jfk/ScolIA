@@ -968,6 +968,9 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("3900_echanges_parametres"),
     m!("3901_echanges_reception_lot"),
     m!("3902_echanges_enregistrements"),
+    // Socle 41, lot I7a (2831 : bilan de la semaine, brouillon puis publié, lignes figées à la publication ; **fin de
+    // tableau**, règle 38). Ses deux fonctions portent leur `search_path`. `MIGRATION_TAG` inchangé (sous 6434).
+    m!("2831_internat_i7_bilan"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
