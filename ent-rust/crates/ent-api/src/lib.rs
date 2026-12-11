@@ -3,6 +3,7 @@
 
 #[macro_use]
 mod masque;
+pub mod mobile_signature;
 pub mod anti_abus;
 pub mod purge;
 mod auth;
@@ -34,6 +35,7 @@ pub mod enveloppe;
 pub mod idempotence;
 #[cfg(feature = "labo")]
 mod mobile_labo;
+pub mod mobile_domaines;
 mod ical;
 mod finances;
 mod finances_comptes;
@@ -156,6 +158,7 @@ mod inclusion_in9;
 mod competences_c1;
 mod competences_c2;
 mod competences_c3;
+mod bourses_b0;
 pub mod tenant;
 mod ui;
 
