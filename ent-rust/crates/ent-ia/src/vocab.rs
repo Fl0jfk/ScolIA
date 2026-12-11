@@ -153,3 +153,12 @@ impl ClasseTraitement {
         s <= self.sensibilite_max()
     }
 }
+
+/// Liste blanche **du code** des fournisseurs de modèle (conception 30 §26.1). Décision de Florian (2026-12-11, Q-IA2) : **Mistral, en
+/// direct via son API**, géré par lui ; l'établissement ne choisit pas son fournisseur. Un autre fournisseur s'ajoute ici, en revue,
+/// jamais par un réglage. La clé reste un secret d'exploitation (jamais en base, jamais côté navigateur).
+pub const FOURNISSEURS_AUTORISES: &[&str] = &["mistral"];
+
+pub fn fournisseur_autorise(code: &str) -> bool {
+    FOURNISSEURS_AUTORISES.contains(&code)
+}

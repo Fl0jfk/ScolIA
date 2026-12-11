@@ -479,6 +479,13 @@ fn le_modele_coupe_le_deterministe_continue() {
 }
 
 #[test]
+fn le_fournisseur_est_mistral_seulement() {
+    assert_eq!(FOURNISSEURS_AUTORISES, &["mistral"]);
+    assert!(fournisseur_autorise("mistral"));
+    assert!(!fournisseur_autorise("openai") && !fournisseur_autorise("scaleway"));
+}
+
+#[test]
 fn quotas_par_defaut() {
     let r = Reglage::default();
     assert_eq!(r.quota_jour(Profil::Personnel), 60);

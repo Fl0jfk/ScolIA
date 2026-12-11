@@ -10,6 +10,9 @@
 - **Migration 2600** : `ent_ia_reglage` (une ligne par établissement, **`actif = false` par défaut** : coupe-circuit), `ent_ia_fournisseur_autorise` (un seul en vigueur par classe, aucune clé), `ent_ia_tache_ouverte`, `ent_ia_ouverture`, `ent_ia_langue`. RLS, clés composites, aucune colonne JSON, tableau ni BYTEA. Colonne `public` du §26.5 nommée `public_vise` (éviter le nom du schéma). Registre des tables : 5 lignes (domaine `conformite`) ; compteur RLS +5.
 - **Dépôt `ent-db/ia_repo.rs`** : `ia_reglage`, `ia_parametrer`, `ia_desactiver` (coupe-circuit instantané, rien n'est effacé, redemander est sans effet), `ia_tache_ouvrir`, et la porte `ia_decider` qui relit les droits de la personne à l'instant et applique la politique. Chaque changement laisse une trace dans `ent_journal_modif` (domaine `ia`, sans contenu).
 
+## Décision de Florian (2026-12-11, Q-IA2)
+Fournisseur de modèle : **Mistral, en direct via son API**, géré par Florian ; aucun choix laissé à l'établissement. `ent_ia::FOURNISSEURS_AUTORISES = ["mistral"]` (liste blanche du code). La table `ent_ia_fournisseur_autorise` garde la classe et le modèle ; l'adaptateur Mistral et la clé d'exploitation viennent au lot CH8.
+
 ## Vérifications
 - `ent-ia` : 19 tests verts ; `ent-auth` : 70 tests verts (dont `ch1_droits_ia_usage_seulement`). `cargo check -p ent-db` passe.
 - Migration appliquée deux fois sur PostgreSQL 16 local (idempotente) et 20 situations d'insertion vérifiées à la main (acceptées ou refusées comme attendu).
