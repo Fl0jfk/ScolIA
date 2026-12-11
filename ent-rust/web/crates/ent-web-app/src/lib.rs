@@ -64,6 +64,8 @@ pub fn App() -> impl IntoView {
                 <Route path=path!("/recuperation-passkey/confirmer") view=modules::recuperation::PageConfirmerRecuperation/>
                 <Route path=path!("/recuperation-passkey/annuler") view=modules::recuperation::PageAnnulerRecuperation/>
                 <Route path=path!("/recuperation-passkey/finaliser") view=modules::recuperation::PageFinaliserRecuperation/>
+                // Lien d'invitation d'un agent (socle 6 P2, socle 11 MB3a) : adresse telle que l'envoie `ent-api`.
+                <Route path=path!("/invitation-personnel") view=modules::invitation_personnel::PageInvitationPersonnel/>
                 <Route path=path!("/web/_composants") view=composants::PageComposants/>
                 // Parcours famille sans compte (S2-3) : publics, hors coquille.
                 <Route path=path!("/web/preinscription") view=modules::inscriptions::PagePreinscription/>
@@ -125,6 +127,14 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("inclusion/mes-accompagnes") view=modules::inclusion::PageMesAccompagnes/>
                     <Route path=path!("inclusion/mes-amenagements") view=modules::inclusion::PageMesAmenagements/>
                     <Route path=path!("inclusion/mes-convocations") view=modules::inclusion::PageMesConvocations/>
+                    // Socle 22, lot C1 : référentiels de compétences et paramètres de l'année.
+                    <Route path=path!("competences/referentiels") view=modules::competences::PageReferentiels/>
+                    <Route path=path!("competences/referentiels/:id") view=modules::competences::PageReferentiel/>
+                    <Route path=path!("competences/versions/:id") view=modules::competences::PageVersion/>
+                    <Route path=path!("competences/parametres") view=modules::competences::PageParametres/>
+                    // Socle 22, lots C2 et C3a : positionnements et synthèses de période d'un élève.
+                    <Route path=path!("competences/eleves") view=modules::competences_suivi::PageChoixEleve/>
+                    <Route path=path!("competences/eleves/:id") view=modules::competences_suivi::PageSuiviEleve/>
                     <Route path=path!("amenagements") view=modules::amenagements::PageAmenagements/>
                     <Route path=path!("sante-enfant") view=modules::sante_famille::PageSanteEnfant/>
                     <Route path=path!("sante/consignes") view=modules::sante_consignes::PageConsignesSante/>
