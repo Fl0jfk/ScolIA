@@ -961,6 +961,11 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("2966_cg2_budget"),
     // Socle 49 (paie), lot RH11 (2980 : référentiels datés et sourcés ; **fin de tableau**, règle 38). Sa fonction porte son `search_path`.
     m!("2980_paie_rh11_referentiels"),
+    // Socle 9 (interopérabilité), plage 3900–3999 : lot X1b (moteur d'échanges : paramétrage, réception et lots,
+    // enregistrements). **Fin de tableau**, règle 38. Numéros sous 6434 : `MIGRATION_TAG` inchangé.
+    m!("3900_echanges_parametres"),
+    m!("3901_echanges_reception_lot"),
+    m!("3902_echanges_enregistrements"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
@@ -1338,6 +1343,11 @@ pub(crate) async fn rejouer_liste(pool: &PgPool, liste: &[(&str, &str)]) -> Resu
         // pendant la reprise (PostgreSQL refuse alors l'`ALTER TABLE` : « being used by active queries »). La reprise
         // est rejouée par le bloc final de 472, avec les fonctions de 472 (qui lisent les archives).
         "469_eva_v1_reprise_executee",
+        // 2965 pose la liste fermée du journal comptable (`ent_cg_geste_action_check`) SANS les gestes budgétaires que 2966 y
+        // ajoute. Rejoué après un test du budget (CG2), son `ADD CONSTRAINT` est refusé (23514) par les lignes du journal
+        // qui portent déjà une action budgétaire (le journal est en ajout seul). 2966, rejoué juste après, repose la liste
+        // définitive et complète ; la première pose de 2965 reste couverte par `apply_all` sur base neuve.
+        "2965_cg1_analytique",
     ];
     // Connexion détachée : fermée en fin de fonction, ce qui libère le verrou de session même en cas d'erreur.
     let mut verrou = pool.acquire().await?.detach();
