@@ -936,6 +936,21 @@ export const INTRANET_MODULES: IntranetModule[] = [
     },
   },
   {
+    id: "remplacements",
+    // Tuile seulement : /remplacements et ses API restent ouverts au proxy et sont gardés côté
+    // serveur (gestionnaire désignée ou admin). La gestionnaire reçoit la tuile via /api/me/module-access.
+    allowedRoles: [],
+    orgAdminOnly: true,
+    dashboard: {
+      id: 506,
+      name: "Remplacements",
+      img: "",
+      link: "/remplacements",
+      external: false,
+      description: "Trouver un surveillant pour remplacer un absent, par e-mail ou SMS.",
+    },
+  },
+  {
     id: "groupes-pedagogiques",
     pathPrefixes: ["/groupes-pedagogiques", "/api/groupes-pedagogiques"],
     allowedRoles: [...DIRECTIONS, "professeur", "administratif", "cpe", "surveillant", "admin"],
@@ -1374,6 +1389,7 @@ const PILLAR_HUB_CHILD_MODULES: Record<string, string[]> = {
     "internat",
     "sorties-classe",
     "vs-calendrier",
+    "remplacements",
     "vs-appels",
     "vs-sanctions",
     "vs-carnet",

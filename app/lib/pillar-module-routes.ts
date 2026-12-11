@@ -26,6 +26,7 @@ const PILLAR_MODULE_HREF: Record<string, string> = {
   "mon-planning": "/mon-planning",
   "edt-classe": "/edt-classe",
   "vs-calendrier": "/vie-scolaire/calendrier",
+  remplacements: "/remplacements",
   "accueil-absences": "/vie-scolaire/absences",
   "accueil-portes-ouvertes": "/accueil/portes-ouvertes",
   "rdv-inscription": "/etablissement/rdv-inscription",
@@ -118,6 +119,7 @@ const PILLAR_TAB_TO_MODULE: Record<DashboardPillarId, Record<string, string>> = 
     sanctions: "vs-sanctions",
     carnet: "vs-carnet",
     groupes: "groupes-pedagogiques",
+    remplacements: "remplacements",
   },
   compta_rh: {
     rh: "rh",
@@ -190,6 +192,7 @@ export const MODULE_EMOJI: Record<string, string> = {
   travels: "🚌",
   internat: "🌙",
   "vs-calendrier": "📆",
+  remplacements: "🔁",
   "accueil-absences": "☎️",
   "accueil-portes-ouvertes": "🏡",
   "absences-accueil-consultation": "📋",
