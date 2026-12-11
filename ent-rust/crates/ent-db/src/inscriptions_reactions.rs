@@ -145,7 +145,7 @@ pub async fn expedier_envois(
     // est sous RLS : la vérification se fait sous le contexte de l'établissement de chaque ligne (audit 2026-12-11,
     // P2-5 : une jointure sans contexte ne rendrait plus rien en RLS stricte, et plus aucun lien d'accord ne partirait).
     // Les lignes périmées ne bloquent pas la tête de file : elles sont repoussées d'un mois (statut inchangé).
-    let mut perimes: Vec<Uuid> = Vec::new();
+    let mut perimes: Vec<(Uuid, Uuid)> = Vec::new();
     let mut gardes = Vec::with_capacity(lot.len());
     for l in lot.drain(..) {
         let Some(dm) = l.8 else {
@@ -164,15 +164,22 @@ pub async fn expedier_envois(
         if vivante {
             gardes.push(l);
         } else {
-            perimes.push(l.0);
+            perimes.push((l.0, l.1));
         }
     }
     lot = gardes;
     if !perimes.is_empty() {
-        sqlx::query("UPDATE ent_inscription_envoi SET prochain_essai = now() + interval '30 days' WHERE id = ANY($1)")
-            .bind(&perimes)
-            .execute(&mut *tx)
-            .await?;
+        let ids: Vec<Uuid> = perimes.iter().map(|p| p.0).collect();
+        let etabs: Vec<Uuid> = perimes.iter().map(|p| p.1).collect();
+        sqlx::query(
+            "UPDATE ent_inscription_envoi e SET prochain_essai = now() + interval '30 days'
+               FROM unnest($1::uuid[], $2::uuid[]) AS r(id, etablissement_id)
+              WHERE e.id = r.id AND e.etablissement_id = r.etablissement_id",
+        )
+        .bind(&ids)
+        .bind(&etabs)
+        .execute(&mut *tx)
+        .await?;
     }
     if !lot.is_empty() {
         let ids: Vec<Uuid> = lot.iter().map(|l| l.0).collect();
