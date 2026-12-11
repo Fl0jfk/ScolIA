@@ -625,6 +625,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "ent-dsn"
+version = "0.1.0"
+dependencies = [
+ "ent-paie",
+]
+
+[[package]]
 name = "ent-echanges"
 version = "0.1.0"
 dependencies = [
