@@ -124,6 +124,10 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("accompagnement/eleves/:id") view=modules::accompagnement::PageAccompagnementEleve/>
                     <Route path=path!("inclusion") view=modules::inclusion::PageInclusion/>
                     <Route path=path!("inclusion/modeles-traduits") view=modules::inclusion::PageModelesTraduits/>
+                    <Route path=path!("inclusion/mes-eleves") view=modules::inclusion::PageElevesAmenages/>
+                    <Route path=path!("inclusion/mes-accompagnes") view=modules::inclusion::PageMesAccompagnes/>
+                    <Route path=path!("inclusion/mes-amenagements") view=modules::inclusion::PageMesAmenagements/>
+                    <Route path=path!("inclusion/mes-convocations") view=modules::inclusion::PageMesConvocations/>
                     // Socle 22, lot C1 : référentiels de compétences et paramètres de l'année.
                     <Route path=path!("competences/referentiels") view=modules::competences::PageReferentiels/>
                     <Route path=path!("competences/referentiels/:id") view=modules::competences::PageReferentiel/>
