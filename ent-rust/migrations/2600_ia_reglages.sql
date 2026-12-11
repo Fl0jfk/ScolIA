@@ -13,7 +13,7 @@ CREATE TABLE IF NOT EXISTS public.ent_ia_reglage (
     conservation_jours          SMALLINT NOT NULL DEFAULT 30,
     mention_retirable           BOOLEAN NOT NULL DEFAULT true,
     formation_obligatoire       BOOLEAN NOT NULL DEFAULT true,
-    plafond_mensuel_centimes    INTEGER NOT NULL DEFAULT 5000,       -- 50 € ; obligatoire (§19)
+    plafond_mensuel_centimes    INTEGER NOT NULL DEFAULT 5000,       -- 50 €, obligatoire (§19)
     quota_personnel_jour        SMALLINT NOT NULL DEFAULT 60,
     quota_famille_jour          SMALLINT NOT NULL DEFAULT 20,
     quota_eleve_jour            SMALLINT NOT NULL DEFAULT 15,
@@ -36,7 +36,7 @@ CREATE TABLE IF NOT EXISTS public.ent_ia_fournisseur_autorise (
     id                 UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     etablissement_id   UUID NOT NULL,
     classe             TEXT NOT NULL,
-    fournisseur_code   TEXT NOT NULL,       -- liste blanche du code (ent-ia-fournisseurs, CH8) ; jamais une clé
+    fournisseur_code   TEXT NOT NULL,       -- liste blanche du code (ent-ia-fournisseurs, CH8), jamais une clé
     modele_code        TEXT NOT NULL,
     actif_du           TIMESTAMPTZ NOT NULL DEFAULT now(),
     actif_au           TIMESTAMPTZ,
@@ -55,7 +55,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS ent_ia_fournisseur_vigueur_uniq
 CREATE TABLE IF NOT EXISTS public.ent_ia_tache_ouverte (
     id                 UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     etablissement_id   UUID NOT NULL,
-    tache_code         TEXT NOT NULL,       -- registre compilé de ent-ia ; une tâche inconnue est ignorée à la lecture
+    tache_code         TEXT NOT NULL,       -- registre compilé de ent-ia, une tâche inconnue est ignorée à la lecture
     profil             TEXT NOT NULL,
     ouverte            BOOLEAN NOT NULL,
     niveau_minimal     TEXT,                -- l'établissement peut monter la confirmation (N1 → N3), jamais la descendre
