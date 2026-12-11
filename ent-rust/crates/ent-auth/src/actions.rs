@@ -326,6 +326,12 @@ pub enum Action {
     ComptabiliteParametrer,
     /// Produire le fichier des écritures comptables (FEC) d'un exercice (KD-07).
     ComptabiliteExporter,
+    /// Budget (socle 48, CG2) : lire les budgets, le suivi voté / réalisé / disponible.
+    BudgetLire,
+    /// Budget : créer une version, saisir les lignes, la proposer. AUCUN rôle par défaut.
+    BudgetPreparer,
+    /// Budget : enregistrer le vote (fige la version). AUCUN rôle par défaut.
+    BudgetVoter,
     // ── Socle 51, lot PBA6 : alternance (`51_POST_BAC_APPRENTISSAGE.md` §22.1). AUCUN rôle par défaut. ──
     /// Apprentissage : tenir les calendriers d'alternance (création, exceptions individuelles, publication).
     ApprentissageCalendrier,
@@ -927,7 +933,7 @@ pub enum Portee {
 }
 
 impl Action {
-    pub const TOUTES: [Action; 379] = [
+    pub const TOUTES: [Action; 382] = [
         Action::NotesLire,
         Action::NotesSaisir,
         Action::CompetencesEvaluer,
@@ -1269,6 +1275,9 @@ impl Action {
         Action::ComptabiliteValider,
         Action::ComptabiliteParametrer,
         Action::ComptabiliteExporter,
+        Action::BudgetLire,
+        Action::BudgetPreparer,
+        Action::BudgetVoter,
         // Socle 51, lot PBA6 (sans rôle par défaut).
         Action::ApprentissageCalendrier,
         Action::PilotageLire,
@@ -1494,6 +1503,9 @@ impl Action {
             Self::ComptabiliteValider => "comptabilite.valider",
             Self::ComptabiliteParametrer => "comptabilite.parametrer",
             Self::ComptabiliteExporter => "comptabilite.exporter",
+            Self::BudgetLire => "budget.lire",
+            Self::BudgetPreparer => "budget.preparer",
+            Self::BudgetVoter => "budget.voter",
             Self::ApprentissageCalendrier => "apprentissage.calendrier",
             Self::PilotageLire => "pilotage.lire",
             Self::PilotageParametrer => "pilotage.parametrer",
@@ -1879,6 +1891,9 @@ impl Action {
             Self::ComptabiliteValider => "Valider, contrepasser les écritures et clore une période comptable",
             Self::ComptabiliteParametrer => "Paramétrer l'entité comptable : exercices, sous-comptes, journaux, tiers",
             Self::ComptabiliteExporter => "Produire le fichier des écritures comptables (FEC) d'un exercice",
+            Self::BudgetLire => "Lire les budgets et le suivi voté, réalisé, disponible",
+            Self::BudgetPreparer => "Préparer un budget : versions, lignes, proposition à l'instance",
+            Self::BudgetVoter => "Enregistrer le vote d'un budget (la version votée est figée)",
             Self::ApprentissageCalendrier => "Apprentissage : calendriers d'alternance, exceptions individuelles, publication",
             Self::PilotageLire => "Pilotage : lire les indicateurs agrégés de l'établissement",
             Self::PilotageParametrer => "Pilotage : masquer un indicateur, relever son seuil de diffusion, ouvrir les périodes",
@@ -2166,6 +2181,8 @@ impl Action {
                 Self::ComptabiliteParametrer,
                 Self::ComptabiliteExporter,
             ],
+            // Socle 48, CG2 : préparer ou voter un budget suppose de le lire ; le vote ne s'obtient par aucun autre droit.
+            Self::BudgetLire => &[Self::BudgetPreparer, Self::BudgetVoter],
             // Socle 5, S6 (§13.2) : `referentiel.gerer` reste un raccourci qui les couvre toutes ; composer son
             // groupe et créer une activité sont aussi couverts par les droits de gestion correspondants.
             Self::StructureGerer | Self::AffectationsGerer => &[Self::ReferentielGerer],
@@ -2348,6 +2365,9 @@ impl Action {
             | Self::ComptabiliteValider
             | Self::ComptabiliteParametrer
             | Self::ComptabiliteExporter
+            | Self::BudgetLire
+            | Self::BudgetPreparer
+            | Self::BudgetVoter
             | Self::ApprentissageCalendrier
             | Self::PostbacCrous
             | Self::PostbacCrousSigner
@@ -5332,5 +5352,26 @@ mod f1_droits_fins {
         ] {
             assert!(a.accordee_par().is_empty(), "{} ne s'obtient par aucun autre droit", a.code());
         }
+    }
+    /// Socle 48, lot CG2 : les trois droits budgétaires existent, n'admettent que l'établissement, aucun rôle ne les détient par
+    /// défaut ; la lecture est incluse dans préparer et voter, le vote ne s'obtient par aucun autre droit.
+    #[test]
+    fn cg2_droits_budgetaires_vides_par_defaut() {
+        let bg = [Action::BudgetLire, Action::BudgetPreparer, Action::BudgetVoter];
+        for a in bg {
+            assert_eq!(Action::parse(a.code()), Some(a));
+            assert!(a.code().starts_with("budget."));
+            assert_eq!(a.portees_admises(), &[Portee::Etablissement]);
+            assert!(!a.libelle().is_empty());
+            for r in [
+                Role::Admin, Role::Direction, Role::Administratif, Role::Cpe, Role::Compta, Role::Prof, Role::Infirmerie,
+                Role::Psy, Role::Accueil, Role::Personnel, Role::Parent, Role::Eleve,
+            ] {
+                assert!(!modele_par_defaut(r).iter().any(|(x, _)| *x == a), "{r:?} ne détient pas {} par défaut", a.code());
+            }
+        }
+        assert_eq!(Action::BudgetLire.accordee_par(), &[Action::BudgetPreparer, Action::BudgetVoter]);
+        assert!(Action::BudgetPreparer.accordee_par().is_empty());
+        assert!(Action::BudgetVoter.accordee_par().is_empty());
     }
 }

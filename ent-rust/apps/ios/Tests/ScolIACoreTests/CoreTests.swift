@@ -125,6 +125,23 @@ final class CapacitesTests: XCTestCase {
         XCTAssertTrue(Capacites.espace(me: me("aesh"), droits: []).contient(.aesh))
     }
 
+    func testInclusionIn10bConvocationsEtListeDuProfesseur() {
+        XCTAssertTrue(Capacites.espace(me: me("parent"), droits: []).contient(.mesConvocations))
+        XCTAssertTrue(Capacites.espace(me: me("eleve", eleve: "el1"), droits: []).contient(.mesConvocations))
+        XCTAssertFalse(Capacites.espace(me: me("prof"), droits: droitsProf).contient(.mesConvocations))
+        let lecteur = [Droit(action: "amenagements.lire", portee: "mes_classes")]
+        XCTAssertTrue(Capacites.espace(me: me("prof"), droits: droitsProf + lecteur).contient(.elevesAmenages))
+        XCTAssertFalse(Capacites.espace(me: me("prof"), droits: droitsProf).contient(.elevesAmenages), "sans le droit, pas de liste")
+        XCTAssertFalse(Capacites.espace(me: me("parent"), droits: []).contient(.elevesAmenages))
+    }
+
+    func testFicheEleveAllegeePourLePersonnelQuiALAnnuaire() {
+        XCTAssertTrue(Capacites.espace(me: me("prof"), droits: droitsProf + [Droit(action: "eleves.annuaire", portee: "mes_classes")]).contient(.eleves))
+        XCTAssertFalse(Capacites.espace(me: me("prof"), droits: droitsProf).contient(.eleves))
+        XCTAssertFalse(Capacites.espace(me: me("parent"), droits: []).contient(.eleves))
+        XCTAssertFalse(Capacites.espace(me: me("eleve", eleve: "el1"), droits: []).contient(.eleves))
+    }
+
     func testSaisieDeNotesParLaGrilleAvecLeDroit() {
         // Palier « notes eva » : la saisie passe par `/eva/*` (l'ancienne `POST /eleves/{id}/notes` reste fermée, 410).
         let e = Capacites.espace(me: me("x"), droits: [Droit(action: "notes.saisir", portee: "designes", cibles: ["c1"])])

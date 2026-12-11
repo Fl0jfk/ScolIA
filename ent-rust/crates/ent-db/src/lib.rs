@@ -182,6 +182,8 @@ mod tests_competences_c2;
 mod tests_restauration_r0;
 #[cfg(all(test, feature = "labo"))]
 mod tests_competences_c3;
+#[cfg(test)]
+mod tests_competences_suivi_parite;
 #[cfg(all(test, feature = "labo"))]
 mod tests_restauration_r1;
 #[cfg(all(test, feature = "labo"))]
@@ -395,6 +397,7 @@ pub mod postbac_pba7;
 mod paie_rh2;
 pub mod comptabilite;
 mod comptabilite_analytique;
+mod comptabilite_budget;
 mod comptabilite_faits;
 mod comptabilite_fec;
 mod comptabilite_plan;

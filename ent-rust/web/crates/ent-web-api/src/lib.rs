@@ -38,6 +38,8 @@ mod cahier_c9;
 mod communication;
 mod communication_s28;
 mod communication_suivi;
+mod competences;
+mod competences_suivi;
 mod comptabilite;
 mod demandes;
 mod discipline_d1;
