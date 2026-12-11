@@ -16,6 +16,10 @@ use serde_json::json;
 use sqlx::PgConnection;
 use uuid::Uuid;
 
+/// Les compteurs de consommation (plafond, quotas) arrivent avec le lot CH11. Tant qu'ils ne sont pas branchés, toute tâche **avec modèle**
+/// est tenue pour « plafond atteint » : on échoue fermé, jamais ouvert.
+const COMPTEURS_BRANCHES: bool = false;
+
 /// Domaine du journal métier pour les changements de réglage de l'IA.
 pub const DOMAINE_JOURNAL_IA: &str = "ia";
 
@@ -85,6 +89,7 @@ async fn journaliser(
     action: &str,
     libelle: &str,
     acteur: Uuid,
+    payload: serde_json::Value,
 ) -> Result<(), EntDbError> {
     sqlx::query(
         "INSERT INTO ent_journal_modif (id, etablissement_id, eleve_id, domaine, action, libelle, payload, visible_famille, actor_user_id, created_at)
@@ -95,7 +100,7 @@ async fn journaliser(
     .bind(DOMAINE_JOURNAL_IA)
     .bind(action)
     .bind(libelle)
-    .bind(json!({}))
+    .bind(payload)
     .bind(acteur)
     .execute(&mut *conn)
     .await
@@ -224,7 +229,47 @@ impl PgEnt {
             (true, false) => ("ia.desactive", "Assistant IA désactivé (coupe-circuit)"),
             _ => ("ia.parametre", "Réglages de l'assistant IA modifiés"),
         };
-        journaliser(&mut tx, etab, action, libelle, acteur).await?;
+        let champs = [
+            ("actif", avant.actif != apres.actif),
+            (
+                "conservation_jours",
+                avant.conservation_jours != apres.conservation_jours,
+            ),
+            (
+                "mention_retirable",
+                avant.mention_retirable != apres.mention_retirable,
+            ),
+            (
+                "formation_obligatoire",
+                avant.formation_obligatoire != apres.formation_obligatoire,
+            ),
+            (
+                "plafond_mensuel_centimes",
+                avant.plafond_mensuel_centimes != apres.plafond_mensuel_centimes,
+            ),
+            (
+                "quota_personnel_jour",
+                avant.quota_personnel_jour != apres.quota_personnel_jour,
+            ),
+            (
+                "quota_famille_jour",
+                avant.quota_famille_jour != apres.quota_famille_jour,
+            ),
+            (
+                "quota_eleve_jour",
+                avant.quota_eleve_jour != apres.quota_eleve_jour,
+            ),
+        ];
+        let changes: Vec<&str> = champs.iter().filter(|(_, c)| *c).map(|(n, _)| *n).collect();
+        journaliser(
+            &mut tx,
+            etab,
+            action,
+            libelle,
+            acteur,
+            json!({ "champs": changes }),
+        )
+        .await?;
         tx.commit().await.map_err(db)?;
         Ok(apres)
     }
@@ -263,14 +308,15 @@ impl PgEnt {
         self.ia_exiger(etab, acteur, role, Action::IaParametrer)
             .await?;
         let tache = ent_ia::tache(tache_code).ok_or_else(|| refus("tâche inconnue"))?;
-        if !tache.profils.contains(&profil) {
+        // L'ouverture aux familles et aux élèves dépend de `ent_ia_ouverture` (conditions §15.1) : lots CH12 et CH13.
+        if !tache.profils.contains(&profil) || profil != Profil::Personnel {
             return Err(refus("cette tâche n'existe pas pour ce profil"));
         }
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
         sqlx::query(
             "INSERT INTO ent_ia_tache_ouverte (id, etablissement_id, tache_code, profil, ouverte, niveau_minimal) VALUES ($1,$2,$3,$4,$5,$6) \
              ON CONFLICT (etablissement_id, tache_code, profil) DO UPDATE SET ouverte = EXCLUDED.ouverte, \
-                niveau_minimal = EXCLUDED.niveau_minimal, updated_at = now()",
+                niveau_minimal = GREATEST(ent_ia_tache_ouverte.niveau_minimal, EXCLUDED.niveau_minimal), updated_at = now()",
         )
         .bind(Uuid::new_v4())
         .bind(etab)
@@ -286,7 +332,15 @@ impl PgEnt {
         } else {
             ("ia.tache_fermee", "Tâche de l'assistant fermée")
         };
-        journaliser(&mut tx, etab, action, libelle, acteur).await?;
+        journaliser(
+            &mut tx,
+            etab,
+            action,
+            libelle,
+            acteur,
+            json!({ "tache_code": tache.code, "profil": profil.code(), "ouverte": ouverte }),
+        )
+        .await?;
         tx.commit().await.map_err(db)?;
         Ok(())
     }
@@ -329,6 +383,10 @@ impl PgEnt {
         let Some(tache) = ent_ia::tache(tache_code) else {
             return Err(refus("tâche inconnue"));
         };
+        // Le profil doit correspondre au rôle : un rôle famille ou élève n'est jamais « personnel ».
+        if profil == Profil::Personnel && matches!(role, "parent" | "eleve") {
+            return Ok(Err(Refus::ProfilNonPrevu));
+        }
         let mut droits = Vec::new();
         for a in std::iter::once(Action::IaUtiliser).chain(tache.droits_requis()) {
             if !droits.contains(&a) && self.a_action_etablissement(etab, acteur, role, a).await? {
@@ -355,8 +413,8 @@ impl PgEnt {
         let etat = Etat {
             reglage: &reglage,
             ouvertures: &ouvertures,
-            plafond_atteint: false,
-            quota_atteint: false,
+            plafond_atteint: tache.avec_modele && !COMPTEURS_BRANCHES,
+            quota_atteint: tache.avec_modele && !COMPTEURS_BRANCHES,
             fournisseur_disponible,
         };
         Ok(decider(

@@ -212,7 +212,7 @@ async fn droits_et_decision() {
         )
         .await
         .unwrap(),
-        Err(Refus::DroitAbsent(ent_auth::Action::IaUtiliser))
+        Err(Refus::ProfilNonPrevu)
     );
     assert_eq!(
         ent.ia_decider(etab, prof, "prof", Profil::Personnel, "assistant.journal")
