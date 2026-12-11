@@ -103,6 +103,9 @@ pub fn hors_extrait(t: &ClasseTable) -> Option<&'static str> {
     if t.domaine == "mise_en_service" {
         return Some("transit de mise en service : résumés minimisés de la file de rapprochement, purgés avec la zone de reprise ; la personne retrouve ses données dans son dossier, pas dans la trace de reprise");
     }
+    if t.domaine == "assistant_ia" {
+        return Some("journal de l'assistant sans contenu (R-CH) et brouillons d'action éphémères : la personne retrouve les faits dans les domaines d'origine ; fournisseur d'extrait au lot CH5 (conversations)");
+    }
     if t.domaine == "paie_rh" {
         return Some("dossier de paie et de personnel (NIR et IBAN scellés, pièces) : remis par un geste dédié, journalisé et à double validation (socle 49, lot RH12, D-041), jamais par l'extrait automatique");
     }

@@ -592,6 +592,7 @@ dependencies = [
  "ent-brain",
  "ent-discipline",
  "ent-events",
+ "ent-ia",
  "ent-mail",
  "ent-object",
  "ent-oidc",
@@ -641,6 +642,14 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.21",
  "uuid",
+]
+
+[[package]]
+name = "ent-ia"
+version = "0.1.0"
+dependencies = [
+ "ent-auth",
+ "sha2",
 ]
 
 [[package]]

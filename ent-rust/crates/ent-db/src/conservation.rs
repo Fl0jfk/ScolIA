@@ -168,6 +168,7 @@ pub const CATALOGUE: &[Categorie] = &[
     c("com.envoi", "files d'envoi, notifications, appareils", "envoi", Some(1), Some(12), S::Destruction, SANS_SOURCE, R, false, "8"),
     c("export.archive", "archives d'export", "génération", Some(0), None, S::Destruction, "PORTABILITE_EXPORTS.md §8 : 7 jours", V, false, "28"),
     c("mes.reprise", "file de rapprochement et trace des décisions de la reprise depuis l'ancien outil", "fin de la reprise (zone vidée)", None, Some(12), S::Destruction, SANS_SOURCE, NV, false, "28"),
+    c("ia.journal", "journal de l'assistant (sans contenu), brouillons d'action, compteurs de consommation", "action", Some(12), Some(36), S::Destruction, "30_ASSISTANT_IA.md §21.4 (durées à valider par le DPO)", NV, false, "30"),
     c("tech.parametrage", "paramétrage et référentiels sans donnée personnelle", "vie de l'établissement", None, None, S::SuitContrat, SANS_SOURCE, R, false, "—"),
 ];
 
@@ -349,6 +350,7 @@ pub fn categorie_de_table(t: &ClasseTable) -> &'static str {
         "sorties_voyages" => "sor.sortie",
         "stages" => "sta.stage",
         "vie_pratique" => "vie.pratique",
+        "assistant_ia" => "ia.journal",
         "emploi_du_temps_structure" => "edt.planning",
         "personnels" | "paie_rh" => "rh.dossier",
         "personnels_absences" => "rh.absence",

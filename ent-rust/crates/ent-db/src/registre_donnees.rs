@@ -225,6 +225,11 @@ impl ClasseTable {
 }
 
 const N_PURGE: Neutralisation = Neutralisation::Purge;
+/// Socle 30, CH3 (E9) : à la restauration, aucune carte proposée ne se rejoue ; elle expire.
+const N_BROUILLON: Neutralisation = Neutralisation::Maj {
+    set: "etat = 'expire'",
+    ou: "etat = 'propose'",
+};
 /// Échéances de demandes (N1) : une base restaurée ne doit déclencher ni relance ni escalade ; elles sont
 /// suspendues (jamais supprimées) et un humain les reprend (R-DM20 : une échéance suspendue ne court plus).
 const N_DEM_ECHEANCE: Neutralisation = Neutralisation::Maj {
@@ -509,6 +514,10 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_bilan_cycle", "evaluations_pedagogie", Portee::Etablissement),
     t("ent_bilan_cycle_composante", "evaluations_pedagogie", Portee::Etablissement).exc(Exception::SansHorodatage, "ligne fille : datée par ent_bilan_cycle"),
     t("ent_bourse_type", "finances", Portee::Etablissement),
+    t("ent_brouillon_action", "assistant_ia", Portee::Etablissement).perso().neutralise(N_BROUILLON),
+    t("ent_brouillon_element", "assistant_ia", Portee::Etablissement).perso(),
+    t("ent_brouillon_evenement", "assistant_ia", Portee::Etablissement).perso(),
+    t("ent_brouillon_parametre", "assistant_ia", Portee::Etablissement).perso(),
     t("ent_bulletin", "evaluations_pedagogie", Portee::Etablissement).perso().fichiers(Fichiers::Objet).export(),
     t("ent_cahier_texte", "evaluations_pedagogie", Portee::Etablissement).perso().export(),
     t("ent_calendrier_cible", "emploi_du_temps_structure", Portee::Etablissement).exc(Exception::SansHorodatage, "table de liaison (calendrier ↔ cible), datée par le calendrier"),
@@ -1008,8 +1017,20 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_habilitation_signature", "personnels", Portee::Etablissement).perso().export(),
     // MB1 (2227) : registre d'idempotence des écritures (réponses rejouées 24 h) ; jamais exporté (réponses d'API,
     // pas des données de la personne), vidé à la restauration (une écriture non rejouée est réémise par l'appareil).
+    t("ent_ia_consommation", "assistant_ia", Portee::Etablissement).perso(),
+    t("ent_ia_exclusion", "assistant_ia", Portee::Etablissement).perso(),
+    t("ent_ia_fournisseur_autorise", "assistant_ia", Portee::Etablissement),
+    t("ent_ia_journal", "assistant_ia", Portee::Etablissement).perso(),
+    t("ent_ia_journal_alerte", "assistant_ia", Portee::Etablissement),
+    t("ent_ia_journal_capacite", "assistant_ia", Portee::Etablissement).perso(),
+    t("ent_ia_journal_donnee", "assistant_ia", Portee::Etablissement),
+    t("ent_ia_langue", "assistant_ia", Portee::Etablissement),
+    t("ent_ia_ouverture", "assistant_ia", Portee::Etablissement),
+    t("ent_ia_reglage", "assistant_ia", Portee::Etablissement),
+    t("ent_ia_tache_ouverte", "assistant_ia", Portee::Etablissement),
     t("ent_idempotence_cle", "identite_acces", Portee::Etablissement).perso().neutralise(N_PURGE),
     t("ent_identite_journal", "dossier_eleve", Portee::Etablissement).perso(),
+    // Socle 30, CH1 (2600) : réglages de l'assistant (aucune donnée d'élève ; pas de contenu d'échange).
     t("ent_import_ligne", "dossier_eleve", Portee::Etablissement).perso().export(),
     t("ent_import_lot", "dossier_eleve", Portee::Etablissement).perso().fichiers(Fichiers::Reference).export(),
     // Socle 35, lot IN1 (6417) : réglages, référents, invités extérieurs, journal des accès (sans contenu).

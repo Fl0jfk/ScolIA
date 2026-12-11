@@ -964,6 +964,19 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("3900_echanges_parametres"),
     m!("3901_echanges_reception_lot"),
     m!("3902_echanges_enregistrements"),
+    // Socle 30 (assistant IA, cœur IA), lot CH1 (plage 2600–2619) : réglages de l'assistant par établissement (inactif par
+    // défaut, activation soumise à l'AIPD attestée), fournisseurs autorisés, tâches ouvertes par profil, ouvertures
+    // familles et élèves, langues. **Fin de tableau**, règle 38 ; aucune fonction. `MIGRATION_TAG` inchangé.
+    m!("2600_ia_reglages"),
+    // Socle 30, lot CH2 : journal de l'assistant en ajout seul et sans contenu (+ filles : capacités, données, alertes) et
+    // compteurs de consommation. Fin de tableau, règle 38 ; la fonction d'ajout seul porte son `search_path`.
+    m!("2601_ia_journal"),
+    // Socle 30, lot CH3 : brouillons d'action partagés (assistant, palette, règles), paramètres typés, éléments décochables,
+    // événements en ajout seul ; machine d'états gardée par la base. Fin de tableau, règle 38 ; `search_path` fixé.
+    m!("2602_brouillons_action"),
+    // Socle 30, lot CH4 (suite) : marque « hors IA » d'un élève (R-CH31), une seule marque active par élève, historique conservé.
+    // Fin de tableau, règle 38 ; aucune fonction. `MIGRATION_TAG` inchangé.
+    m!("2605_ia_exclusion"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
