@@ -164,7 +164,7 @@ struct LigneRdv {
 
 const SELECT_RDV: &str = "SELECT id, eleve_id, nature, restreint, hote_user_id, initiative,
         motif_categorie, motif_detail, modalite, salle_id, lieu_texte, obligatoire, statut, debut, fin
-   FROM ent_agenda_rdv";
+   FROM ent_agenda_rdv WHERE etablissement_id = $1";
 
 enum Rel {
     Hote,
@@ -184,7 +184,7 @@ async fn charger(
     verrou: bool,
 ) -> Result<LigneRdv, EntDbError> {
     let sql = format!(
-        "{SELECT_RDV} WHERE etablissement_id = $1 AND id = $2{}",
+        "{SELECT_RDV} AND id = $2{}",
         if verrou { " FOR UPDATE" } else { "" }
     );
     sqlx::query_as::<_, LigneRdv>(&sql)

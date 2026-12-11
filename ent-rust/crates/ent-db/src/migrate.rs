@@ -339,7 +339,6 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("2366_acc_desaccords_sources"),
     m!("2380_agenda_ag0_rencontres"),
     m!("2381_agenda_evenement"),
-    m!("2384_agenda_rdv"),
     m!("2386_agenda_reservation_lieu"),
     m!("2400_cdt_c0_correctifs"),
     m!("2401_cdt_reglages_natures"),
@@ -960,6 +959,8 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("2966_cg2_budget"),
     // Socle 49 (paie), lot RH11 (2980 : référentiels datés et sourcés ; **fin de tableau**, règle 38). Sa fonction porte son `search_path`.
     m!("2980_paie_rh11_referentiels"),
+    // Socle 19, lot AG4 (2384 : rendez-vous individuels).
+    m!("2384_agenda_rdv"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
