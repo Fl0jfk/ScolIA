@@ -964,6 +964,9 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("3900_echanges_parametres"),
     m!("3901_echanges_reception_lot"),
     m!("3902_echanges_enregistrements"),
+    // Socle 30 (assistant IA), lot CH1 (plage 2600–2619) : réglages de l'IA de l'établissement, désactivée par défaut (2600). **Fin de
+    // tableau**, règle 38. Sous 6434 : `MIGRATION_TAG` inchangé.
+    m!("2600_ia_reglages"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
