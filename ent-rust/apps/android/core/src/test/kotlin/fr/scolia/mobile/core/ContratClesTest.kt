@@ -88,6 +88,9 @@ class ContratClesTest {
         "materiel_bien_scan" to BienScanne.serializer(),
         "materiel_signaler" to DemandeMateriel.serializer(),
         "materiel_mes_demandes" to ListSerializer(DemandeMateriel.serializer()),
+        "accueil_arrivee" to VisiteAccueil.serializer(),
+        "accueil_presents" to VisiteursPresents.serializer(),
+        "accueil_depart" to VisiteAccueil.serializer(),
     )
 
     /** Réponses sans corps (204) : rien à lire. */

@@ -23,7 +23,7 @@
 | AC4 | Mise en sûreté PPMS : déclenchement d'une alerte, liste des présents en temps réel (élèves via l'appel du socle 12, internes via le port d'I5, visiteurs via AC0, personnels), appel d'urgence par adulte. | à faire |
 | AC5 | Comptes rendus d'exercice PPMS et registre de sécurité ; rappels des exercices obligatoires. | à faire |
 | AC6 | Main courante de l'accueil. | à faire |
-| AC7 | Écrans Leptos (accueil, présents, alerte), mobile. | à faire |
+| AC7 | Écrans Leptos (accueil, présents, alerte), mobile. | **Partiel** : mobile, registre des visiteurs (présents, arrivée, départ) fait (`14_ACCUEIL_SURETE_AC7_MOBILE_LIVRAISON.md`) ; écrans Leptos, alerte et remise d'un élève sur mobile à faire |
 | AC8 | Appel d'un parent transformé en déclaration d'absence (existant 131). | à faire |
 
 ## 3. Règles du lot AC0

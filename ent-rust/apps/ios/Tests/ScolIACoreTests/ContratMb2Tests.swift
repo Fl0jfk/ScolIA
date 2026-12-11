@@ -92,6 +92,9 @@ final class ContratMb2Tests: XCTestCase {
         "materiel_bien_scan": { _ = try await $0.bienParEtiquette("INF-014") },
         "materiel_signaler": { _ = try await $0.signalerMateriel(Materiel.corpsBien(bienId: "b1", nature: "panne", urgence: "haute", description: "Écran noir")) },
         "materiel_mes_demandes": { _ = try await $0.mesDemandesMateriel() },
+        "accueil_arrivee": { _ = try await $0.enregistrerArrivee(Visiteurs.corps(nom: "Weasley", prenom: "Arthur", organisme: "", motif: "parent", service: "Direction", badge: "", pieceVue: true, accompagnants: "")) },
+        "accueil_presents": { _ = try await $0.visiteursPresents() },
+        "accueil_depart": { _ = try await $0.enregistrerDepart("v1") },
     ]
 
     static func gabaritVersRegex(_ route: String) -> NSRegularExpression {

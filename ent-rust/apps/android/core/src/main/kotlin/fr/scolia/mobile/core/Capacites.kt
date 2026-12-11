@@ -19,6 +19,8 @@ enum class Module(val titre: String) {
     SIGNALER("Signaler un incident"),
     /** Matériel (socle 44, M6) : scanner une étiquette, signaler une panne, suivre ses demandes. */
     MATERIEL("Matériel"),
+    /** Accueil (socle 14, AC7) : visiteurs présents, arrivée et départ. */
+    VISITEURS("Visiteurs"),
     /** Inclusion (IN10a) : élèves accompagnés par l'AESH connecté. */
     AESH("Mes élèves"),
     /** Inclusion (IN10a) : aménagements de l'élève, ou de l'enfant pour une famille. */
@@ -101,6 +103,9 @@ object Capacites {
                 // Matériel (socle 44, M6) : tout le personnel signale une panne (`agenda.lieux.lire`, hypothèse H de la
                 // conception) ; prêts, inventaire et file de suivi restent sur le web.
                 if (a("agenda.lieux.lire") { it == PORTEE_ETABLISSEMENT }) m += Module.MATERIEL
+                // Accueil (socle 14, AC7) : l'accueil, le secrétariat, la vie scolaire et la direction tiennent le registre
+                // des visiteurs (`accueil.visiteurs`) ; la relecture du registre et la remise d'un élève restent sur le web.
+                if (a("accueil.visiteurs") { it == PORTEE_ETABLISSEMENT }) m += Module.VISITEURS
                 // Inclusion (IN10a) : aucun droit n'est émis pour l'AESH (le serveur juge sur l'affectation en cours) ;
                 // « Mes élèves » est proposé au personnel qui n'a ni appel, ni vie scolaire, ni saisie de notes.
                 if (Module.APPEL !in m && Module.VIE_SCOLAIRE !in m && !a("notes.saisir")) m += Module.AESH
@@ -129,7 +134,7 @@ object Capacites {
     private fun ordreNavigation(modules: List<Module>): List<Module> {
         val prioritaires = listOf(
             Module.ACCUEIL, Module.APPEL, Module.VIE_SCOLAIRE, Module.ABSENCES,
-            Module.MESSAGERIE, Module.NOTES, Module.EDT, Module.AGENDA, Module.SAISIE_NOTES, Module.SIGNALER, Module.MATERIEL,
+            Module.MESSAGERIE, Module.NOTES, Module.EDT, Module.AGENDA, Module.SAISIE_NOTES, Module.SIGNALER, Module.MATERIEL, Module.VISITEURS,
         )
         val tri = modules.sortedBy { mod -> prioritaires.indexOf(mod).let { if (it < 0) Int.MAX_VALUE else it } }
         // « Mon compte » toujours en dernier.

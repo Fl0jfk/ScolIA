@@ -81,6 +81,9 @@ final class ContratClesTests: XCTestCase {
         "materiel_bien_scan": { try await $0.bienParEtiquette("INF-014") },
         "materiel_signaler": { try await $0.signalerMateriel(Materiel.corpsBien(bienId: "b1", nature: "panne", urgence: "haute", description: "Écran noir")) },
         "materiel_mes_demandes": { try await $0.mesDemandesMateriel() },
+        "accueil_arrivee": { try await $0.enregistrerArrivee(Visiteurs.corps(nom: "Weasley", prenom: "Arthur", organisme: "", motif: "parent", service: "Direction", badge: "", pieceVue: true, accompagnants: "")) },
+        "accueil_presents": { try await $0.visiteursPresents() },
+        "accueil_depart": { try await $0.enregistrerDepart("v1") },
     ]
 
     /// Réponses sans corps (204) : rien à lire.

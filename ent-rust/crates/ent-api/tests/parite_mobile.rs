@@ -77,6 +77,18 @@ const EXCLUES: &[(&str, &str)] = &[
         "banc MB2 : parité web / appli pour chaque persona, et refus (404) d'une étiquette d'un autre établissement (M6)",
     ),
     (
+        "GET /accueil/visites/presents",
+        "banc MB2 : parité web / appli pour chaque persona, refus du personnel sans `accueil.visiteurs` et des familles (AC7)",
+    ),
+    (
+        "POST /accueil/visites",
+        "propre à la session : arrivée saisie par la personne de l'accueil dans son établissement (AC7), aucun objet d'autrui visé ; refus du professeur, des familles, de l'élève et d'un professeur d'un autre établissement prouvé par le banc MB2",
+    ),
+    (
+        "POST /accueil/visites/{id}/depart",
+        "banc MB2 : refus (403 ou 404 codé) du professeur, des familles, de l'élève et d'un professeur d'un autre établissement (AC7)",
+    ),
+    (
         "POST /eva/evaluations",
         "refus exacts déjà prouvés par le banc MB2 (autre professeur, parent, élève, autre établissement)",
     ),

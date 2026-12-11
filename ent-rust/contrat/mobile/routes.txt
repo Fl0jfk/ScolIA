@@ -66,3 +66,10 @@ GET /rgpd/violations/declarations
 GET /materiel/biens/scan
 POST /materiel/interventions
 GET /materiel/interventions
+
+# Accueil (socle 14, lot AC7) : le personnel qui tient le registre (`accueil.visiteurs`) enregistre une arrivée, voit qui
+# est dans l'établissement et note un départ (heures du serveur). Relecture du registre, export CSV, régularisation d'un
+# départ oublié et remise d'un élève restent sur le web.
+GET /accueil/visites/presents
+POST /accueil/visites
+POST /accueil/visites/{id}/depart
