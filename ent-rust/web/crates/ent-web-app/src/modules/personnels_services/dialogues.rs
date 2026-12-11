@@ -118,6 +118,17 @@ fn options_table(table: &[(&str, &str)]) -> Vec<(String, String)> {
         .collect()
 }
 
+/// Une écriture à la fois : la saisie reste affichée tant que la précédente n'est pas terminée.
+fn occupe(ecriture: Ecriture, erreur: RwSignal<Option<String>>) -> bool {
+    let occupe = ecriture.en_cours.get_untracked();
+    if occupe {
+        erreur.set(Some(
+            "Une autre opération est en cours : réessayez dans un instant.".to_string(),
+        ));
+    }
+    occupe
+}
+
 fn jour_texte() -> String {
     aujourdhui().format("%Y-%m-%d").to_string()
 }
@@ -182,6 +193,9 @@ fn FormIntervenant(fenetre: Fenetre, refs: Referentiels, ecriture: Ecriture) -> 
         let Some(c) = fenetre.cible.get_untracked() else {
             return;
         };
+        if occupe(ecriture, erreur) {
+            return;
+        }
         match construire_intervenant(
             &agent.get_untracked(),
             &nature.get_untracked(),
@@ -243,10 +257,21 @@ fn FormSuppleant(fenetre: Fenetre, refs: Referentiels, ecriture: Ecriture) -> im
     let origine = RwSignal::new(String::new());
     let erreur = RwSignal::new(None::<String>);
     jour_a_l_ouverture(fenetre.ouvert, du);
+    Effect::new(move |_| {
+        if fenetre.ouvert.get() {
+            agent.set(String::new());
+            au.set(String::new());
+            origine.set(String::new());
+            erreur.set(None);
+        }
+    });
     let envoyer = Callback::new(move |_| {
         let Some(c) = fenetre.cible.get_untracked() else {
             return;
         };
+        if occupe(ecriture, erreur) {
+            return;
+        }
         match construire_suppleant(
             &agent.get_untracked(),
             &du.get_untracked(),
@@ -288,6 +313,9 @@ pub fn DialogueClore(fenetre: Fenetre, ecriture: Ecriture) -> impl IntoView {
         let Some(c) = fenetre.cible.get_untracked() else {
             return;
         };
+        if occupe(ecriture, erreur) {
+            return;
+        }
         match lire_date(&au.get_untracked()) {
             None => erreur.set(Some("Indiquez le dernier jour du service.".to_string())),
             Some(jour) => {
@@ -333,6 +361,9 @@ pub fn DialogueHeures(fenetre: Fenetre, ecriture: Ecriture) -> impl IntoView {
         let Some(c) = fenetre.cible.get_untracked() else {
             return;
         };
+        if occupe(ecriture, erreur) {
+            return;
+        }
         match lire_heures(&heures.get_untracked()) {
             Err(m) => erreur.set(Some(m.to_string())),
             Ok(None) => erreur.set(Some("Indiquez les heures par semaine.".to_string())),
@@ -372,6 +403,9 @@ pub fn DialogueTerminer(fenetre: Fenetre, ecriture: Ecriture) -> impl IntoView {
         let Some(c) = fenetre.cible.get_untracked() else {
             return;
         };
+        if occupe(ecriture, erreur) {
+            return;
+        }
         match lire_date(&au.get_untracked()) {
             None => erreur.set(Some(
                 "Indiquez le dernier jour de l'intervention.".to_string(),
@@ -407,6 +441,9 @@ pub fn DialogueCorriger(fenetre: Fenetre, ecriture: Ecriture) -> impl IntoView {
         let Some(c) = fenetre.cible.get_untracked() else {
             return;
         };
+        if occupe(ecriture, erreur) {
+            return;
+        }
         let m = motif.get_untracked();
         if !MOTIFS_CORRECTION.iter().any(|(code, _)| *code == m) {
             erreur.set(Some("Choisissez le motif de la correction.".to_string()));
@@ -469,6 +506,18 @@ fn FormCreation(
     let titulaire = RwSignal::new(String::new());
     let du = RwSignal::new(String::new());
     let erreur = RwSignal::new(None::<String>);
+    Effect::new(move |_| {
+        if ouvert.get() {
+            cible.set(String::new());
+            matiere.set(String::new());
+            modalite.set("cours".to_string());
+            code.set(String::new());
+            heures.set(String::new());
+            titulaire.set(String::new());
+            du.set(String::new());
+            erreur.set(None);
+        }
+    });
     let mut options_cibles = vec![(String::new(), "Choisir une classe ou un groupe".to_string())];
     options_cibles.extend(cibles);
     let mut options_matieres = vec![(String::new(), "Choisir une matière".to_string())];
@@ -480,6 +529,9 @@ fn FormCreation(
     let mut options_titulaire = options_agents(&refs);
     options_titulaire[0].1 = "Sans titulaire pour l'instant (service vacant)".to_string();
     let envoyer = Callback::new(move |_| {
+        if occupe(ecriture, erreur) {
+            return;
+        }
         let saisie = SaisieService {
             annee: annee.get_untracked(),
             cible: cible.get_untracked(),

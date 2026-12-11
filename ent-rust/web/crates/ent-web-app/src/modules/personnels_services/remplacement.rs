@@ -103,7 +103,26 @@ fn FormRemplacement(refs: Referentiels, ecriture: Ecriture) -> impl IntoView {
         }
     });
     let appliquer = Callback::new(move |_| {
-        if let Some(b) = corps(false) {
+        // Seules les interventions prévisualisées sont reprises.
+        let ids: Vec<Uuid> = apercu
+            .get_untracked()
+            .map(|(_, r)| {
+                let mut v: Vec<Uuid> = r
+                    .lignes
+                    .iter()
+                    .filter(|l| l.resultat == "a_faire")
+                    .map(|l| l.service_id)
+                    .collect();
+                v.sort();
+                v.dedup();
+                v
+            })
+            .unwrap_or_default();
+        if ids.is_empty() {
+            return;
+        }
+        if let Some(mut b) = corps(false) {
+            b.service_ids = Some(ids);
             ecriture.lancer(async move {
                 let r = session::client().remplacer_agent_services(&b).await?;
                 let phrase = phrase_remplacement(&r);
