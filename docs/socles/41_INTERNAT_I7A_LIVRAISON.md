@@ -19,8 +19,11 @@ Choix du lot : I7 (familles et élèves) n'avait ni code ni PR ; I7a est sa part
 
 ## Non fait, limites
 - Pas d'action `internat.bilan.publier` distincte : `internat.gerer` (comme I8), pour ne pas changer `Action::TOUTES`.
-- `jour_bilan` (jeudi, S-4114) n'est pas appliqué : la génération est à la demande, aucune veille planifiée.
-- `majeur_info_parents = si_a_charge` est traité comme « toujours » (le socle 4 ne fournit pas encore la prise en charge fiscale).
+- Génération et publication à la demande, à partir du jeudi de la semaine (S-4114) ; aucune veille planifiée, `jour_bilan` non lu.
+- Parents d'un majeur : lecture et avis seulement si `majeur_info_parents = toujours` (`si_a_charge` refusé, comme `famille_lecture_tx`).
+- Péremption : à la publication, une ligne calculée non corrigée dont la source a changé bloque (régénérer) ; une donnée apparue après la génération n'est pas détectée. Un fait masqué après son ajout est retiré à la publication.
+- Portée du personnel et élèves protégés : `personnel_exiger` sur chaque geste ; les listes filtrent.
+- Droit : `internat.gerer` au lieu de `internat.bilan.publier` / `internat.rediger_bilan` (écart à la conception, pour ne pas changer `Action::TOUTES`).
 - Brouillon rédigé par l'IA (INT-203 côté IA, INT-249) : lot I13. Récapitulatif hebdomadaire des sorties (INT-201), planning (INT-200), avis d'absence aux familles (INT-205, INT-206), inscription de l'élève aux activités (INT-208) : tranches suivantes d'I7.
 - Un bilan publié ne se corrige pas : une correction passera par un bilan rectificatif (à concevoir).
 - Écrans web et mobiles : non.

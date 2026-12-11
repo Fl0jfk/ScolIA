@@ -280,6 +280,11 @@ async fn generer_tx(
 }
 
 impl PgEnt {
+    /// Portée du personnel et visibilité d'un élève protégé (R-IT30, E7) pour une action sur le bilan d'un élève.
+    async fn exiger_portee_bilan(&self, etab: Uuid, actor: Uuid, role: &str, eleve: Uuid) -> Result<(), EntDbError> {
+        self.personnel_exiger(etab, actor, role, &[Action::InternatGerer], eleve).await
+    }
+
     async fn exiger_gerer_bilan(&self, etab: Uuid, actor: Uuid, role: &str) -> Result<(), EntDbError> {
         self.fin_exiger(etab, actor, role, Action::InternatGerer).await
     }
@@ -296,11 +301,11 @@ impl PgEnt {
     ) -> Result<BilanDto, EntDbError> {
         self.exiger_gerer_bilan(etab, actor, role).await?;
         verifier_lundi(s.semaine_du)?;
-        self.exiger_eleve_visible(etab, actor, role, s.eleve_id).await?;
+        self.exiger_portee_bilan(etab, actor, role, s.eleve_id).await?;
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
         let aujourdhui = jour_local_tx(&mut tx, etab, maintenant).await?;
-        if s.semaine_du > aujourdhui {
-            return Err(invalide("la semaine n'a pas encore commencé"));
+        if s.semaine_du + Duration::days(3) > aujourdhui {
+            return Err(invalide("le bilan se prépare à partir du jeudi de la semaine"));
         }
         let loge: bool = sqlx::query_scalar(
             "SELECT EXISTS (SELECT 1 FROM ent_internat_affectation \
@@ -337,8 +342,8 @@ impl PgEnt {
         verifier_lundi(s.semaine_du)?;
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
         let aujourdhui = jour_local_tx(&mut tx, etab, maintenant).await?;
-        if s.semaine_du > aujourdhui {
-            return Err(invalide("la semaine n'a pas encore commencé"));
+        if s.semaine_du + Duration::days(3) > aujourdhui {
+            return Err(invalide("le bilan se prépare à partir du jeudi de la semaine"));
         }
         let eleves: Vec<Uuid> = sqlx::query_scalar(
             "SELECT DISTINCT eleve_id FROM ent_internat_affectation \
@@ -352,6 +357,9 @@ impl PgEnt {
         .map_err(db)?;
         let (mut generes, mut deja) = (0_i64, 0_i64);
         for e in eleves {
+            if self.exiger_portee_bilan(etab, actor, role, e).await.is_err() {
+                continue;
+            }
             if generer_tx(&mut tx, etab, actor, e, s.semaine_du, maintenant).await?.is_some() {
                 generes += 1;
             } else {
@@ -383,7 +391,10 @@ impl PgEnt {
         .map_err(db)?;
         let mut out = Vec::new();
         for id in ids {
-            out.push(bilan_dto_tx(&mut tx, etab, id).await?);
+            let d = bilan_dto_tx(&mut tx, etab, id).await?;
+            if self.exiger_portee_bilan(etab, actor, role, d.eleve_id).await.is_ok() {
+                out.push(d);
+            }
         }
         tx.commit().await.map_err(db)?;
         Ok(out)
@@ -400,6 +411,7 @@ impl PgEnt {
         self.exiger_gerer_bilan(etab, actor, role).await?;
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
         let dto = bilan_dto_tx(&mut tx, etab, id).await?;
+        self.exiger_portee_bilan(etab, actor, role, dto.eleve_id).await?;
         tx.commit().await.map_err(db)?;
         Ok(dto)
     }
@@ -438,6 +450,7 @@ impl PgEnt {
         self.exiger_gerer_bilan(etab, actor, role).await?;
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
         let (eleve, lundi) = Self::brouillon_tx(&mut tx, etab, bilan).await?;
+        self.exiger_portee_bilan(etab, actor, role, eleve).await?;
         let f: Option<(Uuid, NaiveDate, Option<DateTime<Utc>>, String)> = sqlx::query_as(
             "SELECT l.eleve_id, l.nuit, l.masque_le, c.libelle FROM ent_internat_liaison l \
                JOIN ent_internat_liaison_code c ON c.etablissement_id = l.etablissement_id AND c.code = l.code \
@@ -514,9 +527,10 @@ impl PgEnt {
         self.exiger_gerer_bilan(etab, actor, role).await?;
         let texte = texte_propre(&s.texte)?;
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
-        Self::brouillon_tx(&mut tx, etab, bilan).await?;
+        let (eleve, _) = Self::brouillon_tx(&mut tx, etab, bilan).await?;
+        self.exiger_portee_bilan(etab, actor, role, eleve).await?;
         let n = sqlx::query(
-            "UPDATE ent_internat_bilan_ligne SET texte = $4 WHERE etablissement_id = $1 AND bilan_id = $2 AND id = $3",
+            "UPDATE ent_internat_bilan_ligne SET texte = $4, modifiee = true WHERE etablissement_id = $1 AND bilan_id = $2 AND id = $3",
         )
         .bind(etab)
         .bind(bilan)
@@ -545,7 +559,8 @@ impl PgEnt {
     ) -> Result<BilanDto, EntDbError> {
         self.exiger_gerer_bilan(etab, actor, role).await?;
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
-        Self::brouillon_tx(&mut tx, etab, bilan).await?;
+        let (eleve, _) = Self::brouillon_tx(&mut tx, etab, bilan).await?;
+        self.exiger_portee_bilan(etab, actor, role, eleve).await?;
         let n = sqlx::query(
             "DELETE FROM ent_internat_bilan_ligne WHERE etablissement_id = $1 AND bilan_id = $2 AND id = $3",
         )
@@ -577,8 +592,40 @@ impl PgEnt {
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
         let (eleve, lundi) = Self::brouillon_tx(&mut tx, etab, bilan).await?;
         let aujourdhui = jour_local_tx(&mut tx, etab, maintenant).await?;
-        if lundi > aujourdhui {
-            return Err(invalide("la semaine n'a pas encore commencé"));
+        if lundi + Duration::days(3) > aujourdhui {
+            return Err(invalide("le bilan se publie à partir du jeudi de la semaine"));
+        }
+        self.exiger_portee_bilan(etab, actor, role, eleve).await?;
+        // R-IT9 : un fait masqué depuis son ajout ne part pas aux titulaires.
+        sqlx::query(
+            "DELETE FROM ent_internat_bilan_ligne l WHERE l.etablissement_id = $1 AND l.bilan_id = $2 \
+                AND l.liaison_id IS NOT NULL AND EXISTS (SELECT 1 FROM ent_internat_liaison f \
+                  WHERE f.etablissement_id = l.etablissement_id AND f.id = l.liaison_id AND f.masque_le IS NOT NULL)",
+        )
+        .bind(etab)
+        .bind(bilan)
+        .execute(&mut *tx)
+        .await
+        .map_err(db)?;
+        // Péremption : une ligne calculée non corrigée dont la source a changé depuis la génération (absence annulée,
+        // sortie refusée, nuit corrigée) ne part pas : la personne régénère. Les lignes retirées ou corrigées à la main
+        // ne sont jamais recréées ni écrasées ; une donnée apparue après la génération n'est pas détectée ici.
+        let fraiches: Vec<String> = lignes_calculees_tx(&mut tx, etab, eleve, lundi)
+            .await?
+            .into_iter()
+            .map(|(_, t)| t)
+            .collect();
+        let stockees: Vec<String> = sqlx::query_scalar(
+            "SELECT texte FROM ent_internat_bilan_ligne \
+              WHERE etablissement_id = $1 AND bilan_id = $2 AND nature <> 'fait_publie' AND NOT modifiee",
+        )
+        .bind(etab)
+        .bind(bilan)
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(db)?;
+        if stockees.iter().any(|t| !fraiches.contains(t)) {
+            return Err(conflit("les données de la semaine ont changé : régénérez le brouillon avant de publier"));
         }
         let n: i64 = sqlx::query_scalar(
             "SELECT count(*) FROM ent_internat_bilan_ligne WHERE etablissement_id = $1 AND bilan_id = $2",
@@ -602,18 +649,33 @@ impl PgEnt {
         .execute(&mut *tx)
         .await
         .map_err(db)?;
-        publier(
-            &mut tx,
-            etab,
-            types::INTERNAT_BILAN_HEBDOMADAIRE,
-            AggregateKind::Internat,
-            bilan,
-            Some(eleve),
-            json!({ "semaine_du": lundi.to_string(), "lignes": n }),
-            Some(actor),
-            Causalite::default(),
-        )
-        .await?;
+        // R-IT22 : l'avis aux titulaires d'un majeur n'est émis que si le règlement le prévoit (`toujours`).
+        let informer: bool = if eleve_majeur_tx(&mut tx, etab, eleve, aujourdhui).await? {
+            sqlx::query_scalar(
+                "SELECT EXISTS (SELECT 1 FROM ent_internat_parametres \
+                  WHERE etablissement_id = $1 AND majeur_info_parents = 'toujours')",
+            )
+            .bind(etab)
+            .fetch_one(&mut *tx)
+            .await
+            .map_err(db)?
+        } else {
+            true
+        };
+        if informer {
+            publier(
+                &mut tx,
+                etab,
+                types::INTERNAT_BILAN_HEBDOMADAIRE,
+                AggregateKind::Internat,
+                bilan,
+                Some(eleve),
+                json!({ "semaine_du": lundi.to_string(), "lignes": n }),
+                Some(actor),
+                Causalite::default(),
+            )
+            .await?;
+        }
         let dto = bilan_dto_tx(&mut tx, etab, bilan).await?;
         tx.commit().await.map_err(db)?;
         Ok(dto)
@@ -640,15 +702,17 @@ impl PgEnt {
                     return Err(EntDbError::Forbidden);
                 }
                 if eleve_majeur_tx(&mut tx, etab, eleve, jour).await? {
-                    let refus: bool = sqlx::query_scalar(
+                    // R-IT22 : les parents d'un majeur ne lisent que si le règlement le prévoit (`toujours`) ;
+                    // « si_a_charge » vise les payeurs, notion non lue ici : lecture refusée (décision prudente).
+                    let autorise: bool = sqlx::query_scalar(
                         "SELECT EXISTS (SELECT 1 FROM ent_internat_parametres \
-                          WHERE etablissement_id = $1 AND majeur_info_parents = 'jamais')",
+                          WHERE etablissement_id = $1 AND majeur_info_parents = 'toujours')",
                     )
                     .bind(etab)
                     .fetch_one(&mut *tx)
                     .await
                     .map_err(db)?;
-                    if refus {
+                    if !autorise {
                         return Err(EntDbError::Forbidden);
                     }
                 }

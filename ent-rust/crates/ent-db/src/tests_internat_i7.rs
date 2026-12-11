@@ -9,6 +9,7 @@
 //! | INT-203 (brouillon calculé : nuits, retard, absence, sortie ; infirmerie jamais comptée ; idempotent) | `bilan_brouillon_calcule` |
 //! | INT-204, R-IT9 (fait choisi et relu, un seul bilan, masqué refusé, publication, figé, événement) | `bilan_relecture_publication_et_gel` |
 //! | INT-202, INT-207 (famille : titulaire et élève lui-même, brouillon invisible, autre famille refusée) | `bilan_famille_et_eleve` |
+//! | R-IT9 (masquage tardif), jeudi, péremption | `bilan_masquage_tardif_jeudi_et_peremption` |
 //! | Gardes (lundi, futur, non interne, droits, gardes SQL) | `bilan_gardes_et_droits` |
 
 use super::tests_internat_i2::{banc, eleve_fixe, est_interdit, refus_de, utc, Banc, CPE};
@@ -268,7 +269,17 @@ async fn bilan_famille_et_eleve() {
     semaine_type(&b, majeur).await;
     let d = b.ent.generer_bilan_a(b.etab, b.cpe, CPE, &generer(majeur), vendredi()).await.unwrap();
     b.ent.publier_bilan_a(b.etab, b.cpe, CPE, d.id, vendredi()).await.unwrap();
-    sqlx::query("INSERT INTO ent_internat_parametres (etablissement_id, majeur_info_parents) VALUES ($1,'jamais') ON CONFLICT (etablissement_id) DO UPDATE SET majeur_info_parents = 'jamais'")
+    // Défaut (« si_a_charge ») : refusé, et aucun avis aux titulaires.
+    assert!(est_interdit(&b.ent.bilans_famille_a(b.etab, p2, PARENT, majeur, vendredi()).await));
+    assert_eq!(b.evenements("internat.bilan_hebdomadaire").await.len(), 1, "seul l'avis du mineur");
+    // Règlement « toujours » : le parent lit.
+    sqlx::query("INSERT INTO ent_internat_parametres (etablissement_id, majeur_info_parents) VALUES ($1,'toujours') ON CONFLICT (etablissement_id) DO UPDATE SET majeur_info_parents = 'toujours'")
+        .bind(b.etab)
+        .execute(b.ent.pool_verif())
+        .await
+        .unwrap();
+    assert_eq!(b.ent.bilans_famille_a(b.etab, p2, PARENT, majeur, vendredi()).await.unwrap().len(), 1);
+    sqlx::query("UPDATE ent_internat_parametres SET majeur_info_parents = 'jamais' WHERE etablissement_id = $1")
         .bind(b.etab)
         .execute(b.ent.pool_verif())
         .await
@@ -286,7 +297,7 @@ async fn bilan_gardes_et_droits() {
         .ent
         .generer_bilan_a(b.etab, b.cpe, CPE, &BilanGenererDto { eleve_id: e, semaine_du: j(9) }, vendredi())
         .await;
-    assert!(refus_de(&r, "pas encore commencé"));
+    assert!(refus_de(&r, "jeudi"));
     let externe = eleve_fixe(&b.ent, b.etab, "Externe").await;
     let r = b.ent.generer_bilan_a(b.etab, b.cpe, CPE, &generer(externe), vendredi()).await;
     assert!(refus_de(&r, "pas logé"));
@@ -308,4 +319,43 @@ async fn bilan_gardes_et_droits() {
         .execute(b.ent.pool_verif())
         .await;
     assert!(r.is_err());
+}
+
+/// R-IT9 : un fait masqué après son ajout ne part pas ; le bilan ne se prépare qu'à partir du jeudi ; une donnée qui
+/// change après une correction manuelle bloque la publication.
+#[tokio::test]
+async fn bilan_masquage_tardif_jeudi_et_peremption() {
+    let Some(b) = banc().await else { return };
+    let e = b.a[0];
+    semaine_type(&b, e).await;
+    let mercredi = utc(2026, 3, 4, 17, 0);
+    let r = b.ent.generer_bilan_a(b.etab, b.cpe, CPE, &generer(e), mercredi).await;
+    assert!(refus_de(&r, "jeudi"));
+    let d = b.ent.generer_bilan_a(b.etab, b.cpe, CPE, &generer(e), vendredi()).await.unwrap();
+    let f = liaison(&b, e, j(3), false).await;
+    let d = b
+        .ent
+        .ajouter_fait_bilan_a(b.etab, b.cpe, CPE, d.id, &BilanFaitAjoutDto { liaison_id: f, texte: None })
+        .await
+        .unwrap();
+    assert_eq!(d.lignes.len(), 5);
+    sqlx::query("UPDATE ent_internat_liaison SET masque_le = now(), masque_par_user_id = $2 WHERE id = $1")
+        .bind(f)
+        .bind(b.cpe)
+        .execute(b.ent.pool_verif())
+        .await
+        .unwrap();
+    // Une ligne corrigée à la main, puis une absence annulée : la publication demande de régénérer.
+    b.ent
+        .modifier_ligne_bilan_a(b.etab, b.cpe, CPE, d.id, d.lignes[0].id, &BilanLigneTexteDto { texte: "Quatre nuits.".into() })
+        .await
+        .unwrap();
+    sqlx::query("UPDATE ent_internat_absence SET statut = 'annulee' WHERE etablissement_id = $1 AND eleve_id = $2")
+        .bind(b.etab)
+        .bind(e)
+        .execute(b.ent.pool_verif())
+        .await
+        .unwrap();
+    let r = b.ent.publier_bilan_a(b.etab, b.cpe, CPE, d.id, vendredi()).await;
+    assert!(refus_de(&r, "régénérez"));
 }

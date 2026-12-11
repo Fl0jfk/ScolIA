@@ -45,6 +45,8 @@ CREATE TABLE IF NOT EXISTS public.ent_internat_bilan_ligne (
     liaison_id UUID,
     texte TEXT NOT NULL CHECK (char_length(btrim(texte)) BETWEEN 1 AND 500),
     rang INTEGER NOT NULL DEFAULT 0,
+    -- Texte corrigé par la personne qui relit : le recalcul de la publication le respecte.
+    modifiee BOOLEAN NOT NULL DEFAULT false,
     cree_le TIMESTAMPTZ NOT NULL DEFAULT now(),
     CONSTRAINT ent_internat_bilan_ligne_etab_id_uq UNIQUE (etablissement_id, id),
     CONSTRAINT ent_internat_bilan_ligne_bilan_cfk FOREIGN KEY (etablissement_id, bilan_id)
