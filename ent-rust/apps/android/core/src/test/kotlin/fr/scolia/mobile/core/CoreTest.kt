@@ -181,6 +181,17 @@ class CapacitesTest {
     }
 
     @Test
+    fun inclusion_in10b_convocations_pour_la_famille_et_l_eleve_liste_pour_qui_lit_les_amenagements() {
+        assertTrue(Capacites.espacePour(me("parent"), emptyList()).contient(Module.MES_CONVOCATIONS))
+        assertTrue(Capacites.espacePour(me("eleve", "el1"), emptyList()).contient(Module.MES_CONVOCATIONS))
+        assertFalse(Capacites.espacePour(me("prof"), droitsProf).contient(Module.MES_CONVOCATIONS))
+        val lecteur = listOf(Droit("amenagements.lire", "mes_classes"))
+        assertTrue(Capacites.espacePour(me("prof"), droitsProf + lecteur).contient(Module.ELEVES_AMENAGES))
+        assertFalse(Capacites.espacePour(me("prof"), droitsProf).contient(Module.ELEVES_AMENAGES), "sans le droit, pas de liste")
+        assertFalse(Capacites.espacePour(me("parent"), emptyList()).contient(Module.ELEVES_AMENAGES))
+    }
+
+    @Test
     fun saisie_de_notes_par_la_grille_avec_le_droit() {
         // Palier « notes eva » : la saisie passe par `/eva/*` (l'ancienne `POST /eleves/{id}/notes` reste fermée, 410).
         val e = Capacites.espacePour(me("x"), listOf(Droit("notes.saisir", "designes", listOf("c1"))))

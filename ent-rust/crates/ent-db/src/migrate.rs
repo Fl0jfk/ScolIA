@@ -959,6 +959,7 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("2966_cg2_budget"),
     // Socle 49 (paie), lot RH11 (2980 : référentiels datés et sourcés ; **fin de tableau**, règle 38). Sa fonction porte son `search_path`.
     m!("2980_paie_rh11_referentiels"),
+<<<<<<< HEAD
     // Socle 30 (assistant IA, cœur IA), lot CH1 (plage 2600–2619) : réglages de l'assistant par établissement (inactif par
     // défaut, activation soumise à l'AIPD attestée), fournisseurs autorisés, tâches ouvertes par profil, ouvertures
     // familles et élèves, langues. **Fin de tableau**, règle 38 ; aucune fonction. `MIGRATION_TAG` inchangé.
@@ -972,6 +973,13 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     // Socle 30, lot CH4 (suite) : marque « hors IA » d'un élève (R-CH31), une seule marque active par élève, historique conservé.
     // Fin de tableau, règle 38 ; aucune fonction. `MIGRATION_TAG` inchangé.
     m!("2605_ia_exclusion"),
+=======
+    // Socle 9 (interopérabilité), plage 3900–3999 : lot X1b (moteur d'échanges : paramétrage, réception et lots,
+    // enregistrements). **Fin de tableau**, règle 38. Numéros sous 6434 : `MIGRATION_TAG` inchangé.
+    m!("3900_echanges_parametres"),
+    m!("3901_echanges_reception_lot"),
+    m!("3902_echanges_enregistrements"),
+>>>>>>> origin/ENT
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
