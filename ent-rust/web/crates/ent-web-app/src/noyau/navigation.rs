@@ -112,6 +112,9 @@ pub const FIN_DE_PERIODE: &str = "/web/evaluations/fin-de-periode";
 pub const SECRETARIAT_BULLETINS: &str = "/web/evaluations/secretariat";
 pub const GUICHET_BULLETINS: &str = "/web/evaluations/guichet-bulletins";
 pub const CORRECTIONS_NOTES: &str = "/web/evaluations/corrections";
+/// Référentiels de compétences et paramètres de l'année (socle 22, C1) : direction et administrateur ; le serveur reste juge.
+pub const COMPETENCES: &str = "/web/competences/referentiels";
+pub const COMPETENCES_ELEVES: &str = "/web/competences/eleves";
 pub const MESSAGES: &str = "/web/messages";
 pub const SECURITE: &str = "/web/securite";
 pub const POLITIQUE_SECURITE: &str = "/web/direction/securite";
@@ -404,6 +407,24 @@ pub fn entrees_avec_moteur(droits: Droits, moteur: &DroitsMoteur) -> Vec<EntreeN
         v.push(entree(
             "Évaluations communes",
             EVALUATIONS_COMMUNES,
+            NomIcone::Ecole,
+        ));
+    }
+    // Socle 22 (C1) : seules les entrées de gestion ont un lien de menu ; la lecture s'atteint depuis l'écran.
+    if droits.personnel
+        && (moteur.a("competences.referentiels_gerer") || moteur.a("competences.parametrer"))
+    {
+        v.push(entree(
+            "Référentiels de compétences",
+            COMPETENCES,
+            NomIcone::Ecole,
+        ));
+    }
+    // Socle 22 (C2, C3a) : positionner les élèves et poser les synthèses, pour qui peut évaluer.
+    if droits.personnel && moteur.a("competences.evaluer") {
+        v.push(entree(
+            "Compétences des élèves",
+            COMPETENCES_ELEVES,
             NomIcone::Ecole,
         ));
     }
