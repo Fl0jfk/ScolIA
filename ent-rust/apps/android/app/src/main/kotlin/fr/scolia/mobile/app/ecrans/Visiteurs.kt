@@ -172,12 +172,13 @@ fun EcranVisiteurs(modele: AppModele) {
 @Composable
 private fun FormulaireArrivee(modele: AppModele, annuler: () -> Unit, fait: (VisiteAccueil) -> Unit) {
     val client = modele.client!!
-    var nom by rememberSaveable { mutableStateOf("") }
-    var prenom by rememberSaveable { mutableStateOf("") }
-    var organisme by rememberSaveable { mutableStateOf("") }
+    // Noms d'adultes : en mémoire seulement (jamais dans l'état d'instance sauvegardé).
+    var nom by remember { mutableStateOf("") }
+    var prenom by remember { mutableStateOf("") }
+    var organisme by remember { mutableStateOf("") }
     var motif by rememberSaveable { mutableStateOf("rendez_vous") }
-    var service by rememberSaveable { mutableStateOf("") }
-    var badge by rememberSaveable { mutableStateOf("") }
+    var service by remember { mutableStateOf("") }
+    var badge by remember { mutableStateOf("") }
     var pieceVue by rememberSaveable { mutableStateOf(false) }
     var accompagnants by rememberSaveable { mutableStateOf("") }
     var tente by remember { mutableStateOf(false) }

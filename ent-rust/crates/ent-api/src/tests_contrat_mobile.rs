@@ -1448,7 +1448,7 @@ async fn contrat_mobile_banc_de_parite() {
         }
     }
     // Accueil (AC7) : arrivée et départ refusés (403 ou 404 codé) au professeur, aux familles, à l'élève et au
-    // personnel d'un autre établissement ; aucune trace laissée.
+    // professeur d'un autre établissement (le rôle seul n'a pas le droit : le cloisonnement entre établissements des écritures de l'accueil relève de la RLS et des tests d'`ent-db`) ; aucune trace laissée.
     let visite = b
         .cas
         .iter()
