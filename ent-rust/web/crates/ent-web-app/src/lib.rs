@@ -94,6 +94,7 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("personnels/agents/:id/depart") view=modules::personnels_depart::PageDepartAgent/>
                     <Route path=path!("personnels/annuaire") view=modules::personnels_annuaire::PageAnnuaire/>
                     <Route path=path!("personnels/agents/:id") view=modules::personnels_annuaire::PageFicheAgent/>
+                    <Route path=path!("personnels/mon-espace") view=modules::personnels_moi::PageMonEspace/>
                     <Route path=path!("personnels/missions") view=modules::personnels_missions::PageMissions/>
                     <Route path=path!("personnels/repartition") view=modules::personnels_repartition::PageRepartition/>
                     <Route path=path!("personnels/revue-acces") view=modules::personnels_revue::PageRevueAcces/>

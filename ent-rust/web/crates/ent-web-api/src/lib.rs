@@ -73,6 +73,7 @@ mod personnels_invitation;
 pub use personnels_invitation::SaisieAcceptation;
 mod personnels_depart;
 mod personnels_missions;
+mod personnels_moi;
 mod personnels_repartition;
 mod personnels_revue;
 mod portail;
