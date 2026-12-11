@@ -212,10 +212,11 @@ impl PgEnt {
         };
         if let Some(s) = session {
             sqlx::query(
-                "UPDATE ent_session SET revoked_at = $2 WHERE id = $1 AND revoked_at IS NULL",
+                "UPDATE ent_session SET revoked_at = $2 WHERE id = $1 AND user_id = $3 AND revoked_at IS NULL",
             )
             .bind(s)
             .bind(maintenant)
+            .bind(user_id)
             .execute(&mut *tx)
             .await?;
         }
