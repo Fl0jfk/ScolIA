@@ -933,7 +933,9 @@ pub enum Portee {
 }
 
 impl Action {
-    pub const TOUTES: [Action; 382] = [
+    /// Liste des actions, dans l'ordre historique (les nouvelles s'ajoutent à la fin). Aucun nombre à tenir à la
+    /// main : la longueur de `TOUTES` est celle de cette liste (deux lots fusionnés en parallèle ne se contredisent plus).
+    const LISTE_TOUTES: &'static [Action] = &[
         Action::NotesLire,
         Action::NotesSaisir,
         Action::CompetencesEvaluer,
@@ -1356,6 +1358,17 @@ impl Action {
         Action::SantePremiersSecours,
         Action::SanteMouvementsLire,
     ];
+
+    /// Toutes les actions : tableau de la longueur de `LISTE_TOUTES`, recopié à la compilation (même type qu'avant).
+    pub const TOUTES: [Action; Self::LISTE_TOUTES.len()] = {
+        let mut sortie = [Self::LISTE_TOUTES[0]; Self::LISTE_TOUTES.len()];
+        let mut i = 0;
+        while i < Self::LISTE_TOUTES.len() {
+            sortie[i] = Self::LISTE_TOUTES[i];
+            i += 1;
+        }
+        sortie
+    };
 
     pub fn code(self) -> &'static str {
         match self {
