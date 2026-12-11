@@ -443,6 +443,9 @@ pub mod types {
     pub const INTERNAT_INSTALLATION_ANNULEE: &str = "internat.installation_annulee";
     /// Année de l'internat close : date de fin posée, compteurs.
     pub const INTERNAT_ANNEE_CLOSE: &str = "internat.annee_close";
+    // Socle 41, lot I9a : nuits du mois transmises au 24. Identifiants, mois et compteurs ; jamais de montant ni de cause.
+    /// Nuits du mois calculées pour la facturation : mois, élèves, versions ajoutées.
+    pub const INTERNAT_NUITS_MOIS: &str = "internat.nuits_mois";
     pub const DISPENSE_VS: &str = "vs.dispense";
     pub const DISPENSE_VS_CLOTURE: &str = "vs.dispense_cloture";
     pub const JOURNAL_ENTREE: &str = "journal.entree";

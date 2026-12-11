@@ -266,6 +266,9 @@ async fn internat_api_aucune_route_sans_session() {
         ("GET", "/internat/rentree/capacite?date=2026-09-01".into()),
         ("GET", format!("/internat/rentree/tableau?annee_id={id}")),
         ("POST", "/internat/rentree/cloture".into()),
+        // Lot I9a : nuits du mois.
+        ("GET", "/internat/nuits-mois?mois=2026-09-01".into()),
+        ("POST", "/internat/nuits-mois/calculer".into()),
     ];
     for (methode, uri) in routes {
         let corps = if methode == "GET" || methode == "DELETE" { None } else { Some(json!({})) };
