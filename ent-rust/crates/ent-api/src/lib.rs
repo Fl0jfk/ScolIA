@@ -75,6 +75,8 @@ mod structure_offre;
 mod structure_periodes;
 mod comptabilite;
 mod materiel;
+mod messagerie_m2_m4;
+mod messagerie_m3;
 mod voyages;
 mod voyages_achats;
 mod voyages_v0d;
@@ -437,6 +439,10 @@ mod tests_l6;
 mod tests_l3;
 #[cfg(all(test, feature = "labo"))]
 mod tests_flux_m12;
+#[cfg(all(test, feature = "labo"))]
+mod tests_messagerie_m3_http;
+#[cfg(all(test, feature = "labo"))]
+mod tests_messagerie_m2_m4_http;
 #[cfg(all(test, feature = "labo"))]
 mod tests_internat;
 #[cfg(all(test, feature = "labo"))]
