@@ -396,7 +396,10 @@ impl ApiClient {
     }
 
     /// `PUT /comptabilite/fonds-dedies`.
-    pub async fn cg_poser_fonds_dedie(&self, b: &FondsDedieBody) -> Result<FondsDedieDto, ApiError> {
+    pub async fn cg_poser_fonds_dedie(
+        &self,
+        b: &FondsDedieBody,
+    ) -> Result<FondsDedieDto, ApiError> {
         self.appel(Methode::Put, "/comptabilite/fonds-dedies", Some(corps(b)?))
             .await
     }

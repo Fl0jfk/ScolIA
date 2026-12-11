@@ -460,7 +460,13 @@ pub struct SuiviBudgetDto {
 // ── Immobilisations, subventions, fonds dédiés (lot CG10, §15) ──────────────────────────────────────────────────
 
 /// Catégories d'immobilisation : le plan livré en fixe les comptes (immobilisation, amortissement).
-pub const CATEGORIES_IMMOBILISATION: [&str; 5] = ["logiciel", "construction", "materiel", "informatique", "mobilier"];
+pub const CATEGORIES_IMMOBILISATION: [&str; 5] = [
+    "logiciel",
+    "construction",
+    "materiel",
+    "informatique",
+    "mobilier",
+];
 
 /// Corps de `POST /comptabilite/immobilisations` (`immobilisations.gerer`).
 #[derive(Clone, Debug, Serialize, Deserialize)]

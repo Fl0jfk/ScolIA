@@ -101,7 +101,8 @@ pub fn phrase_rapport(r: &RapportDotationsDto) -> String {
 }
 
 fn date(s: &str, nom: &str) -> Result<NaiveDate, String> {
-    NaiveDate::parse_from_str(s.trim(), "%Y-%m-%d").map_err(|_| format!("{nom} : date obligatoire."))
+    NaiveDate::parse_from_str(s.trim(), "%Y-%m-%d")
+        .map_err(|_| format!("{nom} : date obligatoire."))
 }
 
 pub fn composer_bien(
@@ -208,7 +209,9 @@ pub fn composer_reception(
     }
     let p = piece.trim();
     if p.is_empty() || p.chars().count() > 120 {
-        return Err("Référence de la pièce (relevé, avis de virement) : 1 à 120 caractères.".into());
+        return Err(
+            "Référence de la pièce (relevé, avis de virement) : 1 à 120 caractères.".into(),
+        );
     }
     Ok(RecevoirSubventionBody {
         montant_centimes: m,
@@ -260,10 +263,16 @@ fn lignes_plan(p: &PlanAmortissementDto) -> Vec<String> {
 }
 
 fn options_categories() -> Vec<(String, String)> {
-    ["logiciel", "construction", "materiel", "informatique", "mobilier"]
-        .iter()
-        .map(|c| (c.to_string(), libelle_categorie(c).to_string()))
-        .collect()
+    [
+        "logiciel",
+        "construction",
+        "materiel",
+        "informatique",
+        "mobilier",
+    ]
+    .iter()
+    .map(|c| (c.to_string(), libelle_categorie(c).to_string()))
+    .collect()
 }
 
 fn options_motifs() -> Vec<(String, String)> {
@@ -286,7 +295,10 @@ fn options_natures() -> Vec<(String, String)> {
 }
 
 fn options_financeur() -> Vec<(String, String)> {
-    vec![("oui".into(), "Publique".into()), ("non".into(), "Privée".into())]
+    vec![
+        ("oui".into(), "Publique".into()),
+        ("non".into(), "Privée".into()),
+    ]
 }
 
 #[component]
@@ -552,7 +564,10 @@ mod tests {
     fn ligne_d_un_bien_et_sortie() {
         let mut b = bien();
         let s = ligne_bien(&b);
-        assert!(s.contains("I000001") && s.contains("36 mois") && s.contains("01/09/2026"), "{s}");
+        assert!(
+            s.contains("I000001") && s.contains("36 mois") && s.contains("01/09/2026"),
+            "{s}"
+        );
         b.sortie_le = NaiveDate::from_ymd_opt(2027, 3, 1);
         b.sortie_motif = Some("rebut".into());
         assert!(ligne_bien(&b).contains("mis au rebut le 01/03/2027"));
@@ -562,10 +577,26 @@ mod tests {
 
     #[test]
     fn composition_d_un_bien() {
-        let b = composer_bien(" Projecteur ", "informatique", "2026-09-01", "1 200,50", "36", " FF-1 ").unwrap();
-        assert_eq!((b.libelle.as_str(), b.cout_centimes, b.duree_mois), ("Projecteur", 120_050, Some(36)));
+        let b = composer_bien(
+            " Projecteur ",
+            "informatique",
+            "2026-09-01",
+            "1 200,50",
+            "36",
+            " FF-1 ",
+        )
+        .unwrap();
+        assert_eq!(
+            (b.libelle.as_str(), b.cout_centimes, b.duree_mois),
+            ("Projecteur", 120_050, Some(36))
+        );
         assert_eq!(b.facture_ref.as_deref(), Some("FF-1"));
-        assert_eq!(composer_bien("X", "mobilier", "2026-09-01", "10", "", "").unwrap().duree_mois, None);
+        assert_eq!(
+            composer_bien("X", "mobilier", "2026-09-01", "10", "", "")
+                .unwrap()
+                .duree_mois,
+            None
+        );
         assert!(composer_bien(" ", "mobilier", "2026-09-01", "10", "", "").is_err());
         assert!(composer_bien("X", "", "2026-09-01", "10", "", "").is_err());
         assert!(composer_bien("X", "mobilier", "", "10", "", "").is_err());
@@ -576,23 +607,48 @@ mod tests {
 
     #[test]
     fn sortie_subvention_et_fonds() {
-        assert_eq!(composer_sortie("2027-03-01", "cession", "50").unwrap().prix_cession_centimes, Some(5_000));
-        assert_eq!(composer_sortie("2027-03-01", "rebut", "50").unwrap().prix_cession_centimes, None);
+        assert_eq!(
+            composer_sortie("2027-03-01", "cession", "50")
+                .unwrap()
+                .prix_cession_centimes,
+            Some(5_000)
+        );
+        assert_eq!(
+            composer_sortie("2027-03-01", "rebut", "50")
+                .unwrap()
+                .prix_cession_centimes,
+            None
+        );
         assert!(composer_sortie("2027-03-01", "cession", "").is_err());
         assert!(composer_sortie("2027-03-01", "vol", "").is_err());
-        let s = composer_subvention("Région", "investissement", true, "6 000", "2026-09-15").unwrap();
+        let s =
+            composer_subvention("Région", "investissement", true, "6 000", "2026-09-15").unwrap();
         assert_eq!((s.montant_centimes, s.publique), (600_000, true));
         assert!(composer_subvention("Région", "autre", true, "6000", "2026-09-15").is_err());
         assert!(composer_reception("100", "2026-10-01", " ").is_err());
-        assert_eq!(composer_reception("100", "2026-10-01", "RB").unwrap().montant_centimes, 10_000);
+        assert_eq!(
+            composer_reception("100", "2026-10-01", "RB")
+                .unwrap()
+                .montant_centimes,
+            10_000
+        );
         let id = Uuid::from_u128(7);
-        assert_eq!(composer_fonds(&id.to_string(), &id.to_string(), "").unwrap().report_centimes, 0);
+        assert_eq!(
+            composer_fonds(&id.to_string(), &id.to_string(), "")
+                .unwrap()
+                .report_centimes,
+            0
+        );
         assert!(composer_fonds("", &id.to_string(), "10").is_err());
     }
 
     #[test]
     fn phrase_du_rapport() {
-        let vide = RapportDotationsDto { proposees: vec![], deja_proposees: 2, sans_dotation: 1 };
+        let vide = RapportDotationsDto {
+            proposees: vec![],
+            deja_proposees: 2,
+            sans_dotation: 1,
+        };
         assert!(phrase_rapport(&vide).contains("Rien de nouveau"));
     }
 }
