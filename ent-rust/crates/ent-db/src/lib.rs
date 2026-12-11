@@ -183,6 +183,7 @@ mod tests_competences_c1;
 mod tests_competences_c2;
 #[cfg(all(test, feature = "labo"))]
 mod tests_competences_c7;
+#[cfg(all(test, feature = "labo"))]
 mod tests_bourses_b0;
 #[cfg(all(test, feature = "labo"))]
 mod tests_bourses_b1;
