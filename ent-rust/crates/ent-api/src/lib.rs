@@ -3,6 +3,7 @@
 
 #[macro_use]
 mod masque;
+pub mod mobile_signature;
 pub mod anti_abus;
 pub mod purge;
 mod auth;
@@ -158,6 +159,7 @@ mod competences_c1;
 mod competences_c2;
 mod competences_c7;
 mod competences_c3;
+mod bourses_b0;
 pub mod tenant;
 mod ui;
 

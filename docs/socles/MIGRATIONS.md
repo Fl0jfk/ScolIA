@@ -871,5 +871,10 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 
 **2980** `paie_rh11_referentiels` (paramètres de plateforme datés, sourcés et à double validation ; paramètres de l'employeur ; garde `ent_trg_paie_parametre_garde` avec `search_path` posé : valeur validée immuable, fermeture ou remplacement seulement). Ajoutée **à la fin** de `migrate.rs` (règle 38). +1 table RLS (`ent_paie_param_employeur`) ; registre des données +2.
 
+### Socle 26, lot B0 (2026-12-06)
+**2610** `bourses_b0_campagnes_dossiers` (campagnes par année scolaire, dossiers de bourse avec statuts `demande` / `instruction` / `accordee` / `refusee` / `annulee`, un seul dossier actif par élève et par campagne, historique en ajout seul ; gardes : jamais de suppression, élève et campagne figés, refusé et annulé définitifs, accordé seulement annulable, version +1). Plage 2600–2619 du socle 26. Fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé. 3 tables d'établissement avec RLS (+3 au compteur du test RLS). `brs_dossier` est classée `Reste` au registre de fusion des élèves.
+
+### Socle 26, lot B1 (2026-12-10)
+**2611** `bourses_b1_motif_code` (colonne `motif_code` sur `brs_dossier` et `brs_dossier_historique`, ensemble fermé de huit motifs ; aucune nouvelle table, aucune nouvelle action). Ajoutée **à la fin** de `migrate.rs` (règle 38), après 2610 ; `MIGRATION_TAG` inchangé. Compteurs (règle 28) : `tests_rls.rs` inchangé, registre des données inchangé, sources de routes inchangées (la route `GET /moi/bourses` est dans `bourses_b0.rs`). Le texte libre du motif ne sort jamais du personnel : la famille lit le libellé du motif codé, ou un libellé générique.
 ### Socle 22, lot C7a (2026-12-11)
 **2451** `competences_c7a_echelles_motifs` (échelle propre à un élément : CECRL, LSL ou acquis, `cmp_element_echelle` ; motif interne codé d'un positionnement « non évaluable », contrainte posée sans validation des lignes existantes). Fin de tableau (règle 38), numéro sous 6434 : `MIGRATION_TAG` inchangé. 1 table d'établissement avec RLS (+1 au compteur du test RLS).
