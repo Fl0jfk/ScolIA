@@ -968,6 +968,8 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("3900_echanges_parametres"),
     m!("3901_echanges_reception_lot"),
     m!("3902_echanges_enregistrements"),
+    // Socle 48, lot CG10 : 2974 immobilisations linéaires, subventions, fonds dédiés. **Fin de tableau**, règle 38.
+    m!("2974_cg10_immobilisations"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
