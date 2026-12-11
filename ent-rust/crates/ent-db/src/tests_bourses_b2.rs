@@ -1,11 +1,24 @@
 //! Socle 26, lot B2 : pièces justificatives. Tests d'attaque contre la base locale de test (feature `labo`).
 
 use super::*;
+use crate::service::PgEnt;
 use crate::bourses_b0::{CreerCampagne, OuvrirDossier};
 use crate::bourses_b2::JoindrePiece;
 use crate::tests_evaluations::labo;
 use chrono::Duration;
 use uuid::Uuid;
+
+async fn document_de(ent: &PgEnt, etab: Uuid, eleve: Uuid) -> Uuid {
+    let id = Uuid::new_v4();
+    sqlx::query("INSERT INTO ent_eleve_document (id, etablissement_id, eleve_id, tiroir, titre) VALUES ($1, $2, $3, 'administratif', 'Pièce de test')")
+        .bind(id)
+        .bind(etab)
+        .bind(eleve)
+        .execute(ent.pool_verif())
+        .await
+        .unwrap();
+    id
+}
 
 #[tokio::test]
 async fn une_piece_se_joint_une_fois_au_dossier_de_son_eleve_et_se_retire_sans_s_effacer() {
@@ -16,18 +29,7 @@ async fn une_piece_se_joint_une_fois_au_dossier_de_son_eleve_et_se_retire_sans_s
     let cmd = CreerCampagne { annee_scolaire: format!("{n}-{}", n + 1), libelle: "Pièces".into(), ouverture: jour, cloture_prevue: jour + Duration::days(30) };
     let camp = ent.bourses_campagne_creer_for_actor(etab, compta, "compta", cmd).await.unwrap();
     let d = ent.bourses_dossier_ouvrir_for_actor(etab, compta, "compta", OuvrirDossier { campagne_id: camp.id, eleve_id: cast.eleve_lea_id, reference_externe: None }).await.unwrap();
-    let doc = |eleve: Uuid| async move {
-        let id = Uuid::new_v4();
-        sqlx::query("INSERT INTO ent_eleve_document (id, etablissement_id, eleve_id, tiroir, titre) VALUES ($1, $2, $3, 'administratif', 'Pièce de test')")
-            .bind(id)
-            .bind(etab)
-            .bind(eleve)
-            .execute(ent.pool_verif())
-            .await
-            .unwrap();
-        id
-    };
-    let (mien, autre) = (doc(cast.eleve_lea_id).await, doc(cast.eleve_tom_id).await);
+    let (mien, autre) = (document_de(&ent, etab, cast.eleve_lea_id).await, document_de(&ent, etab, cast.eleve_tom_id).await);
     let joindre = |document_id, nature: &str| JoindrePiece { document_id, nature: nature.into() };
 
     // Droit : ni la famille ni le professeur ne joignent.
