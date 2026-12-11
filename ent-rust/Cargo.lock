@@ -652,6 +652,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "ent-ia-fournisseurs"
+version = "0.1.0"
+dependencies = [
+ "reqwest",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+]
+
+[[package]]
 name = "ent-lab"
 version = "0.1.0"
 dependencies = [
