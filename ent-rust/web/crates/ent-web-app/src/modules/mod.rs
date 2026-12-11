@@ -40,6 +40,7 @@ pub mod evaluations_secretariat;
 pub mod finances;
 pub mod finances_comptes;
 pub mod formulaires;
+pub mod frm;
 pub mod grilles_structure;
 pub mod groupes_structure;
 pub mod inclusion;
