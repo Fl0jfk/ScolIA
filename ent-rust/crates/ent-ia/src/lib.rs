@@ -22,7 +22,8 @@ pub use politique::{decider, Acteur, Decision, Etat, Mode, Ouverture, Refus, Reg
 pub use registre::{capacite, REGISTRE};
 pub use tache::{tache, valider_taches, Tache, ViolationTache, TACHES};
 pub use vocab::{
-    ClasseTraitement, Genre, NiveauConfirmation, PorteeCible, Profil, Reversibilite, Sensibilite,
+    fournisseur_autorise, ClasseTraitement, Genre, NiveauConfirmation, PorteeCible, Profil,
+    Reversibilite, Sensibilite, FOURNISSEURS_AUTORISES,
 };
 
 #[cfg(test)]
