@@ -873,3 +873,5 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 
 ### Audit de sécurité (2026-12-11)
 **6435** `audit_vues_security_invoker` (constat R1 de l'audit : `ALTER VIEW … SET (security_invoker = true)` sur six vues — `ent_dossier_orphelins_v`, `ent_eleve_lien_actif`, `ent_eleve_lien_communicant`, `ent_eleve_lien_sollicitable`, `ent_inscription_offre_occupation`, `ent_personne_divergence_compte_v` — pour que la RLS d'établissement s'applique avec les droits de l'appelant). Idempotente, sans effet sur les colonnes, sans nouvelle table. Au-dessus de 6434 ; ajoutée **à la fin** du tableau de `migrate.rs` (règle 38) ; **`MIGRATION_TAG` passe à 6435**.
+
+**6436** `audit_majorite_precision_29_fevrier` (constat P2-1 de la passe 2 : `ent_eleve_majorite_le` donne le 1er mars pour un 29 février ; nouvelle fonction `ent_eleve_est_majeur(naissance, précision, statut, jour)` qui remplace les 14 calculs `date_naissance + 18 ans` bruts ; date imprécise, contestée ou inconnue => mineur). Ajoutée **à la fin** de `migrate.rs` (règle 38) ; **`MIGRATION_TAG` passe à 6436**. Sans table.
