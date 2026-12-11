@@ -375,6 +375,7 @@ mod internat_cas;
 mod internat_hebergement;
 mod internat_nuit;
 mod internat_reactions;
+mod internat_bilan;
 mod internat_rentree;
 mod internat_repo;
 mod accueil_ac0;
@@ -1123,6 +1124,8 @@ mod tests_paie_rh3;
 mod tests_paie_rh11;
 #[cfg(all(test, feature = "labo"))]
 mod tests_internat_i5;
+#[cfg(all(test, feature = "labo"))]
+mod tests_internat_i7;
 #[cfg(all(test, feature = "labo"))]
 mod tests_internat_i8;
 #[cfg(all(test, feature = "labo"))]

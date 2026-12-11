@@ -45,6 +45,7 @@ mod inscriptions_pieces;
 mod documents_courrier;
 mod documents_verif;
 mod internat;
+mod internat_bilan;
 mod internat_nuit;
 mod accueil;
 mod visio;
