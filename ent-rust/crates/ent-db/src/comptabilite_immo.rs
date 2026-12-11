@@ -418,7 +418,7 @@ impl PgEnt {
             .iter()
             .any(|(du, au, d)| dotation_exercice(cout, duree, mise, Some(b.date_sortie), *du, *au) != *d)
         {
-            return Err(conflit("une dotation déjà proposée dépasse la date de sortie : contrepasser l'écriture, puis sortir le bien"));
+            return Err(conflit("une dotation déjà proposée dépasse la date de sortie : la sortie ne peut pas précéder la fin de la période déjà proposée"));
         }
         sqlx::query(
             "UPDATE ent_cg_immobilisation SET sortie_le = $3, sortie_motif = $4, prix_cession_centimes = $5 \
@@ -449,6 +449,7 @@ impl PgEnt {
         maintenant: DateTime<Utc>,
     ) -> Result<RapportDotationsDto, EntDbError> {
         self.fin_exiger(etab, actor, role, Action::ImmobilisationsGerer).await?;
+        self.fin_exiger(etab, actor, role, Action::ComptabiliteSaisir).await?;
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
         let entite = entite_id(&mut tx, etab).await?;
         // Deux propositions simultanées pour un même exercice se succèdent.
@@ -580,11 +581,10 @@ impl PgEnt {
             }
             let finances: Vec<(i64, Option<i32>, NaiveDate, Option<NaiveDate>)> = sqlx::query_as(
                 "SELECT cout_centimes, duree_mois, mise_en_service, sortie_le FROM ent_cg_immobilisation \
-                  WHERE etablissement_id = $1 AND subvention_id = $2 AND mode = 'lineaire' AND mise_en_service <= $3",
+                  WHERE etablissement_id = $1 AND subvention_id = $2 AND mode = 'lineaire'",
             )
             .bind(etab)
             .bind(sid)
-            .bind(au)
             .fetch_all(&mut *tx)
             .await
             .map_err(db)?;
@@ -757,6 +757,7 @@ impl PgEnt {
         maintenant: DateTime<Utc>,
     ) -> Result<SubventionDto, EntDbError> {
         self.fin_exiger(etab, actor, role, Action::ImmobilisationsGerer).await?;
+        self.fin_exiger(etab, actor, role, Action::ComptabiliteSaisir).await?;
         let piece = b.piece_ref.trim();
         if piece.is_empty() || piece.chars().count() > 120 {
             return Err(refus("référence de la pièce : 1 à 120 caractères"));

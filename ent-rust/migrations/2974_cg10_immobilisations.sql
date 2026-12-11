@@ -136,7 +136,7 @@ BEGIN
          WHERE c.etablissement_id = NEW.etablissement_id AND c.id = NEW.compte_immobilisation_id;
         SELECT c.numero, c.entite_id INTO v_a FROM public.ent_cg_compte c
          WHERE c.etablissement_id = NEW.etablissement_id AND c.id = NEW.compte_amortissement_id;
-        IF v_i.numero NOT LIKE '2%' OR v_i.numero LIKE '28%' OR v_a.numero NOT LIKE '28%' THEN
+        IF v_i.numero !~ '^2[0-7]' OR v_a.numero NOT LIKE '28%' THEN
             RAISE EXCEPTION 'immobilisation : compte de bien (classe 2) et compte d''amortissement (28) attendus';
         END IF;
         IF v_i.entite_id <> NEW.entite_id OR v_a.entite_id <> NEW.entite_id THEN
