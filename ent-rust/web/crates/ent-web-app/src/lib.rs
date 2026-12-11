@@ -64,6 +64,8 @@ pub fn App() -> impl IntoView {
                 <Route path=path!("/recuperation-passkey/confirmer") view=modules::recuperation::PageConfirmerRecuperation/>
                 <Route path=path!("/recuperation-passkey/annuler") view=modules::recuperation::PageAnnulerRecuperation/>
                 <Route path=path!("/recuperation-passkey/finaliser") view=modules::recuperation::PageFinaliserRecuperation/>
+                // Lien d'invitation d'un agent (socle 6 P2, socle 11 MB3a) : adresse telle que l'envoie `ent-api`.
+                <Route path=path!("/invitation-personnel") view=modules::invitation_personnel::PageInvitationPersonnel/>
                 <Route path=path!("/web/_composants") view=composants::PageComposants/>
                 // Parcours famille sans compte (S2-3) : publics, hors coquille.
                 <Route path=path!("/web/preinscription") view=modules::inscriptions::PagePreinscription/>
@@ -178,6 +180,7 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("journal-financier") view=modules::finances_comptes::PageJournalFinancier/>
                     <Route path=path!("payeurs") view=modules::finances_comptes::PagePayeurs/>
                     <Route path=path!("mes-factures") view=modules::finances::PageFinancesFamille/>
+                    <Route path=path!("mes-bourses") view=modules::bourses::PageBoursesFamille/>
                     <Route path=path!("messages") view=modules::messagerie::PageMessages/>
                     <Route path=path!("messages/nouveau") view=modules::messagerie::PageNouveauMessage/>
                     <Route path=path!("messages/non-traites") view=modules::messagerie_suivi::PageNonTraites/>
