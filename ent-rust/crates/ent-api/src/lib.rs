@@ -3,6 +3,7 @@
 
 #[macro_use]
 mod masque;
+pub mod mobile_signature;
 pub mod anti_abus;
 pub mod purge;
 mod auth;
@@ -73,6 +74,7 @@ mod structure_offre;
 mod structure_periodes;
 mod comptabilite;
 mod materiel;
+mod messagerie_m3;
 mod voyages;
 mod voyages_achats;
 mod voyages_v0d;
@@ -157,6 +159,7 @@ mod inclusion_in9;
 mod competences_c1;
 mod competences_c2;
 mod competences_c3;
+mod bourses_b0;
 pub mod tenant;
 mod ui;
 
@@ -434,6 +437,8 @@ mod tests_l6;
 mod tests_l3;
 #[cfg(all(test, feature = "labo"))]
 mod tests_flux_m12;
+#[cfg(all(test, feature = "labo"))]
+mod tests_messagerie_m3_http;
 #[cfg(all(test, feature = "labo"))]
 mod tests_internat;
 #[cfg(all(test, feature = "labo"))]

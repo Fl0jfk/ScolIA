@@ -135,6 +135,12 @@ final class CapacitesTests: XCTestCase {
         XCTAssertFalse(Capacites.espace(me: me("parent"), droits: []).contient(.elevesAmenages))
     }
 
+    func testMesClassesPourLePersonnelQuiEnseigne() {
+        XCTAssertTrue(Capacites.espace(me: me("prof"), droits: droitsProf).contient(.mesClasses))
+        XCTAssertFalse(Capacites.espace(me: me("direction"), droits: [Droit(action: "absences.lire", portee: "etablissement")]).contient(.mesClasses))
+        XCTAssertFalse(Capacites.espace(me: me("parent"), droits: []).contient(.mesClasses))
+    }
+
     func testFicheEleveAllegeePourLePersonnelQuiALAnnuaire() {
         XCTAssertTrue(Capacites.espace(me: me("prof"), droits: droitsProf + [Droit(action: "eleves.annuaire", portee: "mes_classes")]).contient(.eleves))
         XCTAssertFalse(Capacites.espace(me: me("prof"), droits: droitsProf).contient(.eleves))
