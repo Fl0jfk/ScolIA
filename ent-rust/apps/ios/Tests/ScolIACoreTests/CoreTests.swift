@@ -135,6 +135,13 @@ final class CapacitesTests: XCTestCase {
         XCTAssertFalse(Capacites.espace(me: me("parent"), droits: []).contient(.elevesAmenages))
     }
 
+    func testFicheEleveAllegeePourLePersonnelQuiALAnnuaire() {
+        XCTAssertTrue(Capacites.espace(me: me("prof"), droits: droitsProf + [Droit(action: "eleves.annuaire", portee: "mes_classes")]).contient(.eleves))
+        XCTAssertFalse(Capacites.espace(me: me("prof"), droits: droitsProf).contient(.eleves))
+        XCTAssertFalse(Capacites.espace(me: me("parent"), droits: []).contient(.eleves))
+        XCTAssertFalse(Capacites.espace(me: me("eleve", eleve: "el1"), droits: []).contient(.eleves))
+    }
+
     func testSaisieDeNotesParLaGrilleAvecLeDroit() {
         // Palier « notes eva » : la saisie passe par `/eva/*` (l'ancienne `POST /eleves/{id}/notes` reste fermée, 410).
         let e = Capacites.espace(me: me("x"), droits: [Droit(action: "notes.saisir", portee: "designes", cibles: ["c1"])])

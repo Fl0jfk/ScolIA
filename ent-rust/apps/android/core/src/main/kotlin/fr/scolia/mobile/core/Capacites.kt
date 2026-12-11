@@ -27,6 +27,8 @@ enum class Module(val titre: String) {
     ELEVES_AMENAGES("Élèves à aménagement"),
     /** Inclusion (IN10b) : convocations aux réunions de suivi, pour la famille et l'élève. */
     MES_CONVOCATIONS("Convocations"),
+    /** Fiche élève allégée (socle 2, E10) : recherche, désignation, classe, pastilles autorisées. Personnel seulement. */
+    ELEVES("Élèves"),
     PROFIL("Mon compte"),
 }
 
@@ -105,6 +107,8 @@ object Capacites {
                 // Inclusion (IN10b) : liste « élèves à aménagement » du personnel qui lit les aménagements ; le serveur juge
                 // élève par élève (portée) et l'ouverture d'un élève vaut accusé de lecture.
                 if (a(InclusionIn10b.ACTION_LISTE_PROFESSEUR)) m += Module.ELEVES_AMENAGES
+                // Fiche élève allégée (socle 2, E10) : l'annuaire des élèves (`eleves.annuaire`, portée jugée par le serveur).
+                if (a("eleves.annuaire")) m += Module.ELEVES
             }
         }
         m += Module.PROFIL
