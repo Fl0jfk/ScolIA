@@ -296,7 +296,7 @@ impl PgEnt {
         .execute(&mut *tx)
         .await
         .map_err(db)?;
-        geste(&mut tx, etab, actor, "immobilisation_creee", Some(id), Some(&numero), maintenant).await?;
+        geste(&mut tx, etab, actor, "immobilisation_creee", Some(id), Some(&numero.to_lowercase()), maintenant).await?;
         let dto = immobilisation_dto(&mut tx, etab, id).await?;
         tx.commit().await.map_err(db)?;
         Ok(dto)
@@ -724,7 +724,7 @@ impl PgEnt {
         .execute(&mut *tx)
         .await
         .map_err(db)?;
-        geste(&mut tx, etab, actor, "subvention_creee", Some(id), Some(&numero), maintenant).await?;
+        geste(&mut tx, etab, actor, "subvention_creee", Some(id), Some(&numero.to_lowercase()), maintenant).await?;
         let dto = subvention_dto(&mut tx, etab, id).await?;
         tx.commit().await.map_err(db)?;
         Ok(dto)
@@ -806,7 +806,7 @@ impl PgEnt {
             .execute(&mut *tx)
             .await
             .map_err(db)?;
-        geste(&mut tx, etab, actor, "subvention_recue", Some(id), Some(&numero), maintenant).await?;
+        geste(&mut tx, etab, actor, "subvention_recue", Some(id), Some(&numero.to_lowercase()), maintenant).await?;
         let dto = subvention_dto(&mut tx, etab, id).await?;
         tx.commit().await.map_err(db)?;
         Ok(dto)
