@@ -94,6 +94,7 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("personnels/agents/:id/depart") view=modules::personnels_depart::PageDepartAgent/>
                     <Route path=path!("personnels/annuaire") view=modules::personnels_annuaire::PageAnnuaire/>
                     <Route path=path!("personnels/agents/:id") view=modules::personnels_annuaire::PageFicheAgent/>
+                    <Route path=path!("personnels/mon-espace") view=modules::personnels_moi::PageMonEspace/>
                     <Route path=path!("personnels/missions") view=modules::personnels_missions::PageMissions/>
                     <Route path=path!("personnels/repartition") view=modules::personnels_repartition::PageRepartition/>
                     <Route path=path!("personnels/revue-acces") view=modules::personnels_revue::PageRevueAcces/>
@@ -195,6 +196,11 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("rencontres") view=modules::rendez_vous::PageRencontres/>
                     <Route path=path!("rendez-vous") view=modules::rendez_vous::PageRendezVous/>
                     <Route path=path!("formulaires") view=modules::formulaires::PageFormulaires/>
+                    // Socle 18 (FO2, FO3) : moteur de formulaires.
+                    <Route path=path!("frm") view=modules::frm::PageFrm/>
+                    <Route path=path!("frm/a-repondre") view=modules::frm::PageFrmARepondre/>
+                    <Route path=path!("frm/:id") view=modules::frm::PageFrmFormulaire/>
+                    <Route path=path!("frm/:id/eleves/:eleve") view=modules::frm::PageFrmRepondre/>
                     // Socle 27, lot G3a : guichet des demandes de droits et page « Mes données ».
                     <Route path=path!("rgpd/acces") view=modules::acces_controle::PageAccesDossiers/>
                     <Route path=path!("rgpd/demandes") view=modules::rgpd_droits::PageGuichetDroits/>
