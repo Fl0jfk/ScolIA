@@ -870,3 +870,7 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 **2966** `cg2_budget` (budgets en versions : brouillon, proposé, voté avec date, instance et référence de la délibération ; une seule version en cours par exercice ; lignes par compte de charge ou de produit, immuables hors brouillon ; gestes budgétaires ajoutés à la liste fermée du journal). Précède 2980 dans le tableau de `migrate.rs` (règle 38). Compteur RLS (règle 28) : +2 (`ent_cg_budget`, `ent_cg_budget_ligne`). Additive et rejouable.
 
 **2980** `paie_rh11_referentiels` (paramètres de plateforme datés, sourcés et à double validation ; paramètres de l'employeur ; garde `ent_trg_paie_parametre_garde` avec `search_path` posé : valeur validée immuable, fermeture ou remplacement seulement). Ajoutée **à la fin** de `migrate.rs` (règle 38). +1 table RLS (`ent_paie_param_employeur`) ; registre des données +2.
+
+### Socle 11, lot MB4 (2026-12-10)
+**2221** `mob_mb4_appareil` (`ent_mob_appareil` : clé publique P-256 canonique, empreinte, plateforme, verrou, présence, état `actif`/`expire`/`revoque`/`perdu` et motif ; RLS ; déclencheurs `ent_trg_mob_appareil_immuable` et `ent_trg_mob_appareil_sans_suppression` avec `search_path` posé ; `ent_session.appareil_id` et `ent_session.derniere_signature_le`) et **2222** `mob_mb4_politique` (`ent_mob_politique`, une ligne par établissement, RLS). Ajoutées **à la fin** de `migrate.rs` (règle 38) ; sous 3808 : `MIGRATION_TAG` inchangé. Plage 2220–2239 : **2220, 2221, 2222 et 2227 consommées** ; 2223–2226 et 2228–2239 restent réservées.
+

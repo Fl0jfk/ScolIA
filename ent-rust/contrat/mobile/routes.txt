@@ -20,6 +20,12 @@ POST /auth/logout
 POST /devices/push
 DELETE /devices/push/{id}
 
+POST /mobile/appareils
+GET /mobile/appareils
+POST /mobile/appareils/{id}/revoquer
+POST /mobile/appareils/{id}/perdu
+GET /mobile/politique
+
 GET /edt/mes-creneaux
 GET /eleves/{id}/edt
 POST /appels

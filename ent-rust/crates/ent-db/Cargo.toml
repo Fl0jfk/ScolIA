@@ -51,5 +51,6 @@ url = "2"
 uuid = { workspace = true }
 
 [dev-dependencies]
+ent-auth = { path = "../ent-auth", features = ["test-outils"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "time"] }
 webauthn-authenticator-rs = { version = "0.5.5", features = ["softpasskey"] }

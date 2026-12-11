@@ -34,6 +34,7 @@ pub mod enveloppe;
 pub mod idempotence;
 #[cfg(feature = "labo")]
 mod mobile_labo;
+pub mod mobile_appareils;
 pub mod mobile_domaines;
 mod ical;
 mod finances;
@@ -322,6 +323,12 @@ pub fn app(state: AppState) -> Router {
             state.clone(),
             idempotence::idempotence,
         ))
+        // MB4 : preuve de possession de la clé d'appareil d'une session liée ; **à l'extérieur** de l'idempotence (une
+        // requête non signée ne revendique aucune clé) et à l'intérieur de `contexte_droits` (elle lit la session).
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            mobile_appareils::signature_appareil,
+        ))
         // R2 (D-017) : droits effectifs de la personne, une fois par requête.
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
@@ -462,6 +469,8 @@ mod tests_recherche_p5;
 mod tests_palette_p6;
 #[cfg(all(test, feature = "labo"))]
 mod tests_mobile_mb1;
+#[cfg(all(test, feature = "labo"))]
+mod tests_mobile_mb4;
 #[cfg(all(test, feature = "labo"))]
 mod tests_contrat_mobile;
 #[cfg(all(test, feature = "labo"))]

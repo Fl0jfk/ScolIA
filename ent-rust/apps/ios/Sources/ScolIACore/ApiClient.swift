@@ -109,6 +109,9 @@ public final class ApiClient: @unchecked Sendable {
     /// l'enveloppe d'erreur codée et exige `Idempotency-Key` sur les écritures.
     public let appli: String
     private let nouvelleCle: @Sendable () -> String
+    /// Clé de l'appareil (MB4) : si elle est fournie, toute requête authentifiée porte `X-ScolIA-Signature`.
+    private let signataire: SignataireAppareil?
+    private let horloge: HorlogeServeur
 
     public static let enTeteAppli = "X-ScolIA-Appli"
     public static let appliInconnue = "ios/0.0.0 (build 0)"
@@ -134,13 +137,16 @@ public final class ApiClient: @unchecked Sendable {
 
     public init(baseURL: URL, transport: Transport, jeton: @escaping @Sendable () -> String?, etablissementIdLabo: String? = nil,
                 appli: String = ApiClient.appliInconnue,
-                nouvelleCle: @escaping @Sendable () -> String = { UUID().uuidString.lowercased() }) {
+                nouvelleCle: @escaping @Sendable () -> String = { UUID().uuidString.lowercased() },
+                signataire: SignataireAppareil? = nil, horloge: HorlogeServeur = HorlogeServeur()) {
         self.baseURL = baseURL
         self.transport = transport
         self.jeton = jeton
         self.etablissementIdLabo = etablissementIdLabo
         self.appli = appli
         self.nouvelleCle = nouvelleCle
+        self.signataire = signataire
+        self.horloge = horloge
     }
 
     // MARK: Authentification
@@ -325,9 +331,12 @@ public final class ApiClient: @unchecked Sendable {
             guard let t = jeton() else { throw ErreurApi.nonAuthentifie }
             entetes["Authorization"] = "Bearer \(t)"
             // Toute écriture authentifiée porte une clé d'idempotence (§5.2) ; `/auth/*` est hors registre.
+            var cleIdem = ""
             if ["POST", "PUT", "PATCH", "DELETE"].contains(methode) && !chemin.hasPrefix("/auth") {
-                entetes["Idempotency-Key"] = cle ?? nouvelleCle()
+                cleIdem = cle ?? nouvelleCle()
+                entetes["Idempotency-Key"] = cleIdem
             }
+            if let s = signataire { entetes[SignatureAppareil.enTete] = try await signer(s, methode, chemin, corps, cleIdem) }
         }
         let reponse: ReponseHttp
         do {
@@ -342,6 +351,16 @@ public final class ApiClient: @unchecked Sendable {
         }
         if (200..<300).contains(reponse.statut) { return reponse.corps }
         throw Self.erreur(reponse, authentifie: authentifie, chemin: chemin)
+    }
+
+    /// Signature MB4. Les routes `/mobile/appareils/{id}/…` sont des gestes ★ : le titulaire confirme (Face ID ou code) au
+    /// moment de signer, et la signature l'atteste (`p=1`).
+    private func signer(_ s: SignataireAppareil, _ methode: String, _ chemin: String, _ corps: Data?, _ cleIdem: String) async throws -> String {
+        let presence = s.presenceDisponible && chemin.hasPrefix("/mobile/appareils/")
+        let t = horloge.maintenant()
+        let message = SignatureAppareil.message(methode: methode, cheminEtRequete: chemin, corps: corps ?? Data(), cleIdempotence: cleIdem, heureMs: t, presence: presence)
+        let sig = try await s.signer(message, presence: presence)
+        return SignatureAppareil.enTeteValeur(kid: try SignatureAppareil.empreinte(s.clePublique), heureMs: t, presence: presence, signatureDer: sig)
     }
 
     /// Routes authentifiées où un 401 signifie « mot de passe actuel refusé », jamais « session perdue ».
