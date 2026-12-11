@@ -104,6 +104,12 @@ const INTRANET_ALWAYS_ALLOWED_PREFIXES = [
    */
   "/api/anniversaires",
   /**
+   * Remplacements de surveillants — hors matrice « Droits modules » : la gestionnaire est désignée dans les
+   * réglages du module. Chaque route vérifie elle-même session, établissement, gestionnaire ou admin.
+   */
+  "/api/remplacements",
+  "/remplacements",
+  /**
    * OneDrive partagé (stages, OCR, pilotage) — auth session dans la route.
    * Sans ça : 403 MODULE_FORBIDDEN car aucun module ne déclare /api/onedrive.
    */
