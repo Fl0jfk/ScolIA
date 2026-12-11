@@ -941,6 +941,7 @@ pub fn router() -> Router<AppState> {
     let r = r.merge(crate::competences_c1::routes());
     let r = r.merge(crate::competences_c2::routes());
     let r = r.merge(crate::competences_c3::routes());
+    let r = r.merge(crate::bourses_b0::routes());
     let r = r.merge(crate::inclusion_in11a::routes());
     let r = r.merge(crate::inclusion_in11b::routes());
     // Personnels : agents, engagements, fonctions, annuaire (socle 6, lot P1 : `personnels.rs`).
@@ -978,6 +979,8 @@ pub fn router() -> Router<AppState> {
     // Socle 7, lot D12 (courrier) : registre du courrier.
     let r = r.merge(crate::documents_courrier::routes());
     let r = r.merge(crate::documents_coffre::routes());
+    // Socle 11, lot MB3a : associations de domaine des applis mobiles (production comprise).
+    let r = r.merge(crate::mobile_domaines::routes());
     #[cfg(feature = "labo")]
     let r = r
         .route("/labo/bootstrap", post(labo_bootstrap))

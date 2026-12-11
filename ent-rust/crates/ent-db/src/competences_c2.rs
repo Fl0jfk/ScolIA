@@ -81,7 +81,7 @@ pub struct VersionPositionnement {
     pub remplace_le: DateTime<Utc>,
 }
 
-const MOTIFS: [&str; 4] = ["erreur_saisie", "mauvais_eleve", "mauvais_element", "autre"];
+pub(crate) const MOTIFS: [&str; 4] = ["erreur_saisie", "mauvais_eleve", "mauvais_element", "autre"];
 
 impl PgEnt {
     /// Saisit ou corrige le positionnement d'observation d'un élève sur un élément (CMP-125, CMP-128). Le même auteur, pour le
