@@ -2,7 +2,7 @@ import Foundation
 
 /// Écrans de l'appli quotidienne (D-003), dans l'ordre d'affichage par défaut.
 public enum Module: String, CaseIterable, Identifiable, Sendable {
-    case accueil, appel, vieScolaire, absences, notes, saisieNotes, agenda, edt, messagerie, formulaires, signaler, materiel, aesh, mesAmenagements, elevesAmenages, mesConvocations, eleves, profil
+    case accueil, appel, vieScolaire, absences, notes, saisieNotes, agenda, edt, messagerie, formulaires, signaler, materiel, visiteurs, aesh, mesAmenagements, elevesAmenages, mesConvocations, eleves, profil
     public var id: String { rawValue }
     public var titre: String {
         switch self {
@@ -18,6 +18,7 @@ public enum Module: String, CaseIterable, Identifiable, Sendable {
         case .formulaires: return "Formulaires"
         case .signaler: return "Signaler un incident"
         case .materiel: return "Matériel"
+        case .visiteurs: return "Visiteurs"
         case .aesh: return "Mes élèves"
         case .mesAmenagements: return "Mes aménagements"
         case .elevesAmenages: return "Élèves à aménagement"
@@ -41,6 +42,7 @@ public enum Module: String, CaseIterable, Identifiable, Sendable {
         case .formulaires: return "doc.text"
         case .signaler: return "lock.shield"
         case .materiel: return "wrench.and.screwdriver"
+        case .visiteurs: return "person.badge.clock"
         case .aesh: return "person.2"
         case .mesAmenagements: return "checkmark.shield"
         case .elevesAmenages: return "person.badge.shield.checkmark"
@@ -118,6 +120,9 @@ public enum Capacites {
             // Matériel (socle 44, M6) : tout le personnel signale une panne (`agenda.lieux.lire`, hypothèse H de la
             // conception) ; prêts, inventaire et file de suivi restent sur le web.
             if a("agenda.lieux.lire", { $0 == "etablissement" }) { m.append(.materiel) }
+            // Accueil (socle 14, AC7) : l'accueil, le secrétariat, la vie scolaire et la direction tiennent le registre
+            // des visiteurs (`accueil.visiteurs`) ; la relecture du registre et la remise d'un élève restent sur le web.
+            if a("accueil.visiteurs", { $0 == "etablissement" }) { m.append(.visiteurs) }
             // Inclusion (IN10a) : aucun droit n'est émis pour l'AESH (le serveur juge sur l'affectation en cours) ;
             // « Mes élèves » est proposé au personnel qui n'a ni appel, ni vie scolaire, ni saisie de notes.
             if !m.contains(.appel) && !m.contains(.vieScolaire) && !a("notes.saisir") { m.append(.aesh) }
@@ -127,7 +132,7 @@ public enum Capacites {
             // Fiche élève allégée (socle 2, E10) : l'annuaire des élèves (`eleves.annuaire`, portée jugée par le serveur).
             if a("eleves.annuaire") { m.append(.eleves) }
         }
-        let ordre: [Module] = [.accueil, .appel, .vieScolaire, .absences, .messagerie, .notes, .edt, .agenda, .saisieNotes, .signaler, .materiel]
+        let ordre: [Module] = [.accueil, .appel, .vieScolaire, .absences, .messagerie, .notes, .edt, .agenda, .saisieNotes, .signaler, .materiel, .visiteurs]
         let tries = m.sorted { (ordre.firstIndex(of: $0) ?? 99) < (ordre.firstIndex(of: $1) ?? 99) }
         return Espace(profil: profil, modules: tries + [.profil], enrolementRequis: false, enseigne: enseigne)
     }

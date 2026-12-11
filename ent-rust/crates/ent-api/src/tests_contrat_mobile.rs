@@ -904,6 +904,42 @@ async fn parcours() -> Option<(Banc, LaboCast, String)> {
     )
     .await;
 
+    // --- Accueil (socle 14, lot AC7) : arrivée, visiteurs présents et départ ----------------------------------------
+    // Le secrétariat (droit `accueil.visiteurs`) enregistre une arrivée, relit les présents puis note le départ. La
+    // relecture du registre, l'export et la remise d'un élève restent sur le web.
+    let administratif = cast.administratif.token.clone();
+    let arrivee = b
+        .jouer(
+            "accueil_arrivee",
+            "POST /accueil/visites",
+            "/accueil/visites",
+            Some(&administratif),
+            Some(json!({
+                "nom": "Weasley", "prenom": "Arthur", "motif": "parent", "service_visite": "Direction",
+                "piece_verifiee": true, "nb_accompagnants": 1,
+            })),
+        )
+        .await;
+    assert!(arrivee["depart_le"].is_null(), "arrivée : {arrivee}");
+    let presents = b
+        .jouer(
+            "accueil_presents",
+            "GET /accueil/visites/presents",
+            "/accueil/visites/presents",
+            Some(&administratif),
+            None,
+        )
+        .await;
+    assert!(presents["personnes"].as_i64().unwrap_or(0) >= 2, "présents : {presents}");
+    b.jouer(
+        "accueil_depart",
+        "POST /accueil/visites/{id}/depart",
+        &format!("/accueil/visites/{}/depart", id(&arrivee)),
+        Some(&administratif),
+        Some(json!({})),
+    )
+    .await;
+
     // Annonces : la direction en publie une pour tous et une pour les familles de la classe de Harry (sinon les
     // fixtures n'auraient que des listes vides, que tout modèle décode).
     for corps in [
@@ -1164,6 +1200,7 @@ async fn contrat_mobile_banc_de_parite() {
         "/rgpd/violations/declarations".into(),
         "/materiel/interventions".into(),
         "/materiel/biens/scan?etiquette=INF-014".into(),
+        "/accueil/visites/presents".into(),
     ];
     for (eleve, classe) in [(lea, &harry.classe), (tom, &draco.classe)] {
         lectures.extend([
@@ -1242,6 +1279,7 @@ async fn contrat_mobile_banc_de_parite() {
     // Cloisonnement attendu, cellule par cellule (contre-revue du lot 1, M1) : la parité seule serait vraie même
     // si web et appli fuyaient ensemble.
     let autre_etab = state_autre_etab(&b).await;
+    let administratif_jeton = cast.administratif.token.clone();
     let eleve_harry = harry.compte.as_ref().map(|c| c.token.clone());
     let mut refus_attendus: Vec<(&str, String, String)> = vec![
         (
@@ -1409,6 +1447,56 @@ async fn contrat_mobile_banc_de_parite() {
             }
         }
     }
+    // Accueil (AC7) : arrivée et départ refusés (403 ou 404 codé) au professeur, aux familles, à l'élève et au
+    // personnel d'un autre établissement ; aucune trace laissée.
+    let visite = b
+        .cas
+        .iter()
+        .find(|c| c.nom == "accueil_arrivee")
+        .map(|c| id(&c.corps))
+        .expect("arrivée jouée");
+    let mut sans_droit: Vec<(&str, String)> = vec![
+        ("prof", cast.prof.token.clone()),
+        ("parent_harry", cast.parent_lea.token.clone()),
+        ("autre_etablissement", autre_etab.clone()),
+    ];
+    if let Some(t) = harry.compte.as_ref() {
+        sans_droit.push(("eleve_harry", t.token.clone()));
+    }
+    let arrivee_intruse = json!({
+        "nom": "Intrus", "prenom": "Test", "motif": "autre", "service_visite": "Direction",
+    });
+    for (nom, jeton) in &sans_droit {
+        for (methode, uri, corps) in [
+            ("POST", "/accueil/visites".to_string(), Some(&arrivee_intruse)),
+            ("POST", format!("/accueil/visites/{visite}/depart"), Some(&json!({}))),
+            ("GET", "/accueil/visites/presents".to_string(), None),
+        ] {
+            let cle = Uuid::new_v4().to_string();
+            let r = envoyer(
+                &b.app,
+                methode,
+                &uri,
+                Some(jeton),
+                &[APPLI, ("idempotency-key", cle.as_str())],
+                corps,
+            )
+            .await;
+            let code = r.json()["erreur"]["code"].as_str().unwrap_or("").to_string();
+            if !matches!(r.statut.as_u16(), 403 | 404) || code.is_empty() {
+                fuites.push(format!(
+                    "{nom} {methode} {uri} : {} (code « {code} ») au lieu de 403 ou 404 codé",
+                    r.statut
+                ));
+            }
+        }
+    }
+    let relu = envoyer(&b.app, "GET", "/accueil/visites/presents", Some(&administratif_jeton), &[APPLI], None).await;
+    assert!(
+        !relu.texte.contains("Intrus"),
+        "visiteur enregistré sans droit : {}",
+        relu.texte
+    );
     assert!(
         fuites.is_empty(),
         "cloisonnement rompu :\n  {}",

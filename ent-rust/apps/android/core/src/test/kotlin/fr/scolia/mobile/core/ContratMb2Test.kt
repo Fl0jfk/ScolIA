@@ -91,6 +91,9 @@ class ContratMb2Test {
         "materiel_bien_scan" to { c -> c.bienParEtiquette("INF-014") },
         "materiel_signaler" to { c -> c.signalerMateriel(Materiel.corpsBien("b1", "panne", "haute", "Écran noir")) },
         "materiel_mes_demandes" to { c -> c.mesDemandesMateriel() },
+        "accueil_arrivee" to { c -> c.enregistrerArrivee(Visiteurs.corps("Weasley", "Arthur", "", "parent", "Direction", "", true, "")) },
+        "accueil_presents" to { c -> c.visiteursPresents() },
+        "accueil_depart" to { c -> c.enregistrerDepart("v1") },
     )
 
     /** Méthodes publiques d'[ApiClient] qui ne consomment pas une fixture, avec la raison. */
