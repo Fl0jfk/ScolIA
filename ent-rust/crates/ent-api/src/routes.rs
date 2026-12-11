@@ -977,6 +977,8 @@ pub fn router() -> Router<AppState> {
     let r = r.merge(crate::documents_verif::routes());
     // Socle 7, lot D12 (courrier) : registre du courrier.
     let r = r.merge(crate::documents_courrier::routes());
+    // Socle 11, lot MB3a : associations de domaine des applis mobiles (production comprise).
+    let r = r.merge(crate::mobile_domaines::routes());
     #[cfg(feature = "labo")]
     let r = r
         .route("/labo/bootstrap", post(labo_bootstrap))
