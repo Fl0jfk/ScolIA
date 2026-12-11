@@ -67,6 +67,8 @@ mod inscriptions;
 mod journee_vs;
 mod materiel;
 mod personnels_annuaire;
+mod personnels_invitation;
+pub use personnels_invitation::SaisieAcceptation;
 mod personnels_depart;
 mod personnels_missions;
 mod personnels_repartition;
