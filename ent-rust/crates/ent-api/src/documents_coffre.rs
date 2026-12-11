@@ -303,9 +303,11 @@ mod tests {
         assert_eq!(h[header::CACHE_CONTROL], "no-store");
         assert_eq!(h[header::X_CONTENT_TYPE_OPTIONS], "nosniff");
         let d = h[header::CONTENT_DISPOSITION].to_str().unwrap();
-        assert!(
-            d.starts_with("attachment; filename=\"") && !d.contains('/') && !d.contains(' '),
-            "{d}"
-        );
+        let nom = d
+            .strip_prefix("attachment; filename=\"")
+            .and_then(|x| x.strip_suffix('"'))
+            .expect("pièce jointe");
+        assert_eq!(nom, "doc_..__.pdf");
+        assert!(!nom.contains('/') && !nom.contains(' '), "{nom}");
     }
 }
