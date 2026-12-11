@@ -23,6 +23,7 @@ const METHODES: [(&str, &str); 5] = [
 pub const SOURCES: &[&str] = &[
     include_str!("../../src/routes.rs"),
     include_str!("../../src/materiel.rs"),
+    include_str!("../../src/messagerie_m3.rs"),
     include_str!("../../src/comptabilite.rs"),
     include_str!("../../src/competences_c1.rs"),
     include_str!("../../src/competences_c2.rs"),
@@ -303,6 +304,7 @@ pub const NOMS_SOURCES: &[&str] = &[
     "acces_traces.rs",
     "rgpd_violations.rs",
     "materiel.rs",
+    "messagerie_m3.rs",
 ];
 
 pub fn routes() -> Vec<RouteDecl> {
