@@ -41,9 +41,70 @@ fn main() -> ExitCode {
                 }
             }
         }
+        [o, dossier, b, url] if o == "--charger" && b == "--base" => charger(dossier, url),
         _ => {
-            eprintln!("usage : seed_demo --verifier <dossier> | --base <url>");
+            eprintln!(
+                "usage : seed_demo --verifier <dossier> | --base <url> | --charger <dossier> --base <url>"
+            );
             ExitCode::from(64)
+        }
+    }
+}
+
+/// Charge le jeu dans une base **locale ou de labo** vide, par les services métier (palier « structure »).
+fn charger(dossier: &str, url: &str) -> ExitCode {
+    let (s, e) = (
+        std::env::var("SCOLA_ENV").ok(),
+        std::env::var("ENT_ENV").ok(),
+    );
+    if let Err(e) = ent_demo::exiger_base_locale(url, s.as_deref(), e.as_deref()) {
+        eprintln!("{e}");
+        return ExitCode::from(3);
+    }
+    let jeu = match ent_demo::Jeu::lire(Path::new(dossier)) {
+        Ok(j) => j,
+        Err(e) => {
+            eprintln!("{e}");
+            return ExitCode::from(2);
+        }
+    };
+    let anomalies = ent_demo::controler(&jeu);
+    if !anomalies.is_empty() {
+        anomalies.iter().for_each(|l| eprintln!("{l}"));
+        return ExitCode::from(1);
+    }
+    let rt = match tokio::runtime::Runtime::new() {
+        Ok(rt) => rt,
+        Err(e) => {
+            eprintln!("{e}");
+            return ExitCode::from(4);
+        }
+    };
+    let resultat = rt.block_on(async {
+        let ent = ent_db::PgEnt::connect(url)
+            .await
+            .map_err(|e| format!("connexion : {e}"))?;
+        ent.migrate()
+            .await
+            .map_err(|e| format!("migrations : {e}"))?;
+        ent_demo::ecrire::charger_structure(&ent, &jeu)
+            .await
+            .map_err(|e| e.to_string())
+    });
+    match resultat {
+        Ok(r) => {
+            println!(
+                "chargé : établissement {}, année {}, {} matières, {} classes",
+                r.etablissement_id,
+                r.annee_id,
+                r.matieres.len(),
+                r.classes.len()
+            );
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("{e}");
+            ExitCode::from(5)
         }
     }
 }

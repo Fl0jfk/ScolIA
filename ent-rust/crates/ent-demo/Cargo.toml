@@ -10,3 +10,7 @@ description = "Jeu de données de démonstration : lecture, garde-fous et contr�
 csv = "1"
 serde_json = { workspace = true }
 thiserror = { workspace = true }
+chrono = { workspace = true }
+ent-db = { path = "../ent-db" }
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
+uuid = { workspace = true }

@@ -10,6 +10,8 @@ use std::path::Path;
 
 use thiserror::Error;
 
+pub mod ecrire;
+
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum ErreurDemo {
     #[error("base refusée : {0}")]
@@ -18,6 +20,10 @@ pub enum ErreurDemo {
     Lecture(String),
     #[error("manifeste illisible")]
     Manifeste,
+    #[error("écriture en base refusée : {0}")]
+    Ecriture(String),
+    #[error("l'établissement de démonstration existe déjà : videz la base de démonstration avant de recharger")]
+    DejaCharge,
 }
 
 /// Un fichier CSV du jeu : colonnes et lignes (séparateur `;`, UTF-8).
