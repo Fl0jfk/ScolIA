@@ -278,7 +278,10 @@ async fn le_delai_depasse_interdit_la_confirmation_et_l_expiration_en_masse_ne_t
     assert_eq!(etat(b).await, Etat::Confirme);
     assert_eq!(etat(long).await, Etat::Propose);
     assert_eq!(ent.brouillon_expirer_echus(etab, Utc::now() + Duration::minutes(2)).await.unwrap(), 0, "idempotent");
-    // Le système n'expire qu'à la demande explicite, et un brouillon expiré ne se confirme plus.
+    // Une personne n'expire pas un brouillon (réservé au système), et un brouillon expiré ne se confirme plus.
+    assert!(matches!(ent.brouillon_appliquer(etab, Some(auteur), long, Evenement::Expirer, None).await, Err(EntDbError::Forbidden)));
+    assert_eq!(etat(long).await, Etat::Propose);
+    assert_eq!(ent.brouillon_appliquer(etab, None, long, Evenement::Expirer, None).await.unwrap(), Etat::Expire);
     assert!(ent.brouillon_appliquer(etab, Some(auteur), a, Evenement::Confirmer, None).await.is_err());
 }
 

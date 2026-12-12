@@ -433,7 +433,7 @@ impl PgEnt {
     /// Applique un événement du domaine à un brouillon (une seule porte pour tout changement d'état).
     ///
     /// - `acteur = Some(u)` : la personne doit voir le brouillon (sinon « introuvable ») ;
-    /// - `acteur = None` : le système (réservé à l'expiration ; tout autre événement sans personne est refusé) ;
+    /// - `acteur = None` : le système, réservé à l'expiration (et l'expiration est refusée à une personne) ;
     /// - une transition hors de la table du domaine est refusée (409) et **n'écrit rien** ;
     /// - une confirmation après le délai n'aboutit pas : le brouillon passe `expire` (événement écrit) et la confirmation est refusée.
     pub async fn brouillon_appliquer(
@@ -444,7 +444,9 @@ impl PgEnt {
         evenement: Evenement,
         motif: Option<&str>,
     ) -> Result<Etat, EntDbError> {
-        if acteur.is_none() && evenement != Evenement::Expirer {
+        // Le délai est l'affaire du système seul (la personne abandonne, elle n'« expire » pas un brouillon) ; tout autre événement
+        // vient d'une personne.
+        if acteur.is_none() != (evenement == Evenement::Expirer) {
             return Err(EntDbError::Forbidden);
         }
         if motif.is_some_and(|m| !code_valide(m, 60) || m.len() < 2) {
