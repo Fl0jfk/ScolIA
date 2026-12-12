@@ -166,7 +166,7 @@ impl PgEnt {
         .execute(&mut *tx)
         .await
         .map_err(db)?;
-        (&mut *tx).publier(MetierEventDraft {
+        (*tx).publier(MetierEventDraft {
             etablissement_id: etab,
             type_name: types::ELEMENT_ADAPTE_CREE.to_string(),
             aggregate: AggregateKind::Competence,
