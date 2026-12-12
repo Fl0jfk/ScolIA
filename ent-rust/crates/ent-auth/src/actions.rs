@@ -335,6 +335,10 @@ pub enum Action {
     // ── Socle 51, lot PBA6 : alternance (`51_POST_BAC_APPRENTISSAGE.md` §22.1). AUCUN rôle par défaut. ──
     /// Apprentissage : tenir les calendriers d'alternance (création, exceptions individuelles, publication).
     ApprentissageCalendrier,
+    /// Paiements fournisseurs : préparer et soumettre les lots. AUCUN rôle par défaut.
+    PaiementsFournisseursPreparer,
+    /// Paiements fournisseurs : valider les lots, produire le fichier, constater la remise. AUCUN rôle par défaut.
+    PaiementsFournisseursValider,
     /// Factures fournisseurs : déposer et saisir. AUCUN rôle par défaut.
     FacturesFournisseursDeposer,
     /// Factures fournisseurs : rapprocher, débloquer, litiges, fusion. AUCUN rôle par défaut.
@@ -951,7 +955,7 @@ pub enum Portee {
 }
 
 impl Action {
-    pub const TOUTES: [Action; 391] = [
+    pub const TOUTES: [Action; 393] = [
         Action::NotesLire,
         Action::NotesSaisir,
         Action::CompetencesEvaluer,
@@ -1298,6 +1302,8 @@ impl Action {
         Action::BudgetVoter,
         // Socle 51, lot PBA6 (sans rôle par défaut).
         Action::ApprentissageCalendrier,
+        Action::PaiementsFournisseursPreparer,
+        Action::PaiementsFournisseursValider,
         Action::FacturesFournisseursDeposer,
         Action::FacturesFournisseursGerer,
         Action::FacturesFournisseursValider,
@@ -1534,6 +1540,8 @@ impl Action {
             Self::BudgetPreparer => "budget.preparer",
             Self::BudgetVoter => "budget.voter",
             Self::ApprentissageCalendrier => "apprentissage.calendrier",
+            Self::PaiementsFournisseursPreparer => "paiements_fournisseurs.preparer",
+            Self::PaiementsFournisseursValider => "paiements_fournisseurs.valider",
             Self::FacturesFournisseursDeposer => "factures_fournisseurs.deposer",
             Self::FacturesFournisseursGerer => "factures_fournisseurs.gerer",
             Self::FacturesFournisseursValider => "factures_fournisseurs.valider",
@@ -1931,6 +1939,8 @@ impl Action {
             Self::BudgetPreparer => "Préparer un budget : versions, lignes, proposition à l'instance",
             Self::BudgetVoter => "Enregistrer le vote d'un budget (la version votée est figée)",
             Self::ApprentissageCalendrier => "Apprentissage : calendriers d'alternance, exceptions individuelles, publication",
+            Self::PaiementsFournisseursPreparer => "Préparer les lots de paiement fournisseurs",
+            Self::PaiementsFournisseursValider => "Valider et remettre les lots de paiement fournisseurs",
             Self::FacturesFournisseursDeposer => "Déposer les factures fournisseurs",
             Self::FacturesFournisseursGerer => "Rapprocher, débloquer et gérer les litiges des factures fournisseurs",
             Self::FacturesFournisseursValider => "Donner le bon à payer des factures fournisseurs",
@@ -2414,6 +2424,8 @@ impl Action {
             | Self::BudgetPreparer
             | Self::BudgetVoter
             | Self::ApprentissageCalendrier
+            | Self::PaiementsFournisseursPreparer
+            | Self::PaiementsFournisseursValider
             | Self::FacturesFournisseursDeposer
             | Self::FacturesFournisseursGerer
             | Self::FacturesFournisseursValider
@@ -5446,6 +5458,8 @@ mod cg_achats_droits {
         (Action::FacturesFournisseursDeposer, "factures_fournisseurs.deposer"),
         (Action::FacturesFournisseursGerer, "factures_fournisseurs.gerer"),
         (Action::FacturesFournisseursValider, "factures_fournisseurs.valider"),
+        (Action::PaiementsFournisseursPreparer, "paiements_fournisseurs.preparer"),
+        (Action::PaiementsFournisseursValider, "paiements_fournisseurs.valider"),
     ];
 
     #[test]

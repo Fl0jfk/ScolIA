@@ -41,6 +41,10 @@ pub(crate) async fn vider_achats(ent: &PgEnt) {
     let mut c = ent.pool_verif().acquire().await.unwrap();
     sqlx::query("SET session_replication_role = replica").execute(&mut *c).await.unwrap();
     for t in [
+        "ent_cg_paiement",
+        "ent_cg_lot_paiement_ligne",
+        "ent_cg_lot_paiement",
+        "ent_cg_virement_emetteur",
         "ent_cg_facture_decision",
         "ent_cg_litige_echange",
         "ent_cg_litige",
@@ -1419,4 +1423,137 @@ async fn cg6_iban_litige_avoir_et_fusion() {
     assert_eq!(ent.cg_commande_a(c.etab, c.sec, SEC, cmd.commande.id).await.unwrap().commande.fournisseur_id, f.id);
     en_conflit(ent.cg_deposer_facture_a(c.etab, c.sec, SEC, &corps_facture(g.id, "FA-9", vec![lf("x", 1, 100, Some("606400"), None)]), t(12, 23)).await);
     en_conflit(ent.cg_fusionner_fournisseurs_a(c.etab, c.sec, SEC, g.id, &FusionnerFournisseursBody { cible_id: f.id, motif: "encore".into() }, t(12, 23)).await);
+}
+
+// ───────────────────────── CG7a : lots de paiement ─────────────────────────
+
+/// Facture sans commande, acceptée par le secrétariat puis au bon à payer par la comptabilité ; rend (id, TTC).
+async fn facture_au_bon_a_payer(ent: &PgEnt, c: &Ach, f: Uuid, reference: &str, ht: i64, echeance: NaiveDate) -> (Uuid, i64) {
+    let corps = DeposerFactureBody { date_echeance: Some(echeance), ..corps_facture(f, reference, vec![lf("Prestation", 1, ht, Some("606100"), None)]) };
+    let fa = ent.cg_deposer_facture_a(c.etab, c.sec, SEC, &corps, t(14, 9)).await.unwrap();
+    ent.cg_accepter_ecart_a(c.etab, c.sec, SEC, fa.facture.id, &DecisionDemandeBody { motif: Some("Hors commande, accord de la direction".into()) }, t(14, 10)).await.unwrap();
+    let b = ent.cg_bon_a_payer_a(c.etab, c.compta, COMPTA, fa.facture.id, t(14, 11)).await.unwrap();
+    assert_eq!(b.facture.etat, "bon_a_payer", "{reference}");
+    (fa.facture.id, b.facture.total_ttc_centimes)
+}
+
+async fn cadre_paiements(ent: &PgEnt, cast: &crate::seed::LaboCast) -> Ach {
+    let (c, _) = cadre_factures(ent, cast).await;
+    donner(ent, c.etab, c.sec, &["paiements_fournisseurs.preparer"]).await;
+    donner(ent, c.etab, c.compta, &["paiements_fournisseurs.valider"]).await;
+    c
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn cg7a_lot_validation_fichier_et_remise() {
+    let Some((ent, cast)) = labo().await else { return };
+    let c = cadre_paiements(&ent, &cast).await;
+    let f = fournisseur_payable(&ent, &c, "Papeterie du Nord", None, IBAN_A, "0235000000").await;
+    let (fa1, ttc1) = facture_au_bon_a_payer(&ent, &c, f.id, "FA-7001", 100_000, d_(2026, 12, 20)).await;
+    let (fa2, ttc2) = facture_au_bon_a_payer(&ent, &c, f.id, "FA-7002", 250_000, d_(2026, 12, 22)).await;
+    // Sans compte émetteur, aucun lot ; droits et IBAN invalide.
+    interdit(ent.cg_preparer_lot_a(c.etab, c.compta, COMPTA, &PreparerLotBody::default(), t(16, 9)).await);
+    en_conflit(ent.cg_preparer_lot_a(c.etab, c.sec, SEC, &PreparerLotBody::default(), t(16, 9)).await);
+    let emetteur = DefinirEmetteurBody { libelle: "Compte courant".into(), iban: IBAN_B.into(), bic: Some("COBADEFF".into()), titulaire: "Ecole Sainte-Marie".into() };
+    interdit(ent.cg_definir_emetteur_a(c.etab, c.compta, COMPTA, &emetteur, t(16, 9)).await);
+    invalide(ent.cg_definir_emetteur_a(c.etab, c.sec, SEC, &DefinirEmetteurBody { iban: "FR00".into(), ..emetteur.clone() }, t(16, 9)).await);
+    let em = ent.cg_definir_emetteur_a(c.etab, c.sec, SEC, &emetteur, t(16, 9)).await.unwrap();
+    assert!(em.iban_masque.starts_with("DE") && !em.iban_masque.contains("0440532013000"));
+    // Date d'exécution : jamais un samedi, jamais passée.
+    invalide(ent.cg_preparer_lot_a(c.etab, c.sec, SEC, &PreparerLotBody { date_execution: Some(d_(2026, 12, 19)), ..Default::default() }, t(16, 9)).await);
+    invalide(ent.cg_preparer_lot_a(c.etab, c.sec, SEC, &PreparerLotBody { date_execution: Some(d_(2026, 12, 15)), ..Default::default() }, t(16, 9)).await);
+    // Les deux factures sont proposées ; le lot les regroupe sur l'IBAN validé du fournisseur.
+    let ap = ent.cg_a_payer_a(c.etab, c.sec, SEC, None, t(16, 9)).await.unwrap();
+    assert_eq!(ap.iter().filter(|p| p.payable).count(), 2);
+    let lot = ent.cg_preparer_lot_a(c.etab, c.sec, SEC, &PreparerLotBody::default(), t(16, 9)).await.unwrap();
+    assert_eq!((lot.lot.etat.as_str(), lot.lot.numero.as_str(), lot.lot.nb_paiements), ("brouillon", "LP-2026-00001", 2));
+    assert_eq!((lot.lot.total_centimes, lot.lot.date_execution), (ttc1 + ttc2, d_(2026, 12, 17)));
+    assert_eq!(lot.lignes.len(), 2);
+    assert!(lot.lignes.iter().all(|l| l.iban_masque.starts_with("FR76") && !l.iban_masque.contains("1234567890")));
+    // Une facture n'est dans qu'un lot actif.
+    en_conflit(ent.cg_preparer_lot_a(c.etab, c.sec, SEC, &PreparerLotBody::default(), t(16, 10)).await);
+    assert!(ent.cg_a_payer_a(c.etab, c.sec, SEC, None, t(16, 10)).await.unwrap().is_empty());
+    // Soumission puis validation : droits, séparation des tâches, réauthentification.
+    interdit(ent.cg_soumettre_lot_a(c.etab, c.compta, COMPTA, lot.lot.id, t(16, 11)).await);
+    let so = ent.cg_soumettre_lot_a(c.etab, c.sec, SEC, lot.lot.id, t(16, 11)).await.unwrap();
+    assert_eq!((so.lot.etat.as_str(), so.lot.double_validation), ("a_valider", false));
+    en_conflit(ent.cg_soumettre_lot_a(c.etab, c.sec, SEC, lot.lot.id, t(16, 11)).await);
+    let mdp = ValiderLotBody { mot_de_passe: crate::seed::LABO_PASSWORD.into() };
+    interdit(ent.cg_valider_lot_a(c.etab, cast.prof.user_id, PROF, lot.lot.id, &mdp, t(16, 12)).await);
+    donner(&ent, c.etab, c.sec, &["paiements_fournisseurs.valider"]).await;
+    donner(&ent, c.etab, c.dir, &["paiements_fournisseurs.valider"]).await;
+    en_conflit(ent.cg_valider_lot_a(c.etab, c.sec, SEC, lot.lot.id, &mdp, t(16, 12)).await);
+    // La direction a validé l'IBAN du fournisseur : elle ne valide pas le lot qui le paie.
+    en_conflit(ent.cg_valider_lot_a(c.etab, c.dir, DIR, lot.lot.id, &mdp, t(16, 12)).await);
+    let r = ent.cg_valider_lot_a(c.etab, c.compta, COMPTA, lot.lot.id, &ValiderLotBody { mot_de_passe: "faux".into() }, t(16, 12)).await;
+    assert!(matches!(r, Err(EntDbError::MotDePasseActuelInvalide)), "{r:?}");
+    en_conflit(ent.cg_fichier_lot_a(c.etab, c.compta, COMPTA, lot.lot.id, t(16, 12)).await);
+    let va = ent.cg_valider_lot_a(c.etab, c.compta, COMPTA, lot.lot.id, &mdp, t(16, 13)).await.unwrap();
+    assert_eq!((va.lot.etat.as_str(), va.lot.valide_1_par_user_id), ("valide", Some(c.compta)));
+    // Fichier : produit une fois, scellé, identique à chaque téléchargement.
+    interdit(ent.cg_fichier_lot_a(c.etab, cast.prof.user_id, PROF, lot.lot.id, t(16, 14)).await);
+    let fi = ent.cg_fichier_lot_a(c.etab, c.compta, COMPTA, lot.lot.id, t(16, 14)).await.unwrap();
+    assert_eq!(fi.nom, "virement-LP-2026-00001.xml");
+    assert!(fi.contenu.contains("pain.001.001.03") && fi.contenu.contains("<NbOfTxs>2</NbOfTxs>"));
+    assert!(fi.contenu.contains("FR7630006000011234567890189") && fi.contenu.contains("LP-2026-00001-002"));
+    assert!(fi.contenu.contains(&format!("<ReqdExctnDt>2026-12-17</ReqdExctnDt>")));
+    let encore = ent.cg_fichier_lot_a(c.etab, c.compta, COMPTA, lot.lot.id, t(18, 9)).await.unwrap();
+    assert_eq!((encore.contenu.as_str(), encore.sha256.as_str()), (fi.contenu.as_str(), fi.sha256.as_str()));
+    let brut: String = sqlx::query_scalar("SELECT fichier_chiffre FROM ent_cg_lot_paiement WHERE id = $1").bind(lot.lot.id).fetch_one(ent.pool_verif()).await.unwrap();
+    assert!(!brut.contains("pain.001") && !brut.contains("FR76"), "fichier scellé en base");
+    // Remise à la banque : paiements, écritures de règlement validées, factures payées ; irréversible.
+    let re = ent.cg_remettre_lot_a(c.etab, c.compta, COMPTA, lot.lot.id, &RemettreLotBody { reference: Some("Remise 17/12".into()) }, t(17, 9)).await.unwrap();
+    assert_eq!((re.lot.etat.as_str(), re.nb_paiements_comptabilises), ("remis", 2));
+    for fid in [fa1, fa2] {
+        let e: String = sqlx::query_scalar("SELECT etat FROM ent_cg_facture_fournisseur WHERE id = $1").bind(fid).fetch_one(ent.pool_verif()).await.unwrap();
+        assert_eq!(e, "payee");
+    }
+    let (nb, somme): (i64, i64) = sqlx::query_as(
+        "SELECT count(*), COALESCE(sum(montant_centimes), 0)::bigint FROM ent_cg_paiement p JOIN ent_cg_ecriture e ON e.etablissement_id = p.etablissement_id AND e.id = p.ecriture_id \
+          WHERE p.lot_id = $1 AND e.etat = 'validee'",
+    )
+    .bind(lot.lot.id)
+    .fetch_one(ent.pool_verif())
+    .await
+    .unwrap();
+    assert_eq!((nb, somme), (2, ttc1 + ttc2));
+    en_conflit(ent.cg_remettre_lot_a(c.etab, c.compta, COMPTA, lot.lot.id, &RemettreLotBody::default(), t(17, 10)).await);
+    en_conflit(ent.cg_annuler_lot_a(c.etab, c.compta, COMPTA, lot.lot.id, &AnnulerLotBody { motif: Some("x".into()) }, t(17, 10)).await);
+    assert_eq!(ent.cg_lots_a(c.etab, c.compta, COMPTA, &FiltreLots { etat: Some("remis".into()) }).await.unwrap().len(), 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn cg7a_carence_double_validation_et_annulation() {
+    let Some((ent, cast)) = labo().await else { return };
+    let c = cadre_paiements(&ent, &cast).await;
+    let emetteur = DefinirEmetteurBody { libelle: "Compte courant".into(), iban: IBAN_B.into(), bic: None, titulaire: "Ecole".into() };
+    ent.cg_definir_emetteur_a(c.etab, c.sec, SEC, &emetteur, t(16, 8)).await.unwrap();
+    // IBAN validé le 10 : carence de 5 jours, donc aucun paiement possible le lundi 14.
+    let neuf = fournisseur_payable(&ent, &c, "Traiteur Neuf", None, IBAN_A, "0235000001").await;
+    let (fn1, _) = facture_au_bon_a_payer(&ent, &c, neuf.id, "TR-1", 80_000, d_(2026, 12, 20)).await;
+    let ap = ent.cg_a_payer_a(c.etab, c.sec, SEC, None, t(11, 9)).await.unwrap();
+    assert_eq!((ap.len(), ap[0].payable, ap[0].exclusion.as_deref()), (1, false, Some("aucun_iban_valide")));
+    en_conflit(ent.cg_preparer_lot_a(c.etab, c.sec, SEC, &PreparerLotBody::default(), t(11, 9)).await);
+    en_conflit(ent.cg_preparer_lot_a(c.etab, c.sec, SEC, &PreparerLotBody { facture_ids: Some(vec![fn1]), ..Default::default() }, t(11, 9)).await);
+    // Une fois la carence passée (le 17), le lot se prépare ; au-delà du seuil, deux validations de personnes distinctes.
+    ent.cg_achat_parametre_modifier_a(c.etab, c.sec, SEC, &ModifierAchatParametreBody { seuil_lot_double_centimes: Some(100_000), ..Default::default() }, t(16, 9)).await.unwrap();
+    let lot = ent.cg_preparer_lot_a(c.etab, c.sec, SEC, &PreparerLotBody::default(), t(16, 10)).await.unwrap();
+    let so = ent.cg_soumettre_lot_a(c.etab, c.sec, SEC, lot.lot.id, t(16, 11)).await.unwrap();
+    assert!(so.lot.double_validation);
+    let mdp = ValiderLotBody { mot_de_passe: crate::seed::LABO_PASSWORD.into() };
+    let v1 = ent.cg_valider_lot_a(c.etab, c.compta, COMPTA, lot.lot.id, &mdp, t(16, 12)).await.unwrap();
+    assert_eq!((v1.lot.etat.as_str(), v1.lot.valide_2_par_user_id), ("a_valider", None));
+    en_conflit(ent.cg_fichier_lot_a(c.etab, c.compta, COMPTA, lot.lot.id, t(16, 13)).await);
+    interdit(ent.cg_valider_lot_a(c.etab, c.compta, COMPTA, lot.lot.id, &mdp, t(16, 13)).await);
+    donner(&ent, c.etab, c.sec, &["budget.voter"]).await;
+    en_conflit(ent.cg_valider_lot_a(c.etab, c.sec, SEC, lot.lot.id, &mdp, t(16, 13)).await);
+    interdit(ent.cg_valider_lot_a(c.etab, cast.prof.user_id, PROF, lot.lot.id, &mdp, t(16, 13)).await);
+    donner(&ent, c.etab, cast.prof.user_id, &["budget.voter", "paiements_fournisseurs.valider"]).await;
+    let v2 = ent.cg_valider_lot_a(c.etab, cast.prof.user_id, PROF, lot.lot.id, &mdp, t(16, 14)).await.unwrap();
+    assert_eq!((v2.lot.etat.as_str(), v2.lot.valide_2_par_user_id), ("valide", Some(cast.prof.user_id)));
+    // Annulation motivée : la facture redevient disponible.
+    invalide(ent.cg_annuler_lot_a(c.etab, c.sec, SEC, lot.lot.id, &AnnulerLotBody { motif: None }, t(16, 15)).await);
+    let an = ent.cg_annuler_lot_a(c.etab, c.compta, COMPTA, lot.lot.id, &AnnulerLotBody { motif: Some("Date d'exécution à revoir".into()) }, t(16, 15)).await.unwrap();
+    assert_eq!(an.lot.etat, "annule");
+    en_conflit(ent.cg_annuler_lot_a(c.etab, c.compta, COMPTA, lot.lot.id, &AnnulerLotBody { motif: Some("encore".into()) }, t(16, 16)).await);
 }

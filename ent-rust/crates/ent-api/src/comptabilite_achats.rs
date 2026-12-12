@@ -70,6 +70,15 @@ pub fn routes() -> Router<AppState> {
         .route("/comptabilite/achats/factures/{id}/litige/echanges", post(echange_litige))
         .route("/comptabilite/achats/factures/{id}/litige/clore", post(clore_litige))
         .route("/comptabilite/fournisseurs/{id}/fusionner", post(fusionner_fournisseur))
+        .route("/comptabilite/achats/emetteur", get(emetteur).post(definir_emetteur))
+        .route("/comptabilite/achats/paiements/a-payer", get(a_payer))
+        .route("/comptabilite/achats/lots", get(lots).post(preparer_lot))
+        .route("/comptabilite/achats/lots/{id}", get(lot))
+        .route("/comptabilite/achats/lots/{id}/soumettre", post(soumettre_lot))
+        .route("/comptabilite/achats/lots/{id}/valider", post(valider_lot))
+        .route("/comptabilite/achats/lots/{id}/fichier", post(fichier_lot))
+        .route("/comptabilite/achats/lots/{id}/remettre", post(remettre_lot))
+        .route("/comptabilite/achats/lots/{id}/annuler", post(annuler_lot))
         .route("/comptabilite/achats/contrats", get(contrats).post(creer_contrat))
         .route("/comptabilite/achats/contrats/a-echoir", get(contrats_a_echoir))
         .route("/comptabilite/achats/contrats/{id}", get(contrat))
@@ -548,4 +557,57 @@ async fn fusionner_fournisseur(
     Json(b): Json<FusionnerFournisseursBody>,
 ) -> Res<Json<FusionFournisseursDto>> {
     Ok(Json(st.ent.cg_fusionner_fournisseurs_a(s.etablissement_id, s.user_id, &s.role, id, &b, Utc::now()).await.map_err(map_db)?))
+}
+
+// ── CG7a : lots de paiement ─────────────────────────────────────────────────────────────────────────────────────
+
+async fn emetteur(State(st): State<AppState>, s: EntSession) -> Res<Json<Option<EmetteurVirementDto>>> {
+    Ok(Json(st.ent.cg_emetteur_a(s.etablissement_id, s.user_id, &s.role).await.map_err(map_db)?))
+}
+
+async fn definir_emetteur(State(st): State<AppState>, s: EntSession, Json(b): Json<DefinirEmetteurBody>) -> Res<(StatusCode, Json<EmetteurVirementDto>)> {
+    let d = st.ent.cg_definir_emetteur_a(s.etablissement_id, s.user_id, &s.role, &b, Utc::now()).await.map_err(map_db)?;
+    Ok((StatusCode::CREATED, Json(d)))
+}
+
+#[derive(Deserialize)]
+struct HorizonQuery {
+    horizon_jours: Option<i32>,
+}
+
+async fn a_payer(State(st): State<AppState>, s: EntSession, Query(q): Query<HorizonQuery>) -> Res<Json<Vec<FacturePayableDto>>> {
+    Ok(Json(st.ent.cg_a_payer_a(s.etablissement_id, s.user_id, &s.role, q.horizon_jours, Utc::now()).await.map_err(map_db)?))
+}
+
+async fn lots(State(st): State<AppState>, s: EntSession, Query(f): Query<FiltreLots>) -> Res<Json<Vec<LotPaiementDto>>> {
+    Ok(Json(st.ent.cg_lots_a(s.etablissement_id, s.user_id, &s.role, &f).await.map_err(map_db)?))
+}
+
+async fn lot(State(st): State<AppState>, s: EntSession, Path(id): Path<Uuid>) -> Res<Json<LotDetailDto>> {
+    Ok(Json(st.ent.cg_lot_a(s.etablissement_id, s.user_id, &s.role, id).await.map_err(map_db)?))
+}
+
+async fn preparer_lot(State(st): State<AppState>, s: EntSession, Json(b): Json<PreparerLotBody>) -> Res<(StatusCode, Json<LotDetailDto>)> {
+    let d = st.ent.cg_preparer_lot_a(s.etablissement_id, s.user_id, &s.role, &b, Utc::now()).await.map_err(map_db)?;
+    Ok((StatusCode::CREATED, Json(d)))
+}
+
+async fn soumettre_lot(State(st): State<AppState>, s: EntSession, Path(id): Path<Uuid>) -> Res<Json<LotDetailDto>> {
+    Ok(Json(st.ent.cg_soumettre_lot_a(s.etablissement_id, s.user_id, &s.role, id, Utc::now()).await.map_err(map_db)?))
+}
+
+async fn valider_lot(State(st): State<AppState>, s: EntSession, Path(id): Path<Uuid>, Json(b): Json<ValiderLotBody>) -> Res<Json<LotDetailDto>> {
+    Ok(Json(st.ent.cg_valider_lot_a(s.etablissement_id, s.user_id, &s.role, id, &b, Utc::now()).await.map_err(map_db)?))
+}
+
+async fn fichier_lot(State(st): State<AppState>, s: EntSession, Path(id): Path<Uuid>) -> Res<Json<FichierVirementDto>> {
+    Ok(Json(st.ent.cg_fichier_lot_a(s.etablissement_id, s.user_id, &s.role, id, Utc::now()).await.map_err(map_db)?))
+}
+
+async fn remettre_lot(State(st): State<AppState>, s: EntSession, Path(id): Path<Uuid>, Json(b): Json<RemettreLotBody>) -> Res<Json<LotDetailDto>> {
+    Ok(Json(st.ent.cg_remettre_lot_a(s.etablissement_id, s.user_id, &s.role, id, &b, Utc::now()).await.map_err(map_db)?))
+}
+
+async fn annuler_lot(State(st): State<AppState>, s: EntSession, Path(id): Path<Uuid>, Json(b): Json<AnnulerLotBody>) -> Res<Json<LotDetailDto>> {
+    Ok(Json(st.ent.cg_annuler_lot_a(s.etablissement_id, s.user_id, &s.role, id, &b, Utc::now()).await.map_err(map_db)?))
 }

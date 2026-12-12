@@ -82,6 +82,9 @@ pub const CHAMPS_CHIFFRES: &[(&str, &[&str])] = &[
     ("ent_rh_salarie_iban_demande", &["iban_chiffre"]),
     // Socle 48, lot CG5 : IBAN, BIC et titulaire d'un fournisseur (toujours scellés à l'écriture).
     ("ent_cg_fournisseur_banque", &["iban_chiffre", "bic_chiffre", "titulaire_chiffre"]),
+    // Socle 48, lot CG7a : compte émetteur des virements et fichier de virement généré (scellés à l'écriture).
+    ("ent_cg_virement_emetteur", &["iban_chiffre", "bic_chiffre", "titulaire_chiffre"]),
+    ("ent_cg_lot_paiement", &["fichier_chiffre"]),
 ];
 
 /// Coffre des champs sensibles (clone bon marché).
