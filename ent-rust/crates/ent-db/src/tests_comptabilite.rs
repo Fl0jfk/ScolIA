@@ -34,7 +34,7 @@ async fn vider(ent: &PgEnt) {
     let mut c = ent.pool_verif().acquire().await.unwrap();
     sqlx::query("SET session_replication_role = replica").execute(&mut *c).await.unwrap();
     for t in [
-        "ent_cg_fec", "ent_cg_ecriture_ligne", "ent_cg_ecriture", "ent_cg_schema_ligne", "ent_cg_schema", "ent_cg_tiers", "ent_cg_compteur",
+        "ent_cg_etat_annuel_ligne", "ent_cg_etat_annuel", "ent_cg_fec", "ent_cg_ecriture_ligne", "ent_cg_ecriture", "ent_cg_schema_ligne", "ent_cg_schema", "ent_cg_tiers", "ent_cg_compteur",
         "ent_cg_journal", "ent_cg_compte", "ent_cg_periode", "ent_cg_exercice", "ent_cg_geste", "ent_cg_entite",
     ] {
         sqlx::query(&format!("DELETE FROM {t}")).execute(&mut *c).await.unwrap();
@@ -618,6 +618,51 @@ async fn cloture_exercice_et_a_nouveaux() {
         .await
         .unwrap();
     assert_eq!(gestes, 2);
+}
+
+/// CG13b : comptes annuels équilibrés, figés seulement après la clôture, immuables, repris en N-1 par l'exercice suivant.
+#[tokio::test]
+async fn comptes_annuels_figes_et_n_moins_1() {
+    let Some((ent, cast)) = labo().await else { return };
+    let c = cadre_cg(&ent, &cast).await;
+    let fam = tiers(&ent, &c, "famille", Some(c.fin_compte)).await;
+    let a = ent.cg_comptabiliser(c.etab, c.sec, &facture(Uuid::new_v4(), d(2026, 10, 5), fam.id, 90_00, 10_00), false, t(9, 13)).await.unwrap();
+    ent.cg_valider_a(c.etab, c.compta, COMPTA, &ValiderBody { ecriture_ids: vec![a.id] }, t(9, 14)).await.unwrap();
+    assert!(ent.cg_etats_a(c.etab, c.compta, COMPTA, c.exercice).await.unwrap().is_none());
+    interdit(ent.cg_generer_etats_a(c.etab, cast.prof.user_id, "prof", c.exercice, t(9, 15)).await);
+    let e1 = ent.cg_generer_etats_a(c.etab, c.compta, COMPTA, c.exercice, t(9, 15)).await.unwrap();
+    assert_eq!((e1.version, e1.total_actif_centimes, e1.total_passif_centimes, e1.resultat_centimes), (1, 90_00, 90_00, 90_00));
+    assert!(e1.lignes.iter().all(|l| l.montant_n1_centimes.is_none()));
+    let e2 = ent.cg_generer_etats_a(c.etab, c.compta, COMPTA, c.exercice, t(9, 16)).await.unwrap();
+    assert_eq!(e2.version, 2);
+    // Pas de figeage avant la clôture, ni d'une version qui n'est pas la dernière.
+    en_conflit(ent.cg_figer_etats_a(c.etab, c.sec, SEC, e2.id, t(9, 17)).await);
+    let suivant = ent
+        .cg_ouvrir_exercice_a(c.etab, c.sec, SEC, &OuvrirExerciceBody { du: d(2027, 9, 1), au: d(2028, 8, 31) }, t(9, 17))
+        .await
+        .unwrap();
+    let ex = ent.cg_exercices_a(c.etab, c.compta, COMPTA).await.unwrap().into_iter().find(|e| e.id == c.exercice).unwrap();
+    for p in &ex.periodes {
+        ent.cg_cloturer_periode_a(c.etab, c.compta, COMPTA, p.id, t(9, 18)).await.unwrap();
+    }
+    ent.cg_cloturer_exercice_a(c.etab, c.sec, SEC, c.exercice, t(9, 19)).await.unwrap();
+    en_conflit(ent.cg_figer_etats_a(c.etab, c.sec, SEC, e1.id, t(9, 20)).await);
+    let fige = ent.cg_figer_etats_a(c.etab, c.sec, SEC, e2.id, t(9, 20)).await.unwrap();
+    assert_eq!(fige.etat, "fige");
+    en_conflit(ent.cg_figer_etats_a(c.etab, c.sec, SEC, e2.id, t(9, 21)).await);
+    en_conflit(ent.cg_generer_etats_a(c.etab, c.compta, COMPTA, c.exercice, t(9, 21)).await);
+    assert_eq!(ent.cg_etats_a(c.etab, c.compta, COMPTA, c.exercice).await.unwrap().unwrap().id, e2.id);
+    // Immuable en base.
+    let m = sql_echoue(&ent, &format!("UPDATE ent_cg_etat_annuel_ligne SET montant_centimes = 1 WHERE etat_id = '{}'", e2.id)).await;
+    assert!(m.contains("figés"), "{m}");
+    let m = sql_echoue(&ent, &format!("DELETE FROM ent_cg_etat_annuel WHERE id = '{}'", e2.id)).await;
+    assert!(m.contains("figés"), "{m}");
+    // L'exercice suivant : à-nouveaux validés, ses comptes reprennent N-1 tel quel.
+    let n = ent.cg_generer_etats_a(c.etab, c.compta, COMPTA, suivant.id, t(9, 22)).await.unwrap();
+    let creances = n.lignes.iter().find(|l| l.code == "creances").unwrap();
+    assert_eq!((creances.montant_centimes, creances.montant_n1_centimes), (90_00, Some(90_00)));
+    let prod = n.lignes.iter().find(|l| l.code == "produits_70");
+    assert!(prod.is_none(), "aucun produit dans l'exercice suivant : le poste de gestion n'existe pas");
 }
 
 /// CG8b : un export FEC conservé a un numéro continu par exercice, se relit à l'identique, ne s'altère ni ne se supprime en base,

@@ -412,6 +412,7 @@ mod comptabilite_analytique;
 mod comptabilite_budget;
 mod comptabilite_faits;
 mod comptabilite_cloture;
+mod comptabilite_etats;
 mod comptabilite_fec;
 mod comptabilite_plan;
 mod paie_rh3;

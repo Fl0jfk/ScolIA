@@ -45,6 +45,8 @@ Hors de ce lot : enveloppes et crédits par discipline (CGA-131 à CGA-138), eng
 
 **Reste de CG13a** : écritures d'inventaire proposées (charges à payer, produits constatés d'avance depuis le 24, provisions de congés payés depuis le 49, dotations CG10), arrêté intermédiaire, livre d'inventaire, affectation du résultat (CG13b).
 
-## Écran web de la clôture et des FEC conservés (CG-W5 et CG-W6, 2026-12-12)
+## Comptes annuels (lot CG13b, migration 2977)
 
-Sur l'écran des écritures (`/web/comptabilite/ecritures`), module `comptabilite/cloture.rs` : pré-clôture (contrôles, résultat provisoire, rien n'est écrit), clôture définitive proposée seulement quand tous les contrôles sont verts et après confirmation (à-nouveaux de l'exercice suivant), export FEC conservé (numéro continu, empreinte), relecture à l'identique et annulation motivée. Droits suivis : `comptabilite.lire`, `.parametrer`, `.exporter` ; le serveur reste juge. Hors lot : comptes annuels, inventaire, arrêté (CG13b).
+`POST /comptabilite/exercices/{id}/comptes-annuels` (`comptabilite.valider`) calcule une version de travail du bilan et du compte de résultat depuis les écritures validées (à-nouveaux compris) : postes agrégés, bilan équilibré par construction (actif = passif, contrôlé en base), résultat en excédent (passif) ou en déficit (actif), colonne N-1 reprise telle quelle de l'état figé de l'exercice précédent. `GET` rend l'état figé, sinon la dernière version. `POST /comptabilite/comptes-annuels/{id}/figer` (`comptabilite.parametrer`) fige la dernière version, seulement après la clôture de l'exercice ; un état figé est immuable (déclencheurs) et n'admet plus de nouvelle version.
+
+**Reste de CG13b** : annexe détaillée (fonds dédiés, contributions volontaires en nature classe 87), affectation du résultat par délibération, paquet de publication, validation par l'expert-comptable (K-CG3, jalon externe). Vérification sur base laissée à la CI.

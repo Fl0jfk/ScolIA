@@ -961,6 +961,8 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("2975_cg8b_fec"),
     // Socle 48, lot CG13a : 2976 gestes de la clôture d'exercice et des à-nouveaux (aucune table).
     m!("2976_cg13a_cloture"),
+    // Socle 48, lot CG13b : 2977 comptes annuels (bilan, compte de résultat) en versions puis figés.
+    m!("2977_cg13b_etats_annuels"),
     // Socle 49 (paie), lot RH11 (2980 : référentiels datés et sourcés ; **fin de tableau**, règle 38). Sa fonction porte son `search_path`.
     m!("2980_paie_rh11_referentiels"),
     // Socle 26, lot B0 (2610 : campagnes, dossiers de bourse, historique en ajout seul ; **fin de tableau**, règle 38). Numéro sous 6429 : `MIGRATION_TAG` inchangé.

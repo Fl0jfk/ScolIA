@@ -30,6 +30,8 @@ pub fn routes() -> Router<AppState> {
         .route("/comptabilite/exercices/{id}/fec", get(fec))
         .route("/comptabilite/exercices/{id}/preparation-cloture", get(preparer_cloture))
         .route("/comptabilite/exercices/{id}/cloturer", post(cloturer_exercice))
+        .route("/comptabilite/exercices/{id}/comptes-annuels", get(comptes_annuels).post(generer_comptes_annuels))
+        .route("/comptabilite/comptes-annuels/{id}/figer", post(figer_comptes_annuels))
         .route(
             "/comptabilite/exercices/{id}/fec/enregistrer",
             post(fec_enregistrer),
@@ -433,6 +435,25 @@ async fn preparer_cloture(State(st): State<AppState>, s: EntSession, Path(id): P
 async fn cloturer_exercice(State(st): State<AppState>, s: EntSession, Path(id): Path<Uuid>) -> Res<Json<ClotureExerciceDto>> {
     Ok(Json(
         st.ent.cg_cloturer_exercice_a(s.etablissement_id, s.user_id, &s.role, id, Utc::now()).await.map_err(map_db)?,
+    ))
+}
+
+/// Comptes annuels d'un exercice (CG13b) : l'état figé, sinon la dernière version de travail (`null` s'il n'y en a pas).
+async fn comptes_annuels(State(st): State<AppState>, s: EntSession, Path(id): Path<Uuid>) -> Res<Json<Option<EtatAnnuelDto>>> {
+    Ok(Json(st.ent.cg_etats_a(s.etablissement_id, s.user_id, &s.role, id).await.map_err(map_db)?))
+}
+
+/// Calcule une nouvelle version de travail des comptes annuels (CG13b).
+async fn generer_comptes_annuels(State(st): State<AppState>, s: EntSession, Path(id): Path<Uuid>) -> Res<Json<EtatAnnuelDto>> {
+    Ok(Json(
+        st.ent.cg_generer_etats_a(s.etablissement_id, s.user_id, &s.role, id, Utc::now()).await.map_err(map_db)?,
+    ))
+}
+
+/// Fige les comptes annuels d'un exercice clos (CG13b).
+async fn figer_comptes_annuels(State(st): State<AppState>, s: EntSession, Path(id): Path<Uuid>) -> Res<Json<EtatAnnuelDto>> {
+    Ok(Json(
+        st.ent.cg_figer_etats_a(s.etablissement_id, s.user_id, &s.role, id, Utc::now()).await.map_err(map_db)?,
     ))
 }
 
