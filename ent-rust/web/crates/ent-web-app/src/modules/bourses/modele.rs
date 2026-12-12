@@ -23,11 +23,70 @@ pub fn libelle_mode(mode: &str) -> &'static str {
     }
 }
 
+/// Montant saisi en euros (« 450 », « 450,5 », « 450.50 ») vers des centimes entiers, jamais de flottant. 0,01 € à 5 000 €.
+pub fn centimes_depuis(saisie: &str) -> Result<i64, String> {
+    let t = saisie.trim().replace(',', ".").replace(' ', "");
+    let (entier, frac) = t.split_once('.').unwrap_or((t.as_str(), ""));
+    let valide = !entier.is_empty()
+        && entier.chars().all(|c| c.is_ascii_digit())
+        && frac.len() <= 2
+        && frac.chars().all(|c| c.is_ascii_digit());
+    if !valide {
+        return Err("Montant en euros, par exemple 450 ou 450,50.".to_string());
+    }
+    let centimes = entier
+        .parse::<i64>()
+        .map_err(|_| "Montant trop grand.".to_string())?
+        * 100
+        + format!("{frac:0<2}").parse::<i64>().unwrap_or(0);
+    if (1..=500_000).contains(&centimes) {
+        Ok(centimes)
+    } else {
+        Err("Le montant annuel est compris entre 0,01 € et 5 000 €.".to_string())
+    }
+}
+
+/// Motifs codés proposés pour un refus ou une annulation (mêmes codes que le serveur).
+pub const MOTIFS_CODES: [(&str, &str); 8] = [
+    ("", "Aucun (texte libre seul)"),
+    ("plafond_depasse", "Ressources au-dessus du plafond"),
+    ("depot_tardif", "Dépôt après la date limite"),
+    ("pieces_manquantes", "Pièces manquantes"),
+    ("hors_conditions", "Conditions non remplies"),
+    ("doublon", "Dossier en double"),
+    ("changement_de_situation", "Changement de situation"),
+    ("erreur_de_saisie", "Erreur de saisie"),
+];
+
+pub fn libelle_statut_personnel(statut: &str) -> &'static str {
+    match statut {
+        "demande" => "Demande",
+        "instruction" => "En instruction",
+        "accordee" => "Accordée",
+        "refusee" => "Refusée",
+        "annulee" => "Annulée",
+        _ => "Inconnu",
+    }
+}
+
 pub const NOMS_TRIMESTRES: [&str; 3] = ["1er trimestre", "2e trimestre", "3e trimestre"];
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn les_montants_en_euros_deviennent_des_centimes_exacts() {
+        assert_eq!(centimes_depuis("450"), Ok(45_000));
+        assert_eq!(centimes_depuis("450,5"), Ok(45_050));
+        assert_eq!(centimes_depuis(" 1 234.56 "), Ok(123_456));
+        assert_eq!(centimes_depuis("5000"), Ok(500_000));
+        for mauvais in [
+            "", "0", "0,00", "5000,01", "12,345", "-3", "abc", "1,2,3", ",5",
+        ] {
+            assert!(centimes_depuis(mauvais).is_err(), "{mauvais}");
+        }
+    }
 
     #[test]
     fn le_ton_suit_le_statut() {
