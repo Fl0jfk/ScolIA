@@ -520,6 +520,7 @@ fn aucun_reseau_dans_le_crate() {
         include_str!("politique.rs"),
         include_str!("fournisseur.rs"),
         include_str!("orchestrateur.rs"),
+        include_str!("comprehension.rs"),
         include_str!("contexte.rs"),
         include_str!("encadrement.rs"),
         include_str!("identifiants.rs"),

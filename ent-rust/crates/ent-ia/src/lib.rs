@@ -15,6 +15,7 @@
 //! ouvert, du C3 seulement sous `ia.donnees_sensibles`, une commande fermée à l'IA n'est jamais appelée par une tâche. Aucun réseau ici.
 
 pub mod capacite;
+pub mod comprehension;
 pub mod contexte;
 pub mod encadrement;
 pub mod fournisseur;
@@ -44,6 +45,8 @@ pub use vocab::{
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_comprehension;
 #[cfg(test)]
 mod tests_contexte;
 #[cfg(test)]
