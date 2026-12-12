@@ -161,6 +161,8 @@ pub const RESTAURATION: &str = "/web/restauration";
 /// Socle 48 : écritures comptables (droit `comptabilite.lire`, sans rôle par défaut).
 pub const ECRITURES_COMPTABLES: &str = "/web/comptabilite/ecritures";
 pub const MES_FACTURES: &str = "/web/mes-factures";
+/// Socle 26 : gestion des bourses (droit `bourses.gerer`).
+pub const BOURSES: &str = "/web/bourses";
 pub const GUICHET_FINANCIER: &str = "/web/guichet";
 pub const PAYEURS_ELEVE: &str = "/web/payeurs";
 pub const COMPTES_DEBITEURS: &str = "/web/comptes-debiteurs";
@@ -624,6 +626,9 @@ pub fn entrees_avec_moteur(droits: Droits, moteur: &DroitsMoteur) -> Vec<EntreeN
     // Socle 40 : restauration (self, consignes, volumes) selon le moteur de droits.
     if moteur.peut_scanner_repas() {
         v.push(entree("Restauration", RESTAURATION, NomIcone::Salle));
+    }
+    if moteur.a_etablissement("bourses.gerer") {
+        v.push(entree("Bourses", BOURSES, NomIcone::Salle));
     }
     if moteur.a_etablissement("comptabilite.lire") {
         v.push(entree("Écritures", ECRITURES_COMPTABLES, NomIcone::Salle));
