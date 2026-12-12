@@ -786,3 +786,202 @@ pub struct ReliquatDto {
     /// Une relance au fournisseur est proposée (livraison prévue dépassée).
     pub relance_proposee: bool,
 }
+
+// ───────────────────────── CG6 : factures fournisseurs ─────────────────────────
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FactureFournisseurDto {
+    pub id: Uuid,
+    pub numero: String,
+    /// `facture` ou `avoir`.
+    pub nature: String,
+    pub facture_origine_id: Option<Uuid>,
+    pub fournisseur_id: Uuid,
+    pub fournisseur_numero: String,
+    pub fournisseur_nom: String,
+    pub commande_id: Option<Uuid>,
+    pub contrat_id: Option<Uuid>,
+    pub reference_fournisseur: String,
+    pub date_facture: NaiveDate,
+    pub date_echeance: NaiveDate,
+    pub total_ht_centimes: i64,
+    pub total_tva_centimes: i64,
+    pub total_ttc_centimes: i64,
+    /// Masque de l'IBAN imprimé sur le document (jamais utilisé pour payer, R-CG26).
+    pub iban_imprime_masque: Option<String>,
+    pub piece_reference: Option<String>,
+    /// `a_rapprocher`, `rapprochee`, `bloquee`, `litige`, `bon_a_payer_1`, `bon_a_payer`, `payee` ou `annulee`.
+    pub etat: String,
+    /// `doublon` ou `iban_different` quand la facture est bloquée.
+    pub blocage_motif: Option<String>,
+    pub blocage_detail: Option<String>,
+    /// `comptable` ou `direction` (au-delà du seuil de direction).
+    pub niveau_bap: String,
+    pub depose_par_user_id: Uuid,
+    pub depose_le: DateTime<Utc>,
+    pub bap_1_par_user_id: Option<Uuid>,
+    pub bap_1_le: Option<DateTime<Utc>>,
+    pub bap_2_par_user_id: Option<Uuid>,
+    pub bap_2_le: Option<DateTime<Utc>>,
+    pub ecriture_id: Option<Uuid>,
+    pub annulee_motif: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LigneFactureDto {
+    pub id: Uuid,
+    pub ordre: i32,
+    pub designation: String,
+    pub quantite: i32,
+    pub prix_unitaire_ht_centimes: i64,
+    pub tva_bp: i32,
+    pub total_ht_centimes: i64,
+    pub total_tva_centimes: i64,
+    pub compte_numero: String,
+    pub commande_ligne_id: Option<Uuid>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RapprochementDto {
+    /// `conforme`, `ecart` ou `sans_commande`.
+    pub resultat: String,
+    pub ecart_prix_centimes: i64,
+    pub lignes_hors_commande: i32,
+    /// Lignes facturées au-delà de ce qui a été réceptionné.
+    pub lignes_non_recues: i32,
+    pub tolerance_centimes: i64,
+    pub dans_tolerance: bool,
+    pub accepte_par_user_id: Option<Uuid>,
+    pub accepte_le: Option<DateTime<Utc>>,
+    pub accepte_motif: Option<String>,
+    pub calcule_le: DateTime<Utc>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EchangeLitigeDto {
+    pub auteur_user_id: Uuid,
+    pub le: DateTime<Utc>,
+    pub message: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LitigeDto {
+    pub id: Uuid,
+    pub motif: String,
+    pub avoir_attendu_centimes: Option<i64>,
+    pub ouvert_par_user_id: Uuid,
+    pub ouvert_le: DateTime<Utc>,
+    pub clos_le: Option<DateTime<Utc>>,
+    /// `avoir`, `accord` ou `maintenue`.
+    pub resolution: Option<String>,
+    pub echanges: Vec<EchangeLitigeDto>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DecisionFactureDto {
+    pub etape: String,
+    pub par_user_id: Uuid,
+    pub le: DateTime<Utc>,
+    pub motif: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FactureDetailDto {
+    pub facture: FactureFournisseurDto,
+    pub lignes: Vec<LigneFactureDto>,
+    pub rapprochement: Option<RapprochementDto>,
+    pub litiges: Vec<LitigeDto>,
+    pub decisions: Vec<DecisionFactureDto>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LigneFactureBody {
+    pub designation: String,
+    pub quantite: i32,
+    pub prix_unitaire_ht_centimes: i64,
+    #[serde(default)]
+    pub tva_bp: Option<i32>,
+    /// Obligatoire hors commande ; sinon le compte de la ligne de commande.
+    #[serde(default)]
+    pub compte_numero: Option<String>,
+    #[serde(default)]
+    pub commande_ligne_id: Option<Uuid>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DeposerFactureBody {
+    pub fournisseur_id: Uuid,
+    /// `facture` (défaut) ou `avoir`.
+    #[serde(default)]
+    pub nature: Option<String>,
+    /// Facture d'origine d'un avoir.
+    #[serde(default)]
+    pub facture_origine_id: Option<Uuid>,
+    #[serde(default)]
+    pub commande_id: Option<Uuid>,
+    #[serde(default)]
+    pub contrat_id: Option<Uuid>,
+    pub reference_fournisseur: String,
+    pub date_facture: NaiveDate,
+    /// Défaut : conditions de règlement du fournisseur.
+    #[serde(default)]
+    pub date_echeance: Option<NaiveDate>,
+    /// IBAN imprimé sur la facture : comparé à l'IBAN validé, jamais utilisé pour payer.
+    #[serde(default)]
+    pub iban_imprime: Option<String>,
+    #[serde(default)]
+    pub piece_reference: Option<String>,
+    pub lignes: Vec<LigneFactureBody>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct FiltreFactures {
+    #[serde(default)]
+    pub etat: Option<String>,
+    #[serde(default)]
+    pub fournisseur_id: Option<Uuid>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OuvrirLitigeBody {
+    pub motif: String,
+    #[serde(default)]
+    pub avoir_attendu_centimes: Option<i64>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EchangeLitigeBody {
+    pub message: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ClorreLitigeBody {
+    /// `avoir` (l'avoir attendu est arrivé), `accord` ou `maintenue` (facture maintenue telle quelle).
+    pub resolution: String,
+    #[serde(default)]
+    pub message: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FusionnerFournisseursBody {
+    /// Fournisseur qui absorbe la fiche.
+    pub cible_id: Uuid,
+    pub motif: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FusionFournisseursDto {
+    pub source_numero: String,
+    pub cible_numero: String,
+    pub demandes: i64,
+    pub commandes: i64,
+    pub contrats: i64,
+    pub factures: i64,
+    pub articles: i64,
+}

@@ -891,3 +891,6 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 
 ### Socle 48, lot CG4 (2026-12-12)
 **2969** `cg4_commandes` (contrats et échéancier, commandes, lignes figées, demandes réunies, engagements budgétaires et leurs mouvements en ajout seul ; la garde des demandes accepte « commandée » vers « validée » à l'annulation d'une commande) et **2970** `cg4_receptions` (réceptions et lignes en ajout seul, écarts, alerte de surlivraison). Précèdent 2980 (règle 38). Compteur RLS (règle 28) : +9. Droit `achats.receptionner` (aucun rôle par défaut, D-017) : `Action::TOUTES` +1. Gestes ajoutés à la liste fermée du journal en relisant la contrainte courante. Additives et rejouables.
+
+### Socle 48, lot CG6 (2026-12-12)
+**2971** `cg6_factures` (factures et avoirs fournisseurs numérotés FF-/AVF-, lignes figées en ajout seul, rapprochements à trois voies, litiges et leurs échanges, décisions de bon à payer ; fonction `ent_cg_fusion_autorisee` et gardes des commandes, contrats et factures qui n'acceptent un changement de fournisseur que pour une fusion ; gestes du journal ajoutés à la contrainte par lecture de la contrainte courante). Jamais de suppression.

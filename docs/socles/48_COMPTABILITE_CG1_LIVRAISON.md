@@ -64,3 +64,11 @@ Migrations 2969 et 2970, module `comptabilite_commandes.rs`, routes `/comptabili
 **Réceptions (§11.3)** : totale ou partielle, service fait, écarts (manquant, abîmé, non conforme), surlivraison signalée mais acceptée, reliquats avec relance proposée quand la livraison prévue est dépassée. Droit `achats.receptionner`, ou demandeur d'une des demandes de la commande (les siennes seulement).
 
 Hors de ce lot (déclaré) : envoi de la commande par courriel avec aperçu (la route note seulement l'envoi), photo du bon de livraison, régie d'avances, engagement pluriannuel des contrats au-delà de l'exercice.
+
+## Lot CG6 : factures fournisseurs (2026-12-12)
+
+Droits (aucun rôle par défaut, D-017) : `factures_fournisseurs.deposer`, `.gerer` (rapprocher, accepter un écart, débloquer, litiges, annuler, fusion de fournisseurs), `.valider` (bon à payer ; second bon à payer par `budget.voter`).
+
+**Fait** : dépôt avec lignes figées, doublon bloquant (R-CG25), IBAN imprimé différent bloquant et jamais utilisé pour payer (R-CG26), rapprochement à trois voies avec la commande et ses réceptions (ou le contrat) dans les tolérances du paramétrage, écart accepté avec motif ou litige (la facture sort des échéances), bon à payer par une autre personne que le déposant, direction au-delà du seuil par une troisième personne (R-CG23), **une seule** écriture d'achat validée au bon à payer (charge ou immobilisation), engagement consommé et commande soldée quand elle est facturée en totalité, avoirs, annulation motivée, fusion de fournisseurs (historique rattaché).
+
+**Omissions déclarées** : écrans (CG-W), avoir sur immobilisation (écriture manuelle), prorata de TVA traité comme non récupérable, tiers d'un fournisseur fusionné conservé sur les écritures historiques, factures récurrentes, import OCR (CG20/CG21).
