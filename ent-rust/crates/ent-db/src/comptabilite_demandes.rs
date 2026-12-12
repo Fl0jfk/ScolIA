@@ -1020,6 +1020,7 @@ impl PgEnt {
         b: &DecisionDemandeBody,
         maintenant: DateTime<Utc>,
     ) -> Result<DemandeDetailDto, EntDbError> {
+        self.cg_exiger_un(etab, actor, role, &[Action::AchatsValider, Action::BudgetVoter]).await?;
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
         let entite = entite_id(&mut tx, etab).await?;
         verrou_disponible(&mut tx, entite).await?;
@@ -1096,6 +1097,7 @@ impl PgEnt {
         b: &DecisionDemandeBody,
         maintenant: DateTime<Utc>,
     ) -> Result<DemandeDetailDto, EntDbError> {
+        self.cg_exiger_un(etab, actor, role, &[Action::AchatsValider, Action::BudgetVoter]).await?;
         let motif = motif_requis(&b.motif)?;
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
         let entite = entite_id(&mut tx, etab).await?;
@@ -1149,6 +1151,7 @@ impl PgEnt {
         b: &DecisionDemandeBody,
         maintenant: DateTime<Utc>,
     ) -> Result<DemandeDetailDto, EntDbError> {
+        self.cg_exiger_un(etab, actor, role, &[Action::AchatsDemander, Action::AchatsValider]).await?;
         let motif = motif_requis(&b.motif)?;
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
         let entite = entite_id(&mut tx, etab).await?;
