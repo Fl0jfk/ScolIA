@@ -445,6 +445,50 @@ pub struct RegularisationDto {
     pub etat: String,
 }
 
+// ───────────────────────── RH4a : période de paie et variables du mois ─────────────────────────
+
+/// Corps de `POST /paie/periodes` (`paie.variables.gerer`) : ouvre (ou retrouve) la période d'un mois pour un employeur.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OuvrirPeriodeBody {
+    pub employeur_id: Uuid,
+    /// Un jour quelconque du mois visé.
+    pub mois: NaiveDate,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PeriodeDto {
+    pub id: Uuid,
+    pub employeur_id: Uuid,
+    pub mois: NaiveDate,
+    /// `ouverte` ou `arretee`.
+    pub etat: String,
+}
+
+/// Résultat d'une collecte : rejouable sans effet (R-RH14).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ImportVariablesDto {
+    pub creees: u32,
+    pub annulees: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VariableDto {
+    pub id: Uuid,
+    pub salarie_id: Uuid,
+    pub rubrique_code: String,
+    pub rubrique_libelle: String,
+    /// `heure`, `jour` (millièmes) ou `centimes`.
+    pub unite: String,
+    pub quantite: i64,
+    pub mois_fait: NaiveDate,
+    /// Vrai pour un fait tardif reporté d'un mois déjà arrêté (R-RH15).
+    pub regularisation: bool,
+    pub source_type: String,
+    /// `brouillon`, `validee` ou `annulee`.
+    pub etat: String,
+}
+
 // ───────────────────────── RH11 : référentiels datés et sourcés (R-RH51 à R-RH53) ─────────────────────────
 
 /// Saisie d'un paramètre de plateforme (national ou convention EPNL) : appel système, jamais une route utilisateur.
