@@ -136,6 +136,56 @@ pub fn iban_masque(iban: &str) -> String {
     format!("{pays}•• •••• •••• {fin}")
 }
 
+// ───────────────────────── RH3b : acquisition et régularisation (fonctions pures) ─────────────────────────
+
+/// Acquisition d'un mois (millièmes) : `quantite_mensuelle` au prorata des `jours_au_contrat` du mois (jours calendaires
+/// couverts par le contrat) sur `jours_du_mois`, arrondie au demi supérieur ; puis rognée pour que le solde ne dépasse pas
+/// le `plafond` éventuel. Jamais négative. Aucune valeur réglementaire ici : tout vient de la règle paramétrée.
+pub fn acquisition_mois(
+    quantite_mensuelle_milli: i64,
+    jours_au_contrat: u32,
+    jours_du_mois: u32,
+    solde_milli: i64,
+    plafond_milli: Option<i64>,
+) -> i64 {
+    if jours_du_mois == 0 || quantite_mensuelle_milli <= 0 {
+        return 0;
+    }
+    let j = i128::from(jours_au_contrat.min(jours_du_mois));
+    let d = i128::from(jours_du_mois);
+    let brut = (i128::from(quantite_mensuelle_milli) * j * 2 + d) / (2 * d);
+    let mut q = brut as i64;
+    if let Some(p) = plafond_milli {
+        q = q.min((p - solde_milli).max(0));
+    }
+    q.max(0)
+}
+
+/// Nombre de jours ouvrés (lundi à vendredi) d'un intervalle inclusif ; sert à décompter un congé pris.
+pub fn jours_ouvres(du: chrono::NaiveDate, au: chrono::NaiveDate) -> u32 {
+    use chrono::Datelike;
+    if au < du {
+        return 0;
+    }
+    let mut n = 0;
+    let mut j = du;
+    while j <= au {
+        if j.weekday().number_from_monday() <= 5 {
+            n += 1;
+        }
+        match j.succ_opt() {
+            Some(x) => j = x,
+            None => break,
+        }
+    }
+    n
+}
+
+/// Écart de fin de période d'annualisation : positif = heures dues par le salarié, négatif = heures à rémunérer en plus.
+pub fn ecart_annualisation(heures_annuelles_milli: i64, heures_faites_milli: i64) -> i64 {
+    heures_annuelles_milli - heures_faites_milli
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -218,5 +268,28 @@ mod tests {
         let m = iban_masque("FR7630006000011234567890189");
         assert_eq!(m, "FR•• •••• •••• 0189");
         assert!(!m.contains("3000"));
+    }
+
+    #[test]
+    fn acquisition_prorata_plafond() {
+        assert_eq!(acquisition_mois(2_500, 30, 30, 0, None), 2_500);
+        assert_eq!(acquisition_mois(2_500, 15, 30, 0, None), 1_250);
+        assert_eq!(acquisition_mois(2_500, 1, 30, 0, None), 83);
+        assert_eq!(acquisition_mois(2_500, 31, 30, 0, None), 2_500);
+        assert_eq!(acquisition_mois(2_500, 30, 30, 29_000, Some(30_000)), 1_000);
+        assert_eq!(acquisition_mois(2_500, 30, 30, 31_000, Some(30_000)), 0);
+        assert_eq!(acquisition_mois(0, 30, 30, 0, None), 0);
+        assert_eq!(acquisition_mois(2_500, 5, 0, 0, None), 0);
+    }
+
+    #[test]
+    fn jours_ouvres_et_ecart() {
+        let d = |m, j| chrono::NaiveDate::from_ymd_opt(2026, m, j).unwrap();
+        assert_eq!(jours_ouvres(d(12, 7), d(12, 11)), 5);
+        assert_eq!(jours_ouvres(d(12, 7), d(12, 13)), 5);
+        assert_eq!(jours_ouvres(d(12, 12), d(12, 13)), 0);
+        assert_eq!(jours_ouvres(d(12, 8), d(12, 7)), 0);
+        assert_eq!(ecart_annualisation(1_607_000, 1_600_000), 7_000);
+        assert_eq!(ecart_annualisation(1_607_000, 1_610_000), -3_000);
     }
 }

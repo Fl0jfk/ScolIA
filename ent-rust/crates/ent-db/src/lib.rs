@@ -414,6 +414,7 @@ mod comptabilite_faits;
 mod comptabilite_fec;
 mod comptabilite_plan;
 mod paie_rh3;
+mod paie_rh3b;
 mod paie_rh11;
 mod conseils_b3;
 mod accueil_ac1;
@@ -1133,6 +1134,8 @@ mod tests_paie_rh2;
 mod tests_comptabilite;
 #[cfg(all(test, feature = "labo"))]
 mod tests_paie_rh3;
+#[cfg(all(test, feature = "labo"))]
+mod tests_paie_rh3b;
 #[cfg(all(test, feature = "labo"))]
 mod tests_paie_rh11;
 #[cfg(all(test, feature = "labo"))]
