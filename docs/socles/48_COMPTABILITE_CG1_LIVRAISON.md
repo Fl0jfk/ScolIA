@@ -80,3 +80,18 @@ Droits (aucun rôle par défaut, D-017) : `paiements_fournisseurs.preparer` (pr�
 **Fait** : factures au bon à payer échues dans l'horizon regroupées en lot ; chaque ligne paie sur l'IBAN validé hors carence (jamais l'IBAN imprimé, R-CG26), revérifié à la validation et à la génération ; jour d'exécution ouvré ; lot soumis, validé par une autre personne que le préparateur après réauthentification par mot de passe, qui n'a ni proposé ni validé un IBAN du lot, seconde validation d'une troisième personne (`budget.voter`) au-delà du seuil de lot ; fichier **pain.001.001.03** généré une seule fois, scellé en base, identifiant et date figés (retéléchargement identique, empreinte SHA-256) ; remise constatée : un paiement et une écriture de règlement validée par ligne, facture « payée » ; annulation motivée avant la remise ; unicité d'une facture dans les lots actifs (verrou par entité).
 
 **Omissions déclarées** : écrans (CG-W), jours fériés TARGET (seuls samedi et dimanche sont exclus), compensation des avoirs dans le montant payé, paiement des factures d'immobilisation (exclues des lots, règlement par écriture manuelle), réauthentification par passkey (mot de passe pour l'instant), dépôt automatique du fichier à la banque, retour bancaire (CG7b).
+
+## Écrans web des achats (CG-W1 à CG-W4, 2026-12-12)
+
+Module `modules/comptabilite_achats/` (Leptos), client `ent-web-api/src/comptabilite_achats.rs` (méthodes `ach_*`), feuille `style/achats.css`. Aucune règle dans l'écran : droits, séparation des tâches, seuils, rapprochement, carence d'IBAN et double validation restent au serveur ; l'écran n'affiche un bouton que s'il a un sens à l'état du dossier et si le moteur de droits l'accorde, et traduit les refus.
+
+| Route | Contenu | Droits d'entrée (menu) |
+|---|---|---|
+| `/web/comptabilite/fournisseurs` | liste et recherche, création (avec doublon connu), fiche, contacts, vigilance et attestations à renouveler, blocage et archivage, **IBAN : proposition, contre-appel consigné, validation ou refus par un second valideur**, fusion tracée | `fournisseurs.gerer`, `fournisseurs.iban.valider` ou `comptabilite.lire` |
+| `/web/comptabilite/achats` | demandes (mes demandes, à ma validation, toutes ; disponible de l'enveloppe, doublon, devis, circuit, dérogation), commandes (depuis demandes validées ou d'urgence avec motif, envoi, annulation, solde), **réceptions** (écarts, service fait, alertes), livraisons attendues, contrats | `achats.*` |
+| `/web/comptabilite/factures-fournisseurs` | dépôt (facture ou avoir), file par état, rapprochement, écart accepté, blocages (doublon, IBAN différent), bon à payer, litiges | `factures_fournisseurs.*` ou `comptabilite.lire` |
+| `/web/comptabilite/paiements-fournisseurs` | compte émetteur (masque), factures à payer avec **raison de chaque exclusion**, préparation, soumission, validation avec ré-authentification, fichier SEPA téléchargé, remise | `paiements_fournisseurs.*` |
+
+Garde-fous visibles : **aucun IBAN complet affiché** (masques du serveur ; l'IBAN saisi part une fois, la zone est vidée) ; clé d'IBAN contrôlée avant l'envoi ; un lot « généré » est dit **non remis, rien n'est payé** ; seules les factures **cochées, affichées et payables** partent dans un lot (les sélections masquées sont comptées) ; le mot de passe de ré-authentification n'est ni gardé ni affiché ; une section refusée est dite (« non accessible avec vos droits »), jamais silencieuse.
+
+Hors de ce lot (déclaré) : lecture automatique de facture et écran à deux couches (CG21), photo du bon de livraison, catalogue et commandes récurrentes (CG3b), création de contrat, relevés bancaires et rapprochement (CG7b), mobile (CG-M1). Parcours navigateur (axe-core, 375 px) à jouer sur la base de démo.
