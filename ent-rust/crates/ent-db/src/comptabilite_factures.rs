@@ -710,7 +710,7 @@ impl PgEnt {
                 ht,
                 tva: crate::comptabilite_demandes::tva_de(ht, tva_bp),
                 compte,
-                commande_ligne: commande_ligne,
+                commande_ligne,
             });
         }
         let ht: i64 = lignes.iter().map(|l| l.ht).sum();
