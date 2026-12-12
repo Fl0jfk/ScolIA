@@ -888,3 +888,6 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 
 ### Socle 48, lot CG3 (2026-12-12)
 **2968** `cg3_demandes` (catalogue d'articles, demandes d'achat avec lignes HT/TVA, devis joints, validations en ajout seul ; garde de transitions et de figement des lignes hors brouillon ; gestes ajoutés à la liste fermée du journal en relisant la contrainte courante). Précède 2980 (règle 38). Compteur RLS (règle 28) : +5. Droits `achats.demander`, `achats.valider`, `achats.commander` (aucun rôle par défaut, D-017) : `Action::TOUTES` +3. Additive et rejouable.
+
+### Socle 48, lot CG4 (2026-12-12)
+**2969** `cg4_commandes` (contrats et échéancier, commandes, lignes figées, demandes réunies, engagements budgétaires et leurs mouvements en ajout seul ; la garde des demandes accepte « commandée » vers « validée » à l'annulation d'une commande) et **2970** `cg4_receptions` (réceptions et lignes en ajout seul, écarts, alerte de surlivraison). Précèdent 2980 (règle 38). Compteur RLS (règle 28) : +9. Droit `achats.receptionner` (aucun rôle par défaut, D-017) : `Action::TOUTES` +1. Gestes ajoutés à la liste fermée du journal en relisant la contrainte courante. Additives et rejouables.

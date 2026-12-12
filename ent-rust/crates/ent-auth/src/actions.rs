@@ -335,6 +335,8 @@ pub enum Action {
     // ── Socle 51, lot PBA6 : alternance (`51_POST_BAC_APPRENTISSAGE.md` §22.1). AUCUN rôle par défaut. ──
     /// Apprentissage : tenir les calendriers d'alternance (création, exceptions individuelles, publication).
     ApprentissageCalendrier,
+    /// Achats : constater les réceptions et le service fait. AUCUN rôle par défaut.
+    AchatsReceptionner,
     /// Achats : créer et soumettre des demandes d achat. AUCUN rôle par défaut.
     AchatsDemander,
     /// Achats : valider les demandes d achat (responsable de budget). AUCUN rôle par défaut.
@@ -943,7 +945,7 @@ pub enum Portee {
 }
 
 impl Action {
-    pub const TOUTES: [Action; 387] = [
+    pub const TOUTES: [Action; 388] = [
         Action::NotesLire,
         Action::NotesSaisir,
         Action::CompetencesEvaluer,
@@ -1290,6 +1292,7 @@ impl Action {
         Action::BudgetVoter,
         // Socle 51, lot PBA6 (sans rôle par défaut).
         Action::ApprentissageCalendrier,
+        Action::AchatsReceptionner,
         Action::AchatsDemander,
         Action::AchatsValider,
         Action::AchatsCommander,
@@ -1522,6 +1525,7 @@ impl Action {
             Self::BudgetPreparer => "budget.preparer",
             Self::BudgetVoter => "budget.voter",
             Self::ApprentissageCalendrier => "apprentissage.calendrier",
+            Self::AchatsReceptionner => "achats.receptionner",
             Self::AchatsDemander => "achats.demander",
             Self::AchatsValider => "achats.valider",
             Self::AchatsCommander => "achats.commander",
@@ -1915,6 +1919,7 @@ impl Action {
             Self::BudgetPreparer => "Préparer un budget : versions, lignes, proposition à l'instance",
             Self::BudgetVoter => "Enregistrer le vote d'un budget (la version votée est figée)",
             Self::ApprentissageCalendrier => "Apprentissage : calendriers d'alternance, exceptions individuelles, publication",
+            Self::AchatsReceptionner => "Achats : réceptionner",
             Self::AchatsDemander => "Achats : demander",
             Self::AchatsValider => "Achats : valider les demandes",
             Self::AchatsCommander => "Achats : commander",
@@ -2394,6 +2399,7 @@ impl Action {
             | Self::BudgetPreparer
             | Self::BudgetVoter
             | Self::ApprentissageCalendrier
+            | Self::AchatsReceptionner
             | Self::AchatsDemander
             | Self::AchatsValider
             | Self::AchatsCommander
@@ -5418,6 +5424,7 @@ mod cg_achats_droits {
         (Action::AchatsDemander, "achats.demander"),
         (Action::AchatsValider, "achats.valider"),
         (Action::AchatsCommander, "achats.commander"),
+        (Action::AchatsReceptionner, "achats.receptionner"),
     ];
 
     #[test]

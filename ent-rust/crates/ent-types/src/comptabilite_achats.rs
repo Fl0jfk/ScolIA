@@ -540,3 +540,249 @@ pub struct DemandeDetailDto {
     pub validations: Vec<ValidationDemandeDto>,
     pub controles: ControleDemandeDto,
 }
+
+// ───────────────────────── CG4 : commandes, engagements, contrats, réceptions ─────────────────────────
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CommandeDto {
+    pub id: Uuid,
+    pub numero: String,
+    pub fournisseur_id: Uuid,
+    pub fournisseur_numero: String,
+    pub fournisseur_nom: String,
+    pub objet: String,
+    /// `emise`, `partielle`, `recue`, `close` ou `annulee`.
+    pub etat: String,
+    pub motif_sans_demande: Option<String>,
+    pub contrat_id: Option<Uuid>,
+    pub date_livraison_prevue: Option<NaiveDate>,
+    pub lieu_livraison: Option<String>,
+    pub total_ht_centimes: i64,
+    pub total_tva_centimes: i64,
+    pub total_ttc_centimes: i64,
+    /// R-CG17 : la commande a dépassé le disponible budgétaire (décision tracée, pas interdiction).
+    pub depassement: bool,
+    pub envoyee_le: Option<DateTime<Utc>>,
+    pub annulee_motif: Option<String>,
+    pub close_motif: Option<String>,
+    pub passee_par_user_id: Uuid,
+    pub cree_le: DateTime<Utc>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LigneCommandeDto {
+    pub id: Uuid,
+    pub ordre: i32,
+    pub designation: String,
+    pub quantite: i32,
+    pub unite: String,
+    pub prix_unitaire_ht_centimes: i64,
+    pub tva_bp: i32,
+    pub total_ht_centimes: i64,
+    pub total_tva_centimes: i64,
+    pub compte_numero: String,
+    pub quantite_conforme: i32,
+    pub quantite_ecart: i32,
+    /// Quantité restant à recevoir (zéro si tout est reçu ou si la ligne est en surlivraison).
+    pub reste_a_recevoir: i32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EngagementDto {
+    pub compte_numero: String,
+    pub montant_initial_centimes: i64,
+    pub montant_courant_centimes: i64,
+    pub libere_le: Option<DateTime<Utc>>,
+    /// `facture`, `annulation` ou `solde`.
+    pub libere_motif: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CommandeDetailDto {
+    pub commande: CommandeDto,
+    pub lignes: Vec<LigneCommandeDto>,
+    /// Numéros des demandes réunies dans la commande (vide pour une commande d'urgence).
+    pub demandes: Vec<String>,
+    pub engagements: Vec<EngagementDto>,
+    pub receptions: Vec<ReceptionDto>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CreerCommandeBody {
+    /// Demandes validées d'un même fournisseur (vide : commande d'urgence avec `motif_sans_demande`).
+    #[serde(default)]
+    pub demande_ids: Vec<Uuid>,
+    #[serde(default)]
+    pub fournisseur_id: Option<Uuid>,
+    #[serde(default)]
+    pub objet: Option<String>,
+    #[serde(default)]
+    pub motif_sans_demande: Option<String>,
+    /// Lignes de la commande d'urgence (interdites quand des demandes sont données).
+    #[serde(default)]
+    pub lignes: Vec<LigneDemandeBody>,
+    #[serde(default)]
+    pub date_livraison_prevue: Option<NaiveDate>,
+    #[serde(default)]
+    pub lieu_livraison: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct FiltreCommandes {
+    #[serde(default)]
+    pub etat: Option<String>,
+    #[serde(default)]
+    pub fournisseur_id: Option<Uuid>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AjusterEngagementBody {
+    pub compte_numero: String,
+    pub montant_centimes: i64,
+    pub motif: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AjustementEngagementDto {
+    pub engagement: EngagementDto,
+    /// Vrai quand l'écart dépasse la tolérance des réglages d'achats (alerte à la direction).
+    pub alerte: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ContratDto {
+    pub id: Uuid,
+    pub numero: String,
+    pub fournisseur_id: Uuid,
+    pub fournisseur_numero: String,
+    pub objet: String,
+    pub compte_numero: String,
+    pub tva_bp: i32,
+    /// `mensuelle`, `trimestrielle`, `semestrielle` ou `annuelle`.
+    pub periodicite: String,
+    pub montant_echeance_ht_centimes: i64,
+    pub date_debut: NaiveDate,
+    pub date_fin: NaiveDate,
+    pub reconduction_tacite: bool,
+    pub preavis_jours: i32,
+    /// Dernier jour pour résilier avant la reconduction (fin − préavis).
+    pub date_limite_resiliation: NaiveDate,
+    /// `actif` ou `resilie`.
+    pub etat: String,
+    pub resilie_le: Option<DateTime<Utc>>,
+    pub resilie_motif: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EcheanceContratDto {
+    pub id: Uuid,
+    pub rang: i32,
+    pub date_echeance: NaiveDate,
+    pub montant_ht_centimes: i64,
+    /// `prevue`, `commandee` ou `annulee`.
+    pub etat: String,
+    pub commande_id: Option<Uuid>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ContratDetailDto {
+    pub contrat: ContratDto,
+    pub echeances: Vec<EcheanceContratDto>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CreerContratBody {
+    pub fournisseur_id: Uuid,
+    pub objet: String,
+    pub compte_numero: String,
+    #[serde(default)]
+    pub tva_bp: Option<i32>,
+    pub periodicite: String,
+    pub montant_echeance_ht_centimes: i64,
+    pub date_debut: NaiveDate,
+    pub date_fin: NaiveDate,
+    #[serde(default)]
+    pub reconduction_tacite: bool,
+    #[serde(default)]
+    pub preavis_jours: Option<i32>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReceptionLigneDto {
+    pub commande_ligne_id: Uuid,
+    pub designation: String,
+    pub quantite_conforme: i32,
+    pub quantite_ecart: i32,
+    /// `manquant`, `abime` ou `non_conforme`.
+    pub ecart_nature: Option<String>,
+    pub commentaire: Option<String>,
+    /// `surlivraison` quand la quantité reçue dépasse la quantité commandée.
+    pub alerte: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReceptionDto {
+    pub id: Uuid,
+    pub numero: String,
+    pub commande_id: Uuid,
+    /// `livraison` ou `service_fait`.
+    pub nature: String,
+    pub date_reception: NaiveDate,
+    pub bon_livraison_reference: Option<String>,
+    pub commentaire: Option<String>,
+    pub recu_par_user_id: Uuid,
+    pub cree_le: DateTime<Utc>,
+    pub lignes: Vec<ReceptionLigneDto>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReceptionLigneBody {
+    pub commande_ligne_id: Uuid,
+    pub quantite_conforme: i32,
+    #[serde(default)]
+    pub quantite_ecart: i32,
+    #[serde(default)]
+    pub ecart_nature: Option<String>,
+    #[serde(default)]
+    pub commentaire: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EnregistrerReceptionBody {
+    /// `livraison` (défaut) ou `service_fait` (sans ligne : tout le reste à recevoir est constaté fait).
+    #[serde(default)]
+    pub nature: Option<String>,
+    pub date_reception: NaiveDate,
+    #[serde(default)]
+    pub bon_livraison_reference: Option<String>,
+    #[serde(default)]
+    pub commentaire: Option<String>,
+    #[serde(default)]
+    pub lignes: Vec<ReceptionLigneBody>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReceptionResultatDto {
+    pub reception: ReceptionDto,
+    pub commande_etat: String,
+    /// Alertes levées (surlivraison, écarts).
+    pub alertes: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReliquatDto {
+    pub commande_id: Uuid,
+    pub commande_numero: String,
+    pub fournisseur_numero: String,
+    pub designation: String,
+    pub reste_a_recevoir: i32,
+    pub date_livraison_prevue: Option<NaiveDate>,
+    pub en_retard: bool,
+    /// Une relance au fournisseur est proposée (livraison prévue dépassée).
+    pub relance_proposee: bool,
+}
