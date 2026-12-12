@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 
 use chrono::{Datelike, NaiveDate};
 use ent_db::structure_calendrier::EvenementSaisie;
+use ent_db::structure_lieux::SalleSaisie;
 use ent_db::structure_offre::MatiereSaisie;
 use ent_db::structure_periodes::{CibleSaisie, PeriodeS7Saisie, PeriodisationSaisie};
 use ent_db::{Acteur, PgEnt};
@@ -309,4 +310,71 @@ pub async fn charger_periodes_et_calendrier(
         .await
         .map_err(|e| echec("ouverture de l'année", e))?;
     Ok(())
+}
+
+/// Type de salle du jeu → type reconnu par le référentiel des lieux.
+pub fn type_de_salle(type_jeu: &str) -> &'static str {
+    match type_jeu {
+        "labo" => "laboratoire",
+        "info" => "informatique",
+        "sport" => "gymnase",
+        "techno" => "atelier",
+        "musique" => "musique",
+        "arts" => "arts",
+        _ => "banalisee",
+    }
+}
+
+/// Site principal (adresse du fichier 01 ; l'UAI du jeu est volontairement invalide, il n'est pas écrit) puis salles.
+pub async fn charger_salles(
+    ent: &PgEnt,
+    jeu: &Jeu,
+    r: &RapportStructure,
+) -> Result<BTreeMap<String, Uuid>, ErreurDemo> {
+    let acteur = Acteur {
+        etablissement_id: r.etablissement_id,
+        user_id: r.admin_id,
+        role: "admin",
+    };
+    let et = table(jeu, "01_etablissement")?;
+    let ligne = et
+        .lignes
+        .first()
+        .ok_or_else(|| echec("établissement", "aucune ligne"))?;
+    let adresse = format!(
+        "{}, {} {}",
+        champ(et, ligne, "adresse")?,
+        champ(et, ligne, "code_postal")?,
+        champ(et, ligne, "commune")?
+    );
+    let site = ent
+        .ref_creer_site(&acteur, "PRINCIPAL", "Site principal", Some(&adresse), None)
+        .await
+        .map_err(|e| echec("site", e))?;
+    let st = table(jeu, "04_salles")?;
+    let mut salles = BTreeMap::new();
+    for l in &st.lignes {
+        let code = champ(st, l, "code")?;
+        let s = ent
+            .structure_salle_creer(
+                &acteur,
+                SalleSaisie {
+                    code: code.to_string(),
+                    libelle: champ(st, l, "libelle")?.to_string(),
+                    site_id: site.id,
+                    batiment_id: None,
+                    lieu_id: None,
+                    etage: None,
+                    type_salle: type_de_salle(champ(st, l, "type")?).to_string(),
+                    capacite: None,
+                    equipements: Vec::new(),
+                    accessible_pmr: None,
+                    reservable: None,
+                },
+            )
+            .await
+            .map_err(|e| echec(&format!("salle {code}"), e))?;
+        salles.insert(code.to_string(), s.id);
+    }
+    Ok(salles)
 }

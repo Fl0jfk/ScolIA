@@ -8,7 +8,7 @@ fn jeu_mini() -> Jeu {
     let mut j = Jeu::default();
     j.tables.insert(
         "01_etablissement".into(),
-        t("id;nom\ne1;Collège de test (fictif)\n"),
+        t("id;nom;adresse;code_postal;commune\ne1;Collège de test (fictif);1 rue X;99000;Ville\n"),
     );
     j.tables.insert(
         "02_annees_periodes".into(),
@@ -21,6 +21,10 @@ fn jeu_mini() -> Jeu {
     j.tables.insert(
         "05_matieres".into(),
         t("code;libelle\nFR;Français\nMA;Mathématiques\n"),
+    );
+    j.tables.insert(
+        "04_salles".into(),
+        t("id;code;libelle;type\ns1;S01;Salle 101;banalisee\ns2;S02;Labo;labo\n"),
     );
     j.tables.insert(
         "03_classes".into(),
@@ -52,6 +56,10 @@ async fn la_structure_se_charge_une_fois_dans_une_base_vide() {
             ecrire::charger_periodes_et_calendrier(&ent, &jeu, &r)
                 .await
                 .expect("périodes et calendrier");
+            let salles = ecrire::charger_salles(&ent, &jeu, &r)
+                .await
+                .expect("salles");
+            assert_eq!(salles.len(), 2);
         }
         Err(e) => assert_eq!(e, ent_demo::ErreurDemo::DejaCharge),
     }

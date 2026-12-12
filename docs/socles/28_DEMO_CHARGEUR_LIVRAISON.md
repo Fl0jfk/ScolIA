@@ -16,3 +16,6 @@
 
 ## Palier 3 — périodes, vacances, ouverture de l'année (2026-12-12)
 `charger_periodes_et_calendrier` : périodisation d'évaluation « trimestres » par défaut (`structure_periodisation_creer` ; chaque période court jusqu'à la veille de la suivante, le serveur exigeant une couverture sans trou), vacances scolaires déduites du fichier 02b (suites d'au moins cinq jours de semaine fermés ; les fériés sont calculés par le serveur, pas redéclarés) par `structure_calendrier_evenement_creer`, puis `ref_ouvrir_annee` : l'année 2026-2027 devient courante. Vérifié sur le jeu réel : 3 périodes, 4 vacances, année courante. Reste de la structure : salles (04, exige un site), EDT (06).
+
+## Palier 4 — site et salles (2026-12-12)
+`charger_salles` : site principal (`ref_creer_site`, adresse du fichier 01, UAI fictif non écrit) puis 40 salles (`structure_salle_creer`), types du jeu traduits vers ceux du référentiel (`labo`→`laboratoire`, `info`→`informatique`, `sport`→`gymnase`, `techno`→`atelier`). Reste de la structure : EDT (06, par publication d'une version).
