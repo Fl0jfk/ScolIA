@@ -2,7 +2,7 @@ import Foundation
 
 /// Écrans de l'appli quotidienne (D-003), dans l'ordre d'affichage par défaut.
 public enum Module: String, CaseIterable, Identifiable, Sendable {
-    case accueil, appel, vieScolaire, absences, notes, saisieNotes, agenda, edt, messagerie, formulaires, signaler, materiel, aesh, mesAmenagements, elevesAmenages, mesConvocations, eleves, profil
+    case accueil, appel, vieScolaire, absences, notes, saisieNotes, agenda, edt, messagerie, formulaires, signaler, materiel, aesh, mesAmenagements, elevesAmenages, mesConvocations, eleves, mesClasses, profil
     public var id: String { rawValue }
     public var titre: String {
         switch self {
@@ -23,6 +23,7 @@ public enum Module: String, CaseIterable, Identifiable, Sendable {
         case .elevesAmenages: return "Élèves à aménagement"
         case .mesConvocations: return "Convocations"
         case .eleves: return "Élèves"
+        case .mesClasses: return "Mes classes"
         case .profil: return "Mon compte"
         }
     }
@@ -46,6 +47,7 @@ public enum Module: String, CaseIterable, Identifiable, Sendable {
         case .elevesAmenages: return "person.badge.shield.checkmark"
         case .mesConvocations: return "calendar.badge.clock"
         case .eleves: return "magnifyingglass"
+        case .mesClasses: return "list.bullet.rectangle"
         case .profil: return "person.crop.circle"
         }
     }
@@ -126,6 +128,8 @@ public enum Capacites {
             if a(InclusionIn10b.actionListeProfesseur) { m.append(.elevesAmenages) }
             // Fiche élève allégée (socle 2, E10) : l'annuaire des élèves (`eleves.annuaire`, portée jugée par le serveur).
             if a("eleves.annuaire") { m.append(.eleves) }
+            // Structure (socle 5) : « mes cours et mes groupes » en lecture ; aucune gestion de structure sur mobile (D-003).
+            if enseigne { m.append(.mesClasses) }
         }
         let ordre: [Module] = [.accueil, .appel, .vieScolaire, .absences, .messagerie, .notes, .edt, .agenda, .saisieNotes, .signaler, .materiel]
         let tries = m.sorted { (ordre.firstIndex(of: $0) ?? 99) < (ordre.firstIndex(of: $1) ?? 99) }
