@@ -86,3 +86,57 @@ fn csv_guillemets_et_point_virgule() {
     let t = Table::lire_texte("a;b\n\"x;y\";\"il dit \"\"oui\"\"\"\n").unwrap();
     assert_eq!(t.lignes[0], vec!["x;y", "il dit \"oui\""]);
 }
+
+fn jeu_calendrier() -> Jeu {
+    let t = |s: &str| Table::lire_texte(s).unwrap();
+    let mut j = Jeu::default();
+    j.tables.insert(
+        "02_annees_periodes".into(),
+        t(
+            "id;annee;code;libelle;debut;fin;conseil_de_classe_le;etat\n\
+           a;2026-2027;T1;1er;2026-09-01;2026-11-27;2026-12-08;close\n\
+           b;2026-2027;T2;2e;2026-11-30;2027-03-05;2027-03-16;en_cours\n\
+           c;2026-2027;T3;3e;2027-03-08;2027-07-03;;a_venir\n",
+        ),
+    );
+    // Une semaine de vacances (lundi 19 → vendredi 23 octobre) et un férié isolé (mercredi 11 novembre).
+    let mut cal = String::from("jour;ouvre;periode\n");
+    for j in 19..=25 {
+        cal.push_str(&format!("2026-10-{j};0;T1\n"));
+    }
+    cal.push_str("2026-11-11;0;T1\n2026-11-12;1;T1\n");
+    j.tables.insert("02b_calendrier".into(), t(&cal));
+    j
+}
+
+#[test]
+fn periodes_sans_trou_ni_chevauchement() {
+    use chrono::NaiveDate;
+    let d = |a, m, j| NaiveDate::from_ymd_opt(a, m, j).unwrap();
+    let p = ecrire::periodes_contigues(&jeu_calendrier(), d(2026, 9, 1), d(2027, 7, 3)).unwrap();
+    assert_eq!(p.len(), 3);
+    assert_eq!(p[0].date_debut, d(2026, 9, 1));
+    assert_eq!(
+        p[0].date_fin,
+        d(2026, 11, 29),
+        "T1 court jusqu'à la veille de T2"
+    );
+    assert_eq!(p[1].date_debut, d(2026, 11, 30));
+    assert_eq!(p[2].date_fin, d(2027, 7, 3));
+    assert_eq!(p[2].date_conseil, None, "conseil absent du fichier");
+    assert!(p
+        .windows(2)
+        .all(|w| w[1].date_debut == w[0].date_fin + chrono::Duration::days(1)));
+}
+
+#[test]
+fn seules_les_semaines_de_vacances_sont_declarees() {
+    use chrono::NaiveDate;
+    let v = ecrire::vacances_du_calendrier(&jeu_calendrier()).unwrap();
+    let d = |m, j| NaiveDate::from_ymd_opt(2026, m, j).unwrap();
+    assert_eq!(
+        v,
+        vec![(d(10, 19), d(10, 23))],
+        "le férié isolé n'est pas une vacance"
+    );
+}

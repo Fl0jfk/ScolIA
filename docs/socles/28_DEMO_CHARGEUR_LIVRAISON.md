@@ -13,3 +13,6 @@
 * Test : `crates/ent-demo/tests/ecrire.rs` (jeu minimal, base `ENT_DATABASE_URL`).
 
 **Reste pour ouvrir l'année et couvrir la structure :** périodes (trimestres du fichier 02, périodisation) et calendrier (02b, fériés, vacances) puis `ref_ouvrir_annee` ; salles (04, exige un site) ; EDT (06) par publication. Ensuite : personnels et comptes (07, 14), foyers, responsables, élèves, liens, inscriptions (09 à 13b), évaluations et notes (15 à 18), assiduité, discipline, santé (19 à 24), cahier, messagerie, agenda (25 à 29), facturation par le moteur et règlements (30 à 33). Compta, paie, CDI, mandats SEPA : à brancher quand leurs tables sont sur ENT.
+
+## Palier 3 — périodes, vacances, ouverture de l'année (2026-12-12)
+`charger_periodes_et_calendrier` : périodisation d'évaluation « trimestres » par défaut (`structure_periodisation_creer` ; chaque période court jusqu'à la veille de la suivante, le serveur exigeant une couverture sans trou), vacances scolaires déduites du fichier 02b (suites d'au moins cinq jours de semaine fermés ; les fériés sont calculés par le serveur, pas redéclarés) par `structure_calendrier_evenement_creer`, puis `ref_ouvrir_annee` : l'année 2026-2027 devient courante. Vérifié sur le jeu réel : 3 périodes, 4 vacances, année courante. Reste de la structure : salles (04, exige un site), EDT (06).

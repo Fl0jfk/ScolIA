@@ -12,7 +12,7 @@ fn jeu_mini() -> Jeu {
     );
     j.tables.insert(
         "02_annees_periodes".into(),
-        t("id;annee;code\np1;2026-2027;T1\n"),
+        t("id;annee;code;libelle;debut;fin;conseil_de_classe_le\np1;2026-2027;T1;1er trimestre;2026-09-01;2026-11-27;\np2;2026-2027;T2;2e trimestre;2026-11-30;2027-07-03;\n"),
     );
     j.tables.insert(
         "02b_calendrier".into(),
@@ -49,6 +49,9 @@ async fn la_structure_se_charge_une_fois_dans_une_base_vide() {
         Ok(r) => {
             assert_eq!(r.matieres.len(), 2);
             assert_eq!(r.classes.len(), 2);
+            ecrire::charger_periodes_et_calendrier(&ent, &jeu, &r)
+                .await
+                .expect("périodes et calendrier");
         }
         Err(e) => assert_eq!(e, ent_demo::ErreurDemo::DejaCharge),
     }
