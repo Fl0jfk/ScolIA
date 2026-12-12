@@ -336,6 +336,7 @@ pub const REGISTRE: &[ClasseTable] = &[
         .hors_export_par_eleve("états successifs d'un dossier de bourse, sans eleve_id : l'extrait d'un élève lit le dossier et son historique par le dossier, jamais cette table seule"),
     t("brs_piece", "finances", Portee::Etablissement).perso().export(),
     t("cmp_element", "evaluations_pedagogie", Portee::Etablissement),
+    t("cmp_element_echelle", "evaluations_pedagogie", Portee::Etablissement),
     t("cmp_element_niveau", "evaluations_pedagogie", Portee::Etablissement).exc(Exception::SansHorodatage, "table de liaison (élément, niveau), figée avec la version publiée"),
     t("cmp_parametre_annee", "evaluations_pedagogie", Portee::Etablissement),
     t("cmp_parametre_annee_journal", "evaluations_pedagogie", Portee::Etablissement),
