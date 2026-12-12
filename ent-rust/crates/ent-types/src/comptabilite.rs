@@ -356,6 +356,34 @@ pub struct ClotureExerciceDto {
     pub resultat_centimes: i64,
 }
 
+/// Une ligne des comptes annuels (CG13b) : un poste du bilan ou du compte de résultat, avec sa colonne N-1.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EtatAnnuelLigneDto {
+    /// `bilan_actif`, `bilan_passif` ou `resultat`.
+    pub etat_type: String,
+    pub code: String,
+    pub libelle: String,
+    pub ordre: i16,
+    pub montant_centimes: i64,
+    /// Repris tel quel de l'état figé de l'exercice précédent, s'il existe.
+    pub montant_n1_centimes: Option<i64>,
+}
+
+/// Comptes annuels d'un exercice (CG13b) : version de travail ou état figé.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EtatAnnuelDto {
+    pub id: Uuid,
+    pub exercice_id: Uuid,
+    pub version: i32,
+    /// `brouillon` ou `fige`.
+    pub etat: String,
+    pub total_actif_centimes: i64,
+    pub total_passif_centimes: i64,
+    /// Excédent (positif) ou déficit (négatif).
+    pub resultat_centimes: i64,
+    pub lignes: Vec<EtatAnnuelLigneDto>,
+}
+
 /// Une section d'un axe analytique (une activité, un séjour, un pôle, un site).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SectionDto {
