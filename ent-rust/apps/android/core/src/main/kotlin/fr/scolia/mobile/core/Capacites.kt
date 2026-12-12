@@ -31,6 +31,8 @@ enum class Module(val titre: String) {
     ELEVES("Élèves"),
     /** Structure (socle 5) : mes classes, mes groupes et le calendrier de l'établissement, en lecture. Personnel qui enseigne. */
     MES_CLASSES("Mes classes"),
+    /** Préférences de notification (socle 8, D0) : canaux, résumé quotidien, heures calmes, et mes derniers envois. Tous les profils. */
+    NOTIFICATIONS("Mes notifications"),
     PROFIL("Mon compte"),
 }
 
@@ -115,6 +117,7 @@ object Capacites {
                 if (enseigne) m += Module.MES_CLASSES
             }
         }
+        m += Module.NOTIFICATIONS
         m += Module.PROFIL
         return Espace(profil, ordreNavigation(m.sortedBy { it.ordinal }), false, enseigne)
     }

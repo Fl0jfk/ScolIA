@@ -120,6 +120,7 @@ struct EcranModule: View {
         case .mesConvocations: EcranMesConvocations(modele: modele)
         case .eleves: EcranEleves(modele: modele)
         case .mesClasses: EcranMesClasses(modele: modele)
+        case .notifications: EcranNotifications(modele: modele)
         case .profil: EcranProfil(modele: modele, me: me)
         }
     }
