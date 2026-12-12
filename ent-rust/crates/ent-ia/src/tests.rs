@@ -518,6 +518,8 @@ fn aucun_reseau_dans_le_crate() {
         include_str!("registre.rs"),
         include_str!("tache.rs"),
         include_str!("politique.rs"),
+        include_str!("fournisseur.rs"),
+        include_str!("orchestrateur.rs"),
     ];
     for s in sources {
         for interdit in [
