@@ -75,6 +75,7 @@ pub mod inscriptions;
 pub mod inscriptions_decisions;
 pub mod inscriptions_pieces;
 pub mod internat;
+pub mod internat_argent;
 pub mod internat_nuit;
 pub mod internat_rentree;
 pub mod internat_securite;
