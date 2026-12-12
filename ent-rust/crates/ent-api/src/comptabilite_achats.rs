@@ -59,6 +59,17 @@ pub fn routes() -> Router<AppState> {
         .route("/comptabilite/achats/commandes/{id}/solder", post(solder_commande))
         .route("/comptabilite/achats/commandes/{id}/engagement", post(ajuster_engagement))
         .route("/comptabilite/achats/commandes/{id}/receptions", post(enregistrer_reception))
+        .route("/comptabilite/achats/factures", get(factures).post(deposer_facture))
+        .route("/comptabilite/achats/factures/{id}", get(facture))
+        .route("/comptabilite/achats/factures/{id}/rapprocher", post(rapprocher_facture))
+        .route("/comptabilite/achats/factures/{id}/accepter-ecart", post(accepter_ecart))
+        .route("/comptabilite/achats/factures/{id}/debloquer", post(debloquer_facture))
+        .route("/comptabilite/achats/factures/{id}/bon-a-payer", post(bon_a_payer))
+        .route("/comptabilite/achats/factures/{id}/annuler", post(annuler_facture))
+        .route("/comptabilite/achats/factures/{id}/litige", post(ouvrir_litige))
+        .route("/comptabilite/achats/factures/{id}/litige/echanges", post(echange_litige))
+        .route("/comptabilite/achats/factures/{id}/litige/clore", post(clore_litige))
+        .route("/comptabilite/fournisseurs/{id}/fusionner", post(fusionner_fournisseur))
         .route("/comptabilite/achats/contrats", get(contrats).post(creer_contrat))
         .route("/comptabilite/achats/contrats/a-echoir", get(contrats_a_echoir))
         .route("/comptabilite/achats/contrats/{id}", get(contrat))
@@ -444,4 +455,97 @@ async fn commander_echeance(
 ) -> Res<(StatusCode, Json<CommandeDetailDto>)> {
     let c = st.ent.cg_commander_echeance_a(s.etablissement_id, s.user_id, &s.role, id, echeance, Utc::now()).await.map_err(map_db)?;
     Ok((StatusCode::CREATED, Json(c)))
+}
+
+// ── CG6 : factures fournisseurs ─────────────────────────────────────────────────────────────────────────────────
+
+
+// ── CG6 : factures fournisseurs, litiges, fusion ───────────────────────────────────────────────────────────────
+
+async fn factures(State(st): State<AppState>, s: EntSession, Query(f): Query<FiltreFactures>) -> Res<Json<Vec<FactureFournisseurDto>>> {
+    Ok(Json(st.ent.cg_factures_a(s.etablissement_id, s.user_id, &s.role, &f).await.map_err(map_db)?))
+}
+
+async fn facture(State(st): State<AppState>, s: EntSession, Path(id): Path<Uuid>) -> Res<Json<FactureDetailDto>> {
+    Ok(Json(st.ent.cg_facture_a(s.etablissement_id, s.user_id, &s.role, id).await.map_err(map_db)?))
+}
+
+async fn deposer_facture(
+    State(st): State<AppState>,
+    s: EntSession,
+    Json(b): Json<DeposerFactureBody>,
+) -> Res<(StatusCode, Json<FactureDetailDto>)> {
+    let d = st.ent.cg_deposer_facture_a(s.etablissement_id, s.user_id, &s.role, &b, Utc::now()).await.map_err(map_db)?;
+    Ok((StatusCode::CREATED, Json(d)))
+}
+
+async fn rapprocher_facture(State(st): State<AppState>, s: EntSession, Path(id): Path<Uuid>) -> Res<Json<FactureDetailDto>> {
+    Ok(Json(st.ent.cg_rapprocher_facture_a(s.etablissement_id, s.user_id, &s.role, id, Utc::now()).await.map_err(map_db)?))
+}
+
+async fn accepter_ecart(
+    State(st): State<AppState>,
+    s: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<DecisionDemandeBody>,
+) -> Res<Json<FactureDetailDto>> {
+    Ok(Json(st.ent.cg_accepter_ecart_a(s.etablissement_id, s.user_id, &s.role, id, &b, Utc::now()).await.map_err(map_db)?))
+}
+
+async fn debloquer_facture(
+    State(st): State<AppState>,
+    s: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<DecisionDemandeBody>,
+) -> Res<Json<FactureDetailDto>> {
+    Ok(Json(st.ent.cg_debloquer_facture_a(s.etablissement_id, s.user_id, &s.role, id, &b, Utc::now()).await.map_err(map_db)?))
+}
+
+async fn bon_a_payer(State(st): State<AppState>, s: EntSession, Path(id): Path<Uuid>) -> Res<Json<FactureDetailDto>> {
+    Ok(Json(st.ent.cg_bon_a_payer_a(s.etablissement_id, s.user_id, &s.role, id, Utc::now()).await.map_err(map_db)?))
+}
+
+async fn annuler_facture(
+    State(st): State<AppState>,
+    s: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<DecisionDemandeBody>,
+) -> Res<Json<FactureDetailDto>> {
+    Ok(Json(st.ent.cg_annuler_facture_a(s.etablissement_id, s.user_id, &s.role, id, &b, Utc::now()).await.map_err(map_db)?))
+}
+
+async fn ouvrir_litige(
+    State(st): State<AppState>,
+    s: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<OuvrirLitigeBody>,
+) -> Res<Json<FactureDetailDto>> {
+    Ok(Json(st.ent.cg_ouvrir_litige_a(s.etablissement_id, s.user_id, &s.role, id, &b, Utc::now()).await.map_err(map_db)?))
+}
+
+async fn echange_litige(
+    State(st): State<AppState>,
+    s: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<EchangeLitigeBody>,
+) -> Res<Json<FactureDetailDto>> {
+    Ok(Json(st.ent.cg_echange_litige_a(s.etablissement_id, s.user_id, &s.role, id, &b, Utc::now()).await.map_err(map_db)?))
+}
+
+async fn clore_litige(
+    State(st): State<AppState>,
+    s: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<ClorreLitigeBody>,
+) -> Res<Json<FactureDetailDto>> {
+    Ok(Json(st.ent.cg_clore_litige_a(s.etablissement_id, s.user_id, &s.role, id, &b, Utc::now()).await.map_err(map_db)?))
+}
+
+async fn fusionner_fournisseur(
+    State(st): State<AppState>,
+    s: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<FusionnerFournisseursBody>,
+) -> Res<Json<FusionFournisseursDto>> {
+    Ok(Json(st.ent.cg_fusionner_fournisseurs_a(s.etablissement_id, s.user_id, &s.role, id, &b, Utc::now()).await.map_err(map_db)?))
 }
