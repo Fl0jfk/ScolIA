@@ -40,6 +40,17 @@ pub fn routes() -> Router<AppState> {
         .route("/comptabilite/fournisseurs/{id}/contacts/{contact}/retirer", post(retirer_contact))
         .route("/comptabilite/fournisseurs/{id}/vigilances", post(saisir_vigilance))
         .route("/comptabilite/fournisseurs/{id}/iban", post(proposer_iban))
+        .route("/comptabilite/achats/catalogue", get(catalogue).post(creer_article))
+        .route("/comptabilite/achats/catalogue/{id}", axum::routing::put(modifier_article))
+        .route("/comptabilite/achats/demandes", get(demandes).post(creer_demande))
+        .route("/comptabilite/achats/demandes/{id}", get(demande).put(modifier_demande))
+        .route("/comptabilite/achats/demandes/{id}/devis", post(ajouter_devis))
+        .route("/comptabilite/achats/demandes/{id}/devis/{devis}/retirer", post(retirer_devis))
+        .route("/comptabilite/achats/demandes/{id}/soumettre", post(soumettre_demande))
+        .route("/comptabilite/achats/demandes/{id}/valider", post(valider_demande))
+        .route("/comptabilite/achats/demandes/{id}/refuser", post(refuser_demande))
+        .route("/comptabilite/achats/demandes/{id}/renvoyer", post(renvoyer_demande))
+        .route("/comptabilite/achats/demandes/{id}/annuler", post(annuler_demande))
 }
 
 #[derive(Deserialize)]
@@ -198,4 +209,113 @@ async fn refuser_iban(
     Json(b): Json<MotifBody>,
 ) -> Res<Json<BanqueFournisseurDto>> {
     Ok(Json(st.ent.cg_refuser_iban_a(s.etablissement_id, s.user_id, &s.role, banque, &b, Utc::now()).await.map_err(map_db)?))
+}
+
+// ── CG3 : catalogue et demandes d'achat ──────────────────────────────────────────────────────────────────────────
+
+async fn catalogue(State(st): State<AppState>, s: EntSession) -> Res<Json<Vec<ArticleCatalogueDto>>> {
+    Ok(Json(st.ent.cg_catalogue_a(s.etablissement_id, s.user_id, &s.role).await.map_err(map_db)?))
+}
+
+async fn creer_article(
+    State(st): State<AppState>,
+    s: EntSession,
+    Json(b): Json<CreerArticleBody>,
+) -> Res<(StatusCode, Json<ArticleCatalogueDto>)> {
+    let a = st.ent.cg_creer_article_a(s.etablissement_id, s.user_id, &s.role, &b, Utc::now()).await.map_err(map_db)?;
+    Ok((StatusCode::CREATED, Json(a)))
+}
+
+async fn modifier_article(
+    State(st): State<AppState>,
+    s: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<ModifierArticleBody>,
+) -> Res<Json<ArticleCatalogueDto>> {
+    Ok(Json(st.ent.cg_modifier_article_a(s.etablissement_id, s.user_id, &s.role, id, &b, Utc::now()).await.map_err(map_db)?))
+}
+
+async fn demandes(State(st): State<AppState>, s: EntSession, Query(f): Query<FiltreDemandes>) -> Res<Json<Vec<DemandeDto>>> {
+    Ok(Json(st.ent.cg_demandes_a(s.etablissement_id, s.user_id, &s.role, &f).await.map_err(map_db)?))
+}
+
+async fn demande(State(st): State<AppState>, s: EntSession, Path(id): Path<Uuid>) -> Res<Json<DemandeDetailDto>> {
+    Ok(Json(st.ent.cg_demande_a(s.etablissement_id, s.user_id, &s.role, id).await.map_err(map_db)?))
+}
+
+async fn creer_demande(
+    State(st): State<AppState>,
+    s: EntSession,
+    Json(b): Json<CreerDemandeBody>,
+) -> Res<(StatusCode, Json<DemandeDetailDto>)> {
+    let d = st.ent.cg_creer_demande_a(s.etablissement_id, s.user_id, &s.role, &b, Utc::now()).await.map_err(map_db)?;
+    Ok((StatusCode::CREATED, Json(d)))
+}
+
+async fn modifier_demande(
+    State(st): State<AppState>,
+    s: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<ModifierDemandeBody>,
+) -> Res<Json<DemandeDetailDto>> {
+    Ok(Json(st.ent.cg_modifier_demande_a(s.etablissement_id, s.user_id, &s.role, id, &b, Utc::now()).await.map_err(map_db)?))
+}
+
+async fn ajouter_devis(
+    State(st): State<AppState>,
+    s: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<AjouterDevisBody>,
+) -> Res<(StatusCode, Json<DemandeDetailDto>)> {
+    let d = st.ent.cg_ajouter_devis_a(s.etablissement_id, s.user_id, &s.role, id, &b, Utc::now()).await.map_err(map_db)?;
+    Ok((StatusCode::CREATED, Json(d)))
+}
+
+async fn retirer_devis(State(st): State<AppState>, s: EntSession, Path((id, devis)): Path<(Uuid, Uuid)>) -> Res<Json<DemandeDetailDto>> {
+    Ok(Json(st.ent.cg_retirer_devis_a(s.etablissement_id, s.user_id, &s.role, id, devis, Utc::now()).await.map_err(map_db)?))
+}
+
+async fn soumettre_demande(
+    State(st): State<AppState>,
+    s: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<SoumettreDemandeBody>,
+) -> Res<Json<DemandeDetailDto>> {
+    Ok(Json(st.ent.cg_soumettre_demande_a(s.etablissement_id, s.user_id, &s.role, id, &b, Utc::now()).await.map_err(map_db)?))
+}
+
+async fn valider_demande(
+    State(st): State<AppState>,
+    s: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<DecisionDemandeBody>,
+) -> Res<Json<DemandeDetailDto>> {
+    Ok(Json(st.ent.cg_valider_demande_a(s.etablissement_id, s.user_id, &s.role, id, &b, Utc::now()).await.map_err(map_db)?))
+}
+
+async fn refuser_demande(
+    State(st): State<AppState>,
+    s: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<DecisionDemandeBody>,
+) -> Res<Json<DemandeDetailDto>> {
+    Ok(Json(st.ent.cg_decider_demande_a(s.etablissement_id, s.user_id, &s.role, id, false, &b, Utc::now()).await.map_err(map_db)?))
+}
+
+async fn renvoyer_demande(
+    State(st): State<AppState>,
+    s: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<DecisionDemandeBody>,
+) -> Res<Json<DemandeDetailDto>> {
+    Ok(Json(st.ent.cg_decider_demande_a(s.etablissement_id, s.user_id, &s.role, id, true, &b, Utc::now()).await.map_err(map_db)?))
+}
+
+async fn annuler_demande(
+    State(st): State<AppState>,
+    s: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<DecisionDemandeBody>,
+) -> Res<Json<DemandeDetailDto>> {
+    Ok(Json(st.ent.cg_annuler_demande_a(s.etablissement_id, s.user_id, &s.role, id, &b, Utc::now()).await.map_err(map_db)?))
 }

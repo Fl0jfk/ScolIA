@@ -335,6 +335,12 @@ pub enum Action {
     // ── Socle 51, lot PBA6 : alternance (`51_POST_BAC_APPRENTISSAGE.md` §22.1). AUCUN rôle par défaut. ──
     /// Apprentissage : tenir les calendriers d'alternance (création, exceptions individuelles, publication).
     ApprentissageCalendrier,
+    /// Achats : créer et soumettre des demandes d achat. AUCUN rôle par défaut.
+    AchatsDemander,
+    /// Achats : valider les demandes d achat (responsable de budget). AUCUN rôle par défaut.
+    AchatsValider,
+    /// Achats : passer et suivre les commandes. AUCUN rôle par défaut.
+    AchatsCommander,
     /// Fournisseurs (socle 48, CG5) : fiches, contacts, vigilance, catégories d'achat, réglages. AUCUN rôle par défaut.
     FournisseursGerer,
     /// Fournisseurs : valider ou refuser un IBAN proposé par une autre personne (R-CG23, R-CG26). AUCUN rôle par défaut.
@@ -937,7 +943,7 @@ pub enum Portee {
 }
 
 impl Action {
-    pub const TOUTES: [Action; 384] = [
+    pub const TOUTES: [Action; 387] = [
         Action::NotesLire,
         Action::NotesSaisir,
         Action::CompetencesEvaluer,
@@ -1284,6 +1290,9 @@ impl Action {
         Action::BudgetVoter,
         // Socle 51, lot PBA6 (sans rôle par défaut).
         Action::ApprentissageCalendrier,
+        Action::AchatsDemander,
+        Action::AchatsValider,
+        Action::AchatsCommander,
         Action::FournisseursGerer,
         Action::FournisseursIbanValider,
         Action::PilotageLire,
@@ -1513,6 +1522,9 @@ impl Action {
             Self::BudgetPreparer => "budget.preparer",
             Self::BudgetVoter => "budget.voter",
             Self::ApprentissageCalendrier => "apprentissage.calendrier",
+            Self::AchatsDemander => "achats.demander",
+            Self::AchatsValider => "achats.valider",
+            Self::AchatsCommander => "achats.commander",
             Self::FournisseursGerer => "fournisseurs.gerer",
             Self::FournisseursIbanValider => "fournisseurs.iban.valider",
             Self::PilotageLire => "pilotage.lire",
@@ -1903,6 +1915,9 @@ impl Action {
             Self::BudgetPreparer => "Préparer un budget : versions, lignes, proposition à l'instance",
             Self::BudgetVoter => "Enregistrer le vote d'un budget (la version votée est figée)",
             Self::ApprentissageCalendrier => "Apprentissage : calendriers d'alternance, exceptions individuelles, publication",
+            Self::AchatsDemander => "Achats : demander",
+            Self::AchatsValider => "Achats : valider les demandes",
+            Self::AchatsCommander => "Achats : commander",
             Self::FournisseursGerer => "Tenir les fournisseurs : fiches, contacts, vigilance, propositions et contre-appels d'IBAN",
             Self::FournisseursIbanValider => "Valider ou refuser l'IBAN d'un fournisseur proposé par une autre personne",
             Self::PilotageLire => "Pilotage : lire les indicateurs agrégés de l'établissement",
@@ -2379,6 +2394,9 @@ impl Action {
             | Self::BudgetPreparer
             | Self::BudgetVoter
             | Self::ApprentissageCalendrier
+            | Self::AchatsDemander
+            | Self::AchatsValider
+            | Self::AchatsCommander
             | Self::FournisseursGerer
             | Self::FournisseursIbanValider
             | Self::PostbacCrous
@@ -5397,6 +5415,9 @@ mod cg_achats_droits {
     const DROITS: &[(Action, &str)] = &[
         (Action::FournisseursGerer, "fournisseurs.gerer"),
         (Action::FournisseursIbanValider, "fournisseurs.iban.valider"),
+        (Action::AchatsDemander, "achats.demander"),
+        (Action::AchatsValider, "achats.valider"),
+        (Action::AchatsCommander, "achats.commander"),
     ];
 
     #[test]

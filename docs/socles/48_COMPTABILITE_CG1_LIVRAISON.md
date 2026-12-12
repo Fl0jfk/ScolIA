@@ -42,3 +42,13 @@ Une fiche crée un tiers « fournisseur » du moteur d'écritures (numéro `F000
 **IBAN (R-CG23, R-CG26, R-CG47)** : IBAN, BIC et titulaire sont scellés (AES-GCM, lié à la ligne), l'empreinte HMAC permet de détecter un IBAN déjà connu chez un autre fournisseur sans l'ouvrir, seul le masque sort. Une proposition (RIB signé référencé) doit être **contre-appelée à un numéro déjà connu** (celui d'un contact enregistré avant la proposition, jamais celui du courrier qui annonce le changement), puis **validée par une autre personne** que le proposant ; l'IBAN ne sert à payer qu'après la **carence** (5 jours par défaut) ; pendant un changement, l'ancien IBAN reste celui des paiements jusqu'à la décision. `iban_payable` (interne) rend l'IBAN en clair au seul fichier de virement (CG7a).
 
 Hors de ce lot : fusion tracée des doublons (elle rattache commandes et factures : avec CG6), vérification du SIREN auprès de l'INSEE (appel réseau, [NV]), évaluation légère des fournisseurs, écrans (CG-W).
+
+## Lot CG3 : demandes d'achat (2026-12-12)
+
+Migration 2968, module `comptabilite_demandes.rs`, routes `/comptabilite/achats/catalogue` et `/comptabilite/achats/demandes/*`.
+
+**Circuit (§11.1)** : brouillon, soumise, validée (ou refusée, à compléter, annulée). Lignes HT avec TVA et compte d'imputation (ou article du catalogue), totaux recalculés côté serveur. À la soumission : disponible du compte (voté − réalisé − réservé, lecture du budget CG2, verrou consultatif pour que deux demandes simultanées voient la réservation l'une de l'autre), doublon probable (même objet et même montant sous 30 jours), deux devis au-delà du seuil ou motif de dérogation. Validation par le responsable (`achats.valider`), puis par la direction (`budget.voter`) quand le montant dépasse le seuil de direction ou le disponible (motif requis en cas de dépassement). Personne ne valide sa propre demande (R-CG23) ; le second valideur n'est pas le premier. Les validations sont en ajout seul.
+
+**Droits (D-017, aucun rôle par défaut)** : `achats.demander`, `achats.valider`, `achats.commander` (gestion du catalogue).
+
+Hors de ce lot : l'engagement budgétaire réel (`engage_par_compte`, CG4), les écrans (CG-W).

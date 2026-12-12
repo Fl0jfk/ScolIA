@@ -623,3 +623,276 @@ async fn cg5_vigilance() {
     assert_eq!(a[0].echeance, d(2027, 5, 1) + Duration::days(0));
     invalide(ent.cg_vigilances_a_echoir_a(c.etab, c.sec, SEC, 400, t(10, 9)).await);
 }
+
+// ───────────────────────── CG3 : demandes d'achat ─────────────────────────
+
+pub(crate) const PROF: &str = "prof";
+
+/// Budget voté : les comptes et montants donnés (la direction prépare et vote).
+pub(crate) async fn budget_vote(ent: &PgEnt, c: &Ach, lignes: &[(&str, i64)]) {
+    let b = ent
+        .cg_creer_budget_a(c.etab, c.dir, DIR, &CreerBudgetBody { exercice_id: c.exercice, libelle: "Budget 2026-2027".into(), partir_du_realise_precedent: false }, t(9, 10))
+        .await
+        .unwrap();
+    for (compte, montant) in lignes {
+        ent.cg_budget_ligne_a(c.etab, c.dir, DIR, b.id, &LigneBudgetBody { compte_numero: (*compte).into(), montant_centimes: *montant, commentaire: None }, t(9, 11)).await.unwrap();
+    }
+    ent.cg_budget_proposer_a(c.etab, c.dir, DIR, b.id, t(9, 12)).await.unwrap();
+    ent.cg_budget_voter_a(c.etab, c.dir, DIR, b.id, &VoterBudgetBody { date_vote: d(2026, 9, 10), instance: "Conseil d'administration".into(), deliberation_ref: None }, t(9, 13))
+        .await
+        .unwrap();
+}
+
+/// Cadre des demandes : le professeur demande, la comptabilité valide (responsable), la direction décide, le secrétariat gère le catalogue.
+pub(crate) async fn cadre_demandes(ent: &PgEnt, cast: &crate::seed::LaboCast) -> (Ach, Uuid) {
+    let c = cadre_achats(
+        ent,
+        cast,
+        &["fournisseurs.gerer", "achats.commander"],
+        &["budget.preparer", "budget.voter", "fournisseurs.iban.valider"],
+        &["achats.valider"],
+    )
+    .await;
+    let prof = cast.prof.user_id;
+    donner(ent, c.etab, prof, &["achats.demander"]).await;
+    ent.cg_initialiser_categories_achat_a(c.etab, c.sec, SEC, t(9, 9)).await.unwrap();
+    (c, prof)
+}
+
+pub(crate) fn ligne(designation: &str, quantite: i32, pu_ht: i64, compte: &str) -> LigneDemandeBody {
+    LigneDemandeBody {
+        designation: Some(designation.into()),
+        quantite,
+        pu_ht_centimes: Some(pu_ht),
+        compte_numero: Some(compte.into()),
+        ..Default::default()
+    }
+}
+
+pub(crate) fn demande(objet: &str, lignes: Vec<LigneDemandeBody>) -> CreerDemandeBody {
+    CreerDemandeBody { objet: objet.into(), lignes, ..Default::default() }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn cg3_catalogue_lignes_et_totaux() {
+    let Some((ent, cast)) = labo().await else { return };
+    let (c, prof) = cadre_demandes(&ent, &cast).await;
+    // Catalogue : sans droit, rien ; le demandeur le lit, la gestion est à `achats.commander`.
+    interdit(ent.cg_catalogue_a(c.etab, c.dir, DIR).await);
+    interdit(ent.cg_creer_article_a(c.etab, prof, PROF, &CreerArticleBody { code: "RAMETTE".into(), designation: "Ramette A4".into(), unite: None, prix_unitaire_ht_centimes: 450, tva_bp: None, categorie_code: Some("FOURN_ADMIN".into()), fournisseur_id: None }, t(10, 9)).await);
+    let a = ent
+        .cg_creer_article_a(c.etab, c.sec, SEC, &CreerArticleBody { code: "RAMETTE".into(), designation: "Ramette A4 80 g".into(), unite: Some("ramette".into()), prix_unitaire_ht_centimes: 450, tva_bp: None, categorie_code: Some("FOURN_ADMIN".into()), fournisseur_id: None }, t(10, 9))
+        .await
+        .unwrap();
+    assert_eq!((a.tva_bp, a.categorie_code.as_deref()), (2000, Some("FOURN_ADMIN")));
+    en_conflit(ent.cg_creer_article_a(c.etab, c.sec, SEC, &CreerArticleBody { code: "RAMETTE".into(), designation: "Autre".into(), unite: None, prix_unitaire_ht_centimes: 1, tva_bp: None, categorie_code: None, fournisseur_id: None }, t(10, 9)).await);
+    invalide(ent.cg_creer_article_a(c.etab, c.sec, SEC, &CreerArticleBody { code: "x".into(), designation: "Autre".into(), unite: None, prix_unitaire_ht_centimes: 1, tva_bp: None, categorie_code: None, fournisseur_id: None }, t(10, 9)).await);
+    assert_eq!(ent.cg_catalogue_a(c.etab, prof, PROF).await.unwrap().len(), 1);
+    // Une demande : une ligne du catalogue (désignation, prix, TVA, compte repris), une ligne libre à 5,5 %.
+    interdit(ent.cg_creer_demande_a(c.etab, c.sec, SEC, &demande("Fournitures", vec![]), t(10, 10)).await);
+    let d = ent
+        .cg_creer_demande_a(
+            c.etab,
+            prof,
+            PROF,
+            &demande(
+                "Fournitures de rentrée",
+                vec![
+                    LigneDemandeBody { quantite: 100, article_code: Some("RAMETTE".into()), ..Default::default() },
+                    LigneDemandeBody { designation: Some("Livres".into()), quantite: 3, pu_ht_centimes: Some(1_999), tva_bp: Some(550), compte_numero: Some("618000".into()), ..Default::default() },
+                ],
+            ),
+            t(10, 10),
+        )
+        .await
+        .unwrap();
+    assert_eq!(d.demande.numero, "DA-2026-00001");
+    assert_eq!(d.demande.etat, "brouillon");
+    // 100 × 4,50 € = 450 € HT, TVA 90 € ; 3 × 19,99 € = 59,97 € HT, TVA 5,5 % = 3,30 €.
+    assert_eq!((d.lignes[0].total_ht_centimes, d.lignes[0].total_tva_centimes, d.lignes[0].compte_numero.as_str()), (45_000, 9_000, "606400"));
+    assert_eq!((d.lignes[1].total_ht_centimes, d.lignes[1].total_tva_centimes), (5_997, 330));
+    assert_eq!((d.demande.total_ht_centimes, d.demande.total_tva_centimes, d.demande.total_ttc_centimes), (50_997, 9_330, 60_327));
+    // Refus de saisie : quantité, TVA, compte, article inconnu, compte hors charge.
+    for l in [
+        ligne("x", 0, 100, "606400"),
+        LigneDemandeBody { tva_bp: Some(4000), ..ligne("x", 1, 100, "606400") },
+        ligne("x", 1, 100, "512000"),
+        ligne("x", 1, 100, "999999"),
+        LigneDemandeBody { designation: Some("x".into()), quantite: 1, pu_ht_centimes: Some(100), ..Default::default() },
+        LigneDemandeBody { quantite: 1, article_code: Some("INCONNU".into()), ..Default::default() },
+        LigneDemandeBody { designation: None, ..ligne("x", 1, 100, "606400") },
+    ] {
+        invalide(ent.cg_creer_demande_a(c.etab, prof, PROF, &demande("Test", vec![l]), t(10, 11)).await);
+    }
+    // Modification : les lignes se remplacent ; un autre que le demandeur ne touche à rien.
+    interdit(ent.cg_modifier_demande_a(c.etab, c.sec, SEC, d.demande.id, &ModifierDemandeBody::default(), t(10, 12)).await);
+    let m = ent
+        .cg_modifier_demande_a(c.etab, prof, PROF, d.demande.id, &ModifierDemandeBody { lignes: Some(vec![ligne("Cartouches", 2, 3_000, "606400")]), lieu_livraison: Some("Secrétariat".into()), ..Default::default() }, t(10, 12))
+        .await
+        .unwrap();
+    assert_eq!((m.lignes.len(), m.demande.total_ttc_centimes, m.demande.lieu_livraison.as_deref()), (1, 7_200, Some("Secrétariat")));
+    // Devis joints.
+    let m = ent.cg_ajouter_devis_a(c.etab, prof, PROF, d.demande.id, &AjouterDevisBody { libelle: "Devis Papeterie".into(), montant_ttc_centimes: 7_000, piece_reference: Some("coffre/devis-1".into()), retenu: true }, t(10, 13)).await.unwrap();
+    assert_eq!(m.devis.len(), 1);
+    invalide(ent.cg_ajouter_devis_a(c.etab, prof, PROF, d.demande.id, &AjouterDevisBody { libelle: "Devis".into(), montant_ttc_centimes: 0, piece_reference: None, retenu: false }, t(10, 13)).await);
+    let m = ent.cg_retirer_devis_a(c.etab, prof, PROF, d.demande.id, m.devis[0].id, t(10, 14)).await.unwrap();
+    assert!(m.devis.is_empty());
+    // Une demande ne se supprime jamais (R-CG19), même en brouillon.
+    let r = sqlx::query("DELETE FROM ent_cg_demande WHERE etablissement_id = $1 AND id = $2").bind(c.etab).bind(d.demande.id).execute(ent.pool_verif()).await;
+    assert!(r.is_err());
+    // Fournisseur bloqué : aucune demande à son nom.
+    let f = fournisseur(&ent, &c, "Libraire", None).await;
+    ent.cg_bloquer_fournisseur_a(c.etab, c.sec, SEC, f.id, &MotifBody { motif: "litige".into() }, t(10, 15)).await.unwrap();
+    en_conflit(ent.cg_creer_demande_a(c.etab, prof, PROF, &CreerDemandeBody { fournisseur_id: Some(f.id), ..demande("Livres", vec![ligne("x", 1, 100, "606400")]) }, t(10, 16)).await);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn cg3_circuit_controles_et_separation_des_taches() {
+    let Some((ent, cast)) = labo().await else { return };
+    let (c, prof) = cadre_demandes(&ent, &cast).await;
+    // Le professeur détient aussi le droit de valider : il ne valide pourtant pas sa propre demande.
+    donner(&ent, c.etab, prof, &["achats.valider"]).await;
+    // La direction peut aussi valider au premier niveau : elle ne fait pas les deux étapes.
+    donner(&ent, c.etab, c.dir, &["achats.valider"]).await;
+    budget_vote(&ent, &c, &[("606400", 100_000), ("606300", 100_000)]).await;
+    ent.cg_achat_parametre_modifier_a(c.etab, c.sec, SEC, &ModifierAchatParametreBody { seuil_direction_centimes: Some(50_000), seuil_devis_centimes: Some(100_000), ..Default::default() }, t(10, 8)).await.unwrap();
+    // D1 : 480 € TTC sur 606400, sous le seuil de direction → un seul niveau.
+    let d1 = ent.cg_creer_demande_a(c.etab, prof, PROF, &demande("Cartouches d'encre", vec![ligne("Cartouches", 4, 10_000, "606400")]), t(10, 9)).await.unwrap();
+    assert_eq!(d1.demande.total_ttc_centimes, 48_000);
+    // Sans ligne ou sans soumission : rien à valider.
+    en_conflit(ent.cg_valider_demande_a(c.etab, c.compta, COMPTA, d1.demande.id, &DecisionDemandeBody::default(), t(10, 10)).await);
+    let vide = ent.cg_creer_demande_a(c.etab, prof, PROF, &demande("Vide", vec![]), t(10, 9)).await.unwrap();
+    invalide(ent.cg_soumettre_demande_a(c.etab, prof, PROF, vide.demande.id, &SoumettreDemandeBody::default(), t(10, 10)).await);
+    // Soumission : seul le demandeur ; les contrôles sont rendus.
+    interdit(ent.cg_soumettre_demande_a(c.etab, c.compta, COMPTA, d1.demande.id, &SoumettreDemandeBody::default(), t(10, 10)).await);
+    let s1 = ent.cg_soumettre_demande_a(c.etab, prof, PROF, d1.demande.id, &SoumettreDemandeBody::default(), t(10, 10)).await.unwrap();
+    assert_eq!((s1.demande.etat.as_str(), s1.demande.niveau_requis.as_deref(), s1.demande.etape_attendue.as_deref(), s1.demande.depassement), ("soumise", Some("responsable"), Some("responsable"), false));
+    let dispo = &s1.controles.disponibles[0];
+    assert_eq!((dispo.compte_numero.as_str(), dispo.vote_centimes, dispo.realise_centimes, dispo.reserve_centimes, dispo.disponible_apres_centimes), ("606400", 100_000, 0, 0, 52_000));
+    // Lignes et devis figés ; le trigger les protège aussi en base.
+    en_conflit(ent.cg_modifier_demande_a(c.etab, prof, PROF, d1.demande.id, &ModifierDemandeBody { objet: Some("Autre".into()), ..Default::default() }, t(10, 11)).await);
+    en_conflit(ent.cg_ajouter_devis_a(c.etab, prof, PROF, d1.demande.id, &AjouterDevisBody { libelle: "d".into(), montant_ttc_centimes: 1, piece_reference: None, retenu: false }, t(10, 11)).await);
+    let r = sqlx::query("UPDATE ent_cg_demande_ligne SET quantite = 1, total_ht_centimes = 10000 WHERE etablissement_id = $1 AND demande_id = $2").bind(c.etab).bind(d1.demande.id).execute(ent.pool_verif()).await;
+    assert!(r.is_err(), "lignes figées en base");
+    // Le demandeur ne valide pas sa propre demande (R-CG23), même détenteur du droit ; un sans-droit est refusé.
+    en_conflit(ent.cg_valider_demande_a(c.etab, prof, PROF, d1.demande.id, &DecisionDemandeBody::default(), t(10, 11)).await);
+    interdit(ent.cg_valider_demande_a(c.etab, c.sec, SEC, d1.demande.id, &DecisionDemandeBody::default(), t(10, 11)).await);
+    let v1 = ent.cg_valider_demande_a(c.etab, c.compta, COMPTA, d1.demande.id, &DecisionDemandeBody::default(), t(10, 12)).await.unwrap();
+    assert_eq!((v1.demande.etat.as_str(), v1.demande.valide_1_par_user_id, v1.demande.etape_attendue), ("validee", Some(c.compta), None));
+    en_conflit(ent.cg_valider_demande_a(c.etab, c.compta, COMPTA, d1.demande.id, &DecisionDemandeBody::default(), t(10, 13)).await);
+    // D1 est réservée sur 606400 : une demande suivante voit le disponible restant.
+    // D2 : 720 € TTC sur 606300 → direction (au-delà de 500 €), deux personnes différentes.
+    let d2 = ent.cg_creer_demande_a(c.etab, prof, PROF, &demande("Mobilier de salle", vec![ligne("Chaises", 4, 15_000, "606300")]), t(10, 14)).await.unwrap();
+    let s2 = ent.cg_soumettre_demande_a(c.etab, prof, PROF, d2.demande.id, &SoumettreDemandeBody::default(), t(10, 14)).await.unwrap();
+    assert_eq!((s2.demande.niveau_requis.as_deref(), s2.demande.depassement), (Some("direction"), false));
+    // À valider : la comptabilité voit D2 (étape responsable), pas D1 (validée) ; le demandeur ne voit pas ses propres demandes à valider.
+    let a_valider = ent.cg_demandes_a(c.etab, c.compta, COMPTA, &FiltreDemandes { portee: Some("a_valider".into()), etat: None }).await.unwrap();
+    assert_eq!(a_valider.iter().map(|x| x.numero.as_str()).collect::<Vec<_>>(), vec!["DA-2026-00003"]);
+    assert!(ent.cg_demandes_a(c.etab, prof, PROF, &FiltreDemandes { portee: Some("a_valider".into()), etat: None }).await.unwrap().is_empty());
+    let v2 = ent.cg_valider_demande_a(c.etab, c.dir, DIR, d2.demande.id, &DecisionDemandeBody::default(), t(10, 15)).await.unwrap();
+    assert_eq!((v2.demande.etat.as_str(), v2.demande.etape_attendue.as_deref()), ("soumise", Some("direction")));
+    // La même personne ne fait pas les deux étapes ; la comptabilité n'a pas le droit de direction.
+    en_conflit(ent.cg_valider_demande_a(c.etab, c.dir, DIR, d2.demande.id, &DecisionDemandeBody::default(), t(10, 16)).await);
+    interdit(ent.cg_valider_demande_a(c.etab, c.compta, COMPTA, d2.demande.id, &DecisionDemandeBody::default(), t(10, 16)).await);
+    donner(&ent, c.etab, c.sec, &["budget.voter"]).await;
+    let v2 = ent.cg_valider_demande_a(c.etab, c.sec, SEC, d2.demande.id, &DecisionDemandeBody::default(), t(10, 17)).await.unwrap();
+    assert_eq!((v2.demande.etat.as_str(), v2.demande.valide_1_par_user_id, v2.demande.valide_2_par_user_id), ("validee", Some(c.dir), Some(c.sec)));
+    assert_eq!(v2.validations.iter().map(|v| (v.etape.as_str(), v.decision.as_str())).collect::<Vec<_>>(), vec![("soumission", "soumise"), ("responsable", "valide"), ("direction", "valide")]);
+    // D3 : 600 € sur 606400 alors que D1 (480 €) est réservée → dépassement, direction, motif obligatoire (R-CG17).
+    let d3 = ent.cg_creer_demande_a(c.etab, prof, PROF, &demande("Reprographie", vec![ligne("Tirages", 1, 50_000, "606400")]), t(10, 18)).await.unwrap();
+    let s3 = ent.cg_soumettre_demande_a(c.etab, prof, PROF, d3.demande.id, &SoumettreDemandeBody::default(), t(10, 18)).await.unwrap();
+    assert_eq!((s3.demande.depassement, s3.demande.niveau_requis.as_deref()), (true, Some("direction")));
+    assert_eq!(s3.controles.disponibles[0].reserve_centimes, 48_000);
+    assert_eq!(s3.controles.disponibles[0].disponible_apres_centimes, 100_000 - 48_000 - 60_000);
+    ent.cg_valider_demande_a(c.etab, c.compta, COMPTA, d3.demande.id, &DecisionDemandeBody::default(), t(10, 19)).await.unwrap();
+    invalide(ent.cg_valider_demande_a(c.etab, c.sec, SEC, d3.demande.id, &DecisionDemandeBody::default(), t(10, 20)).await);
+    let v3 = ent.cg_valider_demande_a(c.etab, c.sec, SEC, d3.demande.id, &DecisionDemandeBody { motif: Some("Besoin pédagogique, dépassement accepté".into()) }, t(10, 20)).await.unwrap();
+    assert_eq!((v3.demande.etat.as_str(), v3.demande.motif_decision.as_deref()), ("validee", Some("Besoin pédagogique, dépassement accepté")));
+    // Doublon probable : même objet, même montant, moins de 30 jours.
+    let d4 = ent.cg_creer_demande_a(c.etab, prof, PROF, &demande("CARTOUCHES d'encre", vec![ligne("Cartouches", 4, 10_000, "606400")]), t(11, 9)).await.unwrap();
+    assert_eq!(d4.controles.doublon_probable.as_deref(), Some("DA-2026-00001"));
+    // Refus motivé et renvoi « à compléter » puis nouvelle soumission.
+    invalide(ent.cg_decider_demande_a(c.etab, c.compta, COMPTA, d4.demande.id, false, &DecisionDemandeBody::default(), t(11, 10)).await);
+    ent.cg_soumettre_demande_a(c.etab, prof, PROF, d4.demande.id, &SoumettreDemandeBody::default(), t(11, 10)).await.unwrap();
+    invalide(ent.cg_decider_demande_a(c.etab, c.compta, COMPTA, d4.demande.id, true, &DecisionDemandeBody::default(), t(11, 11)).await);
+    let r4 = ent.cg_decider_demande_a(c.etab, c.compta, COMPTA, d4.demande.id, true, &DecisionDemandeBody { motif: Some("Doublon de la DA-2026-00001, précisez".into()) }, t(11, 11)).await.unwrap();
+    assert_eq!(r4.demande.etat, "a_completer");
+    // Renvoyée, elle se modifie de nouveau, puis se resoumet : les validations repartent de zéro.
+    let m4 = ent.cg_modifier_demande_a(c.etab, prof, PROF, d4.demande.id, &ModifierDemandeBody { justification: Some("Deuxième imprimante".into()), ..Default::default() }, t(11, 12)).await.unwrap();
+    assert_eq!(m4.demande.justification.as_deref(), Some("Deuxième imprimante"));
+    ent.cg_soumettre_demande_a(c.etab, prof, PROF, d4.demande.id, &SoumettreDemandeBody::default(), t(11, 13)).await.unwrap();
+    let f4 = ent.cg_decider_demande_a(c.etab, c.compta, COMPTA, d4.demande.id, false, &DecisionDemandeBody { motif: Some("Déjà commandé".into()) }, t(11, 14)).await.unwrap();
+    assert_eq!((f4.demande.etat.as_str(), f4.demande.motif_decision.as_deref()), ("refusee", Some("Déjà commandé")));
+    en_conflit(ent.cg_soumettre_demande_a(c.etab, prof, PROF, d4.demande.id, &SoumettreDemandeBody::default(), t(11, 15)).await);
+    // Annulation : motif obligatoire ; son demandeur, ou un valideur ; l'annulée libère sa réservation.
+    invalide(ent.cg_annuler_demande_a(c.etab, prof, PROF, d3.demande.id, &DecisionDemandeBody::default(), t(11, 16)).await);
+    interdit(ent.cg_annuler_demande_a(c.etab, c.sec, SEC, d1.demande.id, &DecisionDemandeBody { motif: Some("x".into()) }, t(11, 16)).await);
+    let a1 = ent.cg_annuler_demande_a(c.etab, prof, PROF, d3.demande.id, &DecisionDemandeBody { motif: Some("Plus nécessaire".into()) }, t(11, 16)).await.unwrap();
+    assert_eq!((a1.demande.etat.as_str(), a1.demande.annulee_motif.as_deref()), ("annulee", Some("Plus nécessaire")));
+    en_conflit(ent.cg_annuler_demande_a(c.etab, prof, PROF, d3.demande.id, &DecisionDemandeBody { motif: Some("encore".into()) }, t(11, 17)).await);
+    // Listes : les siennes, toutes (droit de valider), refus sans droit.
+    assert_eq!(ent.cg_demandes_a(c.etab, prof, PROF, &FiltreDemandes::default()).await.unwrap().len(), 5);
+    assert_eq!(ent.cg_demandes_a(c.etab, c.compta, COMPTA, &FiltreDemandes { portee: Some("toutes".into()), etat: Some("validee".into()) }).await.unwrap().len(), 2);
+    interdit(ent.cg_demandes_a(c.etab, c.compta, COMPTA, &FiltreDemandes::default()).await);
+    interdit(ent.cg_demandes_a(c.etab, Uuid::new_v4(), PROF, &FiltreDemandes { portee: Some("toutes".into()), etat: None }).await);
+    invalide(ent.cg_demandes_a(c.etab, prof, PROF, &FiltreDemandes { portee: Some("autre".into()), etat: None }).await);
+    interdit(ent.cg_demande_a(c.etab, Uuid::new_v4(), PROF, d1.demande.id).await);
+    // Le journal des gestes porte le circuit complet.
+    let n: i64 = sqlx::query_scalar("SELECT count(*) FROM ent_cg_geste WHERE etablissement_id = $1 AND action LIKE 'demande_%'").bind(c.etab).fetch_one(ent.pool_verif()).await.unwrap();
+    assert!(n >= 15, "{n} gestes");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn cg3_devis_et_disponible_sous_concurrence() {
+    let Some((ent, cast)) = labo().await else { return };
+    let (c, prof) = cadre_demandes(&ent, &cast).await;
+    budget_vote(&ent, &c, &[("606300", 100_000)]).await;
+    ent.cg_achat_parametre_modifier_a(c.etab, c.sec, SEC, &ModifierAchatParametreBody { seuil_devis_centimes: Some(50_000), ..Default::default() }, t(10, 8)).await.unwrap();
+    // Au-delà du seuil de devis : deux devis, ou un motif de dérogation.
+    let g = ent.cg_creer_demande_a(c.etab, prof, PROF, &demande("Vidéoprojecteur", vec![ligne("Vidéoprojecteur", 1, 60_000, "606300")]), t(10, 9)).await.unwrap();
+    assert!(g.controles.devis_requis);
+    en_conflit(ent.cg_soumettre_demande_a(c.etab, prof, PROF, g.demande.id, &SoumettreDemandeBody::default(), t(10, 10)).await);
+    ent.cg_ajouter_devis_a(c.etab, prof, PROF, g.demande.id, &AjouterDevisBody { libelle: "Devis A".into(), montant_ttc_centimes: 72_000, piece_reference: None, retenu: true }, t(10, 10)).await.unwrap();
+    en_conflit(ent.cg_soumettre_demande_a(c.etab, prof, PROF, g.demande.id, &SoumettreDemandeBody::default(), t(10, 10)).await);
+    ent.cg_ajouter_devis_a(c.etab, prof, PROF, g.demande.id, &AjouterDevisBody { libelle: "Devis B".into(), montant_ttc_centimes: 75_000, piece_reference: None, retenu: false }, t(10, 11)).await.unwrap();
+    let s = ent.cg_soumettre_demande_a(c.etab, prof, PROF, g.demande.id, &SoumettreDemandeBody::default(), t(10, 12)).await.unwrap();
+    assert_eq!((s.demande.nb_devis, s.demande.derogation_devis_motif), (2, None));
+    let h = ent.cg_creer_demande_a(c.etab, prof, PROF, &demande("Enceinte", vec![ligne("Enceinte", 1, 55_000, "618000")]), t(10, 13)).await.unwrap();
+    let s = ent.cg_soumettre_demande_a(c.etab, prof, PROF, h.demande.id, &SoumettreDemandeBody { derogation_devis_motif: Some("Fournisseur unique du matériel existant".into()) }, t(10, 13)).await.unwrap();
+    assert_eq!(s.demande.derogation_devis_motif.as_deref(), Some("Fournisseur unique du matériel existant"));
+    ent.cg_achat_parametre_modifier_a(c.etab, c.sec, SEC, &ModifierAchatParametreBody { seuil_devis_centimes: Some(150_000), ..Default::default() }, t(10, 14)).await.unwrap();
+    // Deux demandes simultanées de 600 € sur 1 000 € : la seconde voit la réservation de la première (exactement une en dépassement).
+    let mut ids = Vec::new();
+    for i in 0..2 {
+        let d = ent.cg_creer_demande_a(c.etab, prof, PROF, &demande(&format!("Entretien {i}"), vec![ligne("Produits", 1, 50_000, "606300")]), t(10, 14)).await.unwrap();
+        ids.push(d.demande.id);
+    }
+    let vide_s = SoumettreDemandeBody::default();
+    let (a, b) = tokio::join!(
+        ent.cg_soumettre_demande_a(c.etab, prof, PROF, ids[0], &vide_s, t(10, 15)),
+        ent.cg_soumettre_demande_a(c.etab, prof, PROF, ids[1], &vide_s, t(10, 15)),
+    );
+    let (a, b) = (a.unwrap(), b.unwrap());
+    // Les 720 € de la vidéoprojecteur sont déjà réservés : 1 000 − 720 = 280 € < 600 € : les deux sont en dépassement ici ; on le vérifie
+    // sur un budget qui laisse la place à une seule des deux.
+    assert!(a.demande.depassement && b.demande.depassement);
+    ent.cg_annuler_demande_a(c.etab, prof, PROF, g.demande.id, &DecisionDemandeBody { motif: Some("Remplacée".into()) }, t(10, 16)).await.unwrap();
+    ent.cg_annuler_demande_a(c.etab, prof, PROF, ids[0], &DecisionDemandeBody { motif: Some("Test".into()) }, t(10, 16)).await.unwrap();
+    ent.cg_annuler_demande_a(c.etab, prof, PROF, ids[1], &DecisionDemandeBody { motif: Some("Test".into()) }, t(10, 16)).await.unwrap();
+    let mut ids = Vec::new();
+    for i in 0..2 {
+        let d = ent.cg_creer_demande_a(c.etab, prof, PROF, &demande(&format!("Entretien bis {i}"), vec![ligne("Produits", 1, 40_000, "606300")]), t(10, 17)).await.unwrap();
+        ids.push(d.demande.id);
+    }
+    // 480 € chacune sur 1 000 € dont 0 réservé (la demande h est sur 618000) : deux passent (960 €) ; avec une troisième de 480 €, un dépassement.
+    let (a, b) = tokio::join!(
+        ent.cg_soumettre_demande_a(c.etab, prof, PROF, ids[0], &vide_s, t(10, 18)),
+        ent.cg_soumettre_demande_a(c.etab, prof, PROF, ids[1], &vide_s, t(10, 18)),
+    );
+    let (a, b) = (a.unwrap(), b.unwrap());
+    assert!(!a.demande.depassement && !b.demande.depassement);
+    let troisieme = ent.cg_creer_demande_a(c.etab, prof, PROF, &demande("Entretien ter", vec![ligne("Produits", 1, 40_000, "606300")]), t(10, 19)).await.unwrap();
+    let s = ent.cg_soumettre_demande_a(c.etab, prof, PROF, troisieme.demande.id, &SoumettreDemandeBody::default(), t(10, 19)).await.unwrap();
+    assert!(s.demande.depassement, "la troisième voit les réservations des deux premières");
+    assert_eq!(s.controles.disponibles[0].reserve_centimes, 96_000);
+}

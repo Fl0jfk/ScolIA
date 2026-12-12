@@ -69,6 +69,20 @@ async fn achats_http_sans_session_et_sans_droit() {
         ("POST", format!("/comptabilite/fournisseurs/iban/{id}/contre-appel"), Some(json!({ "numero": "0235000000", "note": "ok" }))),
         ("POST", format!("/comptabilite/fournisseurs/iban/{id}/valider"), None),
         ("POST", format!("/comptabilite/fournisseurs/iban/{id}/refuser"), Some(json!({ "motif": "non" }))),
+        ("GET", "/comptabilite/achats/catalogue".into(), None),
+        ("POST", "/comptabilite/achats/catalogue".into(), Some(json!({ "code": "RAMETTE", "designation": "Ramette", "prix_unitaire_ht_centimes": 450 }))),
+        ("PUT", format!("/comptabilite/achats/catalogue/{id}"), Some(json!({ "actif": false }))),
+        ("GET", "/comptabilite/achats/demandes".into(), None),
+        ("POST", "/comptabilite/achats/demandes".into(), Some(json!({ "objet": "Papier", "lignes": [] }))),
+        ("GET", format!("/comptabilite/achats/demandes/{id}"), None),
+        ("PUT", format!("/comptabilite/achats/demandes/{id}"), Some(json!({ "objet": "Papier A4" }))),
+        ("POST", format!("/comptabilite/achats/demandes/{id}/devis"), Some(json!({ "libelle": "Devis", "montant_ttc_centimes": 1000 }))),
+        ("POST", format!("/comptabilite/achats/demandes/{id}/devis/{id}/retirer"), None),
+        ("POST", format!("/comptabilite/achats/demandes/{id}/soumettre"), Some(json!({}))),
+        ("POST", format!("/comptabilite/achats/demandes/{id}/valider"), Some(json!({}))),
+        ("POST", format!("/comptabilite/achats/demandes/{id}/refuser"), Some(json!({ "motif": "non" }))),
+        ("POST", format!("/comptabilite/achats/demandes/{id}/renvoyer"), Some(json!({ "motif": "à compléter" }))),
+        ("POST", format!("/comptabilite/achats/demandes/{id}/annuler"), Some(json!({ "motif": "inutile" }))),
     ];
     for (m, u, c) in &routes {
         assert_eq!(appel(&app, m, u, None, c.clone()).await, StatusCode::UNAUTHORIZED, "{m} {u} sans session");
