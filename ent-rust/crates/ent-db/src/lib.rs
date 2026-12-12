@@ -415,6 +415,7 @@ mod paie_rh11;
 mod conseils_b3;
 mod accueil_ac1;
 mod accueil_ac2;
+mod accueil_ac4;
 mod accueil_ac3;
 mod internat_securite;
 mod internat_sorties;
@@ -1106,6 +1107,8 @@ mod tests_accueil_ac1;
 mod tests_accueil_ac2;
 #[cfg(all(test, feature = "labo"))]
 mod tests_accueil_ac3;
+#[cfg(all(test, feature = "labo"))]
+mod tests_accueil_ac4;
 #[cfg(all(test, feature = "labo"))]
 mod tests_paie_rh0;
 #[cfg(all(test, feature = "labo"))]
