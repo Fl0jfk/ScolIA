@@ -31,6 +31,8 @@ pub fn routes() -> Router<AppState> {
         .route("/bourses/dossiers/{id}/historique", get(historique))
         .route("/eleves/{id}/bourses/dossiers", get(de_l_eleve))
         .route("/moi/bourses", get(mes_dossiers))
+        .route("/bourses/dossiers/{id}/pieces", get(pieces).post(joindre_piece))
+        .route("/bourses/pieces/{id}/retrait", post(retirer_piece))
         .layer(axum::middleware::map_response(sans_cache))
 }
 
@@ -100,4 +102,19 @@ async fn de_l_eleve(State(st): State<AppState>, s: EntSession, Path(id): Path<Uu
 /// Lot B1 : la famille et l'élève majeur lisent leurs dossiers (motif codé seulement, jamais le texte libre).
 async fn mes_dossiers(State(st): State<AppState>, s: EntSession) -> Res<Json<Vec<ent_db::bourses_b1::DossierFamilleVue>>> {
     json(st.ent.bourses_mes_dossiers_for_actor(s.etablissement_id, s.user_id, &s.role).await)
+}
+
+/// Lot B2 : pièces justificatives d'un dossier (liens vers les documents de l'élève).
+async fn pieces(State(st): State<AppState>, s: EntSession, Path(id): Path<Uuid>) -> Res<Json<Vec<ent_db::bourses_b2::PieceVue>>> {
+    json(st.ent.bourses_pieces_for_actor(s.etablissement_id, s.user_id, &s.role, id).await)
+}
+
+async fn joindre_piece(State(st): State<AppState>, s: EntSession, Path(id): Path<Uuid>, Json(c): Json<ent_db::bourses_b2::JoindrePiece>) -> Res<(StatusCode, Json<ent_db::bourses_b2::PieceVue>)> {
+    st.ent.bourses_piece_joindre_for_actor(s.etablissement_id, s.user_id, &s.role, id, c).await
+        .map(|v| (StatusCode::CREATED, Json(v)))
+        .map_err(map_db)
+}
+
+async fn retirer_piece(State(st): State<AppState>, s: EntSession, Path(id): Path<Uuid>) -> Res<Json<ent_db::bourses_b2::PieceVue>> {
+    json(st.ent.bourses_piece_retirer_for_actor(s.etablissement_id, s.user_id, &s.role, id).await)
 }
