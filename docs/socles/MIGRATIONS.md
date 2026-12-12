@@ -882,3 +882,6 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 
 ### Socle 26, lot B2 (2026-12-10)
 **2612** `bourses_b2_pieces` (table `brs_piece` : lien en ajout seul entre un dossier et un document de l'élève, retrait daté, jamais de suppression). Ajoutée **à la fin** de `migrate.rs` (règle 38), après 2611 ; `MIGRATION_TAG` inchangé. Compteurs (règle 28) : `tests_rls.rs` **+1**, registre des données **+1** (`brs_piece`, personnelle et exportée), `Action::TOUTES` inchangé, sources de routes inchangées (routes dans `bourses_b0.rs` d'ent-api).
+
+### Socle 48, lot CG5 (2026-12-12)
+**2967** `cg5_fournisseurs` (réglages des achats par entité, catégories d'achat, fournisseurs avec tiers « fournisseur », contacts, coordonnées bancaires scellées avec empreinte HMAC et double validation, vigilance ; gestes ajoutés à la liste fermée du journal en relisant la contrainte courante). Précède 2980 dans le tableau de `migrate.rs` (règle 38). Compteur RLS (règle 28) : +6. `ent_cg_fournisseur_banque` rejoint `CHAMPS_CHIFFRES`. Additive et rejouable.

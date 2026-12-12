@@ -412,6 +412,7 @@ mod comptabilite_analytique;
 mod comptabilite_budget;
 mod comptabilite_faits;
 mod comptabilite_fec;
+mod comptabilite_fournisseurs;
 mod comptabilite_plan;
 mod paie_rh3;
 mod paie_rh11;
@@ -1131,6 +1132,8 @@ mod tests_postbac_pba7;
 mod tests_paie_rh2;
 #[cfg(all(test, feature = "labo"))]
 mod tests_comptabilite;
+#[cfg(all(test, feature = "labo"))]
+mod tests_comptabilite_achats;
 #[cfg(all(test, feature = "labo"))]
 mod tests_paie_rh3;
 #[cfg(all(test, feature = "labo"))]
