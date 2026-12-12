@@ -297,4 +297,62 @@ impl ApiClient {
         )
         .await
     }
+    /// `GET /comptabilite/exercices/{id}/preparation-cloture` : contrôles de pré-clôture et résultat provisoire (rien n'est écrit).
+    pub async fn cg_preparation_cloture(&self, exercice: Uuid) -> Result<PreclotureDto, ApiError> {
+        self.appel(
+            Methode::Get,
+            &format!("/comptabilite/exercices/{exercice}/preparation-cloture"),
+            None,
+        )
+        .await
+    }
+
+    /// `POST /comptabilite/exercices/{id}/cloturer` : à-nouveaux de l'exercice suivant puis clôture, en une transaction.
+    pub async fn cg_cloturer_exercice(
+        &self,
+        exercice: Uuid,
+    ) -> Result<ClotureExerciceDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/comptabilite/exercices/{exercice}/cloturer"),
+            Some(json!({})),
+        )
+        .await
+    }
+
+    /// `POST /comptabilite/exercices/{id}/fec/enregistrer` : produit et conserve un FEC (empreinte figée).
+    pub async fn cg_fec_enregistrer(&self, exercice: Uuid) -> Result<FecExportDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/comptabilite/exercices/{exercice}/fec/enregistrer"),
+            Some(json!({})),
+        )
+        .await
+    }
+
+    /// `GET /comptabilite/exercices/{id}/fec/exports` : FEC conservés, sans contenu.
+    pub async fn cg_fec_exports(&self, exercice: Uuid) -> Result<Vec<FecExportDto>, ApiError> {
+        self.appel(
+            Methode::Get,
+            &format!("/comptabilite/exercices/{exercice}/fec/exports"),
+            None,
+        )
+        .await
+    }
+
+    /// `GET /comptabilite/fec/{id}` : un FEC conservé, relu à l'identique.
+    pub async fn cg_fec_telecharger(&self, id: Uuid) -> Result<FecTelechargementDto, ApiError> {
+        self.appel(Methode::Get, &format!("/comptabilite/fec/{id}"), None)
+            .await
+    }
+
+    /// `POST /comptabilite/fec/{id}/annuler` : annulation motivée d'un FEC conservé.
+    pub async fn cg_fec_annuler(&self, id: Uuid, motif: &str) -> Result<FecExportDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/comptabilite/fec/{id}/annuler"),
+            Some(json!({ "motif": motif })),
+        )
+        .await
+    }
 }
