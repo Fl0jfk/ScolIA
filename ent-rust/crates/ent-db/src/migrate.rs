@@ -968,6 +968,8 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("3900_echanges_parametres"),
     m!("3901_echanges_reception_lot"),
     m!("3902_echanges_enregistrements"),
+    // Socle 22, lot C7a (2451 : échelles propres à un élément, motif interne d'un « non évaluable » ; **fin de tableau**, règle 38).
+    m!("2451_competences_c7a_echelles_motifs"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
