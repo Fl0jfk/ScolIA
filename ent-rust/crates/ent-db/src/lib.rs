@@ -135,6 +135,7 @@ pub mod inclusion_in8d;
 pub mod inclusion_in9;
 pub mod competences_c1;
 pub mod competences_c2;
+pub mod competences_c7;
 pub mod bourses_b0;
 pub mod bourses_b1;
 pub mod competences_c3;
@@ -180,6 +181,8 @@ mod tests_competences_c0;
 mod tests_competences_c1;
 #[cfg(all(test, feature = "labo"))]
 mod tests_competences_c2;
+#[cfg(all(test, feature = "labo"))]
+mod tests_competences_c7;
 #[cfg(all(test, feature = "labo"))]
 mod tests_bourses_b0;
 #[cfg(all(test, feature = "labo"))]

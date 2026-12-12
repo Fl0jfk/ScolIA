@@ -159,6 +159,7 @@ mod inclusion_in8d;
 mod inclusion_in9;
 mod competences_c1;
 mod competences_c2;
+mod competences_c7;
 mod competences_c3;
 mod bourses_b0;
 pub mod tenant;
