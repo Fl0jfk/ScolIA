@@ -27,6 +27,8 @@ enum class Module(val titre: String) {
     ELEVES_AMENAGES("Élèves à aménagement"),
     /** Inclusion (IN10b) : convocations aux réunions de suivi, pour la famille et l'élève. */
     MES_CONVOCATIONS("Convocations"),
+    /** Compétences (socle 22, C10) : l'élève et la famille lisent ce qui est publié ; le personnel qui évalue positionne. */
+    COMPETENCES("Compétences"),
     /** Fiche élève allégée (socle 2, E10) : recherche, désignation, classe, pastilles autorisées. Personnel seulement. */
     ELEVES("Élèves"),
     /** Structure (socle 5) : mes classes, mes groupes et le calendrier de l'établissement, en lecture. Personnel qui enseigne. */
@@ -78,8 +80,8 @@ object Capacites {
         val m = linkedSetOf(Module.ACCUEIL)
         var enseigne = false
         when (profil) {
-            Profil.ELEVE -> m += listOf(Module.EDT, Module.AGENDA, Module.NOTES, Module.MESSAGERIE, Module.FORMULAIRES, Module.MES_AMENAGEMENTS, Module.MES_CONVOCATIONS)
-            Profil.FAMILLE -> m += listOf(Module.ABSENCES, Module.NOTES, Module.AGENDA, Module.MESSAGERIE, Module.EDT, Module.FORMULAIRES, Module.MES_AMENAGEMENTS, Module.MES_CONVOCATIONS)
+            Profil.ELEVE -> m += listOf(Module.EDT, Module.AGENDA, Module.NOTES, Module.MESSAGERIE, Module.FORMULAIRES, Module.MES_AMENAGEMENTS, Module.MES_CONVOCATIONS, Module.COMPETENCES)
+            Profil.FAMILLE -> m += listOf(Module.ABSENCES, Module.NOTES, Module.AGENDA, Module.MESSAGERIE, Module.EDT, Module.FORMULAIRES, Module.MES_AMENAGEMENTS, Module.MES_CONVOCATIONS, Module.COMPETENCES)
             Profil.PERSONNEL -> {
                 fun a(action: String, portee: (String) -> Boolean = { true }) =
                     droits.any { it.action == action && portee(it.portee) }
@@ -109,6 +111,8 @@ object Capacites {
                 // Inclusion (IN10b) : liste « élèves à aménagement » du personnel qui lit les aménagements ; le serveur juge
                 // élève par élève (portée) et l'ouverture d'un élève vaut accusé de lecture.
                 if (a(InclusionIn10b.ACTION_LISTE_PROFESSEUR)) m += Module.ELEVES_AMENAGES
+                // Compétences (socle 22, C10) : positionner un élève (`competences.evaluer`) ; le serveur juge l'élève et la période.
+                if (a(Competences.ACTION_EVALUER)) m += Module.COMPETENCES
                 // Fiche élève allégée (socle 2, E10) : l'annuaire des élèves (`eleves.annuaire`, portée jugée par le serveur).
                 if (a("eleves.annuaire")) m += Module.ELEVES
                 // Structure (socle 5) : « mes cours et mes groupes » en lecture ; aucune gestion de structure sur mobile (D-003).
