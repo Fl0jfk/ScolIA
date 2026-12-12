@@ -1356,6 +1356,9 @@ pub(crate) async fn rejouer_liste(pool: &PgPool, liste: &[(&str, &str)]) -> Resu
         // qui portent déjà une action budgétaire (le journal est en ajout seul). 2966, rejoué juste après, repose la liste
         // définitive et complète ; la première pose de 2965 reste couverte par `apply_all` sur base neuve.
         "2965_cg1_analytique",
+        // Même cause pour 2966 (CG2) : sa liste fermée ne porte pas les gestes d'achats que 2967 (CG5) y ajoute ; 2967, qui
+        // relit la contrainte courante avant d'y ajouter les siens, reste rejouée.
+        "2966_cg2_budget",
     ];
     // Connexion détachée : fermée en fin de fonction, ce qui libère le verrou de session même en cas d'erreur.
     let mut verrou = pool.acquire().await?.detach();

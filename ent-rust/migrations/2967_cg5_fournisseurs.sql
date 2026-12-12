@@ -235,7 +235,7 @@ BEGIN
     SELECT pg_get_constraintdef(c.oid) INTO v_def FROM pg_constraint c
      WHERE c.conrelid = 'public.ent_cg_geste'::regclass AND c.conname = 'ent_cg_geste_action_check';
     SELECT COALESCE(array_agg(DISTINCT m[1]), ARRAY[]::TEXT[]) INTO v_actions
-      FROM regexp_matches(COALESCE(v_def, ''), '''([a-z_0-9]+)''', 'g') AS m;
+      FROM regexp_matches(COALESCE(v_def, ''), '([a-z][a-z0-9]*_[a-z_0-9]+)', 'g') AS m;
     v_actions := v_actions || ARRAY['achat_parametre_modifie', 'categorie_achat_creee', 'categorie_achat_desactivee', 'fournisseur_cree',
                                     'fournisseur_modifie', 'fournisseur_bloque', 'fournisseur_debloque', 'fournisseur_archive',
                                     'fournisseur_contact_ajoute', 'fournisseur_contact_retire', 'iban_fournisseur_propose',
