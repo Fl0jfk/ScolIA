@@ -806,17 +806,17 @@ async fn immobilisations_dotations_subventions_fonds_dedies() {
 
     // Sortie : cession avec prix, une seule fois ; une dotation postérieure à la sortie empêche l'enregistrement.
     let sortie = SortirImmobilisationBody { date_sortie: d(2026, 6, 1), motif: "rebut".into(), prix_cession_centimes: None };
-    invalide(ent.cg_sortir_immobilisation_a(c.etab, c.sec, SEC, a.id, &sortie, t(9, 24)).await); // avant la mise en service
+    invalide(ent.cg_sortir_immobilisation_a(c.etab, c.sec, SEC, a.id, &sortie, t(10, 0)).await); // avant la mise en service
     let sortie = SortirImmobilisationBody { date_sortie: d(2027, 3, 1), ..sortie };
-    en_conflit(ent.cg_sortir_immobilisation_a(c.etab, c.sec, SEC, a.id, &sortie, t(9, 24)).await); // dotation de 12 mois déjà proposée
-    invalide(ent.cg_sortir_immobilisation_a(c.etab, c.sec, SEC, terrain.id, &SortirImmobilisationBody { motif: "cession".into(), ..sortie.clone() }, t(9, 24)).await); // prix manquant
-    invalide(ent.cg_sortir_immobilisation_a(c.etab, c.sec, SEC, terrain.id, &SortirImmobilisationBody { prix_cession_centimes: Some(5), ..sortie.clone() }, t(9, 24)).await); // prix hors cession
+    en_conflit(ent.cg_sortir_immobilisation_a(c.etab, c.sec, SEC, a.id, &sortie, t(10, 0)).await); // dotation de 12 mois déjà proposée
+    invalide(ent.cg_sortir_immobilisation_a(c.etab, c.sec, SEC, terrain.id, &SortirImmobilisationBody { motif: "cession".into(), ..sortie.clone() }, t(10, 0)).await); // prix manquant
+    invalide(ent.cg_sortir_immobilisation_a(c.etab, c.sec, SEC, terrain.id, &SortirImmobilisationBody { prix_cession_centimes: Some(5), ..sortie.clone() }, t(10, 0)).await); // prix hors cession
     let s = ent
-        .cg_sortir_immobilisation_a(c.etab, c.sec, SEC, terrain.id, &SortirImmobilisationBody { motif: "cession".into(), prix_cession_centimes: Some(120_000), ..sortie.clone() }, t(9, 24))
+        .cg_sortir_immobilisation_a(c.etab, c.sec, SEC, terrain.id, &SortirImmobilisationBody { motif: "cession".into(), prix_cession_centimes: Some(120_000), ..sortie.clone() }, t(10, 0))
         .await
         .unwrap();
     assert_eq!((s.sortie_motif.as_deref(), s.prix_cession_centimes), (Some("cession"), Some(120_000)));
-    en_conflit(ent.cg_sortir_immobilisation_a(c.etab, c.sec, SEC, terrain.id, &sortie, t(9, 24)).await);
+    en_conflit(ent.cg_sortir_immobilisation_a(c.etab, c.sec, SEC, terrain.id, &sortie, t(10, 0)).await);
 
     // Subvention d'investissement : reçue en deux fois (écritures 512 / 131), jamais au-delà du notifié, liée à un bien.
     let sub = |nature: &str, m: i64| CreerSubventionBody {
@@ -827,18 +827,18 @@ async fn immobilisations_dotations_subventions_fonds_dedies() {
         notifiee_le: d(2026, 9, 15),
         financeur_tiers_id: None,
     };
-    invalide(ent.cg_creer_subvention_a(c.etab, c.sec, SEC, &sub("autre", 100), t(9, 25)).await);
-    invalide(ent.cg_creer_subvention_a(c.etab, c.sec, SEC, &sub("investissement", 0), t(9, 25)).await);
-    invalide(ent.cg_creer_subvention_a(c.etab, c.sec, SEC, &CreerSubventionBody { financeur_tiers_id: Some(Uuid::new_v4()), ..sub("investissement", 100) }, t(9, 25)).await);
-    let s_inv = ent.cg_creer_subvention_a(c.etab, c.sec, SEC, &sub("investissement", 600_000), t(9, 25)).await.unwrap();
+    invalide(ent.cg_creer_subvention_a(c.etab, c.sec, SEC, &sub("autre", 100), t(10, 1)).await);
+    invalide(ent.cg_creer_subvention_a(c.etab, c.sec, SEC, &sub("investissement", 0), t(10, 1)).await);
+    invalide(ent.cg_creer_subvention_a(c.etab, c.sec, SEC, &CreerSubventionBody { financeur_tiers_id: Some(Uuid::new_v4()), ..sub("investissement", 100) }, t(10, 1)).await);
+    let s_inv = ent.cg_creer_subvention_a(c.etab, c.sec, SEC, &sub("investissement", 600_000), t(10, 1)).await.unwrap();
     assert_eq!(s_inv.numero, "S000001");
-    let s_fct = ent.cg_creer_subvention_a(c.etab, c.sec, SEC, &sub("fonctionnement", 300_000), t(9, 25)).await.unwrap();
+    let s_fct = ent.cg_creer_subvention_a(c.etab, c.sec, SEC, &sub("fonctionnement", 300_000), t(10, 1)).await.unwrap();
     let recu = |m: i64| RecevoirSubventionBody { montant_centimes: m, date_reception: d(2026, 10, 1), piece_ref: "RB-2026-10".into() };
-    invalide(ent.cg_recevoir_subvention_a(c.etab, c.sec, SEC, s_inv.id, &RecevoirSubventionBody { piece_ref: " ".into(), ..recu(1) }, t(9, 26)).await);
-    let apres = ent.cg_recevoir_subvention_a(c.etab, c.sec, SEC, s_inv.id, &recu(400_000), t(9, 26)).await.unwrap();
+    invalide(ent.cg_recevoir_subvention_a(c.etab, c.sec, SEC, s_inv.id, &RecevoirSubventionBody { piece_ref: " ".into(), ..recu(1) }, t(10, 2)).await);
+    let apres = ent.cg_recevoir_subvention_a(c.etab, c.sec, SEC, s_inv.id, &recu(400_000), t(10, 2)).await.unwrap();
     assert_eq!(apres.recue_centimes, 400_000);
-    en_conflit(ent.cg_recevoir_subvention_a(c.etab, c.sec, SEC, s_inv.id, &recu(200_001), t(9, 26)).await);
-    ent.cg_recevoir_subvention_a(c.etab, c.sec, SEC, s_inv.id, &recu(200_000), t(9, 26)).await.unwrap();
+    en_conflit(ent.cg_recevoir_subvention_a(c.etab, c.sec, SEC, s_inv.id, &recu(200_001), t(10, 2)).await);
+    ent.cg_recevoir_subvention_a(c.etab, c.sec, SEC, s_inv.id, &recu(200_000), t(10, 2)).await.unwrap();
     let encaissements: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM ent_cg_ecriture WHERE etablissement_id = $1 AND origine_type = 'subvention_investissement_recue'",
     )
@@ -848,10 +848,10 @@ async fn immobilisations_dotations_subventions_fonds_dedies() {
     .unwrap();
     assert_eq!(encaissements, 2);
     // Une subvention de fonctionnement n'écrit rien ; le montant et la nature ne changent plus (garde de base).
-    ent.cg_recevoir_subvention_a(c.etab, c.sec, SEC, s_fct.id, &recu(100_000), t(9, 26)).await.unwrap();
+    ent.cg_recevoir_subvention_a(c.etab, c.sec, SEC, s_fct.id, &recu(100_000), t(10, 2)).await.unwrap();
     assert!(sql_echoue(&ent, &format!("UPDATE ent_cg_subvention SET montant_centimes = 1 WHERE id = '{}'", s_inv.id)).await.contains("ne changent pas"));
     // Un bien ne se finance pas par une subvention de fonctionnement.
-    invalide(ent.cg_creer_immobilisation_a(c.etab, c.sec, SEC, &CreerImmobilisationBody { subvention_id: Some(s_fct.id), ..nouveau("Tableau", "materiel", 100_000, Some(60)) }, t(9, 27)).await);
+    invalide(ent.cg_creer_immobilisation_a(c.etab, c.sec, SEC, &CreerImmobilisationBody { subvention_id: Some(s_fct.id), ..nouveau("Tableau", "materiel", 100_000, Some(60)) }, t(10, 3)).await);
 
     // Quote-part : le bien finance (coût 6 000 €, 24 mois, subvention de 6 000 € : 100 %) rend la moitié de la subvention en 1 an.
     let finance = ent
@@ -860,11 +860,11 @@ async fn immobilisations_dotations_subventions_fonds_dedies() {
             c.sec,
             SEC,
             &CreerImmobilisationBody { mise_en_service: d(2026, 9, 1), subvention_id: Some(s_inv.id), ..nouveau("Classe mobile", "materiel", 600_000, Some(24)) },
-            t(9, 27),
+            t(10, 3),
         )
         .await
         .unwrap();
-    let r3 = ent.cg_proposer_dotations_a(c.etab, c.sec, SEC, c.exercice, t(9, 28)).await.unwrap();
+    let r3 = ent.cg_proposer_dotations_a(c.etab, c.sec, SEC, c.exercice, t(10, 4)).await.unwrap();
     assert_eq!(r3.proposees.len(), 2, "{r3:?}");
     let dot = r3.proposees.iter().find(|p| p.nature == "dotation").unwrap();
     let qp = r3.proposees.iter().find(|p| p.nature == "quote_part").unwrap();
@@ -873,21 +873,21 @@ async fn immobilisations_dotations_subventions_fonds_dedies() {
     let e = ent.cg_ecriture_a(c.etab, c.sec, SEC, qp.ecriture_id).await.unwrap();
     assert!(e.lignes.iter().any(|l| l.compte_numero == "139000" && l.debit_centimes == 300_000));
     assert!(e.lignes.iter().any(|l| l.compte_numero == "777000" && l.credit_centimes == 300_000));
-    ent.cg_valider_a(c.etab, c.compta, COMPTA, &ValiderBody { ecriture_ids: vec![e.id, dot.ecriture_id] }, t(9, 29)).await.unwrap();
+    ent.cg_valider_a(c.etab, c.compta, COMPTA, &ValiderBody { ecriture_ids: vec![e.id, dot.ecriture_id] }, t(10, 5)).await.unwrap();
     let subs = ent.cg_subventions_a(c.etab, c.compta, COMPTA).await.unwrap();
     assert_eq!(subs.iter().find(|x| x.id == s_inv.id).map(|x| x.reprise_centimes), Some(300_000));
 
     // Fonds dédiés : subvention de fonctionnement seulement, report borné par le montant, repris l'année suivante.
     let fonds = |sid: Uuid, m: i64| FondsDedieBody { subvention_id: sid, exercice_id: c.exercice, report_centimes: m };
-    invalide(ent.cg_poser_fonds_dedie_a(c.etab, c.sec, SEC, &fonds(s_inv.id, 100), t(9, 30)).await);
-    invalide(ent.cg_poser_fonds_dedie_a(c.etab, c.sec, SEC, &fonds(s_fct.id, 300_001), t(9, 30)).await);
-    assert!(matches!(ent.cg_poser_fonds_dedie_a(c.etab, c.compta, COMPTA, &fonds(s_fct.id, 100), t(9, 30)).await, Err(EntDbError::Forbidden)));
-    let f = ent.cg_poser_fonds_dedie_a(c.etab, c.sec, SEC, &fonds(s_fct.id, 120_000), t(9, 30)).await.unwrap();
+    invalide(ent.cg_poser_fonds_dedie_a(c.etab, c.sec, SEC, &fonds(s_inv.id, 100), t(10, 6)).await);
+    invalide(ent.cg_poser_fonds_dedie_a(c.etab, c.sec, SEC, &fonds(s_fct.id, 300_001), t(10, 6)).await);
+    assert!(matches!(ent.cg_poser_fonds_dedie_a(c.etab, c.compta, COMPTA, &fonds(s_fct.id, 100), t(10, 6)).await, Err(EntDbError::Forbidden)));
+    let f = ent.cg_poser_fonds_dedie_a(c.etab, c.sec, SEC, &fonds(s_fct.id, 120_000), t(10, 6)).await.unwrap();
     assert_eq!((f.report_centimes, f.emploi_centimes), (120_000, 0));
-    let f = ent.cg_poser_fonds_dedie_a(c.etab, c.sec, SEC, &fonds(s_fct.id, 90_000), t(9, 30)).await.unwrap();
+    let f = ent.cg_poser_fonds_dedie_a(c.etab, c.sec, SEC, &fonds(s_fct.id, 90_000), t(10, 6)).await.unwrap();
     assert_eq!(f.report_centimes, 90_000);
     let suivant = ent
-        .cg_ouvrir_exercice_a(c.etab, c.sec, SEC, &OuvrirExerciceBody { du: d(2027, 9, 1), au: d(2028, 8, 31) }, t(9, 31))
+        .cg_ouvrir_exercice_a(c.etab, c.sec, SEC, &OuvrirExerciceBody { du: d(2027, 9, 1), au: d(2028, 8, 31) }, t(10, 7))
         .await
         .unwrap();
     let l = ent.cg_fonds_dedies_a(c.etab, c.compta, COMPTA, suivant.id).await.unwrap();
