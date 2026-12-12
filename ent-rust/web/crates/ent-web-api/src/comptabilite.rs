@@ -355,4 +355,39 @@ impl ApiClient {
         )
         .await
     }
+    /// `GET /comptabilite/exercices/{id}/comptes-annuels` : l'état figé, sinon la dernière version de travail (`None` s'il n'y en a pas).
+    pub async fn cg_comptes_annuels(
+        &self,
+        exercice: Uuid,
+    ) -> Result<Option<EtatAnnuelDto>, ApiError> {
+        self.appel(
+            Methode::Get,
+            &format!("/comptabilite/exercices/{exercice}/comptes-annuels"),
+            None,
+        )
+        .await
+    }
+
+    /// `POST /comptabilite/exercices/{id}/comptes-annuels` : calcule une nouvelle version de travail.
+    pub async fn cg_generer_comptes_annuels(
+        &self,
+        exercice: Uuid,
+    ) -> Result<EtatAnnuelDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/comptabilite/exercices/{exercice}/comptes-annuels"),
+            Some(json!({})),
+        )
+        .await
+    }
+
+    /// `POST /comptabilite/comptes-annuels/{id}/figer` : fige les comptes annuels d'un exercice clos.
+    pub async fn cg_figer_comptes_annuels(&self, id: Uuid) -> Result<EtatAnnuelDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/comptabilite/comptes-annuels/{id}/figer"),
+            Some(json!({})),
+        )
+        .await
+    }
 }

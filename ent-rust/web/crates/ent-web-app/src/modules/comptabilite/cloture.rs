@@ -4,7 +4,7 @@
 //! périodes, contrôles. L'écran ne propose la clôture qu'une fois la pré-clôture lue, et la fait confirmer.
 
 use chrono::{DateTime, Utc};
-use ent_types::comptabilite::{FecExportDto, PreclotureDto};
+use ent_types::comptabilite::{EtatAnnuelDto, EtatAnnuelLigneDto, FecExportDto, PreclotureDto};
 use ent_web_ui::{Bouton, Case, ChampTexte, Squelette, Variante};
 use leptos::prelude::*;
 use uuid::Uuid;
@@ -59,6 +59,128 @@ pub fn phrase_export(e: &FecExportDto) -> String {
             .map(|d| format!(" · ANNULÉ le {} ({})", heure(d), e.annule_motif.clone().unwrap_or_default()))
             .unwrap_or_default()
     )
+}
+
+/// Libellé de la section d'un poste des comptes annuels.
+pub fn titre_etat(etat_type: &str) -> &'static str {
+    match etat_type {
+        "bilan_actif" => "Bilan : actif",
+        "bilan_passif" => "Bilan : passif",
+        "resultat" => "Compte de résultat",
+        _ => "Autre état",
+    }
+}
+
+/// Lignes d'une section, dans l'ordre du serveur.
+pub fn lignes_de(e: &EtatAnnuelDto, etat_type: &str) -> Vec<EtatAnnuelLigneDto> {
+    let mut l: Vec<_> = e
+        .lignes
+        .iter()
+        .filter(|x| x.etat_type == etat_type)
+        .cloned()
+        .collect();
+    l.sort_by_key(|x| x.ordre);
+    l
+}
+
+pub fn phrase_etat_annuel(e: &EtatAnnuelDto) -> String {
+    let nature = if e.etat == "fige" {
+        "figé"
+    } else {
+        "version de travail"
+    };
+    let equilibre = if e.total_actif_centimes == e.total_passif_centimes {
+        "bilan équilibré".to_string()
+    } else {
+        format!(
+            "BILAN DÉSÉQUILIBRÉ : écart de {}",
+            euros(e.total_actif_centimes - e.total_passif_centimes)
+        )
+    };
+    format!(
+        "Comptes annuels v{} ({nature}) · actif {} · passif {} · {equilibre} · {}",
+        e.version,
+        euros(e.total_actif_centimes),
+        euros(e.total_passif_centimes),
+        phrase_resultat(e.resultat_centimes)
+    )
+}
+
+pub fn peut_figer(e: &Option<EtatAnnuelDto>) -> bool {
+    e.as_ref()
+        .is_some_and(|e| e.etat == "brouillon" && e.total_actif_centimes == e.total_passif_centimes)
+}
+
+#[component]
+fn ComptesAnnuels(
+    exercice: RwSignal<String>,
+    rev: RwSignal<u32>,
+    ecriture: Ecriture,
+) -> impl IntoView {
+    let moteur = use_droits_moteur();
+    let etat = LocalResource::new(move || {
+        let _ = rev.get();
+        let ex = exercice.get();
+        async move {
+            match Uuid::parse_str(&ex) {
+                Ok(id) => session::client().cg_comptes_annuels(id).await,
+                Err(_) => Ok(None),
+            }
+        }
+    });
+    view! {
+        <section aria-labelledby="cg-annuels">
+            <h2 id="cg-annuels" class="vs-section-titre">"Comptes annuels"</h2>
+            <p class="texte-attenue">"Bilan et compte de résultat de l'exercice, avec la colonne N-1 reprise de l'état figé précédent. Une version de travail se recalcule ; l'état figé (exercice clos) ne change plus."</p>
+            {move || moteur.get().a("comptabilite.valider").then(|| view! {
+                <Bouton variante=Variante::Secondaire en_cours=ecriture.en_cours on_click=Callback::new(move |_| {
+                    let Ok(id) = Uuid::parse_str(&exercice.get_untracked()) else { return };
+                    ecriture.lancer(async move {
+                        let e = session::client().cg_generer_comptes_annuels(id).await?;
+                        Ok(format!("Version {} calculée.", e.version))
+                    })
+                })>"Calculer une version de travail"</Bouton>
+            })}
+            {move || match etat.get() {
+                None => view! { <Squelette lignes=3 libelle="Chargement des comptes annuels…"/> }.into_any(),
+                Some(Err(e)) => view! { <ErreurChargement erreur=e on_reessayer=Callback::new(move |_| etat.refetch())/> }.into_any(),
+                Some(Ok(None)) => view! { <p class="texte-attenue">"Aucune version calculée pour cet exercice."</p> }.into_any(),
+                Some(Ok(Some(e))) => {
+                    let id = e.id;
+                    let figeable = peut_figer(&Some(e.clone()));
+                    view! {
+                        <p role="status">{phrase_etat_annuel(&e)}</p>
+                        {["bilan_actif", "bilan_passif", "resultat"].into_iter().map(|t| {
+                            let l = lignes_de(&e, t);
+                            view! {
+                                <h3>{titre_etat(t)}</h3>
+                                <div class="fin-tableau"><table>
+                                    <thead><tr><th scope="col">"Poste"</th><th scope="col">"Exercice"</th><th scope="col">"N-1"</th></tr></thead>
+                                    <tbody>
+                                        {l.into_iter().map(|x| view! {
+                                            <tr>
+                                                <th scope="row">{x.libelle}</th>
+                                                <td class="fin-nombre">{euros(x.montant_centimes)}</td>
+                                                <td class="fin-nombre">{x.montant_n1_centimes.map(euros).unwrap_or_else(|| "—".to_string())}</td>
+                                            </tr>
+                                        }).collect_view()}
+                                    </tbody>
+                                </table></div>
+                            }
+                        }).collect_view()}
+                        {move || (figeable && moteur.get().a("comptabilite.parametrer")).then(|| view! {
+                            <Bouton variante=Variante::Danger en_cours=ecriture.en_cours on_click=Callback::new(move |_| {
+                                ecriture.lancer(async move {
+                                    session::client().cg_figer_comptes_annuels(id).await?;
+                                    Ok("Comptes annuels figés.".to_string())
+                                })
+                            })>"Figer les comptes annuels"</Bouton>
+                        })}
+                    }.into_any()
+                }
+            }}
+        </section>
+    }
 }
 
 #[component]
@@ -121,6 +243,7 @@ pub fn Cloture(
                 })>"Clôturer l'exercice"</Bouton>
             })}
         </section>
+        <ComptesAnnuels exercice=exercice rev=rev ecriture=ecriture/>
         {move || moteur.get().a("comptabilite.exporter").then(|| view! {
             <section aria-labelledby="cg-fec-conserve">
                 <h2 id="cg-fec-conserve" class="vs-section-titre">"FEC conservés"</h2>
@@ -225,6 +348,65 @@ mod tests {
         assert!(peut_cloturer(&Some(prep(true, 0)), true));
         assert!(phrase_preparation(&prep(false, 0)).contains("à corriger"));
         assert!(phrase_preparation(&prep(true, 100)).contains("verts"));
+    }
+
+    fn etat(actif: i64, passif: i64, e: &str) -> EtatAnnuelDto {
+        EtatAnnuelDto {
+            id: Uuid::from_u128(1),
+            exercice_id: Uuid::from_u128(2),
+            version: 2,
+            etat: e.into(),
+            total_actif_centimes: actif,
+            total_passif_centimes: passif,
+            resultat_centimes: 100,
+            lignes: vec![
+                EtatAnnuelLigneDto {
+                    etat_type: "resultat".into(),
+                    code: "b".into(),
+                    libelle: "B".into(),
+                    ordre: 2,
+                    montant_centimes: 1,
+                    montant_n1_centimes: None,
+                },
+                EtatAnnuelLigneDto {
+                    etat_type: "resultat".into(),
+                    code: "a".into(),
+                    libelle: "A".into(),
+                    ordre: 1,
+                    montant_centimes: 2,
+                    montant_n1_centimes: Some(3),
+                },
+                EtatAnnuelLigneDto {
+                    etat_type: "bilan_actif".into(),
+                    code: "c".into(),
+                    libelle: "C".into(),
+                    ordre: 1,
+                    montant_centimes: 5,
+                    montant_n1_centimes: None,
+                },
+            ],
+        }
+    }
+
+    #[test]
+    fn comptes_annuels_lignes_triees_et_bilan_desequilibre_dit() {
+        let e = etat(100, 100, "brouillon");
+        let l = lignes_de(&e, "resultat");
+        assert_eq!(
+            l.iter().map(|x| x.code.as_str()).collect::<Vec<_>>(),
+            vec!["a", "b"]
+        );
+        assert_eq!(lignes_de(&e, "bilan_actif").len(), 1);
+        assert!(phrase_etat_annuel(&e).contains("équilibré"));
+        assert!(phrase_etat_annuel(&etat(100, 90, "brouillon")).contains("DÉSÉQUILIBRÉ"));
+    }
+
+    #[test]
+    fn figer_seulement_un_brouillon_equilibre() {
+        assert!(!peut_figer(&None));
+        assert!(peut_figer(&Some(etat(5, 5, "brouillon"))));
+        assert!(!peut_figer(&Some(etat(5, 4, "brouillon"))));
+        assert!(!peut_figer(&Some(etat(5, 5, "fige"))));
     }
 
     #[test]
