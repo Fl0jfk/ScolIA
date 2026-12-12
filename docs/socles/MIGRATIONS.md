@@ -885,3 +885,6 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 
 ### Socle 48, lot CG5 (2026-12-12)
 **2967** `cg5_fournisseurs` (réglages des achats par entité, catégories d'achat, fournisseurs avec tiers « fournisseur », contacts, coordonnées bancaires scellées avec empreinte HMAC et double validation, vigilance ; gestes ajoutés à la liste fermée du journal en relisant la contrainte courante). Précède 2980 dans le tableau de `migrate.rs` (règle 38). Compteur RLS (règle 28) : +6. `ent_cg_fournisseur_banque` rejoint `CHAMPS_CHIFFRES`. Additive et rejouable.
+
+### Socle 48, lot CG3 (2026-12-12)
+**2968** `cg3_demandes` (catalogue d'articles, demandes d'achat avec lignes HT/TVA, devis joints, validations en ajout seul ; garde de transitions et de figement des lignes hors brouillon ; gestes ajoutés à la liste fermée du journal en relisant la contrainte courante). Précède 2980 (règle 38). Compteur RLS (règle 28) : +5. Droits `achats.demander`, `achats.valider`, `achats.commander` (aucun rôle par défaut, D-017) : `Action::TOUTES` +3. Additive et rejouable.

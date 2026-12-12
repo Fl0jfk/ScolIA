@@ -288,3 +288,255 @@ pub struct FournisseurDetailDto {
     pub vigilances: Vec<VigilanceDto>,
     pub doublons: Vec<DoublonFournisseurDto>,
 }
+
+// ───────────────────────── CG3 : catalogue et demandes d'achat ─────────────────────────
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ArticleCatalogueDto {
+    pub id: Uuid,
+    pub code: String,
+    pub designation: String,
+    pub unite: String,
+    pub prix_unitaire_ht_centimes: i64,
+    pub tva_bp: i32,
+    pub categorie_code: Option<String>,
+    pub fournisseur_id: Option<Uuid>,
+    pub fournisseur_numero: Option<String>,
+    pub actif: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CreerArticleBody {
+    pub code: String,
+    pub designation: String,
+    #[serde(default)]
+    pub unite: Option<String>,
+    pub prix_unitaire_ht_centimes: i64,
+    #[serde(default)]
+    pub tva_bp: Option<i32>,
+    #[serde(default)]
+    pub categorie_code: Option<String>,
+    #[serde(default)]
+    pub fournisseur_id: Option<Uuid>,
+}
+
+/// Corps de `PUT /comptabilite/achats/catalogue/{id}` : seuls les champs présents changent.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ModifierArticleBody {
+    #[serde(default)]
+    pub designation: Option<String>,
+    #[serde(default)]
+    pub prix_unitaire_ht_centimes: Option<i64>,
+    #[serde(default)]
+    pub tva_bp: Option<i32>,
+    #[serde(default)]
+    pub actif: Option<bool>,
+}
+
+/// Ligne saisie d'une demande : un article du catalogue pré-remplit ce qui manque.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LigneDemandeBody {
+    #[serde(default)]
+    pub designation: Option<String>,
+    pub quantite: i32,
+    #[serde(default)]
+    pub unite: Option<String>,
+    #[serde(default)]
+    pub pu_ht_centimes: Option<i64>,
+    #[serde(default)]
+    pub tva_bp: Option<i32>,
+    /// Compte d'imputation (charge 6 ou immobilisation 2) ; à défaut, celui de la catégorie.
+    #[serde(default)]
+    pub compte_numero: Option<String>,
+    #[serde(default)]
+    pub categorie_code: Option<String>,
+    #[serde(default)]
+    pub article_code: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CreerDemandeBody {
+    pub objet: String,
+    #[serde(default)]
+    pub fournisseur_id: Option<Uuid>,
+    #[serde(default)]
+    pub fournisseur_suggere: Option<String>,
+    #[serde(default)]
+    pub date_souhaitee: Option<NaiveDate>,
+    #[serde(default)]
+    pub lieu_livraison: Option<String>,
+    #[serde(default)]
+    pub justification: Option<String>,
+    #[serde(default)]
+    pub lignes: Vec<LigneDemandeBody>,
+}
+
+/// Corps de `PUT /comptabilite/achats/demandes/{id}` (brouillon ou « à compléter ») : les champs présents changent ; `lignes`
+/// présent remplace toutes les lignes.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ModifierDemandeBody {
+    #[serde(default)]
+    pub objet: Option<String>,
+    #[serde(default)]
+    pub fournisseur_id: Option<Uuid>,
+    #[serde(default)]
+    pub fournisseur_suggere: Option<String>,
+    #[serde(default)]
+    pub date_souhaitee: Option<NaiveDate>,
+    #[serde(default)]
+    pub lieu_livraison: Option<String>,
+    #[serde(default)]
+    pub justification: Option<String>,
+    #[serde(default)]
+    pub lignes: Option<Vec<LigneDemandeBody>>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AjouterDevisBody {
+    pub libelle: String,
+    pub montant_ttc_centimes: i64,
+    #[serde(default)]
+    pub piece_reference: Option<String>,
+    #[serde(default)]
+    pub retenu: bool,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SoumettreDemandeBody {
+    /// Motif pour passer outre la règle des deux devis au-delà du seuil.
+    #[serde(default)]
+    pub derogation_devis_motif: Option<String>,
+}
+
+/// Décision sur une demande : le motif est obligatoire pour refuser, renvoyer, annuler, et pour valider un dépassement.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DecisionDemandeBody {
+    #[serde(default)]
+    pub motif: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct FiltreDemandes {
+    /// `mes` (défaut : les siennes), `a_valider` (à ma validation) ou `toutes` (droit de valider ou de commander).
+    #[serde(default)]
+    pub portee: Option<String>,
+    #[serde(default)]
+    pub etat: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DemandeDto {
+    pub id: Uuid,
+    pub numero: String,
+    pub objet: String,
+    pub demandeur_user_id: Uuid,
+    /// `brouillon`, `soumise`, `a_completer`, `validee`, `refusee`, `commandee`, `close` ou `annulee`.
+    pub etat: String,
+    pub fournisseur_id: Option<Uuid>,
+    pub fournisseur_numero: Option<String>,
+    pub fournisseur_suggere: Option<String>,
+    pub date_souhaitee: Option<NaiveDate>,
+    pub lieu_livraison: Option<String>,
+    pub justification: Option<String>,
+    pub total_ht_centimes: i64,
+    pub total_tva_centimes: i64,
+    pub total_ttc_centimes: i64,
+    /// `responsable` ou `direction` : qui doit au moins valider (fixé à la soumission).
+    pub niveau_requis: Option<String>,
+    /// Prochaine étape attendue : `responsable` ou `direction`.
+    pub etape_attendue: Option<String>,
+    pub depassement: bool,
+    pub derogation_devis_motif: Option<String>,
+    pub soumise_le: Option<DateTime<Utc>>,
+    pub valide_1_par_user_id: Option<Uuid>,
+    pub valide_1_le: Option<DateTime<Utc>>,
+    pub valide_2_par_user_id: Option<Uuid>,
+    pub valide_2_le: Option<DateTime<Utc>>,
+    pub motif_decision: Option<String>,
+    pub annulee_motif: Option<String>,
+    pub cree_le: DateTime<Utc>,
+    pub nb_devis: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LigneDemandeDto {
+    pub id: Uuid,
+    pub ordre: i16,
+    pub designation: String,
+    pub quantite: i32,
+    pub unite: String,
+    pub pu_ht_centimes: i64,
+    pub tva_bp: i32,
+    pub total_ht_centimes: i64,
+    pub total_tva_centimes: i64,
+    pub compte_numero: String,
+    pub categorie_code: Option<String>,
+    pub article_code: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DevisDto {
+    pub id: Uuid,
+    pub libelle: String,
+    pub montant_ttc_centimes: i64,
+    pub piece_reference: Option<String>,
+    pub retenu: bool,
+    pub cree_le: DateTime<Utc>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ValidationDemandeDto {
+    /// `soumission`, `responsable`, `direction`, `annulation` ou `commande`.
+    pub etape: String,
+    /// `soumise`, `valide`, `refuse`, `a_completer`, `annulee` ou `commandee`.
+    pub decision: String,
+    pub par_user_id: Uuid,
+    pub le: DateTime<Utc>,
+    pub motif: Option<String>,
+}
+
+/// Disponible d'un compte pour une demande : voté − réalisé (écritures validées) − réservé (autres demandes soumises ou validées,
+/// commandes engagées) − montant de cette demande. Négatif : dépassement, qui se décide (R-CG17) sans s'interdire.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DisponibleCompteDto {
+    pub compte_numero: String,
+    pub compte_libelle: String,
+    /// Faux pour un compte hors budget (immobilisation) : aucun contrôle de disponible.
+    pub budgete: bool,
+    pub vote_centimes: i64,
+    pub realise_centimes: i64,
+    pub reserve_centimes: i64,
+    pub demande_centimes: i64,
+    pub disponible_apres_centimes: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ControleDemandeDto {
+    pub disponibles: Vec<DisponibleCompteDto>,
+    pub depassement: bool,
+    /// Numéro d'une demande récente qui lui ressemble (même objet, même montant, 30 jours).
+    pub doublon_probable: Option<String>,
+    pub devis_requis: bool,
+    pub devis_fournis: i64,
+    pub seuil_devis_centimes: i64,
+    pub seuil_direction_centimes: i64,
+    /// `responsable` ou `direction` : niveau de validation qu'imposeraient ces contrôles.
+    pub niveau_requis: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DemandeDetailDto {
+    pub demande: DemandeDto,
+    pub lignes: Vec<LigneDemandeDto>,
+    pub devis: Vec<DevisDto>,
+    pub validations: Vec<ValidationDemandeDto>,
+    pub controles: ControleDemandeDto,
+}
