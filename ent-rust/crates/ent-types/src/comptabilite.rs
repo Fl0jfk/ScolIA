@@ -326,6 +326,36 @@ pub struct AnnulerFecBody {
     pub motif: String,
 }
 
+/// Un contrôle de pré-clôture d'un exercice (CG13a).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ControleClotureDto {
+    pub code: String,
+    pub libelle: String,
+    pub ok: bool,
+    pub detail: Option<String>,
+}
+
+/// Pré-clôture d'un exercice : contrôles et résultat provisoire (CG13a). `pret` : tous les contrôles sont verts.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PreclotureDto {
+    pub exercice_id: Uuid,
+    pub controles: Vec<ControleClotureDto>,
+    /// Excédent (positif) ou déficit (négatif) : produits moins charges, en centimes.
+    pub resultat_centimes: i64,
+    pub pret: bool,
+}
+
+/// Clôture définitive d'un exercice et à-nouveaux de l'exercice suivant (CG13a).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ClotureExerciceDto {
+    pub exercice_id: Uuid,
+    pub prochain_exercice_id: Uuid,
+    /// Écriture d'à-nouveaux validée (absente si l'exercice ne porte aucune écriture).
+    pub ecriture_a_nouveaux_id: Option<Uuid>,
+    pub nb_lignes: i64,
+    pub resultat_centimes: i64,
+}
+
 /// Une section d'un axe analytique (une activité, un séjour, un pôle, un site).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SectionDto {

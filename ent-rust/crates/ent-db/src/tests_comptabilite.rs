@@ -551,6 +551,75 @@ async fn fec_ecritures_validees_conforme() {
     assert_eq!(n, 1);
 }
 
+/// CG13a : pré-clôture (contrôles), clôture définitive avec à-nouveaux = solde de sortie (bilan et résultat), exercice clos
+/// immuable, double clôture et saisie dans l'exercice clos refusées ; droit `comptabilite.parametrer` exigé.
+#[tokio::test]
+async fn cloture_exercice_et_a_nouveaux() {
+    let Some((ent, cast)) = labo().await else { return };
+    let c = cadre_cg(&ent, &cast).await;
+    let fam = tiers(&ent, &c, "famille", Some(c.fin_compte)).await;
+    let a = ent.cg_comptabiliser(c.etab, c.sec, &facture(Uuid::new_v4(), d(2026, 10, 5), fam.id, 90_00, 10_00), false, t(9, 13)).await.unwrap();
+    ent.cg_valider_a(c.etab, c.compta, COMPTA, &ValiderBody { ecriture_ids: vec![a.id] }, t(9, 14)).await.unwrap();
+
+    // Contrôles rouges : périodes ouvertes, pas d'exercice suivant.
+    let pre = ent.cg_preparer_cloture_a(c.etab, c.compta, COMPTA, c.exercice).await.unwrap();
+    assert!(!pre.pret);
+    assert_eq!(pre.resultat_centimes, 90_00);
+    let rouge: Vec<&str> = pre.controles.iter().filter(|x| !x.ok).map(|x| x.code.as_str()).collect();
+    assert_eq!(rouge, vec!["periodes_closes", "exercice_suivant"]);
+    en_conflit(ent.cg_cloturer_exercice_a(c.etab, c.sec, SEC, c.exercice, t(9, 15)).await);
+    interdit(ent.cg_cloturer_exercice_a(c.etab, c.compta, COMPTA, c.exercice, t(9, 15)).await);
+    invalide(ent.cg_cloturer_exercice_a(c.etab, c.sec, SEC, Uuid::new_v4(), t(9, 15)).await);
+
+    let suivant = ent
+        .cg_ouvrir_exercice_a(c.etab, c.sec, SEC, &OuvrirExerciceBody { du: d(2027, 9, 1), au: d(2028, 8, 31) }, t(9, 16))
+        .await
+        .unwrap();
+    let ex = ent.cg_exercices_a(c.etab, c.compta, COMPTA).await.unwrap().into_iter().find(|e| e.id == c.exercice).unwrap();
+    for p in &ex.periodes {
+        ent.cg_cloturer_periode_a(c.etab, c.compta, COMPTA, p.id, t(9, 17)).await.unwrap();
+    }
+    let pre = ent.cg_preparer_cloture_a(c.etab, c.compta, COMPTA, c.exercice).await.unwrap();
+    assert!(pre.pret, "{pre:?}");
+
+    let r = ent.cg_cloturer_exercice_a(c.etab, c.sec, SEC, c.exercice, t(9, 18)).await.unwrap();
+    assert_eq!((r.prochain_exercice_id, r.nb_lignes, r.resultat_centimes), (suivant.id, 2, 90_00));
+    let an = r.ecriture_a_nouveaux_id.expect("écriture d'à-nouveaux");
+    let e = ent.cg_ecriture_a(c.etab, c.compta, COMPTA, an).await.unwrap();
+    assert_eq!((e.etat.as_str(), e.date_ecriture), ("validee", d(2027, 9, 1)));
+    let bal = ent.cg_balance_a(c.etab, c.compta, COMPTA, suivant.id).await.unwrap();
+    let cl = bal.iter().find(|l| l.compte_numero == "411000").expect("411 reporté");
+    assert_eq!((cl.debit_centimes, cl.credit_centimes), (90_00, 0));
+    let res = bal.iter().find(|l| l.compte_numero == "120000").expect("résultat reporté");
+    assert_eq!((res.debit_centimes, res.credit_centimes), (0, 90_00));
+    assert!(bal.iter().all(|l| !l.compte_numero.starts_with(['6', '7'])), "aucun compte de gestion reporté");
+    // Le report du 411 garde son tiers.
+    let avec_tiers: i64 = sqlx::query_scalar("SELECT count(*) FROM ent_cg_ecriture_ligne WHERE ecriture_id = $1 AND tiers_id = $2")
+        .bind(an)
+        .bind(fam.id)
+        .fetch_one(ent.pool_verif())
+        .await
+        .unwrap();
+    assert_eq!(avec_tiers, 1);
+
+    // L'exercice est clos et immuable ; ni double clôture, ni réouverture, ni saisie datée dedans.
+    let ex = ent.cg_exercices_a(c.etab, c.compta, COMPTA).await.unwrap().into_iter().find(|e| e.id == c.exercice).unwrap();
+    assert_eq!(ex.etat, "clos");
+    en_conflit(ent.cg_cloturer_exercice_a(c.etab, c.sec, SEC, c.exercice, t(9, 19)).await);
+    let m = sql_echoue(&ent, &format!("UPDATE ent_cg_exercice SET etat = 'ouvert', clos_le = NULL, clos_par_user_id = NULL WHERE id = '{}'", c.exercice)).await;
+    assert!(m.contains("clos") || m.contains("immuable"), "{m}");
+    let l = |n: &str, dd, cc| LigneOdBody { compte_numero: n.into(), section_activite_id: None, tiers_id: None, libelle: None, debit_centimes: dd, credit_centimes: cc, echeance: None };
+    en_conflit(
+        ent.cg_saisir_od_a(c.etab, c.sec, SEC, &SaisirOdBody { journal_code: None, date_ecriture: d(2027, 8, 20), date_piece: None, piece_ref: Some("P".into()), libelle: "x".into(), lignes: vec![l("627000", 1, 0), l("512000", 0, 1)] }, t(9, 20)).await,
+    );
+    let gestes: i64 = sqlx::query_scalar("SELECT count(*) FROM ent_cg_geste WHERE etablissement_id = $1 AND action IN ('a_nouveaux_generes', 'exercice_cloture')")
+        .bind(c.etab)
+        .fetch_one(ent.pool_verif())
+        .await
+        .unwrap();
+    assert_eq!(gestes, 2);
+}
+
 /// CG8b : un export FEC conservé a un numéro continu par exercice, se relit à l'identique, ne s'altère ni ne se supprime en base,
 /// s'annule avec motif ; le droit `comptabilite.exporter` est exigé partout.
 #[tokio::test]

@@ -28,6 +28,8 @@ pub fn routes() -> Router<AppState> {
         )
         .route("/comptabilite/exercices/{id}/integrite", post(integrite))
         .route("/comptabilite/exercices/{id}/fec", get(fec))
+        .route("/comptabilite/exercices/{id}/preparation-cloture", get(preparer_cloture))
+        .route("/comptabilite/exercices/{id}/cloturer", post(cloturer_exercice))
         .route(
             "/comptabilite/exercices/{id}/fec/enregistrer",
             post(fec_enregistrer),
@@ -419,6 +421,18 @@ async fn fec_annuler(
             )
             .await
             .map_err(map_db)?,
+    ))
+}
+
+/// Pré-clôture d'un exercice (CG13a) : contrôles et résultat provisoire, sans rien écrire.
+async fn preparer_cloture(State(st): State<AppState>, s: EntSession, Path(id): Path<Uuid>) -> Res<Json<PreclotureDto>> {
+    Ok(Json(st.ent.cg_preparer_cloture_a(s.etablissement_id, s.user_id, &s.role, id).await.map_err(map_db)?))
+}
+
+/// Clôture définitive d'un exercice et à-nouveaux de l'exercice suivant (CG13a), en une transaction.
+async fn cloturer_exercice(State(st): State<AppState>, s: EntSession, Path(id): Path<Uuid>) -> Res<Json<ClotureExerciceDto>> {
+    Ok(Json(
+        st.ent.cg_cloturer_exercice_a(s.etablissement_id, s.user_id, &s.role, id, Utc::now()).await.map_err(map_db)?,
     ))
 }
 
