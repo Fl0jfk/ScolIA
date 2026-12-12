@@ -72,4 +72,4 @@ Une CI complète coûte environ 580 minutes de runner pour 20 jobs simultanés a
 - La suite complète (archives, 20 tranches de tests, RLS stricte sur ENT, builds release, tests frontend) tourne sur ENT, sur `workflow_dispatch` et sur toute branche `grappe/*`.
 - Une grappe regroupe 5 PR au plus, assemblées par `scripts/ci/grappe.sh N1 … N5`. Verte, elle se fusionne par commit de fusion (jamais squash : les PR du lot sont alors marquées fusionnées). Rouge, on la coupe en deux pour trouver la PR fautive.
 - ENT n'avance que par une grappe entièrement verte, ou par une PR qui a elle-même passé la CI complète (branche `grappe/*`).
-- Les avis de sécurité (`cargo deny check advisories`, `cargo audit`) ne bloquent plus : ils dépendent de la date, pas du code. Ils restent visibles en avertissement et se corrigent par une PR de dépendances dédiée.
+- Les avis de sécurité (`cargo deny check advisories`, `cargo audit`) restent visibles en avertissement sur une PR ordinaire mais BLOQUENT sur ENT, `workflow_dispatch` et les grappes : aucune dépendance vulnérable n'entre dans ENT. Le correctif de dépendance se verse par une grappe.

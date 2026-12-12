@@ -75,9 +75,10 @@ jobs:
           cargo deny --manifest-path ent-rust/Cargo.toml check bans licenses sources
           cargo deny --manifest-path ent-rust/web/Cargo.toml check bans licenses sources
       # Les avis de sécurité dépendent de la date, pas du code : un nouvel avis ou une version retirée de crates.io
-      # rendait rouge TOUTES les PR et ENT d'un coup (9 des 60 derniers runs rouges). Ils restent visibles
-      # (avertissement + résumé) mais ne bloquent plus ; le correctif de dépendance se verse en PR dédiée.
-      - name: cargo deny advisories et cargo audit (avertissement, non bloquant)
+      # rendait rouge TOUTES les PR d'un coup (9 des 60 derniers runs rouges). Sur une PR ordinaire ils restent
+      # visibles (avertissement) sans bloquer ; ils BLOQUENT sur ENT, workflow_dispatch et les branches grappe/*,
+      # donc aucune dépendance vulnérable n'entre dans ENT. Le correctif de dépendance se verse par une grappe.
+      - name: cargo deny advisories et cargo audit
         run: |
           rouge=0
           for m in ent-rust ent-rust/web; do
@@ -85,8 +86,11 @@ jobs:
             (cd "$m" && cargo audit) || rouge=1
           done
           if [ "$rouge" = 1 ]; then
-            echo "::warning::avis de sécurité ou crate retirée : à corriger par une PR de dépendances dédiée (non bloquant)"
-            echo "### Avis de sécurité à traiter (non bloquant)" >> "$GITHUB_STEP_SUMMARY"
+            if [ "${{ github.event_name != 'pull_request' || startsWith(github.head_ref, 'grappe/') }}" = "true" ]; then
+              echo "::error::avis de sécurité ou crate retirée : bloquant sur ENT et les grappes"
+              exit 1
+            fi
+            echo "::warning::avis de sécurité ou crate retirée (non bloquant sur une PR ordinaire, bloquant dans la grappe)"
           fi
 
   # ---------------------------------------------------------------------------------------------
