@@ -878,3 +878,5 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 
 ### Socle 26, lot B1 (2026-12-10)
 **2611** `bourses_b1_motif_code` (colonne `motif_code` sur `brs_dossier` et `brs_dossier_historique`, ensemble fermé de huit motifs ; aucune nouvelle table, aucune nouvelle action). Ajoutée **à la fin** de `migrate.rs` (règle 38), après 2610 ; `MIGRATION_TAG` inchangé. Compteurs (règle 28) : `tests_rls.rs` inchangé, registre des données inchangé, sources de routes inchangées (la route `GET /moi/bourses` est dans `bourses_b0.rs`). Le texte libre du motif ne sort jamais du personnel : la famille lit le libellé du motif codé, ou un libellé générique.
+### Socle 22, lot C7a (2026-12-11)
+**2451** `competences_c7a_echelles_motifs` (échelle propre à un élément : CECRL, LSL ou acquis, `cmp_element_echelle` ; motif interne codé d'un positionnement « non évaluable », contrainte posée sans validation des lignes existantes). Fin de tableau (règle 38), numéro sous 6434 : `MIGRATION_TAG` inchangé. 1 table d'établissement avec RLS (+1 au compteur du test RLS).
