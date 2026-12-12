@@ -20,12 +20,15 @@ const METHODES: [(&str, &str); 5] = [
 /// Toutes les sources qui déclarent des routes (routeurs fusionnés par
 /// `routes.rs` : cahier, communication_s28, dossier, edt_s2, évaluations, finances, inscriptions, santé, référentiel, référentiel S2-2, rôles,
 /// vie scolaire, personnels, services d'enseignement). Une nouvelle source de routes doit être ajoutée ici (le test d'inventaire compare avec les fichiers de `src/`).
-pub const SOURCES: [&str; 138] = [
+pub const SOURCES: &[&str] = &[
     include_str!("../../src/routes.rs"),
     include_str!("../../src/materiel.rs"),
+    include_str!("../../src/messagerie_m3.rs"),
+    include_str!("../../src/messagerie_m2_m4.rs"),
     include_str!("../../src/comptabilite.rs"),
     include_str!("../../src/competences_c1.rs"),
     include_str!("../../src/competences_c2.rs"),
+    include_str!("../../src/competences_c7.rs"),
     include_str!("../../src/bourses_b0.rs"),
     include_str!("../../src/competences_c3.rs"),
     include_str!("../../src/cahier.rs"),
@@ -131,6 +134,7 @@ pub const SOURCES: [&str; 138] = [
     include_str!("../../src/accueil.rs"),
     include_str!("../../src/visio.rs"),
     include_str!("../../src/documents_courrier.rs"),
+    include_str!("../../src/documents_coffre.rs"),
     include_str!("../../src/internat_rentree.rs"),
     include_str!("../../src/voyages_achats.rs"),
     include_str!("../../src/voyages_v0d.rs"),
@@ -163,11 +167,12 @@ pub const SOURCES: [&str; 138] = [
 ];
 
 /// Fichiers de `src/` contenant `.route(` : doit être couvert par `SOURCES`.
-pub const NOMS_SOURCES: [&str; 138] = [
+pub const NOMS_SOURCES: &[&str] = &[
     "routes.rs",
     "comptabilite.rs",
     "competences_c1.rs",
     "competences_c2.rs",
+    "competences_c7.rs",
     "bourses_b0.rs",
     "competences_c3.rs",
     "cahier.rs",
@@ -273,6 +278,7 @@ pub const NOMS_SOURCES: [&str; 138] = [
     "accueil.rs",
     "visio.rs",
     "documents_courrier.rs",
+    "documents_coffre.rs",
     "internat_rentree.rs",
     "voyages_achats.rs",
     "voyages_v0d.rs",
@@ -303,6 +309,8 @@ pub const NOMS_SOURCES: [&str; 138] = [
     "acces_traces.rs",
     "rgpd_violations.rs",
     "materiel.rs",
+    "messagerie_m3.rs",
+    "messagerie_m2_m4.rs",
 ];
 
 pub fn routes() -> Vec<RouteDecl> {
