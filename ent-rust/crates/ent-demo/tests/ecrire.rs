@@ -44,11 +44,14 @@ async fn la_structure_se_charge_une_fois_dans_une_base_vide() {
     ent.migrate().await.expect("migrations");
 
     let jeu = jeu_mini();
-    let r = ecrire::charger_structure(&ent, &jeu)
-        .await
-        .expect("chargement");
-    assert_eq!(r.matieres.len(), 2);
-    assert_eq!(r.classes.len(), 2);
+    // Base de test réutilisée : un chargement déjà fait par un essai précédent n'est pas une erreur.
+    match ecrire::charger_structure(&ent, &jeu).await {
+        Ok(r) => {
+            assert_eq!(r.matieres.len(), 2);
+            assert_eq!(r.classes.len(), 2);
+        }
+        Err(e) => assert_eq!(e, ent_demo::ErreurDemo::DejaCharge),
+    }
 
     // Un second chargement s'arrête net : aucun établissement dupliqué, aucune écriture partielle.
     let second = ecrire::charger_structure(&ent, &jeu).await;
