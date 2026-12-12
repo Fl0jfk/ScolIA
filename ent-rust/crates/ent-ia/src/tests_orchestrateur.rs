@@ -24,6 +24,24 @@ fn bloquer<F: Future>(f: F) -> F::Output {
     }
 }
 
+pub(crate) const NONCE: &str = "0123456789abcdef0123456789abcdef";
+
+async fn exec(
+    l: &Limites,
+    t: &'static Tache,
+    d: &Decision,
+    demande: &str,
+    x: &dyn Executeur,
+    f: &dyn Fournisseur,
+) -> crate::orchestrateur::SortieTache {
+    let pseudo = crate::pseudonymisation::Pseudonymiseur::new();
+    let garde = crate::orchestrateur::Garde {
+        pseudo: &pseudo,
+        nonce: NONCE,
+    };
+    executer_tache(l, t, d, demande, &garde, x, f).await
+}
+
 /// Exécuteur de test : rend un texte fixe par capacité, refuse celles listées, compte les appels.
 struct Faux {
     refus: &'static [&'static str],
@@ -98,14 +116,7 @@ fn sans_modele_le_deterministe_repond_et_le_fournisseur_nest_pas_appele() {
     let f = faux();
     // Un fournisseur qui répondrait : il ne doit jamais être interrogé.
     let simule = FournisseurSimule::vide().avec("assistant.etat", "*", "NE DOIT PAS PARAITRE");
-    let s = bloquer(executer_tache(
-        &Limites::default(),
-        t,
-        &SANS,
-        "",
-        &f,
-        &simule,
-    ));
+    let s = bloquer(exec(&Limites::default(), t, &SANS, "", &f, &simule));
     assert_eq!(s.origine, Origine::Deterministe);
     assert_eq!(s.reponse.as_deref(), Some("vue assistant.etat.lire"));
     assert_eq!(s.appels_modele, 0);
@@ -116,7 +127,7 @@ fn sans_modele_le_deterministe_repond_et_le_fournisseur_nest_pas_appele() {
 #[test]
 fn modele_coupe_le_deterministe_repond_encore() {
     // Tâche avec modèle, dégradable, fournisseur nul : repli déterministe.
-    let s = bloquer(executer_tache(
+    let s = bloquer(exec(
         &Limites::default(),
         &T_MODELE,
         &AVEC,
@@ -132,7 +143,7 @@ fn modele_coupe_le_deterministe_repond_encore() {
 
 #[test]
 fn sans_repli_la_panne_du_modele_ne_donne_aucune_reponse() {
-    let s = bloquer(executer_tache(
+    let s = bloquer(exec(
         &Limites::default(),
         &T_MODELE_SANS_REPLI,
         &AVEC,
@@ -147,7 +158,7 @@ fn sans_repli_la_panne_du_modele_ne_donne_aucune_reponse() {
 #[test]
 fn le_simule_est_reproductible_et_compte_les_jetons() {
     let simule = FournisseurSimule::canonique();
-    let a = bloquer(executer_tache(
+    let a = bloquer(exec(
         &Limites::default(),
         &T_MODELE,
         &AVEC,
@@ -155,7 +166,7 @@ fn le_simule_est_reproductible_et_compte_les_jetons() {
         &faux(),
         &simule,
     ));
-    let b = bloquer(executer_tache(
+    let b = bloquer(exec(
         &Limites::default(),
         &T_MODELE,
         &AVEC,
@@ -182,66 +193,45 @@ fn le_simule_sans_reponse_prevue_est_indisponible_jamais_invente() {
     assert!(bloquer(FournisseurNul.completer(&r)).is_err());
 }
 
+/// Fournisseur qui garde la dernière requête reçue.
+struct Capture(std::sync::Mutex<Option<RequeteModele>>);
+impl Fournisseur for Capture {
+    fn code(&self) -> &'static str {
+        "capture"
+    }
+    fn completer<'a>(&'a self, r: &'a RequeteModele) -> crate::fournisseur::ReponseFuture<'a> {
+        *self.0.lock().unwrap() = Some(r.clone());
+        Box::pin(async { Err(crate::fournisseur::ErreurModele::Indisponible) })
+    }
+}
+
 #[test]
 fn le_simule_cherche_l_empreinte_exacte_avant_la_reponse_par_defaut() {
-    // Même tâche, même demande ⇒ même empreinte ; on la lit puis on la déclare.
     let f = faux();
-    let simule = FournisseurSimule::vide().avec("assistant.demo", "*", "par défaut");
-    let s = bloquer(executer_tache(
+    let capture = Capture(std::sync::Mutex::new(None));
+    let _ = bloquer(exec(
         &Limites::default(),
         &T_MODELE,
         &AVEC,
         "x",
         &f,
-        &simule,
+        &capture,
     ));
-    assert_eq!(s.reponse.as_deref(), Some("par défaut"));
-    let empreinte = {
-        let vues = "[assistant.etat.lire]\nvue assistant.etat.lire\n\n[assistant.journal.resumer]\nvue assistant.journal.resumer\n\nDemande :\nx";
-        let r = RequeteModele {
-            tache_code: "assistant.demo",
-            messages: vec![
-                crate::fournisseur::MessageModele {
-                    role: crate::fournisseur::RoleModele::Systeme,
-                    contenu: crate::orchestrateur::consignes_pour_test(&T_MODELE),
-                },
-                crate::fournisseur::MessageModele {
-                    role: crate::fournisseur::RoleModele::Utilisateur,
-                    contenu: vues.to_string(),
-                },
-            ],
-            max_jetons_sortie: 0,
-        };
-        r.empreinte()
-    };
+    let empreinte = capture.0.lock().unwrap().clone().unwrap().empreinte();
     let exact = FournisseurSimule::vide()
         .avec("assistant.demo", "*", "par défaut")
         .avec("assistant.demo", &empreinte, "exacte");
-    let s = bloquer(executer_tache(
-        &Limites::default(),
-        &T_MODELE,
-        &AVEC,
-        "x",
-        &f,
-        &exact,
-    ));
+    let s = bloquer(exec(&Limites::default(), &T_MODELE, &AVEC, "x", &f, &exact));
     assert_eq!(s.reponse.as_deref(), Some("exacte"));
     // Une autre demande retombe sur le défaut.
-    let s = bloquer(executer_tache(
-        &Limites::default(),
-        &T_MODELE,
-        &AVEC,
-        "y",
-        &f,
-        &exact,
-    ));
+    let s = bloquer(exec(&Limites::default(), &T_MODELE, &AVEC, "y", &f, &exact));
     assert_eq!(s.reponse.as_deref(), Some("par défaut"));
 }
 
 #[test]
 fn budget_de_capacites_depasse_reponse_partielle_annoncee() {
     let f = faux();
-    let s = bloquer(executer_tache(
+    let s = bloquer(exec(
         &Limites::default(),
         &T_BUDGET_1,
         &SANS,
@@ -266,7 +256,7 @@ fn duree_depassee_reponse_partielle_sans_appel() {
     let l = Limites {
         duree_max: Duration::ZERO,
     };
-    let s = bloquer(executer_tache(
+    let s = bloquer(exec(
         &l,
         &T_MODELE,
         &AVEC,
@@ -286,7 +276,7 @@ fn capacite_refusee_les_autres_repondent() {
         refus: &["assistant.etat.lire"],
         ..faux()
     };
-    let s = bloquer(executer_tache(
+    let s = bloquer(exec(
         &Limites::default(),
         &T_MODELE,
         &SANS,
@@ -308,14 +298,7 @@ fn toutes_les_capacites_refusees_aucune_reponse_et_le_modele_nest_pas_appele() {
         ..faux()
     };
     let simule = FournisseurSimule::canonique();
-    let s = bloquer(executer_tache(
-        &Limites::default(),
-        &T_MODELE,
-        &AVEC,
-        "",
-        &f,
-        &simule,
-    ));
+    let s = bloquer(exec(&Limites::default(), &T_MODELE, &AVEC, "", &f, &simule));
     assert_eq!(s.origine, Origine::Aucune);
     assert_eq!(s.appels_modele, 0, "rien à donner au modèle");
 }
@@ -326,7 +309,7 @@ fn vue_tronquee_est_signalee() {
         tronque: true,
         ..faux()
     };
-    let s = bloquer(executer_tache(
+    let s = bloquer(exec(
         &Limites::default(),
         tache("assistant.etat").unwrap(),
         &SANS,
@@ -352,4 +335,86 @@ fn le_debug_ne_montre_jamais_le_contenu() {
         jetons_sortie: 1,
     };
     assert!(!format!("{r:?}").contains("Camille"));
+}
+
+#[test]
+fn reponse_du_modele_avec_nombre_invente_est_rejetee_et_le_deterministe_repond() {
+    let simule = FournisseurSimule::vide().avec("assistant.demo", "*", "Il y a 99 absences.");
+    let s = bloquer(exec(
+        &Limites::default(),
+        &T_MODELE,
+        &AVEC,
+        "",
+        &faux(),
+        &simule,
+    ));
+    assert_eq!(s.origine, Origine::Deterministe);
+    assert!(s.motifs.contains(&Motif::SortieRejetee));
+    assert!(s.reponse.unwrap().starts_with("vue assistant"));
+}
+
+#[test]
+fn le_modele_ne_voit_que_des_jetons_et_la_reponse_restitue_les_noms() {
+    use crate::pseudonymisation::{Categorie, Pseudonymiseur};
+    let mut pseudo = Pseudonymiseur::new();
+    pseudo.enregistrer(Categorie::Eleve, "Camille Durand");
+    let garde = crate::orchestrateur::Garde {
+        pseudo: &pseudo,
+        nonce: NONCE,
+    };
+    let capture = Capture(std::sync::Mutex::new(None));
+    let _ = bloquer(executer_tache(
+        &Limites::default(),
+        &T_MODELE,
+        &AVEC,
+        "Que devient Camille Durand ? Son IBAN FR7630006000011234567890189",
+        &garde,
+        &faux(),
+        &capture,
+    ));
+    let r = capture.0.lock().unwrap().clone().unwrap();
+    let tout: String = r.messages.iter().map(|m| m.contenu.clone()).collect();
+    assert!(tout.contains("ELEVE_1") && tout.contains("[IBAN]"));
+    assert!(!tout.contains("Camille") && !tout.contains("FR7630006000011234567890189"));
+    // Réponse du modèle avec jeton : le nom est restitué à l'affichage.
+    let simule = FournisseurSimule::vide().avec("assistant.demo", "*", "ELEVE_1 est suivi.");
+    let s = bloquer(executer_tache(
+        &Limites::default(),
+        &T_MODELE,
+        &AVEC,
+        "Que devient Camille Durand ?",
+        &garde,
+        &faux(),
+        &simule,
+    ));
+    assert_eq!(s.reponse.as_deref(), Some("Camille Durand est suivi."));
+    assert_eq!(s.origine, Origine::Modele);
+}
+
+#[test]
+fn nom_ambigu_dans_la_demande_aucun_appel_au_modele() {
+    use crate::pseudonymisation::{Categorie, Pseudonymiseur};
+    let mut pseudo = Pseudonymiseur::new();
+    pseudo.enregistrer(Categorie::Eleve, "Camille Durand");
+    pseudo.enregistrer(Categorie::Eleve, "Camille Martin");
+    let garde = crate::orchestrateur::Garde {
+        pseudo: &pseudo,
+        nonce: NONCE,
+    };
+    let capture = Capture(std::sync::Mutex::new(None));
+    let s = bloquer(executer_tache(
+        &Limites::default(),
+        &T_MODELE,
+        &AVEC,
+        "Que devient Camille ?",
+        &garde,
+        &faux(),
+        &capture,
+    ));
+    assert!(s.ambiguite.is_some());
+    assert!(
+        capture.0.lock().unwrap().is_none(),
+        "le modèle n'a pas été appelé"
+    );
+    assert_eq!(s.origine, Origine::Deterministe);
 }

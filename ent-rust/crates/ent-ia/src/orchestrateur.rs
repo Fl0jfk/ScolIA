@@ -16,9 +16,14 @@
 //! texte des vues, tel que rendu par les socles propriétaires.
 
 use crate::capacite::Capacite;
+use crate::contexte::{self, RefusContexte};
+use crate::encadrement::{consigne_donnees, detecter_instruction, encadrer, nonce_valide};
 use crate::fournisseur::{Fournisseur, MessageModele, RequeteModele, RoleModele};
+use crate::identifiants::masquer;
 use crate::politique::{Decision, Mode};
+use crate::pseudonymisation::{Ambiguite, Pseudonymiseur};
 use crate::tache::Tache;
+use crate::validation_sortie;
 use crate::vocab::Genre;
 use std::future::Future;
 use std::pin::Pin;
@@ -94,6 +99,12 @@ pub enum Motif {
     ModeleIndisponible,
     /// Une vue a été plafonnée par son socle.
     VueTronquee(&'static str),
+    /// Le contexte n'a pas pu être minimisé (classe, nom ambigu, nonce) : rien n'est envoyé au modèle.
+    ContexteRefuse,
+    /// La sortie du modèle a été rejetée par la validation (jeton inconnu, nombre absent des sources, vide, trop longue).
+    SortieRejetee,
+    /// Un texte contient une formulation d'instruction : signalé au journal, sans effet sur les droits.
+    InstructionDetectee,
     /// Une capacité de la tâche est une commande : l'orchestrateur n'en exécute aucune.
     CommandeIgnoree(&'static str),
 }
@@ -113,11 +124,16 @@ pub struct SortieTache {
     pub jetons_sortie: u32,
     /// Fournisseur interrogé (code de la liste blanche), s'il y en a eu un.
     pub fournisseur: Option<&'static str>,
+    /// Un nom partiel désigne plusieurs personnes : l'appelant pose la question de désambiguïsation, **sans modèle**.
+    pub ambiguite: Option<Ambiguite>,
+    /// Types d'identifiants masqués avant l'envoi (journal).
+    pub identifiants_masques: usize,
 }
 
-#[cfg(test)]
-pub(crate) fn consignes_pour_test(tache: &Tache) -> String {
-    consignes(tache)
+/// Ce que le cœur n'invente pas : la table des personnes de la portée et le nonce (aléa fourni par l'appelant, ≥ 128 bits).
+pub struct Garde<'a> {
+    pub pseudo: &'a Pseudonymiseur,
+    pub nonce: &'a str,
 }
 
 fn consignes(tache: &Tache) -> String {
@@ -127,13 +143,6 @@ fn consignes(tache: &Tache) -> String {
          N'invente ni nombre, ni date, ni nom. Si une information manque, dis-le. Consignes v{}.",
         tache.version_consignes
     )
-}
-
-fn fiche_de_contexte(vues: &[VueCapacite]) -> String {
-    vues.iter()
-        .map(|v| format!("[{}]\n{}", v.capacite, v.texte))
-        .collect::<Vec<_>>()
-        .join("\n\n")
 }
 
 fn texte_deterministe(vues: &[VueCapacite]) -> Option<String> {
@@ -155,6 +164,7 @@ pub async fn executer_tache(
     tache: &'static Tache,
     decision: &Decision,
     demande: &str,
+    garde: &Garde<'_>,
     executeur: &dyn Executeur,
     fournisseur: &dyn Fournisseur,
 ) -> SortieTache {
@@ -170,6 +180,8 @@ pub async fn executer_tache(
         jetons_entree: 0,
         jetons_sortie: 0,
         fournisseur: None,
+        ambiguite: None,
+        identifiants_masques: 0,
     };
 
     // 1. Lectures, dans l'ordre déclaré par la tâche, dans la limite de son budget.
@@ -229,19 +241,62 @@ pub async fn executer_tache(
         // Rien à donner au modèle : il ne répond pas dans le vide.
         return replier(sortie, tache, None);
     }
-    let mut messages = vec![MessageModele {
-        role: RoleModele::Systeme,
-        contenu: consignes(tache),
-    }];
-    let mut utilisateur = fiche_de_contexte(&vues);
-    if !demande.trim().is_empty() {
-        utilisateur.push_str("\n\nDemande :\n");
-        utilisateur.push_str(demande.trim());
+    let fiche = match contexte::construire(tache, &vues, garde.pseudo, garde.nonce) {
+        Ok(f) => f,
+        Err(refus) => {
+            if let RefusContexte::Ambigu(a) = refus {
+                sortie.ambiguite = Some(a);
+            }
+            sortie.motifs.push(Motif::ContexteRefuse);
+            return replier(sortie, tache, deterministe);
+        }
+    };
+    sortie.identifiants_masques = fiche.masques.len();
+    if !fiche.instructions_detectees.is_empty() {
+        sortie.motifs.push(Motif::InstructionDetectee);
     }
-    messages.push(MessageModele {
-        role: RoleModele::Utilisateur,
-        contenu: utilisateur,
-    });
+    // La demande de la personne est aussi une donnée : identifiants masqués, noms en jetons, texte encadré.
+    let mut sources: Vec<String> = fiche.sources.clone();
+    let mut consigne = consignes(tache);
+    let mut utilisateur = fiche.texte.clone();
+    let mut non_fiable = fiche.contient_non_fiable;
+    if !demande.trim().is_empty() {
+        let (masque, trouves) = masquer(demande.trim());
+        sortie.identifiants_masques += trouves.len();
+        let minimise = match garde.pseudo.pseudonymiser(&masque) {
+            Ok(m) => m,
+            Err(a) => {
+                sortie.ambiguite = Some(a);
+                sortie.motifs.push(Motif::ContexteRefuse);
+                return replier(sortie, tache, deterministe);
+            }
+        };
+        if detecter_instruction(&minimise) {
+            sortie.motifs.push(Motif::InstructionDetectee);
+        }
+        let Some(bloc) = encadrer(&minimise, garde.nonce) else {
+            sortie.motifs.push(Motif::ContexteRefuse);
+            return replier(sortie, tache, deterministe);
+        };
+        non_fiable = true;
+        sources.push(minimise);
+        utilisateur.push_str("\n\nDemande :\n");
+        utilisateur.push_str(&bloc);
+    }
+    if non_fiable && nonce_valide(garde.nonce) {
+        consigne.push(' ');
+        consigne.push_str(&consigne_donnees(garde.nonce));
+    }
+    let messages = vec![
+        MessageModele {
+            role: RoleModele::Systeme,
+            contenu: consigne,
+        },
+        MessageModele {
+            role: RoleModele::Utilisateur,
+            contenu: utilisateur,
+        },
+    ];
     let requete = RequeteModele {
         tache_code: tache.code,
         messages,
@@ -250,12 +305,21 @@ pub async fn executer_tache(
     sortie.appels_modele = 1;
     sortie.fournisseur = Some(fournisseur.code());
     match fournisseur.completer(&requete).await {
-        Ok(rep) if !rep.texte.trim().is_empty() => {
+        Ok(rep) => {
             sortie.jetons_entree = rep.jetons_entree;
             sortie.jetons_sortie = rep.jetons_sortie;
-            sortie.reponse = Some(rep.texte);
-            sortie.origine = Origine::Modele;
-            sortie
+            let sources: Vec<&str> = sources.iter().map(String::as_str).collect();
+            match validation_sortie::valider(&rep.texte, &sources, garde.pseudo) {
+                Ok(v) => {
+                    sortie.reponse = Some(garde.pseudo.restituer(&v.texte));
+                    sortie.origine = Origine::Modele;
+                    sortie
+                }
+                Err(_) => {
+                    sortie.motifs.push(Motif::SortieRejetee);
+                    replier(sortie, tache, deterministe)
+                }
+            }
         }
         _ => {
             sortie.motifs.push(Motif::ModeleIndisponible);
