@@ -57,6 +57,7 @@ Gardes de la base : pas de suppression ; élève et campagne figés ; refusé et
 | B5 | fonds social : commission, décision anonymisée, plafond annuel | à faire |
 | B6 | aides locales (région, département), quotient familial | à faire |
 | B7 | primes (internat, équipement, reprise d'études, mérite : §3 bis) ; reprise des bourses de l'ancien modèle | à faire |
+| B1b | avis de décision aux responsables et à l'élève majeur (sans montant ni motif) ; pièces justificatives (lot B2 de code, migration 2612) ; écrans web du personnel `/web/bourses` | **fait** (branche, à verser) |
 | B7b | recours et nouvelle demande après refus ou changement de situation (Q4) | à faire |
 | B8 | écrans web (Leptos) et mobile | à faire |
 | B9 | tableau de bord : taux de dossiers instruits, délais, montants par échelon ; export | à faire |

@@ -29,6 +29,8 @@ enum class Module(val titre: String) {
     MES_CONVOCATIONS("Convocations"),
     /** Fiche élève allégée (socle 2, E10) : recherche, désignation, classe, pastilles autorisées. Personnel seulement. */
     ELEVES("Élèves"),
+    /** Structure (socle 5) : mes classes, mes groupes et le calendrier de l'établissement, en lecture. Personnel qui enseigne. */
+    MES_CLASSES("Mes classes"),
     PROFIL("Mon compte"),
 }
 
@@ -109,6 +111,8 @@ object Capacites {
                 if (a(InclusionIn10b.ACTION_LISTE_PROFESSEUR)) m += Module.ELEVES_AMENAGES
                 // Fiche élève allégée (socle 2, E10) : l'annuaire des élèves (`eleves.annuaire`, portée jugée par le serveur).
                 if (a("eleves.annuaire")) m += Module.ELEVES
+                // Structure (socle 5) : « mes cours et mes groupes » en lecture ; aucune gestion de structure sur mobile (D-003).
+                if (enseigne) m += Module.MES_CLASSES
             }
         }
         m += Module.PROFIL
