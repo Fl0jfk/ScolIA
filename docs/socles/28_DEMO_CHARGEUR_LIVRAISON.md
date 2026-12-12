@@ -1,0 +1,21 @@
+# Chargeur de démonstration `seed_demo` — palier 1 : socle hors ligne
+
+**Livré :** crate `ent-demo` (aucune base, aucun réseau) et binaire `seed_demo`.
+* `seed_demo --verifier <dossier>` : lit les 54 CSV et le `MANIFEST.json` du jeu fictif (`demo/donnees`), contrôle colonnes et effectifs annoncés, doublons d'identifiants, clés étrangères (élève → foyer, lien → élève et responsable) et classe de chaque élève. Sur le jeu du 2026-12-11 : « OK : 54 fichiers, jeu cohérent ».
+* `exiger_base_locale` : refuse toute cible qui n'est ni `127.0.0.1`/`localhost`/`::1` ni un labo déclaré (`SCOLA_ENV=lab`), et **toujours** un environnement `prod`/`production` ; teste le piège d'un hôte distant dont l'identifiant ou le chemin évoque `localhost`. `seed_demo --base <url>` n'applique que cette garde.
+
+**Pas encore livré (paliers suivants, un par groupe de fichiers, via les services métier et dans l'ordre de `MAPPING_TABLES.md`) :** écriture en base. Établissement, année, classes, matières, salles ; personnels et comptes (mot de passe haché Argon2id, TOTP à enrôler) ; élèves, foyers, responsables, liens, inscriptions ; EDT par publication ; notes ; assiduité, discipline, santé ; messagerie, agenda ; facturation par le moteur ; règlements. Les fichiers dont le lot n'est pas versé (compta, paie, CDI, mandats SEPA, IA) restent ignorés tant que leurs tables manquent.
+
+## Palier 2 — structure (2026-12-12)
+**Livré :** `ent_demo::ecrire::charger_structure` et `seed_demo --charger <dossier> --base <url>` (garde « local ou labo » appliquée avant tout, contrôle hors ligne du jeu ensuite, migrations, puis écriture). Écrit **par les services d'`ent-db`** : établissement (`creer_etablissement_plateforme`, slug `demo-sainte-aurore`), compte administrateur du fichier 14 (`register_user`, mot de passe haché par la couche d'authentification), année scolaire en préparation (`ref_creer_annee`, bornes = premier et dernier jour du calendrier), 17 matières (`structure_matiere_creer`), 26 classes (`referentiel_creer_classe`). Le rapport rend les identifiants créés (code CSV → identifiant en base) pour les paliers suivants.
+* Cible : **base vide**. Un établissement de démonstration déjà présent arrête le chargeur (« videz la base de démonstration »), sans écriture partielle supplémentaire.
+* Lancement local : `ENT_ENV=lab ENT_ALLOW_LABO=1 cargo run -p ent-demo --bin seed_demo -- --charger <demo/donnees> --base postgres://…@127.0.0.1/…` (vérifié sur le jeu réel du 2026-12-11 : 17 matières, 26 classes ; second passage refusé ; `ENT_ENV=prod` refusé).
+* Test : `crates/ent-demo/tests/ecrire.rs` (jeu minimal, base `ENT_DATABASE_URL`).
+
+**Reste pour ouvrir l'année et couvrir la structure :** périodes (trimestres du fichier 02, périodisation) et calendrier (02b, fériés, vacances) puis `ref_ouvrir_annee` ; salles (04, exige un site) ; EDT (06) par publication. Ensuite : personnels et comptes (07, 14), foyers, responsables, élèves, liens, inscriptions (09 à 13b), évaluations et notes (15 à 18), assiduité, discipline, santé (19 à 24), cahier, messagerie, agenda (25 à 29), facturation par le moteur et règlements (30 à 33). Compta, paie, CDI, mandats SEPA : à brancher quand leurs tables sont sur ENT.
+
+## Palier 3 — périodes, vacances, ouverture de l'année (2026-12-12)
+`charger_periodes_et_calendrier` : périodisation d'évaluation « trimestres » par défaut (`structure_periodisation_creer` ; chaque période court jusqu'à la veille de la suivante, le serveur exigeant une couverture sans trou), vacances scolaires déduites du fichier 02b (suites d'au moins cinq jours de semaine fermés ; les fériés sont calculés par le serveur, pas redéclarés) par `structure_calendrier_evenement_creer`, puis `ref_ouvrir_annee` : l'année 2026-2027 devient courante. Vérifié sur le jeu réel : 3 périodes, 4 vacances, année courante. Reste de la structure : salles (04, exige un site), EDT (06).
+
+## Palier 4 — site et salles (2026-12-12)
+`charger_salles` : site principal (`ref_creer_site`, adresse du fichier 01, UAI fictif non écrit) puis 40 salles (`structure_salle_creer`), types du jeu traduits vers ceux du référentiel (`labo`→`laboratoire`, `info`→`informatique`, `sport`→`gymnase`, `techno`→`atelier`). Reste de la structure : EDT (06, par publication d'une version).
