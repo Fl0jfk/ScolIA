@@ -1,0 +1,323 @@
+//! Application Leptos de l'ENT — tranche 1 : parcours enseignant (connexion, accueil,
+//! emploi du temps, appel). Architecture : `docs/FRONTEND_CIBLE.md` §3.
+//!
+//! Rendu : le serveur produit le HTML (coquille, en-têtes, états de chargement), puis
+//! le navigateur l'**hydrate** avec le WebAssembly. Les données métier sont chargées
+//! côté navigateur avec la session (voir `noyau/session.rs`).
+
+// Les vues Leptos produisent des types très imbriqués : sans effacement des
+// composants (`erase_components`), la limite par défaut (128) est dépassée.
+#![recursion_limit = "512"]
+
+mod composants;
+pub mod composants_metier;
+pub mod modules;
+pub mod noyau;
+
+// Chemins historiques (tests contre le backend, serveur).
+pub use modules::appel;
+pub use modules::connexion::{config_connexion, ParametresConnexion};
+pub use noyau::session;
+
+use leptos::prelude::*;
+use leptos_meta::{provide_meta_context, MetaTags, Stylesheet, Title};
+use leptos_router::{
+    components::{ParentRoute, Route, Router, Routes},
+    path,
+};
+
+/// Document HTML complet rendu par le serveur.
+pub fn shell(options: LeptosOptions) -> impl IntoView {
+    view! {
+        <!DOCTYPE html>
+        <html lang="fr">
+            <head>
+                <meta charset="utf-8"/>
+                <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+                <meta name="color-scheme" content="light"/>
+                <meta name="theme-color" content="#f5f5f7"/>
+                <AutoReload options=options.clone()/>
+                <HydrationScripts options/>
+                <MetaTags/>
+            </head>
+            <body>
+                <App/>
+            </body>
+        </html>
+    }
+}
+
+#[component]
+pub fn App() -> impl IntoView {
+    provide_meta_context();
+    ent_web_ui::fournir_notifications();
+    // À la racine : uniquement les balises leptos_meta et <Router> (voir FRONTEND_LEPTOS.md §8).
+    view! {
+        <Stylesheet id="ent-web" href="/pkg/ent-web.css"/>
+        <Title formatter=|titre: String| format!("{titre} · ScolIA")/>
+        <Router>
+            <Routes fallback=PageIntrouvable>
+                <Route path=path!("/web/connexion") view=modules::connexion::PageConnexion/>
+                <Route path=path!("/web/securite/enrolement") view=modules::securite::PageEnrolement/>
+                <Route path=path!("/web/recuperation-passkey") view=modules::recuperation::PageDemandeRecuperation/>
+                // Liens des e-mails de récupération (D-018) : adresses telles que les envoie `ent-api`.
+                <Route path=path!("/recuperation-passkey/confirmer") view=modules::recuperation::PageConfirmerRecuperation/>
+                <Route path=path!("/recuperation-passkey/annuler") view=modules::recuperation::PageAnnulerRecuperation/>
+                <Route path=path!("/recuperation-passkey/finaliser") view=modules::recuperation::PageFinaliserRecuperation/>
+                // Lien d'invitation d'un agent (socle 6 P2, socle 11 MB3a) : adresse telle que l'envoie `ent-api`.
+                <Route path=path!("/invitation-personnel") view=modules::invitation_personnel::PageInvitationPersonnel/>
+                <Route path=path!("/web/_composants") view=composants::PageComposants/>
+                // Parcours famille sans compte (S2-3) : publics, hors coquille.
+                <Route path=path!("/web/preinscription") view=modules::inscriptions::PagePreinscription/>
+                <Route path=path!("/web/invitation") view=modules::inscriptions::PageInvitation/>
+                // Socle 27, lot G3a (F7) : dépôt d'une demande de droits sans compte, public, hors coquille.
+                <Route path=path!("/web/demande-droits") view=modules::rgpd_droits::PageDemandeDroitsPublique/>
+                <ParentRoute path=path!("/web") view=noyau::coquille::AppCoquille>
+                    <Route path=path!("") view=modules::accueil::PageAccueil/>
+                    <Route path=path!("a-faire") view=modules::afaire::PageAFaire/>
+                    <Route path=path!("mes-files") view=modules::mes_files::PageMesFiles/>
+                    <Route path=path!("mes-files/:code") view=modules::mes_files::PageFile/>
+                    <Route path=path!("supervision-files") view=modules::mes_files::PageSupervisionFiles/>
+                    <Route path=path!("recherche") view=modules::recherche::PageRecherche/>
+                    <Route path=path!("blocages-recherche") view=modules::recherche::PageBlocagesRecherche/>
+                    <Route path=path!("demandes") view=modules::demandes::PageDemandes/>
+                    <Route path=path!("demandes/mes") view=modules::demandes::PageMesDemandes/>
+                    <Route path=path!("demandes/file") view=modules::demandes::PageMaFile/>
+                    <Route path=path!("demandes/hse") view=modules::demandes::PageHse/>
+                    <Route path=path!("demandes/copies") view=modules::demandes::PageCopies/>
+                    <Route path=path!("mes-liens") view=modules::liens_en_attente::PageMesLiens/>
+                    <Route path=path!("emploi-du-temps") view=modules::edt::PageEmploiDuTemps/>
+                    <Route path=path!("edt/semaine") view=modules::edt_semaine::PageSemaineEdt/>
+                    <Route path=path!("edt/remplacements") view=modules::remplacements::PageRemplacements/>
+                    <Route path=path!("changements-edt") view=modules::changements_edt::PageChangementsEdt/>
+                    <Route path=path!("delegations") view=modules::delegations::PageDelegations/>
+                    <Route path=path!("personnels/agents/:id/depart") view=modules::personnels_depart::PageDepartAgent/>
+                    <Route path=path!("personnels/annuaire") view=modules::personnels_annuaire::PageAnnuaire/>
+                    <Route path=path!("personnels/agents/:id") view=modules::personnels_annuaire::PageFicheAgent/>
+                    <Route path=path!("personnels/mon-espace") view=modules::personnels_moi::PageMonEspace/>
+                    <Route path=path!("personnels/missions") view=modules::personnels_missions::PageMissions/>
+                    <Route path=path!("personnels/repartition") view=modules::personnels_repartition::PageRepartition/>
+                    <Route path=path!("personnels/revue-acces") view=modules::personnels_revue::PageRevueAcces/>
+                    <Route path=path!("documents/courrier") view=modules::registre_courrier::PageRegistreCourrier/>
+                    <Route path=path!("appel") view=modules::appel::PageAppel/>
+                    <Route path=path!("classes") view=modules::classes::PageClasses/>
+                    <Route path=path!("classes/:id") view=modules::classes::PageClasse/>
+                    <Route path=path!("mes-classes") view=modules::classes::PageMesClasses/>
+                    <Route path=path!("vie-scolaire") view=modules::vie_scolaire::PageVieScolaire/>
+                    <Route path=path!("journee") view=modules::journee_vs::PageJourneeVs/>
+                    <Route path=path!("assiduite") view=modules::assiduite_vs::PageAssiduite/>
+                    <Route path=path!("assiduite/eleves/:id") view=modules::assiduite_vs::dossier::PageDossierAssiduite/>
+                    <Route path=path!("assiduite/accueil") view=modules::assiduite_vs::accueil::PageAccueilEleve/>
+                    <Route path=path!("absences") view=modules::absences::PageAbsences/>
+                    <Route path=path!("personnel/absences") view=modules::absences_personnels::PageMesAbsences/>
+                    <Route path=path!("personnel/absences/declarer") view=modules::absences_personnels::PageDeclarerAbsence/>
+                    <Route path=path!("personnel/instruction-absences") view=modules::absences_personnels::PageFilesAbsences/>
+                    <Route path=path!("personnel/absences/:id") view=modules::absences_personnels::PageFicheAbsence/>
+                    <Route path=path!("personnel/signaler-absence") view=modules::absences_personnels::PageSignalerAbsence/>
+                    <Route path=path!("personnel/ce-matin") view=modules::absences_personnels::PageCeMatin/>
+                    <Route path=path!("personnel/remplacements") view=modules::absences_personnels::PageMesRemplacements/>
+                    <Route path=path!("personnel/mes-heures") view=modules::absences_personnels::PageMesHeures/>
+                    <Route path=path!("personnel/etats-heures") view=modules::absences_personnels::PageEtatsHeures/>
+                    <Route path=path!("personnel/rcd") view=modules::absences_personnels::PageRcd/>
+                    <Route path=path!("personnel/parametrage-absences") view=modules::absences_personnels::PageParametrageAbsences/>
+                    <Route path=path!("accompagnement") view=modules::accompagnement::PageAccompagnement/>
+                    <Route path=path!("accompagnement/eleves/:id") view=modules::accompagnement::PageAccompagnementEleve/>
+                    <Route path=path!("inclusion") view=modules::inclusion::PageInclusion/>
+                    <Route path=path!("inclusion/modeles-traduits") view=modules::inclusion::PageModelesTraduits/>
+                    <Route path=path!("inclusion/mes-eleves") view=modules::inclusion::PageElevesAmenages/>
+                    <Route path=path!("inclusion/mes-accompagnes") view=modules::inclusion::PageMesAccompagnes/>
+                    <Route path=path!("inclusion/mes-amenagements") view=modules::inclusion::PageMesAmenagements/>
+                    <Route path=path!("inclusion/mes-convocations") view=modules::inclusion::PageMesConvocations/>
+                    // Socle 22, lot C1 : référentiels de compétences et paramètres de l'année.
+                    <Route path=path!("competences/referentiels") view=modules::competences::PageReferentiels/>
+                    <Route path=path!("competences/referentiels/:id") view=modules::competences::PageReferentiel/>
+                    <Route path=path!("competences/versions/:id") view=modules::competences::PageVersion/>
+                    <Route path=path!("competences/parametres") view=modules::competences::PageParametres/>
+                    // Socle 22, lots C2 et C3a : positionnements et synthèses de période d'un élève.
+                    <Route path=path!("competences/eleves") view=modules::competences_suivi::PageChoixEleve/>
+                    <Route path=path!("competences/eleves/:id") view=modules::competences_suivi::PageSuiviEleve/>
+                    <Route path=path!("amenagements") view=modules::amenagements::PageAmenagements/>
+                    <Route path=path!("sante-enfant") view=modules::sante_famille::PageSanteEnfant/>
+                    <Route path=path!("sante/consignes") view=modules::sante_consignes::PageConsignesSante/>
+                    <Route path=path!("sante/inaptitudes") view=modules::sante_inaptitudes::PageInaptitudes/>
+                    <Route path=path!("infirmerie") view=modules::infirmerie::PageInfirmerie/>
+                    <Route path=path!("infirmerie/eleves/:id") view=modules::infirmerie::PageInfirmerieEleve/>
+                    <Route path=path!("infirmerie/eleves/:id/urgence") view=modules::infirmerie::PageFicheUrgence/>
+                    <Route path=path!("eleves") view=modules::eleves::PageListeEleves/>
+                    <Route path=path!("eleves/:id") view=PageEleve/>
+                    <Route path=path!("eleves/:id/enseignements") view=modules::enseignements_eleve::PageEnseignementsEleve/>
+                    <Route path=path!("eleves/:id/dossier") view=modules::dossier::PageFicheEleve/>
+                    <Route path=path!("fiches/propositions") view=modules::eleves_qualite::PagePropositionsEleves/>
+                    <Route path=path!("fiches/doublons") view=modules::eleves_qualite::PageDoublonsEleves/>
+                    <Route path=path!("inscriptions") view=modules::inscriptions::PageInscriptions/>
+                    <Route path=path!("reinscription") view=modules::inscriptions::PageReinscription/>
+                    <Route path=path!("cahier") view=modules::cahier::PageCahier/>
+                    <Route path=path!("cahier/travaux/:id") view=modules::cahier::PageCopies/>
+                    <Route path=path!("cahier/cours") view=modules::cahier::PageCahierCours/>
+                    <Route path=path!("cahier/travail") view=modules::cahier::PageDonnerTravail/>
+                    <Route path=path!("cahier/agenda") view=modules::cahier::PageMonCahier/>
+                    <Route path=path!("cahier/charge") view=modules::cahier::PageChargeClasses/>
+                    <Route path=path!("cahier/continuite") view=modules::cahier::PageContinuite/>
+                    <Route path=path!("cahier/adaptations/:id") view=modules::cahier::PageAdaptations/>
+                    <Route path=path!("cahier/aesh") view=modules::cahier::PageAesh/>
+                    <Route path=path!("cahier/visa") view=modules::cahier::PageTenueVisa/>
+                    <Route path=path!("cahier/chronologie") view=modules::cahier::PageChronologie/>
+                    <Route path=path!("cahier/inspection") view=modules::cahier::PageInspection/>
+                    <Route path=path!("cahier/inspection/lecture") view=modules::cahier::PageLectureInspection/>
+                    <Route path=path!("cahier/archives") view=modules::cahier::PageArchives/>
+                    <Route path=path!("cahier/progressions") view=modules::cahier::PageProgressions/>
+                    <Route path=path!("cahier/exercices/:travail") view=modules::cahier::PageExercices/>
+                    <Route path=path!("cahier/rendu/:id") view=modules::cahier::PageRendu/>
+                    <Route path=path!("cahier/suivi/:id") view=modules::cahier::PageSuiviRendus/>
+                    <Route path=path!("agenda") view=modules::cahier::PageAgenda/>
+                    <Route path=path!("mon-agenda") view=modules::agenda::PageMonAgenda/>
+                    <Route path=path!("salles") view=modules::agenda::salles::PageSalles/>
+                    <Route path=path!("voyages") view=modules::voyages::PageVoyages/>
+                    <Route path=path!("materiel") view=modules::materiel::PageMateriel/>
+                    <Route path=path!("voyages/nouveau") view=modules::voyages::PageNouveauVoyage/>
+                    <Route path=path!("voyages/serie") view=modules::voyages::PageNouvelleSerie/>
+                    <Route path=path!("voyages/:id") view=modules::voyages::PageVoyage/>
+                    <Route path=path!("comptabilite") view=modules::finances::PageComptabilite/>
+                    <Route path=path!("comptabilite/ecritures") view=modules::comptabilite::PageEcritures/>
+                    <Route path=path!("guichet") view=modules::finances_comptes::PageGuichet/>
+                    <Route path=path!("comptes-debiteurs") view=modules::finances_comptes::PageComptesDebiteurs/>
+                    <Route path=path!("repartition-payeurs") view=modules::finances_comptes::PageRepartitionFamille/>
+                    <Route path=path!("journal-financier") view=modules::finances_comptes::PageJournalFinancier/>
+                    <Route path=path!("payeurs") view=modules::finances_comptes::PagePayeurs/>
+                    <Route path=path!("mes-factures") view=modules::finances::PageFinancesFamille/>
+                    <Route path=path!("mes-bourses") view=modules::bourses::PageBoursesFamille/>
+                    <Route path=path!("bourses") view=modules::bourses::PageBoursesPersonnel/>
+                    <Route path=path!("messages") view=modules::messagerie::PageMessages/>
+                    <Route path=path!("messages/nouveau") view=modules::messagerie::PageNouveauMessage/>
+                    <Route path=path!("messages/non-traites") view=modules::messagerie_suivi::PageNonTraites/>
+                    <Route path=path!("messages/liens-a-verifier") view=modules::messagerie_suivi::PageLiensAVerifier/>
+                    <Route path=path!("parametres/messagerie") view=modules::messagerie_suivi::PagePlageCalme/>
+                    <Route path=path!("messages/:id") view=modules::messagerie::PageConversation/>
+                    <Route path=path!("securite") view=modules::securite::PageSecurite/>
+                    // Transverse « individu » : mes autres comptes (tout compte), fiches reliées (direction, secrétariat).
+                    <Route path=path!("securite/mes-comptes") view=modules::individu::PageMesComptes/>
+                    <Route path=path!("notifications") view=modules::notifications::PagePreferencesNotification/>
+                    <Route path=path!("campagnes") view=modules::campagnes::PageCampagnes/>
+                    <Route path=path!("rencontres") view=modules::rendez_vous::PageRencontres/>
+                    <Route path=path!("rendez-vous") view=modules::rendez_vous::PageRendezVous/>
+                    <Route path=path!("formulaires") view=modules::formulaires::PageFormulaires/>
+                    // Socle 18 (FO2, FO3) : moteur de formulaires.
+                    <Route path=path!("frm") view=modules::frm::PageFrm/>
+                    <Route path=path!("frm/a-repondre") view=modules::frm::PageFrmARepondre/>
+                    <Route path=path!("frm/desaccords/:eleve") view=modules::frm::PageDesaccords/>
+                    <Route path=path!("frm/:id") view=modules::frm::PageFrmFormulaire/>
+                    <Route path=path!("frm/:id/eleves/:eleve") view=modules::frm::PageFrmRepondre/>
+                    // Socle 27, lot G3a : guichet des demandes de droits et page « Mes données ».
+                    <Route path=path!("rgpd/acces") view=modules::acces_controle::PageAccesDossiers/>
+                    <Route path=path!("rgpd/demandes") view=modules::rgpd_droits::PageGuichetDroits/>
+                    <Route path=path!("rgpd/demandes/saisir") view=modules::rgpd_droits::PageSaisirDemandeDroit/>
+                    <Route path=path!("rgpd/demandes/:id") view=modules::rgpd_droits::PageDemandeDroit/>
+                    <Route path=path!("mes-donnees") view=modules::rgpd_droits::PageMesDonnees/>
+                    <Route path=path!("mes-donnees/demande") view=modules::rgpd_droits::PageDeposerDemandeDroit/>
+                    // Socle 27, lot G4-1 : consultations du dossier (traces d'accès).
+                    <Route path=path!("mes-donnees/consultations") view=modules::consultations_dossier::PageConsultationsDossier/>
+                    // Socle 27, palier G5 : signaler un incident (tout personnel) et registre des violations.
+                    <Route path=path!("incident") view=modules::rgpd_violations::PageDeclarerIncident/>
+                    <Route path=path!("rgpd/violations") view=modules::rgpd_violations::PageRegistreViolations/>
+                    <Route path=path!("rgpd/violations/saisir") view=modules::rgpd_violations::PageSaisirViolation/>
+                    <Route path=path!("rgpd/violations/:id") view=modules::rgpd_violations::PageViolation/>
+                    // Socle 13, lot D1 : discipline (déclarer, file de traitement, fiche d'un incident).
+                    <Route path=path!("discipline") view=modules::discipline::PageFileDiscipline/>
+                    <Route path=path!("discipline/declarer") view=modules::discipline::PageDeclarerIncident/>
+                    <Route path=path!("discipline/incidents/:id") view=modules::discipline::PageIncident/>
+                    <Route path=path!("discipline/punitions/donner") view=modules::discipline::PageDonnerPunition/>
+                    <Route path=path!("discipline/punitions") view=modules::discipline::PageMesPunitions/>
+                    <Route path=path!("discipline/punitions/a-suivre") view=modules::discipline::PageASuivre/>
+                    <Route path=path!("discipline/retenues") view=modules::discipline::PagePlanningRetenues/>
+                    <Route path=path!("discipline/retenues/:id") view=modules::discipline::PageSeanceRetenue/>
+                    <Route path=path!("discipline/procedures") view=modules::discipline::PageProcedures/>
+                    <Route path=path!("discipline/procedures/:id") view=modules::discipline::PageProcedure/>
+                    <Route path=path!("discipline/remises") view=modules::discipline::PageRemises/>
+                    <Route path=path!("discipline/famille") view=modules::discipline::PageProcedureFamille/>
+                    <Route path=path!("discipline/saisines") view=modules::discipline::PageSaisines/>
+                    <Route path=path!("signalements") view=modules::assiduite_vs::signalements::PageSignalements/>
+                    <Route path=path!("evaluations") view=modules::evaluations::PageEvaluations/>
+                    <Route path=path!("evaluations/grille") view=modules::evaluations::PageGrilleV3/>
+                    <Route path=path!("evaluations/grille-historique") view=modules::evaluations::PageGrille/>
+                    <Route path=path!("evaluations/classes/:id") view=modules::evaluations::PageVueClasse/>
+                    <Route path=path!("evaluations/conseils/:id") view=modules::evaluations::PageConseil/>
+                    <Route path=path!("evaluations/bulletins") view=modules::evaluations::PageBulletins/>
+                    // Socle 21, lot V10 : pilotage, évaluations communes, charge d'évaluations.
+                    <Route path=path!("evaluations/pilotage") view=modules::evaluations_pilotage::PagePilotage/>
+                    <Route path=path!("evaluations/communes") view=modules::evaluations_pilotage::PageCommunes/>
+                    <Route path=path!("evaluations/communes/:id") view=modules::evaluations_pilotage::PageCommune/>
+                    <Route path=path!("evaluations/charge") view=modules::evaluations_pilotage::PageCharge/>
+                    // Socle 21, lot V15 : secrétariat des bulletins (contrôle, programmation, lots, registre, guichet).
+                    <Route path=path!("evaluations/secretariat") view=modules::evaluations_secretariat::PageSecretariat/>
+                    <Route path=path!("evaluations/guichet-bulletins") view=modules::evaluations_secretariat::PageGuichet/>
+                    <Route path=path!("evaluations/eleves/:id") view=modules::evaluations::PageEvaluationsEleve/>
+                    <Route path=path!("evaluations/eleves/:id/detail") view=modules::evaluations_famille::PageReleveExplique/>
+                    <Route path=path!("evaluations/fin-de-periode") view=modules::evaluations_periode::PageFinDePeriode/>
+                    <Route path=path!("evaluations/corrections") view=modules::evaluations_periode::PageCorrections/>
+                    <Route path=path!("referentiel") view=modules::referentiel_admin::PageReferentiel/>
+                    <Route path=path!("referentiel/annees") view=modules::referentiel_admin::PageAnnees/>
+                    <Route path=path!("referentiel/structure") view=modules::referentiel_admin::PageStructure/>
+                    <Route path=path!("referentiel/classes") view=modules::referentiel_admin::PageClassesAdmin/>
+                    <Route path=path!("referentiel/calendrier") view=modules::referentiel_admin::PageCalendrier/>
+                    <Route path=path!("referentiel/grille") view=modules::referentiel_admin::PageGrille/>
+                    <Route path=path!("referentiel/offre") view=modules::matieres_offre::PageMatieresOffre/>
+                    <Route path=path!("referentiel/cours") view=modules::cours_enseignement::PageCours/>
+                    <Route path=path!("referentiel/groupes") view=modules::groupes_structure::PageGroupes/>
+                    <Route path=path!("referentiel/calendrier-annee") view=modules::calendrier_structure::PageCalendrierAnnee/>
+                    <Route path=path!("referentiel/enseignements-controle") view=modules::enseignements_eleve::PageControleEnseignements/>
+                    <Route path=path!("referentiel/offre-gestion") view=modules::offre_gestion::PageOffreGestion/>
+                    <Route path=path!("referentiel/regles-choix") view=modules::offre_gestion::PageReglesChoix/>
+                    <Route path=path!("referentiel/semaines") view=modules::semaines_structure::PageSemaines/>
+                    <Route path=path!("referentiel/grilles") view=modules::grilles_structure::PageGrilles/>
+                    <Route path=path!("referentiel/periodisations") view=modules::periodisations_structure::PagePeriodisations/>
+                    <Route path=path!("direction/securite") view=modules::securite::PagePolitiqueSecurite/>
+                    <Route path=path!("direction/protections") view=modules::protections::PageProtections/>
+                    <Route path=path!("direction/fiches-reliees") view=modules::individu::PageFichesReliees/>
+                    <Route path=path!("direction/roles") view=modules::roles::PageRoles/>
+                    <Route path=path!("direction/roles/nouveau") view=modules::roles::PageNouveauRole/>
+                    <Route path=path!("direction/roles/groupes") view=modules::roles::PageResponsables/>
+                    <Route path=path!("direction/roles/:id") view=modules::roles::PageRole/>
+                </ParentRoute>
+            </Routes>
+            <ent_web_ui::ZoneNotifications/>
+        </Router>
+    }
+}
+
+/// `/web/eleves/:id` : le personnel ouvre la fiche hub (E9b) ; les familles et les élèves gardent le
+/// dossier (leur lien, leurs droits), que le serveur seul décide.
+#[component]
+fn PageEleve() -> impl IntoView {
+    let droits = noyau::coquille::use_droits();
+    let session = noyau::session::use_session();
+    move || {
+        // Tant que la session n'a pas répondu, on ne sait pas qui regarde : aucune page ni requête.
+        if session.moi.get().is_none() {
+            return view! { <ent_web_ui::Squelette lignes=6 libelle="Chargement…"/> }.into_any();
+        }
+        if droits.get().personnel {
+            modules::eleves::PageFicheHub().into_any()
+        } else {
+            modules::dossier::PageFicheEleve().into_any()
+        }
+    }
+}
+
+#[component]
+fn PageIntrouvable() -> impl IntoView {
+    view! {
+        <Title text="Page introuvable"/>
+        <main id="contenu" class="page page--etroite">
+            <h1>"Page introuvable"</h1>
+            <p><a href="/web">"Revenir à l'accueil"</a></p>
+        </main>
+    }
+}
+
+/// Point d'entrée WebAssembly : hydrate la page rendue par le serveur.
+#[cfg(feature = "hydrate")]
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn hydrate() {
+    console_error_panic_hook::set_once();
+    leptos::mount::hydrate_body(App);
+}

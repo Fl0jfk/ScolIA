@@ -1,0 +1,233 @@
+//! Logique d'écran pure des missions du personnel (socle 6, lot P11e, PRS-60 à PRS-65) : libellés, tons, statut,
+//! résumé du périmètre. Aucune règle métier : le serveur décide (éligibilité, périmètre, rôle appliqué).
+
+use chrono::NaiveDate;
+use ent_types::personnels_missions::{MissionDto, PerimetreMissionDto};
+use ent_web_ui::TonEtat;
+
+pub fn libelle_nature(nature: &str) -> &'static str {
+    match nature {
+        "etablissement" => "établissement",
+        "site" => "site",
+        "niveau" => "niveau",
+        "classe" => "classe",
+        "groupe" => "groupe",
+        "eleves" => "élèves",
+        "agents" => "agents",
+        "discipline" => "discipline",
+        _ => "périmètre inconnu",
+    }
+}
+
+/// « 2 classes, 1 niveau » : la nature et le nombre d'éléments, jamais d'identifiant.
+pub fn resume_perimetre(p: &[PerimetreMissionDto]) -> String {
+    if p.is_empty() {
+        return "Aucun périmètre".to_string();
+    }
+    let mut ordre: Vec<&str> = Vec::new();
+    for e in p {
+        if !ordre.contains(&e.nature.as_str()) {
+            ordre.push(e.nature.as_str());
+        }
+    }
+    ordre
+        .iter()
+        .map(|n| {
+            let c = p.iter().filter(|e| e.nature == *n).count();
+            format!("{c} {}", nature_accordee(n, c))
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// Nature accordée au nombre : « 1 classe », « 2 classes », « 2 niveaux ».
+fn nature_accordee(nature: &str, nombre: usize) -> String {
+    let base = libelle_nature(nature);
+    if nombre <= 1 || base.ends_with('s') {
+        base.to_string()
+    } else if base.ends_with("au") {
+        format!("{base}x")
+    } else {
+        format!("{base}s")
+    }
+}
+
+pub fn libelle_avertissement(code: &str) -> &'static str {
+    match code {
+        "agent_sans_engagement_actif" => "L'agent n'a pas d'engagement en cours",
+        "agent_n_enseigne_pas_dans_le_perimetre" => "L'agent n'enseigne pas dans ce périmètre",
+        "agent_sans_fonction_eligible" => "L'agent n'a pas une fonction éligible",
+        _ => "Avertissement inconnu",
+    }
+}
+
+/// Statut de la mission au jour `jour` : annulée, à venir, active ou terminée.
+pub fn statut(m: &MissionDto, jour: NaiveDate) -> &'static str {
+    if m.annulee {
+        "annulee"
+    } else if m.active {
+        "active"
+    } else if m.du > jour {
+        "a_venir"
+    } else {
+        "terminee"
+    }
+}
+
+pub fn libelle_statut(statut: &str) -> &'static str {
+    match statut {
+        "active" => "En cours",
+        "a_venir" => "À venir",
+        "terminee" => "Terminée",
+        "annulee" => "Annulée",
+        _ => "Statut inconnu",
+    }
+}
+
+pub fn ton_statut(statut: &str) -> TonEtat {
+    match statut {
+        "active" => TonEtat::Ok,
+        "a_venir" => TonEtat::Info,
+        _ => TonEtat::Neutre,
+    }
+}
+
+/// On met fin à une mission en cours ; on annule (correction d'erreur) une mission non annulée.
+pub fn peut_terminer(m: &MissionDto) -> bool {
+    m.active && !m.annulee
+}
+
+pub fn peut_annuler(m: &MissionDto) -> bool {
+    !m.annulee
+}
+
+pub fn periode(du: NaiveDate, au: Option<NaiveDate>) -> String {
+    match au {
+        Some(fin) => format!("{} → {}", du.format("%d/%m/%Y"), fin.format("%d/%m/%Y")),
+        None => format!("depuis le {}", du.format("%d/%m/%Y")),
+    }
+}
+
+pub fn phrase_terminer(m: &MissionDto) -> String {
+    format!(
+        "Mettre fin à la mission « {} » de {} aujourd'hui ? {}",
+        m.type_libelle,
+        m.agent,
+        if m.droits_appliques {
+            "Les droits appliqués au périmètre prennent fin avec elle."
+        } else {
+            "Aucun droit n'était appliqué par cette mission."
+        }
+    )
+}
+
+pub fn phrase_annuler(m: &MissionDto) -> String {
+    format!(
+        "Annuler la mission « {} » de {} ? À utiliser pour une nomination faite par erreur ; pour la terminer normalement, choisissez « Terminer ».",
+        m.type_libelle, m.agent
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use uuid::Uuid;
+
+    fn jour(m: u32, d: u32) -> NaiveDate {
+        NaiveDate::from_ymd_opt(2026, m, d).unwrap()
+    }
+
+    fn mission(active: bool, annulee: bool, du: NaiveDate) -> MissionDto {
+        MissionDto {
+            id: Uuid::nil(),
+            type_id: Uuid::nil(),
+            type_code: "professeur_principal".into(),
+            type_libelle: "Professeur principal".into(),
+            agent_id: Uuid::nil(),
+            agent: "Alex Martin".into(),
+            annee_id: None,
+            du,
+            au: None,
+            origine: "manuelle".into(),
+            perimetres: vec![],
+            annulee,
+            active,
+            droits_appliques: true,
+            avertissements: vec![],
+        }
+    }
+
+    fn p(nature: &str) -> PerimetreMissionDto {
+        PerimetreMissionDto {
+            nature: nature.into(),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn le_perimetre_se_resume_par_nature() {
+        assert_eq!(resume_perimetre(&[]), "Aucun périmètre");
+        assert_eq!(resume_perimetre(&[p("classe")]), "1 classe");
+        assert_eq!(
+            resume_perimetre(&[p("classe"), p("niveau"), p("classe")]),
+            "2 classes, 1 niveau"
+        );
+        assert_eq!(resume_perimetre(&[p("niveau"), p("niveau")]), "2 niveaux");
+        assert_eq!(resume_perimetre(&[p("eleves"), p("eleves")]), "2 élèves");
+    }
+
+    #[test]
+    fn chaque_avertissement_et_nature_a_un_libelle() {
+        for c in [
+            "agent_sans_engagement_actif",
+            "agent_n_enseigne_pas_dans_le_perimetre",
+            "agent_sans_fonction_eligible",
+        ] {
+            assert_ne!(libelle_avertissement(c), "Avertissement inconnu", "{c}");
+        }
+        for n in [
+            "etablissement",
+            "site",
+            "niveau",
+            "classe",
+            "groupe",
+            "eleves",
+            "agents",
+            "discipline",
+        ] {
+            assert_ne!(libelle_nature(n), "périmètre inconnu", "{n}");
+        }
+    }
+
+    #[test]
+    fn le_statut_suit_les_dates_et_l_annulation() {
+        let t = jour(12, 4);
+        assert_eq!(statut(&mission(true, false, jour(9, 1)), t), "active");
+        assert_eq!(statut(&mission(false, false, jour(12, 20)), t), "a_venir");
+        assert_eq!(statut(&mission(false, false, jour(9, 1)), t), "terminee");
+        assert_eq!(statut(&mission(true, true, jour(9, 1)), t), "annulee");
+        assert_eq!(libelle_statut("a_venir"), "À venir");
+        assert_eq!(ton_statut("active"), TonEtat::Ok);
+    }
+
+    #[test]
+    fn terminer_et_annuler_ne_se_proposent_pas_n_importe_quand() {
+        assert!(peut_terminer(&mission(true, false, jour(9, 1))));
+        assert!(!peut_terminer(&mission(false, false, jour(12, 20))));
+        assert!(!peut_terminer(&mission(true, true, jour(9, 1))));
+        assert!(peut_annuler(&mission(false, false, jour(12, 20))));
+        assert!(!peut_annuler(&mission(true, true, jour(9, 1))));
+    }
+
+    #[test]
+    fn les_phrases_de_confirmation_nomment_la_mission_et_l_agent() {
+        let m = mission(true, false, jour(9, 1));
+        assert!(phrase_terminer(&m).contains("Professeur principal"));
+        assert!(phrase_terminer(&m).contains("prennent fin"));
+        let mut sans = m.clone();
+        sans.droits_appliques = false;
+        assert!(phrase_terminer(&sans).contains("Aucun droit"));
+        assert!(phrase_annuler(&m).contains("Alex Martin"));
+        assert_eq!(periode(jour(9, 1), None), "depuis le 01/09/2026");
+    }
+}

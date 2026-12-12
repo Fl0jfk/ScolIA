@@ -1,0 +1,30 @@
+/* Socle 13, lot D1 : discipline, incidents (`modules/discipline`). */
+
+/* Champs côte à côte (jour, heure, précision) ; empilés sur téléphone. */
+.dis-ligne { display: flex; flex-wrap: wrap; gap: var(--esp-3); align-items: flex-end; }
+.dis-ligne > * { flex: 1 1 12rem; min-width: 0; }
+
+.dis-stats { display: flex; flex-wrap: wrap; gap: var(--esp-4); margin-block: var(--esp-3); }
+
+.dis-personnes { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--esp-3); }
+.dis-personne {
+    padding: var(--esp-3) var(--esp-4);
+    border: 1px solid var(--c-ligne);
+    border-radius: var(--rayon);
+}
+.dis-rapports { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--esp-4); }
+.dis-rapport { padding: var(--esp-4); border: 1px solid var(--c-ligne); border-radius: var(--rayon); }
+
+/* Récits : les retours à la ligne de la saisie sont conservés. */
+.dis-texte { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.dis-badges { display: flex; flex-wrap: wrap; gap: var(--esp-2); align-items: center; }
+.dis-actions { display: flex; flex-wrap: wrap; gap: var(--esp-3); margin-bottom: var(--esp-3); }
+.dis-fusion { margin-top: var(--esp-4); }
+
+/* Sous 640 px, la file passe en cartes empilées ; l'en-tête reste lisible par lecteur d'écran. */
+@media (max-width: 640px) {
+    .dis-tableau thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    .dis-tableau, .dis-tableau tbody, .dis-tableau tr, .dis-tableau th, .dis-tableau td { display: block; }
+    .dis-tableau tr { padding: var(--esp-3); border: 1px solid var(--c-ligne); border-radius: var(--rayon); margin-bottom: var(--esp-3); }
+}
