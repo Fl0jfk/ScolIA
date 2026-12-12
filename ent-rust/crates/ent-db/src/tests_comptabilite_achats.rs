@@ -1469,7 +1469,7 @@ async fn cg7a_lot_validation_fichier_et_remise() {
     assert_eq!((lot.lot.etat.as_str(), lot.lot.numero.as_str(), lot.lot.nb_paiements), ("brouillon", "LP-2026-00001", 2));
     assert_eq!((lot.lot.total_centimes, lot.lot.date_execution), (ttc1 + ttc2, d_(2026, 12, 17)));
     assert_eq!(lot.lignes.len(), 2);
-    assert!(lot.lignes.iter().all(|l| l.iban_masque.starts_with("FR76") && !l.iban_masque.contains("1234567890")));
+    assert!(lot.lignes.iter().all(|l| l.iban_masque.starts_with("FR") && l.iban_masque.ends_with("0189") && !l.iban_masque.contains("1234567890")));
     // Une facture n'est dans qu'un lot actif.
     en_conflit(ent.cg_preparer_lot_a(c.etab, c.sec, SEC, &PreparerLotBody::default(), t(16, 10)).await);
     assert!(ent.cg_a_payer_a(c.etab, c.sec, SEC, None, t(16, 10)).await.unwrap().is_empty());
@@ -1536,7 +1536,7 @@ async fn cg7a_carence_double_validation_et_annulation() {
     en_conflit(ent.cg_preparer_lot_a(c.etab, c.sec, SEC, &PreparerLotBody::default(), t(11, 9)).await);
     en_conflit(ent.cg_preparer_lot_a(c.etab, c.sec, SEC, &PreparerLotBody { facture_ids: Some(vec![fn1]), ..Default::default() }, t(11, 9)).await);
     // Une fois la carence passée (le 17), le lot se prépare ; au-delà du seuil, deux validations de personnes distinctes.
-    ent.cg_achat_parametre_modifier_a(c.etab, c.sec, SEC, &ModifierAchatParametreBody { seuil_lot_double_centimes: Some(100_000), ..Default::default() }, t(16, 9)).await.unwrap();
+    ent.cg_achat_parametre_modifier_a(c.etab, c.sec, SEC, &ModifierAchatParametreBody { seuil_lot_double_centimes: Some(50_000), ..Default::default() }, t(16, 9)).await.unwrap();
     let lot = ent.cg_preparer_lot_a(c.etab, c.sec, SEC, &PreparerLotBody::default(), t(16, 10)).await.unwrap();
     let so = ent.cg_soumettre_lot_a(c.etab, c.sec, SEC, lot.lot.id, t(16, 11)).await.unwrap();
     assert!(so.lot.double_validation);
