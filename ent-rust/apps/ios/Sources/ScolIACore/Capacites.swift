@@ -2,7 +2,7 @@ import Foundation
 
 /// Écrans de l'appli quotidienne (D-003), dans l'ordre d'affichage par défaut.
 public enum Module: String, CaseIterable, Identifiable, Sendable {
-    case accueil, appel, vieScolaire, absences, notes, saisieNotes, agenda, edt, messagerie, formulaires, signaler, materiel, aesh, mesAmenagements, elevesAmenages, mesConvocations, eleves, mesClasses, profil
+    case accueil, appel, vieScolaire, absences, notes, saisieNotes, agenda, edt, messagerie, formulaires, signaler, materiel, aesh, mesAmenagements, elevesAmenages, mesConvocations, eleves, mesClasses, notifications, profil
     public var id: String { rawValue }
     public var titre: String {
         switch self {
@@ -24,6 +24,7 @@ public enum Module: String, CaseIterable, Identifiable, Sendable {
         case .mesConvocations: return "Convocations"
         case .eleves: return "Élèves"
         case .mesClasses: return "Mes classes"
+        case .notifications: return "Mes notifications"
         case .profil: return "Mon compte"
         }
     }
@@ -48,6 +49,7 @@ public enum Module: String, CaseIterable, Identifiable, Sendable {
         case .mesConvocations: return "calendar.badge.clock"
         case .eleves: return "magnifyingglass"
         case .mesClasses: return "list.bullet.rectangle"
+        case .notifications: return "bell"
         case .profil: return "person.crop.circle"
         }
     }
@@ -131,6 +133,7 @@ public enum Capacites {
             // Structure (socle 5) : « mes cours et mes groupes » en lecture ; aucune gestion de structure sur mobile (D-003).
             if enseigne { m.append(.mesClasses) }
         }
+        m.append(.notifications)
         let ordre: [Module] = [.accueil, .appel, .vieScolaire, .absences, .messagerie, .notes, .edt, .agenda, .saisieNotes, .signaler, .materiel]
         let tries = m.sorted { (ordre.firstIndex(of: $0) ?? 99) < (ordre.firstIndex(of: $1) ?? 99) }
         return Espace(profil: profil, modules: tries + [.profil], enrolementRequis: false, enseigne: enseigne)

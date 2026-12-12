@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
@@ -291,6 +292,7 @@ fun icone(m: Module): ImageVector = when (m) {
     Module.MES_CONVOCATIONS -> Icons.Filled.DateRange
     Module.ELEVES -> Icons.Filled.Search
     Module.MES_CLASSES -> Icons.Filled.List
+    Module.NOTIFICATIONS -> Icons.Filled.Notifications
     Module.PROFIL -> Icons.Filled.AccountCircle
 }
 

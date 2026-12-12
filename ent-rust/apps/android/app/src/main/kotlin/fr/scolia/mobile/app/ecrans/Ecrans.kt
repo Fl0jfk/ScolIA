@@ -87,6 +87,7 @@ fun EcranModule(module: Module, modele: AppModele, c: EtatConnexion.Connecte, ou
         Module.MES_CONVOCATIONS -> EcranMesConvocations(modele)
         Module.ELEVES -> EcranEleves(modele)
         Module.MES_CLASSES -> EcranMesClasses(modele)
+        Module.NOTIFICATIONS -> EcranNotifications(modele)
         Module.PROFIL -> EcranProfil(modele, c)
     }
 }
