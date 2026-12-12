@@ -47,6 +47,7 @@ mod discipline_d1;
 mod discipline_d2;
 mod discipline_d3;
 mod discipline_vs;
+mod documents_coffre;
 mod documents_courrier;
 mod dossier;
 mod droits_moteur;
@@ -106,6 +107,7 @@ pub use communication::{
     FilMessages, LibelleEleve, MessageFil, ModeleMessage, PieceMessage,
 };
 pub use communication_suivi::{FilNonTraite, LienAVerifier, ReglagePlageCalme};
+pub use documents_coffre::{lien_export_coffre, lien_fichier_coffre};
 pub use dossier::ResultatLien;
 pub use droits_moteur::DroitEffectif;
 pub use edt_s2::{
