@@ -294,6 +294,38 @@ pub struct FecDto {
     pub contenu: String,
 }
 
+/// Un export FEC conservé (CG8b) : numéro continu par exercice, contenu et empreinte figés. Sans le contenu (liste).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FecExportDto {
+    pub id: Uuid,
+    pub exercice_id: Uuid,
+    /// Numéro continu par exercice, à partir de 1.
+    pub numero: i32,
+    pub nom_fichier: String,
+    pub provisoire: bool,
+    pub nb_ecritures: i64,
+    pub nb_lignes: i64,
+    pub nb_anomalies: i32,
+    /// SHA-256 du contenu, en hexadécimal.
+    pub empreinte: String,
+    pub produit_le: DateTime<Utc>,
+    pub annule_le: Option<DateTime<Utc>>,
+    pub annule_motif: Option<String>,
+}
+
+/// Un export FEC conservé, relu à l'identique (CG8b) : le contenu est celui de la production, vérifié contre son empreinte.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FecTelechargementDto {
+    pub export: FecExportDto,
+    pub contenu: String,
+}
+
+/// Annulation d'un export FEC conservé (motif obligatoire).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AnnulerFecBody {
+    pub motif: String,
+}
+
 /// Une section d'un axe analytique (une activité, un séjour, un pôle, un site).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SectionDto {

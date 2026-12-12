@@ -34,7 +34,7 @@ async fn vider(ent: &PgEnt) {
     let mut c = ent.pool_verif().acquire().await.unwrap();
     sqlx::query("SET session_replication_role = replica").execute(&mut *c).await.unwrap();
     for t in [
-        "ent_cg_ecriture_ligne", "ent_cg_ecriture", "ent_cg_schema_ligne", "ent_cg_schema", "ent_cg_tiers", "ent_cg_compteur",
+        "ent_cg_fec", "ent_cg_ecriture_ligne", "ent_cg_ecriture", "ent_cg_schema_ligne", "ent_cg_schema", "ent_cg_tiers", "ent_cg_compteur",
         "ent_cg_journal", "ent_cg_compte", "ent_cg_periode", "ent_cg_exercice", "ent_cg_geste", "ent_cg_entite",
     ] {
         sqlx::query(&format!("DELETE FROM {t}")).execute(&mut *c).await.unwrap();
@@ -549,6 +549,68 @@ async fn fec_ecritures_validees_conforme() {
         .await
         .unwrap();
     assert_eq!(n, 1);
+}
+
+/// CG8b : un export FEC conservé a un numéro continu par exercice, se relit à l'identique, ne s'altère ni ne se supprime en base,
+/// s'annule avec motif ; le droit `comptabilite.exporter` est exigé partout.
+#[tokio::test]
+async fn fec_conserve_numero_identique_annulation() {
+    let Some((ent, cast)) = labo().await else { return };
+    let c = cadre_cg(&ent, &cast).await;
+    donner(&ent, c.etab, c.compta, &["comptabilite.exporter"]).await;
+    let fam = tiers(&ent, &c, "famille", Some(c.fin_compte)).await;
+    let a = ent.cg_comptabiliser(c.etab, c.sec, &facture(Uuid::new_v4(), d(2026, 10, 5), fam.id, 90_00, 10_00), false, t(9, 13)).await.unwrap();
+    ent.cg_valider_a(c.etab, c.compta, COMPTA, &ValiderBody { ecriture_ids: vec![a.id] }, t(9, 14)).await.unwrap();
+
+    assert!(matches!(ent.cg_fec_enregistrer_a(c.etab, c.sec, SEC, c.exercice, t(9, 15)).await, Err(EntDbError::Forbidden)));
+    assert!(matches!(ent.cg_fec_liste_a(c.etab, c.sec, SEC, c.exercice).await, Err(EntDbError::Forbidden)));
+    invalide(ent.cg_fec_enregistrer_a(c.etab, c.compta, COMPTA, Uuid::new_v4(), t(9, 15)).await);
+
+    let un = ent.cg_fec_enregistrer_a(c.etab, c.compta, COMPTA, c.exercice, t(9, 15)).await.unwrap();
+    let deux = ent.cg_fec_enregistrer_a(c.etab, c.compta, COMPTA, c.exercice, t(9, 16)).await.unwrap();
+    assert_eq!((un.numero, deux.numero), (1, 2));
+    assert_eq!(un.empreinte, deux.empreinte, "même base, même fichier");
+    assert_eq!(un.nb_anomalies, 0);
+    // Nouvelle écriture validée : le fichier change, la copie conservée non.
+    let b = ent.cg_comptabiliser(c.etab, c.sec, &facture(Uuid::new_v4(), d(2026, 10, 6), fam.id, 45_50, 0), false, t(9, 17)).await.unwrap();
+    ent.cg_valider_a(c.etab, c.compta, COMPTA, &ValiderBody { ecriture_ids: vec![b.id] }, t(9, 18)).await.unwrap();
+    let trois = ent.cg_fec_enregistrer_a(c.etab, c.compta, COMPTA, c.exercice, t(9, 19)).await.unwrap();
+    assert_eq!(trois.numero, 3);
+    assert_ne!(trois.empreinte, un.empreinte);
+    let relu = ent.cg_fec_telecharger_a(c.etab, c.compta, COMPTA, un.id, t(9, 20)).await.unwrap();
+    assert_eq!(relu.export.empreinte, un.empreinte);
+    assert_eq!(relu.contenu.lines().count(), 3, "en-tête et les deux lignes de la première écriture");
+    let liste = ent.cg_fec_liste_a(c.etab, c.compta, COMPTA, c.exercice).await.unwrap();
+    assert_eq!(liste.iter().map(|e| e.numero).collect::<Vec<_>>(), vec![3, 2, 1]);
+
+    // Immuabilité en base : contenu, suppression refusés ; seule l'annulation passe.
+    let m = sql_echoue(&ent, &format!("UPDATE ent_cg_fec SET contenu = 'x' WHERE id = '{}'", un.id)).await;
+    assert!(m.contains("FEC"), "{m}");
+    let m = sql_echoue(&ent, &format!("DELETE FROM ent_cg_fec WHERE id = '{}'", un.id)).await;
+    assert!(m.contains("FEC"), "{m}");
+    // Une altération qui contournerait la garde est détectée à la relecture.
+    {
+        let mut cx = ent.pool_verif().acquire().await.unwrap();
+        sqlx::query("SET session_replication_role = replica").execute(&mut *cx).await.unwrap();
+        sqlx::query("UPDATE ent_cg_fec SET contenu = contenu || 'x' WHERE id = $1").bind(deux.id).execute(&mut *cx).await.unwrap();
+        sqlx::query("SET session_replication_role = DEFAULT").execute(&mut *cx).await.unwrap();
+    }
+    en_conflit(ent.cg_fec_telecharger_a(c.etab, c.compta, COMPTA, deux.id, t(9, 21)).await);
+
+    // Annulation : motif exigé, une seule fois ; l'export reste consultable.
+    invalide(ent.cg_fec_annuler_a(c.etab, c.compta, COMPTA, un.id, "  ", t(9, 22)).await);
+    let annule = ent.cg_fec_annuler_a(c.etab, c.compta, COMPTA, un.id, "export de test", t(9, 22)).await.unwrap();
+    assert_eq!(annule.annule_motif.as_deref(), Some("export de test"));
+    en_conflit(ent.cg_fec_annuler_a(c.etab, c.compta, COMPTA, un.id, "encore", t(9, 23)).await);
+    ent.cg_fec_telecharger_a(c.etab, c.compta, COMPTA, un.id, t(10, 1)).await.unwrap();
+    let quatre = ent.cg_fec_enregistrer_a(c.etab, c.compta, COMPTA, c.exercice, t(10, 2)).await.unwrap();
+    assert_eq!(quatre.numero, 4, "la numérotation reste continue après une annulation");
+    let gestes: i64 = sqlx::query_scalar("SELECT count(*) FROM ent_cg_geste WHERE etablissement_id = $1 AND action IN ('fec_enregistre', 'fec_retelecharge', 'fec_annule')")
+        .bind(c.etab)
+        .fetch_one(ent.pool_verif())
+        .await
+        .unwrap();
+    assert_eq!(gestes, 4 + 2 + 1);
 }
 
 /// Analytique à axes fixes (§16, migration 2965) : quatre axes et huit activités livrés avec l'entité ; répartition d'une ligne de

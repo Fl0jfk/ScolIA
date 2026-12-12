@@ -29,6 +29,13 @@ pub fn routes() -> Router<AppState> {
         .route("/comptabilite/exercices/{id}/integrite", post(integrite))
         .route("/comptabilite/exercices/{id}/fec", get(fec))
         .route(
+            "/comptabilite/exercices/{id}/fec/enregistrer",
+            post(fec_enregistrer),
+        )
+        .route("/comptabilite/exercices/{id}/fec/exports", get(fec_exports))
+        .route("/comptabilite/fec/{id}", get(fec_telecharger))
+        .route("/comptabilite/fec/{id}/annuler", post(fec_annuler))
+        .route(
             "/comptabilite/periodes/{id}/cloturer",
             post(cloturer_periode),
         )
@@ -63,7 +70,10 @@ pub fn routes() -> Router<AppState> {
         .route("/comptabilite/balance", get(balance))
         .route("/comptabilite/budgets", get(budgets).post(creer_budget))
         .route("/comptabilite/budgets/suivi", get(suivi_budget))
-        .route("/comptabilite/budgets/{id}", get(budget).delete(supprimer_budget))
+        .route(
+            "/comptabilite/budgets/{id}",
+            get(budget).delete(supprimer_budget),
+        )
         .route("/comptabilite/budgets/{id}/lignes", put(ligne_budget))
         .route("/comptabilite/budgets/{id}/proposer", post(proposer_budget))
         .route("/comptabilite/budgets/{id}/renvoyer", post(renvoyer_budget))
@@ -337,6 +347,79 @@ async fn fec(State(st): State<AppState>, s: EntSession, Path(id): Path<Uuid>) ->
     )
     .await?;
     Ok(Json(f))
+}
+
+/// Produit et conserve le FEC d'un exercice (CG8b) : numéro continu, contenu figé, empreinte. `comptabilite.exporter`.
+async fn fec_enregistrer(
+    State(st): State<AppState>,
+    s: EntSession,
+    Path(id): Path<Uuid>,
+) -> Res<Json<FecExportDto>> {
+    let f = st
+        .ent
+        .cg_fec_enregistrer_a(s.etablissement_id, s.user_id, &s.role, id, Utc::now())
+        .await
+        .map_err(map_db)?;
+    tracer_acces(&st, &s, "export", "comptabilite", "FEC conservé").await?;
+    Ok(Json(f))
+}
+
+/// Exports FEC conservés d'un exercice, le plus récent d'abord (CG8b).
+async fn fec_exports(
+    State(st): State<AppState>,
+    s: EntSession,
+    Path(id): Path<Uuid>,
+) -> Res<Json<Vec<FecExportDto>>> {
+    Ok(Json(
+        st.ent
+            .cg_fec_liste_a(s.etablissement_id, s.user_id, &s.role, id)
+            .await
+            .map_err(map_db)?,
+    ))
+}
+
+/// Re-télécharge un export FEC conservé, identique à la production (CG8b).
+async fn fec_telecharger(
+    State(st): State<AppState>,
+    s: EntSession,
+    Path(id): Path<Uuid>,
+) -> Res<Json<FecTelechargementDto>> {
+    let f = st
+        .ent
+        .cg_fec_telecharger_a(s.etablissement_id, s.user_id, &s.role, id, Utc::now())
+        .await
+        .map_err(map_db)?;
+    tracer_acces(
+        &st,
+        &s,
+        "export",
+        "comptabilite",
+        "FEC conservé (re-téléchargement)",
+    )
+    .await?;
+    Ok(Json(f))
+}
+
+/// Annule un export FEC conservé, motif obligatoire (CG8b).
+async fn fec_annuler(
+    State(st): State<AppState>,
+    s: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<AnnulerFecBody>,
+) -> Res<Json<FecExportDto>> {
+    Ok(Json(
+        st.ent
+            .cg_fec_annuler_a(
+                s.etablissement_id,
+                s.user_id,
+                &s.role,
+                id,
+                &b.motif,
+                Utc::now(),
+            )
+            .await
+            .map_err(map_db)?,
+    ))
 }
 
 /// Axes fixes et sections de l'analytique (CG11).

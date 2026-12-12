@@ -957,6 +957,8 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("2965_cg1_analytique"),
     // Socle 48, lot CG2 : 2966 budget en versions (brouillon, proposé, voté ; lignes par compte de charge ou de produit).
     m!("2966_cg2_budget"),
+    // Socle 48, lot CG8b : 2975 exports FEC conservés (numéro continu par exercice, contenu et empreinte, annulation tracée).
+    m!("2975_cg8b_fec"),
     // Socle 49 (paie), lot RH11 (2980 : référentiels datés et sourcés ; **fin de tableau**, règle 38). Sa fonction porte son `search_path`.
     m!("2980_paie_rh11_referentiels"),
     // Socle 26, lot B0 (2610 : campagnes, dossiers de bourse, historique en ajout seul ; **fin de tableau**, règle 38). Numéro sous 6429 : `MIGRATION_TAG` inchangé.

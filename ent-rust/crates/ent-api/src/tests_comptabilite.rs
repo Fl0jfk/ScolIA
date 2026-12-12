@@ -75,6 +75,22 @@ async fn comptabilite_http_sans_session_et_sans_droit() {
             None,
         ),
         ("GET", format!("/comptabilite/exercices/{id}/fec"), None),
+        (
+            "POST",
+            format!("/comptabilite/exercices/{id}/fec/enregistrer"),
+            None,
+        ),
+        (
+            "GET",
+            format!("/comptabilite/exercices/{id}/fec/exports"),
+            None,
+        ),
+        ("GET", format!("/comptabilite/fec/{id}"), None),
+        (
+            "POST",
+            format!("/comptabilite/fec/{id}/annuler"),
+            Some(json!({ "motif": "essai" })),
+        ),
         ("GET", "/comptabilite/plan".into(), None),
         ("GET", "/comptabilite/analytique/axes".into(), None),
         ("POST", "/comptabilite/analytique/initialiser".into(), None),
@@ -148,7 +164,11 @@ async fn comptabilite_http_sans_session_et_sans_droit() {
             "/comptabilite/budgets".into(),
             Some(json!({ "exercice_id": id, "libelle": "Budget" })),
         ),
-        ("GET", format!("/comptabilite/budgets/suivi?{exercice}"), None),
+        (
+            "GET",
+            format!("/comptabilite/budgets/suivi?{exercice}"),
+            None,
+        ),
         ("GET", format!("/comptabilite/budgets/{id}"), None),
         ("DELETE", format!("/comptabilite/budgets/{id}"), None),
         (
