@@ -985,3 +985,128 @@ pub struct FusionFournisseursDto {
     pub factures: i64,
     pub articles: i64,
 }
+
+// ───────────────────────── CG7a : lots de paiement ─────────────────────────
+
+/// Compte bancaire de l'établissement qui émet les virements (IBAN scellé, seul le masque sort).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EmetteurVirementDto {
+    pub id: Uuid,
+    pub libelle: String,
+    pub iban_masque: String,
+    pub actif: bool,
+    pub cree_le: DateTime<Utc>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DefinirEmetteurBody {
+    pub libelle: String,
+    pub iban: String,
+    pub bic: Option<String>,
+    pub titulaire: String,
+}
+
+/// Facture à payer proposée pour un lot (échéance dans l'horizon), avec la raison d'une éventuelle exclusion.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FacturePayableDto {
+    pub facture_id: Uuid,
+    pub numero: String,
+    pub fournisseur_id: Uuid,
+    pub fournisseur_nom: String,
+    pub date_echeance: NaiveDate,
+    pub montant_centimes: i64,
+    pub payable: bool,
+    /// `aucun_iban_valide` (absent, en carence ou fournisseur inactif) ou `deja_en_lot`.
+    pub exclusion: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LotPaiementDto {
+    pub id: Uuid,
+    pub numero: String,
+    /// `brouillon`, `a_valider`, `valide`, `genere`, `remis` ou `annule`.
+    pub etat: String,
+    pub date_execution: NaiveDate,
+    pub total_centimes: i64,
+    pub nb_paiements: i32,
+    pub double_validation: bool,
+    pub emetteur_libelle: String,
+    pub emetteur_iban_masque: String,
+    pub prepare_par_user_id: Uuid,
+    pub prepare_le: DateTime<Utc>,
+    pub soumis_le: Option<DateTime<Utc>>,
+    pub valide_1_par_user_id: Option<Uuid>,
+    pub valide_1_le: Option<DateTime<Utc>>,
+    pub valide_2_par_user_id: Option<Uuid>,
+    pub valide_2_le: Option<DateTime<Utc>>,
+    pub genere_le: Option<DateTime<Utc>>,
+    pub fichier_sha256: Option<String>,
+    pub message_id: Option<String>,
+    pub remis_le: Option<DateTime<Utc>>,
+    pub reference_remise: Option<String>,
+    pub annule_motif: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LigneLotDto {
+    pub rang: i32,
+    pub facture_id: Uuid,
+    pub facture_numero: String,
+    pub fournisseur_id: Uuid,
+    pub fournisseur_nom: String,
+    pub montant_centimes: i64,
+    pub iban_masque: String,
+    pub end_to_end_id: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LotDetailDto {
+    pub lot: LotPaiementDto,
+    pub lignes: Vec<LigneLotDto>,
+    /// Écritures de paiement passées à la remise.
+    pub nb_paiements_comptabilises: i32,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct FiltreLots {
+    pub etat: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PreparerLotBody {
+    /// Jour d'exécution demandé (jour ouvré ; défaut : le prochain jour ouvré).
+    pub date_execution: Option<NaiveDate>,
+    /// Factures retenues (défaut : toutes les factures payables dans l'horizon).
+    pub facture_ids: Option<Vec<Uuid>>,
+    /// Horizon en jours (défaut : paramètre de l'établissement).
+    pub horizon_jours: Option<i32>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ValiderLotBody {
+    /// Mot de passe actuel : le validateur se réauthentifie (R-CG23).
+    pub mot_de_passe: String,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RemettreLotBody {
+    pub reference: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AnnulerLotBody {
+    pub motif: Option<String>,
+}
+
+/// Fichier de virement SEPA (pain.001.001.03) : toujours le même octet pour un lot donné.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FichierVirementDto {
+    pub nom: String,
+    pub sha256: String,
+    pub contenu: String,
+}

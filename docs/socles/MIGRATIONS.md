@@ -894,3 +894,6 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 
 ### Socle 48, lot CG6 (2026-12-12)
 **2971** `cg6_factures` (factures et avoirs fournisseurs numérotés FF-/AVF-, lignes figées en ajout seul, rapprochements à trois voies, litiges et leurs échanges, décisions de bon à payer ; fonction `ent_cg_fusion_autorisee` et gardes des commandes, contrats et factures qui n'acceptent un changement de fournisseur que pour une fusion ; gestes du journal ajoutés à la contrainte par lecture de la contrainte courante). Jamais de suppression.
+
+### Socle 48, lot CG7a (2026-12-12)
+**2972** `cg7a_paiements` (compte émetteur des virements à IBAN scellé, lots de paiement numérotés LP- avec leurs états, séparation des tâches par contraintes et garde de transitions, lignes de lot en ajout seul, paiements en ajout seul ; gestes du journal ajoutés à la contrainte par lecture de la contrainte courante). Un lot validé ou généré est annulé à la restauration d'une sauvegarde (neutralisation).
