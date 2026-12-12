@@ -665,6 +665,17 @@ async fn sceaux_d_inalterabilite() {
     let ctl = ent.cg_controler_sceaux_a(c.etab, c.compta, COMPTA, c.exercice, t(9, 16)).await.unwrap();
     assert_eq!(ctl.len(), 1);
     assert!(ctl[0].conforme, "{:?}", ctl[0].anomalies);
+    // L'archive est vérifiée par l'outil autonome, sans la base : propre, puis altérée hors ligne.
+    donner(&ent, c.etab, c.compta, &["comptabilite.exporter"]).await;
+    interdit(ent.cg_archive_a(c.etab, c.sec, SEC, c.exercice, t(9, 16)).await);
+    let archive = ent.cg_archive_a(c.etab, c.compta, COMPTA, c.exercice, t(9, 16)).await.unwrap();
+    assert_eq!((archive.ecritures.len(), archive.sceaux.len()), (3, 1));
+    let json = serde_json::to_string(&archive).unwrap();
+    let lue: ent_verif::Archive = serde_json::from_str(&json).unwrap();
+    assert_eq!(ent_verif::verifier(&lue), Vec::<String>::new());
+    let mut alteree: ent_verif::Archive = serde_json::from_str(&json).unwrap();
+    alteree.ecritures[1].lignes[0].debit_centimes += 1;
+    assert!(!ent_verif::verifier(&alteree).is_empty());
     // Ajout seul en base.
     let m = sql_echoue(&ent, &format!("UPDATE ent_cg_sceau SET nb_ecritures = 9 WHERE id = '{}'", s1.id)).await;
     assert!(m.contains("ajout seul"), "{m}");

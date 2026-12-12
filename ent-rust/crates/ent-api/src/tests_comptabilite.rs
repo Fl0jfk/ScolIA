@@ -78,6 +78,7 @@ async fn comptabilite_http_sans_session_et_sans_droit() {
         ("GET", format!("/comptabilite/exercices/{id}/preparation-cloture"), None),
         ("POST", format!("/comptabilite/exercices/{id}/cloturer"), None),
         ("POST", format!("/comptabilite/exercices/{id}/sceller"), None),
+        ("GET", format!("/comptabilite/exercices/{id}/archive"), None),
         ("POST", format!("/comptabilite/exercices/{id}/reprise"), Some(json!({ "reference": "r", "total_debit_centimes": 1, "total_credit_centimes": 1, "lignes": [] }))),
         ("GET", format!("/comptabilite/exercices/{id}/sceaux"), None),
         ("GET", format!("/comptabilite/exercices/{id}/comptes-annuels"), None),

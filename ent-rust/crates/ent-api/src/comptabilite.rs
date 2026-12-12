@@ -33,6 +33,7 @@ pub fn routes() -> Router<AppState> {
         .route("/comptabilite/exercices/{id}/sceller", post(sceller))
         .route("/comptabilite/exercices/{id}/reprise", post(reprendre_balance))
         .route("/comptabilite/exercices/{id}/sceaux", get(controler_sceaux))
+        .route("/comptabilite/exercices/{id}/archive", get(archive))
         .route("/comptabilite/exercices/{id}/comptes-annuels", get(comptes_annuels).post(generer_comptes_annuels))
         .route("/comptabilite/comptes-annuels/{id}/figer", post(figer_comptes_annuels))
         .route(
@@ -539,6 +540,13 @@ async fn reprendre_balance(
     Ok(Json(
         st.ent.cg_reprendre_balance_a(s.etablissement_id, s.user_id, &s.role, id, &b, Utc::now()).await.map_err(map_db)?,
     ))
+}
+
+/// Archive d'un exercice, vérifiable hors ligne avec `ent-verif` (CG16b).
+async fn archive(State(st): State<AppState>, s: EntSession, Path(id): Path<Uuid>) -> Res<Json<ArchiveExerciceDto>> {
+    let a = st.ent.cg_archive_a(s.etablissement_id, s.user_id, &s.role, id, Utc::now()).await.map_err(map_db)?;
+    tracer_acces(&st, &s, "export", "comptabilite", "Archive d'exercice").await?;
+    Ok(Json(a))
 }
 
 /// Axes fixes et sections de l'analytique (CG11).

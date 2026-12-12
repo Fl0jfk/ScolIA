@@ -64,6 +64,116 @@ async fn tetes(conn: &mut sqlx::PgConnection, etab: Uuid, exercice: Uuid) -> Res
 }
 
 impl PgEnt {
+    /// Archive d'un exercice (`comptabilite.exporter`, CG16b) : écritures validées avec leurs empreintes et sceaux, pour la vérification
+    /// hors ligne par l'outil autonome `ent-verif`. Le geste est journalisé.
+    pub async fn cg_archive_a(
+        &self,
+        etab: Uuid,
+        actor: Uuid,
+        role: &str,
+        exercice: Uuid,
+        maintenant: DateTime<Utc>,
+    ) -> Result<ArchiveExerciceDto, EntDbError> {
+        self.fin_exiger(etab, actor, role, Action::ComptabiliteExporter).await?;
+        let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
+        let entite = entite_id(&mut tx, etab).await?;
+        let ex: Option<(chrono::NaiveDate, chrono::NaiveDate)> = sqlx::query_as(
+            "SELECT du, au FROM ent_cg_exercice WHERE etablissement_id = $1 AND entite_id = $2 AND id = $3",
+        )
+        .bind(etab)
+        .bind(entite)
+        .bind(exercice)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(db)?;
+        let (du, au) = ex.ok_or_else(|| refus("exercice inconnu"))?;
+        type EcrBrute = (Uuid, String, i64, chrono::NaiveDate, Option<chrono::NaiveDate>, Option<String>, String, String, Option<String>);
+        let ecr: Vec<EcrBrute> = sqlx::query_as(
+            "SELECT e.id, j.code, e.numero, e.date_ecriture, e.date_piece, e.piece_ref, e.libelle, e.empreinte, e.empreinte_precedente \
+               FROM ent_cg_ecriture e JOIN ent_cg_journal j ON j.etablissement_id = e.etablissement_id AND j.id = e.journal_id \
+              WHERE e.etablissement_id = $1 AND e.exercice_id = $2 AND e.etat = 'validee' ORDER BY j.code, e.numero",
+        )
+        .bind(etab)
+        .bind(exercice)
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(db)?;
+        let lignes: Vec<(Uuid, i16, String, Option<String>, i64, i64)> = sqlx::query_as(
+            "SELECT l.ecriture_id, l.ordre, c.numero, t.numero, l.debit_centimes, l.credit_centimes \
+               FROM ent_cg_ecriture_ligne l \
+               JOIN ent_cg_ecriture e ON e.etablissement_id = l.etablissement_id AND e.id = l.ecriture_id \
+               JOIN ent_cg_compte c ON c.etablissement_id = l.etablissement_id AND c.id = l.compte_id \
+               LEFT JOIN ent_cg_tiers t ON t.etablissement_id = l.etablissement_id AND t.id = l.tiers_id \
+              WHERE l.etablissement_id = $1 AND e.exercice_id = $2 AND e.etat = 'validee' ORDER BY l.ecriture_id, l.ordre",
+        )
+        .bind(etab)
+        .bind(exercice)
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(db)?;
+        let mut par_ecriture: std::collections::BTreeMap<Uuid, Vec<ArchiveLigneDto>> = std::collections::BTreeMap::new();
+        for (e, ordre, compte, tiers, d, c) in lignes {
+            par_ecriture.entry(e).or_default().push(ArchiveLigneDto {
+                ordre,
+                compte_numero: compte,
+                tiers_numero: tiers,
+                debit_centimes: d,
+                credit_centimes: c,
+            });
+        }
+        let ecritures: Vec<ArchiveEcritureDto> = ecr
+            .into_iter()
+            .map(|(id, journal_code, numero, date_ecriture, date_piece, piece_ref, libelle, empreinte, empreinte_precedente)| {
+                ArchiveEcritureDto {
+                    journal_code,
+                    numero,
+                    date_ecriture,
+                    date_piece,
+                    piece_ref,
+                    libelle,
+                    empreinte,
+                    empreinte_precedente,
+                    lignes: par_ecriture.remove(&id).unwrap_or_default(),
+                }
+            })
+            .collect();
+        let sceaux_bruts: Vec<(Uuid, i32, i64, String, String)> = sqlx::query_as(
+            "SELECT id, numero, nb_ecritures, empreinte, signature FROM ent_cg_sceau \
+              WHERE etablissement_id = $1 AND exercice_id = $2 ORDER BY numero",
+        )
+        .bind(etab)
+        .bind(exercice)
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(db)?;
+        let mut sceaux = Vec::with_capacity(sceaux_bruts.len());
+        for (id, numero, nb, empreinte, signature) in sceaux_bruts {
+            let tetes: Vec<(String, i64, String)> = sqlx::query_as(
+                "SELECT journal_code, dernier_numero, empreinte FROM ent_cg_sceau_tete \
+                  WHERE etablissement_id = $1 AND sceau_id = $2 ORDER BY journal_code",
+            )
+            .bind(etab)
+            .bind(id)
+            .fetch_all(&mut *tx)
+            .await
+            .map_err(db)?;
+            sceaux.push(ArchiveSceauDto {
+                numero,
+                nb_ecritures: nb,
+                empreinte,
+                signature,
+                tetes: tetes
+                    .into_iter()
+                    .map(|(journal_code, dernier_numero, empreinte)| ArchiveTeteDto { journal_code, dernier_numero, empreinte })
+                    .collect(),
+            });
+        }
+        let detail = format!("archive_e{}", ecritures.len());
+        geste(&mut tx, etab, actor, "fec_produit", Some(exercice), Some(&detail), maintenant).await?;
+        tx.commit().await.map_err(db)?;
+        Ok(ArchiveExerciceDto { version: 1, etablissement_id: etab, exercice_id: exercice, du, au, ecritures, sceaux })
+    }
+
     /// Pose un sceau sur un exercice (`comptabilite.parametrer`) : refusé si l'intégrité n'est pas propre ou si rien n'est validé.
     pub async fn cg_sceller_a(
         &self,

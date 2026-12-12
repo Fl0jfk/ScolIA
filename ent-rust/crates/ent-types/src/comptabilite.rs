@@ -517,6 +517,58 @@ pub struct RepriseDto {
     pub total_centimes: i64,
 }
 
+/// Une ligne d'une écriture de l'archive d'exercice (CG16b).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ArchiveLigneDto {
+    pub ordre: i16,
+    pub compte_numero: String,
+    pub tiers_numero: Option<String>,
+    pub debit_centimes: i64,
+    pub credit_centimes: i64,
+}
+
+/// Une écriture validée de l'archive, avec son empreinte chaînée (CG16b).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ArchiveEcritureDto {
+    pub journal_code: String,
+    pub numero: i64,
+    pub date_ecriture: NaiveDate,
+    pub date_piece: Option<NaiveDate>,
+    pub piece_ref: Option<String>,
+    pub libelle: String,
+    pub empreinte: String,
+    pub empreinte_precedente: Option<String>,
+    pub lignes: Vec<ArchiveLigneDto>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ArchiveTeteDto {
+    pub journal_code: String,
+    pub dernier_numero: i64,
+    pub empreinte: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ArchiveSceauDto {
+    pub numero: i32,
+    pub nb_ecritures: i64,
+    pub empreinte: String,
+    pub signature: String,
+    pub tetes: Vec<ArchiveTeteDto>,
+}
+
+/// Archive d'un exercice (CG16b) : écritures validées, empreintes et sceaux, vérifiable hors ligne avec l'outil `ent-verif`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ArchiveExerciceDto {
+    pub version: u32,
+    pub etablissement_id: Uuid,
+    pub exercice_id: Uuid,
+    pub du: NaiveDate,
+    pub au: NaiveDate,
+    pub ecritures: Vec<ArchiveEcritureDto>,
+    pub sceaux: Vec<ArchiveSceauDto>,
+}
+
 /// Une section d'un axe analytique (une activité, un séjour, un pôle, un site).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SectionDto {
