@@ -354,7 +354,7 @@ impl PgEnt {
     /// Définit le compte bancaire qui émet les virements (`comptabilite.parametrer`) ; l'ancien est désactivé.
     pub async fn cg_definir_emetteur_a(&self, etab: Uuid, actor: Uuid, role: &str, b: &DefinirEmetteurBody, maintenant: DateTime<Utc>) -> Result<EmetteurVirementDto, EntDbError> {
         self.cg_exiger_un(etab, actor, role, &[Action::ComptabiliteParametrer]).await?;
-        let iban = iban_valide(&b.iban).ok_or_else(|| refus("IBAN invalide"))?;
+        let iban = iban_valide(&b.iban).map_err(refus)?;
         let libelle = b.libelle.trim();
         if libelle.is_empty() || libelle.chars().count() > 80 {
             return Err(refus("libellé : 1 à 80 caractères"));
