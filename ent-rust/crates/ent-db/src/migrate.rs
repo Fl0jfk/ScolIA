@@ -972,6 +972,9 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("3902_echanges_enregistrements"),
     // Socle 22, lot C7a (2451 : échelles propres à un élément, motif interne d'un « non évaluable » ; **fin de tableau**, règle 38).
     m!("2451_competences_c7a_echelles_motifs"),
+    // Socle 30 (assistant IA), lot CH1 (plage 2600–2619) : réglages de l'IA de l'établissement, désactivée par défaut (2600). **Fin de
+    // tableau**, règle 38. Sous 6434 : `MIGRATION_TAG` inchangé.
+    m!("2600_ia_reglages"),
 ];
 
 /// Tag de la **dernière** migration du socle — exposé par `/health` pour qu'un
