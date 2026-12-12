@@ -882,3 +882,9 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 
 ### Socle 26, lot B2 (2026-12-10)
 **2612** `bourses_b2_pieces` (table `brs_piece` : lien en ajout seul entre un dossier et un document de l'élève, retrait daté, jamais de suppression). Ajoutée **à la fin** de `migrate.rs` (règle 38), après 2611 ; `MIGRATION_TAG` inchangé. Compteurs (règle 28) : `tests_rls.rs` **+1**, registre des données **+1** (`brs_piece`, personnelle et exportée), `Action::TOUTES` inchangé, sources de routes inchangées (routes dans `bourses_b0.rs` d'ent-api).
+
+**2987** `paie_rh3b_acquisition_heures` (règles d'acquisition paramétrées, index d'idempotence des mouvements, heures du salarié, régularisation d'annualisation ; gestes du journal RH étendus par la fonction `ent_rh_journal_autoriser`, qui fusionne avec la liste en place). +3 tables RLS.
+
+**2988** `paie_rh4a_periode_variables` (période de paie par employeur et mois, rubriques de variable, décisions en ajout seul, variables idempotentes par fait/version/rubrique, annulation sans suppression, période arrêtée = variables figées par déclencheurs). +4 tables RLS.
+
+**2989** `paie_rh4bc_decisions_arret` (contestations de variables, anomalies motivées en ajout seul, une variable vivante par décision, garde d'identité de la période). +2 tables RLS.
