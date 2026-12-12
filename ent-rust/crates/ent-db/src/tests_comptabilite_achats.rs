@@ -1254,6 +1254,7 @@ async fn cg6_depot_rapprochement_et_bon_a_payer() {
     assert_eq!((dbl.facture.etat.as_str(), dbl.facture.blocage_motif.as_deref()), ("bloquee", Some("doublon")));
     assert!(dbl.facture.blocage_detail.as_deref().unwrap().contains("FF-2026-00001"));
     // Bon à payer : jamais par le déposant ; par la comptabilité, il crée l'écriture d'achat validée et consomme l'engagement.
+    donner(&ent, c.etab, c.sec, &["factures_fournisseurs.valider"]).await;
     en_conflit(ent.cg_bon_a_payer_a(c.etab, c.sec, SEC, fa.facture.id, t(12, 10)).await);
     interdit(ent.cg_bon_a_payer_a(c.etab, prof, PROF, fa.facture.id, t(12, 10)).await);
     interdit(ent.cg_bon_a_payer_a(c.etab, c.dir, DIR, dbl.facture.id, t(12, 10)).await);
@@ -1309,6 +1310,7 @@ async fn cg6_seuil_direction_contrat_et_separation_des_taches() {
     let gros = ent.cg_deposer_facture_a(c.etab, c.sec, SEC, &corps_facture(f.id, "EN-2026-12", vec![lf("Électricité", 1, 600_000, Some("606100"), None)]), t(12, 9)).await.unwrap();
     assert_eq!((gros.facture.etat.as_str(), gros.facture.niveau_bap.as_str()), ("a_rapprocher", "direction"));
     ent.cg_accepter_ecart_a(c.etab, c.sec, SEC, gros.facture.id, &DecisionDemandeBody { motif: Some("Énergie hors contrat, relevé joint".into()) }, t(12, 10)).await.unwrap();
+    donner(&ent, c.etab, c.sec, &["factures_fournisseurs.valider"]).await;
     en_conflit(ent.cg_bon_a_payer_a(c.etab, c.sec, SEC, gros.facture.id, t(12, 11)).await);
     let b1 = ent.cg_bon_a_payer_a(c.etab, c.compta, COMPTA, gros.facture.id, t(12, 11)).await.unwrap();
     assert_eq!((b1.facture.etat.as_str(), b1.facture.ecriture_id), ("bon_a_payer_1", None));
@@ -1409,7 +1411,7 @@ async fn cg6_iban_litige_avoir_et_fusion() {
     en_conflit(ent.cg_deposer_facture_a(c.etab, c.sec, SEC, &avoir("AV-2", 92_001), t(12, 21)).await);
     // Fusion : l'historique de la fiche absorbée rejoint la fiche qui l'absorbe ; plus aucune facture sur la fiche fusionnée.
     let g = fournisseur(&ent, &c, "Papeterie Nord SARL", None).await;
-    let cmd = commande_recue(&ent, &c, prof, g.id, "Classeurs", vec![ligne("Classeurs", 1, 5_000, "606400")]).await;
+    let cmd = commande_recue(&ent, &c, prof, g.id, "Classeurs", vec![ligne("Classeurs", 1, 5_000, "616000")]).await;
     interdit(ent.cg_fusionner_fournisseurs_a(c.etab, c.compta, COMPTA, g.id, &FusionnerFournisseursBody { cible_id: f.id, motif: "Même société".into() }, t(12, 22)).await);
     invalide(ent.cg_fusionner_fournisseurs_a(c.etab, c.sec, SEC, g.id, &FusionnerFournisseursBody { cible_id: g.id, motif: "x".into() }, t(12, 22)).await);
     let fu = ent.cg_fusionner_fournisseurs_a(c.etab, c.sec, SEC, g.id, &FusionnerFournisseursBody { cible_id: f.id, motif: "Même société, deux fiches".into() }, t(12, 22)).await.unwrap();
