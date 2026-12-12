@@ -489,6 +489,87 @@ pub struct VariableDto {
     pub etat: String,
 }
 
+// ───────────────────────── RH4b/RH4c : décisions, variables posées, contrôles, arrêté ─────────────────────────
+
+/// Corps de `POST /paie/decisions` (`paie.variables.decider`) : prime ou indemnité décidée par la direction (R-RH16).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PrendreDecisionBody {
+    pub salarie_id: Uuid,
+    /// `prime` ou `indemnite`.
+    pub nature: String,
+    pub montant_centimes: i64,
+    pub motif: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DecisionPaieDto {
+    pub id: Uuid,
+    pub salarie_id: Uuid,
+    pub nature: String,
+    pub montant_centimes: i64,
+    pub motif: String,
+}
+
+/// Corps de `POST /paie/periodes/{id}/variables` (`paie.variables.gerer`) : variable posée à la main.
+/// `prime` et `indemnite` exigent `decision_id` (le montant est alors celui de la décision) ; `retenue`, `acompte`, `avance`
+/// et `indemnite_transport` exigent un montant en centimes et un motif.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PoserVariableBody {
+    pub salarie_id: Uuid,
+    pub rubrique: String,
+    #[serde(default)]
+    pub montant_centimes: Option<i64>,
+    #[serde(default)]
+    pub decision_id: Option<Uuid>,
+    #[serde(default)]
+    pub motif: Option<String>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MotifBody {
+    pub motif: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReponseBody {
+    pub reponse: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ContestationDto {
+    pub id: Uuid,
+    pub variable_id: Uuid,
+    pub salarie_id: Uuid,
+    pub motif: String,
+    /// `ouverte` ou `repondue`.
+    pub etat: String,
+    pub reponse: Option<String>,
+}
+
+/// Anomalie d'une période (RHP-176).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AnomaliePaieDto {
+    pub code: String,
+    /// `bloquante` ou `avertissement`.
+    pub gravite: String,
+    pub salarie_id: Uuid,
+    pub message: String,
+    /// Vrai quand la personne qui arrête l'a motivée.
+    pub motivee: bool,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MotiverAnomalieBody {
+    pub code: String,
+    pub salarie_id: Uuid,
+    pub motif: String,
+}
+
 // ───────────────────────── RH11 : référentiels datés et sourcés (R-RH51 à R-RH53) ─────────────────────────
 
 /// Saisie d'un paramètre de plateforme (national ou convention EPNL) : appel système, jamais une route utilisateur.

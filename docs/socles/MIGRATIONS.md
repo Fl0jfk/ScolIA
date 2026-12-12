@@ -886,3 +886,5 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 **2987** `paie_rh3b_acquisition_heures` (règles d'acquisition paramétrées, index d'idempotence des mouvements, heures du salarié, régularisation d'annualisation ; gestes du journal RH étendus par la fonction `ent_rh_journal_autoriser`, qui fusionne avec la liste en place). +3 tables RLS.
 
 **2988** `paie_rh4a_periode_variables` (période de paie par employeur et mois, rubriques de variable, décisions en ajout seul, variables idempotentes par fait/version/rubrique, annulation sans suppression, période arrêtée = variables figées par déclencheurs). +4 tables RLS.
+
+**2989** `paie_rh4bc_decisions_arret` (contestations de variables, anomalies motivées en ajout seul, une variable vivante par décision, garde d'identité de la période). +2 tables RLS.

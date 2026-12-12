@@ -62,6 +62,15 @@ const HEURES_A_COLLECTER: &str = "\
             AND v.source_type = 'rh_heure' AND v.source_id = h.id)";
 
 impl PgEnt {
+    pub(crate) async fn rh_gerer_ou_arreter_pub(
+        &self,
+        etab: Uuid,
+        actor: Uuid,
+        role: &str,
+    ) -> Result<(), EntDbError> {
+        self.rh_gerer_ou_arreter(etab, actor, role).await
+    }
+
     async fn rh_gerer_ou_arreter(
         &self,
         etab: Uuid,

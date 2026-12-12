@@ -911,6 +911,7 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("2986_paie_rh3a_compteurs_regime"),
     m!("2987_paie_rh3b_acquisition_heures"),
     m!("2988_paie_rh4a_periode_variables"),
+    m!("2989_paie_rh4bc_decisions_arret"),
     // Socle 33 (visio), lot VI1 (plage 2660–2679) : salles, sessions, participations, invités, journal en ajout seul,
     // réglages (2660). **Fin de tableau**, règle 38. Sa fonction porte son `search_path`. Sous 6434 : `MIGRATION_TAG` inchangé.
     m!("2660_visio_vi1_salles"),

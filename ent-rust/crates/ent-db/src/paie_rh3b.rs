@@ -38,7 +38,7 @@ fn texte_ok(t: &str, min: usize, max: usize) -> bool {
 }
 
 /// Le salarié est-il l'acteur lui-même (R-RH22 : personne ne décide sur sa propre paie) ?
-async fn est_soi_meme(
+pub(crate) async fn est_soi_meme(
     conn: &mut sqlx::PgConnection,
     etab: Uuid,
     salarie: Uuid,
