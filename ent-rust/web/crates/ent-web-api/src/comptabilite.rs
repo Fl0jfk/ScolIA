@@ -297,4 +297,116 @@ impl ApiClient {
         )
         .await
     }
+
+    /// `GET /comptabilite/exercices/{id}/preparation-cloture` : contrôles de pré-clôture et résultat provisoire (CG13a).
+    pub async fn cg_preparer_cloture(&self, exercice: Uuid) -> Result<PreclotureDto, ApiError> {
+        self.appel(
+            Methode::Get,
+            &format!("/comptabilite/exercices/{exercice}/preparation-cloture"),
+            None,
+        )
+        .await
+    }
+
+    /// `POST /comptabilite/exercices/{id}/cloturer` : clôture définitive et à-nouveaux (CG13a).
+    pub async fn cg_cloturer_exercice(
+        &self,
+        exercice: Uuid,
+    ) -> Result<ClotureExerciceDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/comptabilite/exercices/{exercice}/cloturer"),
+            None,
+        )
+        .await
+    }
+
+    /// `GET /comptabilite/exercices/{id}/comptes-annuels` : l'état figé, sinon la dernière version (CG13b).
+    pub async fn cg_comptes_annuels(
+        &self,
+        exercice: Uuid,
+    ) -> Result<Option<EtatAnnuelDto>, ApiError> {
+        self.appel(
+            Methode::Get,
+            &format!("/comptabilite/exercices/{exercice}/comptes-annuels"),
+            None,
+        )
+        .await
+    }
+
+    /// `POST /comptabilite/exercices/{id}/comptes-annuels` : nouvelle version de travail (CG13b).
+    pub async fn cg_generer_comptes_annuels(
+        &self,
+        exercice: Uuid,
+    ) -> Result<EtatAnnuelDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/comptabilite/exercices/{exercice}/comptes-annuels"),
+            None,
+        )
+        .await
+    }
+
+    /// `POST /comptabilite/comptes-annuels/{id}/figer` (CG13b).
+    pub async fn cg_figer_comptes_annuels(&self, etat: Uuid) -> Result<EtatAnnuelDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/comptabilite/comptes-annuels/{etat}/figer"),
+            None,
+        )
+        .await
+    }
+
+    /// `POST /comptabilite/exercices/{id}/sceller` (CG16a).
+    pub async fn cg_sceller(&self, exercice: Uuid) -> Result<SceauDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/comptabilite/exercices/{exercice}/sceller"),
+            None,
+        )
+        .await
+    }
+
+    /// `GET /comptabilite/exercices/{id}/sceaux` : contrôle des sceaux (CG16a).
+    pub async fn cg_controler_sceaux(
+        &self,
+        exercice: Uuid,
+    ) -> Result<Vec<SceauControleDto>, ApiError> {
+        self.appel(
+            Methode::Get,
+            &format!("/comptabilite/exercices/{exercice}/sceaux"),
+            None,
+        )
+        .await
+    }
+
+    /// `POST /comptabilite/exercices/{id}/reprise` : balance d'ouverture à la bascule (CG18).
+    pub async fn cg_reprendre_balance(
+        &self,
+        exercice: Uuid,
+        b: &ReprendreBalanceBody,
+    ) -> Result<RepriseDto, ApiError> {
+        self.appel(
+            Methode::Post,
+            &format!("/comptabilite/exercices/{exercice}/reprise"),
+            Some(corps(b)?),
+        )
+        .await
+    }
+
+    /// `GET /comptabilite/analytique/synthese` : réalisé, unités et coûts de revient d'un axe (CG11).
+    pub async fn cg_synthese(&self, exercice: Uuid, axe: &str) -> Result<SyntheseDto, ApiError> {
+        self.appel(
+            Methode::Get,
+            &format!("/comptabilite/analytique/synthese?exercice={exercice}&axe={axe}"),
+            None,
+        )
+        .await
+    }
+
+    /// `GET /comptabilite/analytique/cles` (CG11).
+    pub async fn cg_cles(&self) -> Result<Vec<CleRepartitionDto>, ApiError> {
+        self.appel(Methode::Get, "/comptabilite/analytique/cles", None)
+            .await
+    }
 }
