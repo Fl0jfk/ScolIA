@@ -612,6 +612,8 @@ pub const REGISTRE: &[ClasseTable] = &[
     t("ent_cg_geste", "comptabilite", Portee::Etablissement).export(),
     t("ent_cg_journal", "comptabilite", Portee::Etablissement),
     t("ent_cg_periode", "comptabilite", Portee::Etablissement),
+    t("ent_cg_sceau", "comptabilite", Portee::Etablissement).export(),
+    t("ent_cg_sceau_tete", "comptabilite", Portee::Etablissement).export(),
     t("ent_cg_schema", "comptabilite", Portee::Etablissement),
     t("ent_cg_schema_ligne", "comptabilite", Portee::Etablissement).exc(Exception::SansHorodatage, "ligne de schéma figée, en ajout seul avec la version"),
     t("ent_cg_section", "comptabilite", Portee::Etablissement),

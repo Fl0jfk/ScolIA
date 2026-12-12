@@ -34,7 +34,7 @@ async fn vider(ent: &PgEnt) {
     let mut c = ent.pool_verif().acquire().await.unwrap();
     sqlx::query("SET session_replication_role = replica").execute(&mut *c).await.unwrap();
     for t in [
-        "ent_cg_etat_annuel_ligne", "ent_cg_etat_annuel", "ent_cg_fec", "ent_cg_ecriture_ligne", "ent_cg_ecriture", "ent_cg_schema_ligne", "ent_cg_schema", "ent_cg_tiers", "ent_cg_compteur",
+        "ent_cg_sceau_tete", "ent_cg_sceau", "ent_cg_etat_annuel_ligne", "ent_cg_etat_annuel", "ent_cg_fec", "ent_cg_ecriture_ligne", "ent_cg_ecriture", "ent_cg_schema_ligne", "ent_cg_schema", "ent_cg_tiers", "ent_cg_compteur",
         "ent_cg_journal", "ent_cg_compte", "ent_cg_periode", "ent_cg_exercice", "ent_cg_geste", "ent_cg_entite",
     ] {
         sqlx::query(&format!("DELETE FROM {t}")).execute(&mut *c).await.unwrap();
@@ -618,6 +618,74 @@ async fn cloture_exercice_et_a_nouveaux() {
         .await
         .unwrap();
     assert_eq!(gestes, 2);
+}
+
+/// CG18 : reprise de la balance d'ouverture (écart zéro avec les totaux déclarés, comptes de bilan, tiers par numéro, une seule fois).
+#[tokio::test]
+async fn reprise_de_la_balance_d_ouverture() {
+    let Some((ent, cast)) = labo().await else { return };
+    let c = cadre_cg(&ent, &cast).await;
+    let fam = tiers(&ent, &c, "famille", Some(c.fin_compte)).await;
+    let l = |n: &str, t: Option<&str>, dd, cc| LigneRepriseBody { compte_numero: n.into(), tiers_numero: t.map(String::from), debit_centimes: dd, credit_centimes: cc };
+    let corps = |total_d, total_c, lignes| ReprendreBalanceBody { reference: "Balance 2026-08-31".into(), total_debit_centimes: total_d, total_credit_centimes: total_c, lignes };
+    let bonnes = vec![l("411000", Some(fam.numero.as_str()), 1_200_00, 0), l("512000", None, 3_000_00, 0), l("101000", None, 0, 4_200_00)];
+    interdit(ent.cg_reprendre_balance_a(c.etab, c.compta, COMPTA, c.exercice, &corps(4_200_00, 4_200_00, bonnes.clone()), t(9, 15)).await);
+    // Écart avec la balance officielle, déséquilibre, compte de gestion, tiers manquant ou inconnu : refusés, rien d'écrit.
+    invalide(ent.cg_reprendre_balance_a(c.etab, c.sec, SEC, c.exercice, &corps(4_300_00, 4_200_00, bonnes.clone()), t(9, 15)).await);
+    invalide(ent.cg_reprendre_balance_a(c.etab, c.sec, SEC, c.exercice, &corps(4_200_00, 4_200_00, vec![l("512000", None, 100, 0), l("101000", None, 0, 90)]), t(9, 15)).await);
+    invalide(ent.cg_reprendre_balance_a(c.etab, c.sec, SEC, c.exercice, &corps(100, 100, vec![l("606100", None, 100, 0), l("101000", None, 0, 100)]), t(9, 15)).await);
+    invalide(ent.cg_reprendre_balance_a(c.etab, c.sec, SEC, c.exercice, &corps(1_200_00, 1_200_00, vec![l("411000", None, 1_200_00, 0), l("101000", None, 0, 1_200_00)]), t(9, 15)).await);
+    invalide(ent.cg_reprendre_balance_a(c.etab, c.sec, SEC, c.exercice, &corps(1_200_00, 1_200_00, vec![l("411000", Some("C999999"), 1_200_00, 0), l("101000", None, 0, 1_200_00)]), t(9, 15)).await);
+    let r = ent.cg_reprendre_balance_a(c.etab, c.sec, SEC, c.exercice, &corps(4_200_00, 4_200_00, bonnes.clone()), t(9, 16)).await.unwrap();
+    assert_eq!((r.nb_lignes, r.total_centimes), (3, 4_200_00));
+    let e = ent.cg_ecriture_a(c.etab, c.compta, COMPTA, r.ecriture_id).await.unwrap();
+    assert_eq!((e.etat.as_str(), e.date_ecriture), ("validee", d(2026, 9, 1)));
+    let bal = ent.cg_balance_a(c.etab, c.compta, COMPTA, c.exercice).await.unwrap();
+    assert_eq!(bal.iter().map(|x| x.debit_centimes).sum::<i64>(), 4_200_00);
+    assert_eq!(bal.iter().find(|x| x.compte_numero == "411000").unwrap().debit_centimes, 1_200_00);
+    // Une seule fois.
+    en_conflit(ent.cg_reprendre_balance_a(c.etab, c.sec, SEC, c.exercice, &corps(4_200_00, 4_200_00, bonnes), t(9, 17)).await);
+}
+
+/// CG16a : sceau posé sur un exercice propre, ajout seul, contrôle conforme puis altération (déclencheurs coupés) détectée.
+#[tokio::test]
+async fn sceaux_d_inalterabilite() {
+    let Some((ent, cast)) = labo().await else { return };
+    let c = cadre_cg(&ent, &cast).await;
+    let fam = tiers(&ent, &c, "famille", Some(c.fin_compte)).await;
+    invalide(ent.cg_sceller_a(c.etab, c.sec, SEC, c.exercice, t(9, 12)).await);
+    let mut ids = Vec::new();
+    for i in 0..3 {
+        ids.push(ent.cg_comptabiliser(c.etab, c.sec, &facture(Uuid::new_v4(), d(2026, 10, 5 + i), fam.id, 10_00, 0), false, t(9, 13)).await.unwrap().id);
+    }
+    ent.cg_valider_a(c.etab, c.compta, COMPTA, &ValiderBody { ecriture_ids: ids.clone() }, t(9, 14)).await.unwrap();
+    interdit(ent.cg_sceller_a(c.etab, c.compta, COMPTA, c.exercice, t(9, 15)).await);
+    let s1 = ent.cg_sceller_a(c.etab, c.sec, SEC, c.exercice, t(9, 15)).await.unwrap();
+    assert_eq!((s1.numero, s1.nb_ecritures, s1.nb_journaux), (1, 3, 1));
+    let ctl = ent.cg_controler_sceaux_a(c.etab, c.compta, COMPTA, c.exercice, t(9, 16)).await.unwrap();
+    assert_eq!(ctl.len(), 1);
+    assert!(ctl[0].conforme, "{:?}", ctl[0].anomalies);
+    // Ajout seul en base.
+    let m = sql_echoue(&ent, &format!("UPDATE ent_cg_sceau SET nb_ecritures = 9 WHERE id = '{}'", s1.id)).await;
+    assert!(m.contains("ajout seul"), "{m}");
+    let m = sql_echoue(&ent, &format!("DELETE FROM ent_cg_sceau_tete WHERE sceau_id = '{}'", s1.id)).await;
+    assert!(m.contains("ajout seul"), "{m}");
+    // Une écriture ajoutée après le sceau n'altère pas le premier ; un second sceau prend le numéro suivant.
+    let n = ent.cg_comptabiliser(c.etab, c.sec, &facture(Uuid::new_v4(), d(2026, 10, 9), fam.id, 5_00, 0), false, t(9, 17)).await.unwrap();
+    ent.cg_valider_a(c.etab, c.compta, COMPTA, &ValiderBody { ecriture_ids: vec![n.id] }, t(9, 18)).await.unwrap();
+    assert!(ent.cg_controler_sceaux_a(c.etab, c.compta, COMPTA, c.exercice, t(9, 19)).await.unwrap()[0].conforme);
+    assert_eq!(ent.cg_sceller_a(c.etab, c.sec, SEC, c.exercice, t(9, 20)).await.unwrap().numero, 2);
+    // Altération hors du service (déclencheurs coupés) : la tête du premier sceau ne correspond plus.
+    {
+        let mut cx = ent.pool_verif().acquire().await.unwrap();
+        sqlx::query("SET session_replication_role = replica").execute(&mut *cx).await.unwrap();
+        sqlx::query("UPDATE ent_cg_ecriture SET empreinte = repeat('c', 64) WHERE id = $1").bind(n.id).execute(&mut *cx).await.unwrap();
+        sqlx::query("SET session_replication_role = DEFAULT").execute(&mut *cx).await.unwrap();
+    }
+    let ctl = ent.cg_controler_sceaux_a(c.etab, c.compta, COMPTA, c.exercice, t(9, 21)).await.unwrap();
+    assert!(ctl.iter().any(|x| !x.conforme && x.anomalies.iter().any(|a| a.contains("a changé"))), "{ctl:?}");
+    // Un sceau n'est plus posé sur un exercice dont l'intégrité est rompue.
+    en_conflit(ent.cg_sceller_a(c.etab, c.sec, SEC, c.exercice, t(9, 22)).await);
 }
 
 /// CG11 : clé de répartition (poids, même axe), application à une ligne en parts exactes, unités d'œuvre, coûts de revient et

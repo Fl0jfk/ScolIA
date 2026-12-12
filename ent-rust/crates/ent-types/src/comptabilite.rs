@@ -465,6 +465,58 @@ pub struct SyntheseDto {
     pub produits_non_repartis_centimes: i64,
 }
 
+/// Un sceau d'inaltérabilité posé sur un exercice (CG16a).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SceauDto {
+    pub id: Uuid,
+    pub exercice_id: Uuid,
+    pub numero: i32,
+    pub nb_ecritures: i64,
+    pub nb_journaux: i32,
+    pub empreinte: String,
+    pub signature: String,
+    pub scelle_le: DateTime<Utc>,
+}
+
+/// Résultat du contrôle d'un sceau (CG16a) : conforme, ou la liste des anomalies relevées.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SceauControleDto {
+    pub sceau_id: Uuid,
+    pub numero: i32,
+    pub scelle_le: DateTime<Utc>,
+    pub conforme: bool,
+    pub anomalies: Vec<String>,
+}
+
+/// Ligne de la balance d'ouverture reprise à la bascule (CG18). Le tiers se désigne par son numéro, jamais par un nom.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LigneRepriseBody {
+    pub compte_numero: String,
+    pub tiers_numero: Option<String>,
+    pub debit_centimes: i64,
+    pub credit_centimes: i64,
+}
+
+/// Corps de `POST /comptabilite/exercices/{id}/reprise` (`comptabilite.parametrer`) : balance d'ouverture et totaux déclarés de la
+/// balance de clôture officielle (l'écart doit être nul).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReprendreBalanceBody {
+    pub reference: String,
+    pub total_debit_centimes: i64,
+    pub total_credit_centimes: i64,
+    pub lignes: Vec<LigneRepriseBody>,
+}
+
+/// Résultat d'une reprise : l'écriture d'à-nouveaux validée (CG18).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RepriseDto {
+    pub ecriture_id: Uuid,
+    pub nb_lignes: i64,
+    pub total_centimes: i64,
+}
+
 /// Une section d'un axe analytique (une activité, un séjour, un pôle, un site).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SectionDto {

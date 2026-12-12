@@ -416,6 +416,8 @@ mod comptabilite_cloture;
 mod comptabilite_etats;
 mod comptabilite_fec;
 mod comptabilite_plan;
+mod comptabilite_reprise;
+mod comptabilite_sceau;
 mod paie_rh3;
 mod paie_rh11;
 mod conseils_b3;

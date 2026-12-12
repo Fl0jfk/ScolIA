@@ -30,6 +30,9 @@ pub fn routes() -> Router<AppState> {
         .route("/comptabilite/exercices/{id}/fec", get(fec))
         .route("/comptabilite/exercices/{id}/preparation-cloture", get(preparer_cloture))
         .route("/comptabilite/exercices/{id}/cloturer", post(cloturer_exercice))
+        .route("/comptabilite/exercices/{id}/sceller", post(sceller))
+        .route("/comptabilite/exercices/{id}/reprise", post(reprendre_balance))
+        .route("/comptabilite/exercices/{id}/sceaux", get(controler_sceaux))
         .route("/comptabilite/exercices/{id}/comptes-annuels", get(comptes_annuels).post(generer_comptes_annuels))
         .route("/comptabilite/comptes-annuels/{id}/figer", post(figer_comptes_annuels))
         .route(
@@ -511,6 +514,30 @@ struct FiltreSynthese {
 async fn synthese(State(st): State<AppState>, s: EntSession, Query(f): Query<FiltreSynthese>) -> Res<Json<SyntheseDto>> {
     Ok(Json(
         st.ent.cg_synthese_a(s.etablissement_id, s.user_id, &s.role, f.exercice, &f.axe).await.map_err(map_db)?,
+    ))
+}
+
+/// Pose un sceau d'inaltérabilité sur un exercice (CG16a).
+async fn sceller(State(st): State<AppState>, s: EntSession, Path(id): Path<Uuid>) -> Res<Json<SceauDto>> {
+    Ok(Json(st.ent.cg_sceller_a(s.etablissement_id, s.user_id, &s.role, id, Utc::now()).await.map_err(map_db)?))
+}
+
+/// Contrôle les sceaux d'un exercice : têtes, signature, exhaustivité (CG16a).
+async fn controler_sceaux(State(st): State<AppState>, s: EntSession, Path(id): Path<Uuid>) -> Res<Json<Vec<SceauControleDto>>> {
+    Ok(Json(
+        st.ent.cg_controler_sceaux_a(s.etablissement_id, s.user_id, &s.role, id, Utc::now()).await.map_err(map_db)?,
+    ))
+}
+
+/// Reprend la balance d'ouverture à la bascule (CG18).
+async fn reprendre_balance(
+    State(st): State<AppState>,
+    s: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<ReprendreBalanceBody>,
+) -> Res<Json<RepriseDto>> {
+    Ok(Json(
+        st.ent.cg_reprendre_balance_a(s.etablissement_id, s.user_id, &s.role, id, &b, Utc::now()).await.map_err(map_db)?,
     ))
 }
 
