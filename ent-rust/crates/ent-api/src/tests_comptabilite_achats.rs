@@ -83,6 +83,26 @@ async fn achats_http_sans_session_et_sans_droit() {
         ("POST", format!("/comptabilite/achats/demandes/{id}/refuser"), Some(json!({ "motif": "non" }))),
         ("POST", format!("/comptabilite/achats/demandes/{id}/renvoyer"), Some(json!({ "motif": "à compléter" }))),
         ("POST", format!("/comptabilite/achats/demandes/{id}/annuler"), Some(json!({ "motif": "inutile" }))),
+        ("GET", "/comptabilite/achats/commandes".into(), None),
+        ("POST", "/comptabilite/achats/commandes".into(), Some(json!({ "demande_ids": [] }))),
+        ("GET", "/comptabilite/achats/commandes/reliquats".into(), None),
+        ("GET", format!("/comptabilite/achats/commandes/{id}"), None),
+        ("POST", format!("/comptabilite/achats/commandes/{id}/envoyer"), None),
+        ("POST", format!("/comptabilite/achats/commandes/{id}/annuler"), Some(json!({ "motif": "x" }))),
+        ("POST", format!("/comptabilite/achats/commandes/{id}/solder"), Some(json!({ "motif": "x" }))),
+        ("POST", format!("/comptabilite/achats/commandes/{id}/engagement"), Some(json!({ "compte_numero": "606400", "montant_centimes": 1, "motif": "x" }))),
+        ("POST", format!("/comptabilite/achats/commandes/{id}/receptions"), Some(json!({ "date_reception": "2026-12-01" }))),
+        ("GET", "/comptabilite/achats/contrats".into(), None),
+        ("GET", "/comptabilite/achats/contrats/a-echoir".into(), None),
+        ("GET", format!("/comptabilite/achats/contrats/{id}"), None),
+        (
+            "POST",
+            "/comptabilite/achats/contrats".into(),
+            Some(json!({ "fournisseur_id": id, "objet": "Assurance", "compte_numero": "616000", "periodicite": "annuelle",
+                "montant_echeance_ht_centimes": 1000, "date_debut": "2026-09-01", "date_fin": "2027-08-31" })),
+        ),
+        ("POST", format!("/comptabilite/achats/contrats/{id}/resilier"), Some(json!({ "motif": "x" }))),
+        ("POST", format!("/comptabilite/achats/contrats/{id}/echeances/{id}/commander"), None),
     ];
     for (m, u, c) in &routes {
         assert_eq!(appel(&app, m, u, None, c.clone()).await, StatusCode::UNAUTHORIZED, "{m} {u} sans session");

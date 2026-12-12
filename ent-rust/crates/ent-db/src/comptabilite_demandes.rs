@@ -21,7 +21,7 @@ use sqlx::PgConnection;
 use std::collections::BTreeMap;
 use uuid::Uuid;
 
-fn introuvable() -> EntDbError {
+pub(crate) fn introuvable() -> EntDbError {
     EntDbError::Domain(domain_eleve::DomainError::NotFound)
 }
 
@@ -215,7 +215,7 @@ async fn validations_de(conn: &mut PgConnection, etab: Uuid, id: Uuid) -> Result
         .collect())
 }
 
-async fn journaliser_validation(
+pub(crate) async fn journaliser_validation(
     conn: &mut PgConnection,
     etab: Uuid,
     demande: Uuid,
@@ -254,9 +254,9 @@ pub(crate) async fn verrou_disponible(conn: &mut PgConnection, entite: Uuid) -> 
     Ok(())
 }
 
-/// Montants engagés par les commandes en cours, par compte (CG4 les ajoute ; sans commande, zéro).
-pub(crate) async fn engage_par_compte(_conn: &mut PgConnection, _etab: Uuid, _entite: Uuid) -> Result<BTreeMap<Uuid, i64>, EntDbError> {
-    Ok(BTreeMap::new())
+/// Montants engagés par les commandes en cours, par compte (engagements non libérés, CG4).
+pub(crate) async fn engage_par_compte(conn: &mut PgConnection, etab: Uuid, _entite: Uuid) -> Result<BTreeMap<Uuid, i64>, EntDbError> {
+    crate::comptabilite_commandes::engage_par_compte(conn, etab).await
 }
 
 /// (compte, numéro, libellé, classe, montant de la demande) → disponible après la demande, pour chaque compte.
@@ -441,20 +441,20 @@ async fn detail(
 }
 
 /// Lignes résolues d'une saisie : compte d'imputation, montants.
-struct LigneResolue {
-    designation: String,
-    quantite: i32,
-    unite: String,
-    pu: i64,
-    tva_bp: i32,
-    ht: i64,
-    tva: i64,
-    compte: Uuid,
-    categorie: Option<Uuid>,
-    article: Option<Uuid>,
+pub(crate) struct LigneResolue {
+    pub(crate) designation: String,
+    pub(crate) quantite: i32,
+    pub(crate) unite: String,
+    pub(crate) pu: i64,
+    pub(crate) tva_bp: i32,
+    pub(crate) ht: i64,
+    pub(crate) tva: i64,
+    pub(crate) compte: Uuid,
+    pub(crate) categorie: Option<Uuid>,
+    pub(crate) article: Option<Uuid>,
 }
 
-async fn resoudre_lignes(
+pub(crate) async fn resoudre_lignes(
     conn: &mut PgConnection,
     etab: Uuid,
     entite: Uuid,
@@ -584,7 +584,7 @@ async fn ecrire_lignes(conn: &mut PgConnection, etab: Uuid, demande: Uuid, ligne
     Ok((ht, tva))
 }
 
-async fn fournisseur_actif(conn: &mut PgConnection, etab: Uuid, id: Uuid) -> Result<(), EntDbError> {
+pub(crate) async fn fournisseur_actif(conn: &mut PgConnection, etab: Uuid, id: Uuid) -> Result<(), EntDbError> {
     let etat: Option<String> = sqlx::query_scalar("SELECT etat FROM ent_cg_fournisseur WHERE etablissement_id = $1 AND id = $2")
         .bind(etab)
         .bind(id)
@@ -1224,14 +1224,16 @@ impl PgEnt {
 
     /// Détail d'une demande avec ses contrôles : son demandeur, ou le détenteur d'un droit de valider ou de commander.
     pub async fn cg_demande_a(&self, etab: Uuid, actor: Uuid, role: &str, id: Uuid) -> Result<DemandeDetailDto, EntDbError> {
+        let gere = self.demande_a_droit(etab, actor, role, Action::AchatsValider).await?
+            || self.demande_a_droit(etab, actor, role, Action::AchatsCommander).await?
+            || self.demande_a_droit(etab, actor, role, Action::BudgetVoter).await?;
+        if !gere && !self.demande_a_droit(etab, actor, role, Action::AchatsDemander).await? {
+            return Err(EntDbError::Forbidden);
+        }
         let mut tx = TenantTx::begin(self.pool(), etab).await.map_err(db)?;
         let entite = entite_id(&mut tx, etab).await?;
         let (demandeur, _) = demande_verrouillee_lecture(&mut tx, etab, entite, id).await?;
-        if demandeur != actor
-            && !self.demande_a_droit(etab, actor, role, Action::AchatsValider).await?
-            && !self.demande_a_droit(etab, actor, role, Action::AchatsCommander).await?
-            && !self.demande_a_droit(etab, actor, role, Action::BudgetVoter).await?
-        {
+        if demandeur != actor && !gere {
             return Err(EntDbError::Forbidden);
         }
         let d = detail(&mut tx, etab, entite, id, Utc::now()).await?;

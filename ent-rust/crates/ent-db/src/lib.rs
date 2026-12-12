@@ -412,6 +412,7 @@ mod comptabilite_analytique;
 mod comptabilite_budget;
 mod comptabilite_faits;
 mod comptabilite_fec;
+mod comptabilite_commandes;
 mod comptabilite_demandes;
 mod comptabilite_fournisseurs;
 mod comptabilite_plan;

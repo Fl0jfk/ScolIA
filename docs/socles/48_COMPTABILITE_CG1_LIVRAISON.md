@@ -52,3 +52,15 @@ Migration 2968, module `comptabilite_demandes.rs`, routes `/comptabilite/achats/
 **Droits (D-017, aucun rôle par défaut)** : `achats.demander`, `achats.valider`, `achats.commander` (gestion du catalogue).
 
 Hors de ce lot : l'engagement budgétaire réel (`engage_par_compte`, CG4), les écrans (CG-W).
+
+## Lot CG4 : commandes, engagements, contrats, réceptions (2026-12-12)
+
+Migrations 2969 et 2970, module `comptabilite_commandes.rs`, routes `/comptabilite/achats/commandes/*` et `/comptabilite/achats/contrats/*`.
+
+**Commande (§11.2)** : une ou plusieurs demandes validées d'un même fournisseur (ou, en urgence, aucune demande avec motif obligatoire visible du responsable ; au-delà du seuil de direction, `budget.voter` en plus de `achats.commander`). Numéro `CMD-AAAA-NNNNN` sans trou. **Engagement** par compte à la création (TTC quand la TVA n'est pas récupérable, R-CG16) : il remplace la réservation de la demande dans le calcul du disponible. Un dépassement est une décision tracée (`depassement`), jamais une interdiction (R-CG17). L'engagement se consomme à la facture, s'ajuste (alerte au-delà de la tolérance des réglages) et se libère à l'annulation ou au solde ; ses mouvements sont en ajout seul. Annulation (émise, sans réception, motif) : les demandes redeviennent « validée », l'échéance de contrat redevient « prévue ».
+
+**Contrats** : échéancier généré selon la périodicité, alerte de reconduction tacite (`date limite = fin − préavis`), résiliation motivée, commande d'une échéance qui engage son montant.
+
+**Réceptions (§11.3)** : totale ou partielle, service fait, écarts (manquant, abîmé, non conforme), surlivraison signalée mais acceptée, reliquats avec relance proposée quand la livraison prévue est dépassée. Droit `achats.receptionner`, ou demandeur d'une des demandes de la commande (les siennes seulement).
+
+Hors de ce lot (déclaré) : envoi de la commande par courriel avec aperçu (la route note seulement l'envoi), photo du bon de livraison, régie d'avances, engagement pluriannuel des contrats au-delà de l'exercice.

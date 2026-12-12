@@ -41,6 +41,22 @@ pub(crate) async fn vider_achats(ent: &PgEnt) {
     let mut c = ent.pool_verif().acquire().await.unwrap();
     sqlx::query("SET session_replication_role = replica").execute(&mut *c).await.unwrap();
     for t in [
+        "ent_cg_reception_ligne",
+        "ent_cg_reception",
+        "ent_cg_engagement_mouvement",
+        "ent_cg_engagement",
+        "ent_cg_commande_ligne",
+        "ent_cg_commande_demande",
+        "ent_cg_contrat_echeance",
+        "ent_cg_commande",
+        "ent_cg_contrat",
+        "ent_cg_demande_validation",
+        "ent_cg_demande_devis",
+        "ent_cg_demande_ligne",
+        "ent_cg_demande",
+        "ent_cg_catalogue_article",
+        "ent_cg_budget_ligne",
+        "ent_cg_budget",
         "ent_cg_fournisseur_vigilance",
         "ent_cg_fournisseur_banque",
         "ent_cg_fournisseur_contact",
@@ -895,4 +911,269 @@ async fn cg3_devis_et_disponible_sous_concurrence() {
     let s = ent.cg_soumettre_demande_a(c.etab, prof, PROF, troisieme.demande.id, &SoumettreDemandeBody::default(), t(10, 19)).await.unwrap();
     assert!(s.demande.depassement, "la troisième voit les réservations des deux premières");
     assert_eq!(s.controles.disponibles[0].reserve_centimes, 96_000);
+}
+
+// ───────────────────────── CG4 : commandes, engagements, contrats, réceptions ─────────────────────────
+
+fn d_(a: i32, m: u32, j: u32) -> NaiveDate {
+    d(a, m, j)
+}
+
+/// Cadre des commandes : le secrétariat commande et réceptionne, la comptabilité valide, la direction vote le budget (606300 et 606400
+/// à 1 000 € chacun).
+pub(crate) async fn cadre_commandes(ent: &PgEnt, cast: &crate::seed::LaboCast) -> (Ach, Uuid) {
+    let (c, prof) = cadre_demandes(ent, cast).await;
+    donner(ent, c.etab, c.sec, &["achats.receptionner"]).await;
+    budget_vote(ent, &c, &[("606300", 100_000), ("606400", 100_000), ("616000", 1_000_000)]).await;
+    (c, prof)
+}
+
+/// Demande à un fournisseur, soumise puis validée par la comptabilité.
+pub(crate) async fn demande_validee(ent: &PgEnt, c: &Ach, prof: Uuid, fournisseur: Uuid, objet: &str, lignes: Vec<LigneDemandeBody>, minute: u32) -> Uuid {
+    let d = ent
+        .cg_creer_demande_a(c.etab, prof, PROF, &CreerDemandeBody { fournisseur_id: Some(fournisseur), ..demande(objet, lignes) }, t(10, 8))
+        .await
+        .unwrap();
+    ent.cg_soumettre_demande_a(c.etab, prof, PROF, d.demande.id, &SoumettreDemandeBody::default(), t(10, 9)).await.unwrap();
+    let v = ent.cg_valider_demande_a(c.etab, c.compta, COMPTA, d.demande.id, &DecisionDemandeBody::default(), t(10, 10 + minute % 10)).await.unwrap();
+    assert_eq!(v.demande.etat, "validee", "{objet}");
+    d.demande.id
+}
+
+fn par_demandes(ids: &[Uuid]) -> CreerCommandeBody {
+    CreerCommandeBody { demande_ids: ids.to_vec(), ..Default::default() }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn cg4_commande_engagement_annulation() {
+    let Some((ent, cast)) = labo().await else { return };
+    let (c, prof) = cadre_commandes(&ent, &cast).await;
+    let f = fournisseur(&ent, &c, "Papeterie du Nord", None).await;
+    let g = fournisseur(&ent, &c, "Entretien Rouennais", None).await;
+    let d1 = demande_validee(&ent, &c, prof, f.id, "Cartouches", vec![ligne("Cartouches", 4, 10_000, "606400")], 1).await;
+    let d2 = demande_validee(&ent, &c, prof, f.id, "Papier", vec![ligne("Ramettes", 2, 5_000, "606400")], 2).await;
+    let d3 = demande_validee(&ent, &c, prof, g.id, "Produits", vec![ligne("Produits", 1, 20_000, "606300")], 3).await;
+    let brouillon = ent.cg_creer_demande_a(c.etab, prof, PROF, &CreerDemandeBody { fournisseur_id: Some(f.id), ..demande("Brouillon", vec![ligne("x", 1, 100, "606400")]) }, t(10, 8)).await.unwrap();
+    // Droits : demandeur et direction ne commandent pas.
+    interdit(ent.cg_creer_commande_a(c.etab, prof, PROF, &par_demandes(&[d1]), t(10, 12)).await);
+    interdit(ent.cg_creer_commande_a(c.etab, c.dir, DIR, &par_demandes(&[d1]), t(10, 12)).await);
+    // Seules des demandes validées d'un même fournisseur.
+    en_conflit(ent.cg_creer_commande_a(c.etab, c.sec, SEC, &par_demandes(&[brouillon.demande.id]), t(10, 12)).await);
+    en_conflit(ent.cg_creer_commande_a(c.etab, c.sec, SEC, &par_demandes(&[d1, d3]), t(10, 12)).await);
+    invalide(ent.cg_creer_commande_a(c.etab, c.sec, SEC, &CreerCommandeBody { demande_ids: vec![d1], motif_sans_demande: Some("x".into()), ..Default::default() }, t(10, 12)).await);
+    // Deux demandes du même fournisseur : une commande, un engagement TTC (60 000) sur 606400.
+    let cmd = ent.cg_creer_commande_a(c.etab, c.sec, SEC, &par_demandes(&[d1, d2]), t(10, 13)).await.unwrap();
+    assert_eq!(cmd.commande.numero, "CMD-2026-00001");
+    assert_eq!((cmd.commande.total_ht_centimes, cmd.commande.total_ttc_centimes, cmd.commande.etat.as_str()), (50_000, 60_000, "emise"));
+    assert_eq!(cmd.lignes.len(), 2);
+    assert_eq!(cmd.demandes.len(), 2);
+    assert_eq!((cmd.engagements.len(), cmd.engagements[0].montant_courant_centimes), (1, 60_000));
+    assert!(!cmd.commande.depassement);
+    for d in [d1, d2] {
+        assert_eq!(ent.cg_demande_a(c.etab, prof, PROF, d).await.unwrap().demande.etat, "commandee");
+    }
+    // Une demande déjà commandée ne se commande plus.
+    en_conflit(ent.cg_creer_commande_a(c.etab, c.sec, SEC, &par_demandes(&[d1]), t(10, 13)).await);
+    // L'engagement pèse sur le disponible : 1 000 − 600 € engagés − 600 € demandés < 0.
+    let d4 = ent.cg_creer_demande_a(c.etab, prof, PROF, &demande("Gros besoin", vec![ligne("Fournitures", 1, 50_000, "606400")]), t(10, 14)).await.unwrap();
+    let s = ent.cg_soumettre_demande_a(c.etab, prof, PROF, d4.demande.id, &SoumettreDemandeBody::default(), t(10, 14)).await.unwrap();
+    assert!(s.demande.depassement);
+    assert_eq!(s.controles.disponibles[0].reserve_centimes, 60_000);
+    // Envoi : une seule fois.
+    let e = ent.cg_envoyer_commande_a(c.etab, c.sec, SEC, cmd.commande.id, t(10, 15)).await.unwrap();
+    assert!(e.commande.envoyee_le.is_some());
+    en_conflit(ent.cg_envoyer_commande_a(c.etab, c.sec, SEC, cmd.commande.id, t(10, 16)).await);
+    // Annulation : motif obligatoire, droit de commander ; libère l'engagement, remet les demandes à « validée ».
+    invalide(ent.cg_annuler_commande_a(c.etab, c.sec, SEC, cmd.commande.id, &DecisionDemandeBody::default(), t(10, 17)).await);
+    interdit(ent.cg_annuler_commande_a(c.etab, prof, PROF, cmd.commande.id, &DecisionDemandeBody { motif: Some("x".into()) }, t(10, 17)).await);
+    let a = ent.cg_annuler_commande_a(c.etab, c.sec, SEC, cmd.commande.id, &DecisionDemandeBody { motif: Some("Fournisseur en rupture".into()) }, t(10, 18)).await.unwrap();
+    assert_eq!((a.commande.etat.as_str(), a.engagements[0].libere_motif.as_deref()), ("annulee", Some("annulation")));
+    en_conflit(ent.cg_annuler_commande_a(c.etab, c.sec, SEC, cmd.commande.id, &DecisionDemandeBody { motif: Some("encore".into()) }, t(10, 19)).await);
+    for d in [d1, d2] {
+        assert_eq!(ent.cg_demande_a(c.etab, prof, PROF, d).await.unwrap().demande.etat, "validee");
+    }
+    // Numérotation sans trou : la commande annulée garde son numéro, la suivante prend le suivant.
+    let cmd2 = ent.cg_creer_commande_a(c.etab, c.sec, SEC, &par_demandes(&[d1, d2]), t(11, 9)).await.unwrap();
+    assert_eq!(cmd2.commande.numero, "CMD-2026-00002");
+    // Lecture : le demandeur voit sa commande, pas celle d'un autre ; la liste suit.
+    assert_eq!(ent.cg_commande_a(c.etab, prof, PROF, cmd2.commande.id).await.unwrap().commande.numero, "CMD-2026-00002");
+    interdit(ent.cg_commande_a(c.etab, Uuid::new_v4(), PROF, cmd2.commande.id).await);
+    assert_eq!(ent.cg_commandes_a(c.etab, c.sec, SEC, &FiltreCommandes::default()).await.unwrap().len(), 2);
+    assert_eq!(ent.cg_commandes_a(c.etab, prof, PROF, &FiltreCommandes::default()).await.unwrap().len(), 2);
+    assert_eq!(ent.cg_commandes_a(c.etab, c.sec, SEC, &FiltreCommandes { etat: Some("annulee".into()), fournisseur_id: None }).await.unwrap().len(), 1);
+    invalide(ent.cg_commandes_a(c.etab, c.sec, SEC, &FiltreCommandes { etat: Some("autre".into()), fournisseur_id: None }).await);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn cg4_commande_sans_demande_et_depassement() {
+    let Some((ent, cast)) = labo().await else { return };
+    let (c, _prof) = cadre_commandes(&ent, &cast).await;
+    let f = fournisseur(&ent, &c, "Plombier Express", None).await;
+    let urgence = |ht: i64, motif: Option<&str>| CreerCommandeBody {
+        fournisseur_id: Some(f.id),
+        objet: Some("Fuite en salle 12".into()),
+        motif_sans_demande: motif.map(Into::into),
+        lignes: vec![ligne("Réparation", 1, ht, "606300")],
+        ..Default::default()
+    };
+    invalide(ent.cg_creer_commande_a(c.etab, c.sec, SEC, &urgence(20_000, None), t(10, 9)).await);
+    invalide(ent.cg_creer_commande_a(c.etab, c.sec, SEC, &CreerCommandeBody { lignes: vec![], ..urgence(20_000, Some("Fuite")) }, t(10, 9)).await);
+    let ok = ent.cg_creer_commande_a(c.etab, c.sec, SEC, &urgence(20_000, Some("Fuite active, intervention le jour même")), t(10, 9)).await.unwrap();
+    assert_eq!(ok.commande.motif_sans_demande.as_deref(), Some("Fuite active, intervention le jour même"));
+    assert!(ok.demandes.is_empty() && !ok.commande.depassement);
+    // Au-delà du seuil de direction (5 000 € TTC), la direction seule commande sans demande : droit de voter le budget en plus.
+    interdit(ent.cg_creer_commande_a(c.etab, c.sec, SEC, &urgence(500_000, Some("Toiture")), t(10, 10)).await);
+    donner(&ent, c.etab, c.dir, &["achats.commander"]).await;
+    donner(&ent, c.etab, c.sec, &["budget.voter"]).await;
+    // R-CG17 : le dépassement du disponible est tracé, pas interdit.
+    let gros = ent.cg_creer_commande_a(c.etab, c.sec, SEC, &urgence(500_000, Some("Toiture endommagée par la tempête")), t(10, 11)).await.unwrap();
+    assert!(gros.commande.depassement);
+    assert_eq!(gros.engagements[0].montant_courant_centimes, 600_000);
+    // Fournisseur bloqué : plus de commande.
+    ent.cg_bloquer_fournisseur_a(c.etab, c.sec, SEC, f.id, &MotifBody { motif: "Litige".into() }, t(10, 12)).await.unwrap();
+    en_conflit(ent.cg_creer_commande_a(c.etab, c.sec, SEC, &urgence(1_000, Some("Encore")), t(10, 13)).await);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn cg4_receptions_reliquats_et_solde() {
+    let Some((ent, cast)) = labo().await else { return };
+    let (c, prof) = cadre_commandes(&ent, &cast).await;
+    let f = fournisseur(&ent, &c, "Papeterie du Nord", None).await;
+    let d = demande_validee(&ent, &c, prof, f.id, "Fournitures", vec![ligne("Ramettes", 10, 500, "606400"), ligne("Cartons", 5, 300, "606400")], 1).await;
+    let cmd = ent
+        .cg_creer_commande_a(c.etab, c.sec, SEC, &CreerCommandeBody { demande_ids: vec![d], date_livraison_prevue: Some(d_(2026, 12, 5)), ..Default::default() }, t(10, 12))
+        .await
+        .unwrap();
+    let (la, lb) = (cmd.lignes[0].id, cmd.lignes[1].id);
+    let rec = |lignes: Vec<ReceptionLigneBody>, jour: NaiveDate| EnregistrerReceptionBody { date_reception: jour, lignes, ..Default::default() };
+    let l = |id: Uuid, ok: i32, ecart: i32, nat: Option<&str>| ReceptionLigneBody { commande_ligne_id: id, quantite_conforme: ok, quantite_ecart: ecart, ecart_nature: nat.map(Into::into), commentaire: None };
+    // Droit : la comptabilité (ni droit de réceptionner, ni demandeur) ne reçoit pas ; le demandeur reçoit sa commande.
+    interdit(ent.cg_enregistrer_reception_a(c.etab, c.compta, COMPTA, cmd.commande.id, &rec(vec![l(la, 1, 0, None)], d_(2026, 12, 11)), t(12, 9)).await);
+    // Refus : date future, ligne étrangère, écart sans nature, doublon, rien.
+    invalide(ent.cg_enregistrer_reception_a(c.etab, prof, PROF, cmd.commande.id, &rec(vec![l(la, 1, 0, None)], d_(2026, 12, 31)), t(12, 9)).await);
+    invalide(ent.cg_enregistrer_reception_a(c.etab, prof, PROF, cmd.commande.id, &rec(vec![l(Uuid::new_v4(), 1, 0, None)], d_(2026, 12, 11)), t(12, 9)).await);
+    invalide(ent.cg_enregistrer_reception_a(c.etab, prof, PROF, cmd.commande.id, &rec(vec![l(la, 1, 1, None)], d_(2026, 12, 11)), t(12, 9)).await);
+    invalide(ent.cg_enregistrer_reception_a(c.etab, prof, PROF, cmd.commande.id, &rec(vec![l(la, 1, 0, None), l(la, 1, 0, None)], d_(2026, 12, 11)), t(12, 9)).await);
+    invalide(ent.cg_enregistrer_reception_a(c.etab, prof, PROF, cmd.commande.id, &rec(vec![l(la, 0, 0, None)], d_(2026, 12, 11)), t(12, 9)).await);
+    invalide(ent.cg_enregistrer_reception_a(c.etab, prof, PROF, cmd.commande.id, &rec(vec![], d_(2026, 12, 11)), t(12, 9)).await);
+    // Réception partielle : 6 ramettes sur 10.
+    let r1 = ent.cg_enregistrer_reception_a(c.etab, prof, PROF, cmd.commande.id, &rec(vec![l(la, 6, 0, None)], d_(2026, 12, 11)), t(12, 9)).await.unwrap();
+    assert_eq!((r1.commande_etat.as_str(), r1.reception.numero.as_str(), r1.alertes.len()), ("partielle", "REC-2026-00001", 0));
+    let reliquats = ent.cg_reliquats_a(c.etab, c.sec, SEC, t(12, 10)).await.unwrap();
+    assert_eq!(reliquats.iter().map(|r| r.reste_a_recevoir).collect::<Vec<_>>(), vec![4, 5]);
+    assert!(reliquats.iter().all(|r| r.en_retard && r.relance_proposee), "livraison prévue le 5 décembre, dépassée");
+    interdit(ent.cg_reliquats_a(c.etab, prof, PROF, t(12, 10)).await);
+    // Seconde réception : 3 ramettes conformes et 1 abîmée, 5 cartons ; la 10e ramette manque encore.
+    let r2 = ent
+        .cg_enregistrer_reception_a(c.etab, c.sec, SEC, cmd.commande.id, &rec(vec![l(la, 3, 1, Some("abime")), l(lb, 5, 0, None)], d_(2026, 12, 12)), t(12, 11))
+        .await
+        .unwrap();
+    assert_eq!(r2.commande_etat, "partielle");
+    assert_eq!(r2.alertes.len(), 1, "l'écart abîmé est signalé : {:?}", r2.alertes);
+    // Surlivraison : 2 ramettes de trop sont signalées mais acceptées ; la commande est reçue.
+    let r3 = ent.cg_enregistrer_reception_a(c.etab, c.sec, SEC, cmd.commande.id, &rec(vec![l(la, 3, 0, None)], d_(2026, 12, 12)), t(12, 12)).await.unwrap();
+    assert_eq!(r3.commande_etat, "recue");
+    assert!(r3.alertes.iter().any(|a| a.contains("surlivraison")));
+    assert_eq!(r3.reception.lignes[0].alerte.as_deref(), Some("surlivraison"));
+    en_conflit(ent.cg_enregistrer_reception_a(c.etab, c.sec, SEC, cmd.commande.id, &rec(vec![l(la, 1, 0, None)], d_(2026, 12, 12)), t(12, 13)).await);
+    assert!(ent.cg_reliquats_a(c.etab, c.sec, SEC, t(12, 14)).await.unwrap().is_empty());
+    // Une commande réceptionnée ne s'annule plus : on la solde (motif obligatoire), ce qui libère l'engagement et ferme la demande.
+    en_conflit(ent.cg_annuler_commande_a(c.etab, c.sec, SEC, cmd.commande.id, &DecisionDemandeBody { motif: Some("x".into()) }, t(12, 15)).await);
+    invalide(ent.cg_solder_commande_a(c.etab, c.sec, SEC, cmd.commande.id, &DecisionDemandeBody::default(), t(12, 15)).await);
+    let s = ent.cg_solder_commande_a(c.etab, c.sec, SEC, cmd.commande.id, &DecisionDemandeBody { motif: Some("Reçue, facturée".into()) }, t(12, 16)).await.unwrap();
+    assert_eq!((s.commande.etat.as_str(), s.engagements[0].libere_motif.as_deref()), ("close", Some("solde")));
+    assert_eq!(s.receptions.len(), 3);
+    assert_eq!(ent.cg_demande_a(c.etab, prof, PROF, d).await.unwrap().demande.etat, "close");
+    en_conflit(ent.cg_solder_commande_a(c.etab, c.sec, SEC, cmd.commande.id, &DecisionDemandeBody { motif: Some("encore".into()) }, t(12, 17)).await);
+    // Service fait : une prestation sans ligne de réception constate tout le reste.
+    let svc = ent
+        .cg_creer_commande_a(
+            c.etab,
+            c.sec,
+            SEC,
+            &CreerCommandeBody {
+                fournisseur_id: Some(f.id),
+                objet: Some("Formation incendie".into()),
+                motif_sans_demande: Some("Obligation réglementaire".into()),
+                lignes: vec![ligne("Formation", 1, 30_000, "606300")],
+                ..Default::default()
+            },
+            t(12, 18),
+        )
+        .await
+        .unwrap();
+    let sf = ent
+        .cg_enregistrer_reception_a(c.etab, c.sec, SEC, svc.commande.id, &EnregistrerReceptionBody { nature: Some("service_fait".into()), date_reception: d_(2026, 12, 12), ..Default::default() }, t(12, 19))
+        .await
+        .unwrap();
+    assert_eq!((sf.commande_etat.as_str(), sf.reception.nature.as_str()), ("recue", "service_fait"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn cg4_contrats_echeances_et_engagement() {
+    let Some((ent, cast)) = labo().await else { return };
+    let (c, _prof) = cadre_commandes(&ent, &cast).await;
+    let f = fournisseur(&ent, &c, "Assurances Seine", None).await;
+    let corps = |periodicite: &str| CreerContratBody {
+        fournisseur_id: f.id,
+        objet: "Assurance multirisque".into(),
+        compte_numero: "616000".into(),
+        tva_bp: Some(0),
+        periodicite: periodicite.into(),
+        montant_echeance_ht_centimes: 250_000,
+        date_debut: d_(2026, 9, 1),
+        date_fin: d_(2027, 8, 31),
+        reconduction_tacite: true,
+        preavis_jours: Some(60),
+    };
+    interdit(ent.cg_creer_contrat_a(c.etab, c.compta, COMPTA, &corps("trimestrielle"), t(10, 9)).await);
+    invalide(ent.cg_creer_contrat_a(c.etab, c.sec, SEC, &corps("hebdomadaire"), t(10, 9)).await);
+    invalide(ent.cg_creer_contrat_a(c.etab, c.sec, SEC, &CreerContratBody { compte_numero: "512000".into(), ..corps("trimestrielle") }, t(10, 9)).await);
+    invalide(ent.cg_creer_contrat_a(c.etab, c.sec, SEC, &CreerContratBody { date_fin: d_(2026, 8, 1), ..corps("trimestrielle") }, t(10, 9)).await);
+    let ct = ent.cg_creer_contrat_a(c.etab, c.sec, SEC, &corps("trimestrielle"), t(10, 10)).await.unwrap();
+    assert_eq!(ct.contrat.numero, "CT-2026-00001");
+    assert_eq!(ct.echeances.len(), 4, "septembre, décembre, mars, juin");
+    assert_eq!(ct.contrat.date_limite_resiliation, d_(2027, 7, 2));
+    // Alerte de reconduction tacite : hors horizon d'abord, dans l'horizon ensuite.
+    assert!(ent.cg_contrats_a_echoir_a(c.etab, c.sec, SEC, 30, t(10, 11)).await.unwrap().is_empty());
+    assert_eq!(ent.cg_contrats_a_echoir_a(c.etab, c.sec, SEC, 365, t(10, 11)).await.unwrap().len(), 1);
+    invalide(ent.cg_contrats_a_echoir_a(c.etab, c.sec, SEC, 0, t(10, 11)).await);
+    // Commander l'échéance 2 : une commande rattachée, un engagement de 2 500 € (sans TVA).
+    let e2 = ct.echeances[1].id;
+    let cmd = ent.cg_commander_echeance_a(c.etab, c.sec, SEC, ct.contrat.id, e2, t(10, 12)).await.unwrap();
+    assert_eq!((cmd.commande.contrat_id, cmd.engagements[0].montant_courant_centimes), (Some(ct.contrat.id), 250_000));
+    en_conflit(ent.cg_commander_echeance_a(c.etab, c.sec, SEC, ct.contrat.id, e2, t(10, 13)).await);
+    assert_eq!(ent.cg_contrat_a(c.etab, c.sec, SEC, ct.contrat.id).await.unwrap().echeances[1].commande_id, Some(cmd.commande.id));
+    // Ajustement de l'engagement : écart toléré (≤ 5 € ou 2 %) sans alerte, grand écart avec alerte ; motif obligatoire.
+    let ajuste = |m: i64, motif: &str| AjusterEngagementBody { compte_numero: "616000".into(), montant_centimes: m, motif: motif.into() };
+    invalide(ent.cg_ajuster_engagement_a(c.etab, c.sec, SEC, cmd.commande.id, &ajuste(251_000, ""), t(10, 14)).await);
+    interdit(ent.cg_ajuster_engagement_a(c.etab, c.compta, COMPTA, cmd.commande.id, &ajuste(251_000, "Écart"), t(10, 14)).await);
+    en_conflit(ent.cg_ajuster_engagement_a(c.etab, c.sec, SEC, cmd.commande.id, &AjusterEngagementBody { compte_numero: "606300".into(), ..ajuste(1, "x") }, t(10, 14)).await);
+    let petit = ent.cg_ajuster_engagement_a(c.etab, c.sec, SEC, cmd.commande.id, &ajuste(251_000, "Frais de dossier"), t(10, 15)).await.unwrap();
+    assert!(!petit.alerte);
+    assert_eq!(petit.engagement.montant_courant_centimes, 251_000);
+    let grand = ent.cg_ajuster_engagement_a(c.etab, c.sec, SEC, cmd.commande.id, &ajuste(300_000, "Surprime"), t(10, 16)).await.unwrap();
+    assert!(grand.alerte);
+    // Consommation à la facture (service interne repris par CG6) : jamais en dessous de zéro, puis libération au solde.
+    {
+        let mut tx = crate::tenant_tx::TenantTx::begin(ent.pool(), c.etab).await.unwrap();
+        let compte: Uuid = sqlx::query_scalar("SELECT id FROM ent_cg_compte WHERE etablissement_id = $1 AND numero = '616000'").bind(c.etab).fetch_one(&mut *tx).await.unwrap();
+        let pris = crate::comptabilite_commandes::engagement_consommer(&mut tx, c.etab, cmd.commande.id, compte, 100_000, c.sec, t(10, 17)).await.unwrap();
+        assert_eq!(pris, 100_000);
+        let pris = crate::comptabilite_commandes::engagement_consommer(&mut tx, c.etab, cmd.commande.id, compte, 900_000, c.sec, t(10, 17)).await.unwrap();
+        assert_eq!(pris, 200_000, "plafonné à ce qui reste");
+        tx.commit().await.unwrap();
+    }
+    let apres = ent.cg_commande_a(c.etab, c.sec, SEC, cmd.commande.id).await.unwrap();
+    assert_eq!(apres.engagements[0].montant_courant_centimes, 0);
+    // Annuler la commande remet l'échéance à « prévue » ; résilier annule les échéances prévues.
+    ent.cg_annuler_commande_a(c.etab, c.sec, SEC, cmd.commande.id, &DecisionDemandeBody { motif: Some("Contrat renégocié".into()) }, t(10, 18)).await.unwrap();
+    assert_eq!(ent.cg_contrat_a(c.etab, c.sec, SEC, ct.contrat.id).await.unwrap().echeances[1].etat, "prevue");
+    invalide(ent.cg_resilier_contrat_a(c.etab, c.sec, SEC, ct.contrat.id, &DecisionDemandeBody::default(), t(10, 19)).await);
+    let r = ent.cg_resilier_contrat_a(c.etab, c.sec, SEC, ct.contrat.id, &DecisionDemandeBody { motif: Some("Changement d'assureur".into()) }, t(10, 19)).await.unwrap();
+    assert_eq!(r.contrat.etat, "resilie");
+    assert!(r.echeances.iter().all(|e| e.etat == "annulee"));
+    en_conflit(ent.cg_commander_echeance_a(c.etab, c.sec, SEC, ct.contrat.id, e2, t(10, 20)).await);
+    en_conflit(ent.cg_resilier_contrat_a(c.etab, c.sec, SEC, ct.contrat.id, &DecisionDemandeBody { motif: Some("encore".into()) }, t(10, 21)).await);
+    assert!(ent.cg_contrats_a_echoir_a(c.etab, c.sec, SEC, 365, t(10, 22)).await.unwrap().is_empty());
 }

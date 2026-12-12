@@ -51,6 +51,19 @@ pub fn routes() -> Router<AppState> {
         .route("/comptabilite/achats/demandes/{id}/refuser", post(refuser_demande))
         .route("/comptabilite/achats/demandes/{id}/renvoyer", post(renvoyer_demande))
         .route("/comptabilite/achats/demandes/{id}/annuler", post(annuler_demande))
+        .route("/comptabilite/achats/commandes", get(commandes).post(creer_commande))
+        .route("/comptabilite/achats/commandes/reliquats", get(reliquats))
+        .route("/comptabilite/achats/commandes/{id}", get(commande))
+        .route("/comptabilite/achats/commandes/{id}/envoyer", post(envoyer_commande))
+        .route("/comptabilite/achats/commandes/{id}/annuler", post(annuler_commande))
+        .route("/comptabilite/achats/commandes/{id}/solder", post(solder_commande))
+        .route("/comptabilite/achats/commandes/{id}/engagement", post(ajuster_engagement))
+        .route("/comptabilite/achats/commandes/{id}/receptions", post(enregistrer_reception))
+        .route("/comptabilite/achats/contrats", get(contrats).post(creer_contrat))
+        .route("/comptabilite/achats/contrats/a-echoir", get(contrats_a_echoir))
+        .route("/comptabilite/achats/contrats/{id}", get(contrat))
+        .route("/comptabilite/achats/contrats/{id}/resilier", post(resilier_contrat))
+        .route("/comptabilite/achats/contrats/{id}/echeances/{echeance}/commander", post(commander_echeance))
 }
 
 #[derive(Deserialize)]
@@ -318,4 +331,117 @@ async fn annuler_demande(
     Json(b): Json<DecisionDemandeBody>,
 ) -> Res<Json<DemandeDetailDto>> {
     Ok(Json(st.ent.cg_annuler_demande_a(s.etablissement_id, s.user_id, &s.role, id, &b, Utc::now()).await.map_err(map_db)?))
+}
+
+// ── CG4 : commandes, engagements, réceptions, contrats ─────────────────────────────────────────────────────────
+
+async fn commandes(State(st): State<AppState>, s: EntSession, Query(f): Query<FiltreCommandes>) -> Res<Json<Vec<CommandeDto>>> {
+    Ok(Json(st.ent.cg_commandes_a(s.etablissement_id, s.user_id, &s.role, &f).await.map_err(map_db)?))
+}
+
+async fn commande(State(st): State<AppState>, s: EntSession, Path(id): Path<Uuid>) -> Res<Json<CommandeDetailDto>> {
+    Ok(Json(st.ent.cg_commande_a(s.etablissement_id, s.user_id, &s.role, id).await.map_err(map_db)?))
+}
+
+async fn creer_commande(
+    State(st): State<AppState>,
+    s: EntSession,
+    Json(b): Json<CreerCommandeBody>,
+) -> Res<(StatusCode, Json<CommandeDetailDto>)> {
+    let c = st.ent.cg_creer_commande_a(s.etablissement_id, s.user_id, &s.role, &b, Utc::now()).await.map_err(map_db)?;
+    Ok((StatusCode::CREATED, Json(c)))
+}
+
+async fn envoyer_commande(State(st): State<AppState>, s: EntSession, Path(id): Path<Uuid>) -> Res<Json<CommandeDetailDto>> {
+    Ok(Json(st.ent.cg_envoyer_commande_a(s.etablissement_id, s.user_id, &s.role, id, Utc::now()).await.map_err(map_db)?))
+}
+
+async fn annuler_commande(
+    State(st): State<AppState>,
+    s: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<DecisionDemandeBody>,
+) -> Res<Json<CommandeDetailDto>> {
+    Ok(Json(st.ent.cg_annuler_commande_a(s.etablissement_id, s.user_id, &s.role, id, &b, Utc::now()).await.map_err(map_db)?))
+}
+
+async fn solder_commande(
+    State(st): State<AppState>,
+    s: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<DecisionDemandeBody>,
+) -> Res<Json<CommandeDetailDto>> {
+    Ok(Json(st.ent.cg_solder_commande_a(s.etablissement_id, s.user_id, &s.role, id, &b, Utc::now()).await.map_err(map_db)?))
+}
+
+async fn ajuster_engagement(
+    State(st): State<AppState>,
+    s: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<AjusterEngagementBody>,
+) -> Res<Json<AjustementEngagementDto>> {
+    Ok(Json(st.ent.cg_ajuster_engagement_a(s.etablissement_id, s.user_id, &s.role, id, &b, Utc::now()).await.map_err(map_db)?))
+}
+
+async fn enregistrer_reception(
+    State(st): State<AppState>,
+    s: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<EnregistrerReceptionBody>,
+) -> Res<(StatusCode, Json<ReceptionResultatDto>)> {
+    let r = st.ent.cg_enregistrer_reception_a(s.etablissement_id, s.user_id, &s.role, id, &b, Utc::now()).await.map_err(map_db)?;
+    Ok((StatusCode::CREATED, Json(r)))
+}
+
+async fn reliquats(State(st): State<AppState>, s: EntSession) -> Res<Json<Vec<ReliquatDto>>> {
+    Ok(Json(st.ent.cg_reliquats_a(s.etablissement_id, s.user_id, &s.role, Utc::now()).await.map_err(map_db)?))
+}
+
+async fn contrats(State(st): State<AppState>, s: EntSession) -> Res<Json<Vec<ContratDto>>> {
+    Ok(Json(st.ent.cg_contrats_a(s.etablissement_id, s.user_id, &s.role).await.map_err(map_db)?))
+}
+
+async fn contrat(State(st): State<AppState>, s: EntSession, Path(id): Path<Uuid>) -> Res<Json<ContratDetailDto>> {
+    Ok(Json(st.ent.cg_contrat_a(s.etablissement_id, s.user_id, &s.role, id).await.map_err(map_db)?))
+}
+
+async fn creer_contrat(
+    State(st): State<AppState>,
+    s: EntSession,
+    Json(b): Json<CreerContratBody>,
+) -> Res<(StatusCode, Json<ContratDetailDto>)> {
+    let c = st.ent.cg_creer_contrat_a(s.etablissement_id, s.user_id, &s.role, &b, Utc::now()).await.map_err(map_db)?;
+    Ok((StatusCode::CREATED, Json(c)))
+}
+
+async fn resilier_contrat(
+    State(st): State<AppState>,
+    s: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<DecisionDemandeBody>,
+) -> Res<Json<ContratDetailDto>> {
+    Ok(Json(st.ent.cg_resilier_contrat_a(s.etablissement_id, s.user_id, &s.role, id, &b, Utc::now()).await.map_err(map_db)?))
+}
+
+#[derive(Deserialize)]
+struct HorizonContrats {
+    #[serde(default = "horizon_contrats_defaut")]
+    jours: i64,
+}
+
+fn horizon_contrats_defaut() -> i64 {
+    90
+}
+
+async fn contrats_a_echoir(State(st): State<AppState>, s: EntSession, Query(h): Query<HorizonContrats>) -> Res<Json<Vec<ContratDto>>> {
+    Ok(Json(st.ent.cg_contrats_a_echoir_a(s.etablissement_id, s.user_id, &s.role, h.jours, Utc::now()).await.map_err(map_db)?))
+}
+
+async fn commander_echeance(
+    State(st): State<AppState>,
+    s: EntSession,
+    Path((id, echeance)): Path<(Uuid, Uuid)>,
+) -> Res<(StatusCode, Json<CommandeDetailDto>)> {
+    let c = st.ent.cg_commander_echeance_a(s.etablissement_id, s.user_id, &s.role, id, echeance, Utc::now()).await.map_err(map_db)?;
+    Ok((StatusCode::CREATED, Json(c)))
 }
