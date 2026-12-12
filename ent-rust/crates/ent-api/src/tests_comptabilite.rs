@@ -98,6 +98,11 @@ async fn comptabilite_http_sans_session_et_sans_droit() {
         ),
         ("GET", "/comptabilite/plan".into(), None),
         ("GET", "/comptabilite/analytique/axes".into(), None),
+        ("GET", "/comptabilite/analytique/cles".into(), None),
+        ("PUT", "/comptabilite/analytique/cles".into(), Some(json!({ "code": "surface", "libelle": "Surface", "mode": "surface", "parts": [] }))),
+        ("POST", format!("/comptabilite/analytique/lignes/{id}/cle"), Some(json!({ "cle_code": "surface" }))),
+        ("GET", format!("/comptabilite/analytique/synthese?{exercice}&axe=activite"), None),
+        ("PUT", format!("/comptabilite/exercices/{id}/unites"), Some(json!({ "section_id": id, "code": "repas", "quantite": 1 }))),
         ("POST", "/comptabilite/analytique/initialiser".into(), None),
         (
             "POST",

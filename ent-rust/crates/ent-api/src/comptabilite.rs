@@ -71,6 +71,10 @@ pub fn routes() -> Router<AppState> {
         )
         .route("/comptabilite/analytique/lignes/{id}", put(repartir_ligne))
         .route("/comptabilite/analytique/realise", get(realise))
+        .route("/comptabilite/analytique/cles", get(cles).put(definir_cle))
+        .route("/comptabilite/analytique/lignes/{id}/cle", post(appliquer_cle))
+        .route("/comptabilite/analytique/synthese", get(synthese))
+        .route("/comptabilite/exercices/{id}/unites", put(saisir_unite))
         .route("/comptabilite/balance", get(balance))
         .route("/comptabilite/budgets", get(budgets).post(creer_budget))
         .route("/comptabilite/budgets/suivi", get(suivi_budget))
@@ -454,6 +458,59 @@ async fn generer_comptes_annuels(State(st): State<AppState>, s: EntSession, Path
 async fn figer_comptes_annuels(State(st): State<AppState>, s: EntSession, Path(id): Path<Uuid>) -> Res<Json<EtatAnnuelDto>> {
     Ok(Json(
         st.ent.cg_figer_etats_a(s.etablissement_id, s.user_id, &s.role, id, Utc::now()).await.map_err(map_db)?,
+    ))
+}
+
+/// Clés de répartition de l'entité (CG11).
+async fn cles(State(st): State<AppState>, s: EntSession) -> Res<Json<Vec<CleRepartitionDto>>> {
+    Ok(Json(st.ent.cg_cles_a(s.etablissement_id, s.user_id, &s.role).await.map_err(map_db)?))
+}
+
+/// Définit ou remplace une clé de répartition (CG11).
+async fn definir_cle(State(st): State<AppState>, s: EntSession, Json(b): Json<DefinirCleBody>) -> Res<Json<CleRepartitionDto>> {
+    Ok(Json(
+        st.ent.cg_definir_cle_a(s.etablissement_id, s.user_id, &s.role, &b, Utc::now()).await.map_err(map_db)?,
+    ))
+}
+
+/// Applique une clé à une ligne en brouillard (CG11).
+async fn appliquer_cle(
+    State(st): State<AppState>,
+    s: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<AppliquerCleBody>,
+) -> Res<StatusCode> {
+    st.ent
+        .cg_appliquer_cle_a(s.etablissement_id, s.user_id, &s.role, id, &b.cle_code, Utc::now())
+        .await
+        .map_err(map_db)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Quantité d'une unité d'œuvre d'une section (CG11).
+async fn saisir_unite(
+    State(st): State<AppState>,
+    s: EntSession,
+    Path(id): Path<Uuid>,
+    Json(b): Json<SaisirUniteBody>,
+) -> Res<StatusCode> {
+    st.ent
+        .cg_saisir_unite_a(s.etablissement_id, s.user_id, &s.role, id, &b, Utc::now())
+        .await
+        .map_err(map_db)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Deserialize)]
+struct FiltreSynthese {
+    exercice: Uuid,
+    axe: String,
+}
+
+/// Synthèse d'un axe : réalisé, unités et coûts de revient (CG11).
+async fn synthese(State(st): State<AppState>, s: EntSession, Query(f): Query<FiltreSynthese>) -> Res<Json<SyntheseDto>> {
+    Ok(Json(
+        st.ent.cg_synthese_a(s.etablissement_id, s.user_id, &s.role, f.exercice, &f.axe).await.map_err(map_db)?,
     ))
 }
 

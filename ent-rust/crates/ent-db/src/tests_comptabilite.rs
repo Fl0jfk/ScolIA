@@ -620,6 +620,74 @@ async fn cloture_exercice_et_a_nouveaux() {
     assert_eq!(gestes, 2);
 }
 
+/// CG11 : clé de répartition (poids, même axe), application à une ligne en parts exactes, unités d'œuvre, coûts de revient et
+/// synthèse (somme analytique = somme comptable).
+#[tokio::test]
+async fn cles_unites_et_synthese_analytique() {
+    let Some((ent, cast)) = labo().await else { return };
+    let c = cadre_cg(&ent, &cast).await;
+    let axes = ent.cg_axes_a(c.etab, c.sec, SEC).await.unwrap();
+    let activite = axes.iter().find(|a| a.code == "activite").unwrap();
+    let section = |code: &str| activite.sections.iter().find(|s| s.code == code).unwrap().id;
+    let (resto, ens) = (section("restauration"), section("enseignement"));
+    let sejour = ent
+        .cg_creer_section_a(c.etab, c.sec, SEC, &CreerSectionBody { axe_code: "sejour".into(), code: "rome".into(), libelle: "Rome".into() }, t(9, 20))
+        .await
+        .unwrap();
+    let cle = |code: &str, mode: &str, parts: Vec<(Uuid, i64)>| DefinirCleBody {
+        code: code.into(),
+        libelle: "Clé de test".into(),
+        mode: mode.into(),
+        parts: parts.into_iter().map(|(section_id, poids)| ClePartBody { section_id, poids }).collect(),
+    };
+    // Contrôles de la clé : droit, mode, deux sections au moins, poids positifs, même axe.
+    interdit(ent.cg_definir_cle_a(c.etab, c.compta, COMPTA, &cle("surface", "surface", vec![(resto, 3), (ens, 1)]), t(9, 21)).await);
+    invalide(ent.cg_definir_cle_a(c.etab, c.sec, SEC, &cle("surface", "autre", vec![(resto, 3), (ens, 1)]), t(9, 21)).await);
+    invalide(ent.cg_definir_cle_a(c.etab, c.sec, SEC, &cle("surface", "surface", vec![(resto, 3)]), t(9, 21)).await);
+    invalide(ent.cg_definir_cle_a(c.etab, c.sec, SEC, &cle("surface", "surface", vec![(resto, 3), (ens, 0)]), t(9, 21)).await);
+    invalide(ent.cg_definir_cle_a(c.etab, c.sec, SEC, &cle("surface", "surface", vec![(resto, 3), (sejour.id, 1)]), t(9, 21)).await);
+    let k = ent.cg_definir_cle_a(c.etab, c.sec, SEC, &cle("surface", "surface", vec![(resto, 3), (ens, 1)]), t(9, 21)).await.unwrap();
+    assert_eq!(k.parts.len(), 2);
+    // Redéfinir remplace.
+    let k2 = ent.cg_definir_cle_a(c.etab, c.sec, SEC, &cle("surface", "surface", vec![(resto, 3), (ens, 1)]), t(9, 22)).await.unwrap();
+    assert_eq!(k2.id, k.id);
+    assert_eq!(ent.cg_cles_a(c.etab, c.sec, SEC).await.unwrap().len(), 1);
+
+    // 100,01 € de charge commune, répartis 3/1 : 75,01 et 25,00 (somme exacte).
+    let l = |n: &str, dd, cc| LigneOdBody { compte_numero: n.into(), section_activite_id: None, tiers_id: None, libelle: None, debit_centimes: dd, credit_centimes: cc, echeance: None };
+    let e = ent
+        .cg_saisir_od_a(
+            c.etab,
+            c.sec,
+            SEC,
+            &SaisirOdBody { journal_code: None, date_ecriture: d(2026, 10, 5), date_piece: None, piece_ref: Some("F-9".into()), libelle: "Énergie".into(), lignes: vec![l("606100", 10_001, 0), l("512000", 0, 10_001)] },
+            t(9, 23),
+        )
+        .await
+        .unwrap();
+    let ligne = e.lignes.iter().find(|x| x.compte_numero == "606100").unwrap().id;
+    invalide(ent.cg_appliquer_cle_a(c.etab, c.sec, SEC, ligne, "inconnue", t(10, 1)).await);
+    ent.cg_appliquer_cle_a(c.etab, c.sec, SEC, ligne, "surface", t(10, 1)).await.unwrap();
+    ent.cg_valider_a(c.etab, c.compta, COMPTA, &ValiderBody { ecriture_ids: vec![e.id] }, t(10, 2)).await.unwrap();
+    // Plus de clé sur une ligne validée.
+    en_conflit(ent.cg_appliquer_cle_a(c.etab, c.sec, SEC, ligne, "surface", t(10, 3)).await);
+
+    // Unités d'œuvre et coût de revient : 75,01 € pour 50 repas = 1,50 € (arrondi).
+    let unite = |section_id, code: &str, quantite| SaisirUniteBody { section_id, code: code.into(), quantite };
+    invalide(ent.cg_saisir_unite_a(c.etab, c.sec, SEC, c.exercice, &unite(resto, "kilo", 5), t(10, 3)).await);
+    invalide(ent.cg_saisir_unite_a(c.etab, c.sec, SEC, c.exercice, &unite(resto, "repas", 0), t(10, 3)).await);
+    ent.cg_saisir_unite_a(c.etab, c.sec, SEC, c.exercice, &unite(resto, "repas", 40), t(10, 3)).await.unwrap();
+    ent.cg_saisir_unite_a(c.etab, c.sec, SEC, c.exercice, &unite(resto, "repas", 50), t(10, 4)).await.unwrap();
+    let syn = ent.cg_synthese_a(c.etab, c.sec, SEC, c.exercice, "activite").await.unwrap();
+    let r = syn.sections.iter().find(|x| x.section_code == "restauration").unwrap();
+    let en = syn.sections.iter().find(|x| x.section_code == "enseignement").unwrap();
+    assert_eq!((r.charges_centimes, en.charges_centimes), (7_501, 2_500));
+    assert_eq!(r.resultat_centimes, -7_501);
+    assert_eq!(r.couts, vec![CoutUniteDto { unite: "repas".into(), quantite: 50, cout_unitaire_centimes: 150 }]);
+    assert_eq!((syn.charges_non_reparties_centimes, syn.produits_non_repartis_centimes), (0, 0));
+    assert_eq!(syn.sections.iter().map(|x| x.charges_centimes).sum::<i64>(), 10_001, "somme analytique = somme comptable");
+}
+
 /// CG13b : comptes annuels équilibrés, figés seulement après la clôture, immuables, repris en N-1 par l'exercice suivant.
 #[tokio::test]
 async fn comptes_annuels_figes_et_n_moins_1() {

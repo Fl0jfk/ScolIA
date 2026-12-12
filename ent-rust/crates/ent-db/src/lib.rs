@@ -411,6 +411,7 @@ pub mod comptabilite;
 mod comptabilite_analytique;
 mod comptabilite_budget;
 mod comptabilite_faits;
+mod comptabilite_cg11;
 mod comptabilite_cloture;
 mod comptabilite_etats;
 mod comptabilite_fec;

@@ -384,6 +384,87 @@ pub struct EtatAnnuelDto {
     pub lignes: Vec<EtatAnnuelLigneDto>,
 }
 
+/// Poids d'une section dans une clé de répartition (CG11).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ClePartBody {
+    pub section_id: Uuid,
+    pub poids: i64,
+}
+
+/// Corps de `PUT /comptabilite/analytique/cles` (`comptabilite.parametrer`) : définit ou remplace une clé.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DefinirCleBody {
+    pub code: String,
+    pub libelle: String,
+    /// `surface`, `effectifs` ou `manuelle`.
+    pub mode: String,
+    pub parts: Vec<ClePartBody>,
+}
+
+/// Une clé de répartition et ses poids (CG11).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CleRepartitionDto {
+    pub id: Uuid,
+    pub code: String,
+    pub libelle: String,
+    pub mode: String,
+    pub parts: Vec<ClePartDto>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ClePartDto {
+    pub section_id: Uuid,
+    pub section_code: String,
+    pub poids: i64,
+}
+
+/// Corps de `POST /comptabilite/analytique/lignes/{id}/cle` (`comptabilite.saisir`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AppliquerCleBody {
+    pub cle_code: String,
+}
+
+/// Corps de `PUT /comptabilite/exercices/{id}/unites` (`comptabilite.parametrer`) : quantité d'une unité d'œuvre d'une section.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SaisirUniteBody {
+    pub section_id: Uuid,
+    /// `repas`, `nuitee`, `eleve` ou `jour`.
+    pub code: String,
+    pub quantite: i64,
+}
+
+/// Coût de revient d'une unité d'œuvre d'une section : charges validées de la section divisées par la quantité.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CoutUniteDto {
+    pub unite: String,
+    pub quantite: i64,
+    pub cout_unitaire_centimes: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SyntheseSectionDto {
+    pub section_code: String,
+    pub section_libelle: String,
+    pub charges_centimes: i64,
+    pub produits_centimes: i64,
+    /// Produits moins charges.
+    pub resultat_centimes: i64,
+    pub couts: Vec<CoutUniteDto>,
+}
+
+/// Synthèse d'un axe : réalisé, unités d'œuvre et coûts de revient par section (CG11).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SyntheseDto {
+    pub axe_code: String,
+    pub sections: Vec<SyntheseSectionDto>,
+    pub charges_non_reparties_centimes: i64,
+    pub produits_non_repartis_centimes: i64,
+}
+
 /// Une section d'un axe analytique (une activité, un séjour, un pôle, un site).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SectionDto {
