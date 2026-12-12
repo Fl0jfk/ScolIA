@@ -158,6 +158,14 @@ pub const FORMULAIRES_A_REPONDRE: &str = "/web/frm/a-repondre";
 pub const COMPTABILITE: &str = "/web/comptabilite";
 /// Socle 48 : écritures comptables (droit `comptabilite.lire`, sans rôle par défaut).
 pub const ECRITURES_COMPTABLES: &str = "/web/comptabilite/ecritures";
+/// Socle 48 (CG5) : fournisseurs (droits `fournisseurs.*` ou `comptabilite.lire`).
+pub const FOURNISSEURS: &str = "/web/comptabilite/fournisseurs";
+/// Socle 48 (CG3, CG4) : demandes d'achat, commandes et réceptions (droits `achats.*`).
+pub const ACHATS: &str = "/web/comptabilite/achats";
+/// Socle 48 (CG6) : factures fournisseurs (droits `factures_fournisseurs.*` ou `comptabilite.lire`).
+pub const FACTURES_FOURNISSEURS: &str = "/web/comptabilite/factures-fournisseurs";
+/// Socle 48 (CG7a) : lots de paiement et virement SEPA (droits `paiements_fournisseurs.*`).
+pub const PAIEMENTS_FOURNISSEURS: &str = "/web/comptabilite/paiements-fournisseurs";
 pub const MES_FACTURES: &str = "/web/mes-factures";
 /// Socle 26 : gestion des bourses (droit `bourses.gerer`).
 pub const BOURSES: &str = "/web/bourses";
@@ -621,6 +629,56 @@ pub fn entrees_avec_moteur(droits: Droits, moteur: &DroitsMoteur) -> Vec<EntreeN
     }
     if moteur.a_etablissement("comptabilite.lire") {
         v.push(entree("Écritures", ECRITURES_COMPTABLES, NomIcone::Salle));
+    }
+    // Socle 48, achats : chaque entrée suit les droits de son domaine ; le serveur reste juge.
+    if [
+        "fournisseurs.gerer",
+        "fournisseurs.iban.valider",
+        "comptabilite.lire",
+    ]
+    .iter()
+    .any(|a| moteur.a(a))
+    {
+        v.push(entree("Fournisseurs", FOURNISSEURS, NomIcone::Salle));
+    }
+    if [
+        "achats.demander",
+        "achats.valider",
+        "achats.commander",
+        "achats.receptionner",
+    ]
+    .iter()
+    .any(|a| moteur.a(a))
+    {
+        v.push(entree("Achats", ACHATS, NomIcone::Salle));
+    }
+    if [
+        "factures_fournisseurs.deposer",
+        "factures_fournisseurs.gerer",
+        "factures_fournisseurs.valider",
+        "comptabilite.lire",
+    ]
+    .iter()
+    .any(|a| moteur.a(a))
+    {
+        v.push(entree(
+            "Factures fournisseurs",
+            FACTURES_FOURNISSEURS,
+            NomIcone::Salle,
+        ));
+    }
+    if [
+        "paiements_fournisseurs.preparer",
+        "paiements_fournisseurs.valider",
+    ]
+    .iter()
+    .any(|a| moteur.a(a))
+    {
+        v.push(entree(
+            "Paiements fournisseurs",
+            PAIEMENTS_FOURNISSEURS,
+            NomIcone::Salle,
+        ));
     }
     // Socle 24 : guichet (payeur présent) et payeurs d'un élève ; le serveur reste juge.
     if moteur.a_etablissement("facturation.guichet") || moteur.peut_lire_facturation() {
@@ -1295,6 +1353,47 @@ mod tests {
         assert!(!v.contains(&ECRITURES_COMPTABLES.to_string()));
         let v = adresses(droits_du_role("parent"), &DroitsMoteur::default());
         assert!(!v.contains(&ECRITURES_COMPTABLES.to_string()));
+    }
+
+    /// Socle 48, achats : chaque entrée n'apparaît qu'avec un droit de son domaine (aucun rôle par défaut).
+    #[test]
+    fn achats_selon_le_moteur_de_droits() {
+        let sans = adresses(droits_du_role("administratif"), &DroitsMoteur::default());
+        for h in [
+            FOURNISSEURS,
+            ACHATS,
+            FACTURES_FOURNISSEURS,
+            PAIEMENTS_FOURNISSEURS,
+        ] {
+            assert!(!sans.contains(&h.to_string()), "{h}");
+        }
+        let cas = [
+            ("fournisseurs.gerer", FOURNISSEURS),
+            ("achats.demander", ACHATS),
+            ("achats.valider", ACHATS),
+            ("factures_fournisseurs.deposer", FACTURES_FOURNISSEURS),
+            ("paiements_fournisseurs.valider", PAIEMENTS_FOURNISSEURS),
+        ];
+        for (action, attendu) in cas {
+            let moteur = DroitsMoteur::new(vec![droit(action, "etablissement")]);
+            let v = adresses(droits_du_role("administratif"), &moteur);
+            assert!(v.contains(&attendu.to_string()), "{action}");
+            for autre in [
+                FOURNISSEURS,
+                ACHATS,
+                FACTURES_FOURNISSEURS,
+                PAIEMENTS_FOURNISSEURS,
+            ] {
+                if autre != attendu {
+                    assert!(
+                        !v.contains(&autre.to_string()),
+                        "{action} ne donne pas {autre}"
+                    );
+                }
+            }
+        }
+        let parent = adresses(droits_du_role("parent"), &DroitsMoteur::default());
+        assert!(!parent.contains(&ACHATS.to_string()));
     }
 
     /// Socle 29 (P4) : « Mes files » pour qui a un droit de file ET le droit de prendre ; la supervision
