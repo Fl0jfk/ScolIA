@@ -957,6 +957,8 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     m!("2965_cg1_analytique"),
     // Socle 48, lot CG2 : 2966 budget en versions (brouillon, proposé, voté ; lignes par compte de charge ou de produit).
     m!("2966_cg2_budget"),
+    // Socle 48, lot CG5 : 2967 fournisseurs (fiches, contacts, catégories d'achat, IBAN scellés à double validation, vigilance, réglages).
+    m!("2967_cg5_fournisseurs"),
     // Socle 49 (paie), lot RH11 (2980 : référentiels datés et sourcés ; **fin de tableau**, règle 38). Sa fonction porte son `search_path`.
     m!("2980_paie_rh11_referentiels"),
     // Socle 26, lot B0 (2610 : campagnes, dossiers de bourse, historique en ajout seul ; **fin de tableau**, règle 38). Numéro sous 6429 : `MIGRATION_TAG` inchangé.
@@ -1354,6 +1356,9 @@ pub(crate) async fn rejouer_liste(pool: &PgPool, liste: &[(&str, &str)]) -> Resu
         // qui portent déjà une action budgétaire (le journal est en ajout seul). 2966, rejoué juste après, repose la liste
         // définitive et complète ; la première pose de 2965 reste couverte par `apply_all` sur base neuve.
         "2965_cg1_analytique",
+        // Même cause pour 2966 (CG2) : sa liste fermée ne porte pas les gestes d'achats que 2967 (CG5) y ajoute ; 2967, qui
+        // relit la contrainte courante avant d'y ajouter les siens, reste rejouée.
+        "2966_cg2_budget",
     ];
     // Connexion détachée : fermée en fin de fonction, ce qui libère le verrou de session même en cas d'erreur.
     let mut verrou = pool.acquire().await?.detach();
