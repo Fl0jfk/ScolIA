@@ -158,6 +158,8 @@ pub const FORMULAIRES_A_REPONDRE: &str = "/web/frm/a-repondre";
 pub const COMPTABILITE: &str = "/web/comptabilite";
 /// Socle 48 : écritures comptables (droit `comptabilite.lire`, sans rôle par défaut).
 pub const ECRITURES_COMPTABLES: &str = "/web/comptabilite/ecritures";
+/// Socle 48 (CG7b) : trésorerie (droits `tresorerie.*`).
+pub const TRESORERIE: &str = "/web/comptabilite/tresorerie";
 pub const MES_FACTURES: &str = "/web/mes-factures";
 /// Socle 26 : gestion des bourses (droit `bourses.gerer`).
 pub const BOURSES: &str = "/web/bourses";
@@ -621,6 +623,12 @@ pub fn entrees_avec_moteur(droits: Droits, moteur: &DroitsMoteur) -> Vec<EntreeN
     }
     if moteur.a_etablissement("comptabilite.lire") {
         v.push(entree("Écritures", ECRITURES_COMPTABLES, NomIcone::Salle));
+    }
+    if ["tresorerie.lire", "tresorerie.gerer", "tresorerie.signer"]
+        .iter()
+        .any(|a| moteur.a(a))
+    {
+        v.push(entree("Trésorerie", TRESORERIE, NomIcone::Salle));
     }
     // Socle 24 : guichet (payeur présent) et payeurs d'un élève ; le serveur reste juge.
     if moteur.a_etablissement("facturation.guichet") || moteur.peut_lire_facturation() {
@@ -1295,6 +1303,21 @@ mod tests {
         assert!(!v.contains(&ECRITURES_COMPTABLES.to_string()));
         let v = adresses(droits_du_role("parent"), &DroitsMoteur::default());
         assert!(!v.contains(&ECRITURES_COMPTABLES.to_string()));
+    }
+
+    /// Socle 48, trésorerie : l'entrée n'apparaît qu'avec un droit `tresorerie.*` (aucun rôle par défaut).
+    #[test]
+    fn tresorerie_selon_le_moteur_de_droits() {
+        let sans = adresses(droits_du_role("administratif"), &DroitsMoteur::default());
+        assert!(!sans.contains(&TRESORERIE.to_string()));
+        for action in ["tresorerie.lire", "tresorerie.gerer", "tresorerie.signer"] {
+            let moteur = DroitsMoteur::new(vec![droit(action, "etablissement")]);
+            assert!(
+                adresses(droits_du_role("administratif"), &moteur)
+                    .contains(&TRESORERIE.to_string()),
+                "{action}"
+            );
+        }
     }
 
     /// Socle 29 (P4) : « Mes files » pour qui a un droit de file ET le droit de prendre ; la supervision

@@ -20,6 +20,7 @@ pub mod classes;
 pub mod competences;
 pub mod competences_suivi;
 pub mod comptabilite;
+pub mod comptabilite_tresorerie;
 pub mod connexion;
 pub mod consultations_dossier;
 pub mod cours_enseignement;
