@@ -871,6 +871,10 @@ Compteurs (règle 28) : tables avec RLS **+6** (`tests_rls.rs`), registre des do
 
 **2980** `paie_rh11_referentiels` (paramètres de plateforme datés, sourcés et à double validation ; paramètres de l'employeur ; garde `ent_trg_paie_parametre_garde` avec `search_path` posé : valeur validée immuable, fermeture ou remplacement seulement). Ajoutée **à la fin** de `migrate.rs` (règle 38). +1 table RLS (`ent_paie_param_employeur`) ; registre des données +2.
 
+
+### Socle 48, lot CG7b (2026-12-12)
+**2973** `cg7b_tresorerie` (comptes bancaires à IBAN masqué et empreinte, relevés importés par fichier en ajout seul, mouvements idempotents par empreinte, rapprochement mouvement ↔ lignes du compte 512 avec défaite motivée, état de rapprochement mensuel signé par une autre personne que le préparateur, caisse : opérations, comptages vérifiés, prévisions manuelles ; gestes ajoutés à la liste fermée du journal en relisant la contrainte courante). Précède 2980 dans le tableau de `migrate.rs` (règle 38). Compteur RLS (règle 28) : +9. Additive et rejouable.
+
 ### Socle 26, lot B0 (2026-12-06)
 **2610** `bourses_b0_campagnes_dossiers` (campagnes par année scolaire, dossiers de bourse avec statuts `demande` / `instruction` / `accordee` / `refusee` / `annulee`, un seul dossier actif par élève et par campagne, historique en ajout seul ; gardes : jamais de suppression, élève et campagne figés, refusé et annulé définitifs, accordé seulement annulable, version +1). Plage 2600–2619 du socle 26. Fin de tableau (règle 38), numéro sous 6429 : `MIGRATION_TAG` inchangé. 3 tables d'établissement avec RLS (+3 au compteur du test RLS). `brs_dossier` est classée `Reste` au registre de fusion des élèves.
 
